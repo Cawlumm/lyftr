@@ -11,6 +11,8 @@ export interface ChartTooltipProps {
   describe: (i: number) => string[]
   selected: number | null
   onSelect: (i: number | null) => void
+  /** Web: a click/tap or Enter/Space on the chart pins point i. Native charts call their own handler from the hit layer. */
+  onPick?: (i: number) => void
   /** False when the chart already shows the selection itself (the donut's hole). */
   tooltip?: boolean
 }

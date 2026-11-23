@@ -148,7 +148,7 @@ export function MacroHistoryChart({ data, width, height = 200 }: {
           const slot = n === 1 ? plotW : plotW / (n - 1)
           const x = n === 1 ? yAxisW : clamp(xAt(i) - slot / 2, yAxisW, width)
           const w = n === 1 ? plotW : slot
-          return <Rect key={`hit-${i}`} x={x} y={0} width={w} height={padTop + plotH} fill="transparent" onPress={() => tap(() => setSel((c) => (c === i ? null : i)))} />
+          return <Rect key={`hit-${i}`} x={x} y={0} width={w} height={padTop + plotH} fill="transparent" onPress={Platform.OS === 'web' ? undefined : () => tap(() => setSel((c) => (c === i ? null : i)))} />
         })}
 
         {/* x labels */}

@@ -95,7 +95,7 @@ export function VolumeBarChart({ data, width, unit, height = 130 }: {
         {/* full-height transparent hit targets */}
         {data.map((_, i) => (
           <Rect key={`hit-${i}`} x={slot * i} y={0} width={slot} height={padTop + plotH}
-            fill="transparent" onPress={() => tap(() => setSel((c) => (c === i ? null : i)))} />
+            fill="transparent" onPress={WEB ? undefined : () => tap(() => setSel((c) => (c === i ? null : i)))} />
         ))}
         {data.map((d, i) =>
           i % every === 0 || i === n - 1 ? (
@@ -151,7 +151,7 @@ export function WeightSparkline({ data, width, unit, height = 48 }: {
         {sp ? <Circle cx={sp.x} cy={sp.y} r={3} fill={INDIGO} /> : null}
         {pts.map((p, i) => (
           <Circle key={`hit-${i}`} cx={p.x} cy={p.y} r={Math.max(10, stepX / 2)} fill="transparent"
-            onPress={() => tap(() => setSel((c) => (c === i ? null : i)))} />
+            onPress={WEB ? undefined : () => tap(() => setSel((c) => (c === i ? null : i)))} />
         ))}
       </Svg>
       <ChartTooltip label={t('home.weight.title')} width={width} height={height} selected={sel} onSelect={setSel}
@@ -228,7 +228,7 @@ export function MuscleDonut({ data, total, colorFor, size = 160 }: {
           return (
             <Path key={i} d={donutSeg(cx, cy, rOuter, rInner, a0, a1)}
               fill={colorFor(s.d.name)} fillOpacity={sel == null || sel === i ? 0.85 : 0.3}
-              onPress={() => tap(() => setSel((c) => (c === i ? null : i)))} />
+              onPress={WEB ? undefined : () => tap(() => setSel((c) => (c === i ? null : i)))} />
           )
         })}
       </Svg>

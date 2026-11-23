@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics'
 import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg'
 import { formatNumber, useTranslation } from '@lyftr/shared'
 import { AppText, ChartTooltip } from '../ui'
+import { pickXTicks } from './chartTicks'
 import { useTheme } from '../../theme/useTheme'
 
 // Weight-progression chart for ExerciseDetail. Ported from web's recharts LineChart
@@ -72,7 +73,8 @@ function niceScale(min: number, max: number, count = 3): { lo: number; hi: numbe
   return { lo, hi, ticks }
 }
 
-const fmtTick = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
+const LABEL_FONT = 10
+const textWidth = (s: string) => s.length * LABEL_FONT * 0.6
 
 export function ExerciseHistoryChart({
   data,
@@ -80,6 +82,13 @@ export function ExerciseHistoryChart({
   unit,
   height = 132,
   readoutNote,
+  label,
+  highlight,
+  selected: selectedProp,
+  onSelect,
+  onPick,
+  formatValue,
+  hideBubble,
 }: {
   data: ChartPoint[]
   width: number
@@ -88,31 +97,51 @@ export function ExerciseHistoryChart({
   /** Trailing descriptor in the tap bubble's first line ("{weight} {unit} · {note}").
    *  Defaults to "Max weight" (ExerciseDetail); pass '' to drop it (e.g. bodyweight). */
   readoutNote?: string
+  /** Accessible name (ChartTooltip). Defaults to the weight-progression title. */
+  label?: string
+  /** Indices drawn as gold dots (e.g. records). */
+  highlight?: number[]
+  /** Controlled selection when given (null = none); uncontrolled otherwise. */
+  selected?: number | null
+  onSelect?: (i: number | null) => void
+  /** A tap/click/Enter pins point i (web via ChartTooltip, native via the hit layer). */
+  onPick?: (i: number) => void
+  /** Axis and bubble text for a value. Defaults to "{formatNumber(v)} {unit}". */
+  formatValue?: (v: number) => string
+  /** Drop the native tap bubble (the caller shows the pick elsewhere). */
+  hideBubble?: boolean
 }) {
-  const { colors } = useTheme()
+  const { colors, brand } = useTheme()
   const { t } = useTranslation()
   const note = readoutNote ?? t('exercises.detail.maxWeight')
-  const [selected, setSelected] = useState<number | null>(null)
+  const [inner, setInner] = useState<number | null>(null)
+  const selected = selectedProp !== undefined ? selectedProp : inner
+  const setSelected = (v: number | null | ((cur: number | null) => number | null)) => {
+    const next = typeof v === 'function' ? v(selected) : v
+    if (selectedProp === undefined) setInner(next)
+    onSelect?.(next)
+  }
+  const fmt = formatValue ?? ((v: number) => `${formatNumber(v)} ${unit}`)
   if (data.length < 2 || width <= 0) return null
 
-  const padLeft = 48 // gutter for Y-axis weight labels (value + unit)
   const padRight = 12
   const padTop = 12
   const axisH = 18 // room for x-axis date labels below the plot
-  const plotW = width - padLeft - padRight
-  const plotH = height - padTop - axisH
 
   const weights = data.map((d) => d.weight)
   const { lo, hi, ticks } = niceScale(Math.min(...weights), Math.max(...weights))
+  // Gutter for the Y labels: the longest one plus a 12px gap before the plot.
+  const padLeft = Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
+  const plotW = width - padLeft - padRight
+  const plotH = height - padTop - axisH
   const range = hi - lo || 1
   const stepX = data.length > 1 ? plotW / (data.length - 1) : 0
   const xAt = (i: number) => padLeft + i * stepX
   const yAt = (v: number) => padTop + (1 - (v - lo) / range) * plotH
   const pts = data.map((d, i) => ({ x: xAt(i), y: yAt(d.weight) }))
 
-  // Thin the x-axis labels so they never overlap (recharts auto-skips ticks too).
-  const maxLabels = Math.max(2, Math.floor(plotW / 44))
-  const labelEvery = Math.ceil(data.length / maxLabels)
+  const xTicks = pickXTicks(pts.map((p) => p.x), data.map((d) => textWidth(d.date)), padLeft, width - padRight)
+  const hl = new Set(highlight ?? [])
 
   const sel = selected != null ? pts[selected] : null
 
@@ -141,7 +170,7 @@ export function ExerciseHistoryChart({
             Right-aligned with a gap before the plot so the unit doesn't butt the line. */}
         {ticks.map((t) => (
           <SvgText key={`yl-${t}`} x={padLeft - 12} y={yAt(t) + 3} fontSize={10} fill={colors.txMuted} textAnchor="end">
-            {`${fmtTick(t)} ${unit}`}
+            {fmt(t)}
           </SvgText>
         ))}
 
@@ -152,20 +181,28 @@ export function ExerciseHistoryChart({
           <Line x1={sel.x} y1={padTop} x2={sel.x} y2={padTop + plotH} stroke={colors.txMuted} strokeWidth={1} opacity={0.5} />
         ) : null}
         <Path d={monotonePath(pts)} fill="none" stroke={STROKE} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-        {pts.map((p, i) => (
-          <Circle
-            key={i}
-            cx={p.x}
-            cy={p.y}
-            r={selected === i ? 5 : 3}
-            fill={selected === i ? '#ffffff' : STROKE}
-            stroke={STROKE}
-            strokeWidth={selected === i ? 2.5 : 0}
-          />
-        ))}
+        {pts.map((p, i) => {
+          if (hl.has(i)) {
+            return (
+              <Circle key={i} cx={p.x} cy={p.y} r={selected === i ? 8 : 7}
+                fill={brand.warning} stroke="#ffffff" strokeWidth={2.5} />
+            )
+          }
+          return (
+            <Circle
+              key={i}
+              cx={p.x}
+              cy={p.y}
+              r={selected === i ? 5 : 3}
+              fill={selected === i ? '#ffffff' : STROKE}
+              stroke={STROKE}
+              strokeWidth={selected === i ? 2.5 : 0}
+            />
+          )
+        })}
         {/* Larger transparent hit targets so tapping near a point selects it (touch
             equivalent of recharts' hover tooltip). */}
-        {pts.map((p, i) => (
+        {Platform.OS !== 'web' ? pts.map((p, i) => (
           <Circle
             key={`hit-${i}`}
             cx={p.x}
@@ -175,12 +212,14 @@ export function ExerciseHistoryChart({
             onPress={() => {
               Haptics.selectionAsync().catch(() => {})
               setSelected((cur) => (cur === i ? null : i))
+              onPick?.(i)
             }}
           />
-        ))}
+        )) : null}
         {/* x-axis date ticks */}
-        {data.map((d, i) =>
-          i % labelEvery === 0 || i === data.length - 1 ? (
+        {xTicks.map((i) => {
+          const d = data[i]
+          return (
             <SvgText
               key={`lbl-${i}`}
               x={pts[i].x}
@@ -191,15 +230,15 @@ export function ExerciseHistoryChart({
             >
               {d.date}
             </SvgText>
-          ) : null
-        )}
+          )
+        })}
       </Svg>
-      <ChartTooltip label={t('exercises.detail.weightProgression')} width={width} height={height}
-        selected={selected} onSelect={setSelected} points={pts}
-        describe={(i) => [`${formatNumber(data[i].weight)} ${unit}${note ? ` · ${note}` : ''}`, data[i].sub ?? data[i].date]} />
+      <ChartTooltip label={label ?? t('exercises.detail.weightProgression')} width={width} height={height}
+        selected={selected} onSelect={setSelected} onPick={onPick} points={pts}
+        describe={(i) => [`${fmt(data[i].weight)}${note ? ` · ${note}` : ''}`, data[i].sub ?? data[i].date]} />
       {/* Tap-to-read bubble: mirrors web tooltip content "{weight} {unit} · Max weight". Web
           reads it through ChartTooltip instead. */}
-      {sel && selected != null && Platform.OS !== 'web' ? (
+      {sel && selected != null && !hideBubble && Platform.OS !== 'web' ? (
         <View
           pointerEvents="none"
           className="absolute rounded-lg border border-surface-border bg-surface-raised px-2 py-1"
@@ -209,7 +248,7 @@ export function ExerciseHistoryChart({
           }}
         >
           <AppText variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
-            {data[selected].weight} {unit}{note ? ` · ${note}` : ''}
+            {fmt(data[selected].weight)}{note ? ` · ${note}` : ''}
           </AppText>
           {data[selected].sub ? (
             <AppText variant="caption" color="muted">{data[selected].sub}</AppText>
