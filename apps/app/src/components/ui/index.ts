@@ -57,6 +57,8 @@ export { DateInput } from './DateInput'
 
 // Data display
 export { ListRow } from './ListRow'
+export { StatTile } from './StatTile'
+export type { StatTileTone } from './StatTile'
 
 // Settings list — grouped iOS-style rows, reusable for any preferences screen
 export { SettingsGroup } from './SettingsGroup'

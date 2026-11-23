@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics'
 import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop } from 'react-native-svg'
 import { formatNumber, useTranslation } from '@lyftr/shared'
 import { AppText, ChartTooltip } from '../ui'
-import { pickXTicks } from './chartTicks'
+import { niceScale, pickXTicks } from './chartTicks'
 import { useTheme } from '../../theme/useTheme'
 
 // Weight-progression chart for ExerciseDetail. Ported from web's recharts LineChart
@@ -51,28 +51,8 @@ function monotonePath(pts: { x: number; y: number }[]): string {
   return d
 }
 
-// Round `x` to a "nice" 1/2/5/10 magnitude — the classic axis-tick heuristic, so the Y
-// scale lands on human numbers (200 / 220 / 240) instead of raw data min/max.
-function niceNum(x: number, round: boolean): number {
-  const exp = Math.floor(Math.log10(x))
-  const frac = x / Math.pow(10, exp)
-  let nf: number
-  if (round) nf = frac < 1.5 ? 1 : frac < 3 ? 2 : frac < 7 ? 5 : 10
-  else nf = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10
-  return nf * Math.pow(10, exp)
-}
-
-// A padded, rounded [lo, hi] domain + evenly-spaced tick values for the Y axis.
-function niceScale(min: number, max: number, count = 3): { lo: number; hi: number; ticks: number[] } {
-  if (max - min < 1e-9) return { lo: min - 1, hi: min + 1, ticks: [min] } // flat line
-  const step = niceNum((max - min) / (count - 1), true)
-  const lo = Math.floor(min / step) * step
-  const hi = Math.ceil(max / step) * step
-  const ticks: number[] = []
-  for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100)
-  return { lo, hi, ticks }
-}
-
+// Past this many points a dot each is noise: only records and the chosen point are drawn.
+const DENSE = 40
 const LABEL_FONT = 10
 const textWidth = (s: string) => s.length * LABEL_FONT * 0.6
 
@@ -89,6 +69,8 @@ export function ExerciseHistoryChart({
   onPick,
   formatValue,
   hideBubble,
+  pinned,
+  integerTicks,
 }: {
   data: ChartPoint[]
   width: number
@@ -110,6 +92,10 @@ export function ExerciseHistoryChart({
   formatValue?: (v: number) => string
   /** Drop the native tap bubble (the caller shows the pick elsewhere). */
   hideBubble?: boolean
+  /** A point that stays marked without a tooltip or bubble (the caller shows it elsewhere). */
+  pinned?: number | null
+  /** Whole-number y ticks, for counts. */
+  integerTicks?: boolean
 }) {
   const { colors, brand } = useTheme()
   const { t } = useTranslation()
@@ -129,7 +115,7 @@ export function ExerciseHistoryChart({
   const axisH = 18 // room for x-axis date labels below the plot
 
   const weights = data.map((d) => d.weight)
-  const { lo, hi, ticks } = niceScale(Math.min(...weights), Math.max(...weights))
+  const { lo, hi, ticks } = niceScale(Math.min(...weights), Math.max(...weights), 3, integerTicks)
   // Gutter for the Y labels: the longest one plus a 12px gap before the plot.
   const padLeft = Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
   const plotW = width - padLeft - padRight
@@ -143,7 +129,10 @@ export function ExerciseHistoryChart({
   const xTicks = pickXTicks(pts.map((p) => p.x), data.map((d) => textWidth(d.date)), padLeft, width - padRight)
   const hl = new Set(highlight ?? [])
 
-  const sel = selected != null ? pts[selected] : null
+  // The marker follows the pointer, else the pinned point; only a pointed-at one gets a tooltip.
+  const active = selected ?? pinned ?? null
+  const sel = active != null ? pts[active] : null
+  const dense = data.length > DENSE
 
   // Area under the curve = the line path, dropped to the plot baseline and closed.
   const baseline = padTop + plotH
@@ -184,19 +173,20 @@ export function ExerciseHistoryChart({
         {pts.map((p, i) => {
           if (hl.has(i)) {
             return (
-              <Circle key={i} cx={p.x} cy={p.y} r={selected === i ? 8 : 7}
+              <Circle key={i} cx={p.x} cy={p.y} r={active === i ? 8 : 7}
                 fill={brand.warning} stroke="#ffffff" strokeWidth={2.5} />
             )
           }
+          if (dense && active !== i) return null
           return (
             <Circle
               key={i}
               cx={p.x}
               cy={p.y}
-              r={selected === i ? 5 : 3}
-              fill={selected === i ? '#ffffff' : STROKE}
+              r={active === i ? 5 : 3}
+              fill={active === i ? '#ffffff' : STROKE}
               stroke={STROKE}
-              strokeWidth={selected === i ? 2.5 : 0}
+              strokeWidth={active === i ? 2.5 : 0}
             />
           )
         })}
@@ -234,7 +224,7 @@ export function ExerciseHistoryChart({
         })}
       </Svg>
       <ChartTooltip label={label ?? t('exercises.detail.weightProgression')} width={width} height={height}
-        selected={selected} onSelect={setSelected} onPick={onPick} points={pts}
+        selected={active} onSelect={setSelected} onPick={onPick} points={pts} tooltip={selected != null}
         describe={(i) => [`${fmt(data[i].weight)}${note ? ` · ${note}` : ''}`, data[i].sub ?? data[i].date]} />
       {/* Tap-to-read bubble: mirrors web tooltip content "{weight} {unit} · Max weight". Web
           reads it through ChartTooltip instead. */}

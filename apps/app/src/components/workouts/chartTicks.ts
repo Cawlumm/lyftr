@@ -26,3 +26,27 @@ export function pickXTicks(xs: number[], widths: number[], plotLeft: number, plo
   kept.push(last)
   return kept
 }
+
+// Round `x` to a "nice" 1/2/5/10 magnitude — the classic axis-tick heuristic, so the Y
+// scale lands on human numbers (200 / 220 / 240) instead of raw data min/max.
+function niceNum(x: number, round: boolean): number {
+  const exp = Math.floor(Math.log10(x))
+  const frac = x / Math.pow(10, exp)
+  let nf: number
+  if (round) nf = frac < 1.5 ? 1 : frac < 3 ? 2 : frac < 7 ? 5 : 10
+  else nf = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10
+  return nf * Math.pow(10, exp)
+}
+
+// A padded, rounded [lo, hi] domain + evenly-spaced tick values for the Y axis.
+// `integer` keeps every tick a whole number (rep counts): the step is never below 1.
+export function niceScale(min: number, max: number, count = 3, integer = false): { lo: number; hi: number; ticks: number[] } {
+  if (max - min < 1e-9) return { lo: min - 1, hi: min + 1, ticks: [min] } // flat line
+  const raw = niceNum((max - min) / (count - 1), true)
+  const step = integer ? Math.max(1, Math.round(raw)) : raw
+  const lo = Math.floor(min / step) * step
+  const hi = Math.ceil(max / step) * step
+  const ticks: number[] = []
+  for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100)
+  return { lo, hi, ticks }
+}

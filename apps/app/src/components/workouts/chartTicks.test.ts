@@ -1,4 +1,4 @@
-import { pickXTicks } from './chartTicks'
+import { niceScale, pickXTicks } from './chartTicks'
 
 const FONT = 10
 const w = (labels: string[]) => labels.map((l) => l.length * FONT * 0.6)
@@ -44,5 +44,18 @@ describe('pickXTicks', () => {
   it('tiny widths still return first and last', () => {
     const xs = [0, 2, 4, 6]
     expect(pickXTicks(xs, [30, 30, 30, 30], 0, 6)).toEqual([0, 3])
+  })
+})
+
+describe('niceScale', () => {
+  it('lands on fractional ticks by default', () => {
+    expect(niceScale(8, 9).ticks).toEqual([8, 8.5, 9])
+  })
+
+  it('integerTicks keeps every tick whole with a step of at least 1', () => {
+    const { ticks, lo, hi } = niceScale(8, 9, 3, true)
+    expect(ticks).toEqual([8, 9])
+    expect([lo, hi]).toEqual([8, 9])
+    expect(niceScale(3, 41, 3, true).ticks.every(Number.isInteger)).toBe(true)
   })
 })

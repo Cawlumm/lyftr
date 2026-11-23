@@ -26,6 +26,7 @@ import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { swallowEscapeKeyup } from '../ui/overlay'
 import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
+import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
 import {
@@ -363,12 +364,7 @@ export function GymModeWorkout() {
   }
 
   const addExerciseFromPicker = (exercise: Exercise) => {
-    addExercise({
-      exercise_id: exercise.id,
-      exercise,
-      notes: '',
-      sets: [{ set_number: 1, target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }],
-    })
+    addExercise(newSessionExercise(exercise))
     setShowPicker(false)
   }
 

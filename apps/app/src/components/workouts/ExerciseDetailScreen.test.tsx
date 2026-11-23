@@ -30,6 +30,11 @@ jest.mock('@lyftr/shared', () => {
   const actual = jest.requireActual('@lyftr/shared')
   return { ...actual, customExercises: () => mockSupported, customExercisePhotos: () => mockPhotos }
 })
+// The history block reads the server's capability flag; the unit tests assume a current server.
+jest.mock('../../lib/lyftr', () => {
+  const actual = jest.requireActual('../../lib/lyftr')
+  return { ...actual, useServerInfo: () => ({ exercise_history: true }) }
+})
 const mockPick = jest.fn()
 jest.mock('../../lib/exercisePhoto', () => ({
   cameraSupported: true,
@@ -46,10 +51,18 @@ const base: Exercise = {
 }
 const customRow: Exercise = { ...base, is_custom: true, archived: false, description: '1. keep it slow' }
 
+const neverDone = {
+  workouts: 0, bodyweight: false, last: null, best_set: null, est_1rm: null, records: [], bodyweight_records: null,
+  recent: [], record_workout_ids: [], range_counts: { '30': 0, '90': 0, '365': 0, all: 0 },
+}
+const mockHistory = () => {
+  jest.spyOn(client.exerciseAPI, 'getSummary').mockResolvedValue(neverDone)
+  jest.spyOn(client.exerciseAPI, 'getProgress').mockResolvedValue({ bucket: 'workout', points: [], last_started_at: null })
+}
+
 const load = async (ex: Exercise) => {
   jest.spyOn(client.exerciseAPI, 'get').mockResolvedValue(ex)
-  jest.spyOn(client.exerciseAPI, 'getPRs').mockResolvedValue(null as never)
-  jest.spyOn(client.exerciseAPI, 'getHistory').mockResolvedValue([])
+  mockHistory()
   await render(<ExerciseDetailScreen backFallback="/workouts" />)
   await screen.findByText(ex.name)
 }
@@ -191,8 +204,7 @@ describe('ExerciseDetailScreen custom exercises', () => {
     it('falls back to the session copy of a custom exercise when the server cannot be reached', async () => {
       inSession({ ...customRow, name: 'Offline Copy' })
       jest.spyOn(client.exerciseAPI, 'get').mockRejectedValue(new Error('offline'))
-      jest.spyOn(client.exerciseAPI, 'getPRs').mockResolvedValue(null as never)
-      jest.spyOn(client.exerciseAPI, 'getHistory').mockResolvedValue([])
+      mockHistory()
       await render(<ExerciseDetailScreen backFallback="/workouts" />)
       expect(await screen.findByText('Offline Copy')).toBeTruthy()
     })
@@ -200,8 +212,7 @@ describe('ExerciseDetailScreen custom exercises', () => {
     it('keeps using the session copy of a catalog exercise without a fetch', async () => {
       inSession({ ...base, name: 'Catalog Copy' })
       const get = jest.spyOn(client.exerciseAPI, 'get')
-      jest.spyOn(client.exerciseAPI, 'getPRs').mockResolvedValue(null as never)
-      jest.spyOn(client.exerciseAPI, 'getHistory').mockResolvedValue([])
+      mockHistory()
       await render(<ExerciseDetailScreen backFallback="/workouts" />)
       expect(await screen.findByText('Catalog Copy')).toBeTruthy()
       expect(get).not.toHaveBeenCalled()
@@ -213,6 +224,33 @@ describe('ExerciseDetailScreen custom exercises', () => {
     expect(screen.getByText(/Merged\./)).toBeTruthy()
     await fireEvent.press(screen.getByText('View that exercise'))
     expect(mockReplace).toHaveBeenCalledWith('/workouts/exercise/9')
+  })
+})
+
+describe('ExerciseDetailScreen history', () => {
+  it('puts the history block right under the title, before the instructions', async () => {
+    await load(base)
+    expect(await screen.findByText('Your progress starts here')).toBeTruthy()
+    const text = JSON.stringify(screen.toJSON())
+    expect(text.indexOf('Your progress starts here')).toBeLessThan(text.indexOf('Instructions'))
+  })
+
+  it('no longer asks for the old prs and history endpoints', async () => {
+    const prs = jest.spyOn(client.exerciseAPI, 'getPRs')
+    const hist = jest.spyOn(client.exerciseAPI, 'getHistory')
+    await load(base)
+    await screen.findByText('Your progress starts here')
+    expect(prs).not.toHaveBeenCalled()
+    expect(hist).not.toHaveBeenCalled()
+  })
+
+  it('keeps the page when the history fails to load, with a retry inside the block', async () => {
+    jest.spyOn(client.exerciseAPI, 'get').mockResolvedValue(base)
+    jest.spyOn(client.exerciseAPI, 'getSummary').mockRejectedValue(new Error('boom'))
+    await render(<ExerciseDetailScreen backFallback="/workouts" />)
+    expect(await screen.findByText("Couldn't load your history")).toBeTruthy()
+    expect(screen.getByText('Soleus Slouch')).toBeTruthy()
+    expect(screen.queryByText("Couldn't load this exercise")).toBeNull()
   })
 })
 

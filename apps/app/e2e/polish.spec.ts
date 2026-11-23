@@ -82,7 +82,7 @@ test.describe('Route walk, signed in', () => {
       if (!body.data) throw new Error(`seed failed: ${JSON.stringify(body)}`)
       return body.data
     }
-    const exercises = await data(request.get(`${API}/exercises?limit=2`, { headers }))
+    const exercises = await data(request.get(`${API}/exercises?equipment=barbell&limit=2`, { headers }))
     ids.exercise = exercises[0].id
     ids.exercise2 = exercises[1].id
     ids.custom = (await data(request.post(`${API}/exercises`, {
@@ -96,6 +96,11 @@ test.describe('Route walk, signed in', () => {
       headers,
       data: { name: 'Polish walk workout', duration: 2700, started_at: now.toISOString(), exercises: [ids.exercise, ids.exercise2].map((id, i) => ({ exercise_id: id, order_index: i, notes: '', superset_group: 1, sets })) },
     }))).id
+    // A second, earlier workout so the exercise page draws its chart and a list to open.
+    await data(request.post(`${API}/workouts`, {
+      headers,
+      data: { name: 'Polish walk workout earlier', duration: 2700, started_at: new Date(now.getTime() - 3 * 86400000).toISOString(), exercises: [{ exercise_id: ids.exercise, order_index: 0, notes: '', sets: [{ set_number: 1, reps: 8, weight: 125 }] }] },
+    }))
     ids.program = (await data(request.post(`${API}/programs`, {
       headers,
       data: {
@@ -122,6 +127,7 @@ test.describe('Route walk, signed in', () => {
     ['workout-edit', () => `/workouts/${ids.workout}/edit`],
     ['exercises', () => '/workouts/exercises'],
     ['exercise-detail', () => `/workouts/exercise/${ids.exercise}`],
+    ['exercise-workouts', () => `/workouts/exercise/${ids.exercise}/workouts`],
     ['exercise-new', () => '/workouts/exercise/new'],
     ['exercise-custom', () => `/workouts/exercise/${ids.custom}`],
     ['exercise-edit', () => `/workouts/exercise/${ids.custom}/edit`],
@@ -130,6 +136,7 @@ test.describe('Route walk, signed in', () => {
     ['program-detail', () => `/programs/${ids.program}`],
     ['program-edit', () => `/programs/${ids.program}/edit`],
     ['program-exercise', () => `/programs/exercise/${ids.exercise}`],
+    ['program-exercise-workouts', () => `/programs/exercise/${ids.exercise}/workouts`],
     ['program-exercise-new', () => '/programs/exercise/new'],
     ['nutrition', () => '/nutrition'],
     ['nutrition-log', () => '/nutrition/log'],

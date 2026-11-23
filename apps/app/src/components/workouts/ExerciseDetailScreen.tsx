@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
-import { subDays } from 'date-fns'
-import { Archive, ArchiveRestore, ArrowLeft, Camera, Dumbbell, ImagePlus, Merge, MoreVertical, Trash2, Trophy } from '../ui/icons'
+import { Archive, ArchiveRestore, ArrowLeft, Camera, Dumbbell, ImagePlus, Merge, MoreVertical, Trash2 } from '../ui/icons'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -19,16 +18,13 @@ import {
   customExercises,
   uiMessage,
   exerciseSteps,
-  displayWeight,
-  weightShort,
   type Exercise,
-  type ExerciseHistoryPoint,
-  type PersonalRecord, type UiMessage, formatDate, useTranslation
+  type UiMessage, useTranslation
 } from '@lyftr/shared'
 import { interactive, TOUCH_MIN, touchTarget } from '../ui/interaction'
-import { ActionSheet, AppText, Button, CollapsibleChips, ErrorState, Menu, Screen, scrollBleed, SegmentedControl, Toast, editAction, linkProps, type SheetAction } from '../ui'
+import { ActionSheet, AppText, Button, CollapsibleChips, ErrorState, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
 import { MuscleDiagram } from './MuscleDiagram'
-import { ExerciseHistoryChart, type ChartPoint } from './ExerciseHistoryChart'
+import { HistorySection } from './history/HistorySection'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { cameraSupported, uploadPart, type PhotoSource } from '../../lib/exercisePhoto'
@@ -43,8 +39,8 @@ import { ExerciseImage } from './ExerciseImage'
 import { InstructionSteps } from './InstructionSteps'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 
-// An exercise's page: muscles worked (front/back diagram), image, tags, other muscles, personal
-// record, weight history and instructions. On one of your own exercises it also edits, changes
+// An exercise's page: muscles worked (front/back diagram), image, tags, other muscles, history
+// (last time, records, progress, recent workouts) and instructions. On one of your own exercises it also edits, changes
 // the photo, archives (undone from the toast) and merges into another.
 //
 // This is the SHARED screen body: it's mounted by a thin route in every tab stack that
@@ -54,10 +50,6 @@ import { MergeExerciseSheet } from './MergeExerciseSheet'
 // stack. `backFallback` is where a deep-link with no history returns to (its own tab root).
 
 const BACK_HIT = touchTarget(36, 36)
-
-const HISTORY_PERIODS = ['1m', '3m', '6m', 'All'] as const
-type HistoryPeriod = typeof HISTORY_PERIODS[number]
-const HISTORY_DAYS: Record<HistoryPeriod, number | null> = { '1m': 30, '3m': 90, '6m': 180, 'All': null }
 
 // Web's loading state: a centered pulsing Dumbbell (animate-pulse). Reanimated opacity
 // loop is the RN analog (CSS keyframes have no RN equivalent).
@@ -91,8 +83,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   useEffect(() => {
     fetchSettings()
   }, [fetchSettings])
-  const { colors, brand, accent } = useTheme()
-  const wUnit = weightShort(settings.weight_unit)
+  const { colors, accent } = useTheme()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
 
@@ -100,9 +91,6 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(backFallback))
 
   const [exercise, setExercise] = useState<Exercise | null>(null)
-  const [pr, setPR] = useState<PersonalRecord | null>(null)
-  const [history, setHistory] = useState<ExerciseHistoryPoint[]>([])
-  const [historyPeriod, setHistoryPeriod] = useState<HistoryPeriod>('3m')
   const [imgFailed, setImgFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   // A UiMessage rather than a sentence, so a failure already on screen follows a language switch.
@@ -110,7 +98,6 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // Bumping this re-runs the load effect — three lines, rather than restructuring a
   // working effect to gain a retry button.
   const [retryKey, setRetryKey] = useState(0)
-  const [chartWidth, setChartWidth] = useState(0)
   const serverInfo = useServerInfo()
   const canManage = customExercises(serverInfo)
   const photosOn = customExercisePhotos(serverInfo)
@@ -141,17 +128,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       : client.exerciseAPI.get(id).catch((err) => { if (fromSession) return fromSession; throw err })
 
     let cancelled = false
-    Promise.all([
-      exercisePromise,
-      client.exerciseAPI.getPRs(id).catch(() => null),
-      client.exerciseAPI.getHistory(id, 50).catch(() => []),
-    ])
-      .then(([ex, prData, histData]) => {
-        if (cancelled) return
-        setExercise(ex)
-        setPR(prData)
-        setHistory(histData || [])
-      })
+    exercisePromise
+      .then((ex) => { if (!cancelled) setExercise(ex) })
       .catch((err) => { if (!cancelled) setError({ key: 'errors.unknown', cause: err }) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -167,13 +145,6 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     if (!focusedOnce.current) { focusedOnce.current = true; return }
     if (editable.current) setRetryKey((k) => k + 1)
   }, []))
-
-  const filteredHistory = useMemo(() => {
-    const days = HISTORY_DAYS[historyPeriod]
-    if (days == null) return history
-    const cutoff = subDays(new Date(), days).getTime()
-    return history.filter((h) => new Date(h.date).getTime() >= cutoff)
-  }, [history, historyPeriod])
 
   // A dropped connection used to goBack() — off the screen, no explanation, nothing to
   // retry. Say what happened and leave them where they tapped.
@@ -322,11 +293,6 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   ) : null
 
   const equipLabel = equipmentLabel(exercise.equipment)
-  const periodOptions = HISTORY_PERIODS.map((p) => ({ value: p, label: t(`exercises.detail.period.${p}`) }))
-  const chartData: ChartPoint[] = [...filteredHistory].reverse().map((h) => ({
-    date: formatDate(new Date(h.date), 'numericMonthDay'),
-    weight: displayWeight(h.max_weight, wUnit),
-  }))
 
   // A custom exercise's own picture replaces the catalog image; while it loads the hero's space is
   // held so the page does not jump, and a failed load drops back to the no-image layout.
@@ -408,52 +374,10 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       </View>
     </View>
   ) : null
-  // Personal record — gold "achievement" treatment: tinted card + trophy chip, a hero weight,
-  // and a divided Est. 1RM footer.
-  const prCard = pr && pr.weight > 0 ? (
-    <View className="rounded-2xl border border-warning-500/25 bg-warning-500/[0.06] p-4">
-      <View className="flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2">
-          <View className="h-7 w-7 items-center justify-center rounded-full bg-warning-500/15">
-            <Trophy size={15} color={brand.warningSoft} />
-          </View>
-          <AppText variant="label" color="muted" className="uppercase">{t('exercises.detail.personalBest')}</AppText>
-        </View>
-        <AppText variant="caption" color="muted">{formatDate(new Date(pr.date), 'monthDayYear')}</AppText>
-      </View>
-
-      <View className="mt-3 flex-row items-end gap-2">
-        <Text className="font-display text-3xl text-tx-primary" style={{ fontVariant: ['tabular-nums'] }}>
-          {displayWeight(pr.weight, wUnit)}
-        </Text>
-        <AppText variant="body" color="muted" className="mb-1">{t('exercises.detail.bestSet', { unit: wUnit, count: pr.reps })}</AppText>
-      </View>
-
-      <View className="mt-3 flex-row items-center justify-between border-t border-warning-500/15 pt-3">
-        <AppText variant="caption" color="muted">{t('exercises.detail.estimated1rm')}</AppText>
-        <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>
-          {displayWeight(pr.estimated_1rm, wUnit)} {wUnit}
-        </AppText>
-      </View>
-    </View>
-  ) : null
-  const historyCard = history.length >= 2 ? (
-    <View className="rounded-2xl border border-surface-border bg-surface-raised p-4">
-      {/* Label + period selector STACKED: the 4-option control + label don't fit
-          on one row at real device widths (overflowed/clipped the card). */}
-      <AppText variant="label" color="muted" className="mb-3 uppercase">{t('exercises.detail.weightProgression')}</AppText>
-      <SegmentedControl size="sm" className="mb-3" options={periodOptions} value={historyPeriod} onChange={setHistoryPeriod} />
-      <View onLayout={(e) => setChartWidth(e.nativeEvent.layout.width)}>
-        {chartData.length < 2 ? (
-          <View className="h-[110px] items-center justify-center">
-            <AppText variant="body" color="muted">{t('exercises.detail.noPeriodData')}</AppText>
-          </View>
-        ) : (
-          <ExerciseHistoryChart data={chartData} width={chartWidth} unit={wUnit} />
-        )}
-      </View>
-    </View>
-  ) : null
+  // Under the title in every state (phone and wide), so the block never moves while it loads.
+  const historyBlock = (
+    <HistorySection exercise={exercise} unit={settings.weight_unit} listHref={`${detailPath(exercise.id)}/workouts`} />
+  )
   const instructionsCard = (
     <InstructionSteps
       steps={exerciseSteps(exercise)}
@@ -489,8 +413,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
                 {secondaryBlock}
               </View>
               <View className="gap-5" style={{ flexGrow: 7, flexShrink: 1, flexBasis: 0 }}>
-                {prCard}
-                {historyCard}
+                {historyBlock}
                 {instructionsCard}
               </View>
             </View>
@@ -547,15 +470,13 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
           {titleBlock}
 
+          {historyBlock}
+
           {instructionsCard}
 
           {musclesCard}
 
           {secondaryBlock}
-
-          {prCard}
-
-          {historyCard}
         </View>
       </ScrollView>
       {overlays}
