@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"log"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -131,6 +132,69 @@ func (h *Handler) GetExerciseHistory(c *gin.Context) {
 		return
 	}
 	utils.OK(c, history)
+}
+
+// intQuery reads an integer query parameter inside [lo, hi]; anything else is absent, so a
+// bad value falls back to the default instead of failing the request.
+func intQuery(c *gin.Context, key string, lo, hi int) (int, bool) {
+	v, err := strconv.Atoi(c.Query(key))
+	if err != nil || v < lo || v > hi {
+		return 0, false
+	}
+	return v, true
+}
+
+func (h *Handler) GetExerciseSummary(c *gin.Context) {
+	uid := middleware.UserID(c)
+	exerciseID, ok := exerciseIDParam(c)
+	if !ok || h.exerciseHidden(c, uid, exerciseID) {
+		return
+	}
+	sum, err := h.s.Workout.ExerciseSummary(uid, exerciseID, stores.RangeCutoffs{
+		D30: h.daysAgoDay(uid, 30), D90: h.daysAgoDay(uid, 90), D365: h.daysAgoDay(uid, 365),
+	})
+	if utils.DBError(c, err) {
+		return
+	}
+	utils.OK(c, sum)
+}
+
+func (h *Handler) GetExerciseProgress(c *gin.Context) {
+	uid := middleware.UserID(c)
+	exerciseID, ok := exerciseIDParam(c)
+	if !ok || h.exerciseHidden(c, uid, exerciseID) {
+		return
+	}
+	since := ""
+	if days, ok := intQuery(c, "days", 1, 3650); ok {
+		since = h.daysAgoDay(uid, days)
+	}
+	progress, err := h.s.Workout.ExerciseProgress(uid, exerciseID, since)
+	if utils.DBError(c, err) {
+		return
+	}
+	utils.OK(c, progress)
+}
+
+func (h *Handler) GetExerciseWorkouts(c *gin.Context) {
+	uid := middleware.UserID(c)
+	exerciseID, ok := exerciseIDParam(c)
+	if !ok || h.exerciseHidden(c, uid, exerciseID) {
+		return
+	}
+	offset, ok := intQuery(c, "offset", 0, math.MaxInt32)
+	if !ok {
+		offset = 0
+	}
+	limit, ok := intQuery(c, "limit", 1, 50)
+	if !ok {
+		limit = 20
+	}
+	items, err := h.s.Workout.ExerciseWorkouts(uid, exerciseID, offset, limit)
+	if utils.DBError(c, err) {
+		return
+	}
+	utils.OK(c, items)
 }
 
 // RefreshExerciseCache runs the scheduled catalog pass now, importing every upstream
