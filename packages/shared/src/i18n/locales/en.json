@@ -1489,6 +1489,129 @@
       "musclesWorkedLabel": "Works {{primary}}; also {{secondary}}",
       "musclesWorkedLabelOne": "Works {{primary}}"
     },
+    "history": {
+      "lastTime": "Last time · {{when}}",
+      "today": "today",
+      "yesterday": "yesterday",
+      "daysAgo_one": "{{amount}} day ago",
+      "daysAgo_other": "{{amount}} days ago",
+      "openWorkout": "Open that workout",
+      "tiles": {
+        "bestSet": "Best set",
+        "estMax": "Est. max",
+        "totalReps": "Total reps",
+        "workouts": "Workouts"
+      },
+      "progress": {
+        "title": "Your progress"
+      },
+      "trendUpPct": "Up {{pct}}%",
+      "trendDownPct": "Down {{pct}}%",
+      "trendReps_one": "{{sign}}{{amount}} rep",
+      "trendReps_other": "{{sign}}{{amount}} reps",
+      "since": "{{delta}} since {{date}}",
+      "metric": {
+        "est_1rm": {
+          "label": "Est. max",
+          "help": "The most you could likely lift once, worked out from your best set."
+        },
+        "max_weight": {
+          "label": "Heaviest",
+          "help": "The heaviest weight you lifted in the workout."
+        },
+        "volume": {
+          "label": "Volume",
+          "help": "Weight × reps for every set, added up."
+        },
+        "best_reps": {
+          "label": "Best set",
+          "help": "Most reps you did in one set."
+        },
+        "total_reps": {
+          "label": "Total reps",
+          "help": "All reps in the workout added up."
+        },
+        "max_added": {
+          "label": "Added weight",
+          "help": "Extra weight on a belt or vest, when you log it."
+        }
+      },
+      "range": {
+        "1m": "Month",
+        "3m": "3 months",
+        "1y": "Year",
+        "all": "All"
+      },
+      "rangeLabel": "Time range",
+      "metricLabel": "What to show",
+      "rangeEmpty": {
+        "1m": "Nothing in the last month",
+        "3m": "Nothing in the last 3 months",
+        "1y": "Nothing in the last year"
+      },
+      "lastDone": "Last done {{date}}",
+      "showAll": "Show all",
+      "oneInRange": "Only one workout in this range",
+      "tapHint": "Tap a point to see that workout",
+      "legendRecord": "Record",
+      "weekly": "One point per week",
+      "monthly": "One point per month",
+      "bucket": {
+        "weekOf": "Week of {{date}}",
+        "monthOf": "{{month}}",
+        "workouts_one": "{{amount}} workout",
+        "workouts_other": "{{amount}} workouts"
+      },
+      "one": {
+        "title": "One more workout and your chart appears",
+        "body": "You need two to see a trend."
+      },
+      "bwNote": "No weight logged, so we track reps instead.",
+      "records": {
+        "title": "Personal records",
+        "help": "Your heaviest weight for each number of reps",
+        "helpBw": "Your best reps and added weight",
+        "reps_one": "{{amount}} rep",
+        "reps_other": "{{amount}} reps",
+        "new": "{{label}} · new",
+        "notYet": "Not yet",
+        "bestSet": "Best set",
+        "mostTotal": "Most total",
+        "heaviestAdded": "Heaviest added"
+      },
+      "recent": {
+        "title": "Recent workouts",
+        "total_one": "{{amount}} in total",
+        "total_other": "{{amount}} in total",
+        "soFar_one": "{{amount}} so far",
+        "soFar_other": "{{amount}} so far",
+        "seeAll_one": "See all {{amount}} workout",
+        "seeAll_other": "See all {{amount}} workouts",
+        "record": "Record"
+      },
+      "list": {
+        "title": "Workouts with {{name}}",
+        "loadMore": "Load more"
+      },
+      "empty": {
+        "title": "Your progress starts here",
+        "body": "Do this exercise in a workout. Your chart, records and past workouts will show up here.",
+        "start": "Start a workout with it",
+        "add": "Add it to your workout",
+        "go": "Go to your workout"
+      },
+      "units": {
+        "set": "{{weight}} × {{reps}}",
+        "addedSet": "+{{weight}} × {{reps}}",
+        "reps_one": "{{amount}} rep",
+        "reps_other": "{{amount}} reps",
+        "repsList_one": "{{list}} rep",
+        "repsList_other": "{{list}} reps",
+        "addedWeight": "+{{value}} {{unit}}"
+      },
+      "loading": "Loading your history",
+      "loadFailed": "Couldn't load your history"
+    },
     "custom": {
       "badge": "Custom",
       "badgeLabel": "Custom exercise",

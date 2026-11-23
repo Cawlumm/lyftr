@@ -1,4 +1,4 @@
-import { registrationOpen, demoMode, customExercises, customExercisePhotos } from './useServerInfo'
+import { registrationOpen, demoMode, customExercises, customExercisePhotos, exerciseHistory } from './useServerInfo'
 
 // The one rule worth pinning: which values hide the "Create account" affordance.
 // Getting the absent case backwards would hide signup on every server older than the
@@ -73,5 +73,14 @@ describe('customExercisePhotos', () => {
     expect(customExercisePhotos({ name: 'lyftr', version: '0.1.0' })).toBe(false)
     expect(customExercisePhotos(null)).toBe(false)
     expect(customExercisePhotos(undefined)).toBe(false)
+  })
+})
+
+describe('exerciseHistory', () => {
+  it('is on only when the server explicitly says so', () => {
+    expect(exerciseHistory({ name: 'lyftr', version: '1.0.0', exercise_history: true })).toBe(true)
+    expect(exerciseHistory({ name: 'lyftr', version: '0.1.0' })).toBe(false)
+    expect(exerciseHistory(null)).toBe(false)
+    expect(exerciseHistory(undefined)).toBe(false)
   })
 })

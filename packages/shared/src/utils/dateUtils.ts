@@ -127,6 +127,16 @@ export const daysAgoStr = (n: number): string => {
 }
 
 /**
+ * Whole calendar days from `dayA` to `dayB` (both YYYY-MM-DD), never negative: a day in the
+ * future reads as 0. Counted in UTC on the day strings, so DST never makes a day 23 hours.
+ */
+export const daysBetween = (dayA: string, dayB: string): number => {
+  const ms = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
+  const n = Math.round((ms(dayB) - ms(dayA)) / 86_400_000)
+  return Number.isNaN(n) ? 0 : Math.max(0, n)
+}
+
+/**
  * The device's UTC offset in minutes at `iso` (default: now). New York in summer is
  * -240.
  *

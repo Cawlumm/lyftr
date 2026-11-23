@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, defaultWorkoutName, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
+import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, defaultWorkoutName, daysBetween, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
 import { i18n } from '../i18n'
 
 
@@ -390,5 +390,23 @@ describe('dateToDay', () => {
   it('reads the local day, not the UTC day', () => {
     expect(inZone('Pacific/Auckland', "dateToDay(new Date('2026-06-15T20:00:00Z'))")).toBe('2026-06-16')
     expect(inZone('America/Los_Angeles', "dateToDay(new Date('2026-06-16T03:00:00Z'))")).toBe('2026-06-15')
+  })
+})
+
+describe('daysBetween', () => {
+  it('counts calendar days', () => {
+    expect(daysBetween('2026-11-16', '2026-11-23')).toBe(7)
+    expect(daysBetween('2026-11-23', '2026-11-23')).toBe(0)
+  })
+  it('crosses month, year and leap day', () => {
+    expect(daysBetween('2025-12-31', '2026-01-01')).toBe(1)
+    expect(daysBetween('2024-02-28', '2024-03-01')).toBe(2)
+  })
+  it('is exact across a DST change', () => {
+    expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2)
+    expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2)
+  })
+  it('clamps a future day to 0', () => {
+    expect(daysBetween('2026-11-25', '2026-11-23')).toBe(0)
   })
 })
