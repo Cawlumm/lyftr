@@ -1768,6 +1768,104 @@
       "note": "Nota"
     }
   },
+  "yearReview": {
+    "title": "Resumen del año",
+    "bannerTitle": "Tu {{year}} en Lyftr está listo",
+    "bannerBody": "Ver tu año",
+    "dismiss": "Ocultar",
+    "close": "Cerrar",
+    "prev": "Tarjeta anterior",
+    "next": "Tarjeta siguiente",
+    "share": "Compartir esta tarjeta",
+    "progress": "Tarjeta {{n}} de {{total}}",
+    "loadFailed": "No se pudo cargar tu resumen del año.",
+    "settingsRow": "Resumen del año",
+    "hello": {
+      "title": "Tu {{year}}, {{name}}",
+      "titleNoName": "Tu {{year}}",
+      "body": "Un año de entrenamiento en siete tarjetas. Toca siguiente o comparte la que quieras."
+    },
+    "howOften": {
+      "label": "Con qué frecuencia",
+      "workouts_one": "{{value}} entrenamiento",
+      "workouts_many": "{{value}} de entrenamientos",
+      "workouts_other": "{{value}} entrenamientos",
+      "time": "Tiempo levantando {{value}}",
+      "streak_one": "Mejor racha {{count}} semana",
+      "streak_many": "Mejor racha {{count}} de semanas",
+      "streak_other": "Mejor racha {{count}} semanas",
+      "weeksCaption": "Cada semana del año",
+      "legend": "Más oscuro = más entrenamientos esa semana."
+    },
+    "total": {
+      "label": "Total levantado",
+      "compareLead": "Aproximadamente el peso de {{object}}.",
+      "compare": {
+        "car_one": "un coche",
+        "car_many": "{{count}} de coches",
+        "car_other": "{{count}} coches",
+        "bus_one": "un autobús escolar",
+        "bus_many": "{{count}} de autobuses escolares",
+        "bus_other": "{{count}} autobuses escolares",
+        "whale_one": "una ballena azul",
+        "whale_many": "{{count}} de ballenas azules",
+        "whale_other": "{{count}} ballenas azules",
+        "jet_one": "un jumbo",
+        "jet_many": "{{count}} de jumbos",
+        "jet_other": "{{count}} jumbos"
+      },
+      "byMonth": "Por mes"
+    },
+    "top": {
+      "label": "Tus mejores levantamientos",
+      "workouts_one": "{{value}} entrenamiento",
+      "workouts_many": "{{value}} de entrenamientos",
+      "workouts_other": "{{value}} entrenamientos",
+      "muscles": "Músculos"
+    },
+    "records": {
+      "label": "Récords",
+      "count_one": "{{value}} nuevo récord",
+      "count_many": "{{value}} de nuevos récords",
+      "count_other": "{{value}} nuevos récords",
+      "none": "Ningún récord nuevo este año. El próximo está por estrenar."
+    },
+    "rhythm": {
+      "label": "Tu ritmo",
+      "morning": "Entrenas por la mañana",
+      "midday": "Entrenas al mediodía",
+      "evening": "Entrenas por la tarde",
+      "night": "Entrenas por la noche",
+      "usual": "La mayoría de tus entrenamientos empiezan hacia las {{time}}",
+      "byWeekday": "Por día de la semana",
+      "busiest": "Mes más activo: {{month}}"
+    },
+    "summary": {
+      "label": "El {{year}} de {{name}}",
+      "title": "Año en Lyftr",
+      "workouts": "{{value}} entrenamientos",
+      "lifted": "{{value}} levantados",
+      "records": "{{value}} récords nuevos",
+      "training": "{{value}} entrenando",
+      "favourite": "Levantamiento favorito"
+    },
+    "footer": "Registrado con Lyftr · github.com/Cawlumm/lyftr",
+    "little": {
+      "title": "Tu resumen del año casi está listo",
+      "body_one": "Has registrado {{logged}} entrenamientos este año. Registra {{count}} más para desbloquear tu resumen de {{year}}.",
+      "body_many": "Has registrado {{logged}} entrenamientos este año. Registra {{count}} de entrenamientos más para desbloquear tu resumen de {{year}}.",
+      "body_other": "Has registrado {{logged}} entrenamientos este año. Registra {{count}} más para desbloquear tu resumen de {{year}}.",
+      "progressLabel": "{{logged}} de {{needed}} entrenamientos"
+    },
+    "sheet": {
+      "title": "Compartir esta tarjeta",
+      "showName": "Mostrar mi nombre",
+      "save": "Guardar imagen",
+      "share": "Compartir…",
+      "alt": "Vista previa de la tarjeta {{card}}",
+      "failed": "No se pudo crear la imagen."
+    }
+  },
   "nav": {
     "home": "Inicio",
     "workouts": "Entrenos",

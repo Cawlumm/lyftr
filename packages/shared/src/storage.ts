@@ -16,3 +16,6 @@ export const STORAGE_KEYS = {
   user: 'user',
   serverUrl: 'server_url',
 } as const
+
+// One flag per recap year, so dismissing 2026's banner doesn't hide 2027's.
+export const yearReviewDismissedKey = (year: number): string => `lyftr.yearReview.dismissed.${year}`

@@ -76,3 +76,8 @@ export function customExercisePhotos(info: ServerInfo | null | undefined): boole
 export function customExercises(info: ServerInfo | null | undefined): boolean {
   return info?.custom_exercises === true
 }
+
+// Whether the server serves the year-in-review rollup. Only an explicit true, like customExercises().
+export function yearReview(info: ServerInfo | null | undefined): boolean {
+  return info?.year_review === true
+}

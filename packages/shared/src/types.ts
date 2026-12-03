@@ -377,3 +377,48 @@ export interface ExerciseCacheStatus {
   last_failed?: boolean
   last_failure?: 'unreachable' | 'other' | null
 }
+
+export interface YearReviewMonth {
+  workouts: number
+  volume_lbs: number
+}
+
+export interface YearReviewExercise {
+  exercise_id: number
+  name: string
+  workouts: number
+  sets: number
+}
+
+export interface YearReviewMuscle {
+  muscle: string
+  sets: number
+}
+
+export interface YearReviewRecord {
+  exercise_id: number
+  name: string
+  before_lbs: number
+  best_lbs: number
+  gain_lbs: number
+}
+
+export interface YearReview {
+  year: number
+  min_workouts: number
+  eligible: boolean
+  workouts: number
+  duration_seconds: number
+  volume_lbs: number
+  sets: number
+  reps: number
+  best_week_streak: number
+  active_weeks: number
+  weeks: number[]
+  months: YearReviewMonth[]
+  weekdays: number[]
+  hours: number[]
+  top_exercises: YearReviewExercise[]
+  muscles: YearReviewMuscle[]
+  records: { count: number; top: YearReviewRecord[] }
+}

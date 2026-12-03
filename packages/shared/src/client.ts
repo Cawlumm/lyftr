@@ -30,6 +30,8 @@ export interface ServerInfo {
   custom_exercises?: boolean
   // Optional: read through customExercisePhotos(); only an explicit true offers photo upload.
   custom_exercise_photos?: boolean
+  // Optional: read through yearReview(); an older server has no /stats/year endpoint.
+  year_review?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -544,6 +546,11 @@ export function createClient(
     stats:  () => api.get<{ data: types.WeightStats }>('/weight/stats').then(unwrap),
   }
 
+  const statsAPI = {
+    year: (year?: number) =>
+      api.get<{ data: types.YearReview }>('/stats/year', { params: year === undefined ? undefined : { year } }).then(unwrap),
+  }
+
   const foodAPI = {
     list:    (date?: string) => api.get<{ data: types.FoodLog[] }>('/food', { params: { date } }).then(unwrap),
     log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLoggedOn(data)).then(unwrap),
@@ -570,6 +577,7 @@ export function createClient(
     exerciseAPI,
     programAPI,
     weightAPI,
+    statsAPI,
     foodAPI,
     savedFoodsAPI,
   }
