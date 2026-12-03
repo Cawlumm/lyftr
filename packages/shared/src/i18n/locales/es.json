@@ -233,6 +233,8 @@
     },
     "close": "Cerrar",
     "dateFormat": {
+      "weekdayShort": "EEE",
+      "monthLong": "MMMM",
       "monthDay": "d MMM",
       "monthDayYear": "d MMM yyyy",
       "numericMonthDay": "d/M",
@@ -1795,7 +1797,7 @@
       "streak_many": "Mejor racha {{count}} de semanas",
       "streak_other": "Mejor racha {{count}} semanas",
       "weeksCaption": "Cada semana del año",
-      "legend": "Más oscuro = más entrenamientos esa semana."
+      "legend": "Color más intenso = más entrenamientos esa semana."
     },
     "total": {
       "label": "Total levantado",
@@ -1864,7 +1866,8 @@
       "share": "Compartir…",
       "alt": "Vista previa de la tarjeta {{card}}",
       "failed": "No se pudo crear la imagen."
-    }
+    },
+    "hoursValue": "{{value}} h"
   },
   "nav": {
     "home": "Inicio",

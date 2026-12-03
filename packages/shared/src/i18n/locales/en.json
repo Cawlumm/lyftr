@@ -231,6 +231,8 @@
     },
     "close": "Close",
     "dateFormat": {
+      "weekdayShort": "EEE",
+      "monthLong": "MMMM",
       "monthDay": "MMM d",
       "monthDayYear": "MMM d, yyyy",
       "numericMonthDay": "M/d",
@@ -1764,7 +1766,7 @@
       "streak_one": "Best streak {{count}} week",
       "streak_other": "Best streak {{count}} weeks",
       "weeksCaption": "Every week of the year",
-      "legend": "Darker = more workouts that week."
+      "legend": "Stronger colour = more workouts that week."
     },
     "total": {
       "label": "Total lifted",
@@ -1826,7 +1828,8 @@
       "share": "Share…",
       "alt": "Preview of the {{card}} card",
       "failed": "Couldn't create the image."
-    }
+    },
+    "hoursValue": "{{value}} h"
   },
   "nav": {
     "home": "Home",

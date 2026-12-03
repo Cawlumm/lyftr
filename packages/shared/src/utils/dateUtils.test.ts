@@ -287,6 +287,8 @@ describe('display format names', () => {
     monthYearLong: 'October 2026',
     time: '12:00 PM',
     monthDayTime: 'Oct 10, 12:00 PM',
+    weekdayShort: 'Sat',
+    monthLong: 'October',
   }
 
   it.each(Object.entries(en))('en %s', (name, expected) => {

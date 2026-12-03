@@ -53,6 +53,7 @@ function RootStack({ isAuthed }: { isAuthed: boolean }) {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={isAuthed} redirectTo="/login">
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="year-review" />
       </Stack.Protected>
       <Stack.Protected guard={!isAuthed} redirectTo="/">
         <Stack.Screen name="(auth)" />

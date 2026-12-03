@@ -140,6 +140,7 @@ test.describe('Route walk, signed in', () => {
     ['settings-name', () => '/settings/name'],
     ['settings-email', () => '/settings/email'],
     ['settings-password', () => '/settings/password'],
+    ['year-review', () => '/year-review'],
     ['not-found', () => '/no-such-page'],
   ]
 

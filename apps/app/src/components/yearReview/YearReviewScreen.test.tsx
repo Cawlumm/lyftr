@@ -1,0 +1,121 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import type { YearReview } from '@lyftr/shared'
+
+const mockRouter = { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) }
+jest.mock('expo-router', () => ({
+  router: { back: () => mockRouter.back(), replace: (...a: unknown[]) => mockRouter.replace(...a), canGoBack: () => mockRouter.canGoBack() },
+}))
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+)
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}))
+jest.mock('../workouts/BodyHeatMap', () => ({ BodyHeatMap: () => null }))
+const mockSheet = jest.fn()
+jest.mock('./ShareCardSheet', () => ({
+  ShareCardSheet: (p: { open: boolean; kind: string }) => { mockSheet(p); return null },
+}), { virtual: true })
+
+import { client } from '../../lib/lyftr'
+import { YearReviewScreen } from './YearReviewScreen'
+
+const review = (over: Partial<YearReview> = {}): YearReview => ({
+  year: 2026, min_workouts: 10, eligible: true, workouts: 142, duration_seconds: 424800, volume_lbs: 1284500,
+  sets: 2210, reps: 17400, best_week_streak: 11, active_weeks: 44,
+  weeks: Array.from({ length: 53 }, (_, i) => i % 4),
+  months: Array.from({ length: 12 }, (_, i) => ({ workouts: i + 1, volume_lbs: 1000 * (i + 1) })),
+  weekdays: [34, 22, 28, 20, 18, 14, 6],
+  hours: Array.from({ length: 24 }, (_, h) => (h === 18 ? 40 : 1)),
+  top_exercises: [{ exercise_id: 1, name: 'Bench Press', workouts: 96, sets: 1410 }],
+  muscles: [{ muscle: 'chest', sets: 690 }],
+  records: { count: 23, top: [{ exercise_id: 2, name: 'Squat', before_lbs: 225, best_lbs: 275, gain_lbs: 50 }] },
+  ...over,
+})
+
+const mockYear = jest.spyOn(client.statsAPI, 'year')
+beforeEach(() => { jest.clearAllMocks(); mockRouter.canGoBack.mockReturnValue(true) })
+
+describe('YearReviewScreen', () => {
+  it('pages through the cards with Next and Previous and announces progress', async () => {
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    expect(await screen.findByText(/Your 2026/)).toBeTruthy()
+    expect(screen.getByText('Card 1 of 7')).toBeTruthy()
+    expect(screen.getByLabelText('Previous card').props.accessibilityState.disabled).toBe(true)
+
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('Card 2 of 7')).toBeTruthy()
+    expect(screen.getByText('142 workouts')).toBeTruthy()
+
+    await fireEvent.press(screen.getByLabelText('Previous card'))
+    expect(screen.getByText('Card 1 of 7')).toBeTruthy()
+  })
+
+  it('disables Next on the last card', async () => {
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await screen.findByText(/Your 2026/)
+    for (let i = 0; i < 6; i++) await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('Card 7 of 7')).toBeTruthy()
+    expect(screen.getByLabelText('Next card').props.accessibilityState.disabled).toBe(true)
+  })
+
+  it('shows the figures on their cards', async () => {
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await screen.findByText(/Your 2026/)
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('Best streak 11 weeks')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('1,284,500 lb')).toBeTruthy()
+    expect(screen.getByText('About the weight of 3 jumbo jets.')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('Bench Press')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('23 new PRs')).toBeTruthy()
+    expect(screen.getByText('225 → 275 lb')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('Evening lifter')).toBeTruthy()
+    expect(screen.getByText('Most workouts start around 6:00 PM')).toBeTruthy()
+  })
+
+  it('opens the share sheet for the current card', async () => {
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await screen.findByText(/Your 2026/)
+    await fireEvent.press(screen.getByLabelText('Next card'))
+    await fireEvent.press(screen.getByText('Share this card'))
+    expect(mockSheet).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, kind: 'howOften' }))
+  })
+
+  it('shows the little-data card, with no share, when under the minimum', async () => {
+    mockYear.mockResolvedValue(review({ eligible: false, workouts: 4 }))
+    await render(<YearReviewScreen year={2026} />)
+    expect(await screen.findByText('Your year in review is almost ready')).toBeTruthy()
+    expect(screen.getByText(/Log 6 more/)).toBeTruthy()
+    expect(screen.queryByText('Share this card')).toBeNull()
+    expect(screen.queryByLabelText('Next card')).toBeNull()
+  })
+
+  it('says why a load failed and retries', async () => {
+    mockYear.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(review())
+    await render(<YearReviewScreen year={2026} />)
+    await fireEvent.press(await screen.findByText('Try again'))
+    expect(await screen.findByText(/Your 2026/)).toBeTruthy()
+    expect(mockYear).toHaveBeenCalledTimes(2)
+  })
+
+  it('closes back, or to the dashboard when there is no history', async () => {
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await screen.findByText(/Your 2026/)
+    await fireEvent.press(screen.getByLabelText('Close'))
+    expect(mockRouter.back).toHaveBeenCalled()
+    mockRouter.canGoBack.mockReturnValue(false)
+    await fireEvent.press(screen.getByLabelText('Close'))
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'))
+  })
+})
