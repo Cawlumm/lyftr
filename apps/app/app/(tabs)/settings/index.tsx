@@ -16,6 +16,7 @@ import {
   Plus,
   Scale,
   Server,
+  Star,
   Timer,
   Trash2,
   User,
@@ -28,6 +29,7 @@ import { useAsyncAction,
   testServerConnection,
   uiMessage,
   type UiMessage,
+  yearReview,
   isInsecureServerUrl,
   sanitizeNumericInput,
 } from '@lyftr/shared'
@@ -51,7 +53,7 @@ import {
   type ToastVariant,
 } from '../../../src/components/ui'
 import { WEB_BUTTON, touchTarget } from '../../../src/components/ui/interaction'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useServerInfo, useSettingsStore } from '../../../src/lib/lyftr'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
@@ -79,6 +81,7 @@ export default function SettingsScreen() {
   const name = useDisplayName()
   const logout = useAuthStore((s) => s.logout)
   const serverUrl = useServerStore((s) => s.serverUrl)
+  const serverInfo = useServerInfo()
   const setServerUrl = useServerStore((s) => s.setServerUrl)
 
   const settings = useSettingsStore((s) => s.settings)
@@ -261,6 +264,16 @@ export default function SettingsScreen() {
               href="/settings/password"
               onPress={() => router.push('/settings/password')}
             />
+            {yearReview(serverInfo) ? (
+              <SettingsRow
+                icon={Star}
+                label={t('yearReview.settingsRow')}
+                divider
+                chevron
+                href="/year-review"
+                onPress={() => router.push('/year-review')}
+              />
+            ) : null}
           </SettingsGroup>
 
           {/* Appearance */}

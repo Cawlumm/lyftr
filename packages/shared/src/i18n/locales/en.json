@@ -231,6 +231,8 @@
     },
     "close": "Close",
     "dateFormat": {
+      "weekdayShort": "EEE",
+      "monthLong": "MMMM",
       "monthDay": "MMM d",
       "monthDayYear": "MMM d, yyyy",
       "numericMonthDay": "M/d",
@@ -1738,6 +1740,117 @@
       "date": "Date",
       "note": "Note"
     }
+  },
+  "yearReview": {
+    "title": "Year in review",
+    "bannerTitle": "Your {{year}} in Lyftr is ready",
+    "bannerBody": "See your year",
+    "dismiss": "Hide",
+    "close": "Close",
+    "prev": "Previous card",
+    "next": "Next card",
+    "share": "Share this card",
+    "progress": "Card {{n}} of {{total}}",
+    "loadFailed": "Couldn't load your year in review.",
+    "settingsRow": "Year in review",
+    "hello": {
+      "title": "Your {{year}}, {{name}}",
+      "titleNoName": "Your {{year}}",
+      "body": "A year of training in seven cards. Tap next, or share any card you like.",
+      "shareBody": "My year of training, in numbers.",
+      "label": "Looking back",
+      "greeting": "Your year, {{name}}",
+      "greetingNoName": "Your year in training",
+      "begin": "Tap next to begin"
+    },
+    "howOften": {
+      "label": "How often",
+      "workouts_one": "{{value}} workout",
+      "workouts_other": "{{value}} workouts",
+      "time": "Time lifting {{value}}",
+      "streak_one": "Best streak {{count}} week",
+      "streak_other": "Best streak {{count}} weeks",
+      "weeksCaption": "Every week of the year",
+      "legend": "Stronger colour = more workouts that week.",
+      "weeksAlt": "Worked out in {{active}} of {{total}} weeks"
+    },
+    "total": {
+      "label": "Total lifted",
+      "compareLead": "About the weight of {{object}}.",
+      "compareIntro": "About the weight of",
+      "compare": {
+        "car_one": "a car",
+        "car_other": "{{count}} cars",
+        "bus_one": "a school bus",
+        "bus_other": "{{count}} school buses",
+        "whale_one": "a blue whale",
+        "whale_other": "{{count}} blue whales",
+        "jet_one": "a jumbo jet",
+        "jet_other": "{{count}} jumbo jets"
+      },
+      "byMonth": "By month",
+      "repsLabel": "Total reps",
+      "reps_one": "{{value}} rep",
+      "reps_other": "{{value}} reps",
+      "byMonthAlt": "Most lifted in {{month}}",
+      "byMonthWorkouts": "Workouts by month",
+      "byMonthWorkoutsAlt": "Most workouts in {{month}}"
+    },
+    "top": {
+      "label": "Your top lifts",
+      "workouts_one": "{{value}} workout",
+      "workouts_other": "{{value}} workouts",
+      "muscles": "Muscles"
+    },
+    "records": {
+      "label": "Records",
+      "count_one": "{{value}} new PR",
+      "count_other": "{{value}} new PRs",
+      "none": "No new PRs this year. Next year is wide open.",
+      "biggest": "Biggest jump"
+    },
+    "rhythm": {
+      "label": "Your rhythm",
+      "morning": "Morning lifter",
+      "midday": "Midday lifter",
+      "evening": "Evening lifter",
+      "night": "Night lifter",
+      "usual": "Most workouts start around {{time}}",
+      "byWeekday": "By weekday",
+      "busiest": "Busiest month: {{month}}"
+    },
+    "summary": {
+      "label": "{{name}}'s {{year}}",
+      "title": "Year in Lyftr",
+      "lifted": "{{value}} lifted",
+      "training": "{{value}} training",
+      "favourite": "Favourite lift",
+      "workouts_one": "{{value}} workout",
+      "workouts_other": "{{value}} workouts",
+      "records_one": "{{value}} new record",
+      "records_other": "{{value}} new records",
+      "reps_one": "{{value}} rep",
+      "reps_other": "{{value}} reps"
+    },
+    "footer": "Tracked with Lyftr · github.com/Cawlumm/lyftr",
+    "little": {
+      "title": "Your year in review is almost ready",
+      "progressLabel": "{{logged}} of {{needed}} workouts",
+      "logged_one": "You've logged {{count}} workout in {{year}}.",
+      "logged_other": "You've logged {{count}} workouts in {{year}}.",
+      "more_one": "Log {{count}} more to unlock your recap.",
+      "more_other": "Log {{count}} more to unlock your recap.",
+      "closed": "A recap needs at least {{min}} workouts in the year."
+    },
+    "sheet": {
+      "title": "Share this card",
+      "showName": "Show my name",
+      "save": "Save image",
+      "share": "Share…",
+      "alt": "Preview of the {{card}} card",
+      "failed": "Couldn't create the image."
+    },
+    "hoursValue": "{{value}} h"
   },
   "nav": {
     "home": "Home",
