@@ -209,10 +209,10 @@ const sessionWasRevoked = (err: any): boolean => {
 // reads/writes and the base-URL resolution go through `storage`, so the same code
 // runs on web (localStorage) and mobile (SecureStore/AsyncStorage).
 // The endpoints whose answers hold text in the reader's language: exercise names, the
-// names inside workouts and programs, and Open Food Facts product names. Listing them
+// names inside workouts, programs and the year recap, and Open Food Facts product names. Listing them
 // here keeps `locale` off every other request, so a URL a test or proxy matches on is
 // the one the API method wrote.
-const LOCALIZED_PATH = /^\/(exercises|workouts|programs|food\/(search|barcode))(\/|$)/
+const LOCALIZED_PATH = /^\/(exercises|workouts|programs|stats\/year|food\/(search|barcode))(\/|$)/
 
 export function createClient(
   storage: StorageAdapter,
