@@ -14,6 +14,16 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Year in review: `GET /stats/year` (additive)
+
+`GET /api/v1/info` gains `"year_review": true`, which clients read to know the endpoint exists.
+
+New, protected: `GET /stats/year?year=YYYY`, one rollup of the caller's workouts for that calendar year, each workout
+placed by its own recorded offset. An absent or invalid `year` (outside 2000 to next year) silently means the current
+year in the account's zone, never a 400. Only working sets count (not warm-up, at least one rep). Weights are in lbs as
+stored; `weeks` is Monday-based, starting at the Monday on or before Jan 1; `eligible` is `workouts >= min_workouts`.
+`?locale=` localizes exercise names as it does on `/exercises`.
+
 ## Custom exercises (additive, one behaviour change)
 
 A user can create exercises of their own, private to them. `GET /api/v1/info` gains `"custom_exercises": true`,
