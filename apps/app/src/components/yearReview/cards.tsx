@@ -107,7 +107,9 @@ export function HowOftenCard({ review }: CardProps) {
         <Stat text={t('yearReview.howOften.streak', { count: review.best_week_streak })} />
       </View>
       <AppText variant="subheading" color="muted">{t('yearReview.howOften.weeksCaption')}</AppText>
-      <WeekGrid weeks={review.weeks ?? []} />
+      <View accessible accessibilityRole="image" accessibilityLabel={t('yearReview.howOften.weeksAlt', { active: review.active_weeks, total: (review.weeks ?? []).length })}>
+        <WeekGrid weeks={review.weeks ?? []} />
+      </View>
       <AppText variant="caption" color="muted">{t('yearReview.howOften.legend')}</AppText>
     </View>
   )
@@ -138,7 +140,12 @@ export function TotalCard({ review, weightUnit }: CardProps) {
         </AppText>
       ) : null}
       <AppText variant="subheading" color="muted" className="mt-2">{t('yearReview.total.byMonth')}</AppText>
-      <View className="h-[150px] flex-row items-end gap-1" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        className="h-[150px] flex-row items-end gap-1"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={t('yearReview.total.byMonthAlt', { month: formatDate(monthStart(review.year, Math.max(0, months.findIndex((m) => m.volume_lbs === peak))), 'monthLong') })}
+      >
         {months.map((m, i) => (
           <View
             key={i}
@@ -274,7 +281,7 @@ export function RhythmCard({ review }: CardProps) {
 function Tile({ value, label }: { value: string; label: string }) {
   return (
     <View className="flex-1 rounded-2xl bg-brand-500/10 p-3.5">
-      <AppText variant="heading" color="brand" className="text-[26px]" numberOfLines={1} adjustsFontSizeToFit>{value}</AppText>
+      <AppText variant="numeric" color="brand" className="text-[26px]" numberOfLines={1} adjustsFontSizeToFit>{value}</AppText>
       <AppText variant="caption" className="mt-0.5 font-sans-semibold">{label}</AppText>
     </View>
   )

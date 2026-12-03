@@ -1767,7 +1767,8 @@
       "streak_one": "Best streak {{count}} week",
       "streak_other": "Best streak {{count}} weeks",
       "weeksCaption": "Every week of the year",
-      "legend": "Stronger colour = more workouts that week."
+      "legend": "Stronger colour = more workouts that week.",
+      "weeksAlt": "Worked out in {{active}} of {{total}} weeks"
     },
     "total": {
       "label": "Total lifted",
@@ -1785,7 +1786,8 @@
       "byMonth": "By month",
       "repsLabel": "Total reps",
       "reps_one": "{{value}} rep",
-      "reps_other": "{{value}} reps"
+      "reps_other": "{{value}} reps",
+      "byMonthAlt": "Most lifted in {{month}}"
     },
     "top": {
       "label": "Your top lifts",

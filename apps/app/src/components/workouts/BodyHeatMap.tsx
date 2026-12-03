@@ -50,7 +50,7 @@ export const BodyHeatMap = memo(function BodyHeatMap({ muscles }: { muscles: Yea
   const fill = bodyFill(isDark)
 
   return (
-    <View accessible accessibilityLabel={top.length > 0 ? summary : undefined} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View accessible accessibilityRole={top.length > 0 ? 'image' : undefined} accessibilityLabel={top.length > 0 ? summary : undefined} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View {...hidden} className="flex-row items-start justify-center" style={{ gap: FIGURE_GAP }}>
         <View className="items-center gap-1">
           <Body data={data} side="front" scale={scale} colors={colors} defaultFill={fill} border="none" />

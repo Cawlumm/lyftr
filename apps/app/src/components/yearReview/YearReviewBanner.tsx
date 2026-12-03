@@ -42,7 +42,7 @@ export function YearReviewBanner() {
     <View className="flex-row items-center rounded-2xl p-3.5" style={{ backgroundColor: '#0f172a', gap: 4 }}>
       <Pressable
         {...linkProps('/year-review', GO)}
-        className="min-w-0 flex-1 flex-row items-center gap-3 active:opacity-80"
+        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-3 active:opacity-80"
       >
         <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: 'rgba(0,184,217,0.18)' }}>
           <Icon icon={Star} size="lg" color={brand.cyanLight} />

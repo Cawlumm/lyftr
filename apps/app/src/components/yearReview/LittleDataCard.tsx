@@ -27,6 +27,9 @@ export function LittleDataCard({ review }: { review: YearReview }) {
           accessibilityRole="progressbar"
           accessibilityLabel={label}
           accessibilityValue={{ min: 0, max: needed, now: logged }}
+          aria-valuemin={0}
+          aria-valuemax={needed}
+          aria-valuenow={logged}
           className="h-3 w-full overflow-hidden rounded-md bg-surface-muted"
         >
           <View className="h-3 rounded-md bg-brand-700" style={{ width: `${Math.round((logged / needed) * 100)}%` }} />

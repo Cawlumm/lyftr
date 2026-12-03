@@ -30,7 +30,7 @@ function Header({ year }: { year: number }) {
           <Icon icon={Dumbbell} size={16} color="#ffffff" strokeWidth={2.5} />
         </View>
         <AppText variant="heading" headingLevel={1}>{t('yearReview.title')}</AppText>
-        <AppText variant="heading" color="muted">{String(year)}</AppText>
+        <AppText variant="numeric" color="muted" className="text-lg">{String(year)}</AppText>
       </View>
       <Pressable
         onPress={close}
@@ -61,9 +61,10 @@ function Segments({ index }: { index: number }) {
 function NavButton({ icon, label, onPress, disabled }: { icon: typeof ChevronLeft; label: string; onPress: () => void; disabled: boolean }) {
   const { colors } = useTheme()
   return (
+    // Stays focusable at the ends (aria-disabled, not disabled): disabling the focused button
+    // on the last card dropped keyboard focus to the page.
     <Pressable
-      onPress={onPress}
-      disabled={disabled}
+      onPress={disabled ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
@@ -211,7 +212,9 @@ export function YearReviewScreen({ year }: { year: number }) {
                 accessibilityElementsHidden={!active}
                 importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
               >
-                <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                {/* Only the shown card's scroller takes focus: browsers make any overflowing box tabbable, and
+                    Tab into a hidden card scrolled the pager three cards ahead. */}
+                <ScrollView focusable={active} contentContainerStyle={{ flexGrow: 1, padding: 20 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
                   <CardView kind={kind} review={review} name={name} weightUnit={weightUnit} />
                 </ScrollView>
               </View>

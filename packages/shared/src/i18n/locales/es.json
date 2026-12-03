@@ -1798,7 +1798,8 @@
       "streak_many": "Mejor racha {{count}} de semanas",
       "streak_other": "Mejor racha {{count}} semanas",
       "weeksCaption": "Cada semana del año",
-      "legend": "Color más intenso = más entrenamientos esa semana."
+      "legend": "Color más intenso = más entrenamientos esa semana.",
+      "weeksAlt": "Entrenaste {{active}} de {{total}} semanas"
     },
     "total": {
       "label": "Total levantado",
@@ -1821,7 +1822,8 @@
       "repsLabel": "Repeticiones totales",
       "reps_one": "{{value}} repetición",
       "reps_many": "{{value}} de repeticiones",
-      "reps_other": "{{value}} repeticiones"
+      "reps_other": "{{value}} repeticiones",
+      "byMonthAlt": "Más peso levantado en {{month}}"
     },
     "top": {
       "label": "Tus mejores levantamientos",
