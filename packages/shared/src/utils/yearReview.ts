@@ -86,3 +86,15 @@ export function recapName(displayName: string | null | undefined): string | null
 // counts reps instead of showing "0 lb" over an empty chart.
 export const countsReps = (review: { volume_lbs: number; reps: number }): boolean =>
   !(review.volume_lbs > 0) && review.reps > 0
+
+// The busiest single start hour INSIDE the busiest time-of-day bucket, so "Evening lifter"
+// is never followed by "around 10:00 PM". Null with no workouts.
+export function usualHour(hours: number[]): number | null {
+  const bucket = timeOfDay(hours)
+  if (!bucket) return null
+  let best: number | null = null
+  ;(hours ?? []).forEach((n, h) => {
+    if (bucketForHour(h) === bucket && n > 0 && (best === null || n > hours[best])) best = h
+  })
+  return best
+}

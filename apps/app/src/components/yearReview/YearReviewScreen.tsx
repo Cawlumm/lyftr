@@ -174,7 +174,7 @@ export function YearReviewScreen({ year }: { year: number }) {
   if (!review.eligible) {
     return (
       <Screen maxWidth="narrow" className="gap-2.5 pt-3">
-        <Header year={year} />
+        <Header year={review.year} />
         <View className="flex-1 rounded-3xl border border-surface-border bg-surface-raised p-5">
           <LittleDataCard review={review} />
         </View>
@@ -186,7 +186,7 @@ export function YearReviewScreen({ year }: { year: number }) {
   return (
     <Screen maxWidth="narrow" className="gap-2.5 pt-3">
       <Segments index={index} />
-      <Header year={year} />
+      <Header year={review.year} />
       <View
         className="flex-1 overflow-hidden rounded-3xl border border-surface-border bg-surface-raised"
         style={bottomGap && !(lg && Platform.OS === 'web') ? { marginBottom: bottomGap } : undefined}

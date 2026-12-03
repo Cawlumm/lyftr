@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
 import {
-  busiestMonth, countsReps, favouriteWeekday, formatNumber, lbsToDisplay, muscleChipLabel, timeOfDay, useTranslation,
+  busiestMonth, countsReps, favouriteWeekday, formatDate, formatNumber, lbsToDisplay, muscleChipLabel, timeOfDay, usualHour, useTranslation,
   volumeComparison, weightShort, displayVolume,
 } from '@lyftr/shared'
 import type { CardKind, ShareCardProps } from './types'
@@ -250,8 +250,7 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
       case 'rhythm': {
         const tod = timeOfDay(review.hours ?? [])
         const hours = review.hours ?? []
-        const peakHour = hours.reduce((best, n, h) => (n > (hours[best] ?? 0) ? h : best), 0)
-        const hourText = new Intl.DateTimeFormat(lang, { hour: 'numeric' }).format(new Date(2024, 0, 1, peakHour))
+        const hourText = formatDate(new Date(2024, 0, 1, usualHour(hours) ?? 0), 'time')
         const days = review.weekdays ?? []
         const maxD = Math.max(0, ...days)
         const fav = favouriteWeekday(days)
@@ -280,11 +279,11 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
       case 'summary': {
         const fav = review.top_exercises?.[0]
         const tiles = [
-          t('yearReview.summary.workouts', { value: fmt(review.workouts) }),
+          t('yearReview.summary.workouts', { count: review.workouts, value: fmt(review.workouts) }),
           countsReps(review)
-            ? t('yearReview.summary.reps', { value: fmt(review.reps) })
+            ? t('yearReview.summary.reps', { count: review.reps, value: fmt(review.reps) })
             : t('yearReview.summary.lifted', { value: `${lifted} ${unit}` }),
-          t('yearReview.summary.records', { value: fmt(review.records?.count ?? 0) }),
+          t('yearReview.summary.records', { count: review.records?.count ?? 0, value: fmt(review.records?.count ?? 0) }),
           t('yearReview.summary.training', { value: hm(review.duration_seconds) }),
         ]
         return (

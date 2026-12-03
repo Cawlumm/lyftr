@@ -1852,20 +1852,30 @@
     "summary": {
       "label": "El {{year}} de {{name}}",
       "title": "Año en Lyftr",
-      "workouts": "{{value}} entrenamientos",
       "lifted": "{{value}} levantados",
-      "records": "{{value}} récords nuevos",
       "training": "{{value}} entrenando",
       "favourite": "Levantamiento favorito",
-      "reps": "{{value}} repeticiones"
+      "workouts_one": "{{value}} entrenamiento",
+      "workouts_many": "{{value}} de entrenamientos",
+      "workouts_other": "{{value}} entrenamientos",
+      "records_one": "{{value}} récord nuevo",
+      "records_many": "{{value}} de récords nuevos",
+      "records_other": "{{value}} récords nuevos",
+      "reps_one": "{{value}} repetición",
+      "reps_many": "{{value}} de repeticiones",
+      "reps_other": "{{value}} repeticiones"
     },
     "footer": "Registrado con Lyftr · github.com/Cawlumm/lyftr",
     "little": {
       "title": "Tu resumen del año casi está listo",
-      "body_one": "Has registrado {{logged}} entrenamientos este año. Registra {{count}} más para desbloquear tu resumen de {{year}}.",
-      "body_many": "Has registrado {{logged}} entrenamientos este año. Registra {{count}} de entrenamientos más para desbloquear tu resumen de {{year}}.",
-      "body_other": "Has registrado {{logged}} entrenamientos este año. Registra {{count}} más para desbloquear tu resumen de {{year}}.",
-      "progressLabel": "{{logged}} de {{needed}} entrenamientos"
+      "progressLabel": "{{logged}} de {{needed}} entrenamientos",
+      "logged_one": "Has registrado {{count}} entrenamiento en {{year}}.",
+      "logged_many": "Has registrado {{count}} de entrenamientos en {{year}}.",
+      "logged_other": "Has registrado {{count}} entrenamientos en {{year}}.",
+      "more_one": "Registra {{count}} más para desbloquear tu resumen.",
+      "more_many": "Registra {{count}} más para desbloquear tu resumen.",
+      "more_other": "Registra {{count}} más para desbloquear tu resumen.",
+      "closed": "Un resumen necesita al menos {{min}} entrenamientos en el año."
     },
     "sheet": {
       "title": "Compartir esta tarjeta",

@@ -151,6 +151,20 @@ describe('YearReviewScreen', () => {
     expect(fetch).toHaveBeenCalled()
   })
 
+  it('for a finished year, says what a recap needs instead of "log more", in the singular', async () => {
+    mockYear.mockResolvedValue(review({ year: 2018, eligible: false, workouts: 1 }))
+    await render(<YearReviewScreen year={2018} />)
+    expect(await screen.findByText(/You've logged 1 workout in 2018\. A recap needs at least 10 workouts/)).toBeTruthy()
+  })
+
+  it('titles the screen with the year the data is for', async () => {
+    mockYear.mockResolvedValue(review({ year: 2026 }))
+    await render(<YearReviewScreen year={2100} />)
+    await layOut()
+    expect(await screen.findByText('2026')).toBeTruthy()
+    expect(screen.queryByText('2100')).toBeNull()
+  })
+
   it('closes back, or to the dashboard when there is no history', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)

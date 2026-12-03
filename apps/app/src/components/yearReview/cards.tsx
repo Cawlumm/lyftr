@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import {
   busiestMonth, countsReps, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n,
-  palette, semanticInk, timeOfDay, useTranslation, volumeComparison, weightShort, type YearReview,
+  palette, semanticInk, timeOfDay, usualHour, useTranslation, volumeComparison, weightShort, type YearReview,
 } from '@lyftr/shared'
 import { AppText, Card, Icon } from '../ui'
 import { Trophy } from '../ui/icons'
@@ -246,7 +246,7 @@ export function RhythmCard({ review }: CardProps) {
   const days = review.weekdays ?? []
   const peakDay = favouriteWeekday(days)
   const peakMonth = busiestMonth(review.months ?? [])
-  const peakHour = (review.hours ?? []).reduce((best, n, h, all) => (n > all[best] ? h : best), 0)
+  const peakHour = usualHour(review.hours ?? []) ?? 0
   const dayMax = Math.max(1, ...days)
   return (
     <View className="gap-3.5">
@@ -313,11 +313,11 @@ export function SummaryCard({ review, name, weightUnit }: CardProps) {
   const tr = t as unknown as (k: string, o: Record<string, unknown>) => string
   const fav = (review.top_exercises ?? [])[0]
   const tiles = [
-    splitValue(tr, 'yearReview.summary.workouts', big(review.workouts)),
+    splitValue(tr, 'yearReview.summary.workouts', big(review.workouts), review.workouts),
     countsReps(review)
-      ? splitValue(tr, 'yearReview.summary.reps', big(review.reps))
+      ? splitValue(tr, 'yearReview.summary.reps', big(review.reps), review.reps)
       : splitValue(tr, 'yearReview.summary.lifted', volumeText(review.volume_lbs, weightUnit)),
-    splitValue(tr, 'yearReview.summary.records', big(review.records?.count ?? 0)),
+    splitValue(tr, 'yearReview.summary.records', big(review.records?.count ?? 0), review.records?.count ?? 0),
     splitValue(tr, 'yearReview.summary.training', hoursOf(review.duration_seconds)),
   ]
   const year = String(review.year)

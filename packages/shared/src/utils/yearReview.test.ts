@@ -1,4 +1,4 @@
-import { recapYearFor, volumeComparison, timeOfDay, busiestMonth, favouriteWeekday, recapName, countsReps } from './yearReview'
+import { recapYearFor, volumeComparison, timeOfDay, busiestMonth, favouriteWeekday, recapName, countsReps, usualHour } from './yearReview'
 
 describe('recapYearFor', () => {
   it('Dec 1 recaps this year with the banner', () => {
@@ -92,5 +92,27 @@ describe('countsReps', () => {
     expect(countsReps({ volume_lbs: 0, reps: 360 })).toBe(true)
     expect(countsReps({ volume_lbs: 500, reps: 360 })).toBe(false)
     expect(countsReps({ volume_lbs: 0, reps: 0 })).toBe(false)
+  })
+})
+
+describe('usualHour', () => {
+  const at = (pairs: Array<[number, number]>) => {
+    const h = Array(24).fill(0)
+    pairs.forEach(([hour, n]) => { h[hour] = n })
+    return h
+  }
+  it('is the peak hour inside the winning bucket', () => {
+    // 22:00 is the busiest single hour, but mornings win as a bucket.
+    const h = at([[22, 3], [6, 1], [7, 1], [8, 1], [9, 1]])
+    expect(timeOfDay(h)).toBe('morning')
+    expect(usualHour(h)).toBe(6)
+  })
+  it('never names an hour from another bucket', () => {
+    const h = at([[4, 4], [5, 4], [10, 1], [12, 2]])
+    expect(timeOfDay(h)).toBe('morning')
+    expect(usualHour(h)).toBe(5)
+  })
+  it('is null with no workouts', () => {
+    expect(usualHour(Array(24).fill(0))).toBeNull()
   })
 })

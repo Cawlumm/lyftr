@@ -1814,19 +1814,25 @@
     "summary": {
       "label": "{{name}}'s {{year}}",
       "title": "Year in Lyftr",
-      "workouts": "{{value}} workouts",
       "lifted": "{{value}} lifted",
-      "records": "{{value}} new records",
       "training": "{{value}} training",
       "favourite": "Favourite lift",
-      "reps": "{{value}} reps"
+      "workouts_one": "{{value}} workout",
+      "workouts_other": "{{value}} workouts",
+      "records_one": "{{value}} new record",
+      "records_other": "{{value}} new records",
+      "reps_one": "{{value}} rep",
+      "reps_other": "{{value}} reps"
     },
     "footer": "Tracked with Lyftr · github.com/Cawlumm/lyftr",
     "little": {
       "title": "Your year in review is almost ready",
-      "body_one": "You've logged {{logged}} workouts this year. Log {{count}} more to unlock your {{year}} recap.",
-      "body_other": "You've logged {{logged}} workouts this year. Log {{count}} more to unlock your {{year}} recap.",
-      "progressLabel": "{{logged}} of {{needed}} workouts"
+      "progressLabel": "{{logged}} of {{needed}} workouts",
+      "logged_one": "You've logged {{count}} workout in {{year}}.",
+      "logged_other": "You've logged {{count}} workouts in {{year}}.",
+      "more_one": "Log {{count}} more to unlock your recap.",
+      "more_other": "Log {{count}} more to unlock your recap.",
+      "closed": "A recap needs at least {{min}} workouts in the year."
     },
     "sheet": {
       "title": "Share this card",
