@@ -98,19 +98,24 @@ export function ShareCardSheet({ open, onClose, kind, review, name, weightUnit, 
         <AppText nativeID={titleId} variant="heading" className="mb-4 text-center">{dialogTitle}</AppText>
 
         <View className="mb-4 items-center">
-          <View
-            ref={previewRef}
-            collapsable={false}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={alt}
-            style={{ width: PREVIEW_W, height: PREVIEW_H, borderRadius: 12, overflow: 'hidden' }}
-          >
-            <ShareCard kind={kind} review={review} name={shownName} weightUnit={weightUnit} />
+          {/* Rounded on screen only: the captured view is square, or the shared PNG gets
+              transparent corners that show black wherever alpha is dropped. */}
+          <View style={{ borderRadius: 12, overflow: 'hidden' }}>
+            <View
+              ref={previewRef}
+              collapsable={false}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={alt}
+              style={{ width: PREVIEW_W, height: PREVIEW_H }}
+            >
+              <ShareCard kind={kind} review={review} name={shownName} weightUnit={weightUnit} />
+            </View>
           </View>
         </View>
 
-        {name ? (
+        {/* Only the cards that draw a name offer to hide it. */}
+        {name && (kind === 'hello' || kind === 'summary') ? (
           <View className="mb-4 flex-row items-center justify-between" style={{ minHeight: 44 }}>
             <AppText variant="body">{t('yearReview.sheet.showName')}</AppText>
             <Toggle value={showName} onValueChange={setShowName} accessibilityLabel={t('yearReview.sheet.showName')} />

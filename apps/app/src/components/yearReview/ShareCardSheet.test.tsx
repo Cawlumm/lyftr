@@ -108,11 +108,17 @@ describe('ShareCardSheet', () => {
 
   it('lets the name be switched off, and hides the switch when there is no name', async () => {
     Platform.OS = 'android'
-    const { rerender } = await render(sheet())
+    const { rerender } = await render(sheet({ kind: 'summary' }))
     expect(screen.getByRole('switch', { name: 'Show my name', checked: true })).toBeTruthy()
     await fireEvent.press(screen.getByRole('switch', { name: 'Show my name' }))
     expect(screen.getByRole('switch', { name: 'Show my name', checked: false })).toBeTruthy()
-    await rerender(sheet({ name: null }))
+    await rerender(sheet({ kind: 'summary', name: null }))
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('offers the name switch only on cards that draw a name', async () => {
+    Platform.OS = 'android'
+    await render(sheet({ kind: 'total' }))
     expect(screen.queryByRole('switch')).toBeNull()
   })
 })

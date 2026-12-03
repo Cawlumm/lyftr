@@ -53,20 +53,59 @@ function T({ x, y, size, weight = '400', fill = INK, textAnchor = 'start', spaci
 }
 
 // A font size that keeps `text` inside `max` px (Helvetica averages ~0.56em a character).
-const fit = (text: string, max: number, base: number) => Math.min(base, Math.floor(max / (Math.max(text.length, 1) * 0.56)))
+// Width in ems, by code point: CJK, Hangul, fullwidth forms and emoji are about one em wide,
+// everything else about 0.56. Counting UTF-16 units instead split emoji into broken glyphs and
+// let a Japanese name run off the image.
+const WIDE = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u
+// Colour emoji draw a little wider than an em.
+const EMOJI = /[\u{1F000}-\u{1FAFF}]/u
+const LATIN_EM = 0.56
+const charEm = (c: string) => (EMOJI.test(c) ? 1.2 : WIDE.test(c) ? 1 : LATIN_EM)
+const ems = (text: string) => [...text].reduce((w, c) => w + charEm(c), 0)
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+const fit = (text: string, max: number, base: number) => Math.min(base, Math.floor(max / Math.max(ems(text), LATIN_EM)))
 
+// Cut to the width of `n` Latin characters, on a code-point boundary.
+const clip = (s: string, n: number) => {
+  const budget = n * LATIN_EM
+  if (ems(s) <= budget) return s
+  let out = ''
+  let w = charEm('…')
+  for (const c of s) {
+    if (w + charEm(c) > budget) break
+    out += c
+    w += charEm(c)
+  }
+  return `${out}…`
+}
+
+// Lines no wider than `maxChars` Latin characters. A word wider than a line (a name in a
+// script without spaces) is broken between characters rather than left to run off.
 function wrap(text: string, maxChars: number): string[] {
+  const budget = maxChars * LATIN_EM
   const lines: string[] = []
   let cur = ''
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    if (cur && cur.length + 1 + word.length > maxChars) {
+  const push = (word: string) => {
+    if (!cur) cur = word
+    else if (ems(cur) + LATIN_EM + ems(word) > budget) {
       lines.push(cur)
       cur = word
-    } else {
-      cur = cur ? `${cur} ${word}` : word
+    } else cur = `${cur} ${word}`
+  }
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (ems(word) <= budget) {
+      push(word)
+      continue
     }
+    let piece = ''
+    for (const c of word) {
+      if (piece && ems(piece) + charEm(c) > budget) {
+        push(piece)
+        piece = ''
+      }
+      piece += c
+    }
+    if (piece) push(piece)
   }
   if (cur) lines.push(cur)
   return lines
@@ -114,14 +153,15 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
     switch (kind) {
       case 'hello': {
         const title = who ? t('yearReview.hello.title', { year, name: who }) : t('yearReview.hello.titleNoName', { year })
+        const titleLines = wrap(title, 14).slice(0, 4)
         return (
           <G>
             <Rect x={LEFT} y={560} width={200} height={200} rx={60} fill="#ecfeff" />
             <G transform={`translate(${LEFT + 52} ${612}) scale(4.5)`} stroke={BRAND} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none">
               <Path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
             </G>
-            {wrap(title, 14).map((l, i) => <T key={`t${i}`} x={LEFT} y={900 + i * 112} size={100} weight="700">{l}</T>)}
-            {wrap(t('yearReview.hello.shareBody'), 36).map((l, i) => <T key={`b${i}`} x={LEFT} y={1180 + i * 60} size={40} fill={BODY}>{l}</T>)}
+            {titleLines.map((l, i) => <T key={`t${i}`} x={LEFT} y={900 + i * 112} size={100} weight="700">{l}</T>)}
+            {wrap(t('yearReview.hello.shareBody'), 36).map((l, i) => <T key={`b${i}`} x={LEFT} y={900 + titleLines.length * 112 + 60 + i * 60} size={40} fill={BODY}>{l}</T>)}
           </G>
         )
       }

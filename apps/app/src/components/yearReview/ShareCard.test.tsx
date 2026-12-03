@@ -59,6 +59,21 @@ describe('ShareCard', () => {
     expect(await draw('total', review, null, 'lbs')).toContain('1,284,500 lb')
   })
 
+  it('never splits an emoji into a broken glyph', async () => {
+    const text = (await draw('summary', review, '💪'.repeat(20))).join(' ')
+    expect(text).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+    expect(text).toContain('…')
+  })
+
+  it('cuts a long name in a wide script by its width, not its length', async () => {
+    const jp = '山田太郎例えば長い名前です山田太郎例えば長い名前です'
+    const r = { ...review, top_exercises: [{ exercise_id: 9, name: jp, workouts: 12, sets: 40 }] }
+    const line = (await draw('top', r, null)).find((t) => t.startsWith('山田'))
+    expect(line?.endsWith('…')).toBe(true)
+    // 24 Latin characters wide is about 13 ems: no more than 13 one-em glyphs fit.
+    expect([...(line ?? '')].length).toBeLessThanOrEqual(14)
+  })
+
   it('counts reps for a bodyweight-only year instead of 0 lb', async () => {
     const bw = { ...review, volume_lbs: 0, reps: 342 }
     const total = await draw('total', bw, null)

@@ -1,4 +1,4 @@
-import { View } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import {
   busiestMonth, countsReps, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n,
   palette, semanticInk, timeOfDay, usualHour, useTranslation, volumeComparison, weightShort, type YearReview,
@@ -167,6 +167,7 @@ export function TotalCard({ review, weightUnit }: CardProps) {
 
 export function TopLiftsCard({ review }: CardProps) {
   const { t } = useTranslation()
+  const { fontScale } = useWindowDimensions()
   const { isDark } = useTheme()
   const muscles = review.muscles ?? []
   const totalSets = muscles.reduce((n, m) => n + m.sets, 0)
@@ -193,7 +194,8 @@ export function TopLiftsCard({ review }: CardProps) {
           <View className="flex-row flex-wrap items-center gap-4">
             {/* BodyHeatMap scales to its container's width, so the column needs a fixed one. */}
             <View style={{ width: 168 }}><BodyHeatMap muscles={muscles} /></View>
-            <View className="min-w-[140px] flex-1 gap-1.5">
+            {/* Large system text needs the full width for a muscle name; stack under the figures. */}
+            <View className={`${fontScale > 1.2 ? 'w-full' : 'min-w-[140px] flex-1'} gap-1.5`}>
               {muscles.slice(0, 4).map((m) => (
                 <AppText key={m.muscle} variant="body">
                   <AppText variant="bodySemibold">{muscleChipLabel(m.muscle)}</AppText>
@@ -266,11 +268,11 @@ export function RhythmCard({ review }: CardProps) {
       <View className="gap-1.5">
         {days.map((n, i) => (
           <View key={i} className="flex-row items-center gap-2">
-            <AppText variant="bodySemibold" className="w-10 text-sm">{weekdayName(i)}</AppText>
+            <AppText variant="bodySemibold" className="min-w-10 shrink-0 text-sm">{weekdayName(i)}</AppText>
             <View className="h-3 flex-1 rounded-md bg-surface-muted">
               <View className={`h-3 rounded-md ${i === peakDay ? 'bg-brand-700' : 'bg-brand-300'}`} style={{ width: `${Math.round((n / dayMax) * 100)}%` }} />
             </View>
-            <AppText variant="caption" color="muted" className="w-7 text-right text-sm">{big(n)}</AppText>
+            <AppText variant="caption" color="muted" className="min-w-7 shrink-0 text-right text-sm">{big(n)}</AppText>
           </View>
         ))}
       </View>
