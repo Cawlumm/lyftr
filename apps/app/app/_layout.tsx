@@ -16,7 +16,7 @@ import {
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { useFontFallback } from '../src/lib/useFontFallback'
-import { useAuthStore, useLanguageStore, useServerStore, useSettingsStore, useThemeStore, useWorkoutSession } from '../src/lib/lyftr'
+import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { Loading } from '../src/components/ui'
 import { WorkoutSessionLayer } from '../src/components/workouts/WorkoutSessionLayer'
@@ -76,6 +76,9 @@ export default function RootLayout() {
   const isAuthed = useAuthStore((s) => s.isAuthenticated)
   const { mode, isDark } = useTheme()
   useDocumentTitle(useSegments())
+  // Warm the server-info cache while the session is restored, so screens that decide on a
+  // server flag in their first render (the year-review banner) usually have it by then.
+  useServerInfo()
   useDocumentChrome(mode)
   const [fontsLoaded, fontError] = useFonts({
     Outfit_700Bold,
