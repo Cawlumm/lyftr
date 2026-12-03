@@ -26,6 +26,7 @@ import { trendInk } from '../../src/theme/theme'
 import { useBreakpoint } from '../../src/lib/useBreakpoint'
 import { ONE_THIRD, TWO_THIRDS } from '../../src/components/dashboard/layout'
 import { useSessionPillInset } from '../../src/components/workouts/SessionPill'
+import { YearReviewBanner } from '../../src/components/yearReview/YearReviewBanner'
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
 // sheet-opens, a firmer impact for the primary Start action.
@@ -401,6 +402,9 @@ export default function Dashboard() {
       <ArrowRight size={18} color={brand.warningSoft} />
     </Pressable>
   ) : null
+
+  // Second to the live-session banner: that one is about now, this one is a keepsake.
+  const yearReviewBanner = <YearReviewBanner />
 
   /* ── Up next — today's due day on the current routine. Hidden while a
       session is live: the banner above already owns that slot. Thumbnail is
@@ -813,6 +817,7 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
+            {yearReviewBanner}
             {upNextCard}
             <View className="flex-row gap-5">
               {thisWeekCard}
@@ -854,6 +859,7 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
+            {yearReviewBanner}
             {upNextCard}
             {thisWeekCard}
             {volumeCard}
