@@ -40,7 +40,16 @@ function niceNum(x: number, round: boolean): number {
 
 // A padded, rounded [lo, hi] domain + evenly-spaced tick values for the Y axis.
 // `integer` keeps every tick a whole number (rep counts): the step is never below 1.
-export function niceScale(min: number, max: number, count = 3, integer = false): { lo: number; hi: number; ticks: number[] } {
+// `minSpan` widens a narrow range around its middle (never below 0 for non-negative data), so
+// a one-rep wobble between 11 and 12 doesn't fill the whole plot like a collapse.
+export function niceScale(min: number, max: number, count = 3, integer = false, minSpan = 0): { lo: number; hi: number; ticks: number[] } {
+  if (max - min < minSpan) {
+    const mid = (min + max) / 2
+    const floor = min >= 0 ? 0 : -Infinity
+    const lo0 = Math.max(floor, mid - minSpan / 2)
+    min = lo0
+    max = lo0 + minSpan
+  }
   if (max - min < 1e-9) return { lo: min - 1, hi: min + 1, ticks: [min] } // flat line
   const raw = niceNum((max - min) / (count - 1), true)
   const step = integer ? Math.max(1, Math.round(raw)) : raw

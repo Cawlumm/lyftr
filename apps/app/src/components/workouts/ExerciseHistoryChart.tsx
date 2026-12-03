@@ -115,7 +115,9 @@ export function ExerciseHistoryChart({
   const axisH = 18 // room for x-axis date labels below the plot
 
   const weights = data.map((d) => d.weight)
-  const { lo, hi, ticks } = niceScale(Math.min(...weights), Math.max(...weights), 3, integerTicks)
+  const top = Math.max(...weights)
+  // Reps get at least 4 of room, weights at least 5% of the value: small changes read as small.
+  const { lo, hi, ticks } = niceScale(Math.min(...weights), top, 3, integerTicks, integerTicks ? 4 : Math.max(1, Math.abs(top) * 0.05))
   // Gutter for the Y labels: the longest one plus a 12px gap before the plot.
   const padLeft = Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
   const plotW = width - padLeft - padRight

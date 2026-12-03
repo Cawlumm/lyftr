@@ -1522,8 +1522,8 @@
       "open": "Abrir",
       "tiles": {
         "bestSet": "Mejor serie",
-        "estMax": "Máx. est.",
-        "totalReps": "Reps totales",
+        "estMax": "Mejor máx. est.",
+        "totalReps": "Mejor entreno",
         "workouts": "Entrenamientos"
       },
       "progress": {
@@ -1557,7 +1557,7 @@
           "help": "Todas las repeticiones del entrenamiento sumadas."
         },
         "max_added": {
-          "label": "Peso añadido",
+          "label": "Añadido",
           "help": "Peso extra en un cinturón o chaleco, cuando lo registras."
         }
       },

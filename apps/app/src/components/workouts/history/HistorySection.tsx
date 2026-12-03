@@ -19,7 +19,7 @@ function Tiles({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
   const best = summary.best_set
   const bestSet = !best ? '—' : summary.bodyweight ? repsText(best.reps) : formatSets([{ weight: best.weight, reps: best.reps }], unit, false)
   const second = summary.bodyweight
-    ? { label: t('exercises.history.tiles.totalReps'), value: summary.bodyweight_records?.best_total_reps ? formatNumber(summary.bodyweight_records.best_total_reps.value, { decimals: 0 }) : '—' }
+    ? { label: t('exercises.history.tiles.totalReps'), value: summary.bodyweight_records?.best_total_reps ? repsText(summary.bodyweight_records.best_total_reps.value) : '—' }
     : { label: t('exercises.history.tiles.estMax'), value: summary.est_1rm ? weightText(summary.est_1rm, unit) : '—' }
   return (
     <View className="flex-row gap-2.5">

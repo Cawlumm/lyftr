@@ -48,6 +48,17 @@ describe('pickXTicks', () => {
 })
 
 describe('niceScale', () => {
+  it('gives a narrow range room, so a one-rep change looks like one', () => {
+    const { lo, hi, ticks } = niceScale(11, 12, 3, true, 4)
+    expect(hi - lo).toBeGreaterThanOrEqual(4)
+    expect(lo).toBeLessThanOrEqual(11)
+    expect(hi).toBeGreaterThanOrEqual(12)
+    expect(ticks.every(Number.isInteger)).toBe(true)
+  })
+  it('never widens non-negative data below zero', () => {
+    expect(niceScale(0, 1, 3, true, 4).lo).toBe(0)
+  })
+
   it('lands on fractional ticks by default', () => {
     expect(niceScale(8, 9).ticks).toEqual([8, 8.5, 9])
   })

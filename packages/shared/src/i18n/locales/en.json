@@ -1500,8 +1500,8 @@
       "open": "Open",
       "tiles": {
         "bestSet": "Best set",
-        "estMax": "Est. max",
-        "totalReps": "Total reps",
+        "estMax": "Best est. max",
+        "totalReps": "Best workout",
         "workouts": "Workouts"
       },
       "progress": {
@@ -1534,7 +1534,7 @@
           "help": "All reps in the workout added up."
         },
         "max_added": {
-          "label": "Added weight",
+          "label": "Added",
           "help": "Extra weight on a belt or vest, when you log it."
         }
       },
