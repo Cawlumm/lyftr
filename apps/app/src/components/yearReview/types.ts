@@ -21,4 +21,6 @@ export interface ShareCardSheetProps {
   // The account's display name; the sheet's "Show my name" toggle decides whether it is drawn.
   name: string | null
   weightUnit: 'lbs' | 'kg'
+  // iOS shares after the sheet has closed, so a failure there is told by the screen.
+  onShareFailed?: (message: string) => void
 }

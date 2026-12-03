@@ -11,6 +11,9 @@ export function useYearReview(year: number) {
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
 
+  // A different year is a different answer: never draw last year's figures under this year's header.
+  useEffect(() => { setReview(null) }, [year])
+
   useEffect(() => {
     let live = true
     setLoading(true)

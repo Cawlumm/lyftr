@@ -19,7 +19,7 @@ jest.mock('./ShareCardSheet', () => ({
   ShareCardSheet: (p: { open: boolean; kind: string }) => { mockSheet(p); return null },
 }), { virtual: true })
 
-import { client } from '../../lib/lyftr'
+import { client, useSettingsStore } from '../../lib/lyftr'
 import { YearReviewScreen } from './YearReviewScreen'
 
 const review = (over: Partial<YearReview> = {}): YearReview => ({
@@ -36,12 +36,25 @@ const review = (over: Partial<YearReview> = {}): YearReview => ({
 })
 
 const mockYear = jest.spyOn(client.statsAPI, 'year')
-beforeEach(() => { jest.clearAllMocks(); mockRouter.canGoBack.mockReturnValue(true) })
+beforeEach(() => {
+  jest.clearAllMocks()
+  mockRouter.canGoBack.mockReturnValue(true)
+  // The screen waits for real settings (the unit) before drawing any figure.
+  useSettingsStore.setState({ loaded: true, loadFailed: false, fetch: jest.fn().mockResolvedValue(undefined) })
+})
+
+// Pages are drawn at the pager's measured size; the test renderer never lays out, so say it.
+const layOut = async () => {
+  const pager = screen.queryByTestId('year-review-pager')
+  if (pager) await fireEvent(pager, 'layout', { nativeEvent: { layout: { width: 350, height: 600 } } })
+}
 
 describe('YearReviewScreen', () => {
   it('pages through the cards with Next and Previous and announces progress', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     expect(await screen.findByText(/Your 2026/)).toBeTruthy()
     expect(screen.getByText('Card 1 of 7')).toBeTruthy()
     expect(screen.getByLabelText('Previous card').props.accessibilityState.disabled).toBe(true)
@@ -57,6 +70,8 @@ describe('YearReviewScreen', () => {
   it('disables Next on the last card', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     await screen.findByText(/Your 2026/)
     for (let i = 0; i < 6; i++) await fireEvent.press(screen.getByLabelText('Next card'))
     expect(screen.getByText('Card 7 of 7')).toBeTruthy()
@@ -66,6 +81,8 @@ describe('YearReviewScreen', () => {
   it('shows the figures on their cards', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     await screen.findByText(/Your 2026/)
     await fireEvent.press(screen.getByLabelText('Next card'))
     expect(screen.getByText('Best streak 11 weeks')).toBeTruthy()
@@ -85,6 +102,8 @@ describe('YearReviewScreen', () => {
   it('opens the share sheet for the current card', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     await screen.findByText(/Your 2026/)
     await fireEvent.press(screen.getByLabelText('Next card'))
     await fireEvent.press(screen.getByText('Share this card'))
@@ -94,6 +113,8 @@ describe('YearReviewScreen', () => {
   it('shows the little-data card, with no share, when under the minimum', async () => {
     mockYear.mockResolvedValue(review({ eligible: false, workouts: 4 }))
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     expect(await screen.findByText('Your year in review is almost ready')).toBeTruthy()
     expect(screen.getByText(/Log 6 more/)).toBeTruthy()
     expect(screen.queryByText('Share this card')).toBeNull()
@@ -103,14 +124,38 @@ describe('YearReviewScreen', () => {
   it('says why a load failed and retries', async () => {
     mockYear.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(review())
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     await fireEvent.press(await screen.findByText('Try again'))
+    await screen.findByTestId('year-review-pager')
+    await layOut()
     expect(await screen.findByText(/Your 2026/)).toBeTruthy()
     expect(mockYear).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for settings before drawing a figure, so a kg user never sees lbs', async () => {
+    useSettingsStore.setState({ loaded: false, loadFailed: false })
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await waitFor(() => expect(mockYear).toHaveBeenCalled())
+    expect(screen.queryByTestId('year-review-pager')).toBeNull()
+    expect(screen.queryByText('Card 1 of 7')).toBeNull()
+  })
+
+  it('offers a retry when the settings could not be read', async () => {
+    const fetch = jest.fn().mockResolvedValue(undefined)
+    useSettingsStore.setState({ loaded: true, loadFailed: true, fetch })
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await fireEvent.press(await screen.findByText('Try again'))
+    expect(fetch).toHaveBeenCalled()
   })
 
   it('closes back, or to the dashboard when there is no history', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
     await screen.findByText(/Your 2026/)
     await fireEvent.press(screen.getByLabelText('Close'))
     expect(mockRouter.back).toHaveBeenCalled()

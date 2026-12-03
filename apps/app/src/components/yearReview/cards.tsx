@@ -101,7 +101,7 @@ export function HowOftenCard({ review }: CardProps) {
   return (
     <View className="gap-3.5">
       <Eyebrow>{t('yearReview.howOften.label')}</Eyebrow>
-      <AppText variant="numeric" color="brand" className="text-[64px] leading-[68px]">
+      <AppText variant="numeric" color="brand" className="text-[48px] leading-[52px]">
         {t('yearReview.howOften.workouts', { count: review.workouts, value: big(review.workouts) })}
       </AppText>
       <View className="flex-row gap-2.5">
@@ -166,18 +166,21 @@ export function TopLiftsCard({ review }: CardProps) {
             <View className="h-8 w-8 items-center justify-center rounded-[10px] bg-brand-500/15">
               <AppText variant="subheading" style={{ color: isDark ? palette.brand[300] : palette.brand[700] }}>{String(i + 1)}</AppText>
             </View>
-            <AppText variant="bodySemibold" className="flex-1" numberOfLines={2}>{e.name}</AppText>
-            <AppText variant="caption" color="muted">{t('yearReview.top.workouts', { count: e.workouts, value: big(e.workouts) })}</AppText>
+            <View className="flex-1">
+              <AppText variant="bodySemibold" numberOfLines={2}>{e.name}</AppText>
+              <AppText variant="caption" color="muted">{t('yearReview.top.workouts', { count: e.workouts, value: big(e.workouts) })}</AppText>
+            </View>
           </View>
         ))}
       </View>
       {muscles.length > 0 ? (
         <>
           <Eyebrow>{t('yearReview.top.muscles')}</Eyebrow>
-          <View className="flex-row items-center gap-4">
+          {/* Wraps the list under the figures when the card is too narrow for both side by side. */}
+          <View className="flex-row flex-wrap items-center gap-4">
             {/* BodyHeatMap scales to its container's width, so the column needs a fixed one. */}
             <View style={{ width: 168 }}><BodyHeatMap muscles={muscles} /></View>
-            <View className="flex-1 gap-1.5">
+            <View className="min-w-[140px] flex-1 gap-1.5">
               {muscles.slice(0, 4).map((m) => (
                 <AppText key={m.muscle} variant="body">
                   <AppText variant="bodySemibold">{muscleChipLabel(m.muscle)}</AppText>
@@ -203,7 +206,7 @@ export function RecordsCard({ review, weightUnit }: CardProps) {
     <View className="gap-3.5">
       <Eyebrow>{t('yearReview.records.label')}</Eyebrow>
       {count > 0 ? (
-        <AppText variant="numeric" color="brand" className="text-[56px] leading-[62px]">
+        <AppText variant="numeric" color="brand" className="text-[48px] leading-[52px]">
           {t('yearReview.records.count', { count, value: big(count) })}
         </AppText>
       ) : (

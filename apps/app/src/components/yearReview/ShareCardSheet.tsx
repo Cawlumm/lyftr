@@ -17,7 +17,7 @@ const PREVIEW_H = 384
 
 // Share the card as a 1080x1920 PNG. The preview is the very node that gets captured, laid out on
 // screen (collapsable={false}: Android flattens a View with no visual of its own and capture finds nothing).
-export function ShareCardSheet({ open, onClose, kind, review, name, weightUnit }: ShareCardSheetProps) {
+export function ShareCardSheet({ open, onClose, kind, review, name, weightUnit, onShareFailed }: ShareCardSheetProps) {
   const { t } = useTranslation()
   const isWeb = Platform.OS === 'web'
   const titleId = useId()
@@ -64,6 +64,8 @@ export function ShareCardSheet({ open, onClose, kind, review, name, weightUnit }
     } catch (err) {
       // Not an API call: the cause is a capture or share failure on this device. Keep it in the log.
       console.warn('[yearReview] share image failed', err)
+      // A failed render must not be handed back on the next tap: drop it so it is redone.
+      ready.current = null
       setError(t('yearReview.sheet.failed'))
     } finally {
       setBusy(false)
@@ -84,7 +86,7 @@ export function ShareCardSheet({ open, onClose, kind, review, name, weightUnit }
     pending.current = null
     if (img) shareCardImage(img, { dialogTitle }).catch((err) => {
       console.warn('[yearReview] share image failed', err)
-      setError(t('yearReview.sheet.failed'))
+      onShareFailed?.(t('yearReview.sheet.failed'))
     })
   }
 

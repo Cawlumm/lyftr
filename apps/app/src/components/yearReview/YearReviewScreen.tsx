@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, View, useWindowDimensions, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native'
+import { Platform, Pressable, ScrollView, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from '@lyftr/shared'
-import { AppText, ErrorState, Icon, Screen, SR_ONLY, Skeleton, interactive, touchTarget } from '../ui'
+import { AppText, ErrorState, Icon, Screen, SR_ONLY, Skeleton, Toast, interactive, touchTarget } from '../ui'
 import { WEB_BUTTON } from '../ui/interaction'
-import { ChevronLeft, ChevronRight, Dumbbell, Share, X } from '../ui/icons'
+import { AlertCircle, ChevronLeft, ChevronRight, Dumbbell, Share, X } from '../ui/icons'
 import { useSessionPillInset } from '../workouts/SessionPill'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -95,22 +95,34 @@ export function YearReviewScreen({ year }: { year: number }) {
   const { review, error, loading, retry } = useYearReview(year)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const unit = useSettingsStore((s) => s.settings.weight_unit)
+  // Every figure is in the reader's unit, and the store starts on a lbs default: wait for the
+  // real settings rather than show a kg user their year in lbs.
+  const settingsLoaded = useSettingsStore((s) => s.loaded)
+  const settingsFailed = useSettingsStore((s) => s.loadFailed)
   const displayName = useSettingsStore((s) => s.settings.display_name)
   const insets = useSafeAreaInsets()
   const pill = useSessionPillInset()
   const { lg } = useBreakpoint()
   const { reduced } = useMotion()
-  const { width: windowWidth } = useWindowDimensions()
   const pager = useRef<ScrollViewInstance>(null)
   const settling = useRef<number | null>(null)
   const [pageW, setPageW] = useState(0)
+  const [pageH, setPageH] = useState(0)
   const [index, setIndex] = useState(0)
   const [sharing, setSharing] = useState(false)
+  const [shareError, setShareError] = useState<string | null>(null)
 
   useEffect(() => { fetchSettings() }, [fetchSettings])
   useEffect(() => { setIndex(0) }, [year])
+  // A resize (rotation, a desktop window) changes the page width: keep the current card in view.
+  useEffect(() => {
+    if (pageW > 0) pager.current?.scrollTo({ x: index * pageW, animated: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageW])
 
-  const width = pageW || Math.max(0, windowWidth - 40)
+  // A page is exactly the pager's own measured width. Guessing from the window drew 1240px
+  // pages inside a 534px card on desktop, so each card was cut off and its neighbour leaked in.
+  const width = pageW
   const total = CARD_KINDS.length
   const name = displayName?.trim() || null
   const weightUnit = unit === 'kg' ? 'kg' : 'lbs'
@@ -138,7 +150,7 @@ export function YearReviewScreen({ year }: { year: number }) {
   const bottomGap = pill > 0 ? 72 : 0
   const pad = { paddingBottom: Math.max(insets.bottom, 12) + 4 + (lg && Platform.OS === 'web' ? bottomGap : 0) }
 
-  if (loading && !review) {
+  if ((loading && !review) || (!settingsLoaded && !error)) {
     return (
       <Screen maxWidth="narrow" className="gap-2.5 pt-3">
         <Header year={year} />
@@ -148,11 +160,12 @@ export function YearReviewScreen({ year }: { year: number }) {
     )
   }
 
-  if (error || !review) {
+  if (error || !review || settingsFailed) {
+    const again = () => { if (settingsFailed) fetchSettings(); if (error || !review) retry() }
     return (
       <Screen maxWidth="narrow" className="gap-2.5 pt-3">
         <Header year={year} />
-        <ErrorState size="page" title={t('yearReview.title')} message={error ?? t('yearReview.loadFailed')} onRetry={retry} retrying={loading} />
+        <ErrorState size="page" title={t('yearReview.title')} message={error ?? t('yearReview.loadFailed')} onRetry={again} retrying={loading} />
       </Screen>
     )
   }
@@ -176,10 +189,11 @@ export function YearReviewScreen({ year }: { year: number }) {
       <View
         className="flex-1 overflow-hidden rounded-3xl border border-surface-border bg-surface-raised"
         style={bottomGap && !(lg && Platform.OS === 'web') ? { marginBottom: bottomGap } : undefined}
-        onLayout={(e) => setPageW(e.nativeEvent.layout.width)}
       >
         <ScrollView
           ref={pager}
+          testID="year-review-pager"
+          onLayout={(e) => { setPageW(Math.round(e.nativeEvent.layout.width)); setPageH(Math.round(e.nativeEvent.layout.height)) }}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -187,12 +201,12 @@ export function YearReviewScreen({ year }: { year: number }) {
           onScroll={onScroll}
           onScrollBeginDrag={() => { settling.current = null }}
         >
-          {CARD_KINDS.map((kind, i) => {
+          {width > 0 && CARD_KINDS.map((kind, i) => {
             const active = i === index
             return (
               <View
                 key={kind}
-                style={{ width }}
+                style={{ width, height: pageH || undefined }}
                 aria-hidden={!active}
                 accessibilityElementsHidden={!active}
                 importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
@@ -221,7 +235,8 @@ export function YearReviewScreen({ year }: { year: number }) {
         </Pressable>
         <NavButton icon={ChevronRight} label={t('yearReview.next')} onPress={() => goTo(index + 1)} disabled={index === total - 1} />
       </View>
-      <ShareCardSheet open={sharing} onClose={() => setSharing(false)} kind={CARD_KINDS[index]} review={review} name={name} weightUnit={weightUnit} />
+      <ShareCardSheet open={sharing} onClose={() => setSharing(false)} kind={CARD_KINDS[index]} review={review} name={name} weightUnit={weightUnit} onShareFailed={setShareError} />
+      {shareError ? <Toast variant="error" icon={AlertCircle} title={shareError} onDismiss={() => setShareError(null)} /> : null}
     </Screen>
   )
 }
