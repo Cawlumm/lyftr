@@ -43,6 +43,14 @@ export const useServerStore = createServerStore(storage)
 const detectTimezone = () => Localization.getCalendars()[0]?.timeZone ?? null
 
 export const useSettingsStore = createSettingsStore(client, storage, detectTimezone)
+// Settings belong to an account. Without this, signing out and in as someone else kept the
+// first account's unit and display name until the app restarted, because fetch() is a no-op
+// once loaded — and the year recap drew that other person's name on an image made to share.
+useAuthStore.subscribe((now, before) => {
+  const left = before.isAuthenticated && !now.isAuthenticated
+  const switched = !!before.user && !!now.user && before.user.id !== now.user.id
+  if (left || switched) useSettingsStore.getState().reset()
+})
 // Light-first on mobile, dark-first on web (per product; the old web app defaulted to dark, and
 // index.html paints that dark surface before JS runs). The stored 'theme' key wins on both.
 export const useThemeStore = createThemeStore(storage, Platform.OS === 'web' ? 'dark' : 'light')
