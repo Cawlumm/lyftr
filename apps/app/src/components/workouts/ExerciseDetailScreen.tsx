@@ -374,7 +374,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       </View>
     </View>
   ) : null
-  // Under the title in every state (phone and wide), so the block never moves while it loads.
+  // After the how-to: what the exercise is comes first, then the lifter's own numbers. Being below
+  // the static content, the block can load without moving anything above it.
   const historyBlock = (
     <HistorySection exercise={exercise} unit={settings.weight_unit} listHref={`${detailPath(exercise.id)}/workouts`} />
   )
@@ -413,8 +414,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
                 {secondaryBlock}
               </View>
               <View className="gap-5" style={{ flexGrow: 7, flexShrink: 1, flexBasis: 0 }}>
-                {historyBlock}
                 {instructionsCard}
+                {historyBlock}
               </View>
             </View>
           </View>
@@ -470,13 +471,13 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
           {titleBlock}
 
-          {historyBlock}
-
           {instructionsCard}
 
           {musclesCard}
 
           {secondaryBlock}
+
+          {historyBlock}
         </View>
       </ScrollView>
       {overlays}

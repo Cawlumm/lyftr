@@ -228,11 +228,15 @@ describe('ExerciseDetailScreen custom exercises', () => {
 })
 
 describe('ExerciseDetailScreen history', () => {
-  it('puts the history block right under the title, before the instructions', async () => {
+  it('shows how to do it and what it works before the lifter\'s own history', async () => {
     await load(base)
     expect(await screen.findByText('Your progress starts here')).toBeTruthy()
     const text = JSON.stringify(screen.toJSON())
-    expect(text.indexOf('Your progress starts here')).toBeLessThan(text.indexOf('Instructions'))
+    const instructions = text.indexOf('Instructions')
+    const muscles = text.indexOf('Muscles Worked')
+    expect(instructions).toBeGreaterThan(-1)
+    expect(instructions).toBeLessThan(muscles)
+    expect(muscles).toBeLessThan(text.indexOf('Your progress starts here'))
   })
 
   it('no longer asks for the old prs and history endpoints', async () => {
