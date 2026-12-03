@@ -59,6 +59,20 @@ describe('ShareCard', () => {
     expect(await draw('total', review, null, 'lbs')).toContain('1,284,500 lb')
   })
 
+  it('counts reps for a bodyweight-only year instead of 0 lb', async () => {
+    const bw = { ...review, volume_lbs: 0, reps: 342 }
+    const total = await draw('total', bw, null)
+    expect(total).toContain('342 reps')
+    expect(total.join(' ')).not.toMatch(/\b0 lb/)
+    expect(await draw('summary', bw, null)).toContain('342 reps')
+  })
+
+  it('draws a greeting on the hello image, not an instruction to tap', async () => {
+    const text = (await draw('hello', review, null)).join(' ')
+    expect(text).toMatch(/in numbers/)
+    expect(text).not.toMatch(/Tap next/)
+  })
+
   it('names the user only when given a name', async () => {
     expect((await draw('hello', review, 'Alex')).join(' ')).toContain('Your 2026, Alex')
     const anon = await draw('hello', review, null)

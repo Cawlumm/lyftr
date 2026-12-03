@@ -1,4 +1,4 @@
-import { recapYearFor, volumeComparison, timeOfDay, busiestMonth, favouriteWeekday } from './yearReview'
+import { recapYearFor, volumeComparison, timeOfDay, busiestMonth, favouriteWeekday, recapName, countsReps } from './yearReview'
 
 describe('recapYearFor', () => {
   it('Dec 1 recaps this year with the banner', () => {
@@ -69,5 +69,28 @@ describe('busiestMonth / favouriteWeekday', () => {
     expect(busiestMonth([])).toBeNull()
     expect(busiestMonth([{ workouts: 0 }])).toBeNull()
     expect(favouriteWeekday([0, 0, 0, 0, 0, 0, 0])).toBeNull()
+  })
+})
+
+describe('recapName', () => {
+  it('greets by the first word', () => {
+    expect(recapName('Alex Smith')).toBe('Alex')
+    expect(recapName('  Sam  ')).toBe('Sam')
+  })
+  it('cuts one very long word to fit', () => {
+    expect(recapName('Wolfeschlegelsteinhausenbergerdorff')).toBe('Wolfeschleg…')
+  })
+  it('is null with no name', () => {
+    expect(recapName('')).toBeNull()
+    expect(recapName('   ')).toBeNull()
+    expect(recapName(null)).toBeNull()
+  })
+})
+
+describe('countsReps', () => {
+  it('counts reps only when nothing was weighed', () => {
+    expect(countsReps({ volume_lbs: 0, reps: 360 })).toBe(true)
+    expect(countsReps({ volume_lbs: 500, reps: 360 })).toBe(false)
+    expect(countsReps({ volume_lbs: 0, reps: 0 })).toBe(false)
   })
 })

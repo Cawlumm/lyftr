@@ -1756,7 +1756,8 @@
     "hello": {
       "title": "Your {{year}}, {{name}}",
       "titleNoName": "Your {{year}}",
-      "body": "A year of training in seven cards. Tap next, or share any card you like."
+      "body": "A year of training in seven cards. Tap next, or share any card you like.",
+      "shareBody": "My year of training, in numbers."
     },
     "howOften": {
       "label": "How often",
@@ -1781,7 +1782,10 @@
         "jet_one": "a jumbo jet",
         "jet_other": "{{count}} jumbo jets"
       },
-      "byMonth": "By month"
+      "byMonth": "By month",
+      "repsLabel": "Total reps",
+      "reps_one": "{{value}} rep",
+      "reps_other": "{{value}} reps"
     },
     "top": {
       "label": "Your top lifts",
@@ -1812,7 +1816,8 @@
       "lifted": "{{value}} lifted",
       "records": "{{value}} new records",
       "training": "{{value}} training",
-      "favourite": "Favourite lift"
+      "favourite": "Favourite lift",
+      "reps": "{{value}} reps"
     },
     "footer": "Tracked with Lyftr · github.com/Cawlumm/lyftr",
     "little": {

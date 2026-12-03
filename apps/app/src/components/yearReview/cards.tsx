@@ -1,6 +1,6 @@
 import { View } from 'react-native'
 import {
-  busiestMonth, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n,
+  busiestMonth, countsReps, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n,
   palette, semanticInk, timeOfDay, useTranslation, volumeComparison, weightShort, type YearReview,
 } from '@lyftr/shared'
 import { AppText, Card, Icon } from '../ui'
@@ -101,9 +101,7 @@ export function HowOftenCard({ review }: CardProps) {
   return (
     <View className="gap-3.5">
       <Eyebrow>{t('yearReview.howOften.label')}</Eyebrow>
-      <AppText variant="numeric" color="brand" className="text-[48px] leading-[52px]">
-        {t('yearReview.howOften.workouts', { count: review.workouts, value: big(review.workouts) })}
-      </AppText>
+      <Headline {...splitValue(t as unknown as Translate, 'yearReview.howOften.workouts', big(review.workouts), review.workouts)} />
       <View className="flex-row gap-2.5">
         <Stat text={t('yearReview.howOften.time', { value: hoursOf(review.duration_seconds) })} />
         <Stat text={t('yearReview.howOften.streak', { count: review.best_week_streak })} />
@@ -117,6 +115,14 @@ export function HowOftenCard({ review }: CardProps) {
 
 export function TotalCard({ review, weightUnit }: CardProps) {
   const { t } = useTranslation()
+  if (countsReps(review)) {
+    return (
+      <View className="gap-3.5">
+        <Eyebrow>{t('yearReview.total.repsLabel')}</Eyebrow>
+        <Headline {...splitValue(t as unknown as Translate, 'yearReview.total.reps', big(review.reps), review.reps)} />
+      </View>
+    )
+  }
   const cmp = volumeComparison(review.volume_lbs)
   const months = review.months ?? []
   const peak = Math.max(1, ...months.map((m) => m.volume_lbs))
@@ -206,9 +212,7 @@ export function RecordsCard({ review, weightUnit }: CardProps) {
     <View className="gap-3.5">
       <Eyebrow>{t('yearReview.records.label')}</Eyebrow>
       {count > 0 ? (
-        <AppText variant="numeric" color="brand" className="text-[48px] leading-[52px]">
-          {t('yearReview.records.count', { count, value: big(count) })}
-        </AppText>
+        <Headline {...splitValue(t as unknown as Translate, 'yearReview.records.count', big(count), count)} />
       ) : (
         <AppText variant="body" color="secondary" className="text-[17px]">{t('yearReview.records.none')}</AppText>
       )}
@@ -276,6 +280,19 @@ function Tile({ value, label }: { value: string; label: string }) {
   )
 }
 
+type Translate = (k: string, o: Record<string, unknown>) => string
+
+// A count drawn big with its words beside it at a smaller size, so a long word ("entrenamientos")
+// wraps whole instead of breaking mid-word at headline size.
+function Headline({ value, label }: { value: string; label: string }) {
+  return (
+    <AppText variant="numeric" color="brand" className="text-[48px] leading-[54px]">
+      {value}
+      {label ? <AppText variant="numeric" color="brand" className="text-[26px] leading-[30px]">{` ${label}`}</AppText> : null}
+    </AppText>
+  )
+}
+
 // The leading count of a "{{value}} workouts" style phrase is drawn as the tile's number and
 // the rest as its label, so one catalog line serves both.
 function splitValue(t: (k: string, o: Record<string, unknown>) => string, key: string, value: string, count?: number) {
@@ -290,7 +307,9 @@ export function SummaryCard({ review, name, weightUnit }: CardProps) {
   const fav = (review.top_exercises ?? [])[0]
   const tiles = [
     splitValue(tr, 'yearReview.summary.workouts', big(review.workouts)),
-    splitValue(tr, 'yearReview.summary.lifted', volumeText(review.volume_lbs, weightUnit)),
+    countsReps(review)
+      ? splitValue(tr, 'yearReview.summary.reps', big(review.reps))
+      : splitValue(tr, 'yearReview.summary.lifted', volumeText(review.volume_lbs, weightUnit)),
     splitValue(tr, 'yearReview.summary.records', big(review.records?.count ?? 0)),
     splitValue(tr, 'yearReview.summary.training', hoursOf(review.duration_seconds)),
   ]

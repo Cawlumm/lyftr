@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, ScrollView, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useTranslation } from '@lyftr/shared'
+import { recapName, useTranslation } from '@lyftr/shared'
 import { AppText, ErrorState, Icon, Screen, SR_ONLY, Skeleton, Toast, interactive, touchTarget } from '../ui'
 import { WEB_BUTTON } from '../ui/interaction'
 import { AlertCircle, ChevronLeft, ChevronRight, Dumbbell, Share, X } from '../ui/icons'
@@ -124,7 +124,7 @@ export function YearReviewScreen({ year }: { year: number }) {
   // pages inside a 534px card on desktop, so each card was cut off and its neighbour leaked in.
   const width = pageW
   const total = CARD_KINDS.length
-  const name = displayName?.trim() || null
+  const name = recapName(displayName)
   const weightUnit = unit === 'kg' ? 'kg' : 'lbs'
 
   const goTo = useCallback((i: number) => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
 import {
-  busiestMonth, favouriteWeekday, formatNumber, lbsToDisplay, muscleLabel, timeOfDay, useTranslation,
+  busiestMonth, countsReps, favouriteWeekday, formatNumber, lbsToDisplay, muscleChipLabel, timeOfDay, useTranslation,
   volumeComparison, weightShort, displayVolume,
 } from '@lyftr/shared'
 import type { CardKind, ShareCardProps } from './types'
@@ -100,8 +100,11 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
   const who = name ? clip(name, 18) : null
   const year = review.year
 
-  const hm = (seconds: number) =>
-    t('workouts.form.durationHm', { hours: Math.floor(seconds / 3600), minutes: Math.round((seconds % 3600) / 60) })
+  // Same reading as the screen: whole hours, one decimal under ten.
+  const hm = (seconds: number) => {
+    const h = seconds / 3600
+    return t('yearReview.hoursValue', { value: formatNumber(h, { decimals: h < 10 ? 1 : 0, grouped: true }) })
+  }
   const weekdayName = (i: number) => new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(new Date(2024, 0, 1 + i))
   const monthName = (i: number, style: 'narrow' | 'long') => new Intl.DateTimeFormat(lang, { month: style }).format(new Date(2024, i, 1))
   const narrowMonths = Array.from({ length: 12 }, (_, i) => monthName(i, 'narrow'))
@@ -118,7 +121,7 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
               <Path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
             </G>
             {wrap(title, 14).map((l, i) => <T key={`t${i}`} x={LEFT} y={900 + i * 112} size={100} weight="700">{l}</T>)}
-            {wrap(t('yearReview.hello.body'), 36).map((l, i) => <T key={`b${i}`} x={LEFT} y={1180 + i * 60} size={40} fill={BODY}>{l}</T>)}
+            {wrap(t('yearReview.hello.shareBody'), 36).map((l, i) => <T key={`b${i}`} x={LEFT} y={1180 + i * 60} size={40} fill={BODY}>{l}</T>)}
           </G>
         )
       }
@@ -141,15 +144,24 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
             <T x={LEFT} y={790} size={32} weight="600" fill={MUTED}>{t('yearReview.howOften.weeksCaption')}</T>
             {wk.map((n, i) => (
               <Rect
-                key={i} x={LEFT + (i % 7) * 116} y={830 + Math.floor(i / 7) * 116} width={100} height={100} rx={16}
+                key={i} x={LEFT + (i % 13) * 63} y={830 + Math.floor(i / 13) * 63} width={52} height={52} rx={10}
                 fill={SHADE[level(n, max)]}
               />
             ))}
-            <T x={LEFT} y={1660} size={30} fill={MUTED}>{t('yearReview.howOften.legend')}</T>
+            <T x={LEFT} y={1250} size={30} fill={MUTED}>{t('yearReview.howOften.legend')}</T>
           </G>
         )
       }
       case 'total': {
+        if (countsReps(review)) {
+          const reps = t('yearReview.total.reps', { count: review.reps, value: fmt(review.reps) })
+          return (
+            <G>
+              <Label y={340}>{t('yearReview.total.repsLabel')}</Label>
+              <T x={LEFT} y={500} size={fit(reps, INNER, 120)} weight="700" fill={BRAND}>{reps}</T>
+            </G>
+          )
+        }
         const big = `${lifted} ${unit}`
         const cmp = volumeComparison(review.volume_lbs)
         const months = review.months ?? []
@@ -198,7 +210,7 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
             <T x={LEFT} y={1010} size={32} weight="600" fill={MUTED}>{t('yearReview.top.muscles')}</T>
             {muscles.map((m, i) => (
               <G key={i}>
-                <T x={LEFT} y={1090 + i * 96} size={36} fill={INK}>{clip(muscleLabel(m.muscle), 14)}</T>
+                <T x={LEFT} y={1090 + i * 96} size={36} fill={INK}>{clip(muscleChipLabel(m.muscle), 14)}</T>
                 <Rect x={LEFT + 280} y={1060 + i * 96} width={Math.max(12, Math.round((m.sets / Math.max(maxSets, 1)) * 400))} height={40} rx={20} fill={i === 0 ? BRAND : '#38d8fb'} />
                 <T x={LEFT + INNER} y={1090 + i * 96} size={34} weight="600" fill={BODY} textAnchor="end">
                   {`${formatNumber(total > 0 ? (m.sets / total) * 100 : 0, { decimals: 0 })}%`}
@@ -269,7 +281,9 @@ export function ShareCard({ kind, review, name, weightUnit }: ShareCardProps) {
         const fav = review.top_exercises?.[0]
         const tiles = [
           t('yearReview.summary.workouts', { value: fmt(review.workouts) }),
-          t('yearReview.summary.lifted', { value: `${lifted} ${unit}` }),
+          countsReps(review)
+            ? t('yearReview.summary.reps', { value: fmt(review.reps) })
+            : t('yearReview.summary.lifted', { value: `${lifted} ${unit}` }),
           t('yearReview.summary.records', { value: fmt(review.records?.count ?? 0) }),
           t('yearReview.summary.training', { value: hm(review.duration_seconds) }),
         ]

@@ -72,3 +72,17 @@ export function favouriteWeekday(weekdays: number[]): number | null {
   const i = peakIndex(weekdays ?? [])
   return i < 0 ? null : i
 }
+
+// The name a recap greets: the first word of the display name, cut to fit a headline. A
+// 60-character name in one word would otherwise run off the card and off the share image.
+const NAME_MAX = 12
+export function recapName(displayName: string | null | undefined): string | null {
+  const first = (displayName ?? '').trim().split(/\s+/)[0] ?? ''
+  if (!first) return null
+  return [...first].length > NAME_MAX ? `${[...first].slice(0, NAME_MAX - 1).join('')}…` : first
+}
+
+// A year with no weighted working set (bodyweight only) has nothing to weigh: the recap
+// counts reps instead of showing "0 lb" over an empty chart.
+export const countsReps = (review: { volume_lbs: number; reps: number }): boolean =>
+  !(review.volume_lbs > 0) && review.reps > 0

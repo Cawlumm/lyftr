@@ -1785,7 +1785,8 @@
     "hello": {
       "title": "Tu {{year}}, {{name}}",
       "titleNoName": "Tu {{year}}",
-      "body": "Un año de entrenamiento en siete tarjetas. Toca siguiente o comparte la que quieras."
+      "body": "Un año de entrenamiento en siete tarjetas. Toca siguiente o comparte la que quieras.",
+      "shareBody": "Mi año de entrenamiento, en números."
     },
     "howOften": {
       "label": "Con qué frecuencia",
@@ -1816,7 +1817,11 @@
         "jet_many": "{{count}} de jumbos",
         "jet_other": "{{count}} jumbos"
       },
-      "byMonth": "Por mes"
+      "byMonth": "Por mes",
+      "repsLabel": "Repeticiones totales",
+      "reps_one": "{{value}} repetición",
+      "reps_many": "{{value}} de repeticiones",
+      "reps_other": "{{value}} repeticiones"
     },
     "top": {
       "label": "Tus mejores levantamientos",
@@ -1849,7 +1854,8 @@
       "lifted": "{{value}} levantados",
       "records": "{{value}} récords nuevos",
       "training": "{{value}} entrenando",
-      "favourite": "Levantamiento favorito"
+      "favourite": "Levantamiento favorito",
+      "reps": "{{value}} repeticiones"
     },
     "footer": "Registrado con Lyftr · github.com/Cawlumm/lyftr",
     "little": {
