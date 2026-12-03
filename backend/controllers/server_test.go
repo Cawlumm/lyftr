@@ -36,6 +36,16 @@ func TestServerInfo(t *testing.T) {
 	}
 }
 
+func TestGetYearReview_infoFlag(t *testing.T) {
+	setupTestDB(t)
+	c, w := newContext(0, "GET", "/api/v1/info", nil)
+	th.ServerInfo(c)
+	data := decodeResponse(t, w)["data"].(map[string]any)
+	if data["year_review"] != true {
+		t.Errorf("year_review = %v, want true", data["year_review"])
+	}
+}
+
 // The one-tap demo sign-in is gated on this flag, so the flag is the only thing standing
 // between a stranger's convenience and a self-hoster's login screen advertising an account
 // that does not exist there. Both directions are asserted: reporting true where DEMO_MODE is

@@ -233,6 +233,8 @@
     },
     "close": "Cerrar",
     "dateFormat": {
+      "weekdayShort": "EEE",
+      "monthLong": "MMMM",
       "monthDay": "d MMM",
       "monthDayYear": "d MMM yyyy",
       "numericMonthDay": "d/M",
@@ -1899,6 +1901,131 @@
       "date": "Fecha",
       "note": "Nota"
     }
+  },
+  "yearReview": {
+    "title": "Resumen del año",
+    "bannerTitle": "Tu {{year}} en Lyftr está listo",
+    "bannerBody": "Ver tu año",
+    "dismiss": "Ocultar",
+    "close": "Cerrar",
+    "prev": "Tarjeta anterior",
+    "next": "Tarjeta siguiente",
+    "share": "Compartir esta tarjeta",
+    "progress": "Tarjeta {{n}} de {{total}}",
+    "loadFailed": "No se pudo cargar tu resumen del año.",
+    "settingsRow": "Resumen del año",
+    "hello": {
+      "title": "Tu {{year}}, {{name}}",
+      "titleNoName": "Tu {{year}}",
+      "body": "Un año de entrenamiento en siete tarjetas. Toca siguiente o comparte la que quieras.",
+      "shareBody": "Mi año de entrenamiento, en números.",
+      "label": "Una mirada atrás",
+      "greeting": "Tu año, {{name}}",
+      "greetingNoName": "Tu año entrenando",
+      "begin": "Toca siguiente para empezar"
+    },
+    "howOften": {
+      "label": "Con qué frecuencia",
+      "workouts_one": "{{value}} entrenamiento",
+      "workouts_many": "{{value}} de entrenamientos",
+      "workouts_other": "{{value}} entrenamientos",
+      "time": "Tiempo levantando {{value}}",
+      "streak_one": "Mejor racha {{count}} semana",
+      "streak_many": "Mejor racha {{count}} de semanas",
+      "streak_other": "Mejor racha {{count}} semanas",
+      "weeksCaption": "Cada semana del año",
+      "legend": "Color más intenso = más entrenamientos esa semana.",
+      "weeksAlt": "Entrenaste {{active}} de {{total}} semanas"
+    },
+    "total": {
+      "label": "Total levantado",
+      "compareLead": "Aproximadamente el peso de {{object}}.",
+      "compareIntro": "Aproximadamente el peso de",
+      "compare": {
+        "car_one": "un coche",
+        "car_many": "{{count}} de coches",
+        "car_other": "{{count}} coches",
+        "bus_one": "un autobús escolar",
+        "bus_many": "{{count}} de autobuses escolares",
+        "bus_other": "{{count}} autobuses escolares",
+        "whale_one": "una ballena azul",
+        "whale_many": "{{count}} de ballenas azules",
+        "whale_other": "{{count}} ballenas azules",
+        "jet_one": "un jumbo",
+        "jet_many": "{{count}} de jumbos",
+        "jet_other": "{{count}} jumbos"
+      },
+      "byMonth": "Por mes",
+      "repsLabel": "Repeticiones totales",
+      "reps_one": "{{value}} repetición",
+      "reps_many": "{{value}} de repeticiones",
+      "reps_other": "{{value}} repeticiones",
+      "byMonthAlt": "Más peso levantado en {{month}}",
+      "byMonthWorkouts": "Entrenamientos por mes",
+      "byMonthWorkoutsAlt": "Más entrenamientos en {{month}}"
+    },
+    "top": {
+      "label": "Tus mejores levantamientos",
+      "workouts_one": "{{value}} entrenamiento",
+      "workouts_many": "{{value}} de entrenamientos",
+      "workouts_other": "{{value}} entrenamientos",
+      "muscles": "Músculos"
+    },
+    "records": {
+      "label": "Récords",
+      "count_one": "{{value}} nuevo récord",
+      "count_many": "{{value}} de nuevos récords",
+      "count_other": "{{value}} nuevos récords",
+      "none": "Ningún récord nuevo este año. El próximo está por estrenar.",
+      "biggest": "Mayor salto"
+    },
+    "rhythm": {
+      "label": "Tu ritmo",
+      "morning": "Entrenas por la mañana",
+      "midday": "Entrenas al mediodía",
+      "evening": "Entrenas por la tarde",
+      "night": "Entrenas por la noche",
+      "usual": "La mayoría de tus entrenamientos empiezan hacia las {{time}}",
+      "byWeekday": "Por día de la semana",
+      "busiest": "Mes más activo: {{month}}"
+    },
+    "summary": {
+      "label": "El {{year}} de {{name}}",
+      "title": "Año en Lyftr",
+      "lifted": "{{value}} levantados",
+      "training": "{{value}} entrenando",
+      "favourite": "Levantamiento favorito",
+      "workouts_one": "{{value}} entrenamiento",
+      "workouts_many": "{{value}} de entrenamientos",
+      "workouts_other": "{{value}} entrenamientos",
+      "records_one": "{{value}} récord nuevo",
+      "records_many": "{{value}} de récords nuevos",
+      "records_other": "{{value}} récords nuevos",
+      "reps_one": "{{value}} repetición",
+      "reps_many": "{{value}} de repeticiones",
+      "reps_other": "{{value}} repeticiones"
+    },
+    "footer": "Registrado con Lyftr · github.com/Cawlumm/lyftr",
+    "little": {
+      "title": "Tu resumen del año casi está listo",
+      "progressLabel": "{{logged}} de {{needed}} entrenamientos",
+      "logged_one": "Has registrado {{count}} entrenamiento en {{year}}.",
+      "logged_many": "Has registrado {{count}} de entrenamientos en {{year}}.",
+      "logged_other": "Has registrado {{count}} entrenamientos en {{year}}.",
+      "more_one": "Registra {{count}} más para desbloquear tu resumen.",
+      "more_many": "Registra {{count}} más para desbloquear tu resumen.",
+      "more_other": "Registra {{count}} más para desbloquear tu resumen.",
+      "closed": "Un resumen necesita al menos {{min}} entrenamientos en el año."
+    },
+    "sheet": {
+      "title": "Compartir esta tarjeta",
+      "showName": "Mostrar mi nombre",
+      "save": "Guardar imagen",
+      "share": "Compartir…",
+      "alt": "Vista previa de la tarjeta {{card}}",
+      "failed": "No se pudo crear la imagen."
+    },
+    "hoursValue": "{{value}} h"
   },
   "nav": {
     "home": "Inicio",

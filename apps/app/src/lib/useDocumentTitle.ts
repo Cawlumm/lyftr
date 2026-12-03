@@ -14,11 +14,12 @@ const SEGMENT_TITLE = {
   settings: 'nav.settings',
 } as const
 
-type TitleKey = 'nav.home' | (typeof SEGMENT_TITLE)[keyof typeof SEGMENT_TITLE]
+type TitleKey = 'nav.home' | 'yearReview.title' | (typeof SEGMENT_TITLE)[keyof typeof SEGMENT_TITLE]
 
 export function titleKeyForSegments(segments: readonly string[]): TitleKey | null {
   const [group, section] = segments
   if (group === '(tabs)' && !section) return 'nav.home'
+  if (group === 'year-review') return 'yearReview.title'
   return section ? SEGMENT_TITLE[section as keyof typeof SEGMENT_TITLE] ?? null : null
 }
 

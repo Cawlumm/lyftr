@@ -33,6 +33,8 @@ export interface ServerInfo {
   // Optional: a backend older than exercise history v2 omits it and has no summary/progress
   // endpoints. Read it through exerciseHistory().
   exercise_history?: boolean
+  // Optional: read through yearReview(); an older server has no /stats/year endpoint.
+  year_review?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -210,10 +212,10 @@ const sessionWasRevoked = (err: any): boolean => {
 // reads/writes and the base-URL resolution go through `storage`, so the same code
 // runs on web (localStorage) and mobile (SecureStore/AsyncStorage).
 // The endpoints whose answers hold text in the reader's language: exercise names, the
-// names inside workouts and programs, and Open Food Facts product names. Listing them
+// names inside workouts, programs and the year recap, and Open Food Facts product names. Listing them
 // here keeps `locale` off every other request, so a URL a test or proxy matches on is
 // the one the API method wrote.
-const LOCALIZED_PATH = /^\/(exercises|workouts|programs|food\/(search|barcode))(\/|$)/
+const LOCALIZED_PATH = /^\/(exercises|workouts|programs|stats\/year|food\/(search|barcode))(\/|$)/
 
 export function createClient(
   storage: StorageAdapter,
@@ -553,6 +555,11 @@ export function createClient(
     stats:  () => api.get<{ data: types.WeightStats }>('/weight/stats').then(unwrap),
   }
 
+  const statsAPI = {
+    year: (year?: number) =>
+      api.get<{ data: types.YearReview }>('/stats/year', { params: year === undefined ? undefined : { year } }).then(unwrap),
+  }
+
   const foodAPI = {
     list:    (date?: string) => api.get<{ data: types.FoodLog[] }>('/food', { params: { date } }).then(unwrap),
     log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLoggedOn(data)).then(unwrap),
@@ -579,6 +586,7 @@ export function createClient(
     exerciseAPI,
     programAPI,
     weightAPI,
+    statsAPI,
     foodAPI,
     savedFoodsAPI,
   }

@@ -26,6 +26,7 @@ import { trendInk } from '../../src/theme/theme'
 import { useBreakpoint } from '../../src/lib/useBreakpoint'
 import { ONE_THIRD, TWO_THIRDS } from '../../src/components/dashboard/layout'
 import { useSessionPillInset } from '../../src/components/workouts/SessionPill'
+import { YearReviewBanner, useYearReviewBanner } from '../../src/components/yearReview/YearReviewBanner'
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
 // sheet-opens, a firmer impact for the primary Start action.
@@ -132,6 +133,7 @@ export default function Dashboard() {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([])
   const [weightStats, setWeightStats] = useState<WeightStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const yearReviewState = useYearReviewBanner()
   // Failures are kept as a UiMessage (a key and the failure that caused it), not as a sentence,
   // so a banner already on screen follows a language switch.
   const [error, setError] = useState<UiMessage | null>(null)
@@ -220,7 +222,7 @@ export default function Dashboard() {
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
 
-  if (loading) return <DashboardSkeleton />
+  if (loading || yearReviewState.pending) return <DashboardSkeleton />
 
   if (error) {
     // Every tile here is another request's answer, so a failed load has no honest
@@ -401,6 +403,9 @@ export default function Dashboard() {
       <ArrowRight size={18} color={brand.warningSoft} />
     </Pressable>
   ) : null
+
+  // Second to the live-session banner: that one is about now, this one is a keepsake.
+  const yearReviewBanner = <YearReviewBanner state={yearReviewState} />
 
   /* ── Up next — today's due day on the current routine. Hidden while a
       session is live: the banner above already owns that slot. Thumbnail is
@@ -813,6 +818,7 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
+            {yearReviewBanner}
             {upNextCard}
             <View className="flex-row gap-5">
               {thisWeekCard}
@@ -854,6 +860,7 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
+            {yearReviewBanner}
             {upNextCard}
             {thisWeekCard}
             {volumeCard}
