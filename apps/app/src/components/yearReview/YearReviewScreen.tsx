@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, ScrollView, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native'
 import { router } from 'expo-router'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { recapName, useTranslation } from '@lyftr/shared'
 import { AppText, ErrorState, Icon, Screen, SR_ONLY, Skeleton, Toast, interactive, touchTarget } from '../ui'
@@ -10,6 +11,7 @@ import { useSessionPillInset } from '../workouts/SessionPill'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useMotion } from '../../lib/useMotion'
+import { DURATION, EASING } from '../../theme/motion'
 import { useTheme } from '../../theme/useTheme'
 import { CardView } from './cards'
 import { LittleDataCard } from './LittleDataCard'
@@ -48,12 +50,30 @@ function Header({ year }: { year: number }) {
   )
 }
 
+// The segment for the card on screen fills left to right as it arrives.
+function Segment({ pos }: { pos: number }) {
+  // pos: -1 already seen, 0 on screen, 1 still ahead
+  const state = pos
+  const { reduced } = useMotion()
+  const fill = useSharedValue(state < 0 ? 1 : 0)
+  useEffect(() => {
+    if (state > 0) { fill.value = 0; return }
+    if (state < 0 || reduced) { fill.value = 1; return }
+    fill.value = 0
+    fill.value = withTiming(1, { duration: DURATION.slow, easing: EASING.enter })
+  }, [state, reduced, fill])
+  const style = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }))
+  return (
+    <View className="h-1 flex-1 overflow-hidden rounded-sm bg-surface-border">
+      <Animated.View className="h-1 rounded-sm bg-brand-500" style={style} />
+    </View>
+  )
+}
+
 function Segments({ index }: { index: number }) {
   return (
     <View className="flex-row gap-1" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {CARD_KINDS.map((k, i) => (
-        <View key={k} className={`h-1 flex-1 rounded-sm ${i <= index ? 'bg-brand-500' : 'bg-surface-border'}`} />
-      ))}
+      {CARD_KINDS.map((k, i) => <Segment key={k} pos={Math.sign(i - index)} />)}
     </View>
   )
 }
@@ -215,7 +235,7 @@ export function YearReviewScreen({ year }: { year: number }) {
                 {/* Only the shown card's scroller takes focus: browsers make any overflowing box tabbable, and
                     Tab into a hidden card scrolled the pager three cards ahead. */}
                 <ScrollView focusable={active} contentContainerStyle={{ flexGrow: 1, padding: 20 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-                  <CardView kind={kind} review={review} name={name} weightUnit={weightUnit} />
+                  <CardView kind={kind} active={active} review={review} name={name} weightUnit={weightUnit} />
                 </ScrollView>
               </View>
             )

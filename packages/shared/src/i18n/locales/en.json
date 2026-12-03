@@ -1757,7 +1757,11 @@
       "title": "Your {{year}}, {{name}}",
       "titleNoName": "Your {{year}}",
       "body": "A year of training in seven cards. Tap next, or share any card you like.",
-      "shareBody": "My year of training, in numbers."
+      "shareBody": "My year of training, in numbers.",
+      "label": "Looking back",
+      "greeting": "Your year, {{name}}",
+      "greetingNoName": "Your year in training",
+      "begin": "Tap next to begin"
     },
     "howOften": {
       "label": "How often",
@@ -1773,6 +1777,7 @@
     "total": {
       "label": "Total lifted",
       "compareLead": "About the weight of {{object}}.",
+      "compareIntro": "About the weight of",
       "compare": {
         "car_one": "a car",
         "car_other": "{{count}} cars",
@@ -1787,7 +1792,9 @@
       "repsLabel": "Total reps",
       "reps_one": "{{value}} rep",
       "reps_other": "{{value}} reps",
-      "byMonthAlt": "Most lifted in {{month}}"
+      "byMonthAlt": "Most lifted in {{month}}",
+      "byMonthWorkouts": "Workouts by month",
+      "byMonthWorkoutsAlt": "Most workouts in {{month}}"
     },
     "top": {
       "label": "Your top lifts",
@@ -1799,7 +1806,8 @@
       "label": "Records",
       "count_one": "{{value}} new PR",
       "count_other": "{{value}} new PRs",
-      "none": "No new PRs this year. Next year is wide open."
+      "none": "No new PRs this year. Next year is wide open.",
+      "biggest": "Biggest jump"
     },
     "rhythm": {
       "label": "Your rhythm",

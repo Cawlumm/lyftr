@@ -1786,7 +1786,11 @@
       "title": "Tu {{year}}, {{name}}",
       "titleNoName": "Tu {{year}}",
       "body": "Un año de entrenamiento en siete tarjetas. Toca siguiente o comparte la que quieras.",
-      "shareBody": "Mi año de entrenamiento, en números."
+      "shareBody": "Mi año de entrenamiento, en números.",
+      "label": "Una mirada atrás",
+      "greeting": "Tu año, {{name}}",
+      "greetingNoName": "Tu año entrenando",
+      "begin": "Toca siguiente para empezar"
     },
     "howOften": {
       "label": "Con qué frecuencia",
@@ -1804,6 +1808,7 @@
     "total": {
       "label": "Total levantado",
       "compareLead": "Aproximadamente el peso de {{object}}.",
+      "compareIntro": "Aproximadamente el peso de",
       "compare": {
         "car_one": "un coche",
         "car_many": "{{count}} de coches",
@@ -1823,7 +1828,9 @@
       "reps_one": "{{value}} repetición",
       "reps_many": "{{value}} de repeticiones",
       "reps_other": "{{value}} repeticiones",
-      "byMonthAlt": "Más peso levantado en {{month}}"
+      "byMonthAlt": "Más peso levantado en {{month}}",
+      "byMonthWorkouts": "Entrenamientos por mes",
+      "byMonthWorkoutsAlt": "Más entrenamientos en {{month}}"
     },
     "top": {
       "label": "Tus mejores levantamientos",
@@ -1837,7 +1844,8 @@
       "count_one": "{{value}} nuevo récord",
       "count_many": "{{value}} de nuevos récords",
       "count_other": "{{value}} nuevos récords",
-      "none": "Ningún récord nuevo este año. El próximo está por estrenar."
+      "none": "Ningún récord nuevo este año. El próximo está por estrenar.",
+      "biggest": "Mayor salto"
     },
     "rhythm": {
       "label": "Tu ritmo",
