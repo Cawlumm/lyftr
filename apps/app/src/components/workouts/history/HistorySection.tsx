@@ -39,7 +39,7 @@ function Recent({ summary, unit, listHref }: { summary: ExerciseSummary; unit: s
   return (
     <Card className="rounded-2xl pb-1.5">
       <View className="mb-2 flex-row items-center justify-between gap-2">
-        <View className="min-w-0 flex-row items-center gap-2">
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
           <Calendar size={20} color={accent} />
           <AppText variant="heading" numberOfLines={1} className="shrink">{t('exercises.history.recent.title')}</AppText>
         </View>

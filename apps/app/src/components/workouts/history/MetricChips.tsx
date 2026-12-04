@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { AppText } from '../../ui'
+import { AppText, COMPACT_MAX_FONT_SCALE } from '../../ui'
 import { interactive, TOUCH_MIN, webToggle } from '../../ui/interaction'
 
 export interface MetricChip<T extends string> {
@@ -36,7 +36,7 @@ export function MetricChips<T extends string>({ label, options, value, onChange 
               on ? 'border-brand-500 bg-brand-500/15' : 'border-surface-border bg-surface-muted'
             } ${interactive('hover:bg-surface-border')}`}
           >
-            <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center" style={CHIP_TEXT}>{o.label}</AppText>
+            <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} numberOfLines={2} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center" style={CHIP_TEXT}>{o.label}</AppText>
           </Pressable>
         )
       })}

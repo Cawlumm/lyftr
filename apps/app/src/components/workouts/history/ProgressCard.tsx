@@ -4,7 +4,7 @@ import {
   formatDay, formatDayInYear, formatNumber, otherYear, formatSets, metricsFor, seriesFor, trend, useTranslation, weightShort, workoutDay,
   type ExerciseMetric, type ExerciseProgress, type ExerciseSummary, type RangeKey, type SeriesPoint, type UiMessage, uiMessage,
 } from '@lyftr/shared'
-import { AppText, Card, ErrorState, SegmentedControl, Skeleton, interactive, linkProps } from '../../ui'
+import { AppText, COMPACT_MAX_FONT_SCALE, Card, ErrorState, SegmentedControl, Skeleton, interactive, linkProps } from '../../ui'
 import { ArrowDown, ArrowUp, Calendar, Info, Search, TrendingUp } from '../../ui/icons'
 import { ExerciseHistoryChart, type ChartPoint } from '../ExerciseHistoryChart'
 import { useTheme } from '../../../theme/useTheme'
@@ -58,12 +58,13 @@ export function PickedBar({ point, metric, unit, bodyweight, bucket }: {
 }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
+  const largeText = useWindowDimensions().fontScale > COMPACT_MAX_FONT_SCALE
   const p = point.point
   const value = metricText(metric, point.value, unit)
   if (bucket !== 'workout') {
     const day = p.bucket_day ?? workoutDay(p)
     const label = bucket === 'week'
-      ? t('exercises.history.bucket.weekOf', { date: formatDay(day, 'monthDay') })
+      ? t('exercises.history.bucket.weekOf', { date: formatDayInYear(day) })
       : t('exercises.history.bucket.monthOf', { month: formatDay(day, 'monthYearLong') })
     const n = p.count
     return (
@@ -74,20 +75,29 @@ export function PickedBar({ point, metric, unit, bodyweight, bucket }: {
     )
   }
   const sets = formatSets(p.sets, unit, bodyweight)
+  const day = formatDayInYear(workoutDay(p))
   return (
     <Pressable
       {...linkProps(workoutHref(p.workout_id), () => openWorkout(p.workout_id))}
-      accessibilityLabel={`${formatDayInYear(workoutDay(p))} · ${p.name} · ${value}. ${t('exercises.history.openWorkout')}`}
+      accessibilityLabel={`${day} · ${p.name} · ${value}. ${t('exercises.history.openWorkout')}`}
       className={`min-h-[52px] flex-row items-center gap-2.5 rounded-2xl bg-tx-primary px-3 py-2.5 active:opacity-80 ${interactive('hover:opacity-90')}`}
     >
       <Calendar size={18} color={colors.txInverse} />
       <View className="min-w-0 flex-1">
-        {/* Only the name gives way on a narrow screen: the day and the value are what was picked. */}
-        <View className="flex-row items-baseline">
-          <AppText variant="subheading" color="inverse" numberOfLines={1} className="mr-1 shrink-0">{`${formatDayInYear(workoutDay(p))} ·`}</AppText>
-          <AppText variant="subheading" color="inverse" numberOfLines={1} className="min-w-0 shrink">{p.name}</AppText>
-          <AppText variant="subheading" color="inverse" numberOfLines={1} className="ml-1 shrink-0">{`· ${value}`}</AppText>
-        </View>
+        {/* Only the name gives way on a narrow screen: the day and the value are what was picked.
+            At a large font scale there is no room left for it on that line, so it gets its own. */}
+        {largeText ? (
+          <>
+            <AppText variant="subheading" color="inverse">{`${day} · ${value}`}</AppText>
+            <AppText variant="bodySemibold" color="inverse" numberOfLines={2}>{p.name}</AppText>
+          </>
+        ) : (
+          <View className="flex-row items-baseline">
+            <AppText variant="subheading" color="inverse" numberOfLines={1} className="mr-1 shrink-0">{`${day} ·`}</AppText>
+            <AppText variant="subheading" color="inverse" numberOfLines={1} className="min-w-0 shrink">{p.name}</AppText>
+            <AppText variant="subheading" color="inverse" numberOfLines={1} className="ml-1 shrink-0">{`· ${value}`}</AppText>
+          </View>
+        )}
         {sets ? <AppText variant="caption" color="inverse" className="opacity-80">{sets}</AppText> : null}
       </View>
       <AppText variant="bodySemibold" color="inverse" className="text-[13px]">{t('exercises.history.open')}</AppText>
@@ -272,9 +282,7 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
         <AppText variant="caption" color="secondary" className="flex-1 text-[13px]">{t(metric.helpKey as 'exercises.history.metric.est_1rm.help')}</AppText>
       </View>
       {body}
-      {progress.status !== 'error' ? (
-        <View ref={rangeRef} role="group" accessibilityLabel={t('exercises.history.rangeLabel')}>{rangeControl}</View>
-      ) : null}
+      <View ref={rangeRef} role="group" accessibilityLabel={t('exercises.history.rangeLabel')}>{rangeControl}</View>
       {bodyweight && !summary.bodyweight_records?.max_added ? <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.bwNote')}</AppText> : null}
     </Card>
   )

@@ -324,6 +324,12 @@ describe('HistorySection', () => {
     const p = point(31, 7, 146, { name: 'Upper', sets: [{ weight: 90, reps: 10 }, { weight: 95, reps: 8 }] })
     const s = { point: p, value: 146 }
     const metric = { id: 'est_1rm', kind: 'weight', labelKey: '', helpKey: '', value: () => 146 } as never
+    // The jest preset reports a font scale of 2; a phone at its default is 1.
+    const fontScale = (n: number) => {
+      const RN = require('react-native')
+      jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: n })
+    }
+    beforeEach(() => fontScale(1))
 
     it('shows the date, workout and value with its sets and opens that workout', async () => {
       await render(<PickedBar point={s} metric={metric} unit="lbs" bodyweight={false} bucket="workout" />)
@@ -333,6 +339,13 @@ describe('HistorySection', () => {
       expect(screen.getByText('90 × 10 · 95 × 8')).toBeTruthy()
       await fireEvent.press(screen.getByText('Open'))
       expect(mockPush).toHaveBeenCalledWith('/workouts/31')
+    })
+
+    it('gives the name its own line at a large font scale, so it is not cut to nothing', async () => {
+      fontScale(2)
+      await render(<PickedBar point={s} metric={metric} unit="lbs" bodyweight={false} bucket="workout" />)
+      expect(screen.getByText(/ · 146 lb$/)).toBeTruthy()
+      expect(screen.getByText('Upper')).toBeTruthy()
     })
 
     it('names a week with its workout count and has no Open', async () => {
@@ -353,6 +366,17 @@ describe('HistorySection', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
       expect(await screen.findByText('Last time · 7 days ago')).toBeTruthy()
       expect(getSummary).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the range control when a range fails, so another range can be chosen', async () => {
+      await setup(full())
+      const getProgress = jest.spyOn(client.exerciseAPI, 'getProgress').mockRejectedValue(new Error('boom'))
+      await fireEvent.press(await screen.findByRole('button', { name: 'Year' }))
+      expect(await screen.findByText("Couldn't load your history")).toBeTruthy()
+      getProgress.mockResolvedValue(progress())
+      await fireEvent.press(screen.getByRole('button', { name: 'All' }))
+      await waitFor(() => expect(getProgress).toHaveBeenLastCalledWith(7, undefined))
+      expect(await screen.findByText('Up 12%')).toBeTruthy()
     })
 
     it('shows an error, not the old cards, when the summary says the exercise is not found', async () => {

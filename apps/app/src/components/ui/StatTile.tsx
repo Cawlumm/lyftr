@@ -1,6 +1,7 @@
 import { useWindowDimensions, View } from 'react-native'
 import { type LucideIcon } from './icons'
 import { AppText } from './Typography'
+import { COMPACT_MAX_FONT_SCALE } from './interaction'
 import { useTheme } from '../../theme/useTheme'
 
 export type StatTileTone = 'gold' | 'brand' | 'neutral'
@@ -30,7 +31,7 @@ export function StatTile({ icon: Glyph, label, value, tone = 'neutral' }: Props)
       <View className={`h-8 w-8 items-center justify-center rounded-[10px] ${gold ? 'bg-warning-500/15' : tone === 'brand' ? 'bg-brand-500/15' : 'bg-surface-muted'}`}>
         <Glyph size={18} color={ink} strokeWidth={2.2} />
       </View>
-      <AppText variant="caption" color="secondary" numberOfLines={2} className={`font-sans-semibold ${narrow ? 'min-h-[32px]' : ''}`}>{label}</AppText>
+      <AppText variant="caption" color="secondary" numberOfLines={2} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} className={`font-sans-semibold ${narrow ? 'min-h-[32px]' : ''}`}>{label}</AppText>
       <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: narrow ? 15 : 20, lineHeight: 26, fontVariant: ['tabular-nums'] }}>{value}</AppText>
     </View>
   )

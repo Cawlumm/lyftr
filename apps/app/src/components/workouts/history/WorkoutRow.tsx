@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native'
 import type { ComponentRef, Ref } from 'react'
 import { router, type Href } from 'expo-router'
 import { formatDay, formatDayInYear, formatNumber, formatSets, otherYear, useTranslation, workoutDay, type ExerciseWorkoutEntry } from '@lyftr/shared'
-import { AppText, interactive, linkProps } from '../../ui'
+import { AppText, COMPACT_MAX_FONT_SCALE, interactive, linkProps } from '../../ui'
 import { ChevronRight } from '../../ui/icons'
 import { useTheme } from '../../../theme/useTheme'
 
@@ -33,9 +33,9 @@ export function WorkoutRow({ entry, unit, bodyweight, divider = true, ref }: {
       className={`min-h-[72px] flex-row items-center gap-3 py-2 active:opacity-70 ${divider ? 'border-b border-surface-border' : ''} ${interactive('hover:bg-surface-muted', { inset: true })}`}
     >
       <View className={`min-h-[52px] w-12 py-1 items-center justify-center rounded-xl border ${gold ? 'border-warning-500/30 bg-warning-500/[0.08]' : 'border-surface-border bg-surface-muted'}`}>
-        <AppText variant="label" color={gold ? 'warning' : 'muted'} className="text-[10px]">{formatDay(day, 'monthShort')}</AppText>
-        <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{formatNumber(Number(day.slice(8, 10)), { decimals: 0 })}</AppText>
-        {year ? <AppText variant="caption" color="muted" className="text-[10px] leading-[12px]">{year}</AppText> : null}
+        <AppText variant="label" color={gold ? 'warning' : 'muted'} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} className="text-[10px]">{formatDay(day, 'monthShort')}</AppText>
+        <AppText variant="heading" maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontVariant: ['tabular-nums'] }}>{formatNumber(Number(day.slice(8, 10)), { decimals: 0 })}</AppText>
+        {year ? <AppText variant="caption" color="muted" maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} className="text-[10px] leading-[12px]">{year}</AppText> : null}
       </View>
       <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row items-center gap-1.5">
