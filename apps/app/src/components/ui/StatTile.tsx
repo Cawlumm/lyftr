@@ -13,8 +13,8 @@ interface Props {
   tone?: StatTileTone
 }
 
-// An icon chip, a small label and one big figure. Three fit a 320px row: the label and the value
-// each stay on one line (the value shrinks rather than wrapping).
+// An icon chip, a small label and one big figure. Three fit a 320px row: the label may take two
+// lines there (all three keep the same height), the value stays on one (it shrinks rather than wrapping).
 export function StatTile({ icon: Glyph, label, value, tone = 'neutral' }: Props) {
   const { colors, accent, brand } = useTheme()
   // adjustsFontSizeToFit does not shrink on web, so a 320px row gets a smaller figure outright.
@@ -30,7 +30,7 @@ export function StatTile({ icon: Glyph, label, value, tone = 'neutral' }: Props)
       <View className={`h-8 w-8 items-center justify-center rounded-[10px] ${gold ? 'bg-warning-500/15' : tone === 'brand' ? 'bg-brand-500/15' : 'bg-surface-muted'}`}>
         <Glyph size={18} color={ink} strokeWidth={2.2} />
       </View>
-      <AppText variant="caption" color="secondary" numberOfLines={1} className="font-sans-semibold">{label}</AppText>
+      <AppText variant="caption" color="secondary" numberOfLines={2} className={`font-sans-semibold ${narrow ? 'min-h-[32px]' : ''}`}>{label}</AppText>
       <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: narrow ? 15 : 20, lineHeight: 26, fontVariant: ['tabular-nums'] }}>{value}</AppText>
     </View>
   )

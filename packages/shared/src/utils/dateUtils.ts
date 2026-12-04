@@ -246,6 +246,16 @@ export const formatDay = (day: string | null | undefined, name: DateFormatName):
 }
 
 /**
+ * A day in a list that can reach back years: "Oct 12" this year, "Oct 12, 2024" before it.
+ * A record or a past workout without its year reads as this year's.
+ */
+export const formatDayInYear = (day: string | null | undefined): string =>
+  formatDay(day, day && day.slice(0, 4) === todayStr().slice(0, 4) ? 'monthDay' : 'monthDayYear')
+
+/** The year to show beside a day, or '' when it is this year. */
+export const otherYear = (day: string): string => (DAY_RE.test(day) && day.slice(0, 4) !== todayStr().slice(0, 4) ? day.slice(0, 4) : '')
+
+/**
  * "August 2026" for the Settings → Member since row, or "—" when there is nothing real
  * to show.
  *

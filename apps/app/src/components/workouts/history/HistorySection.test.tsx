@@ -210,10 +210,29 @@ describe('HistorySection', () => {
       expect(screen.getByText('Heaviest added')).toBeTruthy()
     })
 
+    it('drops the no-weight note once added weight has been logged', async () => {
+      const bw = bodyweight()
+      await setup({ ...bw, bodyweight_records: { ...bw.bodyweight_records!, max_added: { value: 25, workout_id: 31, started_at: at(7), tz_offset_minutes: 0, is_new: false } } })
+      expect(await screen.findByText('+25 lb')).toBeTruthy()
+      expect(screen.queryByText('No weight logged, so we track reps instead.')).toBeNull()
+    })
+
     it('says nothing about weight for a weighted exercise', async () => {
       await setup(full())
       await screen.findByText('Up 12%')
       expect(screen.queryByText('No weight logged, so we track reps instead.')).toBeNull()
+    })
+  })
+
+  describe('days from another year', () => {
+    it('say their year on records and rows', async () => {
+      const old = '2024-10-12T12:00:00Z'
+      await setup(full({
+        records: records([{ weight: 140, workout_id: 3, started_at: old, tz_offset_minutes: 0 }]),
+        recent: [entry(31, 7), entry(3, 0, { started_at: old, name: 'Old day' })],
+      }))
+      expect(await screen.findByLabelText('1 rep: 140 lb, Oct 12, 2024')).toBeTruthy()
+      expect(screen.getByText('2024')).toBeTruthy()
     })
   })
 
@@ -308,7 +327,9 @@ describe('HistorySection', () => {
 
     it('shows the date, workout and value with its sets and opens that workout', async () => {
       await render(<PickedBar point={s} metric={metric} unit="lbs" bodyweight={false} bucket="workout" />)
-      expect(screen.getByText(/Upper · 146 lb$/)).toBeTruthy()
+      // The name is its own text, so a long one is what gets cut on a narrow screen, never the value.
+      expect(screen.getByText('Upper')).toBeTruthy()
+      expect(screen.getByText('· 146 lb')).toBeTruthy()
       expect(screen.getByText('90 × 10 · 95 × 8')).toBeTruthy()
       await fireEvent.press(screen.getByText('Open'))
       expect(mockPush).toHaveBeenCalledWith('/workouts/31')

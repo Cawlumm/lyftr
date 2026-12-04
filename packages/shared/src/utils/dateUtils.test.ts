@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, defaultWorkoutName, daysBetween, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
+import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
 import { i18n } from '../i18n'
 
 
@@ -285,6 +285,7 @@ describe('display format names', () => {
     weekdayMonthDayYear: 'Sat, Oct 10, 2026',
     year: '2026',
     monthYearLong: 'October 2026',
+    monthShortYear: 'Oct 2026',
     time: '12:00 PM',
     monthDayTime: 'Oct 10, 12:00 PM',
     weekdayShort: 'Sat',
@@ -410,5 +411,19 @@ describe('daysBetween', () => {
   })
   it('clamps a future day to 0', () => {
     expect(daysBetween('2026-11-25', '2026-11-23')).toBe(0)
+  })
+})
+
+describe('formatDayInYear — a past day says its year unless it is this one', () => {
+  it('drops the year for this year and keeps it for earlier ones (en)', () => {
+    const thisYear = todayStr().slice(0, 4)
+    expect(formatDayInYear(`${thisYear}-01-05`)).toBe('Jan 5')
+    expect(formatDayInYear('2024-10-12')).toBe('Oct 12, 2024')
+    expect(otherYear(`${thisYear}-01-05`)).toBe('')
+    expect(otherYear('2024-10-12')).toBe('2024')
+  })
+  it('reads an unknown day as unknown', () => {
+    expect(formatDayInYear('')).toBe(UNKNOWN_DAY)
+    expect(otherYear('nope')).toBe('')
   })
 })

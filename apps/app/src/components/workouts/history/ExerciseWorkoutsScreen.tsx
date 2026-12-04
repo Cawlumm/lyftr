@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Platform, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { apiErrorMessage, useServerList, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
 import { AppText, Button, Card, EmptyState, ErrorState, IconButton, Screen, SkeletonList, scrollBleed } from '../../ui'
@@ -41,6 +41,18 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
   const fetcher = useCallback((offset: number, limit: number) => client.exerciseAPI.getWorkouts(id, offset, limit), [id])
   const { items, loadMore, hasMore, loading, initialLoading, error, retry } = useServerList({ fetcher, pageSize: PAGE, deps: [id] })
 
+  // Load more is disabled while it loads, which drops keyboard focus on web; hand it to the first
+  // new row once the page arrives, so a keyboard user carries on where the list grew.
+  const rowRefs = useRef<(ComponentRef<typeof View> | null)[]>([])
+  const focusFrom = useRef<number | null>(null)
+  const pressLoadMore = () => { focusFrom.current = items.length; loadMore() }
+  useEffect(() => {
+    const from = focusFrom.current
+    if (from == null || loading) return
+    focusFrom.current = null
+    if (Platform.OS === 'web' && items.length > from) (rowRefs.current[from] as unknown as HTMLElement | null)?.focus()
+  }, [items.length, loading])
+
   const detail = `${String(backFallback)}/exercise/${id}`
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(detail as unknown as Href))
   const bodyweight = summary?.bodyweight ?? false
@@ -73,12 +85,12 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
           ) : (
             <Card className="rounded-2xl py-1">
               {items.map((entry, i) => (
-                <WorkoutRow key={entry.workout_id} entry={entry} unit={unit} bodyweight={bodyweight} divider={i < items.length - 1 || hasMore || !!error} />
+                <WorkoutRow key={entry.workout_id} ref={(el) => { rowRefs.current[i] = el }} entry={entry} unit={unit} bodyweight={bodyweight} divider={i < items.length - 1 || hasMore || !!error} />
               ))}
               {error ? <ErrorState title={t('exercises.history.loadFailed')} message={error} onRetry={retry} /> : null}
               {hasMore && !error ? (
                 <View className="items-center py-3">
-                  <Button title={t('exercises.history.list.loadMore')} variant="secondary" loading={loading} onPress={loadMore} />
+                  <Button title={t('exercises.history.list.loadMore')} variant="secondary" loading={loading} onPress={pressLoadMore} />
                 </View>
               ) : null}
             </Card>

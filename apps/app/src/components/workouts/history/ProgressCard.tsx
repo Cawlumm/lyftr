@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Pressable, useWindowDimensions, View } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native'
 import {
-  formatDay, formatNumber, formatSets, metricsFor, seriesFor, trend, useTranslation, weightShort, workoutDay,
+  formatDay, formatDayInYear, formatNumber, otherYear, formatSets, metricsFor, seriesFor, trend, useTranslation, weightShort, workoutDay,
   type ExerciseMetric, type ExerciseProgress, type ExerciseSummary, type RangeKey, type SeriesPoint, type UiMessage, uiMessage,
 } from '@lyftr/shared'
 import { AppText, Card, ErrorState, SegmentedControl, Skeleton, interactive, linkProps } from '../../ui'
@@ -77,12 +77,17 @@ export function PickedBar({ point, metric, unit, bodyweight, bucket }: {
   return (
     <Pressable
       {...linkProps(workoutHref(p.workout_id), () => openWorkout(p.workout_id))}
-      accessibilityLabel={`${formatDay(workoutDay(p), 'monthDay')} · ${p.name} · ${value}. ${t('exercises.history.openWorkout')}`}
+      accessibilityLabel={`${formatDayInYear(workoutDay(p))} · ${p.name} · ${value}. ${t('exercises.history.openWorkout')}`}
       className={`min-h-[52px] flex-row items-center gap-2.5 rounded-2xl bg-tx-primary px-3 py-2.5 active:opacity-80 ${interactive('hover:opacity-90')}`}
     >
       <Calendar size={18} color={colors.txInverse} />
       <View className="min-w-0 flex-1">
-        <AppText variant="subheading" color="inverse" numberOfLines={1}>{`${formatDay(workoutDay(p), 'monthDay')} · ${p.name} · ${value}`}</AppText>
+        {/* Only the name gives way on a narrow screen: the day and the value are what was picked. */}
+        <View className="flex-row items-baseline">
+          <AppText variant="subheading" color="inverse" numberOfLines={1} className="mr-1 shrink-0">{`${formatDayInYear(workoutDay(p))} ·`}</AppText>
+          <AppText variant="subheading" color="inverse" numberOfLines={1} className="min-w-0 shrink">{p.name}</AppText>
+          <AppText variant="subheading" color="inverse" numberOfLines={1} className="ml-1 shrink-0">{`· ${value}`}</AppText>
+        </View>
         {sets ? <AppText variant="caption" color="inverse" className="opacity-80">{sets}</AppText> : null}
       </View>
       <AppText variant="bodySemibold" color="inverse" className="text-[13px]">{t('exercises.history.open')}</AppText>
@@ -104,6 +109,7 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
   const [hover, setHover] = useState<number | null>(null)
   const [width, setWidth] = useState(0)
   const narrow = useWindowDimensions().width < 360
+  const rangeRef = useRef<ComponentRef<typeof View>>(null)
 
   const data = progress.status === 'ready' ? progress.data : null
   const series = seriesFor(data?.points, metric)
@@ -147,10 +153,17 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
       size={narrow ? 'sm' : 'md'}
     />
   )
+  const pressShowAll = () => {
+    onRange(ALL_TIME)
+    // Show all goes away with the empty range; on web, keep keyboard focus on the range control (now All).
+    if (Platform.OS === 'web') {
+      setTimeout(() => (rangeRef.current as unknown as HTMLElement | null)?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus(), 0)
+    }
+  }
   const showAll = range !== ALL_TIME ? (
     <Pressable
       accessibilityRole="button"
-      onPress={() => onRange(ALL_TIME)}
+      onPress={pressShowAll}
       className={`min-h-[44px] justify-center rounded-xl bg-brand-500/15 px-3 active:opacity-70 ${interactive('hover:bg-brand-500/25')}`}
     >
       <AppText variant="bodySemibold" className="text-sm" style={{ color: accent }}>{t('exercises.history.showAll')}</AppText>
@@ -169,7 +182,7 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
         <View className="min-w-0 flex-1">
           <AppText variant="subheading">{t(`exercises.history.${EMPTY_LABEL[range as Exclude<RangeKey, 'all'>]}`)}</AppText>
           {summary.last ? (
-            <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.lastDone', { date: formatDay(workoutDay(summary.last), 'monthDay') })}</AppText>
+            <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.lastDone', { date: formatDayInYear(workoutDay(summary.last)) })}</AppText>
           ) : null}
         </View>
         {showAll}
@@ -184,12 +197,14 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
     const note = inRange === 1
       ? t('exercises.history.oneInRange')
       : series.length >= 2 && delta !== 0
-        ? t('exercises.history.since', { delta: deltaText(metric, delta, unit), date: formatDay(workoutDay(first.point), 'monthDay') })
-        : formatDay(workoutDay(last.point), 'monthDay')
+        ? t('exercises.history.since', { delta: deltaText(metric, delta, unit), date: formatDayInYear(workoutDay(first.point)) })
+        : formatDayInYear(workoutDay(last.point))
+    // An axis that crosses a new year says which year each label is in.
+    const spansYears = otherYear(workoutDay(first.point)) !== '' || workoutDay(first.point).slice(0, 4) !== workoutDay(last.point).slice(0, 4)
     const chartData: ChartPoint[] = series.map((s) => {
       const day = workoutDay(s.point)
       return {
-        date: bucket === 'month' ? formatDay(s.point.bucket_day ?? day, 'monthShort') : formatDay(day, 'monthDay'),
+        date: bucket === 'month' ? formatDay(s.point.bucket_day ?? day, spansYears ? 'monthShortYear' : 'monthShort') : formatDay(day, spansYears ? 'monthDayYear' : 'monthDay'),
         weight: metricNumber(metric, s.value, unit),
         sub: formatDay(day, 'monthDayYear'),
       }
@@ -258,9 +273,9 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
       </View>
       {body}
       {progress.status !== 'error' ? (
-        <View accessibilityLabel={t('exercises.history.rangeLabel')}>{rangeControl}</View>
+        <View ref={rangeRef} role="group" accessibilityLabel={t('exercises.history.rangeLabel')}>{rangeControl}</View>
       ) : null}
-      {bodyweight ? <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.bwNote')}</AppText> : null}
+      {bodyweight && !summary.bodyweight_records?.max_added ? <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.bwNote')}</AppText> : null}
     </Card>
   )
 }

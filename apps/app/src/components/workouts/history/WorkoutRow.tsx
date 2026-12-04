@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native'
+import type { ComponentRef, Ref } from 'react'
 import { router, type Href } from 'expo-router'
-import { formatDay, formatNumber, formatSets, useTranslation, workoutDay, type ExerciseWorkoutEntry } from '@lyftr/shared'
+import { formatDay, formatDayInYear, formatNumber, formatSets, otherYear, useTranslation, workoutDay, type ExerciseWorkoutEntry } from '@lyftr/shared'
 import { AppText, interactive, linkProps } from '../../ui'
 import { ChevronRight } from '../../ui/icons'
 import { useTheme } from '../../../theme/useTheme'
@@ -10,8 +11,10 @@ export const openWorkout = (id: number) => router.push(workoutHref(id) as unknow
 
 // One past workout with this exercise: date badge, the workout's name, a Record pill when it holds
 // a personal record, and the sets. Used by the section and by the full list.
-export function WorkoutRow({ entry, unit, bodyweight, divider = true }: {
+export function WorkoutRow({ entry, unit, bodyweight, divider = true, ref }: {
   entry: ExerciseWorkoutEntry
+  /** The row's pressable, for moving focus to it. */
+  ref?: Ref<ComponentRef<typeof View>>
   unit: string
   bodyweight: boolean
   divider?: boolean
@@ -21,15 +24,18 @@ export function WorkoutRow({ entry, unit, bodyweight, divider = true }: {
   const day = workoutDay(entry)
   const gold = entry.is_record
   const sets = formatSets(entry.sets, unit, bodyweight)
+  const year = otherYear(day)
   return (
     <Pressable
+      ref={ref}
       {...linkProps(workoutHref(entry.workout_id), () => openWorkout(entry.workout_id))}
-      accessibilityLabel={`${entry.name}, ${formatDay(day, 'monthDay')}. ${sets}`}
+      accessibilityLabel={`${entry.name}, ${formatDayInYear(day)}. ${sets}`}
       className={`min-h-[72px] flex-row items-center gap-3 py-2 active:opacity-70 ${divider ? 'border-b border-surface-border' : ''} ${interactive('hover:bg-surface-muted', { inset: true })}`}
     >
-      <View className={`h-[52px] w-12 items-center justify-center rounded-xl border ${gold ? 'border-warning-500/30 bg-warning-500/[0.08]' : 'border-surface-border bg-surface-muted'}`}>
+      <View className={`min-h-[52px] w-12 py-1 items-center justify-center rounded-xl border ${gold ? 'border-warning-500/30 bg-warning-500/[0.08]' : 'border-surface-border bg-surface-muted'}`}>
         <AppText variant="label" color={gold ? 'warning' : 'muted'} className="text-[10px]">{formatDay(day, 'monthShort')}</AppText>
         <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{formatNumber(Number(day.slice(8, 10)), { decimals: 0 })}</AppText>
+        {year ? <AppText variant="caption" color="muted" className="text-[10px] leading-[12px]">{year}</AppText> : null}
       </View>
       <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row items-center gap-1.5">

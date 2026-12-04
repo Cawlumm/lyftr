@@ -247,6 +247,7 @@
       "weekdayMonthDayYear": "EEE, d MMM yyyy",
       "year": "yyyy",
       "monthYearLong": "MMMM 'de' yyyy",
+      "monthShortYear": "MMM yyyy",
       "time": "H:mm",
       "monthDayTime": "d MMM, H:mm"
     },

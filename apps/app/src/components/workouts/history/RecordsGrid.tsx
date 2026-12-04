@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { formatDay, formatNumber, useTranslation, weightShort, displayWeight, workoutDay, type ExerciseSummary } from '@lyftr/shared'
+import { formatDayInYear, formatNumber, useTranslation, weightShort, displayWeight, workoutDay, type ExerciseSummary } from '@lyftr/shared'
 import { AppText, Card } from '../../ui'
 import { Trophy } from '../../ui/icons'
 import { useTheme } from '../../../theme/useTheme'
@@ -15,7 +15,7 @@ interface Cell {
 }
 
 type Dated = { started_at: string; tz_offset_minutes?: number }
-const dayOf = (d: Dated | null | undefined) => (d ? formatDay(workoutDay(d), 'monthDay') : '')
+const dayOf = (d: Dated | null | undefined) => (d ? formatDayInYear(workoutDay(d)) : '')
 
 function useCells(summary: ExerciseSummary, unit: string): Cell[] {
   const { t } = useTranslation()

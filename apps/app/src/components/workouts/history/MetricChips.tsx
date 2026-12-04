@@ -7,6 +7,10 @@ export interface MetricChip<T extends string> {
   label: string
 }
 
+// A size class would race the variant's own text-[15px] (stylesheet order decides), so the size is a
+// style; the line height leaves room for a second line's descenders.
+const CHIP_TEXT = { fontSize: 14, lineHeight: 18 }
+
 // One radio row of equal-width chips (IconTileGroup's chip layout wraps and orphans a chip). A
 // label may take two lines inside its chip; the chips never leave the row.
 export function MetricChips<T extends string>({ label, options, value, onChange }: {
@@ -32,7 +36,7 @@ export function MetricChips<T extends string>({ label, options, value, onChange 
               on ? 'border-brand-500 bg-brand-500/15' : 'border-surface-border bg-surface-muted'
             } ${interactive('hover:bg-surface-border')}`}
           >
-            <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center text-[12px] leading-[15px]">{o.label}</AppText>
+            <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center" style={CHIP_TEXT}>{o.label}</AppText>
           </Pressable>
         )
       })}
