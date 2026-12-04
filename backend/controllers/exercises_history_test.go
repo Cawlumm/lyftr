@@ -200,6 +200,11 @@ func TestGetExerciseWorkouts_pagingAndFallbacks(t *testing.T) {
 	if got := list("?offset=-1"); got[0].(map[string]any)["workout_id"] != float64(ids[24]) {
 		t.Errorf("negative offset should be 0")
 	}
+	for _, q := range []string{"?offset=2147483648", "?offset=99999999999999999999"} {
+		if got := list(q); len(got) != 0 {
+			t.Errorf("%s is past the end, got %d items", q, len(got))
+		}
+	}
 	if got := dataOf(t, callHistory(t, th.GetExerciseWorkouts, uid, "424242", "")).([]any); got == nil || len(got) != 0 {
 		t.Errorf("unknown = %#v", got)
 	}

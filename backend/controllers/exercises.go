@@ -144,6 +144,18 @@ func intQuery(c *gin.Context, key string, lo, hi int) (int, bool) {
 	return v, true
 }
 
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func (h *Handler) GetExerciseSummary(c *gin.Context) {
 	uid := middleware.UserID(c)
 	exerciseID, ok := exerciseIDParam(c)
@@ -182,9 +194,10 @@ func (h *Handler) GetExerciseWorkouts(c *gin.Context) {
 	if !ok || h.exerciseHidden(c, uid, exerciseID) {
 		return
 	}
+	// An offset too big to parse or store is past every page, not a request for the first one.
 	offset, ok := intQuery(c, "offset", 0, math.MaxInt32)
-	if !ok {
-		offset = 0
+	if !ok && isDigits(c.Query("offset")) {
+		offset = math.MaxInt32
 	}
 	limit, ok := intQuery(c, "limit", 1, 50)
 	if !ok {
