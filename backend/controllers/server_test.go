@@ -31,6 +31,9 @@ func TestServerInfo(t *testing.T) {
 	if data["registration_open"] != true {
 		t.Errorf("registration_open = %v, want true", data["registration_open"])
 	}
+	if data["exercise_history"] != true {
+		t.Errorf("exercise_history = %v, want true", data["exercise_history"])
+	}
 }
 
 func TestGetYearReview_infoFlag(t *testing.T) {

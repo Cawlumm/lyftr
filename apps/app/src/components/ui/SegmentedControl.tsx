@@ -1,6 +1,6 @@
 import { Platform, Pressable, Text, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { touchTarget } from './interaction'
+import { COMPACT_MAX_FONT_SCALE, touchTarget } from './interaction'
 
 interface Option<T extends string> {
   value: T
@@ -66,6 +66,7 @@ export function SegmentedControl<T extends string>({
               } ${hit.inner}`}
             >
               <Text
+                maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE}
                 className={`font-sans-semibold ${s.text} ${active ? 'text-tx-primary' : 'text-tx-muted'}`}
               >
                 {opt.label}

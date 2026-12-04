@@ -26,7 +26,7 @@ export { Button } from './Button'
 export { IconButton } from './IconButton'
 export { Icon, ICON_SIZE, ICON_STROKE } from './Icon'
 export type { IconSize } from './Icon'
-export { interactive, SR_ONLY, TOUCH_MIN, touchPad, touchTarget } from './interaction'
+export { COMPACT_MAX_FONT_SCALE, interactive, SR_ONLY, TOUCH_MIN, touchPad, touchTarget } from './interaction'
 export { isPlainClick, linkProps } from './link'
 export type { Click } from './link'
 export { LinkCard } from './LinkCard'
@@ -57,6 +57,8 @@ export { DateInput } from './DateInput'
 
 // Data display
 export { ListRow } from './ListRow'
+export { StatTile } from './StatTile'
+export type { StatTileTone } from './StatTile'
 
 // Settings list — grouped iOS-style rows, reusable for any preferences screen
 export { SettingsGroup } from './SettingsGroup'

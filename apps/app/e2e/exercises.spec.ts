@@ -5,7 +5,8 @@ import { cleanupSeed } from './seedHelpers'
 // Ports web/e2e/exercises.spec.ts one test to one test. Differences from the Vite app:
 //  - the detail page is /workouts/exercise/:id now (/exercises/:id redirects there, and
 //    the redirect itself is covered by the legacy-route specs, not here);
-//  - the PR card's label is "Personal Best" in the Expo app (the Vite page said "Your Best").
+//  - the Expo page's history block says "Your progress" and "Personal records" (the Vite page had a
+//    "Your Best" card).
 
 let authToken: string
 let exerciseId: number
@@ -17,7 +18,7 @@ test.describe('Exercise Detail', () => {
     authToken = workerAuth.token
 
     // Find a real exercise ID to use
-    const exRes = await request.get(`${API}/exercises?limit=1`, {
+    const exRes = await request.get(`${API}/exercises?equipment=barbell&limit=1`, {
       headers: { Authorization: `Bearer ${authToken}` }
     })
     const exBody = await exRes.json()
@@ -68,14 +69,22 @@ test.describe('Exercise Detail', () => {
   // TestGetExerciseHistory_*), which assert exact values deterministically. The
   // beforeAll seeding stays — the UI tests below depend on it.
 
-  test('exercise detail shows PR card when history exists', async ({ page }) => {
+  test('exercise detail shows records when history exists', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Personal Best')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText('Personal records')).toBeVisible({ timeout: 5000 })
   })
 
-  test('exercise detail shows progression chart when history exists', async ({ page }) => {
+  test('exercise detail shows the progress chart when history exists', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Weight Progression')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText('Your progress')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('img', { name: 'Est. max' })).toBeVisible()
+  })
+
+  test('the recent workouts open the full list', async ({ page }) => {
+    await page.goto(`/workouts/exercise/${exerciseId}`)
+    await expect(page.getByText('Recent workouts')).toBeVisible({ timeout: 5000 })
+    await page.goto(`/workouts/exercise/${exerciseId}/workouts`)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Workouts with')
   })
 
   test('muscle diagram renders', async ({ page }) => {

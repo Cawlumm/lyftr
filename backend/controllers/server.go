@@ -35,6 +35,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"demo_mode":              config.C.DemoMode,
 		"custom_exercises":       true,
 		"custom_exercise_photos": true,
+		"exercise_history":       true,
 		"year_review":            true,
 	})
 }
