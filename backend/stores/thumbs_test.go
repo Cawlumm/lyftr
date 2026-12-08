@@ -233,6 +233,8 @@ func TestThumbFetchesStoredURLThenCatalogBases(t *testing.T) {
 			[]string{srv.URL + "/mirror/v1"}, []string{"/pages/v1/images/" + thumbTestID + ".png"}},
 		{"stored host down: a base by file name", srv.URL + "/gone/v1/images/" + thumbTestID + ".png",
 			[]string{srv.URL + "/mirror/v1"}, []string{"/gone/v1/images/" + thumbTestID + ".png", "/mirror/v1/images/" + thumbTestID + ".png"}},
+		{"a host that is no catalog base is never fetched", strings.Replace(srv.URL, "127.0.0.1", "localhost", 1) + "/pages/v1/images/" + thumbTestID + ".png",
+			[]string{srv.URL + "/mirror/v1"}, []string{"/mirror/v1/images/" + thumbTestID + ".png"}},
 		{"retired API URL is never fetched", srv.URL + "/api/v1/images/" + thumbTestID,
 			[]string{srv.URL + "/nope/v1", srv.URL + "/pages/v1"}, []string{"/nope/v1/images/" + thumbTestID + ".jpg", "/pages/v1/images/" + thumbTestID + ".jpg"}},
 	} {

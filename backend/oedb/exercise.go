@@ -75,8 +75,8 @@ func (e Exercise) Steps() []string { return models.CleanSteps(e.Translation.Inst
 
 // ImageURL returns an absolute URL for the first image, or "" when there is none. An
 // absolute http(s) URL is kept as published; a relative one (a mirror may publish those)
-// is resolved against baseURL, the snapshot base it was read from, so both
-// "images/x.jpg" and "/v1/images/x.jpg" land on the mirror that served them.
+// is resolved against baseURL, the snapshot base it was read from: "images/x.jpg" lands
+// beside the manifest, and a root-relative "/v1/images/x.jpg" on the base's host.
 func (e Exercise) ImageURL(baseURL string) string {
 	if len(e.Images) == 0 {
 		return ""

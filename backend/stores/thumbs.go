@@ -65,10 +65,11 @@ type ThumbStore struct {
 	locks map[string]*sync.Mutex
 }
 
-// NewThumbStore keeps thumbnails in dir and fetches originals from the stored image_url, then
-// from each catalog base (the OEDB_CATALOG_URLS entries) by file name. The second route is
-// for a backend that reaches the image host by another name than the browser does (the e2e
-// stack's compose service), and for rows still holding a retired API URL.
+// NewThumbStore keeps thumbnails in dir and fetches originals from the stored image_url when
+// it is on a catalog base's host, then from each catalog base (the OEDB_CATALOG_URLS entries)
+// by file name. The second route is for a backend that reaches the image host by another name
+// than the browser does (the e2e stack's compose service), and for rows still holding a
+// retired API URL.
 func NewThumbStore(db *sql.DB, dir string, catalogBases []string) *ThumbStore {
 	bases := make([]string, 0, len(catalogBases))
 	for _, b := range catalogBases {
@@ -148,13 +149,24 @@ func (s *ThumbStore) known(id string) (string, bool, error) {
 	return stored, err == nil, err
 }
 
+// isBaseHost reports whether host serves one of the configured catalog bases. The server
+// fetches nothing else, so a catalog that names some other host cannot point it elsewhere.
+func (s *ThumbStore) isBaseHost(host string) bool {
+	for _, b := range s.bases {
+		if u, err := url.Parse(b); err == nil && strings.EqualFold(u.Host, host) {
+			return true
+		}
+	}
+	return false
+}
+
 // candidates lists where the original may be fetched, in order: the stored URL when it is
-// absolute and not a retired API path, then each configured base by the stored file name
-// (a legacy URL has none, and published files are .jpg).
+// absolute, on a configured base's host and not a retired API path, then each configured
+// base by the stored file name (a legacy URL has none, and published files are .jpg).
 func (s *ThumbStore) candidates(id, stored string) []string {
 	var out []string
 	if u, err := url.Parse(stored); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" &&
-		!strings.Contains(u.Path, "/api/v1/images/") {
+		!strings.Contains(u.Path, "/api/v1/images/") && s.isBaseHost(u.Host) {
 		out = append(out, stored)
 	}
 	file := path.Base(stored)

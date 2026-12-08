@@ -152,8 +152,8 @@ func TestMaterialize_DecodesSecondaryMuscles(t *testing.T) {
 }
 
 // With no catalog configured the store must answer from the local table rather
-// than error. Self-hosted instances that never set OEDB_BASE_URL, and every test
-// in this repo, depend on that path.
+// than error. Instances with OEDB_CATALOG_URLS=off, and most tests in this repo,
+// depend on that path.
 func TestSearch_WithoutCatalogUsesLocalTable(t *testing.T) {
 	conn := testDB(t)
 	s := NewExerciseStore(conn)
