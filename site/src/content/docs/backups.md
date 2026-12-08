@@ -36,6 +36,26 @@ A nightly backup keeping the last 7 days:
   find /path/to/backups -name 'lyftr-*.db' -mtime +7 -delete
 ```
 
+## Export your data
+
+A backup is the whole database, for restoring it. An export is your data in a form you can read
+anywhere: open **Settings > Import & export** in the app and choose
+
+- **Export everything (JSON)**: workouts, programs, custom exercises, weight, food and settings.
+  Weights are in pounds whatever unit you use, and the file says so.
+- **Export workouts (CSV)**: one row per set, in Strong's columns, with the weight in your unit
+  (named in the column header). Dates are the local time of each workout, and durations read like
+  `1h 5m`.
+
+Exercise photos are not included; they stay in the `data` folder with the database.
+
+From the server's shell, the same files without signing in:
+
+```bash
+docker compose exec backend ./lyftr-api export --email you@example.com --format json > lyftr.json
+docker compose exec backend ./lyftr-api export --email you@example.com --format csv > workouts.csv
+```
+
 ## Restore
 
 Stop the stack, drop the backup in place, start again:
