@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Platform, Text, View } from 'react-native'
+import { Linking, Platform, Pressable, Text, View } from 'react-native'
 import { Link } from 'expo-router'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
 import { IconInput, GradientButton, AuthDivider, AuthError, ServerRow, Footer } from '../../src/components/authui'
@@ -7,6 +7,9 @@ import { DemoButton } from '../../src/components/auth/DemoButton'
 import { demoMode, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { useAuthStore, useServerInfo } from '../../src/lib/lyftr'
 import { useTheme } from '../../src/theme/useTheme'
+import { PRIVACY_URL } from '../../src/lib/siteLinks'
+import { linkProps } from '../../src/components/ui/link'
+import { TOUCH_MIN } from '../../src/components/ui/interaction'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
 // not RFC validation — the server has the final say.
@@ -89,6 +92,14 @@ export default function Login() {
             {t('auth.closed.notice')}
           </Text>
         )}
+        <Pressable
+          {...linkProps(PRIVACY_URL, () => { Linking.openURL(PRIVACY_URL).catch(() => {}) })}
+          style={{ marginTop: 4, minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, textDecorationLine: 'underline' }}>
+            {t('auth.login.privacyLink')}
+          </Text>
+        </Pressable>
       </Footer>
     </AuthScaffold>
   )
