@@ -1,0 +1,91 @@
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"time"
+
+	"github.com/Cawlumm/lyftr-backend/config"
+	"github.com/Cawlumm/lyftr-backend/db"
+	"github.com/Cawlumm/lyftr-backend/stores"
+)
+
+const exportUsage = `usage: lyftr-api export --email <address> [--format json|csv] [--out <file>]
+
+Writes one account's data, the same file the app's Settings > Import & export gives.
+
+  --format json   the whole account (default)
+  --format csv    workouts only, one row per set, in Strong's columns
+  --out <file>    write here instead of standard output; an existing file is not overwritten
+
+Run it against the container holding your data volume:
+
+  docker compose exec backend ./lyftr-api export --email you@example.com --format json > lyftr.json
+`
+
+// runExport is the operator's way to take one account's data out without its password,
+// through the same store code the HTTP route uses. Returns the process exit code.
+func runExport(args []string) int {
+	fs := flag.NewFlagSet("export", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var email, out string
+	format := "json"
+	fs.StringVar(&email, "email", "", "")
+	fs.StringVar(&format, "format", "json", "")
+	fs.StringVar(&out, "out", "", "")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || email == "" || (format != "json" && format != "csv") {
+		fmt.Fprint(os.Stderr, exportUsage)
+		return 2
+	}
+
+	config.Load()
+	db.Connect()
+	s := stores.New(db.DB)
+	u, spellings, err := s.User.GetByExactEmail(email)
+	switch {
+	case errors.Is(err, stores.ErrNoSuchUser):
+		fmt.Fprintf(os.Stderr, "no account found for %s\n", email)
+		return 1
+	case errors.Is(err, stores.ErrInexactEmail):
+		fmt.Fprintf(os.Stderr, "no account is spelled exactly %s; these differ only in letter case:\n", email)
+		for _, sp := range spellings {
+			fmt.Fprintf(os.Stderr, "  %s\n", sp)
+		}
+		return 1
+	case err != nil:
+		fmt.Fprintf(os.Stderr, "lookup failed: %v\n", err)
+		return 1
+	}
+
+	var w io.Writer = os.Stdout
+	if out != "" {
+		f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			if errors.Is(err, os.ErrExist) {
+				fmt.Fprintf(os.Stderr, "%s already exists; choose another name\n", out)
+			} else {
+				fmt.Fprintf(os.Stderr, "could not create %s: %v\n", out, err)
+			}
+			return 1
+		}
+		defer f.Close()
+		w = f
+	}
+
+	if format == "csv" {
+		err = s.Export.WriteWorkoutsCSV(w, u.ID)
+	} else {
+		err = s.Export.WriteJSON(w, u.ID, stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()})
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "export failed: %v\n", err)
+		return 1
+	}
+	if out != "" {
+		fmt.Fprintf(os.Stderr, "wrote %s\n", out)
+	}
+	return 0
+}

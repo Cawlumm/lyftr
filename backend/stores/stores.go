@@ -17,6 +17,7 @@ type Stores struct {
 	Exercise      *ExerciseStore
 	Workout       *WorkoutStore
 	Program       *ProgramStore
+	Export        *ExportStore
 	// Thumbs is wired by main (it needs the data directory and oedb origin); nil in tests that do not use it.
 	Thumbs *ThumbStore
 	// Photos holds custom-exercise photo files; main sets its directory (SetDir), tests use a temp one.
@@ -40,6 +41,7 @@ func New(db *sql.DB) *Stores {
 		Exercise:      ex,
 		Workout:       NewWorkoutStore(db),
 		Program:       NewProgramStore(db),
+		Export:        NewExportStore(db),
 		db:            db,
 	}
 }

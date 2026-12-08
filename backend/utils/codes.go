@@ -112,6 +112,7 @@ var (
 	CodePhotoInvalid             = define("PHOTO_INVALID", 422, "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.")
 	CodePhotoTooLarge            = define("PHOTO_TOO_LARGE", 413, "That photo is too large. Use one under 10 MB and 40 megapixels.")
 	CodeUnknownExercises         = define("UNKNOWN_EXERCISES", 400, "One or more of those exercises no longer exist.")
+	CodeInvalidExportFormat      = define("INVALID_EXPORT_FORMAT", 400, "Format must be json or csv.")
 	CodeInvalidDate              = define("INVALID_DATE", 400, "Date must be in YYYY-MM-DD format.")
 	CodeInvalidLoggedOn          = define("INVALID_LOGGED_ON", 400, "Logged on must be in YYYY-MM-DD format.")
 	CodeInvalidFromDate          = define("INVALID_FROM_DATE", 400, "From must be in YYYY-MM-DD format.")

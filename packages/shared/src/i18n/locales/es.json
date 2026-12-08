@@ -401,6 +401,7 @@
         "INVALID_TAXONOMY": "{{field}} no es uno de los valores conocidos.",
         "CUSTOM_EXERCISE_LIMIT": "Puedes tener hasta {{limit}} ejercicios personalizados. Archiva uno para hacer sitio.",
         "INVALID_MERGE_TARGET": "Elige un ejercicio distinto para combinar.",
+        "INVALID_EXPORT_FORMAT": "El formato debe ser json o csv.",
         "INVALID_DATE": "La fecha debe tener el formato AAAA-MM-DD.",
         "INVALID_LOGGED_ON": "La fecha del registro debe tener el formato AAAA-MM-DD.",
         "INVALID_FROM_DATE": "La fecha inicial debe tener el formato AAAA-MM-DD.",
