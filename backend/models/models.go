@@ -64,7 +64,7 @@ type Exercise struct {
 	Name             string   `json:"name" db:"name"`
 	MuscleGroup      string   `json:"muscle_group" db:"muscle_group"`
 	SecondaryMuscles []string `json:"secondary_muscles" db:"-"` // decoded from JSON column
-	Category         string   `json:"category" db:"category"`   // "strength", "cardio", "flexibility"
+	Category         string   `json:"category" db:"category"`   // a slug from stores/taxonomy.go, e.g. "strength", "cardio", "stretching"
 	Equipment        string   `json:"equipment" db:"equipment"`
 	Description      string   `json:"description" db:"description"`
 	Instructions     []string `json:"instructions" db:"-"` // never null; decoded from the JSON column
@@ -170,7 +170,7 @@ type Set struct {
 	WorkoutExerciseID int64   `json:"workout_exercise_id" db:"workout_exercise_id"`
 	SetNumber         int     `json:"set_number" db:"set_number"`
 	Reps              int     `json:"reps,omitempty" db:"reps"`
-	Weight            float64 `json:"weight,omitempty" db:"weight"`     // raw value in user's preferred unit (lbs or kg)
+	Weight            float64 `json:"weight,omitempty" db:"weight"`     // always lbs; the unit is a display convention
 	Duration          int     `json:"duration,omitempty" db:"duration"` // seconds, for timed sets
 	Distance          float64 `json:"distance,omitempty" db:"distance"` // meters
 	RPE               float64 `json:"rpe,omitempty" db:"rpe"`
