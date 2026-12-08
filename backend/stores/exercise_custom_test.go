@@ -5,14 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/Cawlumm/lyftr-backend/models"
-	"github.com/Cawlumm/lyftr-backend/oedb"
 )
 
 func customStore(t *testing.T) (*ExerciseStore, *sql.DB, int64, int64) {
@@ -287,13 +284,6 @@ func TestSearch_MineReturnsOnlyCallersCustomRows(t *testing.T) {
 	s.Archive(a, archived.ID)
 	mustCreate(t, s, b, "Bench Theirs")
 
-	// A catalog that would fail the test if asked: Mine never calls oedb.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("oedb was asked for a Mine search: %s", r.URL)
-	}))
-	defer srv.Close()
-	s.UseCatalog(oedb.New(srv.URL, "test"))
-
 	got, err := s.Search(context.Background(), ExerciseFilter{Mine: true, UserID: a, Query: "bench", Limit: 50})
 	if err != nil {
 		t.Fatal(err)
@@ -312,26 +302,12 @@ func TestSearch_CatalogNeverReturnsCustomRows(t *testing.T) {
 	mustCreate(t, s, a, "Bench Mine")
 	materialize(t, s, "en", catalogExercise("uuid-1", "Bench Press"))
 
-	f := ExerciseFilter{Query: "bench", UserID: a, Limit: 50}
-	got, err := s.Search(context.Background(), f) // no catalog configured: the local fallback
+	got, err := s.Search(context.Background(), ExerciseFilter{Query: "bench", UserID: a, Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"Bench Press"}; !reflect.DeepEqual(names(got), want) {
-		t.Errorf("fallback: got %v, want %v", names(got), want)
-	}
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"exercises":[{"id":"uuid-1","slug":"bench-press","translation":{"name":"Bench Press","instructions":[]}}],"total":1,"page":1,"per_page":50}`)
-	}))
-	defer srv.Close()
-	s.UseCatalog(oedb.New(srv.URL, "test"))
-	got, err = s.Search(context.Background(), f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"Bench Press"}; !reflect.DeepEqual(names(got), want) {
-		t.Errorf("oedb: got %v, want %v", names(got), want)
+		t.Errorf("got %v, want %v", names(got), want)
 	}
 }
 

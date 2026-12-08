@@ -13,6 +13,7 @@ Every rule below was paid for by a bug. Where one names a file, that file is the
 **Backend**
 - Handlers use `utils.OK(c, data)` / `utils.BadRequest(c, msg)`. Routes: public under `/api/v1/auth/`, protected under `/api/v1/` (JWT). `admin/...` routes need auth but have no role check yet.
 - Weight is stored in **lbs**; the unit is a frontend convention. Convert via `lbsToDisplay`/`displayToLbs` in `packages/shared/src/utils/weight.ts` using `user_settings.weight_unit` — never store display values.
+- The exercise catalog is open-exercise-db's **static snapshot only** (`OEDB_CATALOG_URLS`; its hosted API is retired): import, browse, search and get all read the local `exercises` table, and thumbnails are fetched from the stored `image_url`. Never add a live call to an oedb API.
 - `exercise_id` FKs reference `exercises(id)` with **no ON DELETE CASCADE** — never wipe/DELETE from `exercises` while workout/program data exists. A row oedb stops listing is hidden (`exercises.upstream_missing_at`, hidden from `List` only), never deleted; `markUpstreamMissing` is the one place that decides, and it refuses an export under half of what is held (`ErrCatalogShrank`) unless an operator confirms with `?confirm_removals=true`.
 - Migrations go in `db/migrations.go` — append only, never modify existing.
 
@@ -236,7 +237,7 @@ Then push and **watch the run** (`gh pr checks <n>` or a Monitor). Pushing is no
   ```
 
 - **App jobs:** Playwright runs against the compose stack (nginx + Expo web export + backend) as three `e2e-shard` jobs (`--shard=N/3`) in the official `mcr.microsoft.com/playwright` image tagged to the lockfile's `@playwright/test`; `e2e-app` only aggregates them and carries the required check name. Never put `playwright install-deps` back — apt against the runner's mirror trickled at ~80 KB/s and timed the job out. `perf.spec.ts` holds LCP/CLS tripwires; `polish.spec.ts` walks every route at four widths in both themes. `web-export` builds the export and enforces the bundle budget in `apps/app/perf-budget.json`.
-- **The e2e stack never calls the hosted open-exercise-db** (metered free tier; an empty `OEDB_BASE_URL` means production). `apps/app/e2e/oedb-stub/` is overlaid on the compose stack, and a CI step fails the shard if the stub never served the backend's snapshot manifest. Run e2e locally with that overlay too (docs/TESTING.md).
+- **The e2e stack never reads the published open-exercise-db catalog** (an empty `OEDB_CATALOG_URLS` means GitHub Pages). `apps/app/e2e/oedb-stub/` is overlaid on the compose stack, and a CI step fails the shard if the stub never served the backend's snapshot manifest, or was asked for the retired API's `/api/v1/`. Run e2e locally with that overlay too (docs/TESTING.md).
 - **e2e is path-filtered** to `backend/**` or `apps/app/**` (and `packages/shared/**` via the mobile filter). A native-only change still runs it; jest and type-check stand behind native code.
 - **Markdown-only *pushes* run nothing** (`paths-ignore`), but pull requests always run, deliberately: `main` requires these checks, and a workflow skipped at the trigger leaves them Pending forever, so a docs-only PR could never merge. The per-job `changes` filter keeps that run near-free.
 

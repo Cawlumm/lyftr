@@ -14,6 +14,23 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Exercise catalog: static snapshot only; `OEDB_BASE_URL` removed
+
+open-exercise-db retired its hosted API. The catalog is now read only from its static snapshot
+(`OEDB_CATALOG_URLS`, default GitHub Pages then the raw `catalog` branch); there is no API
+fallback, and the snapshot is no longer refused for an old `published_at`.
+
+- **Env:** `OEDB_BASE_URL` is gone. If it is still set, the backend logs once at startup that it
+  is ignored; it no longer redirects the catalog or switches the default snapshot off.
+  Self-hosted catalogs are served as a static mirror and named in `OEDB_CATALOG_URLS`.
+- `GET /exercises` and `GET /exercises/:id` answer from the server's own copy of the catalog
+  only, never by asking open-exercise-db.
+- Catalog exercises' `image_url` becomes an absolute GitHub Pages URL
+  (`https://cawlumm.github.io/open-exercise-db/v1/images/<id>.jpg`) after the first sync, which
+  re-imports once because the catalog's `source` changed. Until then a row may still hold the
+  old `…/api/v1/images/<id>` URL; `GET /media/exercise-thumbs/:id` accepts both.
+- `GET /admin/seed-status`: `catalog_source` is always `"snapshot:<base url>"` (never `"api"`).
+
 ## Year in review: `GET /stats/year` (additive)
 
 `GET /api/v1/info` gains `"year_review": true`, which clients read to know the endpoint exists.

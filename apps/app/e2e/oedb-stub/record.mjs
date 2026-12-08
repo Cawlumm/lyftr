@@ -1,27 +1,32 @@
-// Regenerates catalog.json, the fixture server.mjs serves, from the hosted open-exercise-db.
-// Run it by hand, rarely — when oedb's response shape changes or a spec needs an exercise the
-// fixture lacks — never from CI or a loop: oedb's database runs on a metered free tier, and
-// keeping CI off it is the reason this stub exists.
+// Regenerates catalog.json, the fixture server.mjs serves, from open-exercise-db's published
+// catalog on GitHub Pages. Run it by hand, rarely — when the catalog's shape changes or a spec
+// needs an exercise the fixture lacks — never from CI: the e2e stack must not depend on, or
+// load, a service outside it.
 //
 //   node apps/app/e2e/oedb-stub/record.mjs > /tmp/catalog.json && mv /tmp/catalog.json apps/app/e2e/oedb-stub/catalog.json
 //
-// Costs 1 + 1 + (one per non-English locale) requests: the export, the locale list, and each
-// locale's translations of the subset (it stays at or under 100 rows, oedb's per_page cap).
-// It prints the fixture to stdout rather than writing the file itself, so a failed run leaves
-// the committed fixture untouched and nothing fetched from the network is written by this script.
+// Reads the manifest and one file per locale. It prints the fixture to stdout rather than
+// writing the file itself, so a failed run leaves the committed fixture untouched.
+import { Buffer } from 'node:buffer'
+import { createHash } from 'node:crypto'
 
-const BASE = 'https://oedb-api-o4dqddih5q-uk.a.run.app'
-// The same identity the backend sends, so the request lands in oedb's identified tier.
+const BASE = 'https://cawlumm.github.io/open-exercise-db/v1'
 const UA = 'lyftr/dev (+https://github.com/Cawlumm/lyftr)'
 
 async function get(path) {
-  const res = await fetch(BASE + path, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
+  const res = await fetch(`${BASE}/${path}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
   if (!res.ok) throw new Error(`${path}: http ${res.status}`)
-  return res.json()
+  return Buffer.from(await res.arrayBuffer())
 }
 
-const exportBody = await get('/api/v1/exercises/export')
-const all = exportBody.exercises
+const manifest = JSON.parse(await get('manifest.json'))
+const files = {}
+for (const l of manifest.locales) {
+  const body = await get(l.file)
+  if (createHash('sha256').update(body).digest('hex') !== l.sha256) throw new Error(`${l.file}: sha256 mismatch`)
+  files[l.code] = JSON.parse(body).exercises
+}
+const all = files.en
 
 // What the specs search or filter for (grep apps/app/e2e for `fill(` on a search box and for
 // `?q=`), plus the first few of every muscle group, so a spec that picks one exercise per
@@ -40,14 +45,14 @@ for (const term of TERMS) {
 // exercises.spec.ts filters q=press, muscle=chest, equipment=barbell.
 all.filter((e) => /press/i.test(e.translation.name) && e.muscle_group === 'chest' && e.equipment === 'barbell')
   .slice(0, PER_TERM).forEach(pick)
+// server.mjs writes every image URL itself, against the stub's own origin.
 const exercises = all.filter((e) => picked.has(e.id))
+  .map((e) => ({ ...e, images: e.images.map((img) => ({ ...img, url: '', variants: (img.variants ?? []).map((v) => ({ ...v, url: '' })) })) }))
 
-const locales = (await get('/api/v1/meta/locales?page=1&per_page=100')).locales.map((l) => l.code)
+const locales = manifest.locales.map((l) => l.code)
 const translations = {}
 for (const locale of locales.filter((l) => l !== 'en')) {
-  const ids = exercises.map((e) => e.id).join(',')
-  const body = await get(`/api/v1/exercises?ids=${ids}&locale=${locale}&per_page=100`)
-  translations[locale] = Object.fromEntries(body.exercises.map((e) => [e.id, e.translation]))
+  translations[locale] = Object.fromEntries(files[locale].filter((e) => picked.has(e.id)).map((e) => [e.id, e.translation]))
 }
 
 process.stdout.write(JSON.stringify({ locales, exercises, translations }, null, 1) + '\n')

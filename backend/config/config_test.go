@@ -1,7 +1,11 @@
 package config
 
 import (
+	"bytes"
+	"log"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Cawlumm/lyftr-backend/oedb"
@@ -84,26 +88,47 @@ func TestValidRegistration(t *testing.T) {
 }
 
 func TestResolveCatalogURLs(t *testing.T) {
-	hosted := oedb.DefaultBaseURL
 	cases := []struct {
-		name, raw, base string
-		want            []string
-		wantErr         bool
+		name, raw string
+		want      []string
+		wantErr   bool
 	}{
-		{"nothing set uses the hosted snapshots", "", "", oedb.DefaultSnapshotURLs, false},
-		{"base equal to default counts as unset", "", hosted, oedb.DefaultSnapshotURLs, false},
-		{"trailing slash and spaces are ignored", "", " " + hosted + "/ ", oedb.DefaultSnapshotURLs, false},
-		{"a custom base gets no snapshot", "", "http://oedb-stub:8090", nil, false},
-		{"off", "off", "", nil, false},
-		{"OFF with a custom base", " OFF ", "http://x", nil, false},
-		{"explicit list wins over a custom base", "http://a/v1/, https://b/v1", "http://x", []string{"http://a/v1", "https://b/v1"}, false},
-		{"junk entry", "a/v1", "", nil, true},
+		{"nothing set uses the published snapshots", "", oedb.DefaultSnapshotURLs, false},
+		{"spaces only is nothing set", "  ", oedb.DefaultSnapshotURLs, false},
+		{"off", "off", nil, false},
+		{"OFF with spaces", " OFF ", nil, false},
+		{"explicit list, slashes trimmed", "http://a/v1/, https://b/v1", []string{"http://a/v1", "https://b/v1"}, false},
+		{"junk entry", "a/v1", nil, true},
 	}
 	for _, tc := range cases {
-		got, err := ResolveCatalogURLs(tc.raw, tc.base)
+		got, err := ResolveCatalogURLs(tc.raw)
 		if (err != nil) != tc.wantErr || !slices.Equal(got, tc.want) {
 			t.Errorf("%s: got %v, %v; want %v (err %v)", tc.name, got, err, tc.want, tc.wantErr)
 		}
+	}
+}
+
+// The hosted API is retired: a leftover OEDB_BASE_URL must neither redirect the catalog nor
+// switch the default snapshots off (it used to do both), and the operator is told once.
+func TestLoad_IgnoresOEDBBaseURL(t *testing.T) {
+	t.Setenv("OEDB_CATALOG_URLS", "")
+	t.Setenv("OEDB_BASE_URL", "http://oedb-stub:8090")
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	Load()
+	if !slices.Equal(C.OEDBCatalogURLs, oedb.DefaultSnapshotURLs) {
+		t.Errorf("OEDBCatalogURLs = %v, want the default snapshots", C.OEDBCatalogURLs)
+	}
+	if got := strings.Count(buf.String(), IgnoredBaseURLNotice); got != 1 {
+		t.Errorf("ignored-env notice logged %d times, want once: %q", got, buf.String())
+	}
+
+	buf.Reset()
+	t.Setenv("OEDB_BASE_URL", "")
+	Load()
+	if strings.Contains(buf.String(), "OEDB_BASE_URL") {
+		t.Errorf("notice logged with OEDB_BASE_URL unset: %q", buf.String())
 	}
 }
 

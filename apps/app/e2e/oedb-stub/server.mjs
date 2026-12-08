@@ -1,14 +1,10 @@
-// A stand-in for open-exercise-db, so the e2e stack never calls the hosted one.
+// A stand-in for open-exercise-db's published catalog, so the e2e stack never reads the real one.
 //
-// Every e2e boot used to sync the whole catalog from production oedb and every browser loaded
-// its exercise images from there: tens of thousands of requests a day against a database on
-// a metered free tier. This serves catalog.json (a recorded subset, see record.mjs) with the
-// same paths, JSON shape, Cache-Control and ETag/304 behaviour the backend's client relies on.
-// Search is a plain substring match, not oedb's ranking: the specs need hits, not an order.
-//
-// It also serves the static snapshot the backend reads before the API (`/v1/manifest.json`
-// and content-addressed locale files), built once at startup from the same catalog.json, so
-// a boot sync from here makes no API request at all.
+// oedb is a static catalog on GitHub Pages: a manifest, one content-addressed file per locale,
+// and images. This serves the same files, built once at startup from catalog.json (a recorded
+// subset, see record.mjs), so a boot sync from here touches nothing outside the stack. oedb's
+// hosted API is retired; nothing here answers /api/v1/, and the CI guard fails a run whose
+// backend asked for it.
 //
 // No dependencies: node:*-alpine runs it from a bind mount (apps/app/e2e/oedb-stub/compose.yml).
 import { Buffer } from 'node:buffer'
@@ -18,20 +14,26 @@ import { readFileSync } from 'node:fs'
 
 const PORT = Number(process.env.PORT || 8090)
 // Image URLs are written absolute, against this origin, because the browser loads them and
-// cannot resolve the compose service name the backend uses. Unset, they stay relative.
+// cannot resolve the compose service name the backend uses (the backend's thumbnail fetch
+// falls back to its catalog base for that reason). Unset, they stay relative, as a mirror's may.
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '')
-const MAX_PER_PAGE = 100
 
 const raw = readFileSync(new URL('./catalog.json', import.meta.url), 'utf8')
 if (raw.includes('.run.app')) throw new Error('catalog.json names the hosted oedb; re-record it')
 const catalog = JSON.parse(raw)
 
+// Published images live beside the manifest, named by id, as on GitHub Pages.
+const imageUrl = (id) => `${PUBLIC_URL}/v1/images/${id}.png`
 const withImages = (e) => ({
   ...e,
-  images: e.images.map((img) => ({ ...img, url: PUBLIC_URL + img.url })),
+  images: e.images.map((img) => ({
+    ...img,
+    url: imageUrl(img.id),
+    content_type: 'image/png',
+    variants: (img.variants ?? []).map((v) => ({ ...v, url: imageUrl(img.id), content_type: 'image/png' })),
+  })),
 })
 const english = catalog.exercises.map(withImages)
-const byId = new Map(english.map((e) => [e.id, e]))
 
 // A locale the fixture has no row for is answered in English, field by field, as oedb does.
 function localized(e, locale) {
@@ -41,7 +43,7 @@ function localized(e, locale) {
 
 // The snapshot: one file per locale in the catalog, named by a hash of its bytes, plus the
 // manifest that lists them. Non-English files carry every exercise, answered in English where
-// the fixture has no translation, exactly as /api/v1/exercises?locale= does.
+// the fixture has no translation, exactly as oedb's own locale files do.
 const snapshotFiles = new Map()
 const snapshotLocales = []
 for (const code of ['en', ...catalog.locales.filter((l) => l !== 'en')]) {
@@ -70,26 +72,6 @@ function send(req, res, status, body, maxAge = 300, type = Buffer.isBuffer(body)
   return status
 }
 
-function list(req, res, q) {
-  const perPage = Number(q.get('per_page') || 20)
-  if (!(perPage >= 1 && perPage <= MAX_PER_PAGE)) return send(req, res, 422, { detail: 'per_page must be 1-100' })
-  const page = Math.max(1, Number(q.get('page') || 1))
-  const locale = q.get('locale') || 'en'
-  const ids = q.get('ids')?.split(',')
-  const terms = (q.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean)
-  const eq = (field) => (e) => !q.get(field) || e[field] === q.get(field)
-  const hits = english
-    .filter((e) => !ids || ids.includes(e.id))
-    .filter(eq('muscle_group')).filter(eq('category')).filter(eq('equipment'))
-    .map((e) => localized(e, locale))
-    .filter((e) => {
-      const text = [e.translation.name, ...e.translation.aliases, byId.get(e.id).translation.name].join(' ').toLowerCase()
-      return terms.every((t) => text.includes(t))
-    })
-  const start = (page - 1) * perPage
-  return send(req, res, 200, { exercises: hits.slice(start, start + perPage), total: hits.length, page, per_page: perPage })
-}
-
 function route(req, res) {
   const url = new URL(req.url, 'http://stub')
   const path = url.pathname
@@ -99,20 +81,7 @@ function route(req, res) {
   if (path === '/v1/manifest.json') return send(req, res, 200, manifest, 0)
   m = path.match(/^\/v1\/(exercises\.[A-Za-z0-9-]+\.[0-9a-f]{16}\.json)$/)
   if (m && snapshotFiles.has(m[1])) return send(req, res, 200, snapshotFiles.get(m[1]), 31536000, 'application/json')
-  if (path === '/api/v1/meta/locales') {
-    return send(req, res, 200, { locales: catalog.locales.map((code) => ({ code })), total: catalog.locales.length, page: 1, per_page: MAX_PER_PAGE })
-  }
-  if (path === '/api/v1/exercises/export') {
-    return send(req, res, 200, { exercises: english, total: english.length, generated_at: new Date(0).toISOString() }, 900)
-  }
-  if (path === '/api/v1/exercises') return list(req, res, url.searchParams)
-  m = path.match(/^\/api\/v1\/exercises\/([^/]+)$/)
-  if (m) {
-    const e = byId.get(decodeURIComponent(m[1]))
-    return e ? send(req, res, 200, localized(e, url.searchParams.get('locale') || 'en')) : send(req, res, 404, { detail: 'not found' })
-  }
-  m = path.match(/^\/api\/v1\/images\/[^/]+$/)
-  if (m) return send(req, res, 200, PNG, 86400)
+  if (/^\/v1\/images\/[0-9a-f-]{36}\.png$/.test(path)) return send(req, res, 200, PNG, 31536000)
   return send(req, res, 404, { detail: 'not found' })
 }
 
