@@ -120,6 +120,8 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.GET("exercises/:id/history", h.GetExerciseHistory)
 		protected.POST("exercises", h.CreateExercise)
 		protected.PUT("exercises/:id", h.UpdateExercise)
+		protected.PUT("exercises/:id/tracking-type", h.SetExerciseTrackingType)
+		protected.DELETE("exercises/:id/tracking-type", h.ClearExerciseTrackingType)
 		protected.POST("exercises/:id/archive", h.ArchiveExercise)
 		protected.POST("exercises/:id/unarchive", h.UnarchiveExercise)
 		protected.GET("exercises/:id/usage", h.ExerciseUsage)
