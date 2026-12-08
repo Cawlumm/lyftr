@@ -9,7 +9,7 @@ food and weight logs, notes, saved foods and any pictures you uploaded. It canno
 ## In the app or the web app
 
 1. Open **Settings**.
-2. Tap **Delete account** (under the sign-out row).
+2. Tap **Delete account** at the bottom of the page.
 3. Enter your password and confirm.
 
 The web app works the same way, in a browser. You do not need to reinstall anything.

@@ -16,7 +16,7 @@ not run a server that receives it.
   runs your server, read their rules too, because they can see your data.
 - **The Lyftr project** publishes the code and this website. It receives no data from the app
   or from your server.
-- **The public demo** at `lyftr-demo.fly.dev` is the one server the project runs. See
+- **The public demo** at `lyftr-demo.fly.dev` is the one Lyftr server the project runs. See
   [the demo](#the-public-demo).
 
 ## What the app sends to your server
@@ -30,7 +30,9 @@ When you use the app, it sends this to the server you chose:
 - Notes, custom exercises and saved foods, and the pictures you attach to a custom exercise.
 - Searches in the food database. Your server forwards a food search or a scanned barcode to
   [Open Food Facts](https://world.openfoodfacts.org), a public database, and shows you the result.
-- Your settings: units, time zone, language and targets.
+- Your settings: units, time zone and targets. Your language is stored on the device and sent
+  with requests that return names (exercises, workouts, programs, food search), so the server
+  can answer in it.
 
 It is used to run the app for you. It is not sold or shared, and nothing in the app is for
 advertising. The server is where it is kept.
@@ -40,14 +42,22 @@ advertising. The server is where it is kept.
 - **Exercise pictures.** The catalog images load from GitHub Pages
   (`cawlumm.github.io/open-exercise-db`). Like any web request, that tells GitHub your IP
   address, the time and the image you asked for. No Lyftr account or log data is in the request.
+  Servers older than v0.1.0-beta.12 load them from the project's exercise-database service on
+  Google Cloud Run instead, which sees the same things. It is being retired.
+- **Exercise catalog.** Your server downloads the exercise catalog from GitHub
+  (`cawlumm.github.io`, falling back to `raw.githubusercontent.com`). GitHub sees your server's
+  IP address and nothing about you.
 - **Food pictures** load from Open Food Facts (`images.openfoodfacts.org`) when a food has
   one. Same thing: your IP address and the picture requested.
-- **Barcode scanner (Android).** The scanner uses the camera. Camera frames are processed on
+- **Barcode scanner (Android).** The camera is used to scan barcodes and to take a picture for an exercise you create. Camera frames are processed on
   your device and are not stored or uploaded. The scanner is built on Google ML Kit, which
   Google says can send diagnostic data and a per-installation identifier to Google while it
   runs. See Google's
   [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
-  Declining the camera permission turns the scanner off and nothing else.
+  Declining the camera permission turns off scanning and taking a picture; you can still choose
+  one from your photos.
+- **Barcode scanner (web app).** In some browsers the scanner downloads its decoder from the
+  jsDelivr CDN, which sees your IP address. Camera frames stay in your browser.
 - **Nothing else.** The app has no analytics, advertising or crash-reporting SDK, and the
   project does not track you.
 
