@@ -59,7 +59,7 @@ user's own server or user-initiated.
 | App activity → In-app search history | Yes | No | Yes | App functionality | food searches go to the server, which asks Open Food Facts |
 | App info and performance → Diagnostics | Yes | No | Yes | Analytics | Google ML Kit, only when the barcode scanner runs ([ML Kit disclosure](https://developers.google.com/ml-kit/android-data-disclosure)) |
 | Device or other IDs | Yes | No | Yes | Analytics | ML Kit per-installation id, same condition |
-| Photos and videos | No | | | | camera frames are processed on device only |
+| Photos and videos → Photos | Yes | No | Yes | App functionality | pictures attached to custom exercises, uploaded to the user's server; camera frames of the barcode scanner are processed on device only |
 | Location, Contacts, Financial, Messages, Audio, Files, Calendar, Web browsing | No | | | | |
 
 - **Encrypted in transit:** owner decision, see `owner-questions` / the PR. ML Kit uses
