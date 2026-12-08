@@ -25,6 +25,13 @@ export interface ServerInfo {
   // "absent" means no demo account. Guessing wrong here shows a sign-in button that 401s,
   // whereas guessing wrong on registration only hides a link that would have worked.
   demo_mode?: boolean
+  // Optional: a backend older than custom exercises omits it and has no create endpoint.
+  // Read it through customExercises().
+  custom_exercises?: boolean
+  // Optional: read through customExercisePhotos(); only an explicit true offers photo upload.
+  custom_exercise_photos?: boolean
+  // Optional: read through yearReview(); an older server has no /stats/year endpoint.
+  year_review?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -177,6 +184,7 @@ const unwrap = <T>(res: { data: { data: T } }) => res.data.data
 // app around it keeps rendering — which is exactly "action buttons stop responding …
 // requires a full app restart".
 const REQUEST_TIMEOUT = 20000
+const LOGOUT_TIMEOUT = 5000
 
 // Was the session actually revoked, or did we just not hear back? Only the server can
 // answer that, and only 400/401/403 are it answering: the refresh token is missing,
@@ -201,10 +209,10 @@ const sessionWasRevoked = (err: any): boolean => {
 // reads/writes and the base-URL resolution go through `storage`, so the same code
 // runs on web (localStorage) and mobile (SecureStore/AsyncStorage).
 // The endpoints whose answers hold text in the reader's language: exercise names, the
-// names inside workouts and programs, and Open Food Facts product names. Listing them
+// names inside workouts, programs and the year recap, and Open Food Facts product names. Listing them
 // here keeps `locale` off every other request, so a URL a test or proxy matches on is
 // the one the API method wrote.
-const LOCALIZED_PATH = /^\/(exercises|workouts|programs|food\/(search|barcode))(\/|$)/
+const LOCALIZED_PATH = /^\/(exercises|workouts|programs|stats\/year|food\/(search|barcode))(\/|$)/
 
 export function createClient(
   storage: StorageAdapter,
@@ -306,7 +314,9 @@ export function createClient(
       // /auth/login does: it answers "that password is wrong", and refreshing would
       // retry, fail again, and sign the user out over a typo.
       const url = original?.url || ''
-      const isCredentialCheck = url.includes('/auth/') || url.includes('/me/password') || url.includes('/me/email')
+      // DELETE /me is the same kind of call: it answers 401 for a wrong password.
+      const isAccountDelete = String(original?.method).toLowerCase() === 'delete' && /\/me$/.test(url.split('?')[0])
+      const isCredentialCheck = url.includes('/auth/') || url.includes('/me/password') || url.includes('/me/email') || isAccountDelete
       if (error.response?.status === 401 && !original._retry && !isCredentialCheck) {
         original._retry = true
         const sent = original.headers?.Authorization
@@ -351,13 +361,19 @@ export function createClient(
   const authAPI = {
     login:    (data: types.LoginRequest)    => api.post<{ data: types.AuthResponse }>('/auth/login', data).then(unwrap),
     register: (data: types.RegisterRequest) => api.post<{ data: types.AuthResponse }>('/auth/register', data).then(unwrap),
+    // Tells the server to retire this device's refresh token. Its own short timeout: it is
+    // best-effort, and the caller must not wait on a dead network to finish signing out.
+    // It sits under /auth/, so a failure here never goes through the refresh interceptor.
+    logout:   (refreshToken: string) => api.post('/auth/logout', { refresh_token: refreshToken }, { timeout: LOGOUT_TIMEOUT }),
   }
 
   const userAPI = {
     me:             () => api.get<{ data: types.User }>('/me').then(unwrap),
     getSettings:    () => api.get<{ data: types.UserSettings }>('/settings').then(unwrap),
     updateSettings: (data: Partial<types.UserSettings>) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
-    deleteAccount:  () => api.delete('/me'),
+    // The password rides in the body (axios sends `data` on DELETE) because the server
+    // re-checks it before destroying the account, as it does for a password or email change.
+    deleteAccount:  (currentPassword: string) => api.delete('/me', { data: { current_password: currentPassword } }),
     // Persisting the returned pair is not optional, for either of these. The change bumps
     // the account's token version, which invalidates every token minted before it, this
     // device's included, so skipping this would sign the user out of the very session that
@@ -420,6 +436,10 @@ export function createClient(
   // working re-seed into a reported failure.
   const SYNC_TIMEOUT = 120000
 
+  // A photo upload is a few hundred KB after the app downsizes it, but over a phone's slow
+  // upstream that outlasts the global 20s without anything being wrong.
+  const UPLOAD_TIMEOUT = 60000
+
   // A request that asks for many rows gets the bulk bound instead of the global 20s.
   // The dashboard pulls 84 workouts with their exercises and sets, and the weight page
   // pulls up to 1000 logs — both are megabyte-scale on a full account and neither is a
@@ -430,11 +450,11 @@ export function createClient(
 
   // One screenful and change. Small enough that the first page of the picker arrives
   // in one round trip, large enough that scrolling does not fetch constantly. The
-  // server caps a page at 100, which is open-exercise-db's own per_page ceiling.
+  // server caps a page at 100.
   const DEFAULT_EXERCISE_PAGE_SIZE = 50
 
   const exerciseAPI = {
-    // Every call goes to the server, which queries open-exercise-db and returns one
+    // Every call goes to the server, which searches its copy of the catalog and returns one
     // page. There is deliberately no client-side catalog here: the previous version
     // fetched all ~873 rows once and filtered them in memory, which made every app
     // instance a copy of a database it does not own and put the whole catalog behind
@@ -449,11 +469,43 @@ export function createClient(
       equipment?: string
       limit?: number
       page?: number
-    }) => api.get<{ data: types.Exercise[] }>('/exercises', {
-      params: { limit: DEFAULT_EXERCISE_PAGE_SIZE, ...params },
-      ...listTimeout(params?.limit),
-    }).then(unwrap),
+      // Only the signed-in user's own exercises, from the server's own table. Without it
+      // the list is the catalog alone, so the two are fetched and shown apart.
+      mine?: boolean
+    }) => {
+      const { mine, ...rest } = params ?? {}
+      return api.get<{ data: types.Exercise[] }>('/exercises', {
+        params: { limit: DEFAULT_EXERCISE_PAGE_SIZE, ...rest, ...(mine ? { mine: 'true' } : {}) },
+        ...listTimeout(params?.limit),
+      }).then(unwrap)
+    },
     get: (id: number) => api.get<{ data: types.Exercise }>(`/exercises/${id}`).then(unwrap),
+    create: (input: types.CustomExerciseInput) => api.post<{ data: types.Exercise }>('/exercises', input).then(unwrap),
+    update: (id: number, input: types.CustomExerciseInput) => api.put<{ data: types.Exercise }>(`/exercises/${id}`, input).then(unwrap),
+    archive: (id: number) => api.post<{ data: types.Exercise }>(`/exercises/${id}/archive`).then(unwrap),
+    unarchive: (id: number) => api.post<{ data: types.Exercise }>(`/exercises/${id}/unarchive`).then(unwrap),
+    usage: (id: number, into?: number) =>
+      api.get<{ data: types.ExerciseUsage }>(`/exercises/${id}/usage`, into ? { params: { into } } : undefined).then(unwrap),
+    // Moves the signed-in user's workout and program rows from id to intoId and archives id. Final.
+    merge: (id: number, intoId: number) => api.post<{ data: types.ExerciseMergeResult }>(`/exercises/${id}/merge`, { into_id: intoId }).then(unwrap),
+    // `file` is the FormData part: a Blob on web, a { uri, name, type } descriptor on React Native.
+    // No Content-Type is set: axios hands FormData to the transport, which adds the multipart boundary.
+    uploadPhoto: (id: number, file: unknown) => {
+      const form = new FormData()
+      form.append('photo', file as Blob)
+      // The instance defaults to JSON, and axios serialises FormData to JSON under that header
+      // (the server then sees no photo part). multipart/form-data keeps it a form; the browser
+      // and RN's XHR add the boundary themselves.
+      return api.put<{ data: types.Exercise }>(`/exercises/${id}/photo`, form, {
+        timeout: UPLOAD_TIMEOUT,
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }).then(unwrap)
+    },
+    deletePhoto: (id: number) => api.delete<{ data: types.Exercise }>(`/exercises/${id}/photo`).then(unwrap),
+    // The route needs the bearer token, so an <Image uri> cannot fetch it; the caller turns the Blob
+    // into a data URI. photoId is the cache buster: it changes whenever the picture does.
+    photo: (id: number, size: 'thumb' | 'full', photoId: string) =>
+      api.get<Blob>(`/exercises/${id}/photo`, { params: { size, v: photoId }, responseType: 'blob' }).then((r) => r.data),
     getPRs: (id: number) => api.get<{ data: types.PersonalRecord }>(`/exercises/${id}/prs`).then(unwrap),
     getHistory: (id: number, limit = 20) => api.get<{ data: types.ExerciseHistoryPoint[] }>(`/exercises/${id}/history`, { params: { limit } }).then(unwrap),
     // The server imports the whole open-exercise-db catalog in a daily background pass;
@@ -494,6 +546,11 @@ export function createClient(
     stats:  () => api.get<{ data: types.WeightStats }>('/weight/stats').then(unwrap),
   }
 
+  const statsAPI = {
+    year: (year?: number) =>
+      api.get<{ data: types.YearReview }>('/stats/year', { params: year === undefined ? undefined : { year } }).then(unwrap),
+  }
+
   const foodAPI = {
     list:    (date?: string) => api.get<{ data: types.FoodLog[] }>('/food', { params: { date } }).then(unwrap),
     log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLoggedOn(data)).then(unwrap),
@@ -520,6 +577,7 @@ export function createClient(
     exerciseAPI,
     programAPI,
     weightAPI,
+    statsAPI,
     foodAPI,
     savedFoodsAPI,
   }

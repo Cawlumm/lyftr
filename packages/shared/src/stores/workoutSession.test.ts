@@ -125,6 +125,55 @@ describe('workoutSession rest timer (ephemeral)', () => {
   })
 })
 
+describe('workoutSession moveExercise (#166)', () => {
+  const three = () => [
+    { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: 'a', sets: [{ set_number: 1, actual_reps: 5, completed: true }] },
+    { exercise_id: 2, exercise: { id: 2, name: 'B' }, notes: '', sets: [{ set_number: 1, completed: true }, { set_number: 2 }] },
+    { exercise_id: 3, exercise: { id: 3, name: 'C' }, notes: '', sets: [{ set_number: 1, completed: true }] },
+  ] as any
+
+  it('reorders the exercises with their sets and notes, and persists the new order', async () => {
+    const { store, storage } = setup()
+    store().startSession('T', three())
+    store().moveExercise(0, 2)
+    const ids = store().session!.exercises.map((e) => e.exercise_id)
+    expect(ids).toEqual([2, 3, 1])
+    expect(store().session!.exercises[2]).toMatchObject({ notes: 'a', sets: [{ actual_reps: 5, completed: true }] })
+    const saved = JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!)
+    expect(saved.exercises.map((e: any) => e.exercise_id)).toEqual([2, 3, 1])
+    expect(store().buildPayload().exercises.map((e: any) => e.exercise_id)).toEqual([2, 3, 1])
+  })
+
+  it('keeps a running rest on the exercise it belongs to', () => {
+    const { store } = setup()
+    store().startSession('T', three())
+    store().startRest(60, 1, 1)
+    store().moveExercise(1, 0)
+    expect(store().restEndsAt).not.toBeNull()
+    expect(store().restExIdx).toBe(0)
+    expect(store().restSetIdx).toBe(1)
+  })
+
+  it('keeps the gym screen on the exercise it was showing, and persists that', async () => {
+    const { store, storage } = setup()
+    store().startSession('T', three())
+    store().setGymState('exercise', 2, 0)
+    store().moveExercise(0, 2)
+    expect(store().gymExIdx).toBe(1)
+    expect(JSON.parse((await storage.get(GYM_UI_KEY))!)).toMatchObject({ phase: 'exercise', exIdx: 1 })
+  })
+
+  it('ignores an out-of-range or no-op move', () => {
+    const { store } = setup()
+    store().startSession('T', three())
+    const before = store().session
+    store().moveExercise(0, 0)
+    store().moveExercise(2, 3)
+    store().moveExercise(-1, 0)
+    expect(store().session).toBe(before)
+  })
+})
+
 describe('workoutSession buildPayload — auto-progression (#40)', () => {
   it('carries program_id and per-set program_set_id for a routine-sourced session', () => {
     const { store } = setup()
@@ -169,6 +218,140 @@ describe('workoutSession buildPayload — auto-progression (#40)', () => {
     const payload = store().buildPayload()
     expect(payload.exercises[0].sets[0].reps).toBe(5)
     expect(payload.exercises[0].sets[0].weight).toBe(100)
+  })
+})
+
+describe('workoutSession buildPayload — only completed sets are saved', () => {
+  const set = (n: number, completed: boolean, extra: object = {}) =>
+    ({ set_number: n, target_reps: 5, target_weight: 100, actual_reps: 0, actual_weight: 0, completed, ...extra })
+
+  it('drops unticked sets, renumbers the kept ones and omits exercises with none', () => {
+    const { store } = setup()
+    store().startSession('Push A', [
+      { exercise_id: 1, exercise: { id: 1, name: 'Bench' }, notes: '', rest_seconds: 90,
+        sets: [set(1, false, { program_set_id: 11 }), set(2, true, { actual_reps: 6, actual_weight: 105, program_set_id: 12 }), set(3, false, { program_set_id: 13 })] },
+      { exercise_id: 2, exercise: { id: 2, name: 'Fly' }, notes: '', sets: [set(1, false), set(2, false)] },
+    ] as any, 7)
+    const payload = store().buildPayload()
+    expect(payload.exercises).toHaveLength(1)
+    expect(payload.exercises[0]).toMatchObject({ exercise_id: 1, rest_seconds: 90 })
+    expect(payload.exercises[0].sets).toEqual([{ set_number: 1, reps: 6, weight: 105, program_set_id: 12 }])
+  })
+
+  it('a ticked set with empty fields saves the target', () => {
+    const { store } = setup()
+    store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [set(1, true), set(2, false)] },
+    ] as any)
+    expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, reps: 5, weight: 100, program_set_id: null }])
+  })
+
+  it('sends no exercises when nothing is ticked', () => {
+    const { store } = setup()
+    store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [set(1, false)] },
+    ] as any)
+    expect(store().buildPayload().exercises).toEqual([])
+  })
+})
+
+describe('workoutSession supersets (#227)', () => {
+  const ex = (id: number, group?: number | null, done = true) => ({
+    exercise_id: id, exercise: { id, name: `E${id}` }, notes: '', superset_group: group,
+    sets: [{ set_number: 1, target_reps: 5, target_weight: 100, actual_reps: 5, actual_weight: 100, completed: done }],
+  }) as any
+  const groups = (store: () => any) => store().session!.exercises.map((e: any) => e.superset_group ?? null)
+
+  it('linkWithNext / unlinkFromNext update and persist the session', async () => {
+    const { store, storage } = setup()
+    store().startSession('T', [ex(1), ex(2), ex(3)])
+    store().linkWithNext(0)
+    expect(groups(store)).toEqual([1, 1, null])
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).exercises.map((e: any) => e.superset_group ?? null)).toEqual([1, 1, null])
+    store().linkWithNext(1)
+    expect(groups(store)).toEqual([1, 1, 1])
+    store().unlinkFromNext(0)
+    expect(groups(store)).toEqual([null, 1, 1])
+  })
+
+  it('does nothing without a session', () => {
+    const { store } = setup()
+    store().linkWithNext(0)
+    store().unlinkFromNext(0)
+    expect(store().session).toBeNull()
+  })
+
+  it('moving a member out of its run unlinks it and dissolves the partner', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 1), ex(2, 1), ex(3, null)])
+    store().moveExercise(0, 2)
+    expect(store().session!.exercises.map((e) => e.exercise_id)).toEqual([2, 3, 1])
+    expect(groups(store)).toEqual([null, null, null])
+  })
+
+  it('moving a row into the middle of a run splits the run', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 1), ex(2, 1), ex(3, 1), ex(4, null)])
+    store().moveExercise(3, 1)
+    expect(store().session!.exercises.map((e) => e.exercise_id)).toEqual([1, 4, 2, 3])
+    expect(groups(store)).toEqual([null, null, 1, 1])
+  })
+
+  it('moving a member within its own run keeps the group', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 1), ex(2, 1), ex(3, 1)])
+    store().moveExercise(0, 1)
+    expect(store().session!.exercises.map((e) => e.exercise_id)).toEqual([2, 1, 3])
+    expect(groups(store)).toEqual([1, 1, 1])
+  })
+
+  it('removeSet mid-round keeps the group and re-targets the round', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 1), ex(2, 1)])
+    store().removeSet(1, 0)
+    expect(groups(store)).toEqual([1, 1])
+    expect(store().session!.exercises[1].sets.length).toBe(store().session!.exercises[0].sets.length - 1)
+  })
+
+  it('removing a member dissolves a pair but keeps a tri-set as a pair', () => {
+    const a = setup()
+    a.store().startSession('T', [ex(1, 1), ex(2, 1)])
+    a.store().removeExercise(0)
+    expect(groups(a.store)).toEqual([null])
+    const b = setup()
+    b.store().startSession('T', [ex(1, 1), ex(2, 1), ex(3, 1)])
+    b.store().removeExercise(2)
+    expect(groups(b.store)).toEqual([1, 1])
+  })
+
+  it('addExercise normalises', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 4)])
+    store().addExercise(ex(2, 4))
+    expect(groups(store)).toEqual([1, 1])
+  })
+
+  it('buildPayload sends superset_group, with an explicit null for ungrouped', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 1), ex(2, 1), ex(3, undefined)])
+    expect(store().buildPayload().exercises.map((e: any) => e.superset_group ?? null)).toEqual([1, 1, null])
+  })
+
+  it('buildPayload dissolves a group whose partner has no completed sets', () => {
+    const { store } = setup()
+    store().startSession('T', [ex(1, 1), ex(2, 1, false), ex(3, 2), ex(4, 2)])
+    const out = store().buildPayload().exercises
+    expect(out.map((e: any) => e.exercise_id)).toEqual([1, 3, 4])
+    expect(out.map((e: any) => e.superset_group)).toEqual([null, 1, 1])
+  })
+
+  it('hydrates an old session without the field', async () => {
+    const old = { name: 'Old', started_at: '2026-07-01T10:00:00Z', exercises: [{ exercise_id: 1, exercise: {}, notes: '', sets: [{ completed: true }] }] }
+    const { store } = setup({ [WORKOUT_SESSION_KEY]: JSON.stringify(old) })
+    await store().hydrate()
+    store().linkWithNext(0)
+    expect(store().session!.exercises[0].superset_group).toBeUndefined()
+    expect(store().buildPayload().exercises[0].superset_group).toBeNull()
   })
 })
 

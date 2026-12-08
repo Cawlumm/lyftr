@@ -1028,3 +1028,225 @@ func TestUpgrade_ExerciseUpstreamMissingAt(t *testing.T) {
 		t.Error("a fresh database must have the column")
 	}
 }
+
+// catalog_sync is created on an existing database without touching its data, survives a
+// second boot, and holds one row only.
+func TestCatalogSyncMigration_ExistingDatabase(t *testing.T) {
+	setupMigrationTestDB(t)
+	if _, err := DB.Exec(`INSERT INTO users (email, password_hash) VALUES ('a@x.com', 'h')`); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	alterMigrations()
+	if _, err := DB.Exec(`INSERT INTO catalog_sync (id, last_attempt_at, last_synced_at) VALUES (1, '2026-11-06T00:00:00Z', '2026-11-06T00:01:00Z')`); err != nil {
+		t.Fatalf("write sync row: %v", err)
+	}
+	alterMigrations()
+	if n := countRow(t, `SELECT COUNT(*) FROM catalog_sync WHERE last_synced_at = '2026-11-06T00:01:00Z'`); n != 1 {
+		t.Errorf("sync rows after a second boot = %d, want 1", n)
+	}
+	if n := countRow(t, `SELECT COUNT(*) FROM users`); n != 1 {
+		t.Errorf("users = %d, want 1", n)
+	}
+	if _, err := DB.Exec(`INSERT INTO catalog_sync (id, last_attempt_at) VALUES (2, '2026-11-06T00:00:00Z')`); err == nil {
+		t.Error("a second sync row was accepted")
+	}
+}
+
+func TestUpgrade_SupersetGroup(t *testing.T) {
+	setupMigrationTestDB(t)
+	alterMigrations()
+	for _, tbl := range []string{"workout_exercises", "program_exercises"} {
+		if _, err := DB.Exec(`ALTER TABLE ` + tbl + ` DROP COLUMN superset_group`); err != nil {
+			t.Fatalf("recreate the old schema: %v", err)
+		}
+		if has, _ := hasColumn(tbl, "superset_group"); has {
+			t.Fatalf("%s must not have the column yet", tbl)
+		}
+	}
+	if _, err := DB.Exec(`INSERT INTO exercises (id, name) VALUES (1, 'E')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO users (id, email, password_hash) VALUES (1, 'u@example.com', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO workouts (id, user_id, name, started_at) VALUES (1, 1, 'W', '2026-01-01 00:00:00')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (1, 1, 0), (1, 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO programs (id, user_id, name) VALUES (1, 1, 'P')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO program_exercises (program_id, exercise_id, order_index) VALUES (1, 1, 0)`); err != nil {
+		t.Fatal(err)
+	}
+
+	alterMigrations()
+	alterMigrations()
+
+	for _, tbl := range []string{"workout_exercises", "program_exercises"} {
+		if has, err := hasColumn(tbl, "superset_group"); err != nil || !has {
+			t.Fatalf("%s: hasColumn = %v, %v, want the column added", tbl, has, err)
+		}
+		if n := countRow(t, `SELECT COUNT(*) FROM `+tbl); n == 0 {
+			t.Fatalf("%s lost its rows", tbl)
+		}
+		if n := countRow(t, `SELECT COUNT(*) FROM `+tbl+` WHERE superset_group IS NOT NULL`); n != 0 {
+			t.Errorf("%s: %d old rows have a group, want NULL", tbl, n)
+		}
+	}
+}
+
+func isAdminOf(t *testing.T, email string) bool {
+	t.Helper()
+	var v int
+	if err := DB.QueryRow(`SELECT is_admin FROM users WHERE email = ?`, email).Scan(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v == 1
+}
+
+func TestAdminMigration_PromotesTheEarliestNonDemoAccountOnce(t *testing.T) {
+	setupMigrationTestDB(t)
+	// The demo account is the oldest row on a demo instance and must never win.
+	for _, e := range []string{"demo@lyftr.local", "owner@x.com", "later@x.com"} {
+		if _, err := DB.Exec(`INSERT INTO users (email, password_hash) VALUES (?, 'x')`, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	alterMigrations()
+
+	if isAdminOf(t, "demo@lyftr.local") || isAdminOf(t, "later@x.com") || !isAdminOf(t, "owner@x.com") {
+		t.Fatal("want only owner@x.com promoted")
+	}
+
+	// Removing the admin must stick: the backfill is not a per-boot rule.
+	if _, err := DB.Exec(`UPDATE users SET is_admin = 0`); err != nil {
+		t.Fatal(err)
+	}
+	alterMigrations()
+	if isAdminOf(t, "owner@x.com") {
+		t.Error("a later boot re-promoted an account")
+	}
+}
+
+func TestAdminMigration_NoRealAccountMeansNoAdmin(t *testing.T) {
+	setupMigrationTestDB(t)
+	if _, err := DB.Exec(`INSERT INTO users (email, password_hash) VALUES ('Demo@Lyftr.Local', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	alterMigrations()
+	if isAdminOf(t, "Demo@Lyftr.Local") {
+		t.Error("the demo account was promoted")
+	}
+}
+
+func exerciseIndexSQL(t *testing.T) map[string]string {
+	t.Helper()
+	rows, err := DB.Query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'exercises' AND sql IS NOT NULL`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var name, def string
+		if err := rows.Scan(&name, &def); err != nil {
+			t.Fatal(err)
+		}
+		out[name] = strings.Join(strings.Fields(def), " ")
+	}
+	return out
+}
+
+// An install that already holds catalog rows and workouts keeps them, and afterwards a
+// custom exercise may share a catalog name.
+func TestCustomExercisesMigration_ReplacesNameIndex_ExistingDB(t *testing.T) {
+	setupMigrationTestDB(t)
+	if got := exerciseIndexSQL(t)["idx_exercises_name"]; strings.Contains(got, "WHERE") {
+		t.Fatalf("precondition: base index already partial: %s", got)
+	}
+	res, _ := DB.Exec(`INSERT INTO users (email, password_hash) VALUES ('u@example.com', 'x')`)
+	uid, _ := res.LastInsertId()
+	if _, err := DB.Exec(`INSERT INTO exercises (name, muscle_group) VALUES ('Bench Press', 'chest'), ('Squat', 'quadriceps')`); err != nil {
+		t.Fatal(err)
+	}
+	res, _ = DB.Exec(`INSERT INTO workouts (user_id, name) VALUES (?, 'w')`, uid)
+	wid, _ := res.LastInsertId()
+	if _, err := DB.Exec(`INSERT INTO workout_exercises (workout_id, exercise_id) VALUES (?, 1)`, wid); err != nil {
+		t.Fatal(err)
+	}
+
+	alterMigrations()
+
+	if got := exerciseIndexSQL(t)["idx_exercises_name"]; !strings.Contains(got, "WHERE owner_user_id IS NULL") {
+		t.Errorf("idx_exercises_name = %q, want a catalog-only partial index", got)
+	}
+	var n, linked int
+	DB.QueryRow(`SELECT COUNT(*) FROM exercises`).Scan(&n)
+	DB.QueryRow(`SELECT COUNT(*) FROM workout_exercises WHERE exercise_id = 1`).Scan(&linked)
+	if n != 2 || linked != 1 {
+		t.Errorf("rows = %d, linked = %d; the migration changed existing data", n, linked)
+	}
+	var owner sql.NullInt64
+	DB.QueryRow(`SELECT owner_user_id FROM exercises WHERE id = 1`).Scan(&owner)
+	if owner.Valid {
+		t.Errorf("catalog row owner = %d, want NULL", owner.Int64)
+	}
+	if _, err := DB.Exec(`INSERT INTO exercises (name, owner_user_id) VALUES ('Bench Press', ?)`, uid); err != nil {
+		t.Errorf("custom row named like a catalog row: %v", err)
+	}
+	if _, err := DB.Exec(`INSERT INTO exercises (name) VALUES ('Bench Press')`); err == nil {
+		t.Error("a second catalog row with the same name was accepted")
+	}
+}
+
+func TestCustomExercisesMigration_FreshDB(t *testing.T) {
+	setupMigrationTestDB(t)
+	alterMigrations()
+	fresh := exerciseIndexSQL(t)
+
+	setupMigrationTestDB(t)
+	DB.Exec(`INSERT INTO exercises (name) VALUES ('Bench Press')`)
+	alterMigrations()
+	existing := exerciseIndexSQL(t)
+
+	for _, name := range []string{"idx_exercises_name", "idx_exercises_owner_name", "idx_exercises_custom_uuid", "idx_exercises_owner"} {
+		if fresh[name] == "" {
+			t.Errorf("fresh DB lacks %s", name)
+		}
+		if fresh[name] != existing[name] {
+			t.Errorf("%s differs:\n fresh    %s\n existing %s", name, fresh[name], existing[name])
+		}
+	}
+}
+
+// Boot runs migrate() then alterMigrations() every time; the schema's own
+// CREATE UNIQUE INDEX IF NOT EXISTS idx_exercises_name must not bring the global index back
+// and then fail on a custom row named like a catalog row.
+func TestBoot_WithCustomNameEqualToCatalogName(t *testing.T) {
+	setupMigrationTestDB(t)
+	alterMigrations()
+	res, _ := DB.Exec(`INSERT INTO users (email, password_hash) VALUES ('u@example.com', 'x')`)
+	uid, _ := res.LastInsertId()
+	DB.Exec(`INSERT INTO exercises (name) VALUES ('Bench Press')`)
+	if _, err := DB.Exec(`INSERT INTO exercises (name, owner_user_id, custom_uuid) VALUES ('Bench Press', ?, 'u-1')`, uid); err != nil {
+		t.Fatal(err)
+	}
+	for boot := 1; boot <= 2; boot++ {
+		if err := migrate(); err != nil {
+			t.Fatalf("boot %d: migrate: %v", boot, err)
+		}
+		alterMigrations()
+	}
+	if got := exerciseIndexSQL(t)["idx_exercises_name"]; !strings.Contains(got, "WHERE owner_user_id IS NULL") {
+		t.Errorf("idx_exercises_name = %q after reboot", got)
+	}
+	var n int
+	DB.QueryRow(`SELECT COUNT(*) FROM exercises WHERE name = 'Bench Press'`).Scan(&n)
+	if n != 2 {
+		t.Errorf("rows = %d, want 2", n)
+	}
+}

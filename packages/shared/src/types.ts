@@ -3,6 +3,8 @@
 export interface User {
   id: number
   email: string
+  // Absent from a user persisted before the field existed; read it as "not an admin".
+  is_admin?: boolean
   created_at: string
   updated_at?: string
 }
@@ -36,8 +38,49 @@ export interface Exercise {
   category: string
   equipment: string
   description: string
+  // The steps, one per entry. Absent from a server older than the list: see exerciseSteps.
+  instructions?: string[]
   image_url?: string
   video_url?: string
+  // Created by the signed-in user and visible to them alone. Absent from servers older
+  // than custom exercises, which is the same as false.
+  is_custom?: boolean
+  // Hidden from search; history that references it still reads.
+  archived?: boolean
+  // Set when the exercise was merged: its history now lives under this id.
+  merged_into_id?: number
+  // Random id of the user's own picture; changes on replace, so it doubles as the cache key.
+  // Absent when there is none (and on servers older than custom-exercise photos).
+  photo_id?: string
+}
+
+// The body of POST /exercises and PUT /exercises/:id. muscle_group is required; the
+// server fills equipment (body-only) and category (strength) when they are omitted.
+export interface CustomExerciseInput {
+  name: string
+  muscle_group: string
+  equipment?: string
+  category?: string
+  secondary_muscles?: string[]
+  description?: string
+  instructions?: string[]
+  // Create only: one per form, so a retried POST returns the row it already made.
+  client_id?: string
+}
+
+// How many of the signed-in user's rows reference an exercise, so a merge can say what moves.
+export interface ExerciseUsage {
+  workouts: number
+  program_days: number
+  /** Asked with a merge target: program days that list both (a merge combines them). Absent
+   *  from a server older than that. */
+  shared_program_days?: number
+}
+
+export interface ExerciseMergeResult {
+  moved_workouts: number
+  moved_program_days: number
+  into: Exercise
 }
 
 export interface Set {
@@ -59,6 +102,8 @@ export interface WorkoutExercise {
   notes?: string
   exercise: Exercise
   rest_seconds?: number
+  /** Run label; rows sharing it and adjacent form a superset. null/absent = none. */
+  superset_group?: number | null
   sets: Set[]
 }
 
@@ -211,6 +256,7 @@ export interface ProgramExercise {
   notes?: string
   exercise: Exercise
   rest_seconds?: number
+  superset_group?: number | null
   sets: ProgramSet[]
 }
 
@@ -256,6 +302,7 @@ export interface ActiveSessionExercise {
   exercise: Exercise
   notes: string
   rest_seconds?: number
+  superset_group?: number | null
   sets: ActiveSessionSet[]
 }
 
@@ -329,4 +376,49 @@ export interface ExerciseCacheStatus {
   next_attempt_at?: string | null
   last_failed?: boolean
   last_failure?: 'unreachable' | 'other' | null
+}
+
+export interface YearReviewMonth {
+  workouts: number
+  volume_lbs: number
+}
+
+export interface YearReviewExercise {
+  exercise_id: number
+  name: string
+  workouts: number
+  sets: number
+}
+
+export interface YearReviewMuscle {
+  muscle: string
+  sets: number
+}
+
+export interface YearReviewRecord {
+  exercise_id: number
+  name: string
+  before_lbs: number
+  best_lbs: number
+  gain_lbs: number
+}
+
+export interface YearReview {
+  year: number
+  min_workouts: number
+  eligible: boolean
+  workouts: number
+  duration_seconds: number
+  volume_lbs: number
+  sets: number
+  reps: number
+  best_week_streak: number
+  active_weeks: number
+  weeks: number[]
+  months: YearReviewMonth[]
+  weekdays: number[]
+  hours: number[]
+  top_exercises: YearReviewExercise[]
+  muscles: YearReviewMuscle[]
+  records: { count: number; top: YearReviewRecord[] }
 }

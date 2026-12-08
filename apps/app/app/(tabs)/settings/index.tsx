@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Platform, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
   Plus,
   Scale,
   Server,
+  Star,
   Timer,
   Trash2,
   User,
@@ -28,6 +29,7 @@ import { useAsyncAction,
   testServerConnection,
   uiMessage,
   type UiMessage,
+  yearReview,
   isInsecureServerUrl,
   sanitizeNumericInput,
 } from '@lyftr/shared'
@@ -38,8 +40,8 @@ import {
   ErrorState,
   Field,
   IconButton,
-  Loading,
   Muted,
+  PasswordField,
   NumberField,
   PageHeader,
   Screen, scrollBleed,
@@ -50,19 +52,20 @@ import {
   Toggle,
   type ToastVariant,
 } from '../../../src/components/ui'
-import { WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
+import { WEB_BUTTON, touchTarget } from '../../../src/components/ui/interaction'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useServerInfo, useSettingsStore } from '../../../src/lib/lyftr'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 
+const BACK_HIT = touchTarget(66, 19)
 const REST_PRESETS = [60, 90, 120, 180]
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
 // toast on screen follows a live language switch.
-type ToastState = 'saved' | 'saveTargets' | 'changeUnit' | 'deleteAccount'
+type ToastState = 'saved' | 'saveTargets' | 'changeUnit'
 
 export default function SettingsScreen() {
   const pillInset = useSessionPillInset()
@@ -78,6 +81,7 @@ export default function SettingsScreen() {
   const name = useDisplayName()
   const logout = useAuthStore((s) => s.logout)
   const serverUrl = useServerStore((s) => s.serverUrl)
+  const serverInfo = useServerInfo()
   const setServerUrl = useServerStore((s) => s.setServerUrl)
 
   const settings = useSettingsStore((s) => s.settings)
@@ -93,7 +97,7 @@ export default function SettingsScreen() {
   const setRestEnabled = useSettingsStore((s) => s.setRestEnabled)
   const setRestSeconds = useSettingsStore((s) => s.setRestSeconds)
 
-  const { mode, setMode, colors, brand } = useTheme()
+  const { mode, setMode, colors, brand, accent } = useTheme()
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
@@ -115,6 +119,7 @@ export default function SettingsScreen() {
   const [testing, setTesting] = useState(false)
 
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deletePassword, setDeletePassword] = useState('')
 
   useEffect(() => {
     fetchSettings()
@@ -182,7 +187,7 @@ export default function SettingsScreen() {
   }
 
   const deleteAccount = useAsyncAction(async () => {
-    await client.userAPI.deleteAccount()
+    await client.userAPI.deleteAccount(deletePassword)
     // logout flips isAuthenticated; the root layout's Stack.Protected guard then makes
     // (tabs) unreachable and expo-router moves the user to sign-in. Nothing routes by hand.
     await logout()
@@ -199,21 +204,11 @@ export default function SettingsScreen() {
     if (changeUnit.failureKey) setToast('changeUnit')
   }, [changeUnit.failureKey])
 
-  useEffect(() => {
-    if (deleteAccount.failureKey) {
-      setConfirmDelete(false)
-      setToast('deleteAccount')
-    }
-  }, [deleteAccount.failureKey])
-
   const toastView: { variant: ToastVariant; title: string; description?: string } | null =
     toast === 'saved' ? { variant: 'success', title: t('settings.targets.saved') }
     : toast === 'saveTargets' ? { variant: 'error', title: t('settings.targets.saveFailed'), description: saveTargets.error }
     : toast === 'changeUnit' ? { variant: 'error', title: t('settings.targets.weightUnit.changeFailedTitle'), description: changeUnit.error }
-    : toast === 'deleteAccount' ? { variant: 'error', title: t('settings.deleteAccount.failed'), description: deleteAccount.error }
     : null
-
-  if (!loaded) return <Loading />
 
   return (
     <Screen maxWidth="medium">
@@ -223,12 +218,14 @@ export default function SettingsScreen() {
           <View className="gap-3">
             {showBack ? <Pressable
               onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
-              hitSlop={8}
+              style={BACK_HIT.style}
               accessibilityRole={WEB_BUTTON}
-              className={`flex-row items-center gap-1.5 self-start active:opacity-60 ${interactive('hover:opacity-80')}`}
+              className={`self-start active:opacity-60 ${BACK_HIT.outer}`}
             >
-              <ArrowLeft size={16} color={colors.txMuted} />
-              <AppText variant="body" color="muted">{t('settings.back')}</AppText>
+              <View className={`flex-row items-center gap-1.5 rounded-md group-hover/hit:opacity-80 ${BACK_HIT.inner}`}>
+                <ArrowLeft size={16} color={colors.txMuted} />
+                <AppText variant="body" color="muted">{t('settings.back')}</AppText>
+              </View>
             </Pressable> : null}
             <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
           </View>
@@ -267,6 +264,16 @@ export default function SettingsScreen() {
               href="/settings/password"
               onPress={() => router.push('/settings/password')}
             />
+            {yearReview(serverInfo) ? (
+              <SettingsRow
+                icon={Star}
+                label={t('yearReview.settingsRow')}
+                divider
+                chevron
+                href="/year-review"
+                onPress={() => router.push('/year-review')}
+              />
+            ) : null}
           </SettingsGroup>
 
           {/* Appearance */}
@@ -382,7 +389,11 @@ export default function SettingsScreen() {
               Withheld rather than filled with defaults: the store falls back to
               2000/150/250/65 so the rest of the app keeps working, and Save would PUT
               those straight over the user's real targets. */}
-          {settingsLoadFailed ? (
+          {!loaded && !settingsLoadFailed ? (
+            <SettingsGroup title={t('settings.targets.title')}>
+              <View className="items-center py-8"><ActivityIndicator color={accent} /></View>
+            </SettingsGroup>
+          ) : settingsLoadFailed ? (
             <SettingsGroup title={t('settings.targets.title')}>
               <ErrorState
                 size="section"
@@ -489,7 +500,7 @@ export default function SettingsScreen() {
             </View>
           </SettingsGroup>
 
-          <ExerciseCacheAdmin />
+          {user?.is_admin ? <ExerciseCacheAdmin /> : null}
 
           {/* Account actions */}
           <SettingsGroup title={t('settings.danger.actionsTitle')}>
@@ -500,7 +511,7 @@ export default function SettingsScreen() {
               description={t('settings.deleteAccount.description')}
               destructive
               divider
-              onPress={() => setConfirmDelete(true)}
+              onPress={() => { deleteAccount.reset(); setDeletePassword(''); setConfirmDelete(true) }}
             />
           </SettingsGroup>
         </View>
@@ -530,9 +541,19 @@ export default function SettingsScreen() {
         confirmLabel={t('settings.deleteAccount.confirm')}
         busyLabel={t('common.deleting')}
         busy={deleteAccount.busy}
+        confirmDisabled={!deletePassword}
+        error={deleteAccount.error}
         onConfirm={() => { void deleteAccount.run() }}
-        onCancel={() => setConfirmDelete(false)}
-      />
+        onCancel={() => { setConfirmDelete(false); setDeletePassword('') }}
+      >
+        <PasswordField
+          id="delete-account-password"
+          label={t('settings.account.password.current')}
+          value={deletePassword}
+          onChangeText={setDeletePassword}
+          textContentType="password"
+        />
+      </ConfirmSheet>
     </Screen>
   )
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
-	"strings"
 	"time"
 )
 
@@ -16,54 +15,55 @@ type demoEx struct {
 	reps       int
 	baseWeight float64 // lbs, week 1
 	peakWeight float64 // lbs, week 8
+	superset   int     // 0 = none; rows sharing a value are adjacent and linked
 }
 
 var pushA = []demoEx{
-	{[]string{"%bench press%medium%", "%barbell bench press%", "%bench press%"}, 4, 5, 135, 160},
-	{[]string{"%barbell shoulder press%", "%military press%", "%overhead press%"}, 3, 8, 95, 115},
-	{[]string{"%incline%barbell%press%", "%incline%press%"}, 3, 8, 105, 125},
-	{[]string{"%tricep%pushdown%", "%triceps pushdown%", "%pushdown%"}, 3, 12, 50, 65},
-	{[]string{"%lateral raise%"}, 3, 15, 20, 30},
+	{[]string{"%bench press%medium%", "%barbell bench press%", "%bench press%"}, 4, 5, 135, 160, 0},
+	{[]string{"%barbell shoulder press%", "%military press%", "%overhead press%"}, 3, 8, 95, 115, 0},
+	{[]string{"%incline%barbell%press%", "%incline%press%"}, 3, 8, 105, 125, 0},
+	{[]string{"%tricep%pushdown%", "%triceps pushdown%", "%pushdown%"}, 3, 12, 50, 65, 1},
+	{[]string{"%lateral raise%"}, 3, 15, 20, 30, 1},
 }
 
 var pullA = []demoEx{
-	{[]string{"%barbell deadlift%", "%deadlift%"}, 3, 5, 225, 275},
-	{[]string{"%bent over%row%", "%barbell row%"}, 4, 8, 135, 165},
-	{[]string{"%lat pulldown%"}, 3, 10, 120, 150},
-	{[]string{"%face pull%"}, 3, 15, 40, 55},
-	{[]string{"%barbell curl%", "%standing barbell curl%", "%curl%"}, 3, 10, 65, 85},
+	{[]string{"%barbell deadlift%", "%deadlift%"}, 3, 5, 225, 275, 0},
+	{[]string{"%bent over%row%", "%barbell row%"}, 4, 8, 135, 165, 0},
+	{[]string{"%lat pulldown%"}, 3, 10, 120, 150, 0},
+	{[]string{"%face pull%"}, 3, 15, 40, 55, 0},
+	{[]string{"%barbell curl%", "%standing barbell curl%", "%curl%"}, 3, 10, 65, 85, 0},
 }
 
 var legsA = []demoEx{
-	{[]string{"%barbell squat%", "%back squat%", "%squat%"}, 4, 5, 185, 225},
-	{[]string{"%romanian deadlift%"}, 3, 8, 135, 165},
-	{[]string{"%leg press%"}, 3, 12, 270, 360},
-	{[]string{"%leg curl%", "%lying leg curl%"}, 3, 12, 90, 120},
-	{[]string{"%standing calf%", "%calf raise%"}, 4, 15, 135, 175},
+	{[]string{"%barbell squat%", "%back squat%", "%squat%"}, 4, 5, 185, 225, 0},
+	{[]string{"%romanian deadlift%"}, 3, 8, 135, 165, 0},
+	{[]string{"%leg press%"}, 3, 12, 270, 360, 0},
+	{[]string{"%leg curl%", "%lying leg curl%"}, 3, 12, 90, 120, 0},
+	{[]string{"%standing calf%", "%calf raise%"}, 4, 15, 135, 175, 0},
 }
 
 var pushB = []demoEx{
-	{[]string{"%incline%dumbbell%press%", "%incline%press%"}, 4, 8, 65, 80},
-	{[]string{"%dumbbell shoulder press%", "%seated dumbbell press%", "%dumbbell press%"}, 3, 10, 45, 60},
-	{[]string{"%cable fly%", "%chest fly%", "%pec deck%"}, 3, 12, 60, 80},
-	{[]string{"%skull crusher%", "%lying tricep%", "%ez-bar tricep%"}, 3, 10, 60, 80},
-	{[]string{"%dumbbell lateral raise%", "%lateral raise%"}, 3, 15, 20, 30},
+	{[]string{"%incline%dumbbell%press%", "%incline%press%"}, 4, 8, 65, 80, 0},
+	{[]string{"%dumbbell shoulder press%", "%seated dumbbell press%", "%dumbbell press%"}, 3, 10, 45, 60, 0},
+	{[]string{"%cable fly%", "%chest fly%", "%pec deck%"}, 3, 12, 60, 80, 0},
+	{[]string{"%skull crusher%", "%lying tricep%", "%ez-bar tricep%"}, 3, 10, 60, 80, 0},
+	{[]string{"%dumbbell lateral raise%", "%lateral raise%"}, 3, 15, 20, 30, 0},
 }
 
 var pullB = []demoEx{
-	{[]string{"%sumo deadlift%", "%romanian deadlift%"}, 3, 6, 205, 245},
-	{[]string{"%seated cable row%", "%cable row%", "%seated row%"}, 4, 10, 120, 150},
-	{[]string{"%pull-up%", "%pullup%", "%chin-up%"}, 3, 6, 0, 0},
-	{[]string{"%reverse fly%", "%bent over reverse%", "%rear delt%"}, 3, 15, 25, 35},
-	{[]string{"%hammer curl%", "%dumbbell hammer curl%"}, 3, 10, 35, 50},
+	{[]string{"%sumo deadlift%", "%romanian deadlift%"}, 3, 6, 205, 245, 0},
+	{[]string{"%seated cable row%", "%cable row%", "%seated row%"}, 4, 10, 120, 150, 0},
+	{[]string{"%pull-up%", "%pullup%", "%chin-up%"}, 3, 6, 0, 0, 0},
+	{[]string{"%reverse fly%", "%bent over reverse%", "%rear delt%"}, 3, 15, 25, 35, 0},
+	{[]string{"%hammer curl%", "%dumbbell hammer curl%"}, 3, 10, 35, 50, 0},
 }
 
 var legsB = []demoEx{
-	{[]string{"%front squat%", "%hack squat%", "%goblet squat%"}, 4, 6, 135, 165},
-	{[]string{"%good morning%"}, 3, 10, 95, 115},
-	{[]string{"%walking lunge%", "%lunge%"}, 3, 12, 50, 70},
-	{[]string{"%seated leg curl%", "%leg curl%"}, 3, 12, 80, 105},
-	{[]string{"%seated calf%", "%calf raise%"}, 4, 15, 90, 120},
+	{[]string{"%front squat%", "%hack squat%", "%goblet squat%"}, 4, 6, 135, 165, 0},
+	{[]string{"%good morning%"}, 3, 10, 95, 115, 0},
+	{[]string{"%walking lunge%", "%lunge%"}, 3, 12, 50, 70, 0},
+	{[]string{"%seated leg curl%", "%leg curl%"}, 3, 12, 80, 105, 0},
+	{[]string{"%seated calf%", "%calf raise%"}, 4, 15, 90, 120, 0},
 }
 
 // weekSchedule maps day-of-week (0=Sun) to workout template index.
@@ -82,15 +82,13 @@ var workoutNames = []string{"Push A", "Pull A", "Legs A", "Push B", "Pull B", "L
 var workoutDurations = []int{3720, 3480, 4200, 3660, 3540, 4320}
 var workoutTemplates = [][]demoEx{pushA, pullA, legsA, pushB, pullB, legsB}
 
-// CatalogPrimer materializes the catalog rows matching a search term, so a caller
-// that needs particular exercises to exist locally can ask for exactly those.
+// CatalogPrimer makes sure the local exercises table holds the catalog, so the demo routine
+// can find the exercises it references.
 //
-// Demo data is the only caller. It exists because Lyftr no longer seeds an
-// exercise library: the demo account's routine references about thirty specific
-// exercises, and this pulls those thirty rather than importing a catalog nothing
-// else needs.
+// Demo data is the only caller. Lyftr no longer seeds an exercise library: the demo account's
+// routine references about thirty specific exercises, and they come from the catalog pass.
 type CatalogPrimer interface {
-	PrimeQuery(ctx context.Context, query string) error
+	EnsureCatalog(ctx context.Context) error
 }
 
 func DemoData(db *sql.DB, primer CatalogPrimer) {
@@ -128,12 +126,34 @@ func DemoData(db *sql.DB, primer CatalogPrimer) {
 func lookupExercise(db *sql.DB, patterns []string) (int64, bool) {
 	for _, p := range patterns {
 		var id int64
-		err := db.QueryRow(`SELECT id FROM exercises WHERE LOWER(name) LIKE ? LIMIT 1`, p).Scan(&id)
+		err := db.QueryRow(`SELECT id FROM exercises WHERE LOWER(name) LIKE ? AND owner_user_id IS NULL LIMIT 1`, p).Scan(&id)
 		if err == nil {
 			return id, true
 		}
 	}
 	return 0, false
+}
+
+// supersetGroups returns each template row's superset_group, nil unless at least two
+// of its members resolved to a catalog exercise: a lone member would be a group of
+// one, which the app never stores.
+func supersetGroups(db *sql.DB, template []demoEx) []any {
+	resolved := map[int]int{}
+	for _, ex := range template {
+		if ex.superset == 0 {
+			continue
+		}
+		if _, ok := lookupExercise(db, ex.patterns); ok {
+			resolved[ex.superset]++
+		}
+	}
+	out := make([]any, len(template))
+	for i, ex := range template {
+		if ex.superset != 0 && resolved[ex.superset] >= 2 {
+			out[i] = ex.superset
+		}
+	}
+	return out
 }
 
 // seedProgram builds a 7-day PPL cycle (order matches weekSchedule Mon→Sun) so the
@@ -172,14 +192,15 @@ func seedProgram(db *sql.DB, userID int64) (int64, error) {
 		if isRest {
 			continue
 		}
+		groups := supersetGroups(db, workoutTemplates[day.tmplIdx])
 		for exOrder, exDef := range workoutTemplates[day.tmplIdx] {
 			exID, ok := lookupExercise(db, exDef.patterns)
 			if !ok {
 				continue
 			}
 			pexRes, err := db.Exec(
-				`INSERT INTO program_exercises (program_id, program_day_id, exercise_id, order_index) VALUES (?, ?, ?, ?)`,
-				progID, dayID, exID, exOrder,
+				`INSERT INTO program_exercises (program_id, program_day_id, exercise_id, order_index, superset_group) VALUES (?, ?, ?, ?, ?)`,
+				progID, dayID, exID, exOrder, groups[exOrder],
 			)
 			if err != nil {
 				continue
@@ -244,14 +265,15 @@ func seedWorkouts(db *sql.DB, userID, progID int64) error {
 		}
 		workoutID, _ := res.LastInsertId()
 
+		groups := supersetGroups(db, template)
 		for exOrder, exDef := range template {
 			exID, ok := lookupExercise(db, exDef.patterns)
 			if !ok {
 				continue
 			}
 			wexRes, err := db.Exec(
-				`INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, ?)`,
-				workoutID, exID, exOrder,
+				`INSERT INTO workout_exercises (workout_id, exercise_id, order_index, superset_group) VALUES (?, ?, ?, ?)`,
+				workoutID, exID, exOrder, groups[exOrder],
 			)
 			if err != nil {
 				continue
@@ -358,38 +380,21 @@ func seedFoodLogs(db *sql.DB, userID int64) {
 	}
 }
 
-// primeDemoExercises pulls the exercises the demo routine references.
-//
-// One catalog query per exercise slot, using the first LIKE pattern with its
-// wildcards stripped — the patterns were written as fallbacks for a local LIKE
-// search, and the first is always the most specific spelling. Failures are logged
-// and skipped rather than fatal: lookupExercise already tolerates a missing
-// exercise, and a demo account with 29 of 30 movements is far better than none.
+// primeDemoExercises makes sure the catalog the demo routine references is held locally. A
+// failure is logged and skipped rather than fatal: lookupExercise already tolerates a missing
+// exercise, and a demo account with 29 of 30 movements is far better than none. Nothing is
+// sent when every slot is already held.
 func primeDemoExercises(db *sql.DB, primer CatalogPrimer) {
-	seen := map[string]bool{}
 	for _, template := range workoutTemplates {
 		for _, ex := range template {
-			for _, pattern := range ex.patterns {
-				term := strings.TrimSpace(strings.ReplaceAll(pattern, "%", " "))
-				if term == "" || seen[term] {
-					continue
+			if _, ok := lookupExercise(db, ex.patterns); !ok {
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+				defer cancel()
+				if err := primer.EnsureCatalog(ctx); err != nil {
+					log.Printf("seed: demo catalog: %v", err)
 				}
-				seen[term] = true
-
-				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-				err := primer.PrimeQuery(ctx, term)
-				cancel()
-				if err != nil {
-					log.Printf("seed: demo catalog prime %q: %v", term, err)
-					continue
-				}
-				// The first pattern that resolves is the one lookupExercise will
-				// pick, so there is no reason to fetch its fallbacks too.
-				if _, ok := lookupExercise(db, ex.patterns); ok {
-					break
-				}
+				return
 			}
 		}
 	}
-	log.Printf("seed: primed demo exercises from open-exercise-db (%d queries)", len(seen))
 }

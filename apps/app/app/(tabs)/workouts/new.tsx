@@ -4,14 +4,19 @@ import { router } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import type { LucideIcon } from '../../../src/components/ui/icons'
-import { useAsyncAction, displayToLbs, lbsToDisplay, weightShort, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, DateInput, EmptyState, Field, IconButton, Label, Screen, scrollBleed } from '../../../src/components/ui'
-import { interactive } from '../../../src/components/ui/interaction'
-import { ExerciseFormCard } from '../../../src/components/workouts/ExerciseFormCard'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, displayToLbs, lbsToDisplay, weightShort, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { AppText, Button, DateInput, EmptyState, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
+import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
+import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/interaction'
+
+// Both sit in a row with 8px between them and are wider than 44, so only their height is padded.
+const LOAD_HIT = touchTarget(TOUCH_MIN, 38)
+const ADD_HIT = touchTarget(TOUCH_MIN, 36)
+import { ExerciseFormList } from '../../../src/components/workouts/ExerciseFormCard'
 import { DurationField } from '../../../src/components/workouts/DurationField'
 import { ExercisePicker } from '../../../src/components/workouts/ExercisePicker'
-import { KeyboardDoneBar } from '../../../src/components/workouts/KeyboardDoneBar'
+import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
+import { KeyboardDoneAccessory } from '../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramPicker } from '../../../src/components/workouts/ProgramPicker'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
@@ -29,6 +34,7 @@ interface WorkoutFormData {
     exercise_id: number
     notes: string
     rest_seconds: number
+    superset_group?: number | null
     sets: { set_number: number; reps: number; weight: number }[]
   }[]
 }
@@ -36,20 +42,6 @@ interface WorkoutFormData {
 // One accessory bar per screen — unique ID so a stacked edit screen's bar can't clash.
 const KEYPAD_DONE_ID = 'workout-new-keypad-done'
 
-// Web's icon+label field headers (Dumbbell/CalendarDays/Clock/FileText/Zap rows).
-function FieldHeader({ icon: Icon, label, hint }: { icon: LucideIcon; label: string; hint?: string }) {
-  // Muted (not accent) field icons: with every header cyan the form reads busy and
-  // the accent loses meaning. Restrained neutral glyphs let the brand color stay
-  // reserved for real signal (the Exercises section, PR chips, primary CTA).
-  const { colors } = useTheme()
-  return (
-    <View className="mb-2.5 flex-row items-center gap-2">
-      <Icon size={14} color={colors.txMuted} strokeWidth={2.2} />
-      <Label>{label}</Label>
-      {hint ? <AppText variant="caption" color="muted">{hint}</AppText> : null}
-    </View>
-  )
-}
 
 export default function AddWorkout() {
   const { t } = useTranslation()
@@ -66,6 +58,7 @@ export default function AddWorkout() {
   const smooth = !(Platform.OS === 'web' && reduced)
 
   const [showPicker, setShowPicker] = useState(false)
+  const [showReorder, setShowReorder] = useState(false)
   const [showProgramPicker, setShowProgramPicker] = useState(false)
   // Only what the FORM can say before anything is sent. What the SERVER says lives
   // on `save` below; both render in the same alert. A UiMessage rather than a sentence, so
@@ -96,6 +89,7 @@ export default function AddWorkout() {
         exercise_id: ex.exercise_id,
         notes: ex.notes || '',
         rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
+        superset_group: ex.superset_group ?? null,
         sets: (ex.sets || []).map((s) => ({ set_number: s.set_number, reps: s.target_reps, weight: lbsToDisplay(s.target_weight, settings.weight_unit) })),
       }
     })
@@ -115,6 +109,7 @@ export default function AddWorkout() {
           exercise_id: exercise.id,
           notes: '',
           rest_seconds: settings.rest_seconds_default ?? 90,
+          superset_group: null,
           sets: [{ set_number: 1, reps: 0, weight: 0 }],
         },
       ],
@@ -129,7 +124,7 @@ export default function AddWorkout() {
   // is what lets memo work: the edited card gets a fresh `sets`/`notes` ref and re-renders,
   // while every other card keeps its old refs and is skipped.
   const removeExercise = useCallback((index: number) =>
-    setFormData((prev) => ({ ...prev, exercises: prev.exercises.filter((_, i) => i !== index) })), [])
+    setFormData((prev) => ({ ...prev, exercises: normaliseSupersets(prev.exercises.filter((_, i) => i !== index)) })), [])
 
   const addSet = useCallback((exIdx: number) => {
     setFormData((prev) => ({
@@ -165,6 +160,13 @@ export default function AddWorkout() {
       exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, notes: text })),
     }))
   }, [])
+
+  const openReorder = useCallback(() => setShowReorder(true), [])
+
+  const rewriteExercises = useCallback((fn: (rows: WorkoutFormData['exercises']) => WorkoutFormData['exercises']) =>
+    setFormData((prev) => ({ ...prev, exercises: fn(prev.exercises) })), [])
+  const moveExercise = useCallback((from: number, to: number) =>
+    setFormData((prev) => ({ ...prev, exercises: normaliseSupersets(moveItem(prev.exercises, from, to)) })), [])
 
   const setExRest = useCallback((exIdx: number, secs: number) => {
     setFormData((prev) => ({
@@ -206,6 +208,8 @@ export default function AddWorkout() {
   }
 
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
+  const rowKeys = occurrenceKeys(selectedIds)
+  const canReorder = formData.exercises.length > 1
   const totalSets = formData.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
   const totalWeight = formData.exercises.reduce(
     (sum, ex) => sum + ex.sets.reduce((s, set) => s + (set.weight || 0), 0),
@@ -241,6 +245,8 @@ export default function AddWorkout() {
             </View>
           </View>
 
+          <RequiredLegend />
+
           {/* Form/request error — boxed alert (authui AuthError pattern) */}
           {error || save.error ? (
             <View role={Platform.OS === 'web' ? 'alert' : undefined} className="flex-row items-center gap-2 rounded-xl border border-error-500/20 bg-error-500/10 p-4">
@@ -251,10 +257,11 @@ export default function AddWorkout() {
 
           <View className={wide ? 'flex-row gap-4' : 'gap-6'}>
             <View className={wide ? 'flex-1' : ''}>
-              <FieldHeader icon={Dumbbell} label={t('workouts.form.name')} hint={t('common.required')} />
+              <FieldHeader icon={Dumbbell} label={t('workouts.form.name')} requiredInput />
               <Field
                 // The header above is not tied to the input in the DOM, so web names it here.
                 accessibilityLabel={Platform.OS === 'web' ? t('workouts.form.name') : undefined}
+                required
                 value={formData.name}
                 onChangeText={(text) => setFormData((prev) => ({ ...prev, name: text }))}
                 placeholder={t('workouts.form.namePlaceholder')}
@@ -305,26 +312,33 @@ export default function AddWorkout() {
                 buttons make friendlier touch targets anyway. */}
             <View className={wide ? 'mb-3 flex-row items-center justify-between' : 'mb-3'}>
               <View className={`${wide ? '' : 'mb-2.5 '}flex-row items-center gap-2`}>
-                <Zap size={14} color={accent} strokeWidth={2.2} />
-                <Label>{t('workouts.form.exercises')}</Label>
-                <AppText variant="caption" color="muted">{t('common.required')}</AppText>
+                <FieldTitle icon={Zap} label={t('workouts.form.exercises')} required />
+                {/* Phone: the button row is full; the label row has the room. */}
+                {!wide && canReorder ? <ReorderButton onPress={openReorder} size="compact" className="ml-auto" /> : null}
               </View>
               <View className="flex-row items-center gap-2">
+                {wide && canReorder ? <ReorderButton onPress={openReorder} /> : null}
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setShowProgramPicker(true)}
-                  className={`${wide ? '' : 'flex-1 '}flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface-muted px-3 py-2.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}
+                  style={LOAD_HIT.style}
+                  className={`${wide ? '' : 'flex-1 '}active:scale-95 ${LOAD_HIT.outer}`}
                 >
-                  <BookOpen size={13} color={colors.txSecondary} />
-                  <Text className="font-sans-semibold text-xs text-tx-secondary">{t('workouts.form.loadProgram')}</Text>
+                  <View className={`flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface-muted px-3 py-2.5 group-hover/hit:bg-surface-border ${LOAD_HIT.inner}`}>
+                    <BookOpen size={13} color={colors.txSecondary} />
+                    <Text className="font-sans-semibold text-xs text-tx-secondary">{t('workouts.form.loadProgram')}</Text>
+                  </View>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setShowPicker(true)}
-                  className={`${wide ? '' : 'flex-1 '}flex-row items-center justify-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2.5 active:scale-95 ${interactive('hover:bg-brand-600')}`}
+                  style={ADD_HIT.style}
+                  className={`${wide ? '' : 'flex-1 '}active:scale-95 ${ADD_HIT.outer}`}
                 >
-                  <Plus size={13} color="#ffffff" />
-                  <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
+                  <View className={`flex-row items-center justify-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2.5 group-hover/hit:bg-brand-600 ${ADD_HIT.inner}`}>
+                    <Plus size={13} color="#ffffff" />
+                    <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
+                  </View>
                 </Pressable>
               </View>
             </View>
@@ -341,24 +355,20 @@ export default function AddWorkout() {
             )}
 
             <View className="gap-4">
-              {formData.exercises.map((workoutEx, exIdx) => (
-                <ExerciseFormCard
-                  key={exIdx}
-                  index={exIdx}
-                  exercise={pickerExercises[workoutEx.exercise_id]}
-                  notes={workoutEx.notes}
-                  sets={workoutEx.sets}
-                  restSeconds={workoutEx.rest_seconds ?? 90}
-                  unit={wUnit}
-                  onRemove={removeExercise}
-                  onNotesChange={updateExNotes}
-                  onAddSet={addSet}
-                  onRemoveSet={removeSet}
-                  onUpdateSet={updateSet}
-                  onRestChange={setExRest}
-                  inputAccessoryViewID={KEYPAD_DONE_ID}
-                />
-              ))}
+              <ExerciseFormList
+                exercises={formData.exercises}
+                rowKeys={rowKeys}
+                pickerExercises={pickerExercises}
+                unit={wUnit}
+                onRewrite={rewriteExercises}
+                onRemove={removeExercise}
+                onNotesChange={updateExNotes}
+                onAddSet={addSet}
+                onRemoveSet={removeSet}
+                onUpdateSet={updateSet}
+                onRestChange={setExRest}
+                inputAccessoryViewID={KEYPAD_DONE_ID}
+              />
               {/* Thumb-zone duplicate of Add Exercise: the header buttons scroll away
                   as cards stack up, so the "next exercise" tap lands where the thumb
                   already is (right after the last card) — no scroll-to-top round trip. */}
@@ -387,12 +397,20 @@ export default function AddWorkout() {
       </View>
 
       {/* iOS-only Done bar docked above the numeric keypads (they have no return key). */}
-      <KeyboardDoneBar nativeID={KEYPAD_DONE_ID} />
+      <KeyboardDoneAccessory nativeID={KEYPAD_DONE_ID} />
 
       {/* Conditionally mounted, exactly like web — search state resets per open. */}
       {showPicker && (
         <ExercisePicker selectedIds={selectedIds} onSelect={addExercise} onClose={() => setShowPicker(false)} />
       )}
+      <ReorderExercisesSheet
+        open={showReorder}
+        names={formData.exercises.map((e) => pickerExercises[e.exercise_id]?.name ?? t('workouts.form.exerciseFallback'))}
+        rowKeys={rowKeys}
+        groups={formData.exercises.map((e) => e.superset_group)}
+        onMove={moveExercise}
+        onClose={() => setShowReorder(false)}
+      />
       {showProgramPicker && (
         <ProgramPicker onSelect={loadFromProgram} onClose={() => setShowProgramPicker(false)} />
       )}

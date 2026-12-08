@@ -10,7 +10,7 @@ import {
   Activity, ArrowRight, BookOpen, ChevronRight, Dumbbell, Flame, Play, Plus, Scale, Timer, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
 import { isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure } from '../../src/components/ui'
+import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
 import {
@@ -19,11 +19,14 @@ import {
 import { QuickWeighInSheet } from '../../src/components/dashboard/QuickWeighInSheet'
 import { DashboardSkeleton } from '../../src/components/dashboard/DashboardSkeleton'
 import { client, useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../src/lib/lyftr'
-import { muscleColor, muscleLabel } from '../../src/utils/exerciseUtils'
+import { muscleLabel } from '../../src/utils/exerciseUtils'
+import { MuscleBadge } from '../../src/components/workouts/MuscleBadge'
 import { useTheme } from '../../src/theme/useTheme'
+import { trendInk } from '../../src/theme/theme'
 import { useBreakpoint } from '../../src/lib/useBreakpoint'
 import { ONE_THIRD, TWO_THIRDS } from '../../src/components/dashboard/layout'
 import { useSessionPillInset } from '../../src/components/workouts/SessionPill'
+import { YearReviewBanner, useYearReviewBanner } from '../../src/components/yearReview/YearReviewBanner'
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
 // sheet-opens, a firmer impact for the primary Start action.
@@ -50,23 +53,11 @@ function ProgressBar({ pct, color, opacity = 1, className = '' }: { pct: number;
   )
 }
 
-function MuscleBadge({ muscle }: { muscle: string }) {
-  // Re-renders on a language switch: the badge names the muscle from the catalog.
-  useTranslation()
-  const { colors } = useTheme()
-  const tint = muscleColor(muscle)
-  return (
-    <View className={`self-start rounded px-1.5 py-0.5 ${tint?.chip ?? 'bg-surface-muted'}`}>
-      <AppText variant="caption" className="capitalize" style={{ color: tint?.text ?? colors.txMuted }}>{muscleLabel(muscle)}</AppText>
-    </View>
-  )
-}
-
 // Section "See all"/"View" link — a right-aligned brand row with a chevron + haptic.
 function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
   const { accent } = useTheme()
   return (
-    <Pressable onPress={() => { hSelect(); onPress() }} hitSlop={8} className="flex-row items-center gap-0.5 active:opacity-60">
+    <Pressable onPress={() => { hSelect(); onPress() }} style={touchPad(28, 16)} className="flex-row items-center gap-0.5 active:opacity-60">
       <AppText variant="caption" color="brand">{label}</AppText>
       <ArrowRight size={12} color={accent} />
     </Pressable>
@@ -114,14 +105,16 @@ export default function Dashboard() {
   // life of the process, so an app left open overnight kept yesterday's header, week
   // boundary and "today" dot while load() fetched the real today's food.
   const [now, setNow] = useState(() => new Date())
-  const session = useWorkoutSession((s) => s.session)
+  // The name only (null when no workout runs): selecting the session object re-rendered Home,
+  // which stays mounted, on every set tick of a live workout.
+  const sessionName = useWorkoutSession((s) => s.session?.name ?? null)
   const startSession = useWorkoutSession((s) => s.startSession)
   const user = useAuthStore((s) => s.user)
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const unit = settings.weight_unit
   const wUnit = weightShort(unit)
-  const { colors, accent, brand, isDark } = useTheme()
+  const { colors, accent, brand, isDark, mode } = useTheme()
 
   // Consistency heatmap cell fill — explicit hex (not NativeWind opacity classes, which
   // wash out on the light theme + don't render reliably on native): empty is a visible
@@ -140,6 +133,7 @@ export default function Dashboard() {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([])
   const [weightStats, setWeightStats] = useState<WeightStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const yearReviewState = useYearReviewBanner()
   // Failures are kept as a UiMessage (a key and the failure that caused it), not as a sentence,
   // so a banner already on screen follows a language switch.
   const [error, setError] = useState<UiMessage | null>(null)
@@ -228,7 +222,7 @@ export default function Dashboard() {
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
 
-  if (loading) return <DashboardSkeleton />
+  if (loading || yearReviewState.pending) return <DashboardSkeleton />
 
   if (error) {
     // Every tile here is another request's answer, so a failed load has no honest
@@ -245,6 +239,7 @@ export default function Dashboard() {
             setLoading(true)
             load().catch((err) => setError({ key: 'errors.unknown', cause: err })).finally(() => setLoading(false))
           }}
+          secondary={<Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
         />
       </Screen>
     )
@@ -338,6 +333,8 @@ export default function Dashboard() {
   const cell = wide ? 'flex-1' : ''
   const heatCell = wide ? 20 : 12
   const heatGap = wide ? 4 : 2
+  const startHit = touchTarget(87, 40)
+  const avatarHit = touchTarget(36, 36)
 
   const header = (
     <>
@@ -352,10 +349,13 @@ export default function Dashboard() {
         <View className="flex-row items-center gap-2">
           <Pressable
             onPress={() => { hImpact(); router.navigate('/workouts/start') }}
-            className="flex-row items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 active:scale-95"
+            style={startHit.style}
+            className={`active:scale-95 ${startHit.outer}`}
           >
-            <Play size={15} color="#fff" />
-            <Text className="font-sans-bold text-sm text-white">{t(session ? 'home.header.resume' : 'home.header.start')}</Text>
+            <View className={`flex-row items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 ${startHit.inner}`}>
+              <Play size={15} color="#fff" />
+              <Text className="font-sans-bold text-sm text-white">{t(sessionName !== null ? 'home.header.resume' : 'home.header.start')}</Text>
+            </View>
           </Pressable>
           {/* Avatar → Settings. Settings moved off the footer; this is its entry point.
               The wide web shell's sidebar user menu already holds it. */}
@@ -363,17 +363,19 @@ export default function Dashboard() {
             accessibilityRole="button"
             accessibilityLabel={t('nav.settings')}
             onPress={() => { hSelect(); router.navigate('/settings') }}
-            hitSlop={6}
-            className="active:scale-95"
+            style={avatarHit.style}
+            className={`active:scale-95 ${avatarHit.outer}`}
           >
-            <LinearGradient
-              colors={['#0891b2', '#00b8d9']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text className="font-sans-bold text-sm text-white">{avatarInitial}</Text>
-            </LinearGradient>
+            <View className={`rounded-full ${avatarHit.inner}`}>
+              <LinearGradient
+                colors={['#0891b2', '#00b8d9']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text className="font-sans-bold text-sm text-white">{avatarInitial}</Text>
+              </LinearGradient>
+            </View>
           </Pressable>}
         </View>
       </View>
@@ -384,7 +386,7 @@ export default function Dashboard() {
   )
 
   // ── Active-session banner ──
-  const banner = session ? (
+  const banner = sessionName !== null ? (
     <Pressable
       onPress={() => { hSelect(); router.navigate('/workouts/active') }}
       className="flex-row items-center justify-between rounded-2xl border border-warning-500/30 bg-warning-500/10 p-3.5 active:scale-[0.99]"
@@ -395,12 +397,15 @@ export default function Dashboard() {
         </View>
         <View>
           <AppText variant="bodySemibold" color="warning">{t('home.activeSession.title')}</AppText>
-          <Text className="text-xs" style={{ color: brand.warningSoft, opacity: 0.7 }}>{t('home.activeSession.tapToResume', { name: session.name })}</Text>
+          <Text className="text-xs" style={{ color: brand.warningSoft, opacity: 0.7 }}>{t('home.activeSession.tapToResume', { name: sessionName })}</Text>
         </View>
       </View>
       <ArrowRight size={18} color={brand.warningSoft} />
     </Pressable>
   ) : null
+
+  // Second to the live-session banner: that one is about now, this one is a keepsake.
+  const yearReviewBanner = <YearReviewBanner state={yearReviewState} />
 
   /* ── Up next — today's due day on the current routine. Hidden while a
       session is live: the banner above already owns that slot. Thumbnail is
@@ -410,7 +415,7 @@ export default function Dashboard() {
       (ProgramCard's Play IconButton), not a labeled pill — the header above
       already has a text "Start"/"Resume" button, and two buttons both saying
       "Start" stacked this close reads as noise, not choice. ── */
-  const upNextCard = !session && upNext ? (
+  const upNextCard = sessionName === null && upNext ? (
     <Card className="flex-row items-center gap-3">
       <Pressable
         accessibilityRole="button"
@@ -418,7 +423,7 @@ export default function Dashboard() {
         onPress={() => { hSelect(); router.navigate(`/programs/${upNext.program.id}`) }}
         className="min-w-0 flex-1 flex-row items-center gap-3 rounded-lg active:opacity-70"
       >
-        <ExerciseImage url={upNext.day.exercises?.[0]?.exercise?.image_url} fallbackIcon={BookOpen} />
+        <ExerciseImage url={upNext.day.exercises?.[0]?.exercise?.image_url} photo={upNext.day.exercises?.[0] ? { exerciseId: upNext.day.exercises[0].exercise_id, photoId: upNext.day.exercises[0].exercise?.photo_id } : undefined} fallbackIcon={BookOpen} />
         <View className="min-w-0 flex-1">
           <Label>{t('home.upNext.label', { name: upNext.program.name })}</Label>
           <Text className="mt-0.5 font-sans-semibold text-sm text-tx-primary" numberOfLines={1}>
@@ -438,7 +443,7 @@ export default function Dashboard() {
         onPress={startUpNext}
       />
     </Card>
-  ) : !session && programsMissing ? (
+  ) : sessionName === null && programsMissing ? (
     // Programs failed, so there is no "up next" to work out — and with nothing
     // here the screen reads as an account with no routine, which is a claim we
     // cannot make from a request that never answered.
@@ -534,7 +539,7 @@ export default function Dashboard() {
               ))}
             </View>
             {heatmapWeeks.map((week, wi) => (
-              <View key={wi} className="flex-1" style={{ gap: heatGap }}>
+              <View key={wi} testID="heatmap-week" className="flex-1" style={{ gap: heatGap }}>
                 {week.map((day, di) => {
                   const k = format(day, 'yyyy-MM-dd')
                   const count = workoutDayMap.get(k) || 0
@@ -604,10 +609,10 @@ export default function Dashboard() {
               const best = sets.length > 0 ? sets.reduce((b, s) => (s.weight > b.weight ? s : b), sets[0]) : null
               return (
                 <View key={ex.id ?? i} className="flex-row items-center gap-2.5">
-                  <ExerciseImage url={ex.exercise.image_url} size="row" />
+                  <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} size="row" />
                   <View className="min-w-0 flex-1 gap-1">
                     <Text className="text-sm text-tx-secondary" numberOfLines={1}>{ex.exercise.name}</Text>
-                    <MuscleBadge muscle={ex.exercise.muscle_group} />
+                    <MuscleBadge muscle={ex.exercise.muscle_group} selfStart />
                   </View>
                   {best ? (
                     <Text className="text-xs text-tx-muted" style={{ fontVariant: ['tabular-nums'] }}>
@@ -633,7 +638,7 @@ export default function Dashboard() {
           "start your first workout" link right under it is the exact
           redundant-buttons clutter this card exists to avoid. */}
       {!upNext ? (
-        <Pressable onPress={() => { hSelect(); router.navigate('/workouts/start') }} hitSlop={6} className="active:opacity-60">
+        <Pressable onPress={() => { hSelect(); router.navigate('/workouts/start') }} style={touchPad(120, 16)} className="active:opacity-60">
           <AppText variant="caption" color="brand">{t('home.lastWorkout.startFirst')}</AppText>
         </Pressable>
       ) : null}
@@ -766,7 +771,7 @@ export default function Dashboard() {
                 if (typeof delta !== 'number' || !Number.isFinite(delta)) return null
                 if (delta === 0) return <AppText variant="caption" color="muted">{t('home.weight.noChange7d')}</AppText>
                 return (
-                  <Text className="text-xs" style={{ color: delta < 0 ? brand.successSoft : brand.errorSoft, fontVariant: ['tabular-nums'] }}>
+                  <Text className="text-xs" style={{ color: trendInk(delta, mode), fontVariant: ['tabular-nums'] }}>
                     {t(delta < 0 ? 'home.weight.trendDown' : 'home.weight.trendUp', { amount: Math.abs(displayWeight(delta, unit)), unit: wUnit })}
                   </Text>
                 )
@@ -813,6 +818,7 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
+            {yearReviewBanner}
             {upNextCard}
             <View className="flex-row gap-5">
               {thisWeekCard}
@@ -854,6 +860,7 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
+            {yearReviewBanner}
             {upNextCard}
             {thisWeekCard}
             {volumeCard}

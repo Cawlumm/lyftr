@@ -1,4 +1,4 @@
-import { registrationOpen, demoMode } from './useServerInfo'
+import { registrationOpen, demoMode, customExercises, customExercisePhotos, yearReview } from './useServerInfo'
 
 // The one rule worth pinning: which values hide the "Create account" affordance.
 // Getting the absent case backwards would hide signup on every server older than the
@@ -43,5 +43,51 @@ describe('demoMode', () => {
   it('is off while the probe is still in flight or the server is unreachable', () => {
     expect(demoMode(null)).toBe(false)
     expect(demoMode(undefined)).toBe(false)
+  })
+})
+
+// Same polarity as demoMode: an older server has no create endpoint, so only an explicit
+// true offers Create.
+describe('customExercises', () => {
+  it('is on only when the server explicitly says so', () => {
+    expect(customExercises({ name: 'lyftr', version: '1.0.0', custom_exercises: true })).toBe(true)
+  })
+
+  it('is off when the field is absent — a backend older than this feature', () => {
+    expect(customExercises({ name: 'lyftr', version: '0.1.0' })).toBe(false)
+  })
+
+  it('is off while the probe is still in flight or the server is unreachable', () => {
+    expect(customExercises(null)).toBe(false)
+    expect(customExercises(undefined)).toBe(false)
+  })
+})
+
+describe('customExercisePhotos', () => {
+  it('is on only on an explicit true', () => {
+    expect(customExercisePhotos({ name: 'lyftr', version: '1.0.0', custom_exercise_photos: true })).toBe(true)
+    expect(customExercisePhotos({ name: 'lyftr', version: '1.0.0', custom_exercise_photos: false })).toBe(false)
+  })
+
+  it('is off for an older server, a pending probe and an unreachable server', () => {
+    expect(customExercisePhotos({ name: 'lyftr', version: '0.1.0' })).toBe(false)
+    expect(customExercisePhotos(null)).toBe(false)
+    expect(customExercisePhotos(undefined)).toBe(false)
+  })
+})
+
+describe('yearReview', () => {
+  it('is true only for an explicit true', () => {
+    expect(yearReview({ name: 'lyftr', version: '1.0.0', year_review: true })).toBe(true)
+    expect(yearReview({ name: 'lyftr', version: '1.0.0', year_review: false })).toBe(false)
+  })
+
+  it('is false for an older server that omits the field', () => {
+    expect(yearReview({ name: 'lyftr', version: '0.1.0' })).toBe(false)
+  })
+
+  it('is false while loading or unreachable', () => {
+    expect(yearReview(null)).toBe(false)
+    expect(yearReview(undefined)).toBe(false)
   })
 })

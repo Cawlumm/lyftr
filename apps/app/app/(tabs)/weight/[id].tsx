@@ -5,9 +5,10 @@ import * as Haptics from 'expo-haptics'
 import { ArrowLeft, Edit2, Scale, Trash2 } from '../../../src/components/ui/icons'
 import { useAsyncAction, uiMessage, isNotFound, dayToInstant, displayWeight, maxWeight, resolveWeightLbs, weightError, weightShort, type WeightLog, entryDay, BODYWEIGHT_STEP, clampStep, formatDay, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
-  AppText, Button, Card, ConfirmSheet, DateInput, ErrorState, Field, Label, Loading, NumberField,
-  NumericKeyboardAccessory, NUMERIC_ACCESSORY_ID, Screen, scrollBleed, StepperTile, deleteConfirmProps,
+  AppText, Button, Card, ConfirmSheet, DateInput, ErrorState, Field, Label, Loading, NumberField, RequiredLegend,
+  KeyboardDoneAccessory, KEYBOARD_DONE_ID, Screen, scrollBleed, StepperTile, deleteConfirmProps,
 } from '../../../src/components/ui'
+import { touchPad, touchTarget } from '../../../src/components/ui/interaction'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -15,6 +16,9 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 // Web centres the entry in a narrower column than the screen default: a single entry at
 // the list's width is a stretched phone card. Native keeps the full width.
 const COLUMN = Platform.OS === 'web' ? 'mx-auto w-full max-w-2xl ' : ''
+
+// Edit is wider than 44 and Delete is not; both are 36px tall.
+const editHit = touchTarget(75, 36)
 
 export default function WeightDetail() {
   const pillInset = useSessionPillInset()
@@ -130,13 +134,15 @@ export default function WeightDetail() {
     )
   }
 
+  const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
+
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         <View className={`${COLUMN}gap-5 py-4`}>
           {/* Back nav + actions */}
           <View className="flex-row items-center justify-between">
-            <Pressable onPress={goBack} hitSlop={8} className="flex-row items-center gap-1.5 active:opacity-60">
+            <Pressable onPress={goBack} style={touchPad(92, 19)} className="flex-row items-center gap-1.5 active:opacity-60">
               <ArrowLeft size={16} color={colors.txMuted} />
               <AppText variant="body" color="muted">{t('weight.detail.back')}</AppText>
             </Pressable>
@@ -146,21 +152,25 @@ export default function WeightDetail() {
                   accessibilityRole="button"
                   accessibilityLabel={t('weight.detail.editLabel')}
                   onPress={startEdit}
-                  hitSlop={6}
-                  className="h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 active:scale-95"
+                  style={editHit.style}
+                  className={`active:scale-95 ${editHit.outer}`}
                 >
-                  <Edit2 size={15} color={accent} strokeWidth={2.2} />
-                  <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
+                  <View className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 group-hover/hit:bg-brand-500/20 ${editHit.inner}`}>
+                    <Edit2 size={15} color={accent} strokeWidth={2.2} />
+                    <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
+                  </View>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('weight.detail.deleteLabel')}
                   onPress={() => setConfirming(true)}
                   disabled={remove.busy}
-                  hitSlop={6}
-                  className={`h-9 w-9 items-center justify-center rounded-lg active:bg-error-500/10 ${remove.busy ? 'opacity-40' : ''}`}
+                  style={deleteHit.style}
+                  className={`${remove.busy ? 'opacity-40' : ''} ${deleteHit.outer}`}
                 >
-                  <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
+                  <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-error-500/10 ${remove.busy ? '' : 'group-hover/hit:bg-error-500/10'} ${deleteHit.inner}`}>
+                    <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
+                  </View>
                 </Pressable>
               </View>
             ) : null}
@@ -199,6 +209,7 @@ export default function WeightDetail() {
             <Card>
               <AppText variant="heading" className="mb-4">{t('weight.detail.editTitle')}</AppText>
               <View className="gap-4">
+                <RequiredLegend />
                 {editError || saveEdit.error ? (
                   <Alert variant="error" size="compact">{editError || saveEdit.error}</Alert>
                 ) : null}
@@ -206,6 +217,7 @@ export default function WeightDetail() {
                 <StepperTile
                   icon={Scale}
                   label={t('common.weightWithUnit', { unit: wUnit })}
+                  required
                   name={t('common.weightName')}
                   step={BODYWEIGHT_STEP}
                   onStep={(d) => setEditWeight(String(clampStep(parseFloat(editWeight) || 0, d, { min: 0, max: maxWeight(unit) })))}
@@ -213,17 +225,18 @@ export default function WeightDetail() {
                   <NumberField
                     inputMode="decimal"
                     value={editWeight}
+                    required
                     onChange={setEditWeight}
                     placeholder="0"
                     accessibilityLabel={t('weight.log.weightField')}
-                    inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
+                    inputAccessoryViewID={KEYBOARD_DONE_ID}
                   />
                 </StepperTile>
 
                 <DateInput label={t('weight.detail.date')} value={editDate} onChange={setEditDate} maximumDate={new Date()} />
 
                 <Field
-                  label={t('weight.detail.notesOptionalPlain')}
+                  label={t('common.notes')}
                   value={editNotes}
                   onChangeText={setEditNotes}
                   placeholder={t('weight.notePlaceholder')}
@@ -256,7 +269,7 @@ export default function WeightDetail() {
         onCancel={() => { setConfirming(false); remove.reset() }}
       />
       {/* iOS Done bar above the numeric keyboard (the edit weight NumberField links it). */}
-      <NumericKeyboardAccessory />
+      <KeyboardDoneAccessory />
     </Screen>
   )
 }

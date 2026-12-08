@@ -841,6 +841,50 @@ describe('apiErrorMessage — server codes', () => {
       expect(refreshCount()).toBe(0)
       expect(wasSignedOut()).toBe(false)
     })
+
+    // A mistyped password on the delete sheet is a credential error, not an expired session:
+    // refreshing would retry, fail the same way, and sign the person out over a typo.
+    it('DELETE /me answering 401 WRONG_CURRENT_PASSWORD neither refreshes nor signs out', async () => {
+      const { client, store, wasSignedOut, refreshCount } = setup(401, { code: 'WRONG_CURRENT_PASSWORD', error: 'x' }, async () => ({}))
+      await signedIn(store)
+      await expect(client.userAPI.deleteAccount('nope')).rejects.toBeDefined()
+      expect(refreshCount()).toBe(0)
+      expect(wasSignedOut()).toBe(false)
+      expect(await store.get(STORAGE_KEYS.refresh)).toBe('live-refresh')
+    })
+
+    it('logout posts the refresh token to /auth/logout and a failure never triggers a refresh', async () => {
+      const { client, store, wasSignedOut, refreshCount } = setup(401, { code: 'SESSION_INVALID', error: 'x' }, async () => ({}))
+      await signedIn(store)
+      await expect(client.authAPI.logout('live-refresh')).rejects.toBeDefined()
+      expect(refreshCount()).toBe(0)
+      expect(wasSignedOut()).toBe(false)
+
+      let sent: any
+      client.api.defaults.adapter = async (config: any) => {
+        sent = { method: config.method, url: config.url, data: config.data, timeout: config.timeout }
+        return { data: { data: { logged_out: true } }, status: 200, statusText: 'OK', headers: {}, config }
+      }
+      await client.authAPI.logout('live-refresh')
+      expect(sent.method).toBe('post')
+      expect(sent.url).toBe('/auth/logout')
+      expect(JSON.parse(sent.data)).toEqual({ refresh_token: 'live-refresh' })
+      expect(sent.timeout).toBeLessThan(20000)
+    })
+
+    it('DELETE /me sends the password in the body', async () => {
+      const store = memStorage()
+      const client = createClient(store)
+      let sent: any
+      client.api.defaults.adapter = async (config: any) => {
+        sent = { method: config.method, url: config.url, data: config.data }
+        return { data: { data: { deleted: true } }, status: 200, statusText: 'OK', headers: {}, config }
+      }
+      await client.userAPI.deleteAccount('hunter2hunter2')
+      expect(sent.method).toBe('delete')
+      expect(sent.url).toBe('/me')
+      expect(JSON.parse(sent.data)).toEqual({ current_password: 'hunter2hunter2' })
+    })
   })
 })
 
@@ -877,6 +921,14 @@ describe('getLocale adds locale to the endpoints that answer in the reader langu
     expect(seen[1].params).toEqual({ locale: 'es' })
   })
 
+  // The year recap names its top lifts and records; a Spanish reader must get them in Spanish.
+  it('sends locale on the year recap', async () => {
+    const { client, seen } = localizedClient(() => 'es')
+    await client.statsAPI.year(2026)
+    expect(seen[0].url).toBe('/stats/year')
+    expect(seen[0].params).toEqual({ year: 2026, locale: 'es' })
+  })
+
   // A request nothing localizes keeps its URL: a proxy, a cache key or an e2e route that
   // matches on it must not start missing because a language was chosen.
   it('leaves every other endpoint alone', async () => {
@@ -907,5 +959,24 @@ describe('getLocale adds locale to the endpoints that answer in the reader langu
     const { client, seen } = localizedClient()
     await client.workoutAPI.get(1)
     expect(seen[0].params).toBeUndefined()
+  })
+})
+
+// The instance's JSON default once turned the photo form into a JSON body, and the server
+// answered 422 for a missing photo part. The adapter sees the body after transformRequest.
+describe('exerciseAPI.uploadPhoto', () => {
+  it('sends the photo as a multipart form, not JSON', async () => {
+    const client = createClient(memStorage())
+    let sent: any
+    client.api.defaults.adapter = async (config: any) => {
+      sent = config
+      return { data: { data: { id: 7 } }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    await client.exerciseAPI.uploadPhoto(7, new Blob(['x'], { type: 'image/jpeg' }))
+    expect(sent.url).toBe('/exercises/7/photo')
+    expect(sent.method).toBe('put')
+    expect(sent.data).toBeInstanceOf(FormData)
+    expect((sent.data as FormData).get('photo')).toBeTruthy()
+    expect(String(sent.headers['Content-Type'])).toMatch(/^multipart\/form-data/)
   })
 })

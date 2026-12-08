@@ -204,7 +204,8 @@ test('keyboard only: create a workout from the name field to Save', async ({ pag
   const search = dialog.getByPlaceholder(/Search exercises/)
   await tabTo(page, search)
   await page.keyboard.type('squat')
-  const result = dialog.getByRole('button', { name: /squat/i }).first()
+  // Skip the "Create 'squat'" row the picker puts first.
+  const result = dialog.getByRole('button', { name: /^(?!Create a custom exercise).*squat/i }).first()
   await expect(result).toBeVisible()
   await tabTo(page, result)
   await page.keyboard.press('Enter')
@@ -232,7 +233,6 @@ for (const [name, width] of [
     await open(page, screens().find(([n]) => n === name)![1], width)
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .disableRules(['color-contrast']) // tracked by the fixme in a11y.spec.ts
       .analyze()
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
   })

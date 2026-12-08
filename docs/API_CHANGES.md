@@ -14,6 +14,198 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Exercise catalog: static snapshot only; `OEDB_BASE_URL` removed
+
+open-exercise-db retired its hosted API. The catalog is now read only from its static snapshot
+(`OEDB_CATALOG_URLS`, default GitHub Pages then the raw `catalog` branch); there is no API
+fallback, and the snapshot is no longer refused for an old `published_at`.
+
+- **Env:** `OEDB_BASE_URL` is gone. If it is still set, the backend logs once at startup that it
+  is ignored; it no longer redirects the catalog or switches the default snapshot off.
+  Self-hosted catalogs are served as a static mirror and named in `OEDB_CATALOG_URLS`.
+- `GET /exercises` and `GET /exercises/:id` answer from the server's own copy of the catalog
+  only, never by asking open-exercise-db.
+- Catalog exercises' `image_url` becomes an absolute GitHub Pages URL
+  (`https://cawlumm.github.io/open-exercise-db/v1/images/<id>.jpg`) after the first sync, which
+  re-imports once because the catalog's `source` changed. Until then a row may still hold the
+  old `…/api/v1/images/<id>` URL; `GET /media/exercise-thumbs/:id` accepts both.
+- `GET /admin/seed-status`: `catalog_source` is always `"snapshot:<base url>"` (never `"api"`).
+
+## Year in review: `GET /stats/year` (additive)
+
+`GET /api/v1/info` gains `"year_review": true`, which clients read to know the endpoint exists.
+
+New, protected: `GET /stats/year?year=YYYY`, one rollup of the caller's workouts for that calendar year, each workout
+placed by its own recorded offset. An absent or invalid `year` (outside 2000 to next year) silently means the current
+year in the account's zone, never a 400. Only working sets count (not warm-up, at least one rep). Weights are in lbs as
+stored; `weeks` is Monday-based, starting at the Monday on or before Jan 1; `eligible` is `workouts >= min_workouts`.
+`?locale=` localizes exercise names as it does on `/exercises`.
+
+## Custom exercises (additive, one behaviour change)
+
+A user can create exercises of their own, private to them. `GET /api/v1/info` gains `"custom_exercises": true`,
+which clients read to know the endpoints below exist.
+
+New, all protected:
+
+- `POST /exercises` and `PUT /exercises/:id` (full replace), body
+  `{name, muscle_group, equipment?, category?, secondary_muscles?, description?}`. `201`/`200` with the exercise.
+  `equipment` defaults to `body-only`, `category` to `strength`. Slugs must be ones the catalog uses
+  (`422 INVALID_TAXONOMY`, `params.field`): `muscle_group` and each of `secondary_muscles` one of
+  `abdominals abductors adductors biceps calves chest forearms glutes hamstrings lats lower-back middle-back neck
+  quadriceps shoulders traps triceps`; `equipment` one of `body-only barbell dumbbell machine cable kettlebells bands
+  medicine-ball e-z-curl-bar exercise-ball foam-roll other` (not `none`: `body-only` says it); `category` one of
+  `strength stretching plyometrics strongman powerlifting cardio olympic-weightlifting`. The single list is
+  `packages/shared/src/utils/customExerciseTaxonomy.json`. `409 EXERCISE_NAME_TAKEN` (per user, case-insensitive, among
+  non-archived), `409 CUSTOM_EXERCISE_LIMIT` (500 non-archived, `params.limit`), `403 EXERCISE_NOT_CUSTOM`
+  for a catalog row.
+- `POST /exercises/:id/archive`, `POST /exercises/:id/unarchive`: `200` with the exercise. Archiving hides it from
+  lists and pickers; workouts and programs keep it. Nothing is ever deleted.
+- `GET /exercises/:id/usage`: `{workouts, program_days}`, the caller's rows using it.
+- `POST /exercises/:id/merge`, body `{into_id}`: moves the caller's workout and program rows to the target and
+  archives the source. `{moved_workouts, moved_program_days, into}`. `400 INVALID_MERGE_TARGET` for itself, an
+  archived exercise or one the caller cannot see. A later workout or program write that still names the merged
+  exercise (a session begun before the merge) is stored against the merge target instead.
+- `GET /exercises?mine=true`: only the caller's non-archived custom exercises, honouring `q`, `muscle_group`,
+  `equipment`, `category`, `limit`, `page`.
+- `PUT /exercises/:id/photo`: one optional photo per custom exercise. `multipart/form-data`, field `photo`
+  (JPEG, PNG or WebP, decided by decoding, not by the part's `Content-Type`). `200` with the exercise. The route's
+  body cap is 10 MB (the default is 1 MB). The server re-encodes to JPEG (quality 85, long edge at most 1600,
+  never scaled up, transparency flattened on white), which drops EXIF and GPS, and makes a 192 px thumbnail.
+  `422 PHOTO_INVALID` (not a readable image, or no `photo` field), `413 PHOTO_TOO_LARGE` (over 10 MB, over 40
+  megapixels or a side over 12,000 px; refused from the header before decoding), `403 EXERCISE_NOT_CUSTOM`,
+  `404 EXERCISE_NOT_FOUND`. A replace changes `photo_id` and deletes the old files.
+- `DELETE /exercises/:id/photo`: removes the photo; idempotent `200` with the exercise.
+- `GET /exercises/:id/photo?size=thumb|full[&v=<photo_id>]` (default `full`): the caller's own photo as
+  `image/jpeg`, bearer auth (an `<img>` cannot send it, so clients fetch with the shared client). `404` for another
+  user's exercise, a catalog exercise or one with no photo. `Cache-Control: private, max-age=31536000, immutable`
+  when `v` equals the current `photo_id`, otherwise `private, no-cache`.
+
+`GET /info` also gains `"custom_exercise_photos": true`.
+
+Instructions (every exercise, catalog and custom):
+
+- `Exercise` gains `instructions`, a list of strings, always sent (`[]` when there are none). Catalog exercises
+  carry open-exercise-db's steps; a custom exercise carries its lines as the user typed them (trimmed, blank lines
+  dropped, numbering left alone). `description` stays and is kept in step: the numbered join for catalog rows, the
+  lines joined by `\n` for custom ones, so a client that only reads `description` is unchanged.
+- `POST /exercises` and `PUT /exercises/:id` accept `instructions`. When present (even `[]`) it wins and
+  `description` is derived from it; when absent, `instructions` is split from `description`. Limits: 30 lines
+  (`422 INSTRUCTIONS_TOO_MANY`), 300 characters each (`422 INSTRUCTION_TOO_LONG`), 2000 together
+  (`422 INSTRUCTIONS_TEXT_TOO_LONG`), no control characters (`422 INSTRUCTION_CONTROL_CHARS`; a tab is turned
+  into a space first). All carry `params.max` where there is one.
+- Migration: `exercises.instructions` and `exercise_translations.instructions` (JSON, default `[]`), filled once from
+  `description`.
+
+Creating safely:
+
+- `POST /exercises` accepts `client_id`, a lowercase UUID chosen by the client (`422 INVALID_CLIENT_ID` otherwise).
+  If the caller already has an exercise created with it, that exercise is returned with `200` and nothing is
+  created, so a retry after a lost response is safe (even at the 500 cap, or when its name would now clash).
+  Without it, every create is new, as before.
+- Names drop zero-width characters and turn tabs into spaces before trimming. `EXERCISE_NAME_TAKEN` compares
+  with Unicode case folding, so "Élan" and "élan" clash.
+
+Merging:
+
+- `GET /exercises/:id/usage?into=<id>` adds `shared_program_days`: program days that list both exercises.
+- `POST /exercises/:id/merge` adds `combined_program_days` to its result. A program day that listed both ends up with
+  one block: the first keeps its place, settings and superset and takes the other's sets after its own (numbered on);
+  a superset left with one member is unlinked. Logged workouts keep both blocks.
+
+Photos live in `exercise-photos/` beside the database (`<photo_id>.jpg` and `<photo_id>-thumb.jpg`), so backing up
+the data directory covers them. They are removed when replaced, removed, or their owner deletes the account; merging
+keeps the archived source's photo. Migration: `exercises.photo_id` (nullable, additive).
+
+`Exercise` gains `is_custom` and `archived` (always sent), `merged_into_id` (only when merged) and `photo_id` (only
+when the exercise has a photo). Exercises embedded in workouts and programs carry `is_custom` and `photo_id`.
+
+Behaviour change: without `mine`, `GET /exercises` returns catalog exercises only, so a client that does not know
+about custom exercises sees what it saw before. Another user's custom exercise answers `404 EXERCISE_NOT_FOUND`
+on `GET /exercises/:id` (and `/prs`, `/history`), and as an `exercise_id` in a workout or program write it answers
+`400 UNKNOWN_EXERCISES`.
+
+Downgrading: the migration replaces the unique index on `exercises(name)` with one that covers catalog rows only.
+An older binary's catalog upsert (`ON CONFLICT(name)`) fails against it, so roll back with a database backup
+taken before the upgrade, not by running the old image on the migrated file.
+
+## Refresh tokens are rotated and revocable; `POST /auth/logout` (additive, one behaviour change)
+
+Every refresh token now carries a `jti` the server remembers. `POST /auth/refresh` spends the token it
+is given and returns the next one, which clients already store. Tokens issued before this change have no
+`jti` and keep working until their first refresh, which swaps them for a tracked one.
+
+- Presenting a token that was already rotated within 30 seconds is served again (a retry after a lost
+  response is not theft).
+- Presenting one rotated longer ago answers `401 SESSION_EXPIRED` and ends **every** session of that
+  account (its `token_version` moves on), access tokens included; the owner signs in again.
+- `POST /auth/logout` with `{"refresh_token": "..."}` revokes that token (`200 {"logged_out": true}`; an
+  invalid or unknown token also answers 200). Access tokens already issued run out their own hour.
+  Afterwards `/auth/refresh` with that token answers `401 SESSION_INVALID`.
+
+## `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout` are rate limited (additive)
+
+Per client address, 10 requests at once then 10 a minute, separately for each route. `/auth/login` also
+allows 5 at once then 5 a minute per account email. Over the limit: `429 RATE_LIMITED` with a
+`Retry-After` header in seconds. The client address is the socket's, or `X-Forwarded-For` only when the
+peer is loopback or a private address (the bundled nginx); a reverse proxy on a public address in front of
+Lyftr must therefore sit on a private network with it, or every client looks like one address.
+
+## Request bodies are capped (breaking for oversized requests)
+
+Bodies over 1 MB (4 MB for `PUT /active-session` and workout/program writes) answer
+`413 BODY_TOO_LARGE`. The server now also applies read/write/idle timeouts.
+
+## `/admin/*` requires an administrator (breaking)
+
+`POST /admin/sync-exercises` and `GET /admin/seed-status` answer `403 ADMIN_REQUIRED` unless the account's
+`is_admin` is set. On upgrade the earliest-created account (never the demo account) becomes the admin; on
+a fresh install the first account registered does. `GET /me` and the login/register `user` object gain
+`is_admin`. There is no endpoint to grant the role; do it in the database
+(`UPDATE users SET is_admin = 1 WHERE email = '...'`).
+
+## The demo account cannot be changed or deleted (breaking, `DEMO_MODE=true` only)
+
+With `DEMO_MODE` on, `PUT /me/password`, `PUT /me/email` and `DELETE /me` for `demo@lyftr.local` answer
+`403 DEMO_ACCOUNT_PROTECTED`. Boot resets its password to the published one if it was changed.
+
+## The server refuses to start in production with a published `JWT_SECRET` (breaking)
+
+`ENV=production` now fails at startup if `JWT_SECRET` is empty or equals either example value. A
+secret under 32 bytes logs a warning at startup. The root `.env.example` no longer ships a value;
+generate one with `openssl rand -hex 32`.
+
+## `DELETE /me` requires `current_password` (breaking)
+
+The body must be `{"current_password": "..."}`. Without it the request is refused: `400` with no body
+(`BODY_EMPTY`), `422` for an empty value, `401 WRONG_CURRENT_PASSWORD` for a wrong one. Nothing is
+deleted until the password checks out. The demo account (when `DEMO_MODE` is on) answers
+`403 DEMO_ACCOUNT_PROTECTED` before the password is looked at. The first-party app asks for the password
+on the delete sheet.
+
+## `GET /admin/seed-status` gains `catalog_source` and `catalog_generated_at` (additive)
+
+Two new fields on the exercise-library status: `catalog_source` is where the last clean sync read
+the catalog from, `"api"` or `"snapshot:<base url>"`, and `catalog_generated_at` is when that copy
+was generated (RFC 3339). Both are `null` until a clean sync has recorded them. No existing field
+changes. New env `OEDB_CATALOG_URLS` selects the static copies the sync reads before the API.
+
+## Workout and program exercises gain `superset_group` (additive)
+
+`GET /workouts/:id` and `GET /programs/:id` return `superset_group` on every exercise: an integer
+when it is in a superset, `null` when not. Rows sharing a label are one superset, labelled 1, 2, …
+in row order within a workout or a program day.
+
+`POST`/`PUT /workouts` and `/programs` accept it per exercise (1–999). A label used by rows that are
+not next to each other is refused with 422 `SUPERSET_NOT_CONTIGUOUS`; a label on one row only is
+stored as `null`. Requests that do not send the field are handled as before:
+
+- A create stores `null`.
+- An update in which **no** exercise carries the key keeps the labels already stored, matched by
+  exercise (and occurrence, for repeats), so a client that predates supersets does not unlink them
+  by editing. If its edit leaves a label split across rows that are no longer adjacent, that label
+  is dropped rather than the save refused. Send `"superset_group": null` explicitly to unlink.
+
 ## `GET /api/v1/exercises` no longer lists exercises removed from the upstream catalog
 
 When a complete daily catalog pass no longer finds an exercise in open-exercise-db, it is left
@@ -33,9 +225,11 @@ still includes hidden rows.
 started), `next_attempt_at` (when the scheduled pass runs next, null while one runs),
 `last_failed`, and `last_failure` (`"unreachable"` for an open-exercise-db outage,
 `"other"` for anything else, null when the last pass was clean). Times are RFC3339 UTC and
-may carry fractional seconds; unknown ones are null. The values live in memory, so they are
-null after a restart until the boot pass finishes. Callers that read only `count` see no
-change.
+may carry fractional seconds; unknown ones are null. `last_synced_at`, `last_attempt_at` and
+`last_failure` are kept in the database, so they survive a restart and are null only on an
+install that has never finished a pass; `next_attempt_at` and `syncing` are the running
+process's. A restart within 24 hours of a clean pass does not sync again: `next_attempt_at`
+is then 24 hours after `last_synced_at`. Callers that read only `count` see no change.
 
 ## `POST /api/v1/admin/reset-exercises` removed; `POST /api/v1/admin/sync-exercises` imports the whole catalog
 

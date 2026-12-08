@@ -45,7 +45,7 @@ No subscription, no cloud account, nothing to export: the database is already yo
 
 | | |
 |---|---|
-| **Workouts** | Exercise library of 800+ exercises with photos and instructions, a program builder, and set-by-set logging with a rest timer |
+| **Workouts** | Exercise library of 800+ exercises with photos and instructions, from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db), a program builder, and set-by-set logging with a rest timer |
 | **Gym Mode** | One exercise at a time with large controls; a focused dialog on desktop, full screen on a phone |
 | **Progress** | Personal bests and a weight-progression chart per exercise, a muscle diagram, and a dashboard with volume trend, muscle balance and a 12-week consistency heatmap |
 | **Nutrition** | Calories and macros against your own targets, food search and barcode scanning (via Open Food Facts), macro trends |
@@ -64,10 +64,25 @@ curl -o .env https://raw.githubusercontent.com/Cawlumm/lyftr/main/.env.example
 docker compose pull && docker compose up -d
 ```
 
-Open `http://localhost` and create your account. Anyone who can reach the instance can register
-until you set `REGISTRATION`, so read
+Open `http://localhost` and create your account. The compose file defaults to
+`REGISTRATION=first-user`: your signup claims the instance and everyone after is refused. Read
 [locking down registration](https://lyftr-app.pages.dev/configuration/#locking-down-registration)
-before giving it a public hostname.
+to move to `closed` once you have signed up.
+
+### Portainer
+
+In Portainer, open **Settings > App Templates**, set the URL to
+
+```
+https://raw.githubusercontent.com/Cawlumm/lyftr/main/deploy/portainer/templates.json
+```
+
+and save. **Lyftr** then appears under **App Templates**: fill in a JWT secret and deploy. The
+stack ([`deploy/portainer/docker-compose.yml`](deploy/portainer/docker-compose.yml)) keeps its
+data in the `lyftr-data` volume, publishes the web app on port 8080, starts with registration
+limited to the first user, and pulls the `stable` image tag, which follows releases. `stable`
+is published from the first release after v0.1.0-beta.9; before that, set the image tag field
+to `v0.1.0-beta.9`.
 
 The [docs](https://lyftr-app.pages.dev) cover the rest:
 [configuration](https://lyftr-app.pages.dev/configuration/),
@@ -99,6 +114,10 @@ Go · Gin · SQLite for the API. One Expo / React Native app in TypeScript with 
 to the web through react-native-web and served by nginx. Astro · Starlight for the docs. Docker
 Compose to run it.
 
+The exercise catalog comes from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db),
+a sister project: an open, community-maintained exercise database with public-domain (CC0) data.
+Each Lyftr install keeps a local copy, synced daily from its static snapshot.
+
 ## Translations
 
 Lyftr ships in English and Spanish. Help translate it into your language: see
@@ -109,6 +128,10 @@ Lyftr ships in English and Spanish. Help translate it into your language: see
 Bug reports, feature requests, translations, and PRs are welcome. Open an issue before large
 changes. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for setup and conventions, and
 [docs/TESTING.md](docs/TESTING.md) for how the test suite is organised.
+
+A wrong or missing exercise is fixed in
+[open-exercise-db](https://github.com/Cawlumm/open-exercise-db/issues/new/choose), so the fix
+reaches every app that uses it.
 
 ## Support
 

@@ -7,12 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
-	"net/http"
-	"net/http/httptest"
 	"slices"
-	"strconv"
-	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/Cawlumm/lyftr-backend/db"
@@ -157,8 +152,8 @@ func TestMaterialize_DecodesSecondaryMuscles(t *testing.T) {
 }
 
 // With no catalog configured the store must answer from the local table rather
-// than error. Self-hosted instances that never set OEDB_BASE_URL, and every test
-// in this repo, depend on that path.
+// than error. Instances with OEDB_CATALOG_URLS=off, and most tests in this repo,
+// depend on that path.
 func TestSearch_WithoutCatalogUsesLocalTable(t *testing.T) {
 	conn := testDB(t)
 	s := NewExerciseStore(conn)
@@ -182,9 +177,9 @@ func TestSearch_WithoutCatalogUsesLocalTable(t *testing.T) {
 func TestSearch_FallsBackToLocalWhenCatalogFails(t *testing.T) {
 	conn := testDB(t)
 	s := NewExerciseStore(conn)
-	// A port nothing listens on: the client fails to connect rather than
+	// A port nothing listens on: the pass fails to connect rather than
 	// returning an error status, which is the outage shape being modelled.
-	s.UseCatalog(oedb.New("http://127.0.0.1:1", "test"))
+	s.UseSnapshot(oedb.NewSnapshot([]string{"http://127.0.0.1:1/v1"}, "test"))
 
 	if _, err := conn.Exec(`INSERT INTO exercises (name, muscle_group) VALUES ('Cached Squat', 'quadriceps')`); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -205,16 +200,16 @@ func TestCacheControls_WithoutCatalogError(t *testing.T) {
 	if _, err := s.RefreshCached(context.Background()); !errors.Is(err, ErrNoCatalog) {
 		t.Errorf("RefreshCached err = %v, want ErrNoCatalog", err)
 	}
-	if err := s.PrimeQuery(context.Background(), "squat"); !errors.Is(err, ErrNoCatalog) {
-		t.Errorf("PrimeQuery err = %v, want ErrNoCatalog", err)
+	if err := s.EnsureCatalog(context.Background()); !errors.Is(err, ErrNoCatalog) {
+		t.Errorf("EnsureCatalog err = %v, want ErrNoCatalog", err)
 	}
 }
 
 // The admin entry point is the scheduled pass: it imports rows the instance never
 // held, and updates the ones it did hold under the same local id.
 func TestRefreshCached_ImportsTheWholeCatalog(t *testing.T) {
-	s, _ := catalogStore(t, 3, "en")
-	if _, err := s.Materialize([]oedb.Exercise{catalogExercise("uuid-000", "Held Original")}, s.catalog.BaseURL(), "en"); err != nil {
+	s, h := catalogStore(t, 3)
+	if _, err := s.Materialize([]oedb.Exercise{catalogExercise("uuid-000", "Held Original")}, h.url(), "en"); err != nil {
 		t.Fatalf("seed held row: %v", err)
 	}
 	heldID := localID(t, s, "uuid-000")
@@ -239,89 +234,38 @@ func TestRefreshCached_ImportsTheWholeCatalog(t *testing.T) {
 	}
 }
 
-// oedb caps per_page at 100. A filtered request for more than that must walk the
-// pages rather than quietly returning the first one — the local table it replaced
-// answered such a query in full.
-func TestSearch_PaginatesFilteredResultsBeyondOnePage(t *testing.T) {
+// Search answers from the local table, so a request for more than one page of a filtered
+// list returns all of it: nothing upstream caps it.
+func TestSearch_ReturnsEveryFilteredRowBeyondOnePage(t *testing.T) {
 	const total = 250
-	var pages int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&pages, 1)
-		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-		if page == 0 {
-			page = 1
-		}
-		perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
-		if perPage <= 0 || perPage > 100 {
-			// Mirror oedb: above 100 is rejected, not clamped.
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			return
-		}
-		start := (page - 1) * perPage
-		var items []string
-		for i := start; i < start+perPage && i < total; i++ {
-			items = append(items, fmt.Sprintf(
-				`{"id":"uuid-%d","slug":"ex-%d","translation":{"name":"Exercise %d","instructions":[]}}`, i, i, i))
-		}
-		fmt.Fprintf(w, `{"exercises":[%s],"total":%d,"page":%d,"per_page":%d}`,
-			strings.Join(items, ","), total, page, perPage)
-	}))
-	defer srv.Close()
+	s, _ := syncStore(t, total)
+	if _, err := s.syncCatalog(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
-	conn := testDB(t)
-	s := NewExerciseStore(conn)
-	s.UseCatalog(oedb.New(srv.URL, "test"))
-
-	got, err := s.Search(context.Background(), ExerciseFilter{Equipment: "dumbbell", Limit: 250})
+	got, err := s.Search(context.Background(), ExerciseFilter{Equipment: "barbell", Limit: total})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if len(got) != total {
-		t.Fatalf("got %d exercises, want %d (pagination stopped early)", len(got), total)
-	}
-	if n := atomic.LoadInt32(&pages); n != 3 {
-		t.Errorf("upstream pages fetched = %d, want 3", n)
+		t.Fatalf("got %d exercises, want %d", len(got), total)
 	}
 }
 
 // Paging is what lets a picker stop downloading the catalog to filter it in the
-// browser, so an explicitly paged request must return that page and stop — not
-// everything from that page onward.
+// browser, so an explicitly paged request must return that page and stop.
 func TestSearch_ExplicitPageReturnsOnlyThatPage(t *testing.T) {
-	const total = 250
-	var seen []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		seen = append(seen, q.Get("page")+"/"+q.Get("per_page"))
-		page, _ := strconv.Atoi(q.Get("page"))
-		if page == 0 {
-			page = 1
-		}
-		perPage, _ := strconv.Atoi(q.Get("per_page"))
-		start := (page - 1) * perPage
-		var items []string
-		for i := start; i < start+perPage && i < total; i++ {
-			items = append(items, fmt.Sprintf(
-				`{"id":"uuid-%d","slug":"ex-%d","translation":{"name":"Exercise %d","instructions":[]}}`, i, i, i))
-		}
-		fmt.Fprintf(w, `{"exercises":[%s],"total":%d,"page":%d,"per_page":%d}`,
-			strings.Join(items, ","), total, page, perPage)
-	}))
-	defer srv.Close()
+	s, _ := syncStore(t, 250)
+	if _, err := s.syncCatalog(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
-	conn := testDB(t)
-	s := NewExerciseStore(conn)
-	s.UseCatalog(oedb.New(srv.URL, "test"))
-
-	got, err := s.Search(context.Background(), ExerciseFilter{Query: "ex", Limit: 50, Page: 3})
+	got, err := s.Search(context.Background(), ExerciseFilter{Query: "Exercise", Limit: 50, Page: 3})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if len(got) != 50 {
 		t.Fatalf("got %d exercises, want 50 (one page)", len(got))
-	}
-	if len(seen) != 1 || seen[0] != "3/50" {
-		t.Errorf("upstream requests = %v, want exactly [3/50]", seen)
 	}
 	if got[0].Name != "Exercise 100" {
 		t.Errorf("first row = %q, want the start of page 3", got[0].Name)
@@ -550,31 +494,19 @@ func TestMaterialize_NameOwnershipFollowsIndexCollation(t *testing.T) {
 	}
 }
 
-// A duplicate-named upstream exercise must cost a non-English reader only itself.
-// The English read skips it (another id owns the name), so the localized read finds
-// no base row for it; that used to roll back the whole page.
+// A duplicate-named upstream exercise must cost a non-English import only itself. The
+// English import skips it (another id owns the name), so the Spanish import finds no base
+// row for it; that used to roll back the whole page.
 func TestSearch_DuplicateNameInSpanishPageKeepsTheOtherResults(t *testing.T) {
-	english := []oedb.Exercise{
-		served("uuid-b", "Squat", "en", []string{"Stand."}, "en"),
-		served("uuid-c", "Deadlift", "en", []string{"Lift."}, "en"),
-	}
-	spanish := []oedb.Exercise{
-		served("uuid-b", "Sentadilla", "es", []string{"Ponte."}, "es"),
-		served("uuid-c", "Peso muerto", "es", []string{"Levanta."}, "es"),
-	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		items := english
-		if r.URL.Query().Get("locale") == "es" {
-			items = spanish
-		}
-		json.NewEncoder(w).Encode(map[string]any{"exercises": items, "total": len(items)})
-	}))
-	defer srv.Close()
-
 	conn := testDB(t)
 	s := NewExerciseStore(conn)
-	s.UseCatalog(oedb.New(srv.URL, "test"))
 	materialize(t, s, "en", served("uuid-a", "Squat", "en", []string{"Stand."}, "en"))
+	materialize(t, s, "en",
+		served("uuid-b", "Squat", "en", []string{"Stand."}, "en"),
+		served("uuid-c", "Deadlift", "en", []string{"Lift."}, "en"))
+	materialize(t, s, "es",
+		served("uuid-b", "Sentadilla", "es", []string{"Ponte."}, "es"),
+		served("uuid-c", "Peso muerto", "es", []string{"Levanta."}, "es"))
 
 	out, err := s.Search(context.Background(), ExerciseFilter{Query: "e", Locale: "es", Limit: 50})
 	if err != nil {

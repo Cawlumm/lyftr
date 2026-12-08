@@ -11,14 +11,16 @@ import {
 } from '@lyftr/shared'
 import {
   Alert, AppText, Button, Card, DateInput, ErrorState, IconButton, interactive, Label, NumberField, Toast,
-  NumericKeyboardAccessory, NUMERIC_ACCESSORY_ID, Screen, scrollBleed, SearchField, SegmentedControl,
+  KeyboardDoneAccessory, KEYBOARD_DONE_ID, Screen, scrollBleed, SearchField, SegmentedControl, touchTarget,
 } from '../../../src/components/ui'
-import { BarcodeScanner } from '../../../src/components/nutrition/BarcodeScannerLoader'
+
+const BACK_HIT = touchTarget(40, 40)
+import { BarcodeScanner, cameraAvailable } from '../../../src/components/nutrition/BarcodeScannerLoader'
 import { BarcodeLookup } from '../../../src/components/nutrition/BarcodeLookup'
 import { FoodHero } from '../../../src/components/nutrition/FoodImage'
 import { FavoriteStar, FoodResultRow } from '../../../src/components/nutrition/FoodResultRow'
 import {
-  MACRO_COLORS, MACRO_TEXT, MEALS, MEAL_COLORS, MEAL_ICONS, mealLabel, type Meal,
+  MACRO_COLORS, MACRO_INK, MEALS, MEAL_COLORS, MEAL_ICONS, mealLabel, type Meal,
 } from '../../../src/components/nutrition/nutritionMeta'
 import { client } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
@@ -34,7 +36,7 @@ const hSelect = () => Haptics.selectionAsync().catch(() => {})
 export default function LogFood() {
   const pillInset = useSessionPillInset()
   const { t } = useTranslation()
-  const { colors, brand, accent, isDark } = useTheme()
+  const { colors, brand, accent, isDark, mode } = useTheme()
   const params = useLocalSearchParams<{ meal?: string; date?: string; edit?: string }>()
   const editId = params.edit ? Number(params.edit) : null
   const initMeal = (params.meal ?? 'breakfast') as Meal
@@ -248,8 +250,10 @@ export default function LogFood() {
     <Screen maxWidth="narrow">
       {/* Header */}
       <View className="flex-row items-center gap-3 py-4">
-        <Pressable onPress={goBack} className="h-10 w-10 items-center justify-center rounded-xl active:scale-95" accessibilityRole="button" accessibilityLabel={t('common.goBack')}>
-          <ArrowLeft size={20} color={colors.txMuted} />
+        <Pressable onPress={goBack} style={BACK_HIT.style} className={`active:scale-95 ${BACK_HIT.outer}`} accessibilityRole="button" accessibilityLabel={t('common.goBack')}>
+          <View className={`h-10 w-10 items-center justify-center rounded-xl ${BACK_HIT.inner}`}>
+            <ArrowLeft size={20} color={colors.txMuted} />
+          </View>
         </Pressable>
         <View className="min-w-0 flex-1">
           {phase === 'detail' && selected ? (
@@ -299,7 +303,7 @@ export default function LogFood() {
         <ScrollView
           style={scrollBleed} showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 32 + pillInset }}
+          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 + pillInset }}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPullRefresh} tintColor={accent} colors={[accent]} />}
         >
           <View className="gap-4">
@@ -316,17 +320,19 @@ export default function LogFood() {
                   onChangeText={(text) => { setQuery(text); if (text.trim()) setTab('all'); if (lookup?.error) setLookup(null) }}
                 />
               </View>
-              <Pressable
-                onPress={() => { hSelect(); setPhase('scan') }}
-                disabled={lookingUp}
-                accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
-                accessibilityLabel={t('food.log.scanLabel')}
-                accessibilityState={{ disabled: lookingUp }}
-                className={`h-12 flex-row items-center gap-1.5 rounded-xl border border-surface-border bg-surface-muted px-3.5 active:opacity-70 ${lookingUp ? 'opacity-40' : ''} ${interactive('hover:bg-surface-border', { disabled: lookingUp })}`}
-              >
-                <Scan size={20} color={colors.txSecondary} />
-                <AppText variant="caption" color="secondary" style={{ fontWeight: '600' }}>{t('food.log.scan')}</AppText>
-              </Pressable>
+              {cameraAvailable ? (
+                <Pressable
+                  onPress={() => { hSelect(); setPhase('scan') }}
+                  disabled={lookingUp}
+                  accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
+                  accessibilityLabel={t('food.log.scanLabel')}
+                  accessibilityState={{ disabled: lookingUp }}
+                  className={`h-12 flex-row items-center gap-1.5 rounded-xl border border-surface-border bg-surface-muted px-3.5 active:opacity-70 ${lookingUp ? 'opacity-40' : ''} ${interactive('hover:bg-surface-border', { disabled: lookingUp })}`}
+                >
+                  <Scan size={20} color={colors.txSecondary} />
+                  <AppText variant="caption" color="secondary" style={{ fontWeight: '600' }}>{t('food.log.scan')}</AppText>
+                </Pressable>
+              ) : null}
             </View>
 
             {/* Tabs */}
@@ -509,7 +515,7 @@ export default function LogFood() {
                                 {/* inline height:'100%' — the h-full class expands on native (see index.tsx) */}
                                 <View style={{ width: `${pct}%`, height: '100%', borderRadius: 999, backgroundColor: m.color }} />
                               </View>
-                              <AppText variant="caption" style={{ fontSize: 10, width: 24, textAlign: 'right', color: m.color, fontVariant: ['tabular-nums'] }}>{pct}%</AppText>
+                              <AppText variant="caption" style={{ fontSize: 10, width: 24, textAlign: 'right', color: MACRO_INK[mode][m.key], fontVariant: ['tabular-nums'] }}>{pct}%</AppText>
                             </View>
                           )
                         })}
@@ -520,9 +526,9 @@ export default function LogFood() {
                   {/* Macro grid */}
                   <View className="flex-row gap-2">
                     {([
-                      { key: 'protein', value: figures ? `${pro}g` : '—', color: MACRO_TEXT.protein, bg: 'rgba(16,185,129,0.10)', border: 'rgba(16,185,129,0.20)' },
-                      { key: 'carbs', value: figures ? `${carb}g` : '—', color: MACRO_TEXT.carbs, bg: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.20)' },
-                      { key: 'fat', value: figures ? `${fat_}g` : '—', color: MACRO_TEXT.fat, bg: 'rgba(139,92,246,0.10)', border: 'rgba(139,92,246,0.20)' },
+                      { key: 'protein', value: figures ? `${pro}g` : '—', color: MACRO_INK[mode].protein, bg: 'rgba(16,185,129,0.10)', border: 'rgba(16,185,129,0.20)' },
+                      { key: 'carbs', value: figures ? `${carb}g` : '—', color: MACRO_INK[mode].carbs, bg: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.20)' },
+                      { key: 'fat', value: figures ? `${fat_}g` : '—', color: MACRO_INK[mode].fat, bg: 'rgba(139,92,246,0.10)', border: 'rgba(139,92,246,0.20)' },
                       { key: 'fiber', value: figures ? `${figures.fiber}g` : '—', color: colors.txSecondary, bg: colors.muted, border: colors.border },
                     ] as const).map((m) => (
                       <View key={m.key} className="flex-1 items-center rounded-xl border p-2.5" style={{ backgroundColor: m.bg, borderColor: m.border }}>
@@ -550,8 +556,9 @@ export default function LogFood() {
                         inputMode="decimal"
                         value={amount.text}
                         onChange={amount.setText}
+                        required
                         accessibilityLabel={basis ? t('food.log.amountIn', { unit: basis.unit }) : t('food.log.servings')}
-                        inputAccessoryViewID={NUMERIC_ACCESSORY_ID}
+                        inputAccessoryViewID={KEYBOARD_DONE_ID}
                       />
                     </View>
                     {basis ? <AppText variant="caption" color="muted" className="ml-1">{basis.unit}</AppText> : null}
@@ -616,7 +623,7 @@ export default function LogFood() {
               disabled={save.busy || servings <= 0 || overLimit}
             />
           </View>
-          <NumericKeyboardAccessory />
+          <KeyboardDoneAccessory />
         </>
       ) : null}
 

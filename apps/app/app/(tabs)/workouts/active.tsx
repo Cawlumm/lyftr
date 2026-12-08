@@ -1,30 +1,54 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Keyboard, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
-import { CheckCircle2, Dumbbell, Flag, Plus, Timer, X } from '../../../src/components/ui/icons'
-import { useAsyncAction, weightShort, type Exercise, formatElapsed, useElapsedSeconds, useTranslation } from '@lyftr/shared'
-import { AppText, ConfirmSheet, NumericKeyboardAccessory, Screen, scrollBleed } from '../../../src/components/ui'
+import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
+import { currentRound, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive } from '../../../src/components/ui/interaction'
-import { ActiveExerciseCard } from '../../../src/components/workouts/ActiveExerciseCard'
+import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
+import { applyRestOnToggle } from '../../../src/lib/restOnSetToggle'
+import { ActiveExerciseCard, SupersetStatusToast } from '../../../src/components/workouts/ActiveExerciseCard'
 import { ExercisePicker } from '../../../src/components/workouts/ExercisePicker'
+import { AddSupersetPill, SupersetBlock, SupersetConnector, SupersetRestFooter, SupersetSheet } from '../../../src/components/workouts/superset'
 import { GymModeWorkout } from '../../../src/components/workouts/GymModeWorkout'
+import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
 import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { muscleLabel } from '../../../src/utils/exerciseUtils'
+import { pairLive } from '../../../src/lib/pairLiveSession'
+import { finishConfirmCopy } from '../../../src/lib/finishConfirm'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 
+// The list's top padding and the gap between cards; jumpToExercise adds up positions with it.
+const CARD_GAP = 12
+// The "+ Superset" pill is 32px tall and sits in the list's flow, so it adds its height plus one more gap.
+const JOINT_STEP = 32 + CARD_GAP
+// Inside a superset block: the tinted header (12 + 36 + 12 + border), and a connector between
+// members (6 + ~30 pill + 6). Estimates are enough: the scroll lands a little above the card.
+const BLOCK_HEAD = 62
+const CONNECTOR_STEP = 42
+const TOAST_MS = 3000
+
+// The clock is its own component so its once-a-second tick re-renders this one Text, not the
+// whole workout screen (which rebuilt every superset block and header each second).
+function ElapsedClock({ startedAt, color }: { startedAt: string | undefined; color: string }) {
+  const elapsed = useElapsedSeconds(startedAt)
+  return <Text className="font-sans text-sm" style={{ color, fontVariant: ['tabular-nums'] }}>{formatElapsed(elapsed)}</Text>
+}
 
 export default function ActiveWorkout() {
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
   const updateSet = useWorkoutSession((s) => s.updateSet)
   const updateExerciseNotes = useWorkoutSession((s) => s.updateExerciseNotes)
-  const completeSet = useWorkoutSession((s) => s.completeSet)
   const addSet = useWorkoutSession((s) => s.addSet)
   const removeSet = useWorkoutSession((s) => s.removeSet)
   const removeExercise = useWorkoutSession((s) => s.removeExercise)
   const addExercise = useWorkoutSession((s) => s.addExercise)
+  const moveExercise = useWorkoutSession((s) => s.moveExercise)
+  const unlinkFromNext = useWorkoutSession((s) => s.unlinkFromNext)
   const buildPayload = useWorkoutSession((s) => s.buildPayload)
   const cancelSession = useWorkoutSession((s) => s.cancelSession)
   const openGym = useWorkoutSession((s) => s.openGym)
@@ -35,14 +59,32 @@ export default function ActiveWorkout() {
   const wUnit = weightShort(settings.weight_unit)
   const { colors, accent } = useTheme()
 
-  const elapsed = useElapsedSeconds(session?.started_at)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [keyboardUp, setKeyboardUp] = useState(false)
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false))
+    return () => { show.remove(); hide.remove() }
+  }, [])
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [activeExIdx, setActiveExIdx] = useState(0)
   const [showPicker, setShowPicker] = useState(false)
+  const [showReorder, setShowReorder] = useState(false)
 
   const scrollRef = useRef<ScrollViewInstance>(null)
-  const cardY = useRef<number[]>([])
+  // Heights by exercise rather than y by slot: react-native-web reports onLayout only when a
+  // view resizes (ResizeObserver), so a card that merely changes place after a reorder never
+  // re-reports its y. Summing the heights in the current order stays right on both.
+  const cardH = useRef(new Map<string, number>())
+  const keysRef = useRef<string[]>([])
+  // Each stretch of the list - one standalone exercise or a whole superset block - is measured
+  // as a unit; the members inside a block are summed from their own heights.
+  const segH = useRef(new Map<string, number>())
+  const segsRef = useRef<{ start: number; end: number }[]>([])
+  const [sheet, setSheet] = useState<{ index: number; preselect?: number } | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
   useEffect(() => {
     fetchSettings()
@@ -69,29 +111,85 @@ export default function ActiveWorkout() {
 
   const jumpToExercise = useCallback((idx: number) => {
     setActiveExIdx(idx)
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: Math.max(0, (cardY.current[idx] ?? 0) - 8), animated: true }))
+    let y = CARD_GAP
+    for (const seg of segsRef.current) {
+      if (idx > seg.end) {
+        y += (segH.current.get(keysRef.current[seg.start]) ?? 0) + CARD_GAP + JOINT_STEP
+        continue
+      }
+      if (seg.end > seg.start) {
+        y += BLOCK_HEAD
+        for (let j = seg.start; j < idx; j++) y += (cardH.current.get(keysRef.current[j]) ?? 0) + CONNECTOR_STEP
+      }
+      break
+    }
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }))
   }, [])
 
-  const handleCardLayout = useStableCallback((idx: number, y: number) => { cardY.current[idx] = y })
+  const handleCardLayout = useStableCallback((idx: number, height: number) => {
+    const key = keysRef.current[idx]
+    if (key) cardH.current.set(key, height)
+  })
 
   const requestFinish = useCallback(() => setConfirmFinish(true), [])
+  const openReorder = useCallback(() => setShowReorder(true), [])
+
+  // The highlighted exercise follows the one it was on, not the slot.
+  const handleMove = useCallback((from: number, to: number) => {
+    moveExercise(from, to)
+    setActiveExIdx((a) => remapIndex(a, from, to))
+  }, [moveExercise])
 
   // useStableCallback (not plain closure): this is passed to the memoized
   // ActiveExerciseCard for every exercise, so it must keep a permanently stable
-  // identity — the per-second `elapsed` tick re-renders this screen every second,
-  // and a fresh closure here (it reads `session`/`activeExIdx`) would invalidate
-  // every card's memo on every tick, not just the touched one.
+  // identity — this screen re-renders on every session change, and a fresh closure
+  // here (it reads `session`/`activeExIdx`) would invalidate every card's memo on
+  // every tap, not just the touched one.
   const handleCompleteSet = useStableCallback((exIdx: number, setIdx: number) => {
     // Tapping the check means you're done typing this set — drop the keyboard so the row
     // settles and nothing reflows later (e.g. a rest timer starting under a raised board).
     Keyboard.dismiss()
     // Impact only when a set becomes completed (not on un-toggle).
-    if (session && !session.exercises[exIdx].sets[setIdx].completed) {
+    const wasCompleted = applyRestOnToggle(exIdx, setIdx)
+    if (!wasCompleted) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
     }
-    completeSet(exIdx, setIdx)
-    if (exIdx !== activeExIdx) setActiveExIdx(exIdx)
+    // After a tick in a superset the highlight moves to its partner; the list does not scroll,
+    // so the card under the finger stays put.
+    const target = wasCompleted ? null : nextSupersetTarget(useWorkoutSession.getState().session?.exercises ?? [], exIdx, setIdx)
+    const focus = target?.exIdx ?? exIdx
+    if (focus !== activeExIdx) setActiveExIdx(focus)
+    // Mid-round only: a finished round starts the rest timer, which says what comes next.
+    const rows = useWorkoutSession.getState().session?.exercises ?? []
+    if (!wasCompleted && target && target.exIdx !== exIdx && groupOf(rows, exIdx) && !roundRest(rows, exIdx, setIdx).rest) {
+      const message = t('workouts.superset.toastNext', { done: rows[exIdx].exercise.name, next: rows[target.exIdx].exercise.name })
+      setToast(message)
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+      toastTimer.current = setTimeout(() => setToast(null), TOAST_MS)
+      if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message)
+    }
   })
+
+  const openPairSheet = useStableCallback((i: number) => setSheet({ index: i }))
+
+  const removeFromSuperset = useStableCallback((i: number) => {
+    const rows = () => useWorkoutSession.getState().session?.exercises ?? []
+    if (isLinkedToNext(rows(), i)) unlinkFromNext(i)
+    if (isLinkedToNext(rows(), i - 1)) unlinkFromNext(i - 1)
+  })
+
+  const createSuperset = (partner: number) => {
+    if (!sheet) return
+    const exercises = useWorkoutSession.getState().session?.exercises ?? []
+    const a = exercises[sheet.index]?.exercise.name
+    const b = exercises[partner]?.exercise.name
+    const moves = pairLive(sheet.index, partner)
+    if (moves.length) setActiveExIdx((cur) => moves.reduce((at, m) => remapIndex(at, m.from, m.to), cur))
+    setSheet(null)
+    if (Platform.OS !== 'web') {
+      AccessibilityInfo.announceForAccessibility(t('workouts.superset.linkedA11y', { a, b }))
+    }
+  }
 
   // Mid-session add: web routes to a picker page, but the gym overlay would cover a
   // routed page — so both modes open the ExercisePicker modal (1 blank set, web parity).
@@ -134,6 +232,9 @@ export default function ActiveWorkout() {
   const completedSets = session.exercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0)
   const totalSets = session.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
   const allComplete = totalSets > 0 && completedSets === totalSets
+  const finishCopy = finishConfirmCopy(t, completedSets, totalSets)
+  const rowKeys = occurrenceKeys(session.exercises.map((e) => e.exercise_id))
+  keysRef.current = rowKeys
 
   return (
     <Screen maxWidth="medium">
@@ -145,7 +246,7 @@ export default function ActiveWorkout() {
             <View className="mt-0.5 flex-row items-center gap-3">
               <View className="flex-row items-center gap-1">
                 <Timer size={14} color={accent} />
-                <Text className="font-sans text-sm" style={{ color: accent, fontVariant: ['tabular-nums'] }}>{formatElapsed(elapsed)}</Text>
+                <ElapsedClock startedAt={session.started_at} color={accent} />
               </View>
               <AppText variant="caption" color="muted">{t('workouts.active.setsDone', { done: completedSets, count: totalSets })}</AppText>
             </View>
@@ -171,7 +272,7 @@ export default function ActiveWorkout() {
               const active = i === activeExIdx
               return (
                 <Pressable
-                  key={i}
+                  key={rowKeys[i]}
                   onPress={() => jumpToExercise(i)}
                   accessibilityRole={WEB_BUTTON}
                   {...currentStep(active)}
@@ -197,7 +298,7 @@ export default function ActiveWorkout() {
       <ScrollView
         ref={scrollRef}
         style={scrollBleed} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40, paddingTop: 12, gap: 12 }}
+        contentContainerStyle={{ paddingBottom: 40, paddingTop: CARD_GAP, gap: CARD_GAP }}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
@@ -208,52 +309,144 @@ export default function ActiveWorkout() {
             <AppText variant="caption" color="muted">{t('workouts.active.empty.hint')}</AppText>
           </View>
         ) : (
-          session.exercises.map((ex, exIdx) => (
-            <ActiveExerciseCard
-              key={exIdx}
-              index={exIdx}
-              ex={ex}
-              isActive={exIdx === activeExIdx}
-              isLast={exIdx === session.exercises.length - 1}
-              wUnit={wUnit}
-              weightUnit={settings.weight_unit}
-              onCardLayout={handleCardLayout}
-              onRemoveExercise={removeExercise}
-              onNotesChange={updateExerciseNotes}
-              onAddSet={addSet}
-              onRemoveSet={removeSet}
-              onUpdateSet={updateSet}
-              onCompleteSet={handleCompleteSet}
-              onJumpToExercise={jumpToExercise}
-              onRequestFinish={requestFinish}
-            />
-          ))
+          (() => {
+            const rows = session.exercises
+            const segs: { start: number; end: number }[] = []
+            for (let i = 0; i < rows.length;) {
+              const g = groupOf(rows, i)
+              const end = g ? g.end : i
+              segs.push({ start: i, end })
+              i = end + 1
+            }
+            segsRef.current = segs
+            const card = (exIdx: number, g: ReturnType<typeof groupOf>, upNext: boolean) => (
+              <ActiveExerciseCard
+                key={rowKeys[exIdx]}
+                index={exIdx}
+                ex={rows[exIdx]}
+                isActive={exIdx === activeExIdx}
+                isLast={exIdx === rows.length - 1}
+                wUnit={wUnit}
+                weightUnit={settings.weight_unit}
+                onCardLayout={handleCardLayout}
+                onRemoveExercise={removeExercise}
+                onNotesChange={updateExerciseNotes}
+                onAddSet={addSet}
+                onRemoveSet={removeSet}
+                onUpdateSet={updateSet}
+                onCompleteSet={handleCompleteSet}
+                onJumpToExercise={jumpToExercise}
+                onRequestFinish={requestFinish}
+                supersetLetter={g?.letter}
+                supersetPosition={g ? exIdx - g.start + 1 : undefined}
+                supersetTotal={g ? g.end - g.start + 1 : undefined}
+                supersetColorIndex={g ? groupColorIndex(rows, exIdx) : undefined}
+                upNext={upNext}
+                onPairWith={rows.length > 1 ? openPairSheet : undefined}
+                onRemoveFromSuperset={removeFromSuperset}
+              />
+            )
+            return segs.map((seg, n) => {
+              const g = groupOf(rows, seg.start)
+              let body: ReactNode
+              if (!g) {
+                body = card(seg.start, null, false)
+              } else {
+                const total = totalRounds(rows, g.start, g.end)
+                const round = currentRound(rows, g.start, g.end)
+                const shown = Math.min(round, total - 1)
+                const members = rows.slice(g.start, g.end + 1)
+                // Mid-round: someone has ticked this round's set and the next member has not.
+                const ticked = members.some((m) => m.sets[shown]?.completed)
+                const upNextIdx = ticked ? members.findIndex((m) => m.sets[shown] && !m.sets[shown].completed) : -1
+                let footer: ReactNode = null
+                const rest = roundRest(rows, g.start, shown)
+                const src = rows[rest.sourceExIdx]
+                const seconds = src?.rest_seconds ?? settings.rest_seconds_default ?? 90
+                if (settings.rest_enabled !== false && seconds > 0 && src) {
+                  footer = (
+                    <SupersetRestFooter
+                      rest={restLabel(seconds)}
+                      afterName={src.exercise.name}
+                      nextRound={shown + 1 < total ? shown + 2 : null}
+                      colorIndex={groupColorIndex(rows, g.start)}
+                    />
+                  )
+                }
+                body = (
+                  <SupersetBlock
+                    letter={g.letter}
+                    colorIndex={groupColorIndex(rows, g.start)}
+                    count={members.length}
+                    round={round}
+                    total={total}
+                    live
+                    footer={footer}
+                  >
+                    {members.map((_, k) => (
+                      <Fragment key={rowKeys[g.start + k]}>
+                        {k > 0 ? <SupersetConnector nextName={rows[g.start + k].exercise.name} colorIndex={groupColorIndex(rows, g.start)} /> : null}
+                        {card(g.start + k, g, k === upNextIdx)}
+                      </Fragment>
+                    ))}
+                  </SupersetBlock>
+                )
+              }
+              return (
+                <Fragment key={rowKeys[seg.start]}>
+                  <View onLayout={(e) => segH.current.set(rowKeys[seg.start], e.nativeEvent.layout.height)}>{body}</View>
+                  {n < segs.length - 1 ? (
+                    <AddSupersetPill
+                      aName={rows[seg.end].exercise.name}
+                      bName={rows[seg.end + 1].exercise.name}
+                      onPress={() => setSheet({ index: seg.end, preselect: seg.end + 1 })}
+                    />
+                  ) : null}
+                </Fragment>
+              )
+            })
+          })()
         )}
 
         {/* Footer */}
         <View className="mt-2 gap-2">
-          <Pressable onPress={() => setShowPicker(true)} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl border border-surface-border bg-surface-muted py-3.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
-            <Plus size={16} color={colors.txSecondary} />
-            <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
-          </Pressable>
+          <View className="flex-row gap-2">
+            <Pressable onPress={() => setShowPicker(true)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-surface-border bg-surface-muted py-3.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
+              <Plus size={16} color={colors.txSecondary} />
+              <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
+            </Pressable>
+            {session.exercises.length > 1 ? <ReorderButton onPress={openReorder} size="footer" /> : null}
+          </View>
           <Pressable onPress={() => setConfirmCancel(true)} accessibilityRole={WEB_BUTTON} className={`items-center py-2.5 active:opacity-60 ${interactive('rounded-lg hover:bg-surface-muted')}`}>
             <Text className="font-sans text-xs text-tx-muted">{t('workouts.active.cancelWorkout')}</Text>
           </Pressable>
         </View>
       </ScrollView>
 
+      {/* Docked in-flow under the list, above the tab bar (which owns the bottom inset), edge to
+          edge like the header. Hidden while the keyboard is up so the list keeps its room; rest
+          keeps running in the store. */}
+      {keyboardUp ? null : (
+        <View className="-mx-5">
+          <RestTimerBanner bottomInset={false} />
+        </View>
+      )}
+
       {/* Finish confirm */}
       <ConfirmSheet
         open={confirmFinish}
-        icon={Flag}
-        title={t('workouts.active.finishConfirm.title')}
-        message={t('workouts.active.finishConfirm.message', { done: completedSets, count: totalSets })}
-        confirmLabel={t('workouts.active.finish')}
+        icon={finishCopy.nothingToSave ? Trash2 : Flag}
+        destructive={finishCopy.nothingToSave}
+        title={finishCopy.title}
+        message={finishCopy.message}
+        confirmLabel={finishCopy.confirmLabel}
         busyLabel={t('common.saving')}
         cancelLabel={t('workouts.active.keepGoing')}
         busy={finish.busy}
         error={finish.error}
-        onConfirm={() => { void finish.run() }}
+        onConfirm={() => {
+          if (finishCopy.nothingToSave) { setOutcome({ kind: 'discarded', session }); cancelSession(); router.replace('/workouts') } else void finish.run()
+        }}
         onCancel={() => { setConfirmFinish(false); finish.reset() }}
       />
 
@@ -278,8 +471,40 @@ export default function ActiveWorkout() {
         />
       ) : null}
 
+      {sheet ? (() => {
+        const rows = session.exercises
+        const cur = rows[sheet.index]
+        const group = groupOf(rows, sheet.index)
+        const partnerRest = rows[sheet.preselect ?? sheet.index]?.rest_seconds ?? cur?.rest_seconds ?? settings.rest_seconds_default ?? 90
+        return (
+          <SupersetSheet
+            visible
+            currentName={cur?.exercise.name ?? ''}
+            currentIndex={sheet.index}
+            candidates={rows
+              .map((r, index) => ({ index, name: r.exercise.name, muscle: muscleLabel(r.exercise.muscle_group), imageUrl: r.exercise.image_url, photo: { exerciseId: r.exercise_id, photoId: r.exercise.photo_id } }))
+              .filter((c) => c.index !== sheet.index && !(group && c.index >= group.start && c.index <= group.end))}
+            preselect={sheet.preselect}
+            restLabel={settings.rest_enabled !== false && partnerRest > 0 ? restLabel(partnerRest) : undefined}
+            onCreate={createSuperset}
+            onClose={() => setSheet(null)}
+          />
+        )
+      })() : null}
+
+      <SupersetStatusToast message={toast} />
+
+      <ReorderExercisesSheet
+        open={showReorder}
+        names={session.exercises.map((e) => e.exercise.name)}
+        rowKeys={rowKeys}
+        groups={session.exercises.map((e) => e.superset_group)}
+        onMove={handleMove}
+        onClose={() => setShowReorder(false)}
+      />
+
       {/* iOS Done bar above the numeric keyboard (reps/weight fields reference it). */}
-      <NumericKeyboardAccessory />
+      <KeyboardDoneAccessory />
     </Screen>
   )
 }

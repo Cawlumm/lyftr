@@ -1,6 +1,15 @@
 package config
 
-import "testing"
+import (
+	"bytes"
+	"log"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Cawlumm/lyftr-backend/oedb"
+)
 
 func TestGetEnvBool(t *testing.T) {
 	cases := []struct {
@@ -74,6 +83,89 @@ func TestValidRegistration(t *testing.T) {
 	for _, mode := range []string{"", "frst-user", "Open", "first user", "disabled", "true"} {
 		if ValidRegistration(mode) {
 			t.Errorf("ValidRegistration(%q) = true, want false", mode)
+		}
+	}
+}
+
+func TestResolveCatalogURLs(t *testing.T) {
+	cases := []struct {
+		name, raw string
+		want      []string
+		wantErr   bool
+	}{
+		{"nothing set uses the published snapshots", "", oedb.DefaultSnapshotURLs, false},
+		{"spaces only is nothing set", "  ", oedb.DefaultSnapshotURLs, false},
+		{"off", "off", nil, false},
+		{"OFF with spaces", " OFF ", nil, false},
+		{"explicit list, slashes trimmed", "http://a/v1/, https://b/v1", []string{"http://a/v1", "https://b/v1"}, false},
+		{"junk entry", "a/v1", nil, true},
+	}
+	for _, tc := range cases {
+		got, err := ResolveCatalogURLs(tc.raw)
+		if (err != nil) != tc.wantErr || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, %v; want %v (err %v)", tc.name, got, err, tc.want, tc.wantErr)
+		}
+	}
+}
+
+// The hosted API is retired: a leftover OEDB_BASE_URL must neither redirect the catalog nor
+// switch the default snapshots off (it used to do both), and the operator is told once.
+func TestLoad_IgnoresOEDBBaseURL(t *testing.T) {
+	t.Setenv("OEDB_CATALOG_URLS", "")
+	t.Setenv("OEDB_BASE_URL", "http://oedb-stub:8090")
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	Load()
+	if !slices.Equal(C.OEDBCatalogURLs, oedb.DefaultSnapshotURLs) {
+		t.Errorf("OEDBCatalogURLs = %v, want the default snapshots", C.OEDBCatalogURLs)
+	}
+	if got := strings.Count(buf.String(), IgnoredBaseURLNotice); got != 1 {
+		t.Errorf("ignored-env notice logged %d times, want once: %q", got, buf.String())
+	}
+
+	buf.Reset()
+	t.Setenv("OEDB_BASE_URL", "")
+	Load()
+	if strings.Contains(buf.String(), "OEDB_BASE_URL") {
+		t.Errorf("notice logged with OEDB_BASE_URL unset: %q", buf.String())
+	}
+}
+
+func TestCheckJWTSecret(t *testing.T) {
+	good := "0123456789abcdef0123456789abcdef"
+	cases := []struct {
+		name, env, secret string
+		wantErr           bool
+	}{
+		{"production random", "production", good, false},
+		{"production exactly 32 bytes", "production", "abcdefghijklmnopqrstuvwxyz012345", false},
+		{"production empty", "production", "", true},
+		{"production code fallback", "production", "change-me-in-production-min-32-chars!!", true},
+		{"production root .env.example", "production", "change-me-to-a-random-32-plus-character-string", true},
+		{"production short only warns", "production", "short-secret", false},
+		{"production 31 bytes only warns", "production", "abcdefghijklmnopqrstuvwxyz01234", false},
+		{"development fallback", "development", "change-me-in-production-min-32-chars!!", false},
+		{"development short", "development", "x", false},
+	}
+	for _, tc := range cases {
+		if err := CheckJWTSecret(tc.env, tc.secret); (err != nil) != tc.wantErr {
+			t.Errorf("%s: err = %v, wantErr %v", tc.name, err, tc.wantErr)
+		}
+	}
+}
+
+func TestJWTSecretWarning(t *testing.T) {
+	if JWTSecretWarning("production", "short-secret") == "" {
+		t.Error("no warning for a short production secret")
+	}
+	for _, tc := range []struct{ env, secret string }{
+		{"production", "0123456789abcdef0123456789abcdef"},
+		{"production", ""},
+		{"development", "x"},
+	} {
+		if w := JWTSecretWarning(tc.env, tc.secret); w != "" {
+			t.Errorf("JWTSecretWarning(%q, %d bytes) = %q, want none", tc.env, len(tc.secret), w)
 		}
 	}
 }

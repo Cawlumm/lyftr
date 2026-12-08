@@ -3,17 +3,9 @@ package stores
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"slices"
-	"strings"
-	"sync/atomic"
 	"testing"
-
-	"github.com/Cawlumm/lyftr-backend/oedb"
 )
 
 func markRemoved(t *testing.T, conn *sql.DB, oedbIDs ...string) {
@@ -33,12 +25,6 @@ func marked(t *testing.T, conn *sql.DB) int {
 func isMarked(t *testing.T, conn *sql.DB, oedbID string) bool {
 	t.Helper()
 	return countRows(t, conn, `SELECT COUNT(*) FROM exercises WHERE oedb_id = ? AND upstream_missing_at IS NOT NULL`, oedbID) == 1
-}
-
-func (c *localeCatalog) setUpstream(n int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.upstream = n
 }
 
 func listedNames(t *testing.T, s *ExerciseStore, f ExerciseFilter) []string {
@@ -89,19 +75,6 @@ func TestList_HidesRowsRemovedUpstream(t *testing.T) {
 		t.Errorf("Search without a catalog = %d rows, %v, want 3", len(got), err)
 	}
 
-	cat := newLocaleCatalog(t, 3, "en")
-	cat.setFail("/api/v1/exercises", "")
-	cat.setFail("/api/v1/exercises/export", "")
-	s.UseCatalog(oedb.New(cat.srv.URL, "test"))
-	got, err = s.Search(context.Background(), ExerciseFilter{Limit: 100})
-	if err != nil || len(got) != 3 {
-		t.Errorf("Search on the offline fallback = %d rows, %v, want 3", len(got), err)
-	}
-	for _, e := range got {
-		if e.Name == "Bravo Press" {
-			t.Error("the offline fallback returned the removed exercise")
-		}
-	}
 }
 
 func TestMaterialize_RecordingARemovedExerciseUnhidesIt(t *testing.T) {
@@ -296,11 +269,6 @@ func TestSyncCatalog_SkipsTranslationReadsForRemovedExercises(t *testing.T) {
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range cat.snapshot() {
-		if c.path == "/api/v1/exercises" && (strings.Contains(c.ids, "uuid-008") || strings.Contains(c.ids, "uuid-009")) {
-			t.Errorf("re-read %q for a removed exercise", c.ids)
-		}
-	}
 	if !isMarked(t, s.db, "uuid-008") || !isMarked(t, s.db, "uuid-009") {
 		t.Error("the translation pass must not un-hide a removed exercise")
 	}
@@ -367,17 +335,15 @@ func TestSyncCatalog_KeepsTranslationsWhenDiscoveryFailsOrIsEmpty(t *testing.T) 
 		t.Fatalf("translations = %d, want 10", before)
 	}
 
-	cat.setFail("/api/v1/meta/locales", "")
+	cat.setFailing(true)
 	if _, err := s.syncCatalog(t.Context()); err == nil {
-		t.Fatal("want the discovery failure reported")
+		t.Fatal("want the failure reported")
 	}
 	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations`); got != before {
 		t.Errorf("translations = %d after a failed discovery, want %d", got, before)
 	}
 
-	cat.mu.Lock()
-	delete(cat.failPath, "/api/v1/meta/locales")
-	cat.mu.Unlock()
+	cat.setFailing(false)
 	cat.setLocales()
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
@@ -409,67 +375,5 @@ func TestPurgeDroppedLocales_RefusesToDropMostLanguagesAtOnce(t *testing.T) {
 	}
 	if n := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations`); n != 2 {
 		t.Errorf("translations = %d, want 2 after dropping 1 of 3", n)
-	}
-}
-
-// A search answered from the response cache can still list an exercise the daily pass
-// has just found removed. Recording that answer must not bring the exercise back.
-func TestSyncCatalog_RemovalIsNotUndoneByACachedSearch(t *testing.T) {
-	var removed atomic.Bool
-	both := []oedb.Exercise{catalogExercise("uuid-x", "Squat X"), catalogExercise("uuid-y", "Squat Y")}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "max-age=300")
-		items := both
-		if removed.Load() {
-			items = both[1:]
-		}
-		switch r.URL.Path {
-		case "/api/v1/meta/locales":
-			fmt.Fprint(w, `{"locales":[{"code":"en"}],"total":1}`)
-		case "/api/v1/exercises/export":
-			json.NewEncoder(w).Encode(map[string]any{"exercises": items})
-		default:
-			if removed.Load() && r.URL.Query().Get("q") != "" {
-				items = both[1:]
-			} else if !removed.Load() {
-				items = both
-			}
-			json.NewEncoder(w).Encode(map[string]any{"exercises": items, "total": len(items)})
-		}
-	}))
-	defer srv.Close()
-
-	s := NewExerciseStore(testDB(t))
-	s.UseCatalog(oedb.New(srv.URL, "test"))
-	names := func() []string {
-		out, err := s.Search(context.Background(), ExerciseFilter{Query: "squat", Limit: 50})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var n []string
-		for _, e := range out {
-			n = append(n, e.Name)
-		}
-		return n
-	}
-
-	if got := names(); len(got) != 2 {
-		t.Fatalf("before the removal, search = %v, want both", got)
-	}
-	removed.Store(true)
-	if _, err := s.syncCatalog(context.Background()); err != nil {
-		t.Fatalf("sync: %v", err)
-	}
-	if got := names(); slices.Contains(got, "Squat X") {
-		t.Errorf("search after the removal = %v, want Squat X to stay hidden", got)
-	}
-	list, err := s.List(ExerciseFilter{Query: "squat", Limit: 50})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range list {
-		if e.Name == "Squat X" {
-			t.Error("the removed exercise was un-hidden by a search")
-		}
 	}
 }

@@ -69,14 +69,27 @@ test('scanner opens', { tag: '@mobile' }, async ({ page }) => { ... })
   (`apps/app/e2e/config.ts`: `APP_PORT` / `BASE_URL` / `API_URL` override). CI sets
   `JWT_SECRET`, `PORT=8081` and `CORS_ORIGIN=http://localhost,http://localhost:8081` in `.env`, then:
   ```bash
-  PORT=8081 docker compose up -d --wait   # repo root; needs .env with JWT_SECRET
+  # repo root; needs .env with JWT_SECRET
+  PORT=8081 docker compose -f docker-compose.yml -f apps/app/e2e/oedb-stub/compose.yml up -d --wait
   cd apps/app && npm run test:e2e
   ```
   `npx expo start` also listens on 8081 but is **not** the e2e target; stop it first or the
   stack cannot bind the port.
+- **The exercise catalog is a stub, never the published oedb.** `apps/app/e2e/oedb-stub/compose.yml`
+  adds `server.mjs`, which serves a recorded 64-exercise subset (`catalog.json`, English and
+  Spanish) on `:8090` as a static snapshot (`/v1/manifest.json`, content-addressed locale files
+  built at startup, and `/v1/images/<id>.png`), and points the backend's `OEDB_CATALOG_URLS` at
+  it. Without the overlay the backend syncs from GitHub Pages and every browser loads its
+  images from there, so the suite would depend on a service outside the stack. CI fails a shard
+  whose stub log has no `GET /v1/manifest.json 200`, or has any request for `/api/v1/` (oedb's
+  retired API). A spec that needs an exercise the fixture lacks adds its search term to `TERMS`
+  in `record.mjs` and re-records once from the published catalog (`node record.mjs >
+  catalog.json.new`, then move it over `catalog.json`); never record from CI.
 - **Speed:** minutes. Keep this layer **thin** — it's the slowest and most fragile.
 - **Workers:** CI runs four (`playwright.config.ts`: the public-repo `ubuntu-24.04` runner
-  has 4 vCPUs and 16 GB; four ran the suite in 4.5 min against 6.3 for three); locally one,
+  has 4 vCPUs and 16 GB; four ran the suite in 4.5 min against 6.3 for three) on each of three
+  shards (`--shard=1/3` to `3/3`: whole files per project per shard, each with its own runner and compose
+  stack, browsers from the `mcr.microsoft.com/playwright` image); locally one,
   because the machine is shared. `--workers=2` opts in. Files run in parallel, tests within a file
   in order (`fullyParallel: false`), so a file's tests may share its `beforeAll` seed.
 - **Widths:** a sideways-scroll check loads once per layout regime and resizes through it,
@@ -174,7 +187,7 @@ CI runs all of these on every PR (see `.github/workflows/ci.yml`).
   and calculations currently inline in `GetDailyStats` / `GetWeightStats` (extract →
   unit-test the math).
 - ✅ **Integration** — 82 Go controller tests.
-- ✅ **E2E** — parallel by file on CI (four workers, per-worker accounts); being
+- ✅ **E2E** — parallel by file on CI (three shards of four workers, per-worker accounts); being
   rebalanced (API-contract tests moving down to Go).
 
 Tracked in the testing-architecture overhaul issue.

@@ -6,19 +6,39 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/models"
 )
 
 // UserStore owns all SQL for users and user_settings.
-type UserStore struct{ db *sql.DB }
+type UserStore struct {
+	db     *sql.DB
+	photos *PhotoFiles
+}
 
 func NewUserStore(db *sql.DB) *UserStore { return &UserStore{db: db} }
 
+// isAdminExpr is the one definition of "is an admin": the flag, and never the demo
+// account, whose password is published. The flag alone would be enough if nothing could ever
+// set it on that row; this makes the answer not depend on that.
+const isAdminExpr = `(is_admin = 1 AND email != '` + config.DemoEmail + `' COLLATE NOCASE)`
+
 func (s *UserStore) GetMe(uid int64) (models.User, error) {
 	var u models.User
-	err := s.db.QueryRow(`SELECT id, email, created_at, updated_at FROM users WHERE id = ?`, uid).
-		Scan(&u.ID, &u.Email, &u.CreatedAt, &u.UpdatedAt)
+	err := s.db.QueryRow(`SELECT id, email, `+isAdminExpr+`, created_at, updated_at FROM users WHERE id = ?`, uid).
+		Scan(&u.ID, &u.Email, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt)
 	return u, err
+}
+
+// IsAdmin reports whether the account may use the /admin routes. A missing account is
+// not an admin and not an error, so a deleted account's lingering request just gets 403.
+func (s *UserStore) IsAdmin(uid int64) (bool, error) {
+	var ok bool
+	err := s.db.QueryRow(`SELECT `+isAdminExpr+` FROM users WHERE id = ?`, uid).Scan(&ok)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return ok, err
 }
 
 // ErrAmbiguousEmail means an address matches several accounts that differ only in letter
@@ -35,7 +55,7 @@ var ErrEmailTaken = errors.New("email already registered")
 // are read and closed before returning: the pool has one connection.
 func (s *UserStore) matchEmail(email string) (models.User, []string, error) {
 	rows, err := s.db.Query(
-		`SELECT id, email, password_hash, token_version, created_at, updated_at
+		`SELECT id, email, password_hash, token_version, `+isAdminExpr+`, created_at, updated_at
 		 FROM users WHERE email = ? COLLATE NOCASE ORDER BY id`, email)
 	if err != nil {
 		return models.User{}, nil, err
@@ -43,7 +63,7 @@ func (s *UserStore) matchEmail(email string) (models.User, []string, error) {
 	var found []models.User
 	for rows.Next() {
 		var u models.User
-		if err := rows.Scan(&u.ID, &u.Email, &u.Password, &u.TokenVersion, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.Password, &u.TokenVersion, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			rows.Close()
 			return models.User{}, nil, err
 		}
@@ -89,8 +109,8 @@ func (s *UserStore) GetByEmail(email string) (models.User, error) {
 func (s *UserStore) GetByID(uid int64) (models.User, error) {
 	var u models.User
 	err := s.db.QueryRow(
-		`SELECT id, email, password_hash, token_version, created_at, updated_at FROM users WHERE id = ?`, uid,
-	).Scan(&u.ID, &u.Email, &u.Password, &u.TokenVersion, &u.CreatedAt, &u.UpdatedAt)
+		`SELECT id, email, password_hash, token_version, `+isAdminExpr+`, created_at, updated_at FROM users WHERE id = ?`, uid,
+	).Scan(&u.ID, &u.Email, &u.Password, &u.TokenVersion, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt)
 	return u, err
 }
 
@@ -102,6 +122,14 @@ func (s *UserStore) TokenVersion(uid int64) (int, error) {
 	var v int
 	err := s.db.QueryRow(`SELECT token_version FROM users WHERE id = ?`, uid).Scan(&v)
 	return v, err
+}
+
+// BumpTokenVersion ends every session the account has, access and refresh alike, by moving
+// its token generation on. Used when a spent refresh token is replayed: the server cannot
+// tell the owner from a thief, so it signs both out and lets the owner sign in again.
+func (s *UserStore) BumpTokenVersion(uid int64) error {
+	_, err := s.db.Exec(`UPDATE users SET token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, uid)
+	return err
 }
 
 // ErrPasswordChanged means the stored hash moved between the handler reading it and
@@ -245,6 +273,16 @@ func createUserTx(tx *sql.Tx, email, hash string) (int64, error) {
 	if _, err := tx.Exec(`INSERT INTO user_settings (user_id) VALUES (?)`, uid); err != nil {
 		return 0, err
 	}
+	// The first real account on an instance becomes its admin: the migration promotes one
+	// that already exists, and this covers a fresh install (or one whose only account is the
+	// demo user). Inside the transaction, so two simultaneous first registrations cannot both
+	// see "no admin" and both promote — the pool has one connection and SQLite serialises
+	// writers.
+	if _, err := tx.Exec(`UPDATE users SET is_admin = 1
+		WHERE id = ? AND email != ? COLLATE NOCASE
+		  AND NOT EXISTS (SELECT 1 FROM users WHERE `+isAdminExpr+`)`, uid, config.DemoEmail); err != nil {
+		return 0, err
+	}
 	return uid, nil
 }
 
@@ -351,9 +389,29 @@ func (s *UserStore) ResetPassword(email, newHash string) (string, error) {
 	return u.Email, nil
 }
 
-// Delete removes the user; child rows go via ON DELETE CASCADE (foreign_keys=on).
+// Delete removes the user; child rows go via ON DELETE CASCADE (foreign_keys=on). Their
+// custom exercises have no foreign key to users, so they are removed in the same
+// transaction once the cascade has cleared the rows that used them. One a surviving row
+// still references is kept: exercise_id has no ON DELETE.
 func (s *UserStore) Delete(uid int64) error {
-	_, err := s.db.Exec(`DELETE FROM users WHERE id = ?`, uid)
+	var photos []string
+	err := inTxDo(s.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM users WHERE id = ?`, uid); err != nil {
+			return err
+		}
+		var err error
+		// After the cascade, which is what un-references the user's own exercises.
+		if photos, err = deletableCustomPhotos(tx, uid); err != nil {
+			return err
+		}
+		_, err = tx.Exec(`DELETE FROM exercises WHERE owner_user_id = ?
+			AND id NOT IN (SELECT exercise_id FROM workout_exercises)
+			AND id NOT IN (SELECT exercise_id FROM program_exercises)`, uid)
+		return err
+	})
+	if err == nil {
+		s.photos.RemoveAll(photos)
+	}
 	return err
 }
 
@@ -381,7 +439,7 @@ func (s *UserStore) GetByExactEmail(email string) (models.User, []string, error)
 
 // AccountData is how much an account holds, for showing an operator what a delete takes.
 type AccountData struct {
-	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, ActiveSessions int
+	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, ActiveSessions, CustomExercises int
 }
 
 // CountData counts the rows Delete will cascade through for one account. It mirrors the
@@ -398,8 +456,9 @@ func (s *UserStore) CountData(uid int64) (AccountData, error) {
 		(SELECT COUNT(*) FROM weight_logs WHERE user_id = ?),
 		(SELECT COUNT(*) FROM programs WHERE user_id = ?),
 		(SELECT COUNT(*) FROM saved_foods WHERE user_id = ?),
-		(SELECT COUNT(*) FROM active_sessions WHERE user_id = ?)`,
-		uid, uid, uid, uid, uid, uid, uid).
-		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.ActiveSessions)
+		(SELECT COUNT(*) FROM active_sessions WHERE user_id = ?),
+		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?)`,
+		uid, uid, uid, uid, uid, uid, uid, uid).
+		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.ActiveSessions, &d.CustomExercises)
 	return d, err
 }

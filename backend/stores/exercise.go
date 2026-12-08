@@ -7,12 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/oedb"
@@ -20,27 +17,23 @@ import (
 )
 
 // ExerciseStore owns all SQL for the (global, read-only) exercises catalog: the
-// local cache of oedb rows, the scheduled sync that fills it, and the admin
+// local copy of oedb's static snapshot, the scheduled sync that fills it, and the admin
 // sync endpoint.
 type ExerciseStore struct {
-	db      *sql.DB
-	catalog *oedb.Client
+	db     *sql.DB
+	photos *PhotoFiles
+	// snapshot is where a catalog pass reads from. Nil means no catalog is configured.
+	snapshot *oedb.Snapshot
 	// syncing is held for the length of a catalog pass, so the daily timer and the
 	// admin endpoint can never run two imports against the one SQLite connection.
 	syncing atomic.Bool
 	// status is how recent passes went. syncing above stays the one running flag.
 	statusMu sync.Mutex
 	status   models.ExerciseCacheStatus
-	// searchDownUntil (unix nanos, 0 = up) is when Search may next ask the catalog. See
-	// searchAllowed.
-	searchDownUntil atomic.Int64
-	// searchTimeout bounds one live search call. A healthy catalog answers in well under
-	// a second; a picker that hangs is worse than one that falls back.
-	searchTimeout time.Duration
 }
 
 func NewExerciseStore(db *sql.DB) *ExerciseStore {
-	return &ExerciseStore{db: db, searchTimeout: defaultSearchTimeout}
+	return &ExerciseStore{db: db}
 }
 
 // ExerciseFilter holds the optional list filters (empty string = no filter).
@@ -52,6 +45,10 @@ type ExerciseFilter struct {
 	// Page is 1-based; zero and one both mean the first page. Paging is what lets
 	// the pickers stop downloading the catalog to filter it in the browser.
 	Page int
+	// UserID is the caller. Mine narrows the list to their own non-archived custom
+	// exercises; without it a list is the catalog alone.
+	UserID int64
+	Mine   bool
 }
 
 // offset converts the 1-based page into a SQL offset.
@@ -107,10 +104,12 @@ func BaseLanguage(locale string) string {
 // Which text an exercise shows is decided here and nowhere else: the reader's
 // locale, then its base language, then the English base row, field by field. Every
 // read that returns exercise text joins through translationJoin and selects
-// localizedName / localizedDescription.
+// localizedName / localizedDescription / localizedInstructions.
 const (
 	localizedName        = `COALESCE(NULLIF(tr.name, ''), e.name)`
 	localizedDescription = `COALESCE(NULLIF(tr.description, ''), e.description)`
+	// The translated list wins only when the translation has steps; '[]' is its "not served".
+	localizedInstructions = `COALESCE(NULLIF(tr.instructions, '[]'), e.instructions)`
 )
 
 // translationJoin returns a LEFT JOIN, aliased tr, onto the single best translation
@@ -129,19 +128,28 @@ func translationJoin(locale string) (string, []any) {
 func exerciseSelect(locale string) (string, []any) {
 	join, args := translationJoin(locale)
 	return `SELECT e.id, ` + localizedName + `, e.muscle_group, e.secondary_muscles, e.category, e.equipment, ` +
-		localizedDescription + `, e.image_url FROM exercises e` + join, args
+		localizedDescription + `, ` + localizedInstructions + `, e.image_url, e.owner_user_id IS NOT NULL, e.archived_at IS NOT NULL, e.merged_into_id, COALESCE(e.photo_id, '') FROM exercises e` + join, args
 }
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanExercise(row scanner, e *models.Exercise) error {
-	var secondaryRaw string
-	if err := row.Scan(&e.ID, &e.Name, &e.MuscleGroup, &secondaryRaw, &e.Category, &e.Equipment, &e.Description, &e.ImageURL); err != nil {
+	var secondaryRaw, instructionsRaw string
+	var merged sql.NullInt64
+	if err := row.Scan(&e.ID, &e.Name, &e.MuscleGroup, &secondaryRaw, &e.Category, &e.Equipment, &e.Description, &instructionsRaw, &e.ImageURL,
+		&e.IsCustom, &e.Archived, &merged, &e.PhotoID); err != nil {
 		return err
+	}
+	if merged.Valid {
+		e.MergedIntoID = &merged.Int64
 	}
 	json.Unmarshal([]byte(secondaryRaw), &e.SecondaryMuscles)
 	if e.SecondaryMuscles == nil {
 		e.SecondaryMuscles = []string{}
+	}
+	json.Unmarshal([]byte(instructionsRaw), &e.Instructions)
+	if e.Instructions == nil {
+		e.Instructions = []string{}
 	}
 	return nil
 }
@@ -150,6 +158,12 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	locale := NormalizeLocale(f.Locale)
 	sel, args := exerciseSelect(locale)
 	q := sel + ` WHERE e.upstream_missing_at IS NULL`
+	if f.Mine {
+		q += " AND e.owner_user_id = ? AND e.archived_at IS NULL"
+		args = append(args, f.UserID)
+	} else {
+		q += " AND e.owner_user_id IS NULL"
+	}
 	if f.Query != "" {
 		like := "%" + f.Query + "%"
 		q += " AND (e.name LIKE ? OR EXISTS (SELECT 1 FROM exercise_translations t WHERE t.exercise_id = e.id AND t.locale IN (?, ?) AND t.name LIKE ?))"
@@ -186,11 +200,12 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	return exercises, rows.Err()
 }
 
-// Get returns one exercise, or sql.ErrNoRows if not found.
-func (s *ExerciseStore) Get(id int64, locale string) (models.Exercise, error) {
+// Get returns one exercise, or sql.ErrNoRows if not found or if it is another user's
+// custom exercise.
+func (s *ExerciseStore) Get(id int64, locale string, userID int64) (models.Exercise, error) {
 	var e models.Exercise
 	sel, args := exerciseSelect(locale)
-	if err := scanExercise(s.db.QueryRow(sel+` WHERE e.id = ?`, append(args, id)...), &e); err != nil {
+	if err := scanExercise(s.db.QueryRow(sel+` WHERE e.id = ? AND (e.owner_user_id IS NULL OR e.owner_user_id = ?)`, append(args, id, userID)...), &e); err != nil {
 		return models.Exercise{}, err
 	}
 	return e, nil
@@ -198,19 +213,18 @@ func (s *ExerciseStore) Get(id int64, locale string) (models.Exercise, error) {
 
 func (s *ExerciseStore) Count() (int, error) {
 	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM exercises`).Scan(&n)
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM exercises WHERE owner_user_id IS NULL`).Scan(&n)
 	return n, err
 }
 
 // Materialize records upstream catalog rows in the local exercises table and
 // returns them as Lyftr exercises, each carrying its local integer id.
 //
-// This is what lets Lyftr query oedb live while keeping referential integrity.
 // workout_exercises and program_exercises FK into exercises(id) with no cascade,
 // so an exercise a user can see in the picker must already exist locally by the
 // time they add it to a workout — otherwise the insert fails, or worse, succeeds
-// against an id that means something else. Materializing on read closes that gap
-// without a second round trip when the user picks.
+// against an id that means something else. The catalog pass records every row here
+// before any reader can see it.
 //
 // Rows are matched by oedb_id first and name second. The order matters: name is
 // the only key legacy rows have (they predate oedb entirely and were seeded from
@@ -247,7 +261,8 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 	byOedbID, err := tx.Prepare(`
 		UPDATE exercises SET
 		  name = COALESCE(?, name), muscle_group = ?, secondary_muscles = ?, category = ?,
-		  equipment = ?, description = COALESCE(?, description), image_url = ?, slug = ?,
+		  equipment = ?, description = COALESCE(?, description), instructions = COALESCE(?, instructions),
+		  image_url = ?, slug = ?,
 		  upstream_missing_at = NULL
 		WHERE oedb_id = ?`)
 	if err != nil {
@@ -256,14 +271,15 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 	defer byOedbID.Close()
 
 	byName, err := tx.Prepare(`
-		INSERT INTO exercises (name, muscle_group, secondary_muscles, category, equipment, description, image_url, oedb_id, slug)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(name) DO UPDATE SET
+		INSERT INTO exercises (name, muscle_group, secondary_muscles, category, equipment, description, instructions, image_url, oedb_id, slug)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(name) WHERE owner_user_id IS NULL DO UPDATE SET
 		  muscle_group      = excluded.muscle_group,
 		  secondary_muscles = excluded.secondary_muscles,
 		  category          = excluded.category,
 		  equipment         = excluded.equipment,
 		  description       = COALESCE(?, description),
+		  instructions      = COALESCE(?, instructions),
 		  image_url         = excluded.image_url,
 		  oedb_id           = excluded.oedb_id,
 		  slug              = excluded.slug,
@@ -290,17 +306,22 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 		descEN := servedInEnglish(it.Translation.InstructionsLocale)
 		// nil leaves the base column alone: a field served in another language is
 		// not the English text this column holds.
-		var nameEnglish, descEnglish any
+		stepsJSON, err := json.Marshal(it.Steps())
+		if err != nil {
+			return nil, err
+		}
+		var nameEnglish, descEnglish, stepsEnglish any
 		if nameEN {
 			nameEnglish = name
 		}
 		if descEN {
 			descEnglish = desc
+			stepsEnglish = string(stepsJSON)
 		}
 
 		args := []any{
 			nameEnglish, it.MuscleGroup, string(secondaryJSON), it.Category,
-			it.Equipment, descEnglish, it.ImageURL(imageBase), it.Slug, it.ID,
+			it.Equipment, descEnglish, stepsEnglish, it.ImageURL(imageBase), it.Slug, it.ID,
 		}
 		res, err := byOedbID.Exec(args...)
 		if utils.IsUniqueViolation(err) {
@@ -328,14 +349,14 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 				log.Printf("exercises: skipping upstream %s: no English base row for its %q translation", it.ID, locale)
 				continue
 			}
-			baseDesc := ""
+			baseDesc, baseSteps := "", "[]"
 			if descEN {
-				baseDesc = desc
+				baseDesc, baseSteps = desc, string(stepsJSON)
 			}
 			nameRes, err := byName.Exec(
 				name, it.MuscleGroup, string(secondaryJSON), it.Category,
-				it.Equipment, baseDesc, it.ImageURL(imageBase), it.ID, it.Slug,
-				descEnglish,
+				it.Equipment, baseDesc, baseSteps, it.ImageURL(imageBase), it.ID, it.Slug,
+				descEnglish, stepsEnglish,
 			)
 			if err != nil {
 				return nil, err
@@ -376,7 +397,7 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 
 // nameHolder reports which local row holds name, for the log line when an upstream exercise cannot take it.
 func nameHolder(tx *sql.Tx, name string) (id int64, oedbID string, err error) {
-	err = tx.QueryRow(`SELECT id, COALESCE(oedb_id, '') FROM exercises WHERE name = ?`, name).Scan(&id, &oedbID)
+	err = tx.QueryRow(`SELECT id, COALESCE(oedb_id, '') FROM exercises WHERE name = ? AND owner_user_id IS NULL`, name).Scan(&id, &oedbID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", nil
 	}
@@ -407,7 +428,7 @@ func replaceTranslation(tx *sql.Tx, it oedb.Exercise, locale string, nameEN, des
 		return nil
 	}
 
-	served, name, desc, origin := NormalizeLocale(it.Translation.NameLocale), "", "", "human"
+	served, name, desc, steps, origin := NormalizeLocale(it.Translation.NameLocale), "", "", "[]", "human"
 	if nameEN {
 		served = NormalizeLocale(it.Translation.InstructionsLocale)
 	} else {
@@ -418,215 +439,34 @@ func replaceTranslation(tx *sql.Tx, it oedb.Exercise, locale string, nameEN, des
 	}
 	if !descEN {
 		desc = it.Description()
+		raw, err := json.Marshal(it.Steps())
+		if err != nil {
+			return err
+		}
+		steps = string(raw)
 		if it.Translation.InstructionsMachineOrigin {
 			origin = "machine"
 		}
 	}
 	_, err := tx.Exec(
-		`INSERT INTO exercise_translations (exercise_id, locale, name, description, origin)
-		 VALUES (?, ?, ?, ?, ?)
+		`INSERT INTO exercise_translations (exercise_id, locale, name, description, instructions, origin)
+		 VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(exercise_id, locale) DO UPDATE SET
-		   name = excluded.name, description = excluded.description, origin = excluded.origin`,
-		exerciseID, served, name, desc, origin,
+		   name = excluded.name, description = excluded.description,
+		   instructions = excluded.instructions, origin = excluded.origin`,
+		exerciseID, served, name, desc, steps, origin,
 	)
 	return err
 }
 
-// UseCatalog points this store at an upstream open-exercise-db instance.
-//
-// Optional by design: with no catalog the store answers from the local table
-// alone, which is both the pre-oedb behaviour and the behaviour every test
-// exercises. Nothing in Lyftr requires the network to work.
-func (s *ExerciseStore) UseCatalog(c *oedb.Client) { s.catalog = c }
+// UseSnapshot points the catalog pass at oedb's static snapshot. With none the store
+// answers from the local table alone, which is also what every request does once a pass
+// has filled it: nothing in Lyftr needs the network to work.
+func (s *ExerciseStore) UseSnapshot(sn *oedb.Snapshot) { s.snapshot = sn }
 
-const (
-	defaultSearchTimeout = 3 * time.Second
-	// searchBackoff is how long Search stops asking a catalog that did not answer, so
-	// one dead upstream costs one slow request, not one per keystroke.
-	searchBackoff = time.Minute
-)
-
-// searchAllowed reports whether this search may call the catalog. After a failed call
-// the answer is no until searchBackoff has passed. The first caller after that claims
-// the retry, holding the rest off for as long as its own call can take, so a catalog
-// that is still down is probed once, not by every request that arrives meanwhile.
-func (s *ExerciseStore) searchAllowed() bool {
-	until := s.searchDownUntil.Load()
-	if until == 0 {
-		return true
-	}
-	now := time.Now()
-	if now.UnixNano() < until {
-		return false
-	}
-	return s.searchDownUntil.CompareAndSwap(until, now.Add(s.searchTimeout+time.Second).UnixNano())
-}
-
-// searchFailed backs Search off the catalog when it gave no answer: a timeout or a
-// connection that never completed. An answer that says no (a 4xx for one bad query,
-// a 5xx) arrives fast, costs nothing to repeat and says nothing about the next query,
-// and a caller that gave up on its own request says nothing about the catalog.
-func (s *ExerciseStore) searchFailed(ctx context.Context, err error) {
-	var netErr net.Error
-	if ctx.Err() != nil || !(errors.Is(err, context.DeadlineExceeded) || errors.As(err, &netErr)) {
-		s.searchDownUntil.Store(0)
-		return
-	}
-	s.searchDownUntil.Store(time.Now().Add(searchBackoff).UnixNano())
-	log.Printf("exercises: catalog is not answering, serving the local copy for %s: %v", searchBackoff, err)
-}
-
-// Search answers an exercise query from the upstream catalog, recording what it
-// returns locally, and falls back to the local table when the catalog cannot be
-// reached. A catalog that does not answer is left alone for searchBackoff, so the
-// fallback is immediate rather than a timeout on every request.
-//
-// The fallback is not a nicety. oedb being down, slow, or rate-limiting must
-// never stop someone logging a workout, and the local table already holds every
-// exercise this instance has shown before — which, for an established install,
-// is most of the ones its users search for.
-func (s *ExerciseStore) Search(ctx context.Context, f ExerciseFilter) ([]models.Exercise, error) {
-	if s.catalog == nil {
-		return s.List(f)
-	}
-
-	if !s.searchAllowed() {
-		return s.List(f)
-	}
-
-	items, err := s.fetchCatalog(ctx, f)
-	if err != nil {
-		s.searchFailed(ctx, err)
-		log.Printf("exercises: catalog query failed, serving local snapshot: %v", err)
-		return s.List(f)
-	}
-
-	if err := s.ensureEnglishBase(ctx, items); err != nil {
-		s.searchFailed(ctx, err)
-		log.Printf("exercises: could not fetch English base rows, serving local snapshot: %v", err)
-		return s.List(f)
-	}
-	s.searchDownUntil.Store(0)
-
-	out, err := s.Materialize(items, s.catalog.BaseURL(), f.Locale)
-	if err != nil {
-		log.Printf("exercises: could not record catalog results, serving local snapshot: %v", err)
-		return s.List(f)
-	}
-	return out, nil
-}
-
-// ensureEnglishBase records the English row of any exercise that arrived with a
-// translated name and is not held locally yet. Materialize refuses to invent an
-// English base from translated text, so this has to happen first: the exercises are
-// re-read by id with no locale, which is the only way to learn their English name.
-func (s *ExerciseStore) ensureEnglishBase(ctx context.Context, items []oedb.Exercise) error {
-	var missing []string
-	for _, it := range items {
-		if servedInEnglish(it.Translation.NameLocale) {
-			continue
-		}
-		var held int
-		err := s.db.QueryRow(`SELECT COUNT(*) FROM exercises WHERE oedb_id = ?`, it.ID).Scan(&held)
-		if err != nil {
-			return err
-		}
-		if held == 0 {
-			missing = append(missing, it.ID)
-		}
-	}
-	if len(missing) == 0 {
-		return nil
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, s.searchTimeout)
-	defer cancel()
-	for len(missing) > 0 {
-		batch := missing[:min(len(missing), 100)]
-		missing = missing[len(batch):]
-		res, err := s.catalog.List(ctx, oedb.ListParams{IDs: batch, PerPage: len(batch)})
-		if err != nil {
-			return err
-		}
-		wanted := make(map[string]bool, len(batch))
-		for _, id := range batch {
-			wanted[id] = true
-		}
-		english := res.Exercises[:0]
-		for _, it := range res.Exercises {
-			if wanted[it.ID] {
-				english = append(english, it)
-			}
-		}
-		if _, err := s.Materialize(english, s.catalog.BaseURL(), defaultLocale); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// fetchCatalog picks between the paged endpoint and the bulk export.
-//
-// The picker asks for the whole catalog (limit=1000) to build its client-side
-// cache, and oedb rejects per_page above 100 outright rather than clamping it.
-// Rather than issue nine paged requests for that case, an unfiltered bulk read
-// goes to the export endpoint, which returns everything at once. Anything
-// filtered stays on List, where the filter is what keeps the response small.
-func (s *ExerciseStore) fetchCatalog(ctx context.Context, f ExerciseFilter) ([]oedb.Exercise, error) {
-	filtered := f.Query != "" || f.MuscleGroup != "" || f.Category != "" || f.Equipment != ""
-	// The export takes no locale, so only an English read may use it. English is
-	// sent as "" so its upstream URLs, and cache entries, are the same as before.
-	locale := NormalizeLocale(f.Locale)
-	if locale == defaultLocale {
-		locale = ""
-	}
-	if !filtered && f.Limit > 100 && f.Page < 2 && locale == "" {
-		// The export is ~300 KB and measured around 14s against the hosted
-		// instance, so it gets a deadline sized for that. It is also cached
-		// upstream-style for 900s, so only the first caller after a cold start
-		// waits at all.
-		ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		defer cancel()
-		return s.catalog.Export(ctx)
-	}
-
-	// An interactive search gets a short deadline: a picker that hangs is worse
-	// than one that falls back to the local snapshot immediately.
-	ctx, cancel := context.WithTimeout(ctx, s.searchTimeout)
-	defer cancel()
-
-	// A filtered request for more than one page walks the pages. oedb caps
-	// per_page at 100, so without this a caller asking for 1000 dumbbell
-	// exercises would silently receive the first 100 and no indication that more
-	// existed — which is what the local table used to answer in full.
-	first := f.Page
-	if first < 1 {
-		first = 1
-	}
-	var out []oedb.Exercise
-	for page := first; ; page++ {
-		res, err := s.catalog.List(ctx, oedb.ListParams{
-			Query:       f.Query,
-			MuscleGroup: f.MuscleGroup,
-			Category:    f.Category,
-			Equipment:   f.Equipment,
-			Locale:      locale,
-			Page:        page,
-			PerPage:     f.Limit - len(out),
-		})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, res.Exercises...)
-		if len(out) >= f.Limit || len(res.Exercises) == 0 {
-			return out, nil
-		}
-		// res.Total counts the whole result set, not the remainder, so it only
-		// terminates the walk once this page's offset has consumed it.
-		if (page-first+1)*len(res.Exercises) >= res.Total {
-			return out, nil
-		}
-	}
+// Search answers an exercise query from the local table, which the catalog pass fills.
+func (s *ExerciseStore) Search(_ context.Context, f ExerciseFilter) ([]models.Exercise, error) {
+	return s.List(f)
 }
 
 // ErrNoCatalog is returned by the cache-management operations on an instance with
@@ -684,62 +524,50 @@ func (s *ExerciseStore) RefreshCachedConfirmed(ctx context.Context) (int, error)
 	return s.syncCatalogWith(context.WithoutCancel(ctx), true)
 }
 
-// refresh brings one language up to date. English imports every exercise in the bulk
-// export, oedb.MaxPerPage rows per transaction so a pass never holds the single
-// connection for long. Any other language re-reads every held row by id in oedb's
-// batch size, because the export is English-only and a list call is the only way to
-// ask for a translation.
-//
-// It stops at the first failed batch and reports how many rows it did apply: the
-// rows written so far are valid, and the caller decides whether a partial pass counts.
-//
-// It reads through Revalidating, because a re-read that a cache can answer re-applies
-// what this instance already holds.
-func (s *ExerciseStore) refresh(ctx context.Context, locale string, acceptShrink bool) (int, error) {
-	if s.catalog == nil {
-		return 0, ErrNoCatalog
-	}
-	cat := s.catalog.Revalidating()
-
+// refreshFrom brings one language up to date from a validated snapshot. English imports
+// every exercise the English file lists; any other language only adds translations to rows
+// already held and visible: it never inserts a row or un-hides one the English file
+// stopped listing.
+func (s *ExerciseStore) refreshFrom(locale string, acceptShrink bool, snap *snapshotPass) (int, error) {
 	if servedInEnglish(locale) {
-		items, err := cat.Export(ctx)
-		if err != nil {
-			return 0, fmt.Errorf("%w: %w", ErrCatalogUnreachable, err)
-		}
-		done := 0
-		for start := 0; start < len(items); start += oedb.MaxPerPage {
-			out, err := s.Materialize(items[start:min(start+oedb.MaxPerPage, len(items))], s.catalog.BaseURL(), defaultLocale)
-			if err != nil {
-				return done, err
-			}
-			done += len(out)
-		}
-		// Only after the whole export imported: a half-read export must not hide anything.
-		if err := s.markUpstreamMissing(items, acceptShrink); err != nil {
-			return done, err
-		}
-		return done, nil
+		return s.importEnglish(snap.items(locale), snap.URL, acceptShrink)
 	}
-
 	held, err := s.cachedOedbIDs()
 	if err != nil {
 		return 0, err
 	}
-
-	ids := make([]string, 0, len(held))
-	for id := range held {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-
-	done := 0
-	for start := 0; start < len(ids); start += oedb.MaxPerPage {
-		end := min(start+oedb.MaxPerPage, len(ids))
-		res, err := cat.List(ctx, oedb.ListParams{IDs: ids[start:end], Locale: locale, PerPage: oedb.MaxPerPage})
-		if err != nil {
-			return done, fmt.Errorf("%w: %w", ErrCatalogUnreachable, err)
+	var items []oedb.Exercise
+	for _, it := range snap.items(locale) {
+		if held[it.ID] {
+			items = append(items, it)
 		}
-		out, err := s.Materialize(res.Exercises, s.catalog.BaseURL(), locale)
+	}
+	return s.materializeChunks(items, snap.URL, locale)
+}
+
+// importEnglish writes the complete English catalog, then hides held rows it no longer lists.
+func (s *ExerciseStore) importEnglish(items []oedb.Exercise, imageBase string, acceptShrink bool) (int, error) {
+	done, err := s.materializeChunks(items, imageBase, defaultLocale)
+	if err != nil {
+		return done, err
+	}
+	// Only after the whole export imported: a half-read export must not hide anything.
+	if err := s.markUpstreamMissing(items, acceptShrink); err != nil {
+		return done, err
+	}
+	return done, nil
+}
+
+// materializeChunkSize is how many rows one transaction records, so a pass never holds the
+// single connection for long.
+const materializeChunkSize = 100
+
+// materializeChunks records items materializeChunkSize at a time. Relative image URLs
+// resolve against imageBase, the snapshot base the items were read from.
+func (s *ExerciseStore) materializeChunks(items []oedb.Exercise, imageBase, locale string) (int, error) {
+	done := 0
+	for start := 0; start < len(items); start += materializeChunkSize {
+		out, err := s.Materialize(items[start:min(start+materializeChunkSize, len(items))], imageBase, locale)
 		if err != nil {
 			return done, err
 		}
@@ -811,21 +639,24 @@ func (s *ExerciseStore) markUpstreamMissing(items []oedb.Exercise, acceptShrink 
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
 		log.Printf("exercises: %d exercises no longer in the upstream catalog; hidden from search, kept for history", n)
-		// A cached search answer still lists them, and recording it would un-hide them
-		// until the next pass.
-		s.catalog.DropCache()
 	}
 	return nil
 }
 
-// PrimeQuery materializes whatever the catalog returns for one search term.
-//
-// This is how a caller that needs specific exercises to exist locally — demo data
-// building a routine, say — gets them, so it does not wait for the scheduled pass.
-func (s *ExerciseStore) PrimeQuery(ctx context.Context, query string) error {
-	if s.catalog == nil {
+// EnsureCatalog runs one catalog pass when this instance holds no visible upstream rows, so
+// a caller that needs particular exercises to exist locally (demo data building a routine)
+// does not wait for the scheduled pass. Otherwise it does nothing.
+func (s *ExerciseStore) EnsureCatalog(ctx context.Context) error {
+	if s.snapshot == nil {
 		return ErrNoCatalog
 	}
-	_, err := s.Search(ctx, ExerciseFilter{Query: query, Limit: 25})
+	var held bool
+	if err := s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM exercises WHERE oedb_id IS NOT NULL AND upstream_missing_at IS NULL)`).Scan(&held); err != nil {
+		return err
+	}
+	if held {
+		return nil
+	}
+	_, err := s.syncCatalog(ctx)
 	return err
 }

@@ -1890,7 +1890,7 @@ func TestRequestLanguage(t *testing.T) {
 }
 
 func TestSearchFood_offURLCarriesLanguage(t *testing.T) {
-	const tail = "&cc=world&page_size=20&page=1&fields=code,product_name,product_name_en,"
+	const tail = "&page_size=20&page=1&fields=code,product_name,product_name_en,"
 	const rest = "brands,nutriments,serving_size,image_url"
 	cases := []struct{ path, want string }{
 		{"/api/v1/food/search?q=leche&locale=es", "q=leche&langs=es,en" + tail + "product_name_es," + rest},

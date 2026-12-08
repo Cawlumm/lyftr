@@ -31,7 +31,10 @@ const activeHref = '/workouts/active' as unknown as Href
 export function ProgramCard({ program, onPress, onDeleted }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
-  const { session, startSession } = useWorkoutSession()
+  // Only the action, not the session: subscribing to the whole store re-rendered this (often
+  // hidden, still-mounted) screen on every set tick of a live workout. Whether one is running is
+  // read when Start is pressed.
+  const startSession = useWorkoutSession((s) => s.startSession)
   const [confirming, setConfirming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dayPickFor, setDayPickFor] = useState<Program | null>(null)
@@ -40,7 +43,9 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   const totalSets = programSetCount(program)
   const dayCount = program.days?.length ?? 0
   const today = todaysDay(program)
-  const thumbnailUrl = allExercises(program)[0]?.exercise?.image_url
+  const firstEx = allExercises(program)[0]
+  const thumbnailUrl = firstEx?.exercise?.image_url
+  const thumbnailPhoto = firstEx ? { exerciseId: firstEx.exercise_id, photoId: firstEx.exercise?.photo_id } : undefined
 
   const beginSession = (day: ProgramDay) => {
     startSession(sessionNameForDay(program, day), activeSessionExercisesForDay(day), program.id, day.id)
@@ -54,7 +59,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   const handleStart = () => {
     // navigate (not push): programs → workouts is a cross-tab jump; push corrupts the
     // native tab/back stack (the "can't get off the workout from a program" bug).
-    if (session) { router.navigate(startHref); return }
+    if (useWorkoutSession.getState().session) { router.navigate(startHref); return }
     if (isDayStartable(today)) {
       beginSession(today)
       return
@@ -75,7 +80,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
 
   const body = (
     <>
-      <ExerciseImage url={thumbnailUrl} fallbackIcon={BookOpen} />
+      <ExerciseImage url={thumbnailUrl} photo={thumbnailPhoto} fallbackIcon={BookOpen} />
       <View className="flex-1">
         <AppText variant="subheading" numberOfLines={1}>{program.name}</AppText>
         <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">
@@ -193,7 +198,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
         onClose={() => setMenuOpen(false)}
         header={
           <View className="flex-row items-center gap-3">
-            <ExerciseImage url={thumbnailUrl} size="hero" fallbackIcon={BookOpen} />
+            <ExerciseImage url={thumbnailUrl} photo={thumbnailPhoto} size="hero" fallbackIcon={BookOpen} />
             <View className="flex-1">
               <AppText variant="subheading" numberOfLines={1}>{program.name}</AppText>
               <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">

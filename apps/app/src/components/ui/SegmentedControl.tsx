@@ -1,6 +1,6 @@
 import { Platform, Pressable, Text, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { interactive } from './interaction'
+import { touchTarget } from './interaction'
 
 interface Option<T extends string> {
   value: T
@@ -13,11 +13,15 @@ interface Props<T extends string> {
   onChange: (v: T) => void
   size?: 'sm' | 'md'
   className?: string
+  /** Shown but not pressable (a control that waits on another choice); each segment says so. */
+  disabled?: boolean
 }
 
-const ITEM: Record<'sm' | 'md', { item: string; text: string }> = {
-  sm: { item: 'py-1.5 rounded-md', text: 'text-xs' },
-  md: { item: 'py-2.5 rounded-lg', text: 'text-sm' },
+// `box` is the segment's smallest size, which the tap area is padded out from (a segment is
+// flex-1, so its width is whatever the row gives it; sm rows of three come to about 38px).
+const ITEM: Record<'sm' | 'md', { item: string; text: string; box: [number, number] }> = {
+  sm: { item: 'py-1.5 rounded-md', text: 'text-xs', box: [38, 30] },
+  md: { item: 'py-2.5 rounded-lg', text: 'text-sm', box: [44, 42] },
 }
 
 // Mirrors web ui/SegmentedControl: pill container on the overlay surface, active
@@ -29,17 +33,20 @@ export function SegmentedControl<T extends string>({
   onChange,
   size = 'md',
   className = '',
+  disabled = false,
 }: Props<T>) {
   const s = ITEM[size]
+  const hit = touchTarget(...s.box)
   return (
-    <View className={`flex-row gap-1 bg-surface-overlay rounded-xl p-1 ${className}`}>
+    <View className={`flex-row gap-1 bg-surface-overlay rounded-xl p-1 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
       {options.map((opt) => {
         const active = opt.value === value
         return (
           <Pressable
             key={opt.value}
             accessibilityRole="button"
-            accessibilityState={{ selected: active }}
+            accessibilityState={{ selected: active, disabled }}
+            disabled={disabled}
             // react-native-web does not turn accessibilityState into DOM attributes, and
             // aria-selected is not valid on a button, so the chosen segment is a pressed toggle.
             {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
@@ -50,15 +57,20 @@ export function SegmentedControl<T extends string>({
               Haptics.selectionAsync().catch(() => {})
               onChange(opt.value)
             }}
-            className={`flex-1 items-center justify-center ${s.item} ${
-              active ? 'bg-surface-raised border border-surface-border' : ''
-            } ${interactive(active ? '' : 'hover:bg-surface-raised/60')}`}
+            style={hit.style}
+            className={`flex-1 ${hit.outer}`}
           >
-            <Text
-              className={`font-sans-semibold ${s.text} ${active ? 'text-tx-primary' : 'text-tx-muted'}`}
+            <View
+              className={`items-center justify-center ${s.item} ${
+                active ? 'bg-surface-raised border border-surface-border' : 'group-hover/hit:bg-surface-raised/60'
+              } ${hit.inner}`}
             >
-              {opt.label}
-            </Text>
+              <Text
+                className={`font-sans-semibold ${s.text} ${active ? 'text-tx-primary' : 'text-tx-muted'}`}
+              >
+                {opt.label}
+              </Text>
+            </View>
           </Pressable>
         )
       })}

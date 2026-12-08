@@ -2,13 +2,18 @@ package stores
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"runtime/debug"
 	"sort"
+	"strings"
 	"time"
+
+	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/oedb"
 )
 
 // CatalogSyncInterval is how long an upstream correction or a new translation takes to
@@ -25,17 +30,33 @@ const (
 	syncFailureOther       = "other"
 )
 
-// localeSyncTimeout bounds locale discovery and each language, so a hung upstream cannot
-// stall the loop. A var so a test can shrink it.
+// localeSyncTimeout bounds reading the snapshot, so a hung upstream cannot stall the loop.
+// A var so a test can shrink it.
 var localeSyncTimeout = 2 * time.Minute
 
 // RunCatalogSync imports every catalog exercise in English and then re-reads every held
 // one in every other language the catalog offers, once at start and then every interval,
-// sooner while a pass is failing. No request triggers it
-// or waits on it; it blocks until ctx is done, so callers run it in a goroutine.
+// sooner while a pass is failing. A start within the interval of the last clean pass
+// waits out the rest of it instead, so a restart loop is not a sync loop. No request
+// triggers it or waits on it; it blocks until ctx is done, so callers run it in a goroutine.
 func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration) {
-	if s.catalog == nil {
+	if s.snapshot == nil {
 		return
+	}
+	if err := s.loadSyncState(); err != nil {
+		log.Printf("exercises: reading the last catalog pass failed, syncing now: %v", err)
+	}
+	s.statusMu.Lock()
+	st := s.status
+	s.statusMu.Unlock()
+	if next, ok := bootSkip(st, s.catalogHeld(), time.Now(), every); ok {
+		s.setNextAttempt(&next)
+		log.Printf("exercises: catalog last synced at %s, next pass at %s", st.LastSyncedAt.Format(time.RFC3339), next.Format(time.RFC3339))
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Until(next)):
+		}
 	}
 	failures := 0
 	for {
@@ -64,24 +85,153 @@ func (s *ExerciseStore) setNextAttempt(t *time.Time) {
 	s.status.NextAttemptAt = t
 }
 
-// recordPass is the one place a finished pass is written to the status. A failed pass
-// leaves LastSyncedAt at the last clean one.
-func (s *ExerciseStore) recordPass(started time.Time, err error) {
+// bootSkip decides whether the first pass after a start can wait, and until when. Only a
+// clean last pass inside the interval, over a catalog still held in English and at least
+// one other language, may skip: never synced, failed, stale, a clock set back, or a
+// stamp over an emptied catalog all sync now.
+func bootSkip(st models.ExerciseCacheStatus, held bool, now time.Time, every time.Duration) (time.Time, bool) {
+	if !held || st.LastSyncedAt == nil || st.LastFailure != nil {
+		return time.Time{}, false
+	}
+	age := now.Sub(*st.LastSyncedAt)
+	if age < 0 || age >= every {
+		return time.Time{}, false
+	}
+	return st.LastSyncedAt.Add(every).UTC(), true
+}
+
+// catalogHeld reports whether this instance holds visible catalog rows and translations
+// for them. A database error reads as not held, so the pass runs.
+func (s *ExerciseStore) catalogHeld() bool {
+	var held bool
+	err := s.db.QueryRow(`SELECT
+		EXISTS (SELECT 1 FROM exercises WHERE oedb_id IS NOT NULL AND upstream_missing_at IS NULL)
+		AND EXISTS (SELECT 1 FROM exercise_translations)`).Scan(&held)
+	return err == nil && held
+}
+
+// loadSyncState reads the last recorded pass into the status, so seed-status is truthful
+// straight after a restart.
+func (s *ExerciseStore) loadSyncState() error {
+	var attempt string
+	var synced, failure, source, generated, msource sql.NullString
+	err := s.db.QueryRow(`SELECT last_attempt_at, last_synced_at, last_failure, catalog_source, catalog_generated_at, catalog_manifest_source FROM catalog_sync WHERE id = 1`).
+		Scan(&attempt, &synced, &failure, &source, &generated, &msource)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	at, err := time.Parse(time.RFC3339Nano, attempt)
+	if err != nil {
+		return err
+	}
+	var syncedAt *time.Time
+	if synced.Valid {
+		t, err := time.Parse(time.RFC3339Nano, synced.String)
+		if err != nil {
+			return err
+		}
+		syncedAt = &t
+	}
+	var reason, src *string
+	if failure.Valid {
+		reason = &failure.String
+	}
+	if source.Valid {
+		src = &source.String
+	}
+	var genAt *time.Time
+	if generated.Valid {
+		if t, err := time.Parse(time.RFC3339Nano, generated.String); err == nil {
+			t = t.UTC()
+			genAt = &t
+		}
+	}
 	s.statusMu.Lock()
 	defer s.statusMu.Unlock()
+	at = at.UTC()
+	s.status.LastAttemptAt = &at
+	s.status.LastSyncedAt = syncedAt
+	s.status.LastFailure = reason
+	s.status.CatalogSource = src
+	s.status.CatalogGeneratedAt = genAt
+	s.status.CatalogManifestSource = nil
+	if msource.Valid {
+		s.status.CatalogManifestSource = &msource.String
+	}
+	return nil
+}
+
+// passRecord is what a clean pass tells the status about the copy it applied.
+type passRecord struct {
+	source      string
+	generatedAt *time.Time
+	// manifestSource is the catalog the snapshot says it was built from; set with generatedAt.
+	manifestSource string
+}
+
+// (A nil generatedAt keeps the recorded one.)
+//
+// recordPass is the one place a finished pass is written to the status, in memory and in
+// catalog_sync. A failed pass leaves LastSyncedAt, the source and its generated_at at the
+// last clean one.
+func (s *ExerciseStore) recordPass(started time.Time, err error, rec passRecord) {
+	s.statusMu.Lock()
 	at := started.UTC()
 	s.status.LastAttemptAt = &at
 	if err == nil {
 		now := time.Now().UTC()
 		s.status.LastSyncedAt = &now
 		s.status.LastFailure = nil
-		return
+		if rec.source != "" {
+			src := rec.source
+			s.status.CatalogSource = &src
+			// A nil stamp leaves the recorded one alone.
+			if rec.generatedAt != nil {
+				s.status.CatalogGeneratedAt = rec.generatedAt
+				ms := rec.manifestSource
+				s.status.CatalogManifestSource = &ms
+			}
+		}
+	} else {
+		reason := syncFailureOther
+		if errors.Is(err, ErrCatalogUnreachable) {
+			reason = syncFailureUnreachable
+		}
+		s.status.LastFailure = &reason
 	}
-	reason := syncFailureOther
-	if errors.Is(err, ErrCatalogUnreachable) {
-		reason = syncFailureUnreachable
+	st := s.status
+	s.statusMu.Unlock()
+	// Losing this write costs one extra pass at the next start, never a skipped one: the
+	// row it would replace is older.
+	if perr := s.persistSyncState(st); perr != nil {
+		log.Printf("exercises: recording the catalog pass failed: %v", perr)
 	}
-	s.status.LastFailure = &reason
+}
+
+func (s *ExerciseStore) persistSyncState(st models.ExerciseCacheStatus) error {
+	// A store with no database (a test inducing a panic) has nowhere to write.
+	if s.db == nil {
+		return nil
+	}
+	var synced any
+	if st.LastSyncedAt != nil {
+		synced = st.LastSyncedAt.Format(time.RFC3339Nano)
+	}
+	var generated any
+	if st.CatalogGeneratedAt != nil {
+		generated = st.CatalogGeneratedAt.UTC().Format(time.RFC3339Nano)
+	}
+	_, err := s.db.Exec(`INSERT INTO catalog_sync (id, last_attempt_at, last_synced_at, last_failure, catalog_source, catalog_generated_at, catalog_manifest_source)
+		VALUES (1, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET last_attempt_at = excluded.last_attempt_at,
+			last_synced_at = excluded.last_synced_at, last_failure = excluded.last_failure,
+			catalog_source = excluded.catalog_source, catalog_generated_at = excluded.catalog_generated_at,
+			catalog_manifest_source = excluded.catalog_manifest_source`,
+		st.LastAttemptAt.Format(time.RFC3339Nano), synced, st.LastFailure, st.CatalogSource, generated, st.CatalogManifestSource)
+	return err
 }
 
 // retryDelay is the wait after the failures-th consecutive failed pass, never longer than
@@ -94,15 +244,15 @@ func retryDelay(failures int, every time.Duration) time.Duration {
 // syncCatalog is the one catalog pass. English goes first, because it creates the rows
 // every translation attaches to; the other languages follow. The int is how many
 // exercises the English pass recorded. A language that fails does not stop the rest.
-// After a discovery that listed languages, translations in languages no longer offered
-// are deleted; a failed or empty discovery deletes nothing.
+// Translations in languages the manifest no longer lists are deleted. When no snapshot
+// can be loaded the pass fails with ErrCatalogUnreachable and changes nothing.
 func (s *ExerciseStore) syncCatalog(ctx context.Context) (int, error) {
 	return s.syncCatalogWith(ctx, false)
 }
 
 // syncCatalogWith is syncCatalog with the shrink guard optionally lifted for this pass.
 func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) (_ int, err error) {
-	if s.catalog == nil {
+	if s.snapshot == nil {
 		return 0, ErrNoCatalog
 	}
 	if !s.syncing.CompareAndSwap(false, true) {
@@ -112,7 +262,8 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 	started := time.Now()
 	// Deferred after the flag's release, so it runs first: a reader never sees the pass
 	// finished with the old outcome.
-	defer func() { s.recordPass(started, err) }()
+	var rec passRecord
+	defer func() { s.recordPass(started, err, rec) }()
 	// Runs before recordPass, so a panic is recorded as the failed pass it was, and the
 	// scheduler goroutine survives to retry instead of taking the whole server down.
 	defer func() {
@@ -121,30 +272,34 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 			log.Printf("exercises: %v\n%s", err, debug.Stack())
 		}
 	}()
-	dctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
-	codes, err := s.catalog.Revalidating().Locales(dctx)
-	cancel()
+	snap, err := s.loadSnapshot(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", ErrCatalogUnreachable, err)
 	}
+	gen := snap.GeneratedAt
+	rec = passRecord{source: snapshotSource(snap), generatedAt: &gen, manifestSource: snap.Source}
+	if snap.Unchanged {
+		held, _ := s.cachedOedbIDs()
+		log.Printf("exercises: snapshot generated %s is the one already applied; nothing to import", gen.Format(time.RFC3339))
+		return len(held), nil
+	}
 	seen := map[string]bool{}
 	var locales []string
-	for _, c := range codes {
+	for _, c := range snap.Locales {
 		if l := NormalizeLocale(c); l != defaultLocale && !seen[l] {
 			seen[l] = true
 			locales = append(locales, l)
+			snap.alias[l] = c
 		}
 	}
 	var errs []error
-	if len(codes) > 0 {
-		offered := make([]string, 0, len(seen))
-		for l := range seen {
-			offered = append(offered, l)
-		}
-		if err := s.purgeDroppedLocales(offered); err != nil {
-			errs = append(errs, err)
-			log.Printf("exercises: purging dropped languages failed: %.200v", err)
-		}
+	offered := make([]string, 0, len(seen))
+	for l := range seen {
+		offered = append(offered, l)
+	}
+	if err := s.purgeDroppedLocales(offered); err != nil {
+		errs = append(errs, err)
+		log.Printf("exercises: purging dropped languages failed: %.200v", err)
 	}
 	// replaceTranslation for es-MX deletes the es row it falls back over, so every
 	// regional tag must be synced before its base language.
@@ -152,9 +307,7 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 	locales = append([]string{defaultLocale}, locales...)
 	english := 0
 	for _, l := range locales {
-		lctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
-		n, err := s.refresh(lctx, l, acceptShrink)
-		cancel()
+		n, err := s.refreshFrom(l, acceptShrink, snap)
 		if l == defaultLocale {
 			english = n
 		}
@@ -204,6 +357,67 @@ func (s *ExerciseStore) purgeDroppedLocales(offered []string) error {
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
 		log.Printf("exercises: removed %d translations in languages the catalog no longer offers", n)
+	}
+	return nil
+}
+
+// maxSnapshotSkew is how far ahead of this clock a manifest may claim to be.
+const maxSnapshotSkew = 10 * time.Minute
+
+// snapshotPass is a validated snapshot a pass imports from.
+type snapshotPass struct {
+	*oedb.LoadedSnapshot
+	// alias maps a normalized locale to the code the manifest spelled it with.
+	alias map[string]string
+}
+
+func (p *snapshotPass) items(locale string) []oedb.Exercise {
+	if c, ok := p.alias[locale]; ok {
+		return p.Exercises[c]
+	}
+	return p.Exercises[locale]
+}
+
+func snapshotSource(p *snapshotPass) string { return "snapshot:" + p.URL }
+
+// loadSnapshot reads the configured snapshots and returns the first that validates, or the
+// reason every one failed. Only loading and validation fail here: once a snapshot is
+// chosen, an import error is the pass's error.
+func (s *ExerciseStore) loadSnapshot(ctx context.Context) (*snapshotPass, error) {
+	lctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
+	defer cancel()
+	got, err := s.snapshot.Load(lctx, s.snapshotAccept)
+	if err != nil {
+		return nil, err
+	}
+	return &snapshotPass{LoadedSnapshot: got, alias: map[string]string{}}, nil
+}
+
+// snapshotAccept refuses a manifest from the future, or older than the copy already
+// applied, so a rolled-back publisher cannot rewind an install. Age alone is never a
+// reason: static data built from git is as valid in a year as on the day it was built. A
+// manifest equal to the copy the last clean pass applied from a snapshot needs no import.
+func (s *ExerciseStore) snapshotAccept(m oedb.Manifest) error {
+	now := time.Now()
+	// A clock set wrong on the publisher must not pin the install to a stamp nothing newer can beat.
+	if m.GeneratedAt.After(now.Add(maxSnapshotSkew)) || m.Published().After(now.Add(maxSnapshotSkew)) {
+		return fmt.Errorf("generated %s, published %s: in the future", m.GeneratedAt.Format(time.RFC3339), m.Published().Format(time.RFC3339))
+	}
+	s.statusMu.Lock()
+	st := s.status
+	s.statusMu.Unlock()
+	// A stamp means something only against a manifest of the same catalog: one built
+	// from a different source (OEDB_CATALOG_URLS changed) is accepted and imported.
+	if st.CatalogGeneratedAt == nil || st.CatalogManifestSource == nil || *st.CatalogManifestSource != m.Source {
+		return nil
+	}
+	rec := *st.CatalogGeneratedAt
+	if m.GeneratedAt.Before(rec) {
+		return fmt.Errorf("generated %s, older than the %s already applied", m.GeneratedAt.Format(time.RFC3339), rec.Format(time.RFC3339))
+	}
+	if m.GeneratedAt.Equal(rec) && st.LastFailure == nil && st.LastSyncedAt != nil &&
+		st.CatalogSource != nil && strings.HasPrefix(*st.CatalogSource, "snapshot:") && s.catalogHeld() {
+		return oedb.ErrSnapshotUnchanged
 	}
 	return nil
 }

@@ -1,13 +1,19 @@
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { Dumbbell, Plus } from '../ui/icons'
-import { useTranslation, type Exercise } from '@lyftr/shared'
-import { EmptyState } from '../ui'
-import { ExerciseFormCard } from '../workouts/ExerciseFormCard'
+import {
+  moveItem, normaliseSupersets, occurrenceKeys, useTranslation, type Exercise,
+} from '@lyftr/shared'
+import { EmptyState, TOUCH_MIN, touchTarget } from '../ui'
+import { ExerciseFormList } from '../workouts/ExerciseFormCard'
 import { ExercisePicker } from '../workouts/ExercisePicker'
+import { ReorderButton, ReorderExercisesSheet } from '../workouts/ReorderExercisesSheet'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useTheme } from '../../theme/useTheme'
 import type { DayExerciseDraft } from './types'
+
+// Full width, so only the 36px height is padded out.
+const ADD_EXERCISE = touchTarget(TOUCH_MIN, 36)
 
 interface Props {
   exercises: DayExerciseDraft[]
@@ -29,6 +35,7 @@ export function DayExercisesEditor({
   const { t } = useTranslation()
   const { accent } = useTheme()
   const [showPicker, setShowPicker] = useState(false)
+  const [showReorder, setShowReorder] = useState(false)
 
   const addExercise = (exercise: Exercise) => {
     onCacheExercise(exercise)
@@ -37,6 +44,7 @@ export function DayExercisesEditor({
       notes: '',
       rest_seconds: restSecondsDefault,
       sets: [{ set_number: 1, reps: 0, weight: 0 }],
+      superset_group: null,
     }])
     setShowPicker(false)
   }
@@ -47,7 +55,7 @@ export function DayExercisesEditor({
   // handler prop, which invalidates its memo for every card, not just the edited
   // one (the visible lag when a program has many exercises).
   const removeExercise = useStableCallback((index: number) =>
-    onChange(exercises.filter((_, i) => i !== index)))
+    onChange(normaliseSupersets(exercises.filter((_, i) => i !== index))))
 
   const addSet = useStableCallback((exIdx: number) => {
     onChange(exercises.map((ex, i) => {
@@ -73,18 +81,31 @@ export function DayExercisesEditor({
     onChange(exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, rest_seconds: secs })))
   })
 
+  const openReorder = useStableCallback(() => setShowReorder(true))
+  const moveExercise = useStableCallback((from: number, to: number) =>
+    onChange(normaliseSupersets(moveItem(exercises, from, to))))
+
+  const rewrite = useStableCallback((fn: (rows: DayExerciseDraft[]) => DayExerciseDraft[]) => onChange(fn(exercises)))
+
   const selectedIds = exercises.map((e) => e.exercise_id)
+  const rowKeys = occurrenceKeys(selectedIds)
 
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setShowPicker(true)}
-        className="mb-3 flex-row items-center justify-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2.5 active:scale-95"
-      >
-        <Plus size={13} color="#ffffff" />
-        <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
-      </Pressable>
+      <View className="mb-3 flex-row items-center gap-2">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowPicker(true)}
+          style={ADD_EXERCISE.style}
+          className={`flex-1 active:scale-95 ${ADD_EXERCISE.outer}`}
+        >
+          <View className={`flex-row items-center justify-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2.5 group-hover/hit:bg-brand-600 ${ADD_EXERCISE.inner}`}>
+            <Plus size={13} color="#ffffff" />
+            <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
+          </View>
+        </Pressable>
+        {exercises.length > 1 ? <ReorderButton onPress={openReorder} /> : null}
+      </View>
 
       {exercises.length === 0 ? (
         <View className="rounded-2xl border border-dashed border-surface-border">
@@ -92,24 +113,20 @@ export function DayExercisesEditor({
         </View>
       ) : (
         <View className="gap-4">
-          {exercises.map((dayEx, exIdx) => (
-            <ExerciseFormCard
-              key={exIdx}
-              index={exIdx}
-              exercise={pickerExercises[dayEx.exercise_id]}
-              notes={dayEx.notes}
-              sets={dayEx.sets}
-              restSeconds={dayEx.rest_seconds ?? 90}
-              unit={unit}
-              onRemove={removeExercise}
-              onNotesChange={updateExNotes}
-              onAddSet={addSet}
-              onRemoveSet={removeSet}
-              onUpdateSet={updateSet}
-              onRestChange={setExRest}
-              inputAccessoryViewID={inputAccessoryViewID}
-            />
-          ))}
+          <ExerciseFormList
+            exercises={exercises}
+            rowKeys={rowKeys}
+            pickerExercises={pickerExercises}
+            unit={unit}
+            onRewrite={rewrite}
+            onRemove={removeExercise}
+            onNotesChange={updateExNotes}
+            onAddSet={addSet}
+            onRemoveSet={removeSet}
+            onUpdateSet={updateSet}
+            onRestChange={setExRest}
+            inputAccessoryViewID={inputAccessoryViewID}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('workouts.form.addExerciseLabel')}
@@ -125,6 +142,14 @@ export function DayExercisesEditor({
       {showPicker && (
         <ExercisePicker selectedIds={selectedIds} onSelect={addExercise} onClose={() => setShowPicker(false)} />
       )}
+      <ReorderExercisesSheet
+        open={showReorder}
+        names={exercises.map((e) => pickerExercises[e.exercise_id]?.name ?? t('workouts.form.exerciseFallback'))}
+        rowKeys={rowKeys}
+        groups={exercises.map((e) => e.superset_group)}
+        onMove={moveExercise}
+        onClose={() => setShowReorder(false)}
+      />
     </View>
   )
 }

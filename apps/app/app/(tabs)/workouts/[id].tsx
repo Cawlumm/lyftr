@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import {
-  ArrowLeft, ChevronRight, Clock, Edit2, Layers, Pause, TimerOff, Trash2, TrendingUp,
+  ArrowLeft, ChevronRight, Clock, Edit2, Layers, TimerOff, Trash2, TrendingUp,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, displayVolume, displayWeight, weightShort, type Workout, type Set as WorkoutSet, workoutDay, restLabel, calcVolume, countWorkingSets, exerciseVolume, formatDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, displayVolume, displayWeight, weightShort, type Workout, type Set as WorkoutSet, workoutDay, calcVolume, countWorkingSets, exerciseVolume, formatDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, ErrorState, Loading, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
-import { interactive } from '../../../src/components/ui/interaction'
+import { interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { ExerciseImage } from '../../../src/components/workouts/ExerciseImage'
+import { ExerciseThumb } from '../../../src/components/workouts/superset'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
-import { muscleColor, muscleLabel } from '../../../src/utils/exerciseUtils'
+import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
+import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 
 // Exercise-detail leaf (workouts/exercise/[exerciseId]) — 1:1 port of web ExerciseDetail.
@@ -39,22 +41,13 @@ function SetChip({ set, isBest, unit }: { set: WorkoutSet; isBest: boolean; unit
   )
 }
 
-function MuscleBadge({ muscle }: { muscle: string }) {
-  const { colors } = useTheme()
-  const tint = muscleColor(muscle)
-  return (
-    <View className={`px-1.5 py-0.5 rounded ${tint?.chip ?? 'bg-surface-muted'}`}>
-      {/* Tint via inline style — see exerciseUtils.ts for why not a className. */}
-      <AppText variant="caption" className="capitalize" style={{ color: tint?.text ?? colors.txMuted }}>
-        {muscleLabel(muscle)}
-      </AppText>
-    </View>
-  )
-}
+// Edit and Delete are 36px tall; only their height needs padding out (Edit is wider than 44).
+const editHit = touchTarget(75, 36)
 
 export default function WorkoutDetail() {
   const pillInset = useSessionPillInset()
   const { t } = useTranslation()
+  const cardLabel = useSupersetCardLabel()
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -127,6 +120,8 @@ export default function WorkoutDetail() {
   const totalVolume = displayVolume(calcVolume(workout), wUnit)
   const totalSets = countWorkingSets(workout)
   const durationMin = Math.round(workout.duration / 60)
+  const backHit = touchTarget(92, 19)
+  const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
 
   return (
     <Screen maxWidth="medium">
@@ -137,11 +132,13 @@ export default function WorkoutDetail() {
             <Pressable
               onPress={goBack}
               accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
-              hitSlop={8}
-              className={`flex-row items-center gap-1.5 rounded-md active:opacity-60 ${interactive('hover:opacity-80')}`}
+              style={backHit.style}
+              className={`active:opacity-60 ${backHit.outer}`}
             >
-              <ArrowLeft size={16} color={colors.txMuted} />
-              <AppText variant="body" color="muted">{t('workouts.detail.back')}</AppText>
+              <View className={`flex-row items-center gap-1.5 rounded-md group-hover/hit:opacity-80 ${backHit.inner}`}>
+                <ArrowLeft size={16} color={colors.txMuted} />
+                <AppText variant="body" color="muted">{t('workouts.detail.back')}</AppText>
+              </View>
             </Pressable>
             <View className="flex-row items-center gap-2">
               {/* Clear hierarchy over two competing colored squares: Edit is the
@@ -151,21 +148,25 @@ export default function WorkoutDetail() {
               <Pressable
                 {...linkProps(`/workouts/${workout.id}/edit`, () => router.push(`/workouts/${workout.id}/edit`))}
                 accessibilityLabel={t('workouts.detail.editLabel')}
-                hitSlop={6}
-                className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 active:scale-95 ${interactive('hover:bg-brand-500/20')}`}
+                style={editHit.style}
+                className={`active:scale-95 ${editHit.outer}`}
               >
-                <Edit2 size={15} color={accent} strokeWidth={2.2} />
-                <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
+                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 group-hover/hit:bg-brand-500/20 ${editHit.inner}`}>
+                  <Edit2 size={15} color={accent} strokeWidth={2.2} />
+                  <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
+                </View>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('workouts.detail.deleteLabel')}
                 onPress={() => setConfirming(true)}
                 disabled={remove.busy}
-                hitSlop={6}
-                className={`h-9 w-9 items-center justify-center rounded-lg active:bg-error-500/10 ${remove.busy ? 'opacity-40' : ''} ${interactive('hover:bg-error-500/10', { disabled: remove.busy })}`}
+                style={deleteHit.style}
+                className={`${remove.busy ? 'opacity-40' : ''} ${deleteHit.outer}`}
               >
-                <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
+                <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-error-500/10 ${remove.busy ? '' : 'group-hover/hit:bg-error-500/10'} ${deleteHit.inner}`}>
+                  <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
+                </View>
               </Pressable>
             </View>
           </View>
@@ -183,7 +184,7 @@ export default function WorkoutDetail() {
           {/* Header card */}
           <View className="bg-surface-raised border border-surface-border rounded-2xl p-4">
             <View className="flex-row items-start gap-3">
-              <ExerciseImage url={exs[0]?.exercise?.image_url} size="hero" />
+              <ExerciseImage url={exs[0]?.exercise?.image_url} photo={exs[0] ? { exerciseId: exs[0].exercise_id, photoId: exs[0].exercise?.photo_id } : undefined} size="hero" />
               <View className="flex-1">
                 <AppText variant="heading" headingLevel={1}>{workout.name}</AppText>
                 <AppText variant="body" color="muted" className="mt-0.5">
@@ -238,7 +239,9 @@ export default function WorkoutDetail() {
             </View>
           )}
           <View className="gap-3">
-            {exs.map((ex) => {
+            <SupersetList rows={exs} restOn={restOn} renderMember={(ex, slot) => {
+              const exIdx = slot.index
+              const place = supersetPlace(exs, exIdx)
               const sets = ex.sets ?? []
               const maxWeightLbs = sets.length > 0 ? Math.max(...sets.map((s) => s.weight || 0)) : 0
               const maxWeight = displayWeight(maxWeightLbs, wUnit)
@@ -253,14 +256,14 @@ export default function WorkoutDetail() {
                   key={ex.id ?? ex.exercise_id}
                   {...linkProps(exercisePath(ex.exercise_id), () => router.push(exercisePath(ex.exercise_id) as Href))}
                   // On web the card is a link, named by what it opens rather than its text run together.
-                  accessibilityLabel={Platform.OS === 'web' ? ex.exercise?.name : undefined}
+                  accessibilityLabel={Platform.OS === 'web' ? cardLabel(place, ex.exercise?.name) : undefined}
                   // Card surface inlined (not <Card>): its baked-in p-4 can't be
                   // overridden safely (two padding classes = stylesheet-order
                   // roulette) and this card needs edge-to-edge inner sections.
-                  className={`bg-surface-raised border border-surface-border rounded-2xl overflow-hidden active:scale-[0.99] ${interactive('hover:border-brand-500/40')}`}
+                  className={`relative overflow-hidden active:scale-[0.99] ${slot.grouped ? '' : `bg-surface-raised border border-surface-border rounded-2xl ${interactive('hover:border-brand-500/40')}`}`}
                 >
                   <View className="flex-row items-center gap-3 p-4">
-                    <ExerciseImage url={ex.exercise?.image_url} />
+                    {slot.grouped ? <ExerciseThumb url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} tag={slot.tag} colorIndex={slot.colorIndex} /> : <ExerciseImage url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} />}
                     <View className="flex-1">
                       <AppText variant="subheading" numberOfLines={1}>{ex.exercise?.name}</AppText>
                       <View className="flex-row items-center gap-2 mt-0.5">
@@ -288,21 +291,12 @@ export default function WorkoutDetail() {
                           <SetChip key={i} set={set} isBest={set.weight === maxWeightLbs && maxWeightLbs > 0} unit={wUnit} />
                         ))}
                       </View>
-                      {restOn && (
-                        ex.rest_seconds === 0 ? (
-                          <AppText variant="caption" color="muted">{t('common.rest.none')}</AppText>
-                        ) : (
-                          <View className="flex-row items-center gap-1">
-                            <Pause size={13} color={colors.txMuted} />
-                            <AppText variant="caption" color="muted">{restLabel(ex.rest_seconds ?? 90)}</AppText>
-                          </View>
-                        )
-                      )}
+                      {restOn && !slot.grouped && <ReadOnlyRest place={null} restSeconds={ex.rest_seconds} />}
                     </View>
                   )}
                 </Pressable>
               )
-            })}
+            }} />
           </View>
         </View>
       </ScrollView>

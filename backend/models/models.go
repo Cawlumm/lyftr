@@ -7,9 +7,12 @@ type User struct {
 	Email    string `json:"email" db:"email"`
 	Password string `json:"-" db:"password_hash"`
 	// TokenVersion is a server-side detail; like the hash it must never reach a client.
-	TokenVersion int       `json:"-" db:"token_version"`
-	CreatedAt    time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at" db:"updated_at"`
+	TokenVersion int `json:"-" db:"token_version"`
+	// IsAdmin gates the /admin routes. Computed by the store so the demo account is never
+	// reported as one whatever its row says.
+	IsAdmin   bool      `json:"is_admin" db:"is_admin"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
 
 type UserSettings struct {
@@ -64,8 +67,49 @@ type Exercise struct {
 	Category         string   `json:"category" db:"category"`   // "strength", "cardio", "flexibility"
 	Equipment        string   `json:"equipment" db:"equipment"`
 	Description      string   `json:"description" db:"description"`
+	Instructions     []string `json:"instructions" db:"-"` // never null; decoded from the JSON column
 	ImageURL         string   `json:"image_url,omitempty" db:"image_url"`
 	VideoURL         string   `json:"video_url,omitempty" db:"video_url"`
+	IsCustom         bool     `json:"is_custom"`
+	Archived         bool     `json:"archived"`
+	MergedIntoID     *int64   `json:"merged_into_id,omitempty"`
+	PhotoID          string   `json:"photo_id,omitempty"`
+}
+
+// CreateExerciseRequest is the body of POST and PUT /exercises: PUT replaces every field.
+type CreateExerciseRequest struct {
+	Name             string   `json:"name" validate:"required,max=100"`
+	MuscleGroup      string   `json:"muscle_group" validate:"required"`
+	Equipment        string   `json:"equipment"`
+	Category         string   `json:"category"`
+	SecondaryMuscles []string `json:"secondary_muscles" validate:"max=10"`
+	Description      string   `json:"description" validate:"max=2000"`
+	// Instructions wins over Description when non-nil, even empty (an explicit clear).
+	// Nil means an older app that sends only Description.
+	Instructions []string `json:"instructions"`
+	// ClientID makes a create idempotent (POST only, ignored by PUT): a canonical lowercase UUID the
+	// client picked, so a retry after a lost response finds the row it already made.
+	ClientID string `json:"client_id,omitempty"`
+}
+
+// MergeExerciseRequest is the body of POST /exercises/:id/merge.
+type MergeExerciseRequest struct {
+	IntoID int64 `json:"into_id"`
+}
+
+type ExerciseUsage struct {
+	Workouts    int `json:"workouts"`
+	ProgramDays int `json:"program_days"`
+	// With ?into=: program days that list both, which a merge combines into one block.
+	SharedProgramDays int `json:"shared_program_days"`
+}
+
+type MergeResult struct {
+	MovedWorkouts    int `json:"moved_workouts"`
+	MovedProgramDays int `json:"moved_program_days"`
+	// Program days that listed both exercises and now list the kept one once, sets combined.
+	CombinedProgramDays int      `json:"combined_program_days"`
+	Into                Exercise `json:"into"`
 }
 
 type Workout struct {
@@ -109,14 +153,16 @@ type ResolveSuggestionsReq struct {
 }
 
 type WorkoutExercise struct {
-	ID          int64    `json:"id" db:"id"`
-	WorkoutID   int64    `json:"workout_id" db:"workout_id"`
-	ExerciseID  int64    `json:"exercise_id" db:"exercise_id"`
-	OrderIndex  int      `json:"order_index" db:"order_index"`
-	Notes       string   `json:"notes,omitempty" db:"notes"`
-	RestSeconds int      `json:"rest_seconds" db:"rest_seconds"`
-	Exercise    Exercise `json:"exercise,omitempty"`
-	Sets        []Set    `json:"sets,omitempty"`
+	ID          int64  `json:"id" db:"id"`
+	WorkoutID   int64  `json:"workout_id" db:"workout_id"`
+	ExerciseID  int64  `json:"exercise_id" db:"exercise_id"`
+	OrderIndex  int    `json:"order_index" db:"order_index"`
+	Notes       string `json:"notes,omitempty" db:"notes"`
+	RestSeconds int    `json:"rest_seconds" db:"rest_seconds"`
+	// SupersetGroup is a label scoped to one workout; null when not in a superset.
+	SupersetGroup *int     `json:"superset_group" db:"superset_group"`
+	Exercise      Exercise `json:"exercise,omitempty"`
+	Sets          []Set    `json:"sets,omitempty"`
 }
 
 type Set struct {
@@ -266,6 +312,13 @@ type ChangeEmailRequest struct {
 	CurrentPassword string `json:"current_password" validate:"required"`
 }
 
+// DeleteAccountRequest re-authenticates the caller before the one action that cannot be
+// undone, for the same reason as ChangePasswordRequest: an access token alone (a stolen or
+// left-open session) must not be enough to destroy the account and everything in it.
+type DeleteAccountRequest struct {
+	CurrentPassword string `json:"current_password" validate:"required"`
+}
+
 // MaxWorkoutSets bounds the TOTAL number of sets across every exercise in a
 // CreateWorkoutRequest (sum of len(Exercises[i].Sets), not each list's own max=500
 // below independently) — enforced by the struct-level validation registered in
@@ -300,14 +353,21 @@ type CreateWorkoutRequest struct {
 	// each dimension independently, not their product — see MaxWorkoutSets above for
 	// the cap that actually matters.
 	Exercises []CreateWorkoutExerciseReq `json:"exercises" validate:"max=500,dive"`
+	// LegacySupersets is set by the handler, never decoded, when no exercise in an update
+	// carries superset_group: a client predating supersets. Update then keeps the stored
+	// labels (carrySupersetGroups) instead of reading the absent field as "unlink".
+	LegacySupersets bool `json:"-"`
 }
 
 type CreateWorkoutExerciseReq struct {
-	ExerciseID  int64          `json:"exercise_id" validate:"required"`
-	OrderIndex  int            `json:"order_index"`
-	Notes       string         `json:"notes"`
-	RestSeconds int            `json:"rest_seconds"`
-	Sets        []CreateSetReq `json:"sets" validate:"max=500"`
+	ExerciseID  int64  `json:"exercise_id" validate:"required"`
+	OrderIndex  int    `json:"order_index"`
+	Notes       string `json:"notes"`
+	RestSeconds int    `json:"rest_seconds"`
+	// Omitted by clients predating supersets: a create stores NULL, an update keeps
+	// what was stored (CreateWorkoutRequest.LegacySupersets).
+	SupersetGroup *int           `json:"superset_group" validate:"omitempty,gte=1,lte=999"`
+	Sets          []CreateSetReq `json:"sets" validate:"max=500"`
 }
 
 type CreateSetReq struct {
@@ -441,14 +501,16 @@ type ProgramDay struct {
 }
 
 type ProgramExercise struct {
-	ID           int64        `json:"id,omitempty"`
-	ProgramDayID int64        `json:"program_day_id,omitempty"`
-	ExerciseID   int64        `json:"exercise_id"`
-	OrderIndex   int          `json:"order_index,omitempty"`
-	Notes        string       `json:"notes"`
-	RestSeconds  int          `json:"rest_seconds"`
-	Exercise     Exercise     `json:"exercise"`
-	Sets         []ProgramSet `json:"sets"`
+	ID           int64  `json:"id,omitempty"`
+	ProgramDayID int64  `json:"program_day_id,omitempty"`
+	ExerciseID   int64  `json:"exercise_id"`
+	OrderIndex   int    `json:"order_index,omitempty"`
+	Notes        string `json:"notes"`
+	RestSeconds  int    `json:"rest_seconds"`
+	// SupersetGroup is a label scoped to one program day; null when not in a superset.
+	SupersetGroup *int         `json:"superset_group"`
+	Exercise      Exercise     `json:"exercise"`
+	Sets          []ProgramSet `json:"sets"`
 }
 
 type ProgramSet struct {
@@ -488,6 +550,10 @@ type CreateProgramRequest struct {
 	// would positionally re-attribute the deleted days' workout history to the
 	// brand-new days (see ProgramStore.Update). Ignored on create.
 	DayIDsKnown bool `json:"day_ids_known"`
+	// LegacySupersets is set by the handler, never decoded, when no exercise in an update
+	// carries superset_group: a client predating supersets. Update then keeps each kept day's
+	// stored labels (carrySupersetGroups) instead of reading the absent field as "unlink".
+	LegacySupersets bool `json:"-"`
 }
 
 // CreateProgramDayReq is one Day in a program's cycle. Exercises is ignored (and
@@ -505,10 +571,13 @@ type CreateProgramDayReq struct {
 }
 
 type CreateProgramExerciseReq struct {
-	ExerciseID  int64                 `json:"exercise_id" validate:"required"`
-	Notes       string                `json:"notes"`
-	RestSeconds int                   `json:"rest_seconds"`
-	Sets        []CreateProgramSetReq `json:"sets" validate:"max=500"`
+	ExerciseID  int64  `json:"exercise_id" validate:"required"`
+	Notes       string `json:"notes"`
+	RestSeconds int    `json:"rest_seconds"`
+	// Omitted by clients predating supersets: a create stores NULL, an update keeps
+	// what was stored (CreateProgramRequest.LegacySupersets).
+	SupersetGroup *int                  `json:"superset_group" validate:"omitempty,gte=1,lte=999"`
+	Sets          []CreateProgramSetReq `json:"sets" validate:"max=500"`
 }
 
 type CreateProgramSetReq struct {
@@ -532,8 +601,9 @@ type ActiveSessionRequest struct {
 	Data string `json:"data" binding:"required"`
 }
 
-// ExerciseCacheStatus is what GET /admin/seed-status reports. The sync fields are this
-// process's memory, so they read null after a restart until the boot pass ends.
+// ExerciseCacheStatus is what GET /admin/seed-status reports. The last pass's times and
+// failure are kept in the database, so they survive a restart; NextAttemptAt and Syncing
+// are this process's own.
 type ExerciseCacheStatus struct {
 	Count         int        `json:"count"`
 	Syncing       bool       `json:"syncing"`
@@ -542,4 +612,12 @@ type ExerciseCacheStatus struct {
 	NextAttemptAt *time.Time `json:"next_attempt_at"`
 	LastFailed    bool       `json:"last_failed"`
 	LastFailure   *string    `json:"last_failure"`
+	// CatalogSource is where the last clean pass read the catalog from: "api", or
+	// "snapshot:<base URL>". CatalogGeneratedAt is when that copy was generated, when it
+	// said. Both are null until a clean pass has recorded them.
+	CatalogSource      *string    `json:"catalog_source"`
+	CatalogGeneratedAt *time.Time `json:"catalog_generated_at"`
+	// CatalogManifestSource is the API base the snapshot behind CatalogGeneratedAt was
+	// built from, so a stamp is only compared with a manifest of the same catalog.
+	CatalogManifestSource *string `json:"-"`
 }

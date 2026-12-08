@@ -463,7 +463,7 @@ func (h *Handler) SearchFood(c *gin.Context) {
 
 	start := time.Now()
 	searchURL := fmt.Sprintf(
-		"https://search.openfoodfacts.org/search?q=%s&langs=%s&cc=world&page_size=%d&page=1&fields=code,%s,brands,nutriments,serving_size,image_url",
+		"https://search.openfoodfacts.org/search?q=%s&langs=%s&page_size=%d&page=1&fields=code,%s,brands,nutriments,serving_size,image_url",
 		url.QueryEscape(q), langs, limit, nameFields,
 	)
 	log.Printf("[food/search] OFF request: q=%q limit=%d lang=%q", q, limit, lang)
@@ -497,7 +497,7 @@ func (h *Handler) SearchFood(c *gin.Context) {
 		utils.Fail(c, utils.CodeFoodSearchUnavailable, nil)
 		return
 	case status != 200:
-		log.Printf("[food/search] OFF unexpected status: %d", status)
+		log.Printf("[food/search] OFF unexpected status: %d body=%.300q", status, body)
 		utils.Fail(c, utils.CodeFoodSearchUnavailable, nil)
 		return
 	}

@@ -3,21 +3,23 @@ import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, Award, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell,
-  Edit2, Layers, Moon, Pause, Play, TimerOff, TrendingUp, Trash2, X,
+  Edit2, Layers, Moon, Play, TimerOff, TrendingUp, Trash2, X,
 } from '../../../src/components/ui/icons'
 import { useAsyncAction,
   activeSessionExercisesForDay, allExercises, dayLabel, displayWeight, sessionNameForDay,
   weightShort, type Program, type ProgramSet, formatDate, uiMessage, useTranslation, type UiMessage
 } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, ErrorState, Loading, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
-import { WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
+import { WEB_BUTTON, interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { ExerciseImage } from '../../../src/components/workouts/ExerciseImage'
+import { ExerciseThumb } from '../../../src/components/workouts/superset'
 import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useTheme } from '../../../src/theme/useTheme'
-import { muscleColor, muscleLabel } from '../../../src/utils/exerciseUtils'
-import { targetWeightLabel, restLabel } from '@lyftr/shared'
+import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
+import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
+import { targetWeightLabel } from '@lyftr/shared'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 
 // Exercise-detail leaf, routed INSIDE the Programs stack (programs/exercise/[exerciseId])
@@ -59,36 +61,36 @@ interface Suggestion {
   newLabel: string
 }
 
-function MuscleBadge({ muscle }: { muscle: string }) {
-  const { colors } = useTheme()
-  const tint = muscleColor(muscle)
-  return (
-    <View className={`px-1.5 py-0.5 rounded ${tint?.chip ?? 'bg-surface-muted'}`}>
-      <AppText variant="caption" className="capitalize" style={{ color: tint?.text ?? colors.txMuted }}>{muscleLabel(muscle)}</AppText>
-    </View>
-  )
-}
-
 // The program's days in order: a sideways scroller on a phone; on wide web a wrapped row, since
 // a pointer has no swipe to reach the days past the edge.
 function DayStrip({ wide, children }: { wide: boolean; children: ReactNode }) {
   if (wide) return <View className="flex-row flex-wrap gap-2">{children}</View>
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+    // The pills are padded 3px past their box to reach 44px tall; the scroller clips to its own
+    // box, so it takes that room as padding and gives it back as margin.
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: -3 }} contentContainerStyle={{ gap: 8, paddingRight: 8, paddingVertical: 3 }}>
       {children}
     </ScrollView>
   )
 }
 
+// The header buttons are 36px tall; only their height needs padding out (Start and Edit are wider than 44).
+const editHit = touchTarget(75, 36)
+const dayHit = touchTarget(77, 38)
+
 export default function ProgramDetail() {
   const pillInset = useSessionPillInset()
   const { t } = useTranslation()
+  const cardLabel = useSupersetCardLabel()
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const wUnit = weightShort(settings.weight_unit)
   const restOn = settings.rest_enabled ?? true
-  const { session, startSession } = useWorkoutSession()
+  // Only the action, not the session: subscribing to the whole store re-rendered this (often
+  // hidden, still-mounted) screen on every set tick of a live workout. Whether one is running is
+  // read when Start is pressed.
+  const startSession = useWorkoutSession((s) => s.startSession)
   const { colors, brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
@@ -193,7 +195,7 @@ export default function ProgramDetail() {
     if (!program || !selectedDay || selectedDay.is_rest_day) return
     // navigate (not push): programs → workouts is a cross-tab jump; push corrupts the
     // native tab/back stack (the "can't get off the workout from a program" bug).
-    if (session) { router.navigate(startHref); return }
+    if (useWorkoutSession.getState().session) { router.navigate(startHref); return }
     startSession(sessionNameForDay(program, selectedDay), activeSessionExercisesForDay(selectedDay), program.id, selectedDay.id)
     router.navigate(activeHref)
   }
@@ -262,6 +264,9 @@ export default function ProgramDetail() {
   )
   const suggestedSetIds = suggestions.map((s) => s.setId)
   const warningColor = isDark ? brand.warningSoft : brand.warning
+  const backHit = touchTarget(92, 19)
+  const startHit = touchTarget(83, 36, { disabled: !selectedDay || selectedDay.is_rest_day })
+  const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
 
   return (
     <Screen maxWidth="medium">
@@ -272,11 +277,13 @@ export default function ProgramDetail() {
             <Pressable
               onPress={goBack}
               accessibilityRole={WEB_BUTTON}
-              hitSlop={8}
-              className={`flex-row items-center gap-1.5 rounded-md active:opacity-60 ${interactive('hover:opacity-80')}`}
+              style={backHit.style}
+              className={`active:opacity-60 ${backHit.outer}`}
             >
-              <ArrowLeft size={16} color={colors.txMuted} />
-              <AppText variant="body" color="muted">{t('programs.detail.back')}</AppText>
+              <View className={`flex-row items-center gap-1.5 rounded-md group-hover/hit:opacity-80 ${backHit.inner}`}>
+                <ArrowLeft size={16} color={colors.txMuted} />
+                <AppText variant="body" color="muted">{t('programs.detail.back')}</AppText>
+              </View>
             </Pressable>
             <View className="flex-row items-center gap-2">
               {/* Start is the primary action → filled brand pill; Edit brand outline;
@@ -286,30 +293,36 @@ export default function ProgramDetail() {
                 accessibilityLabel={t('programs.detail.startLabel')}
                 onPress={handleStart}
                 disabled={!selectedDay || selectedDay.is_rest_day}
-                hitSlop={6}
-                className={`h-9 flex-row items-center gap-1.5 rounded-lg bg-brand-500 px-3 active:scale-95 ${!selectedDay || selectedDay.is_rest_day ? 'opacity-40' : ''} ${interactive('hover:bg-brand-600', { disabled: !selectedDay || selectedDay.is_rest_day })}`}
+                style={startHit.style}
+                className={`active:scale-95 ${!selectedDay || selectedDay.is_rest_day ? 'opacity-40' : ''} ${startHit.outer}`}
               >
-                <Play size={14} color="#ffffff" strokeWidth={2.2} />
-                <AppText variant="label" color="white">{t('programs.detail.start')}</AppText>
+                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg bg-brand-500 px-3 ${!selectedDay || selectedDay.is_rest_day ? '' : 'group-hover/hit:bg-brand-600'} ${startHit.inner}`}>
+                  <Play size={14} color="#ffffff" strokeWidth={2.2} />
+                  <AppText variant="label" color="white">{t('programs.detail.start')}</AppText>
+                </View>
               </Pressable>
               <Pressable
                 {...linkProps(`/programs/${program.id}/edit`, () => router.push(`/programs/${program.id}/edit`))}
                 accessibilityLabel={t('programs.detail.editLabel')}
-                hitSlop={6}
-                className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 active:scale-95 ${interactive('hover:bg-brand-500/20')}`}
+                style={editHit.style}
+                className={`active:scale-95 ${editHit.outer}`}
               >
-                <Edit2 size={15} color={accent} strokeWidth={2.2} />
-                <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
+                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 group-hover/hit:bg-brand-500/20 ${editHit.inner}`}>
+                  <Edit2 size={15} color={accent} strokeWidth={2.2} />
+                  <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
+                </View>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('programs.detail.deleteLabel')}
                 onPress={() => setConfirming(true)}
                 disabled={remove.busy}
-                hitSlop={6}
-                className={`h-9 w-9 items-center justify-center rounded-lg active:bg-error-500/10 ${remove.busy ? 'opacity-40' : ''} ${interactive('hover:bg-error-500/10', { disabled: remove.busy })}`}
+                style={deleteHit.style}
+                className={`${remove.busy ? 'opacity-40' : ''} ${deleteHit.outer}`}
               >
-                <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
+                <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-error-500/10 ${remove.busy ? '' : 'group-hover/hit:bg-error-500/10'} ${deleteHit.inner}`}>
+                  <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
+                </View>
               </Pressable>
             </View>
           </View>
@@ -412,7 +425,7 @@ export default function ProgramDetail() {
           {/* Header card */}
           <View className="bg-surface-raised border border-surface-border rounded-2xl p-4">
             <View className="flex-row items-start gap-3">
-              <ExerciseImage url={allExs[0]?.exercise?.image_url} size="hero" fallbackIcon={BookOpen} />
+              <ExerciseImage url={allExs[0]?.exercise?.image_url} photo={allExs[0] ? { exerciseId: allExs[0].exercise_id, photoId: allExs[0].exercise?.photo_id } : undefined} size="hero" fallbackIcon={BookOpen} />
               <View className="flex-1">
                 <AppText variant="heading" headingLevel={1}>{program.name}</AppText>
                 <AppText variant="body" color="muted" className="mt-0.5">
@@ -480,14 +493,19 @@ export default function ProgramDetail() {
                     accessibilityRole={WEB_BUTTON}
                     // react-native-web drops accessibilityState, so the web DOM says which day is shown.
                     {...(Platform.OS === 'web' ? { 'aria-pressed': isSelected } : {})}
-                    className={`flex-row items-center gap-1.5 rounded-xl border px-3 py-2 active:scale-95 ${interactive(isSelected ? '' : 'hover:border-brand-500/40')} ${
-                      isSelected
-                        ? 'bg-brand-500 border-brand-500'
-                        : day.is_rest_day
-                          ? 'bg-surface-muted/40 border-surface-border'
-                          : 'bg-surface-raised border-surface-border'
-                    }`}
+                    style={dayHit.style}
+                    className={`active:scale-95 ${dayHit.outer}`}
                   >
+                    <View
+                      // grow: the pills stretch to the tallest (today's carries a chip), and the box must fill.
+                      className={`grow flex-row items-center gap-1.5 rounded-xl border px-3 py-2 ${dayHit.inner} ${isSelected ? '' : 'group-hover/hit:border-brand-500/40'} ${
+                        isSelected
+                          ? 'bg-brand-500 border-brand-500'
+                          : day.is_rest_day
+                            ? 'bg-surface-muted/40 border-surface-border'
+                            : 'bg-surface-raised border-surface-border'
+                      }`}
+                    >
                     {day.is_rest_day
                       ? <Moon size={14} color={isSelected ? '#ffffff' : colors.txMuted} />
                       : <Dumbbell size={14} color={isSelected ? '#ffffff' : accent} />}
@@ -497,10 +515,11 @@ export default function ProgramDetail() {
                     {/* Textual chip, not a bare dot — a color-only marker isn't
                         distinguishable by shape/text (a11y) and reads as decoration. */}
                     {isToday ? (
-                      <View className={`rounded-full px-1.5 py-0.5 ${isSelected ? 'bg-white/20' : 'bg-brand-500/15'}`}>
+                      <View className={`rounded-full px-1.5 py-0.5 ${isSelected ? 'bg-black/20' : 'bg-brand-500/15'}`}>
                         <AppText variant="caption" style={{ color: isSelected ? '#ffffff' : accent, letterSpacing: 0.5 }}>{t('common.todayChip')}</AppText>
                       </View>
                     ) : null}
+                    </View>
                   </Pressable>
                 )
               })}
@@ -530,7 +549,9 @@ export default function ProgramDetail() {
                     <Dumbbell size={28} color={colors.txMuted} style={{ opacity: 0.5 }} />
                     <AppText variant="body" color="muted" className="mt-2">{t('programs.detail.noExercises')}</AppText>
                   </View>
-                ) : (selectedDay.exercises ?? []).map((ex) => {
+                ) : <SupersetList rows={selectedDay.exercises} restOn={restOn} renderMember={(ex, slot) => {
+              const exIdx = slot.index
+              const place = supersetPlace(selectedDay.exercises, exIdx)
               const sets = ex.sets ?? []
               const maxTargetLbs = sets.length > 0 ? Math.max(...sets.map((s) => s.target_weight || 0)) : 0
               const maxTarget = displayWeight(maxTargetLbs, wUnit)
@@ -544,11 +565,11 @@ export default function ProgramDetail() {
                   key={ex.id ?? ex.exercise_id}
                   {...linkProps(exercisePath(ex.exercise_id), () => router.push(exercisePath(ex.exercise_id) as Href))}
                   // On web the card is a link, named by what it opens rather than its text run together.
-                  accessibilityLabel={Platform.OS === 'web' ? ex.exercise?.name : undefined}
-                  className={`bg-surface-raised border border-surface-border rounded-2xl overflow-hidden active:scale-[0.99] ${interactive('hover:border-brand-500/40')}`}
+                  accessibilityLabel={Platform.OS === 'web' ? cardLabel(place, ex.exercise?.name) : undefined}
+                  className={`relative overflow-hidden active:scale-[0.99] ${slot.grouped ? '' : `bg-surface-raised border border-surface-border rounded-2xl ${interactive('hover:border-brand-500/40')}`}`}
                 >
                   <View className="flex-row items-center gap-3 p-4">
-                    <ExerciseImage url={ex.exercise?.image_url} />
+                    {slot.grouped ? <ExerciseThumb url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} tag={slot.tag} colorIndex={slot.colorIndex} /> : <ExerciseImage url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} />}
                     <View className="flex-1">
                       <AppText variant="subheading" numberOfLines={1}>{ex.exercise?.name}</AppText>
                       <View className="flex-row items-center gap-2 mt-0.5">
@@ -568,21 +589,12 @@ export default function ProgramDetail() {
                           <SetChip key={i} set={set} isBest={set.target_weight === maxTargetLbs && maxTargetLbs > 0} hasSuggestion={set.suggested_reps != null} unit={wUnit} />
                         ))}
                       </View>
-                      {restOn && (
-                        ex.rest_seconds === 0 ? (
-                          <AppText variant="caption" color="muted">{t('common.rest.none')}</AppText>
-                        ) : (
-                          <View className="flex-row items-center gap-1">
-                            <Pause size={13} color={colors.txMuted} />
-                            <AppText variant="caption" color="muted">{restLabel(ex.rest_seconds ?? 90)}</AppText>
-                          </View>
-                        )
-                      )}
+                      {restOn && !slot.grouped && <ReadOnlyRest place={null} restSeconds={ex.rest_seconds} />}
                     </View>
                   )}
                 </Pressable>
               )
-                })}
+                }} />}
               </View>
             </>
           ) : null}
