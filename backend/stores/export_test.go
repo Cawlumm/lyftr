@@ -2,10 +2,13 @@ package stores
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
+	"io"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -174,6 +177,9 @@ func TestExportJSONContent(t *testing.T) {
 	if ps["target_weight"] != float64(135) || ps["suggested_weight"] != float64(140) || ps["suggested_reps"] != float64(5) {
 		t.Errorf("program set = %v", ps)
 	}
+	if doc["settings"].(map[string]any)["weight_unit"] != "lbs" {
+		t.Errorf("settings weight_unit = %v", doc["settings"].(map[string]any)["weight_unit"])
+	}
 	if doc["settings"].(map[string]any)["timezone"] != "America/New_York" {
 		t.Errorf("settings = %v", doc["settings"])
 	}
@@ -315,3 +321,84 @@ func TestFormatCSVDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestExportJSON_HasNoSecrets(t *testing.T) {
+	conn := testDB(t)
+	s := NewExportStore(conn)
+	uid := seedExportAccount(t, conn, "secret@x.com", "A", "lbs", 0)
+	mustExec(t, conn, `UPDATE users SET password_hash = 'HASH-MARKER-9f3' WHERE id = ?`, uid)
+	mustExec(t, conn, `INSERT INTO refresh_tokens (jti, user_id, expires_at, created_at) VALUES ('JTI-MARKER-77a', ?, 9999999999, 1)`, uid)
+	mustExec(t, conn, `UPDATE active_sessions SET data = '{"draft":"SESSION-MARKER-5c"}' WHERE user_id = ?`, uid)
+
+	doc, raw := exportJSON(t, s, uid)
+	for _, marker := range []string{"HASH-MARKER-9f3", "JTI-MARKER-77a", "SESSION-MARKER-5c", "password_hash", "token_version", "refresh", "jti"} {
+		if strings.Contains(raw, marker) {
+			t.Errorf("export contains %q", marker)
+		}
+	}
+	for _, key := range []string{"users", "refresh_tokens", "active_sessions", "active_session", "email"} {
+		if _, ok := doc[key]; ok {
+			t.Errorf("export has a %q section", key)
+		}
+	}
+}
+
+// The database holds one connection, so a cursor held open while a slow client reads would stop
+// every other request. Hold the writer mid-export and require that a query still gets through.
+func TestExportDoesNotHoldTheDatabaseWhileWriting(t *testing.T) {
+	conn := testDB(t)
+	conn.SetMaxOpenConns(1)
+	s := NewExportStore(conn)
+	uid := seedExportAccount(t, conn, "a@x.com", "A", "lbs", 0)
+	for i := 0; i < 40; i++ {
+		mustExec(t, conn, `INSERT INTO weight_logs (user_id, weight, notes, logged_on) VALUES (?, 180, 'padding padding padding padding', '2026-03-01')`, uid)
+		mustExec(t, conn, `INSERT INTO food_logs (user_id, name, logged_on) VALUES (?, 'padding padding padding padding', '2026-03-01')`, uid)
+	}
+	prev := exportBufferSize
+	exportBufferSize = 64
+	t.Cleanup(func() { exportBufferSize = prev })
+
+	for name, write := range map[string]func(io.Writer) error{
+		"json": func(w io.Writer) error { return s.WriteJSON(w, uid, ExportMeta{Now: time.Now()}) },
+		"csv": func(w io.Writer) error {
+			// The CSV writer buffers 4 KB, so give it enough rows to reach the writer early.
+			for i := 0; i < 100; i++ {
+				mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps) SELECT id, 9, 1 FROM workout_exercises LIMIT 1`)
+			}
+			return s.WriteWorkoutsCSV(w, uid)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			blocked := make(chan struct{})
+			release := make(chan struct{})
+			var once sync.Once
+			done := make(chan error, 1)
+			go func() {
+				done <- write(writerFunc(func(p []byte) (int, error) {
+					once.Do(func() { close(blocked) })
+					<-release
+					return len(p), nil
+				}))
+			}()
+			select {
+			case <-blocked:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the export never wrote")
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			var n int
+			if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&n); err != nil {
+				t.Errorf("a query was starved while the export waited on its writer: %v", err)
+			}
+			close(release)
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }

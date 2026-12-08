@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -176,7 +177,7 @@ type jsonDoc struct {
 }
 
 func newJSONDoc(w io.Writer) *jsonDoc {
-	bw := bufio.NewWriterSize(w, 32<<10)
+	bw := bufio.NewWriterSize(w, exportBufferSize)
 	enc := json.NewEncoder(bw)
 	enc.SetEscapeHTML(false)
 	return &jsonDoc{w: bw, enc: enc}
@@ -271,13 +272,13 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 			})
 		},
 		func() error {
-			return d.array("weight_logs", s.flatRows(`SELECT * FROM weight_logs WHERE user_id = ? ORDER BY logged_at, id`, uid))
+			return d.array("weight_logs", s.flatRows("weight_logs", uid))
 		},
 		func() error {
-			return d.array("food_logs", s.flatRows(`SELECT * FROM food_logs WHERE user_id = ? ORDER BY logged_at, id`, uid))
+			return d.array("food_logs", s.flatRows("food_logs", uid))
 		},
 		func() error {
-			return d.array("saved_foods", s.flatRows(`SELECT * FROM saved_foods WHERE user_id = ? ORDER BY id`, uid))
+			return d.array("saved_foods", s.flatRows("saved_foods", uid))
 		},
 		d.close,
 	}
@@ -303,46 +304,72 @@ func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
 	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName}, nil
 }
 
+// exportPage is how many rows one read takes before the cursor is closed and they are
+// written. Every read here is bounded this way because the database holds one connection: a
+// cursor left open while a slow client takes its time would freeze every other request.
+const exportPage = 200
+
+// exportBufferSize is the JSON writer's buffer; a variable so a test can make it flush early.
+var exportBufferSize = 32 << 10
+
 // flatRows dumps a table that has no children by its columns, whatever they are, so a column
 // added to it is exported without anyone remembering to. user_id is the caller's own and adds
-// nothing to the file.
-func (s *ExportStore) flatRows(query string, uid int64) func(emit func(any) error) error {
+// nothing to the file. Rows are read a page at a time by id, and written with no cursor open.
+func (s *ExportStore) flatRows(table string, uid int64) func(emit func(any) error) error {
 	return func(emit func(any) error) error {
-		rows, err := s.db.Query(query, uid)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		cols, err := rows.Columns()
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			vals := make([]any, len(cols))
-			ptrs := make([]any, len(cols))
-			for i := range vals {
-				ptrs[i] = &vals[i]
-			}
-			if err := rows.Scan(ptrs...); err != nil {
+		after := int64(0)
+		for {
+			page, err := s.flatPage(table, uid, after)
+			if err != nil {
 				return err
 			}
-			row := make(map[string]any, len(cols))
-			for i, c := range cols {
-				if c == "user_id" {
-					continue
-				}
-				if b, ok := vals[i].([]byte); ok {
-					row[c] = string(b)
-				} else {
-					row[c] = vals[i]
+			for _, row := range page {
+				if err := emit(row); err != nil {
+					return err
 				}
 			}
-			if err := emit(row); err != nil {
-				return err
+			if len(page) < exportPage {
+				return nil
 			}
+			after = page[len(page)-1]["id"].(int64)
 		}
-		return rows.Err()
 	}
+}
+
+func (s *ExportStore) flatPage(table string, uid, after int64) ([]map[string]any, error) {
+	rows, err := s.db.Query(`SELECT * FROM `+table+` WHERE user_id = ? AND id > ? ORDER BY id LIMIT ?`, uid, after, exportPage)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return nil, err
+	}
+	var page []map[string]any
+	for rows.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+		row := make(map[string]any, len(cols))
+		for i, c := range cols {
+			if c == "user_id" {
+				continue
+			}
+			if b, ok := vals[i].([]byte); ok {
+				row[c] = string(b)
+			} else {
+				row[c] = vals[i]
+			}
+		}
+		page = append(page, row)
+	}
+	return page, rows.Err()
 }
 
 func rawJSONOr(s sql.NullString, fallback string) json.RawMessage {
@@ -360,6 +387,7 @@ func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise
 		return err
 	}
 	defer rows.Close()
+	var all []ExportCustomExercise
 	for rows.Next() {
 		var e ExportCustomExercise
 		var sec, ins sql.NullString
@@ -380,11 +408,18 @@ func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise
 		if merged.Valid {
 			e.MergedIntoID = &merged.Int64
 		}
+		all = append(all, e)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for _, e := range all {
 		if err := fn(e); err != nil {
 			return err
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func nullIntPtr(n sql.NullInt64) *int {
@@ -402,9 +437,52 @@ func nullInt64Ptr(n sql.NullInt64) *int64 {
 	return &n.Int64
 }
 
-// eachWorkout calls fn once per workout, oldest first, from one joined read. The cursor stays
-// open while fn runs, so fn must not touch the database; it is only ever a writer.
+// eachWorkout calls fn once per workout, oldest first. The order is settled by one read of
+// ids; the workouts themselves are then read a page at a time with the cursor closed before
+// anything is written, so fn (a network writer) never runs with a connection held.
 func (s *ExportStore) eachWorkout(uid int64, fn func(*ExportWorkout) error) error {
+	idRows, err := s.db.Query(`SELECT id FROM workouts WHERE user_id = ? ORDER BY started_at, id`, uid)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for idRows.Next() {
+		var id int64
+		if err := idRows.Scan(&id); err != nil {
+			idRows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	idRows.Close()
+	if err := idRows.Err(); err != nil {
+		return err
+	}
+	for start := 0; start < len(ids); start += exportPage {
+		chunk := ids[start:min(start+exportPage, len(ids))]
+		loaded, err := s.loadWorkouts(uid, chunk)
+		if err != nil {
+			return err
+		}
+		for _, id := range chunk {
+			if w := loaded[id]; w != nil {
+				if err := fn(w); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// loadWorkouts reads the given workouts with their exercises and sets in one joined query and
+// closes it before returning.
+func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWorkout, error) {
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := []any{uid}
+	for _, id := range ids {
+		args = append(args, id)
+	}
 	rows, err := s.db.Query(`SELECT w.id, w.name, w.notes, w.duration, w.started_at, w.tz_offset_minutes, w.created_at,
 			w.program_id, w.program_day_id,
 			we.id, we.order_index, we.notes, we.rest_seconds, we.superset_group,
@@ -414,13 +492,14 @@ func (s *ExportStore) eachWorkout(uid int64, fn func(*ExportWorkout) error) erro
 		LEFT JOIN workout_exercises we ON we.workout_id = w.id
 		LEFT JOIN exercises e ON e.id = we.exercise_id
 		LEFT JOIN sets st ON st.workout_exercise_id = we.id
-		WHERE w.user_id = ?
-		ORDER BY w.started_at, w.id, we.order_index, we.id, st.set_number, st.id`, uid)
+		WHERE w.user_id = ? AND w.id IN (`+marks+`)
+		ORDER BY w.id, we.order_index, we.id, st.set_number, st.id`, args...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer rows.Close()
 
+	out := make(map[int64]*ExportWorkout, len(ids))
 	var cur *ExportWorkout
 	var curWE int64
 	for rows.Next() {
@@ -432,19 +511,15 @@ func (s *ExportStore) eachWorkout(uid int64, fn func(*ExportWorkout) error) erro
 		if err := rows.Scan(&w.ID, &w.Name, &w.Notes, &w.Duration, &w.StartedAt, &tz, &w.CreatedAt, &progID, &dayID,
 			&weID, &weOrder, &weNotes, &weRest, &weSuper, &exID, &exName, &oedb, &slug, &uuid,
 			&setNum, &reps, &weight, &dur, &dist, &rpe, &warm); err != nil {
-			return err
+			return nil, err
 		}
 		if cur == nil || cur.ID != w.ID {
-			if cur != nil {
-				if err := fn(cur); err != nil {
-					return err
-				}
-			}
 			w.TZOffsetMinutes = nullIntPtr(tz)
 			w.ProgramID = nullInt64Ptr(progID)
 			w.ProgramDayID = nullInt64Ptr(dayID)
 			w.Exercises = []ExportWorkoutExercise{}
 			cur, curWE = &w, 0
+			out[w.ID] = cur
 		}
 		if !weID.Valid {
 			continue
@@ -468,13 +543,7 @@ func (s *ExportStore) eachWorkout(uid int64, fn func(*ExportWorkout) error) erro
 			})
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if cur != nil {
-		return fn(cur)
-	}
-	return nil
+	return out, rows.Err()
 }
 
 func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) error {

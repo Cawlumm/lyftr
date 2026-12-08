@@ -61,6 +61,7 @@ func runExport(args []string) int {
 	}
 
 	var w io.Writer = os.Stdout
+	var file *os.File
 	if out != "" {
 		f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err != nil {
@@ -71,7 +72,7 @@ func runExport(args []string) int {
 			}
 			return 1
 		}
-		defer f.Close()
+		file = f
 		w = f
 	}
 
@@ -80,7 +81,16 @@ func runExport(args []string) int {
 	} else {
 		err = s.Export.WriteJSON(w, u.ID, stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()})
 	}
+	if file != nil {
+		if cerr := file.Close(); err == nil {
+			err = cerr
+		}
+	}
 	if err != nil {
+		// A half-written file would pass for a whole export.
+		if file != nil {
+			_ = os.Remove(out)
+		}
 		fmt.Fprintf(os.Stderr, "export failed: %v\n", err)
 		return 1
 	}

@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"log"
+	"net/http"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
@@ -50,4 +51,23 @@ func (h *Handler) ExportData(c *gin.Context) {
 		return
 	}
 	log.Printf("export %s for user %d failed after the first byte: %v", format, uid, err)
+	abortStream(c)
+}
+
+// abortStream drops the connection instead of finishing the response. A chunked body that
+// ends normally looks complete, so the client would save a truncated export as if it were the
+// whole account; a dropped connection is a failed request that the client reports and retries.
+// Gin's recovery swallows http.ErrAbortHandler, so the connection is closed directly; the
+// panic is only the fallback where it cannot be hijacked.
+func abortStream(c *gin.Context) {
+	// Gin's own Hijack refuses once body bytes are written; the server's writer underneath allows it.
+	var w http.ResponseWriter = c.Writer
+	if u, ok := c.Writer.(interface{ Unwrap() http.ResponseWriter }); ok {
+		w = u.Unwrap()
+	}
+	if conn, _, err := http.NewResponseController(w).Hijack(); err == nil {
+		_ = conn.Close()
+		return
+	}
+	panic(http.ErrAbortHandler)
 }

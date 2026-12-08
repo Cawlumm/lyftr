@@ -147,14 +147,14 @@
       },
       "export": {
         "title": "Export",
-        "footnote": "Exercise photos are not included.",
+        "footnote": "JSON is the exact copy of your data. CSV is workouts only, with durations rounded to the minute. Exercise photos are not included.",
         "json": {
           "label": "Export everything (JSON)",
           "description": "Workouts, programs, weight, food and settings"
         },
         "csv": {
           "label": "Export workouts (CSV)",
-          "description": "One row per set, for a spreadsheet or another app"
+          "description": "Strong-format CSV, one row per set"
         },
         "busy": "Preparing your export",
         "failed": "Couldn't export your data. Try again.",

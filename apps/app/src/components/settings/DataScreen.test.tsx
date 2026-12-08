@@ -49,7 +49,7 @@ describe('Import & export screen, export half', () => {
 
   it('says exercise photos are not included', async () => {
     await render(<DataScreen />)
-    expect(screen.getByText('Exercise photos are not included.')).toBeTruthy()
+    expect(screen.getByText(/Exercise photos are not included\./)).toBeTruthy()
   })
 
   it('shows the failure inline and lets the person try again', async () => {

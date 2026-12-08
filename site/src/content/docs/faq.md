@@ -50,8 +50,9 @@ Proxmox, and local Mac/Linux/Windows.
 ## Can I export my data? Can I import from Strong or Hevy?
 
 You can export. In the app, **Settings > Import & export** gives you everything as JSON (workouts,
-programs, weight, food, settings) or your workouts as a CSV with one row per set, in the same columns
-Strong uses, so other apps can read it. Exercise photos are not included. On the server,
+programs, weight, food, settings) or your workouts as a Strong-format CSV with one row per set. The JSON
+is the exact copy of your data; the CSV is lossy (workouts only, durations rounded to the minute).
+Exercise photos are not included. On the server,
 `lyftr-api export --email you@example.com` writes the same files. Your data is also the SQLite file
 itself, which you can open with any SQLite tool.
 

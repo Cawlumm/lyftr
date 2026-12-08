@@ -18,14 +18,15 @@ add the entry in that PR.
 
 New, protected: `GET /api/v1/export?format=json|csv` (`json` when omitted), the caller's own data as a download
 (`Content-Disposition: attachment; filename="lyftr-export-YYYY-MM-DD.<ext>"`, the day being the account's today).
-It streams, so it is exempt from the server's write deadline. Any other `format` is `400 INVALID_EXPORT_FORMAT`.
+It streams, so it is exempt from the server's write deadline. If it fails after the first byte the connection is dropped
+rather than ended cleanly, so a client sees a failed request, never a truncated file. Any other `format` is `400 INVALID_EXPORT_FORMAT`.
 
 - `json`: the whole account. `{schema_version: 1, exported_at, app_version, units: {weight: "lb", distance: "m",
   duration: "s"}, settings, custom_exercises, workouts, programs, weight_logs, food_logs, saved_foods}`. Weights are
   lbs whatever the account's display unit. Every exercise reference carries the server's `id`, its `name` and a key that
   survives a move: `oedb_id` and `slug` for a catalog exercise, `custom_uuid` for one the user made. Exercise photos and
   the live-workout draft are not included.
-- `csv`: workouts only, one row per set, in Strong's columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
+- `csv`: workouts only, one row per set, in the Strong format (lossy: durations rounded to the minute), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
   Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`. The weight is in the account's unit, named
   in the header. `Date` is the wall clock where the workout happened (`YYYY-MM-DD HH:MM:SS`, from the workout's own
   `tz_offset_minutes`). `Duration` is `1h 5m` or `45m`. A warm-up set's `Set Order` is `W`; working sets count from 1.

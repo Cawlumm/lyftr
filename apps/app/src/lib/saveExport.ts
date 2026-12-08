@@ -14,10 +14,16 @@ export async function saveExport(file: ExportFile, opts: { dialogTitle: string }
   if (!(await Sharing.isAvailableAsync())) throw new Error('sharing is not available on this device')
   const target = new File(Paths.cache, file.fileName)
   target.create({ overwrite: true })
-  target.write(file.text)
-  await Sharing.shareAsync(target.uri, {
-    mimeType: file.mimeType,
-    dialogTitle: opts.dialogTitle,
-    UTI: file.mimeType === 'text/csv' ? 'public.comma-separated-values-text' : 'public.json',
-  })
+  try {
+    target.write(file.text)
+    await Sharing.shareAsync(target.uri, {
+      mimeType: file.mimeType,
+      dialogTitle: opts.dialogTitle,
+      UTI: file.mimeType === 'text/csv' ? 'public.comma-separated-values-text' : 'public.json',
+    })
+  } finally {
+    // The export is the person's whole history; it should not sit in the cache after they chose
+    // where it goes.
+    try { target.delete() } catch { /* already gone */ }
+  }
 }
