@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Clock,
+  Database,
   AlertTriangle,
   Dumbbell,
   KeyRound,
@@ -501,6 +502,18 @@ export default function SettingsScreen() {
           </SettingsGroup>
 
           {user?.is_admin ? <ExerciseCacheAdmin /> : null}
+
+          {/* Data */}
+          <SettingsGroup title={t('settings.data.group')}>
+            <SettingsRow
+              icon={Database}
+              label={t('settings.data.row.label')}
+              description={t('settings.data.row.description')}
+              chevron
+              href="/settings/data"
+              onPress={() => router.push('/settings/data')}
+            />
+          </SettingsGroup>
 
           {/* Account actions */}
           <SettingsGroup title={t('settings.danger.actionsTitle')}>

@@ -137,6 +137,30 @@
       "saved": "Targets saved",
       "loadFailed": "Couldn't load your goals"
     },
+    "data": {
+      "group": "Data",
+      "title": "Import & export",
+      "subtitle": "Your data is yours to take",
+      "row": {
+        "label": "Import & export",
+        "description": "Download your workouts, weight and food"
+      },
+      "export": {
+        "title": "Export",
+        "footnote": "Exercise photos are not included.",
+        "json": {
+          "label": "Export everything (JSON)",
+          "description": "Workouts, programs, weight, food and settings"
+        },
+        "csv": {
+          "label": "Export workouts (CSV)",
+          "description": "One row per set, for a spreadsheet or another app"
+        },
+        "busy": "Preparing your export",
+        "failed": "Couldn't export your data. Try again.",
+        "shareTitle": "Your Lyftr export"
+      }
+    },
     "server": {
       "title": "Server",
       "webTitle": "Self-Hosted Instance",

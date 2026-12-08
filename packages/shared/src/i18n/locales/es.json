@@ -137,6 +137,30 @@
       "saved": "Objetivos guardados",
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
+    "data": {
+      "group": "Datos",
+      "title": "Importar y exportar",
+      "subtitle": "Tus datos son tuyos",
+      "row": {
+        "label": "Importar y exportar",
+        "description": "Descarga tus entrenos, peso y comidas"
+      },
+      "export": {
+        "title": "Exportar",
+        "footnote": "Las fotos de ejercicios no se incluyen.",
+        "json": {
+          "label": "Exportar todo (JSON)",
+          "description": "Entrenos, rutinas, peso, comidas y ajustes"
+        },
+        "csv": {
+          "label": "Exportar entrenos (CSV)",
+          "description": "Una fila por serie, para una hoja de cálculo u otra app"
+        },
+        "busy": "Preparando tu exportación",
+        "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",
+        "shareTitle": "Tu exportación de Lyftr"
+      }
+    },
     "server": {
       "title": "Servidor",
       "webTitle": "Instancia autoalojada",

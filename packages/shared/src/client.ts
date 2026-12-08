@@ -367,6 +367,22 @@ export function createClient(
     logout:   (refreshToken: string) => api.post('/auth/logout', { refresh_token: refreshToken }, { timeout: LOGOUT_TIMEOUT }),
   }
 
+  const exportAPI = {
+    // The body as text, exactly as the server wrote it: axios would otherwise parse the JSON
+    // export and hand back an object that would have to be written out again. A failure is
+    // still parsed, so apiErrorMessage can read its code.
+    download: (format: 'json' | 'csv') =>
+      api.get<string>('/export', {
+        params: { format },
+        timeout: EXPORT_TIMEOUT,
+        responseType: 'text',
+        transformResponse: [(body: unknown, _headers: unknown, status?: number) => {
+          if (status === undefined || (status >= 200 && status < 300) || typeof body !== 'string') return body
+          try { return JSON.parse(body) } catch { return body }
+        }],
+      }).then((r) => r.data),
+  }
+
   const userAPI = {
     me:             () => api.get<{ data: types.User }>('/me').then(unwrap),
     getSettings:    () => api.get<{ data: types.UserSettings }>('/settings').then(unwrap),
@@ -439,6 +455,11 @@ export function createClient(
   // A photo upload is a few hundred KB after the app downsizes it, but over a phone's slow
   // upstream that outlasts the global 20s without anything being wrong.
   const UPLOAD_TIMEOUT = 60000
+
+  // An export reads the whole account and streams it back: tens of MB for years of history,
+  // which a phone on a slow link needs longer for than the global 20s. Still bounded, so a
+  // dropped connection settles and the button comes back.
+  const EXPORT_TIMEOUT = 120000
 
   // A request that asks for many rows gets the bulk bound instead of the global 20s.
   // The dashboard pulls 84 workouts with their exercises and sets, and the weight page
@@ -573,6 +594,7 @@ export function createClient(
     api,
     authAPI,
     userAPI,
+    exportAPI,
     workoutAPI,
     exerciseAPI,
     programAPI,
