@@ -1,4 +1,4 @@
-# Overlay for the e2e stack: points the backend at server.mjs instead of the hosted oedb.
+# Overlay for the e2e stack: points the backend's catalog at server.mjs instead of GitHub Pages.
 #
 #   docker compose -f docker-compose.yml -f apps/app/e2e/oedb-stub/compose.yml up -d --wait
 #
@@ -22,8 +22,6 @@ services:
 
   backend:
     environment:
-      - OEDB_BASE_URL=http://oedb-stub:8090
-      # Explicit, though a custom base already means no hosted snapshot: the stub serves its own.
       - OEDB_CATALOG_URLS=http://oedb-stub:8090/v1
     depends_on:
       oedb-stub:

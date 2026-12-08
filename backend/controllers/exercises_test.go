@@ -329,10 +329,7 @@ func TestExerciseCacheStatus_afterFailedRefresh(t *testing.T) {
 }
 
 func TestExerciseCacheStatus_afterSuccessfulRefresh(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"exercises":[{"id":"uuid-1","slug":"held","muscle_group":"chest","translation":{"name":"Held Renamed","instructions":[]}},{"id":"uuid-2","slug":"new","muscle_group":"back","translation":{"name":"New One","instructions":[]}}],"total":2}`))
-	}))
-	defer srv.Close()
+	srv := snapshotServer(t, `[{"id":"uuid-1","slug":"held","muscle_group":"chest","translation":{"name":"Held Renamed","instructions":[]}},{"id":"uuid-2","slug":"new","muscle_group":"back","translation":{"name":"New One","instructions":[]}}]`, nil)
 	w := refreshWithCatalog(t, srv.URL)
 	data := seedStatusAfter(t, w)
 	if data["count"] != float64(2) || data["last_failed"] != false || data["last_failure"] != nil || data["syncing"] != false {

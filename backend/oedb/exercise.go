@@ -1,0 +1,97 @@
+// Package oedb reads open-exercise-db, the upstream community exercise catalog.
+//
+// Lyftr reads only its static snapshot (Snapshot): a manifest and content-addressed
+// per-locale files published to GitHub Pages, which the daily pass imports into the local
+// exercises table (see stores.ExerciseStore.Materialize). Nothing queries oedb live;
+// search, filtering and ordering are answered from that local table.
+package oedb
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/Cawlumm/lyftr-backend/models"
+)
+
+// Image is one rendition of an exercise image. Lyftr uses the first image's URL
+// and ignores variants for now.
+type Image struct {
+	ID          string `json:"id"`
+	URL         string `json:"url"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	ContentType string `json:"content_type"`
+	License     string `json:"license"`
+}
+
+// Translation is the locale-resolved text for an exercise. oedb keeps name and
+// instructions here rather than on the exercise because they vary by locale
+// while the taxonomy does not.
+//
+// Each field reports the locale it was actually served in, because a locale that
+// was asked for may be answered per field in English.
+type Translation struct {
+	Name                      string   `json:"name"`
+	Aliases                   []string `json:"aliases"`
+	Instructions              []string `json:"instructions"`
+	NameLocale                string   `json:"name_locale"`
+	NameMachineOrigin         bool     `json:"name_machine_origin"`
+	InstructionsLocale        string   `json:"instructions_locale"`
+	InstructionsMachineOrigin bool     `json:"instructions_machine_origin"`
+}
+
+// Exercise is one oedb catalog row, trimmed to the fields Lyftr reads.
+type Exercise struct {
+	ID               string      `json:"id"`
+	Slug             string      `json:"slug"`
+	SourceID         string      `json:"source_id"`
+	MuscleGroup      string      `json:"muscle_group"`
+	SecondaryMuscles []string    `json:"secondary_muscles"`
+	Category         string      `json:"category"`
+	Equipment        string      `json:"equipment"`
+	Mechanic         string      `json:"mechanic"`
+	Force            string      `json:"force"`
+	Level            string      `json:"level"`
+	Images           []Image     `json:"images"`
+	Translation      Translation `json:"translation"`
+}
+
+// Name is the display name, which lives on the translation.
+func (e Exercise) Name() string { return e.Translation.Name }
+
+// Description renders the instruction steps as the single numbered block
+// Lyftr's description column holds.
+//
+// The numbering is not decoration: every exercise seeded before oedb was stored
+// in exactly this shape by seed.buildInstructions, and the UI renders the column
+// as preformatted text. Joining with blank lines instead would make the same
+// exercise look different depending on whether its row predates the migration.
+func (e Exercise) Description() string {
+	return models.StepsToText(e.Steps())
+}
+
+// Steps is the instruction list as stored: trimmed, empty steps dropped, never nil.
+func (e Exercise) Steps() []string { return models.CleanSteps(e.Translation.Instructions) }
+
+// ImageURL returns an absolute URL for the first image, or "" when there is none. An
+// absolute http(s) URL is kept as published; a relative one (a mirror may publish those)
+// is resolved against baseURL, the snapshot base it was read from, so both
+// "images/x.jpg" and "/v1/images/x.jpg" land on the mirror that served them.
+func (e Exercise) ImageURL(baseURL string) string {
+	if len(e.Images) == 0 {
+		return ""
+	}
+	u := e.Images[0].URL
+	if u == "" || strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
+		return u
+	}
+	base, err := url.Parse(strings.TrimRight(baseURL, "/") + "/")
+	if err != nil {
+		return u
+	}
+	ref, err := url.Parse(u)
+	if err != nil {
+		return u
+	}
+	return base.ResolveReference(ref).String()
+}

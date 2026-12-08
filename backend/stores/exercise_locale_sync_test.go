@@ -2,13 +2,10 @@ package stores
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -16,198 +13,11 @@ import (
 	"github.com/Cawlumm/lyftr-backend/oedb"
 )
 
-type catalogCall struct {
-	path, locale, ids string
-	inm               string
-	notModified       bool
-}
+func TestSyncCatalog_FillsEveryHeldRow(t *testing.T) {
+	s, _ := syncStore(t, 250, "es")
 
-// localeCatalog is a fake oedb routed by path. It answers the locale list, the English
-// export of every held id and by-id lists in the requested locale, and records each call.
-type localeCatalog struct {
-	srv *httptest.Server
-
-	mu         sync.Mutex
-	calls      []catalogCall
-	locales    []string
-	upstream   int
-	failPath   map[string]bool
-	failLocale map[string]bool
-	// exportExtra is appended to the export, for a duplicate-name upstream.
-	exportExtra []oedb.Exercise
-
-	// cacheControl is sent on every response; empty means max-age=0.
-	cacheControl string
-	// rev changes every body and the ETag; 0 keeps names as they were.
-	rev int
-}
-
-func newLocaleCatalog(t *testing.T, upstream int, locales ...string) *localeCatalog {
-	t.Helper()
-	c := &localeCatalog{locales: locales, upstream: upstream, failPath: map[string]bool{}, failLocale: map[string]bool{}}
-	c.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		c.mu.Lock()
-		failed := c.failPath[r.URL.Path] || c.failLocale[q.Get("locale")] && r.URL.Path == "/api/v1/exercises"
-		locs := append([]string(nil), c.locales...)
-		rev := c.rev
-		extra := append([]oedb.Exercise(nil), c.exportExtra...)
-		cc := c.cacheControl
-		etag := fmt.Sprintf("\"r%d\"", rev)
-		inm := r.Header.Get("If-None-Match")
-		notModified := !failed && inm == etag
-		c.calls = append(c.calls, catalogCall{path: r.URL.Path, locale: q.Get("locale"), ids: q.Get("ids"), inm: inm, notModified: notModified})
-		c.mu.Unlock()
-		// Without this oedb.Client serves a repeat from memory and counts lie.
-		if cc == "" {
-			cc = "max-age=0"
-		}
-		w.Header().Set("Cache-Control", cc)
-		if failed {
-			http.Error(w, "down", http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("ETag", etag)
-		if notModified {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-		suffix := ""
-		if rev > 0 {
-			suffix = fmt.Sprintf(" r%d", rev)
-		}
-		switch r.URL.Path {
-		case "/api/v1/meta/locales":
-			type loc struct {
-				Code string `json:"code"`
-			}
-			out := struct {
-				Locales []loc `json:"locales"`
-				Total   int   `json:"total"`
-			}{Total: len(locs)}
-			for _, l := range locs {
-				out.Locales = append(out.Locales, loc{l})
-			}
-			_ = json.NewEncoder(w).Encode(out)
-		case "/api/v1/exercises/export":
-			var items []oedb.Exercise
-			for i := 0; i < c.upstream; i++ {
-				items = append(items, catalogExercise(fmt.Sprintf("uuid-%03d", i), fmt.Sprintf("Exercise %03d", i)+suffix))
-			}
-			items = append(items, extra...)
-			_ = json.NewEncoder(w).Encode(oedb.ListResult{Exercises: items, Total: len(items)})
-		case "/api/v1/exercises":
-			loc := q.Get("locale")
-			var items []oedb.Exercise
-			for _, id := range strings.Split(q.Get("ids"), ",") {
-				items = append(items, served(id, loc+" "+id+suffix, loc, []string{"Uno.", "Dos."}, loc))
-			}
-			_ = json.NewEncoder(w).Encode(oedb.ListResult{Exercises: items, Total: len(items)})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(c.srv.Close)
-	return c
-}
-
-func (c *localeCatalog) snapshot() []catalogCall {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]catalogCall(nil), c.calls...)
-}
-
-func (c *localeCatalog) count(path, locale string) int {
-	n := 0
-	for _, call := range c.snapshot() {
-		if call.path == path && (locale == "" || call.locale == locale) {
-			n++
-		}
-	}
-	return n
-}
-
-func (c *localeCatalog) listCount(locale string) int { return c.count("/api/v1/exercises", locale) }
-
-func (c *localeCatalog) localeRequests() int { return c.count("/api/v1/meta/locales", "") }
-
-func (c *localeCatalog) setCacheControl(v string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.cacheControl = v
-}
-
-func (c *localeCatalog) setRev(n int) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.rev = n
-}
-
-func (c *localeCatalog) setLocales(l ...string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.locales = l
-}
-
-func (c *localeCatalog) setFail(path string, locale string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if path != "" {
-		c.failPath[path] = true
-	}
-	if locale != "" {
-		c.failLocale[locale] = true
-	}
-}
-
-func holdEnglish(t *testing.T, s *ExerciseStore, n int) {
-	t.Helper()
-	items := make([]oedb.Exercise, n)
-	for i := range items {
-		items[i] = catalogExercise(fmt.Sprintf("uuid-%03d", i), fmt.Sprintf("Exercise %03d", i))
-	}
-	materialize(t, s, "en", items...)
-}
-
-// catalogStore is an empty database wired to a fake catalog serving upstream exercises.
-func catalogStore(t *testing.T, upstream int, locales ...string) (*ExerciseStore, *localeCatalog) {
-	t.Helper()
-	cat := newLocaleCatalog(t, upstream, locales...)
-	s := NewExerciseStore(testDB(t))
-	s.UseCatalog(oedb.New(cat.srv.URL, "test"))
-	return s, cat
-}
-
-// syncStore is a catalogStore that already holds every upstream exercise in English.
-func syncStore(t *testing.T, held int, locales ...string) (*ExerciseStore, *localeCatalog) {
-	t.Helper()
-	s, cat := catalogStore(t, held, locales...)
-	holdEnglish(t, s, held)
-	return s, cat
-}
-
-func localID(t *testing.T, s *ExerciseStore, oedbID string) int64 {
-	t.Helper()
-	var id int64
-	if err := s.db.QueryRow(`SELECT id FROM exercises WHERE oedb_id = ?`, oedbID).Scan(&id); err != nil {
+	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
-	}
-	return id
-}
-
-func TestRefresh_FillsEveryHeldRowInBatches(t *testing.T) {
-	s, cat := syncStore(t, 250)
-
-	if _, err := s.refresh(t.Context(), "es", false); err != nil {
-		t.Fatal(err)
-	}
-	if got := cat.listCount("es"); got != 3 {
-		t.Errorf("requests = %d, want 3 (250 ids at oedb's page size of 100)", got)
-	}
-	for _, c := range cat.snapshot() {
-		if c.locale != "es" || len(strings.Split(c.ids, ",")) > oedb.MaxPerPage {
-			t.Errorf("request %+v: want locale=es and at most %d ids", c, oedb.MaxPerPage)
-		}
 	}
 	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = 'es'`); got != 250 {
 		t.Errorf("es translations = %d, want 250", got)
@@ -222,16 +32,13 @@ func TestRefresh_FillsEveryHeldRowInBatches(t *testing.T) {
 }
 
 func TestSyncCatalog_SyncsEveryLanguageTheCatalogLists(t *testing.T) {
-	s, cat := syncStore(t, 5, "en", "es", "pt")
+	s, h := syncStore(t, 5, "es", "pt")
 
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := cat.count("/api/v1/exercises/export", ""); got != 1 {
-		t.Errorf("export requests = %d, want 1", got)
-	}
-	if cat.listCount("es") != 1 || cat.listCount("pt") != 1 {
-		t.Errorf("list requests es=%d pt=%d, want 1 each", cat.listCount("es"), cat.listCount("pt"))
+	if h.manifestRequests() != 1 || h.fileRequests() != 3 {
+		t.Errorf("requests: manifest=%d files=%d, want 1 and 3 (en, es, pt)", h.manifestRequests(), h.fileRequests())
 	}
 	for _, l := range []string{"es", "pt"} {
 		if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = ?`, l); got != 5 {
@@ -243,8 +50,8 @@ func TestSyncCatalog_SyncsEveryLanguageTheCatalogLists(t *testing.T) {
 	}
 }
 
-func TestSyncCatalog_RegionalBeforeBase(t *testing.T) {
-	s, cat := syncStore(t, 3, "en", "es", "es-MX")
+func TestSyncCatalog_RegionalAndBaseBothSurvive(t *testing.T) {
+	s, _ := syncStore(t, 3, "es", "es-MX")
 
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
@@ -259,45 +66,32 @@ func TestSyncCatalog_RegionalBeforeBase(t *testing.T) {
 	if got := mustGet(t, s, id, "en").Name; got != "Exercise 001" {
 		t.Errorf("Get(en).Name = %q, want English", got)
 	}
-	var order []string
-	for _, c := range cat.snapshot() {
-		if c.path == "/api/v1/exercises" {
-			order = append(order, c.locale)
-		}
-	}
-	if len(order) < 2 || order[0] != "es-MX" || order[len(order)-1] != "es" {
-		t.Errorf("list order = %v, want es-MX before es", order)
-	}
 }
 
-func TestSyncCatalog_NormalizesAndDedupesDiscoveredCodes(t *testing.T) {
-	s, cat := syncStore(t, 3, "EN", "es", "ES", "bad tag!")
+func TestSyncCatalog_NormalizesTheManifestsLocaleSpelling(t *testing.T) {
+	s, _ := syncStore(t, 3, "pt-br")
 
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := cat.count("/api/v1/exercises/export", ""); got != 1 {
-		t.Errorf("export requests = %d, want 1", got)
+	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = 'pt-BR'`); got != 3 {
+		t.Errorf("pt-BR translations = %d, want 3 stored under the normalized code", got)
 	}
-	if got := cat.listCount("es"); got != 1 {
-		t.Errorf("es list requests = %d, want 1", got)
-	}
-	for _, c := range cat.snapshot() {
-		if strings.Contains(c.locale, "bad") {
-			t.Errorf("sent locale %q upstream", c.locale)
-		}
+	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = 'pt-br'`); got != 0 {
+		t.Errorf("pt-br translations = %d, want none under the raw spelling", got)
 	}
 }
 
-func TestSyncCatalog_DiscoveryFailureSyncsNothing(t *testing.T) {
-	s, cat := syncStore(t, 3, "en", "es")
-	cat.setFail("/api/v1/meta/locales", "")
+func TestSyncCatalog_UnreachableManifestSyncsNothing(t *testing.T) {
+	s, h := syncStore(t, 3, "es")
+	h.setFailing(true)
 
-	if _, err := s.syncCatalog(t.Context()); err == nil {
-		t.Fatal("want the discovery failure reported")
+	_, err := s.syncCatalog(t.Context())
+	if !errors.Is(err, ErrCatalogUnreachable) {
+		t.Fatalf("err = %v, want ErrCatalogUnreachable", err)
 	}
-	if got := cat.listCount(""); got != 0 {
-		t.Errorf("list requests = %d, want 0", got)
+	if got := h.fileRequests(); got != 0 {
+		t.Errorf("file requests = %d, want 0", got)
 	}
 	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale <> 'en'`); got != 0 {
 		t.Errorf("non-English translations = %d, want 0", got)
@@ -307,30 +101,36 @@ func TestSyncCatalog_DiscoveryFailureSyncsNothing(t *testing.T) {
 	}
 }
 
-func TestSyncCatalog_OneLanguageFailingDoesNotStopTheRest(t *testing.T) {
-	s, cat := syncStore(t, 4, "en", "es", "pt")
-	cat.setFail("", "es")
+// A snapshot is validated whole before anything is written, so one language's file failing
+// leaves the database as it was instead of a half-imported catalog.
+func TestSyncCatalog_OneLocaleFileFailingAppliesNothing(t *testing.T) {
+	s, h := catalogStore(t, 5, "es", "pt")
+	h.failLocale("es")
 
-	if _, err := s.syncCatalog(t.Context()); err == nil {
-		t.Fatal("want the failed language reported so the loop retries sooner")
+	n, err := s.syncCatalog(t.Context())
+	if !errors.Is(err, ErrCatalogUnreachable) {
+		t.Fatalf("err = %v, want ErrCatalogUnreachable", err)
 	}
-	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = 'pt'`); got != 4 {
-		t.Errorf("pt translations = %d, want 4", got)
+	if n != 0 {
+		t.Errorf("recorded = %d, want 0", n)
 	}
-	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = 'es'`); got != 0 {
-		t.Errorf("es translations = %d, want 0", got)
+	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercises`); got != 0 {
+		t.Errorf("exercises = %d, want none from a snapshot that did not validate", got)
+	}
+	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations`); got != 0 {
+		t.Errorf("translations = %d, want none", got)
 	}
 }
 
 func TestSyncCatalog_EmptyUpstreamWritesNothing(t *testing.T) {
-	s, cat := catalogStore(t, 0, "en", "es")
+	s, h := catalogStore(t, 0, "es")
 
 	n, err := s.syncCatalog(t.Context())
 	if err != nil || n != 0 {
 		t.Fatalf("syncCatalog = %d, %v, want 0, nil", n, err)
 	}
-	if cat.localeRequests() != 1 || cat.count("/api/v1/exercises/export", "") != 1 || cat.listCount("") != 0 {
-		t.Errorf("calls = %+v, want 1 locales, 1 export, 0 list", cat.snapshot())
+	if h.manifestRequests() != 1 {
+		t.Errorf("manifest requests = %d, want 1", h.manifestRequests())
 	}
 	if got := countRows(t, s.db, "SELECT COUNT(*) FROM exercises"); got != 0 {
 		t.Errorf("exercises = %d, want 0", got)
@@ -338,7 +138,7 @@ func TestSyncCatalog_EmptyUpstreamWritesNothing(t *testing.T) {
 }
 
 func TestSyncCatalog_EmptyDBImportsEveryExerciseAndItsTranslations(t *testing.T) {
-	s, cat := catalogStore(t, 250, "en", "es")
+	s, h := catalogStore(t, 250, "es")
 
 	n, err := s.syncCatalog(t.Context())
 	if err != nil || n != 250 {
@@ -357,19 +157,13 @@ func TestSyncCatalog_EmptyDBImportsEveryExerciseAndItsTranslations(t *testing.T)
 	if got := mustGet(t, s, id, "en").Name; got != "Exercise 007" {
 		t.Errorf("Get(en).Name = %q, want English", got)
 	}
-	if cat.localeRequests() != 1 || cat.count("/api/v1/exercises/export", "") != 1 || cat.listCount("es") != 3 {
-		t.Errorf("requests: locales=%d export=%d es lists=%d, want 1, 1, 3",
-			cat.localeRequests(), cat.count("/api/v1/exercises/export", ""), cat.listCount("es"))
-	}
-	for _, c := range cat.snapshot() {
-		if c.path == "/api/v1/exercises" && len(strings.Split(c.ids, ",")) > oedb.MaxPerPage {
-			t.Errorf("list request carried more than %d ids", oedb.MaxPerPage)
-		}
+	if h.manifestRequests() != 1 || h.fileRequests() != 2 {
+		t.Errorf("requests: manifest=%d files=%d, want 1 and 2", h.manifestRequests(), h.fileRequests())
 	}
 }
 
 func TestSyncCatalog_SecondPassIsIdempotent(t *testing.T) {
-	s, _ := catalogStore(t, 250, "en", "es")
+	s, h := catalogStore(t, 250, "es")
 	ids := func() map[string]int64 {
 		m := map[string]int64{}
 		rows, err := s.db.Query("SELECT oedb_id, id FROM exercises")
@@ -393,6 +187,7 @@ func TestSyncCatalog_SecondPassIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := ids()
+	h.change(func() {}) // a newer manifest over the same content, so the second pass really imports
 	n2, err := s.syncCatalog(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -415,7 +210,7 @@ func TestSyncCatalog_SecondPassIsIdempotent(t *testing.T) {
 }
 
 func TestSyncCatalog_ImportsInTransactionsOfAtMostOnePage(t *testing.T) {
-	s, _ := catalogStore(t, 250, "en")
+	s, _ := catalogStore(t, 250)
 	if _, err := s.db.Exec("CREATE TRIGGER t BEFORE INSERT ON exercises WHEN NEW.oedb_id = 'uuid-150' BEGIN SELECT RAISE(ABORT, 'boom'); END"); err != nil {
 		t.Fatal(err)
 	}
@@ -443,33 +238,15 @@ func TestSyncCatalog_ImportsInTransactionsOfAtMostOnePage(t *testing.T) {
 	}
 }
 
-func TestSyncCatalog_FailedLanguageKeepsImportedRowsAndReportsUnreachable(t *testing.T) {
-	s, cat := catalogStore(t, 5, "en", "es")
-	cat.setFail("", "es")
-
-	n, err := s.syncCatalog(t.Context())
-	if !errors.Is(err, ErrCatalogUnreachable) {
-		t.Fatalf("err = %v, want ErrCatalogUnreachable", err)
-	}
-	if n != 5 {
-		t.Errorf("recorded = %d, want 5", n)
-	}
-	if got := countRows(t, s.db, "SELECT COUNT(*) FROM exercises"); got != 5 {
-		t.Errorf("exercises = %d, want the 5 English rows kept", got)
-	}
-	if got := countRows(t, s.db, "SELECT COUNT(*) FROM exercise_translations WHERE locale = 'es'"); got != 0 {
-		t.Errorf("es translations = %d, want 0", got)
-	}
-}
-
 func TestSyncCatalog_BulkImportSkipsADuplicateUpstreamName(t *testing.T) {
-	s, cat := catalogStore(t, 2, "en", "es")
-	cat.exportExtra = []oedb.Exercise{catalogExercise("uuid-dup", "Exercise 000")}
+	s, h := catalogStore(t, 2, "es")
+	h.addEnglish(catalogExercise("uuid-dup", "Exercise 000"))
 
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	first := localID(t, s, "uuid-000")
+	h.change(func() {})
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -482,15 +259,10 @@ func TestSyncCatalog_BulkImportSkipsADuplicateUpstreamName(t *testing.T) {
 	if got := localID(t, s, "uuid-000"); got != first {
 		t.Errorf("uuid-000 moved from %d to %d", first, got)
 	}
-	for _, c := range cat.snapshot() {
-		if strings.Contains(c.ids, "uuid-dup") {
-			t.Errorf("listed the skipped id: %+v", c)
-		}
-	}
 }
 
 func TestRunCatalogSync_RunsAtStartAndRepeatsUntilCancelled(t *testing.T) {
-	s, cat := syncStore(t, 2, "en")
+	s, h := syncStore(t, 2)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -499,7 +271,7 @@ func TestRunCatalogSync_RunsAtStartAndRepeatsUntilCancelled(t *testing.T) {
 		s.RunCatalogSync(ctx, 10*time.Millisecond)
 		close(done)
 	}()
-	waitFor(t, func() bool { return cat.localeRequests() >= 2 })
+	waitFor(t, func() bool { return h.manifestRequests() >= 2 })
 	cancel()
 	select {
 	case <-done:
@@ -552,13 +324,13 @@ func TestRetryDelay_StepsUpThenHoldsAndNeverExceedsTheInterval(t *testing.T) {
 	}
 }
 
-func TestRunCatalogSync_RetriesSoonAfterAFailedLanguageNotAfterTheFullInterval(t *testing.T) {
+func TestRunCatalogSync_RetriesSoonAfterAFailedPassNotAfterTheFullInterval(t *testing.T) {
 	old := catalogRetryBackoff
 	catalogRetryBackoff = []time.Duration{5 * time.Millisecond}
 	t.Cleanup(func() { catalogRetryBackoff = old })
 
-	s, cat := syncStore(t, 2, "en", "es")
-	cat.setFail("", "es")
+	s, h := syncStore(t, 2, "es")
+	h.failLocale("es")
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -567,7 +339,7 @@ func TestRunCatalogSync_RetriesSoonAfterAFailedLanguageNotAfterTheFullInterval(t
 	defer func() { cancel(); <-done }()
 
 	// A one-hour interval would never repeat inside the test; only the backoff can.
-	waitFor(t, func() bool { return cat.listCount("es") >= 3 })
+	waitFor(t, func() bool { return h.manifestRequests() >= 3 })
 }
 
 func TestRunCatalogSync_BacksOffToTheFullIntervalOnceAPassIsClean(t *testing.T) {
@@ -575,7 +347,7 @@ func TestRunCatalogSync_BacksOffToTheFullIntervalOnceAPassIsClean(t *testing.T) 
 	catalogRetryBackoff = []time.Duration{5 * time.Millisecond}
 	t.Cleanup(func() { catalogRetryBackoff = old })
 
-	s, cat := syncStore(t, 2, "en", "es")
+	s, h := syncStore(t, 2, "es")
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -583,24 +355,21 @@ func TestRunCatalogSync_BacksOffToTheFullIntervalOnceAPassIsClean(t *testing.T) 
 	// The loop reads catalogRetryBackoff, which the cleanup above restores: stop it first.
 	defer func() { cancel(); <-done }()
 
-	waitFor(t, func() bool { return cat.localeRequests() >= 1 && cat.listCount("es") >= 1 })
+	waitFor(t, func() bool { return h.manifestRequests() >= 1 && h.fileRequests() >= 2 })
 	time.Sleep(100 * time.Millisecond)
-	if got := cat.localeRequests(); got != 1 {
-		t.Errorf("locale requests = %d after a clean pass, want 1: a clean pass must wait the full interval", got)
+	if got := h.manifestRequests(); got != 1 {
+		t.Errorf("manifest requests = %d after a clean pass, want 1: a clean pass must wait the full interval", got)
 	}
 }
 
-const slowCacheControl = "public, max-age=300, stale-while-revalidate=86400"
-
-func TestSyncCatalog_SecondPassAppliesUpstreamChangesInsideTheCacheWindow(t *testing.T) {
-	s, cat := syncStore(t, 3, "en", "es")
-	cat.setCacheControl(slowCacheControl)
+func TestSyncCatalog_SecondPassAppliesUpstreamChanges(t *testing.T) {
+	s, h := syncStore(t, 3, "es")
 
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	cat.setRev(1)
-	cat.setLocales("en", "es", "pt")
+	h.setRev(1)
+	h.setLocales("es", "pt")
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -616,61 +385,24 @@ func TestSyncCatalog_SecondPassAppliesUpstreamChangesInsideTheCacheWindow(t *tes
 	}
 }
 
-func TestSyncCatalog_UnchangedUpstreamIsRevalidatedWithout304Bodies(t *testing.T) {
-	s, cat := syncStore(t, 3, "en", "es")
-	cat.setCacheControl(slowCacheControl)
-
-	if _, err := s.syncCatalog(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`UPDATE exercise_translations SET name = 'tampered' WHERE locale = 'es'`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`UPDATE exercises SET name = 'tampered ' || oedb_id`); err != nil {
-		t.Fatal(err)
-	}
-	before := len(cat.snapshot())
-	if _, err := s.syncCatalog(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	second := cat.snapshot()[before:]
-	if len(second) == 0 {
-		t.Fatal("second pass made no requests: it was served from cache")
-	}
-	for _, c := range second {
-		if c.inm != `"r0"` || !c.notModified {
-			t.Errorf("call %+v: want a conditional GET answered 304", c)
-		}
-	}
-	id := localID(t, s, "uuid-001")
-	if got := mustGet(t, s, id, "es").Name; got != "es uuid-001" {
-		t.Errorf("Get(es).Name = %q, want it restored from the cached body", got)
-	}
-	if got := mustGet(t, s, id, "en").Name; got != "Exercise 001" {
-		t.Errorf("Get(en).Name = %q, want it restored from the cached body", got)
-	}
-}
-
-func TestSyncCatalog_LocaleDiscoveryHasADeadline(t *testing.T) {
+func TestSyncCatalog_SnapshotReadHasADeadline(t *testing.T) {
 	old := localeSyncTimeout
 	localeSyncTimeout = 50 * time.Millisecond
 	t.Cleanup(func() { localeSyncTimeout = old })
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
-	}))
-	t.Cleanup(srv.Close)
-	s := NewExerciseStore(testDB(t))
-	s.UseCatalog(oedb.New(srv.URL, "test"))
+	s, h := catalogStore(t, 2, "es")
 	holdEnglish(t, s, 2)
+	h.mu.Lock()
+	h.hang = true
+	h.mu.Unlock()
 
 	start := time.Now()
 	_, err := s.syncCatalog(t.Context())
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+	if !errors.Is(err, ErrCatalogUnreachable) || !strings.Contains(err.Error(), "deadline") {
+		t.Fatalf("err = %v, want ErrCatalogUnreachable naming the deadline", err)
 	}
 	if time.Since(start) > 2*time.Second {
-		t.Errorf("discovery took %s, want it cut off by the deadline", time.Since(start))
+		t.Errorf("read took %s, want it cut off by the deadline", time.Since(start))
 	}
 	if got := countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale <> 'en'`); got != 0 {
 		t.Errorf("non-English translations = %d, want 0", got)
@@ -678,15 +410,14 @@ func TestSyncCatalog_LocaleDiscoveryHasADeadline(t *testing.T) {
 }
 
 func TestSyncCatalog_RefusesASecondPassWhileOneRuns(t *testing.T) {
-	s, cat := syncStore(t, 3, "es")
-	before := len(cat.snapshot())
+	s, h := syncStore(t, 3, "es")
 	s.syncing.Store(true)
 
 	_, err := s.syncCatalog(context.Background())
 	if !errors.Is(err, ErrSyncRunning) {
 		t.Fatalf("err = %v, want ErrSyncRunning", err)
 	}
-	if n := len(cat.snapshot()) - before; n != 0 {
+	if n := h.manifestRequests() + h.fileRequests(); n != 0 {
 		t.Errorf("a refused pass made %d upstream requests, want none", n)
 	}
 
@@ -714,7 +445,7 @@ func TestCacheStatus_NothingKnownBeforeAPass(t *testing.T) {
 }
 
 func TestSyncCatalog_CleanPassRecordsSuccess(t *testing.T) {
-	s, _ := syncStore(t, 2, "en")
+	s, _ := syncStore(t, 2)
 	before := time.Now()
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
@@ -741,13 +472,13 @@ func TestSyncCatalog_CleanPassRecordsSuccess(t *testing.T) {
 }
 
 func TestSyncCatalog_UnreachableFailureKeepsLastSuccess(t *testing.T) {
-	s, cat := syncStore(t, 2, "en")
+	s, h := syncStore(t, 2)
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := s.CacheStatus()
 
-	cat.setFail("/api/v1/meta/locales", "")
+	h.setFailing(true)
 	time.Sleep(2 * time.Millisecond)
 	if _, err := s.syncCatalog(t.Context()); !errors.Is(err, ErrCatalogUnreachable) {
 		t.Fatalf("err = %v, want unreachable", err)
@@ -763,9 +494,7 @@ func TestSyncCatalog_UnreachableFailureKeepsLastSuccess(t *testing.T) {
 		t.Errorf("LastAttemptAt = %s, want after %s", st.LastAttemptAt, first.LastAttemptAt)
 	}
 
-	cat.mu.Lock()
-	delete(cat.failPath, "/api/v1/meta/locales")
-	cat.mu.Unlock()
+	h.setFailing(false)
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -776,7 +505,7 @@ func TestSyncCatalog_UnreachableFailureKeepsLastSuccess(t *testing.T) {
 }
 
 func TestSyncCatalog_DatabaseFailureIsOther(t *testing.T) {
-	s, _ := catalogStore(t, 250, "en")
+	s, _ := catalogStore(t, 250)
 	if _, err := s.db.Exec("CREATE TRIGGER t BEFORE INSERT ON exercises WHEN NEW.oedb_id = 'uuid-150' BEGIN SELECT RAISE(ABORT, 'boom'); END"); err != nil {
 		t.Fatal(err)
 	}
@@ -790,7 +519,7 @@ func TestSyncCatalog_DatabaseFailureIsOther(t *testing.T) {
 }
 
 func TestSyncCatalog_RefusedPassRecordsNothing(t *testing.T) {
-	s, _ := syncStore(t, 1, "en")
+	s, _ := syncStore(t, 1)
 	s.syncing.Store(true)
 	if _, err := s.syncCatalog(t.Context()); !errors.Is(err, ErrSyncRunning) {
 		t.Fatalf("err = %v, want ErrSyncRunning", err)
@@ -805,23 +534,22 @@ func TestSyncCatalog_RefusedPassRecordsNothing(t *testing.T) {
 }
 
 func TestCacheStatus_ReportsRunningDuringAPassAndReleasesAfter(t *testing.T) {
+	h := newSnapHost(t, 2)
 	release := make(chan struct{})
 	started := make(chan struct{}, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "locales") {
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "manifest.json") {
 			select {
 			case started <- struct{}{}:
 			default:
 			}
 			<-release
-			_, _ = w.Write([]byte(`{"locales":[],"total":0}`))
-			return
 		}
-		_, _ = w.Write([]byte(`{"exercises":[],"total":0}`))
+		h.serve(w, r)
 	}))
-	defer srv.Close()
+	defer gate.Close()
 	s := NewExerciseStore(testDB(t))
-	s.UseCatalog(oedb.New(srv.URL, "test"))
+	s.UseSnapshot(oedb.NewSnapshot([]string{gate.URL + "/v1"}, "test"))
 
 	done := make(chan struct{})
 	go func() {
@@ -843,7 +571,7 @@ func TestCacheStatus_ReportsRunningDuringAPassAndReleasesAfter(t *testing.T) {
 
 func TestRunCatalogSync_SchedulesNextAttempt(t *testing.T) {
 	t.Run("clean pass waits the full interval", func(t *testing.T) {
-		s, _ := syncStore(t, 2, "en")
+		s, _ := syncStore(t, 2)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go s.RunCatalogSync(ctx, time.Hour)
@@ -860,8 +588,8 @@ func TestRunCatalogSync_SchedulesNextAttempt(t *testing.T) {
 		old := catalogRetryBackoff
 		catalogRetryBackoff = []time.Duration{30 * time.Minute}
 		t.Cleanup(func() { catalogRetryBackoff = old })
-		s, cat := syncStore(t, 2, "en")
-		cat.setFail("/api/v1/meta/locales", "")
+		s, h := syncStore(t, 2)
+		h.setFailing(true)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go s.RunCatalogSync(ctx, time.Hour)
@@ -880,7 +608,7 @@ func TestRunCatalogSync_SchedulesNextAttempt(t *testing.T) {
 }
 
 func TestRefreshCached_SurvivesACancelledCaller(t *testing.T) {
-	s, cat := syncStore(t, 3, "en", "es")
+	s, h := syncStore(t, 3, "es")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -888,7 +616,7 @@ func TestRefreshCached_SurvivesACancelledCaller(t *testing.T) {
 	if err != nil || n != 3 {
 		t.Fatalf("RefreshCached(cancelled ctx) = %d, %v; want 3, nil", n, err)
 	}
-	if cat.listCount("es") == 0 {
+	if h.fileRequests() == 0 || countRows(t, s.db, `SELECT COUNT(*) FROM exercise_translations WHERE locale = 'es'`) != 3 {
 		t.Error("translations were not refreshed after the caller gave up")
 	}
 	if st, _ := s.CacheStatus(); st.LastFailure != nil {
@@ -897,7 +625,7 @@ func TestRefreshCached_SurvivesACancelledCaller(t *testing.T) {
 }
 
 func TestSyncCatalog_PanicIsAFailedPassNotACrash(t *testing.T) {
-	s, _ := syncStore(t, 2, "en", "es")
+	s, _ := syncStore(t, 2, "es")
 	real := s.db
 	s.db = nil // purgeDroppedLocales dereferences it
 
@@ -943,22 +671,14 @@ func TestBootSkip(t *testing.T) {
 	}
 }
 
-// restarted is a second store over s's database and catalog: the same install after a
-// process restart.
-func restarted(s *ExerciseStore, cat *localeCatalog) *ExerciseStore {
-	r := NewExerciseStore(s.db)
-	r.UseCatalog(oedb.New(cat.srv.URL, "test"))
-	return r
-}
-
 func TestRunCatalogSync_RestartAfterAFreshPassSkipsTheBootPass(t *testing.T) {
-	s, cat := syncStore(t, 2, "en", "es")
+	s, h := syncStore(t, 2, "es")
 	if _, err := s.syncCatalog(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := s.CacheStatus()
 
-	r := restarted(s, cat)
+	r := restarted(s, h)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go r.RunCatalogSync(ctx, time.Hour)
@@ -967,8 +687,8 @@ func TestRunCatalogSync_RestartAfterAFreshPassSkipsTheBootPass(t *testing.T) {
 		return st.NextAttemptAt != nil
 	})
 	time.Sleep(50 * time.Millisecond)
-	if got := cat.localeRequests(); got != 1 {
-		t.Errorf("locale requests = %d, want 1: the restart must not sync again", got)
+	if got := h.manifestRequests(); got != 1 {
+		t.Errorf("manifest requests = %d, want 1: the restart must not sync again", got)
 	}
 	st, _ := r.CacheStatus()
 	if st.LastSyncedAt == nil || !st.LastSyncedAt.Equal(*before.LastSyncedAt) {
@@ -1003,38 +723,37 @@ func TestRunCatalogSync_RestartSyncsWhenTheBootPassIsDue(t *testing.T) {
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
-			s, cat := syncStore(t, 2, "en", "es")
+			s, h := syncStore(t, 2, "es")
 			if _, err := s.syncCatalog(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			mutate(t, s)
 
-			r := restarted(s, cat)
+			r := restarted(s, h)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			go r.RunCatalogSync(ctx, time.Hour)
-			waitFor(t, func() bool { return cat.localeRequests() >= 2 })
+			waitFor(t, func() bool { return h.manifestRequests() >= 2 })
 		})
 	}
 }
 
 func TestRunCatalogSync_NeverSyncedSyncsAtBoot(t *testing.T) {
-	s, cat := syncStore(t, 2, "en", "es")
+	s, h := syncStore(t, 2, "es")
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); s.RunCatalogSync(ctx, time.Hour) }()
-	// The loop reads catalogRetryBackoff, which the cleanup above restores: stop it first.
 	defer func() { cancel(); <-done }()
-	waitFor(t, func() bool { return cat.localeRequests() >= 1 })
+	waitFor(t, func() bool { return h.manifestRequests() >= 1 })
 }
 
 func TestSyncCatalog_FailedPassIsPersisted(t *testing.T) {
-	s, cat := syncStore(t, 2, "en")
-	cat.setFail("/api/v1/meta/locales", "")
+	s, h := syncStore(t, 2)
+	h.setFailing(true)
 	if _, err := s.syncCatalog(t.Context()); err == nil {
 		t.Fatal("want an error")
 	}
-	r := restarted(s, cat)
+	r := restarted(s, h)
 	if err := r.loadSyncState(); err != nil {
 		t.Fatal(err)
 	}

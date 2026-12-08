@@ -450,11 +450,11 @@ export function createClient(
 
   // One screenful and change. Small enough that the first page of the picker arrives
   // in one round trip, large enough that scrolling does not fetch constantly. The
-  // server caps a page at 100, which is open-exercise-db's own per_page ceiling.
+  // server caps a page at 100.
   const DEFAULT_EXERCISE_PAGE_SIZE = 50
 
   const exerciseAPI = {
-    // Every call goes to the server, which queries open-exercise-db and returns one
+    // Every call goes to the server, which searches its copy of the catalog and returns one
     // page. There is deliberately no client-side catalog here: the previous version
     // fetched all ~873 rows once and filtered them in memory, which made every app
     // instance a copy of a database it does not own and put the whole catalog behind

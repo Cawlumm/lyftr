@@ -2,6 +2,9 @@ package controllers
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -169,11 +172,42 @@ func refreshWithCatalog(t *testing.T, baseURL string) *httptest.ResponseRecorder
 	if _, err := db.DB.Exec("INSERT INTO exercises (name, oedb_id) VALUES ('Held', 'uuid-1')"); err != nil {
 		t.Fatal(err)
 	}
-	th.s.Exercise.UseCatalog(oedb.New(baseURL, "test"))
+	th.s.Exercise.UseSnapshot(oedb.NewSnapshot([]string{baseURL + "/v1"}, "test"))
 
 	c, w := newContext(uid, http.MethodPost, "/api/v1/admin/sync-exercises", nil)
 	th.RefreshExerciseCache(c)
 	return w
+}
+
+// snapshotServer publishes items (a JSON array of catalog exercises) as an English-only static
+// catalog. before, if set, runs before the locale file is answered.
+func snapshotServer(t *testing.T, items string, before func()) *httptest.Server {
+	t.Helper()
+	var list []json.RawMessage
+	if err := json.Unmarshal([]byte(items), &list); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte(fmt.Sprintf(`{"exercises":%s,"total":%d}`, items, len(list)))
+	sum := sha256.Sum256(body)
+	sh := hex.EncodeToString(sum[:])
+	file := "exercises.en." + sh[:16] + ".json"
+	manifest := fmt.Sprintf(`{"schema_version":1,"generated_at":%q,"source":"https://github.com/example/catalog","locales":[{"code":"en","file":%q,"total":%d,"sha256":%q}]}`,
+		time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), file, len(list), sh)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/manifest.json":
+			_, _ = w.Write([]byte(manifest))
+		case "/v1/" + file:
+			if before != nil {
+				before()
+			}
+			_, _ = w.Write(body)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 func TestRefreshExerciseCache_catalogFailureCodes(t *testing.T) {
@@ -207,14 +241,7 @@ func TestRefreshExerciseCache_catalogFailureCodes(t *testing.T) {
 }
 
 func TestRefreshExerciseCache_shrunkenCatalogNeedsConfirmation(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "locales") {
-			_, _ = w.Write([]byte(`{"locales":[],"total":0}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"exercises":[{"id":"uuid-1","slug":"held","muscle_group":"chest","translation":{"name":"Held","instructions":[]}}],"total":1}`))
-	}))
-	defer srv.Close()
+	srv := snapshotServer(t, `[{"id":"uuid-1","slug":"held","muscle_group":"chest","translation":{"name":"Held","instructions":[]}}]`, nil)
 
 	setupTestDB(t)
 	uid := createTestUser(t)
@@ -223,7 +250,7 @@ func TestRefreshExerciseCache_shrunkenCatalogNeedsConfirmation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	th.s.Exercise.UseCatalog(oedb.New(srv.URL, "test"))
+	th.s.Exercise.UseSnapshot(oedb.NewSnapshot([]string{srv.URL + "/v1"}, "test"))
 
 	c, w := newContext(uid, http.MethodPost, "/api/v1/admin/sync-exercises", nil)
 	th.RefreshExerciseCache(c)
@@ -237,10 +264,7 @@ func TestRefreshExerciseCache_shrunkenCatalogNeedsConfirmation(t *testing.T) {
 }
 
 func TestRefreshExerciseCache_success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"exercises":[{"id":"uuid-1","slug":"held","muscle_group":"chest","translation":{"name":"Held Renamed","instructions":[]}},{"id":"uuid-2","slug":"new","muscle_group":"back","translation":{"name":"New One","instructions":[]}}],"total":2}`))
-	}))
-	defer srv.Close()
+	srv := snapshotServer(t, `[{"id":"uuid-1","slug":"held","muscle_group":"chest","translation":{"name":"Held Renamed","instructions":[]}},{"id":"uuid-2","slug":"new","muscle_group":"back","translation":{"name":"New One","instructions":[]}}]`, nil)
 	w := refreshWithCatalog(t, srv.URL)
 
 	body := decodeResponse(t, w)
@@ -255,23 +279,17 @@ func TestRefreshExerciseCache_success(t *testing.T) {
 func TestRefreshExerciseCache_secondCallWhileRunningIs409(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{}, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "locales") {
-			_, _ = w.Write([]byte(`{"locales":[],"total":0}`))
-			return
-		}
+	srv := snapshotServer(t, `[]`, func() {
 		select {
 		case started <- struct{}{}:
 		default:
 		}
 		<-release
-		_, _ = w.Write([]byte(`{"exercises":[],"total":0}`))
-	}))
-	defer srv.Close()
+	})
 
 	setupTestDB(t)
 	uid := createTestUser(t)
-	th.s.Exercise.UseCatalog(oedb.New(srv.URL, "test"))
+	th.s.Exercise.UseSnapshot(oedb.NewSnapshot([]string{srv.URL + "/v1"}, "test"))
 
 	done := make(chan struct{})
 	go func() {

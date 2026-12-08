@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
-	"strings"
 	"time"
 )
 
@@ -83,15 +82,13 @@ var workoutNames = []string{"Push A", "Pull A", "Legs A", "Push B", "Pull B", "L
 var workoutDurations = []int{3720, 3480, 4200, 3660, 3540, 4320}
 var workoutTemplates = [][]demoEx{pushA, pullA, legsA, pushB, pullB, legsB}
 
-// CatalogPrimer materializes the catalog rows matching a search term, so a caller
-// that needs particular exercises to exist locally can ask for exactly those.
+// CatalogPrimer makes sure the local exercises table holds the catalog, so the demo routine
+// can find the exercises it references.
 //
-// Demo data is the only caller. It exists because Lyftr no longer seeds an
-// exercise library: the demo account's routine references about thirty specific
-// exercises, and this pulls those thirty rather than importing a catalog nothing
-// else needs.
+// Demo data is the only caller. Lyftr no longer seeds an exercise library: the demo account's
+// routine references about thirty specific exercises, and they come from the catalog pass.
 type CatalogPrimer interface {
-	PrimeQuery(ctx context.Context, query string) error
+	EnsureCatalog(ctx context.Context) error
 }
 
 func DemoData(db *sql.DB, primer CatalogPrimer) {
@@ -383,44 +380,21 @@ func seedFoodLogs(db *sql.DB, userID int64) {
 	}
 }
 
-// primeDemoExercises pulls the exercises the demo routine references.
-//
-// One catalog query per exercise slot, using the first LIKE pattern with its
-// wildcards stripped — the patterns were written as fallbacks for a local LIKE
-// search, and the first is always the most specific spelling. Failures are logged
-// and skipped rather than fatal: lookupExercise already tolerates a missing
-// exercise, and a demo account with 29 of 30 movements is far better than none.
-// A slot already held locally sends nothing.
+// primeDemoExercises makes sure the catalog the demo routine references is held locally. A
+// failure is logged and skipped rather than fatal: lookupExercise already tolerates a missing
+// exercise, and a demo account with 29 of 30 movements is far better than none. Nothing is
+// sent when every slot is already held.
 func primeDemoExercises(db *sql.DB, primer CatalogPrimer) {
-	seen := map[string]bool{}
 	for _, template := range workoutTemplates {
 		for _, ex := range template {
-			// Already held: a demo restarted hourly over a restored snapshot would
-			// otherwise send every query again on every boot.
-			if _, ok := lookupExercise(db, ex.patterns); ok {
-				continue
-			}
-			for _, pattern := range ex.patterns {
-				term := strings.TrimSpace(strings.ReplaceAll(pattern, "%", " "))
-				if term == "" || seen[term] {
-					continue
+			if _, ok := lookupExercise(db, ex.patterns); !ok {
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+				defer cancel()
+				if err := primer.EnsureCatalog(ctx); err != nil {
+					log.Printf("seed: demo catalog: %v", err)
 				}
-				seen[term] = true
-
-				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-				err := primer.PrimeQuery(ctx, term)
-				cancel()
-				if err != nil {
-					log.Printf("seed: demo catalog prime %q: %v", term, err)
-					continue
-				}
-				// The first pattern that resolves is the one lookupExercise will
-				// pick, so there is no reason to fetch its fallbacks too.
-				if _, ok := lookupExercise(db, ex.patterns); ok {
-					break
-				}
+				return
 			}
 		}
 	}
-	log.Printf("seed: primed demo exercises from open-exercise-db (%d queries)", len(seen))
 }

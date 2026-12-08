@@ -66,7 +66,7 @@ type Manifest struct {
 
 // LoadedSnapshot is one source that validated. Exercises is nil when Unchanged.
 type LoadedSnapshot struct {
-	// URL is the base the snapshot was read from; Manifest.Source is the API it was built from.
+	// URL is the base the snapshot was read from; Manifest.Source names the catalog it was built from.
 	URL         string
 	GeneratedAt time.Time
 	PublishedAt time.Time
@@ -94,8 +94,8 @@ type cachedManifest struct {
 	lastModified string
 }
 
-// NewSnapshot builds a reader over bases, tried in order. The User-Agent is the same as
-// the API client's.
+// NewSnapshot builds a reader over bases, tried in order. The User-Agent identifies
+// Lyftr and its version.
 func NewSnapshot(bases []string, version string) *Snapshot {
 	if version == "" {
 		version = "dev"

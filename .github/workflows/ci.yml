@@ -306,8 +306,8 @@ jobs:
       - name: Start stack
         run: |
           printf 'services:\n  backend:\n    healthcheck:\n      interval: 2s\n      retries: 30\n' > "$RUNNER_TEMP/compose.ci.yml"
-          # The oedb stub overlay keeps the stack off the hosted open-exercise-db, whose metered
-          # database every e2e boot used to sync in full (apps/app/e2e/oedb-stub/server.mjs).
+          # The oedb stub overlay keeps the stack off the published open-exercise-db catalog, so
+          # e2e depends on nothing outside the stack (apps/app/e2e/oedb-stub/server.mjs).
           # COMPOSE_FILE, so the later logs and guard steps see the same services.
           f="docker-compose.yml:$RUNNER_TEMP/compose.ci.yml:apps/app/e2e/oedb-stub/compose.yml"
           echo "COMPOSE_FILE=$f" >> "$GITHUB_ENV"
@@ -320,15 +320,21 @@ jobs:
             -v "$PWD:/work" -w /work/apps/app "$PW_IMAGE" \
             npx playwright test --shard=${{ matrix.shard }}/3
 
-      # The backend falls back to the hosted oedb when OEDB_BASE_URL is empty, and a suite run
-      # that way passes. So prove where its boot sync went: the stub logs every request. A sync
-      # from the stub's snapshot reads the manifest and makes no export request.
+      # The backend reads GitHub Pages when OEDB_CATALOG_URLS is empty, and a suite run that
+      # way passes. So prove where its boot sync went: the stub logs every request. A sync from
+      # the stub reads the manifest; nothing may ask for the retired API's /api/v1/ paths.
       - name: Assert the backend synced from the oedb stub
         run: |
-          docker compose logs --no-color oedb-stub | grep -q 'GET /v1/manifest.json 200' || {
-            echo "::error::the backend never fetched the catalog from the oedb stub; are OEDB_BASE_URL and OEDB_CATALOG_URLS pointing at production?"
+          logs="$(docker compose logs --no-color oedb-stub)"
+          grep -q 'GET /v1/manifest.json 200' <<<"$logs" || {
+            echo "::error::the backend never fetched the catalog from the oedb stub; is OEDB_CATALOG_URLS pointing at production?"
             exit 1
           }
+          if grep -q ' /api/v1/' <<<"$logs"; then
+            grep ' /api/v1/' <<<"$logs" | head -5
+            echo "::error::something asked the oedb stub for the retired API (/api/v1/); the catalog is snapshot-only"
+            exit 1
+          fi
 
       - name: Show container logs
         if: failure()

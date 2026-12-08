@@ -30,8 +30,8 @@ const (
 	syncFailureOther       = "other"
 )
 
-// localeSyncTimeout bounds locale discovery and each language, so a hung upstream cannot
-// stall the loop. A var so a test can shrink it.
+// localeSyncTimeout bounds reading the snapshot, so a hung upstream cannot stall the loop.
+// A var so a test can shrink it.
 var localeSyncTimeout = 2 * time.Minute
 
 // RunCatalogSync imports every catalog exercise in English and then re-reads every held
@@ -40,7 +40,7 @@ var localeSyncTimeout = 2 * time.Minute
 // waits out the rest of it instead, so a restart loop is not a sync loop. No request
 // triggers it or waits on it; it blocks until ctx is done, so callers run it in a goroutine.
 func (s *ExerciseStore) RunCatalogSync(ctx context.Context, every time.Duration) {
-	if s.catalog == nil {
+	if s.snapshot == nil {
 		return
 	}
 	if err := s.loadSyncState(); err != nil {
@@ -168,7 +168,7 @@ func (s *ExerciseStore) loadSyncState() error {
 type passRecord struct {
 	source      string
 	generatedAt *time.Time
-	// manifestSource is the API base the snapshot was built from; set with generatedAt.
+	// manifestSource is the catalog the snapshot says it was built from; set with generatedAt.
 	manifestSource string
 }
 
@@ -188,9 +188,7 @@ func (s *ExerciseStore) recordPass(started time.Time, err error, rec passRecord)
 		if rec.source != "" {
 			src := rec.source
 			s.status.CatalogSource = &src
-			// Only a snapshot pass says when its copy was generated. An API pass leaves the
-			// last snapshot's stamp alone: the API stamps build time, which would make every
-			// good snapshot look older than what is applied.
+			// A nil stamp leaves the recorded one alone.
 			if rec.generatedAt != nil {
 				s.status.CatalogGeneratedAt = rec.generatedAt
 				ms := rec.manifestSource
@@ -246,15 +244,15 @@ func retryDelay(failures int, every time.Duration) time.Duration {
 // syncCatalog is the one catalog pass. English goes first, because it creates the rows
 // every translation attaches to; the other languages follow. The int is how many
 // exercises the English pass recorded. A language that fails does not stop the rest.
-// After a discovery that listed languages, translations in languages no longer offered
-// are deleted; a failed or empty discovery deletes nothing.
+// Translations in languages the manifest no longer lists are deleted. When no snapshot
+// can be loaded the pass fails with ErrCatalogUnreachable and changes nothing.
 func (s *ExerciseStore) syncCatalog(ctx context.Context) (int, error) {
 	return s.syncCatalogWith(ctx, false)
 }
 
 // syncCatalogWith is syncCatalog with the shrink guard optionally lifted for this pass.
 func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) (_ int, err error) {
-	if s.catalog == nil {
+	if s.snapshot == nil {
 		return 0, ErrNoCatalog
 	}
 	if !s.syncing.CompareAndSwap(false, true) {
@@ -274,49 +272,34 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 			log.Printf("exercises: %v\n%s", err, debug.Stack())
 		}
 	}()
-	snap := s.loadSnapshot(ctx)
-	var codes []string
-	switch {
-	case snap != nil && snap.Unchanged:
-		gen := snap.GeneratedAt
-		rec = passRecord{source: snapshotSource(snap), generatedAt: &gen, manifestSource: snap.Source}
+	snap, err := s.loadSnapshot(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrCatalogUnreachable, err)
+	}
+	gen := snap.GeneratedAt
+	rec = passRecord{source: snapshotSource(snap), generatedAt: &gen, manifestSource: snap.Source}
+	if snap.Unchanged {
 		held, _ := s.cachedOedbIDs()
 		log.Printf("exercises: snapshot generated %s is the one already applied; nothing to import", gen.Format(time.RFC3339))
 		return len(held), nil
-	case snap != nil:
-		gen := snap.GeneratedAt
-		rec = passRecord{source: snapshotSource(snap), generatedAt: &gen, manifestSource: snap.Source}
-		codes = snap.Locales
-	default:
-		rec = passRecord{source: sourceAPI}
-		dctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
-		codes, err = s.catalog.Revalidating().Locales(dctx)
-		cancel()
-		if err != nil {
-			return 0, fmt.Errorf("%w: %w", ErrCatalogUnreachable, err)
-		}
 	}
 	seen := map[string]bool{}
 	var locales []string
-	for _, c := range codes {
+	for _, c := range snap.Locales {
 		if l := NormalizeLocale(c); l != defaultLocale && !seen[l] {
 			seen[l] = true
 			locales = append(locales, l)
-			if snap != nil {
-				snap.alias[l] = c
-			}
+			snap.alias[l] = c
 		}
 	}
 	var errs []error
-	if len(codes) > 0 {
-		offered := make([]string, 0, len(seen))
-		for l := range seen {
-			offered = append(offered, l)
-		}
-		if err := s.purgeDroppedLocales(offered); err != nil {
-			errs = append(errs, err)
-			log.Printf("exercises: purging dropped languages failed: %.200v", err)
-		}
+	offered := make([]string, 0, len(seen))
+	for l := range seen {
+		offered = append(offered, l)
+	}
+	if err := s.purgeDroppedLocales(offered); err != nil {
+		errs = append(errs, err)
+		log.Printf("exercises: purging dropped languages failed: %.200v", err)
 	}
 	// replaceTranslation for es-MX deletes the es row it falls back over, so every
 	// regional tag must be synced before its base language.
@@ -324,9 +307,7 @@ func (s *ExerciseStore) syncCatalogWith(ctx context.Context, acceptShrink bool) 
 	locales = append([]string{defaultLocale}, locales...)
 	english := 0
 	for _, l := range locales {
-		lctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
-		n, err := s.refreshFrom(lctx, l, acceptShrink, snap)
-		cancel()
+		n, err := s.refreshFrom(l, acceptShrink, snap)
 		if l == defaultLocale {
 			english = n
 		}
@@ -380,12 +361,6 @@ func (s *ExerciseStore) purgeDroppedLocales(offered []string) error {
 	return nil
 }
 
-const sourceAPI = "api"
-
-// maxSnapshotAge is how old a snapshot may be and still be believed: the publisher runs
-// every six hours, so older means it has stopped, and the API is the better source.
-var maxSnapshotAge = 48 * time.Hour
-
 // maxSnapshotSkew is how far ahead of this clock a manifest may claim to be.
 const maxSnapshotSkew = 10 * time.Minute
 
@@ -405,34 +380,25 @@ func (p *snapshotPass) items(locale string) []oedb.Exercise {
 
 func snapshotSource(p *snapshotPass) string { return "snapshot:" + p.URL }
 
-// loadSnapshot reads the configured snapshots and returns the first that validates, or nil
-// when none is configured or usable; every fallback to the API is logged with its reason.
-// Only loading and validation can fall back: once a snapshot is chosen, an import error is
-// the pass's error, as it would be from the API.
-func (s *ExerciseStore) loadSnapshot(ctx context.Context) *snapshotPass {
-	if s.snapshot == nil {
-		return nil
-	}
+// loadSnapshot reads the configured snapshots and returns the first that validates, or the
+// reason every one failed. Only loading and validation fail here: once a snapshot is
+// chosen, an import error is the pass's error.
+func (s *ExerciseStore) loadSnapshot(ctx context.Context) (*snapshotPass, error) {
 	lctx, cancel := context.WithTimeout(ctx, localeSyncTimeout)
 	defer cancel()
 	got, err := s.snapshot.Load(lctx, s.snapshotAccept)
 	if err != nil {
-		log.Printf("exercises: catalog snapshot not used, reading the API instead: %v", err)
-		return nil
+		return nil, err
 	}
-	return &snapshotPass{LoadedSnapshot: got, alias: map[string]string{}}
+	return &snapshotPass{LoadedSnapshot: got, alias: map[string]string{}}, nil
 }
 
-// snapshotAccept refuses a manifest that is too old, or older than the copy already
-// applied, so a stalled or rolled-back publisher cannot freeze or rewind an install. A
+// snapshotAccept refuses a manifest from the future, or older than the copy already
+// applied, so a rolled-back publisher cannot rewind an install. Age alone is never a
+// reason: static data built from git is as valid in a year as on the day it was built. A
 // manifest equal to the copy the last clean pass applied from a snapshot needs no import.
 func (s *ExerciseStore) snapshotAccept(m oedb.Manifest) error {
-	// The heartbeat, not the content version: an unchanged catalog keeps an old
-	// generated_at for as long as it likes while the publisher is alive.
 	now := time.Now()
-	if age := now.Sub(m.Published()); age > maxSnapshotAge {
-		return fmt.Errorf("published %s ago, older than %s", age.Round(time.Minute), maxSnapshotAge)
-	}
 	// A clock set wrong on the publisher must not pin the install to a stamp nothing newer can beat.
 	if m.GeneratedAt.After(now.Add(maxSnapshotSkew)) || m.Published().After(now.Add(maxSnapshotSkew)) {
 		return fmt.Errorf("generated %s, published %s: in the future", m.GeneratedAt.Format(time.RFC3339), m.Published().Format(time.RFC3339))
@@ -441,7 +407,7 @@ func (s *ExerciseStore) snapshotAccept(m oedb.Manifest) error {
 	st := s.status
 	s.statusMu.Unlock()
 	// A stamp means something only against a manifest of the same catalog: one built
-	// from a different API (OEDB_CATALOG_URLS changed) is accepted and imported.
+	// from a different source (OEDB_CATALOG_URLS changed) is accepted and imported.
 	if st.CatalogGeneratedAt == nil || st.CatalogManifestSource == nil || *st.CatalogManifestSource != m.Source {
 		return nil
 	}
