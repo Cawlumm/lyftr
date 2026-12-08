@@ -72,6 +72,11 @@ describe('formatSet', () => {
     expect(formatSet({ distance: 5200, duration: 1500 }, { unit: 'kg', t })).toBe('5,2 km · 25:00')
   })
 
+  it('formatSet shows an hour or more as h:mm:ss', () => {
+    expect(formatSet({ duration: 3600 }, { unit: 'kg', t })).toBe('1:00:00')
+    expect(formatSet({ distance: 30000, duration: 14700 }, { unit: 'kg', t })).toBe('30 km · 4:05:00')
+  })
+
   it('formatSet shows miles for lbs', () => {
     expect(formatSet({ distance: 1609.344 }, { unit: 'lbs', t })).toBe('1 mi')
   })

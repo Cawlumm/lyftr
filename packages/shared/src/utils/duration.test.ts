@@ -1,4 +1,4 @@
-import { sanitizeDurationInput, durationDigitsToSeconds, secondsToDurationDigits } from './duration'
+import { sanitizeDurationInput, durationDigitsToSeconds, secondsToDurationDigits, formatDuration } from './duration'
 
 describe('duration digit mask', () => {
   it('durationDigitsToSeconds: 90, 130, 10000, carries over 59', () => {
@@ -23,5 +23,20 @@ describe('duration digit mask', () => {
     for (const s of [5, 59, 60, 61, 599, 3599, 3661, 86399]) {
       expect(durationDigitsToSeconds(secondsToDurationDigits(s))).toBe(s)
     }
+  })
+})
+
+describe('duration bounds and display', () => {
+  it('durationDigitsToSeconds stops at the server bound of a day', () => {
+    expect(durationDigitsToSeconds('240000')).toBe(86400)
+    expect(durationDigitsToSeconds('999999')).toBe(86400)
+    expect(durationDigitsToSeconds('235959')).toBe(86399)
+  })
+
+  it('formatDuration: m:ss under an hour, h:mm:ss from an hour', () => {
+    expect(formatDuration(59)).toBe('0:59')
+    expect(formatDuration(3599)).toBe('59:59')
+    expect(formatDuration(3600)).toBe('1:00:00')
+    expect(formatDuration(14700)).toBe('4:05:00')
   })
 })

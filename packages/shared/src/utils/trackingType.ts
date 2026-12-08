@@ -3,6 +3,7 @@ import { formatNumber } from './number'
 import { displayWeight } from './weight'
 import { metersToDisplay, distanceUnitLabel } from './distance'
 import { fmtClock } from './workoutSets'
+import { formatDuration } from './duration'
 
 // What an exercise asks a set for. The exercise says what to ask for; the set says what it
 // is: inputs come from the resolved type, but how a logged set reads and whether it counts
@@ -84,9 +85,9 @@ export function formatSet(set: SetValues, opts: { unit: string; t: Translate }):
   const w = () => `${formatNumber(displayWeight(weight, unit))} ${unit}`
   if (distance > 0) {
     const d = `${formatNumber(metersToDisplay(distance, unit), { decimals: 2 })} ${distanceUnitLabel(unit)}`
-    return duration > 0 ? `${d} · ${fmtClock(duration)}` : d
+    return duration > 0 ? `${d} · ${formatDuration(duration)}` : d
   }
-  if (duration > 0) return weight > 0 ? `${w()} · ${fmtClock(duration)}` : fmtClock(duration)
+  if (duration > 0) return weight > 0 ? `${w()} · ${formatDuration(duration)}` : formatDuration(duration)
   if (reps >= 1) return weight > 0 ? `${w()} × ${reps}` : `${reps} × ${t('weight.bodyweightShort')}`
   return '—'
 }

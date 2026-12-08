@@ -146,3 +146,28 @@ func TestCatalogSyncKeepsUserOverride(t *testing.T) {
 		t.Errorf("after a sync: %q overridden=%v, want the override kept", got.TrackingType, got.TrackingTypeOverridden)
 	}
 }
+
+func TestSetTrackingOverride_OwnTypeClearsOverride(t *testing.T) {
+	conn := testDB(t)
+	s := NewExerciseStore(conn)
+	uid := seedAccount(t, conn, "own@x.com", 0)
+	out, err := s.Materialize([]oedb.Exercise{catalogExercise("u-carry2", "Suitcase Carry")}, "https://oedb.test", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetTrackingOverride(uid, out[0].ID, TrackingTime, "en"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SetTrackingOverride(uid, out[0].ID, TrackingWeightReps, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.TrackingType != TrackingWeightReps || got.TrackingTypeOverridden {
+		t.Errorf("got %q overridden=%v, want weight_reps not overridden", got.TrackingType, got.TrackingTypeOverridden)
+	}
+	var n int
+	conn.QueryRow(`SELECT COUNT(*) FROM exercise_tracking_overrides WHERE user_id = ?`, uid).Scan(&n)
+	if n != 0 {
+		t.Errorf("%d override rows left, want 0", n)
+	}
+}

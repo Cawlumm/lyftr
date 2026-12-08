@@ -26,4 +26,9 @@ describe('distance', () => {
     expect(parseDistanceInput('٥', 'kg')).toBe(5000)
     expect(parseDistanceInput('', 'kg')).toBe(0)
   })
+
+  it('parseDistanceInput stops at the server bound', () => {
+    expect(parseDistanceInput('999999', 'kg')).toBe(1000000)
+    expect(parseDistanceInput('999999', 'lbs')).toBe(1000000)
+  })
 })

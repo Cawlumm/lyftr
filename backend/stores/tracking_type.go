@@ -70,6 +70,15 @@ func (s *ExerciseStore) SetTrackingOverride(userID, id int64, trackingType strin
 	if err := s.overridable(userID, id); err != nil {
 		return models.Exercise{}, err
 	}
+	// Choosing the exercise's own type is not an override: storing it would freeze the row
+	// against a later change to the catalog default.
+	var own string
+	if err := s.db.QueryRow(`SELECT tracking_type FROM exercises WHERE id = ?`, id).Scan(&own); err != nil {
+		return models.Exercise{}, err
+	}
+	if own == trackingType {
+		return s.ClearTrackingOverride(userID, id, locale)
+	}
 	if _, err := s.db.Exec(`INSERT INTO exercise_tracking_overrides (user_id, exercise_id, tracking_type) VALUES (?, ?, ?)
 		ON CONFLICT(user_id, exercise_id) DO UPDATE SET tracking_type = excluded.tracking_type`,
 		userID, id, trackingType); err != nil {

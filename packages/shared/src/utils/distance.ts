@@ -5,6 +5,9 @@ import { sanitizeNumericInput, formatNumber } from './number'
 const METERS_PER_MILE = 1609.344
 const METERS_PER_KM = 1000
 
+// The server's bound on a set's distance and a program's target (lte=1000000).
+export const MAX_DISTANCE_METERS = 1000000
+
 export type DistanceUnit = 'km' | 'mi'
 
 export const distanceUnitLabel = (weightUnit: string): DistanceUnit => (weightUnit === 'kg' ? 'km' : 'mi')
@@ -19,8 +22,8 @@ export const displayToMeters = (value: number, weightUnit: string): number => va
 export const formatDistance = (meters: number, weightUnit: string): string =>
   `${formatNumber(metersToDisplay(meters, weightUnit), { decimals: 2 })} ${distanceUnitLabel(weightUnit)}`
 
-// Typed text in the display unit -> meters; empty or unreadable is 0.
+// Typed text in the display unit -> meters; empty or unreadable is 0, and it stops at the server's bound.
 export function parseDistanceInput(raw: string, weightUnit: string): number {
   const n = Number(sanitizeNumericInput(raw, 'decimal'))
-  return Number.isFinite(n) ? displayToMeters(n, weightUnit) : 0
+  return Number.isFinite(n) ? Math.min(MAX_DISTANCE_METERS, displayToMeters(n, weightUnit)) : 0
 }
