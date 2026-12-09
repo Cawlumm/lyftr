@@ -169,3 +169,16 @@ func TestParseBareWorkoutWithNoTitleIsKept(t *testing.T) {
 		t.Errorf("workout = %+v", w)
 	}
 }
+
+func TestParseKeepsALateWarmUpInItsExercise(t *testing.T) {
+	f, err := Parse([]byte(lyftrHead +
+		"2026-03-01 18:30:00,Push,1m,Bench,1,60,5,0,0,,,,,,60\n" +
+		"2026-03-01 18:30:00,Push,1m,Bench,W,40,8,0,0,,,,,,60\n" +
+		"2026-03-01 18:30:00,Push,1m,Bench,2,60,5,0,0,,,,,,60\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(f.Workouts[0].Exercises); n != 1 || len(f.Workouts[0].Exercises[0].Sets) != 3 {
+		t.Fatalf("exercises = %d, %+v", n, f.Workouts[0].Exercises)
+	}
+}

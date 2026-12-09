@@ -669,9 +669,10 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 			last := d.blocks[n-1]
 			join = true
 			if cols.lyftr {
-				// The writer numbers working sets from 1 and puts warm-ups first, so a row that
-				// starts over is the next exercise even under the same name.
-				restart := setOrder == "1" && last.worked || setOrder == "w" && last.worked
+				// The writer numbers working sets from 1, so a "1" after a working set is the next
+				// exercise even under the same name. A warm-up ("W") may sit anywhere in an
+				// exercise, so it never starts one.
+				restart := setOrder == "1" && last.worked
 				join = !restart && !placeholder && !last.held && cell(row, cols.superset) == last.supersetID
 			}
 		}
