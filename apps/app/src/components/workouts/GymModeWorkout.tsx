@@ -5,14 +5,16 @@ import * as Haptics from 'expo-haptics'
 import { router, usePathname } from 'expo-router'
 import {
   ArrowDown, ArrowRight, ArrowUpDown, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Flag, Layers,
-  LayoutList, Link2, List, Play, Plus, Repeat, Timer, Trash2, Unlink2,
+  LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
   useAsyncAction, displayToLbs, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  blankSessionSet, formatDuration, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { AppText, CollapsibleChips, ConfirmSheet, Menu, NumberField, KeyboardDoneAccessory, KEYBOARD_DONE_ID, StepperTile, type MenuItem } from '../ui'
+import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
+import { SetFields, type SetField } from './SetFields'
 import { RestPicker } from './RestPicker'
 import { InstructionSteps } from './InstructionSteps'
 import { ExercisePicker } from './ExercisePicker'
@@ -28,9 +30,7 @@ import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
-import {
-  PLATE_STEP, REP_STEP, clampStep, clampValue, groupOf, nextIncompleteSet, nextSupersetTarget, numericRange,
-} from '@lyftr/shared'
+import { groupOf, nextIncompleteSet, nextSupersetTarget, numericRange } from '@lyftr/shared'
 import { muscleLabel, equipmentLabel, categoryLabel } from '../../utils/exerciseUtils'
 import { MuscleBadge } from './MuscleBadge'
 import { SupersetMarker } from './SupersetMarker'
@@ -81,11 +81,48 @@ const exerciseTag = (rows: { superset_group?: number | null }[], i: number) => {
 }
 
 // Weight is shown only when there is one: a bodyweight set reads as its reps.
+// A set of a rep-based exercise reads as before; any other type reads from what it holds.
 function useEffort(unit: string) {
   const { t } = useTranslation()
-  return (weightLbs: number, reps: number) => weightLbs > 0
-    ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
-    : t('common.count.reps', { count: reps })
+  return (weightLbs: number, reps: number, ex?: ActiveSessionExercise, set?: ActiveSessionSet) => {
+    if (ex && set && !setInputs(trackingTypeOf(ex.exercise)).reps) {
+      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, t: t as unknown as (key: string) => string })
+    }
+    return weightLbs > 0
+      ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
+      : t('common.count.reps', { count: reps })
+  }
+}
+
+// The set stopwatch. Elapsed is derived from the stamp on every tick, never accumulated,
+// so a re-render or a missed tick cannot drift it.
+function SetTimer({ startedAt, disabled, onStart, onStop }: { startedAt?: number; disabled: boolean; onStart: () => void; onStop: () => void }) {
+  const { t } = useTranslation()
+  const { colors, accent } = useTheme()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (startedAt == null) return
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [startedAt])
+  const running = startedAt != null
+  if (disabled && !running) return null
+  const clock = formatDuration(Math.max(0, Math.round((now - (startedAt ?? now)) / 1000)))
+  return (
+    <Pressable
+      onPress={running ? onStop : onStart}
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={running ? `${t('gym.timer.stop')}, ${clock}` : t('gym.timer.start')}
+      testID="gym-set-timer"
+      className={`min-h-11 flex-row items-center justify-center gap-1.5 rounded-lg px-3 active:scale-95 ${running ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(running ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}
+    >
+      {running ? <TimerOff size={16} color="#ffffff" /> : <Timer size={16} color={accent} />}
+      <Text className={`font-sans-bold text-sm ${running ? 'text-white' : ''}`} style={running ? { fontVariant: ['tabular-nums'] } : { color: colors.txSecondary }}>
+        {running ? clock : t('gym.timer.start')}
+      </Text>
+    </Pressable>
+  )
 }
 
 function SupersetPill({ letter, round, total, colorIndex }: { letter: string; round: number; total: number; colorIndex: number }) {
@@ -151,7 +188,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
   const targetSet = target ? rows[target.exIdx]?.sets[target.setIdx] : undefined
   const w = targetSet ? targetSet.actual_weight || targetSet.target_weight || 0 : 0
   const r = targetSet ? targetSet.actual_reps || targetSet.target_reps || 0 : 0
-  const effort = w > 0 || r > 0 ? effortText(w, r) : ''
+  const effort = targetSet && (w > 0 || r > 0 || targetSet.duration || targetSet.distance) ? effortText(w, r, rows[target!.exIdx], targetSet) : ''
   const thenName = after && target && after.exIdx !== target.exIdx ? rows[after.exIdx].exercise.name : ''
   return (
     <View testID="gym-round-complete" className="w-full gap-4">
@@ -163,7 +200,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
               {e.completed ? <Check size={14} color="#ffffff" strokeWidth={3} /> : null}
             </View>
             <AppText variant="bodySemibold" numberOfLines={1} className="min-w-0 flex-1">{rows[e.exIdx].exercise.name}</AppText>
-            <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>{effortText(e.weight ?? 0, e.reps ?? 0)}</AppText>
+            <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>{effortText(e.weight ?? 0, e.reps ?? 0, rows[e.exIdx], rows[e.exIdx].sets[restSetIdx])}</AppText>
           </View>
         ))}
       </View>
@@ -237,6 +274,8 @@ export function GymModeWorkout() {
   const activeSetIdx = useWorkoutSession((s) => s.gymSetIdx)
   const setGymState = useWorkoutSession((s) => s.setGymState)
   const updateSet = useWorkoutSession((s) => s.updateSet)
+  const startSetTimer = useWorkoutSession((s) => s.startSetTimer)
+  const stopSetTimer = useWorkoutSession((s) => s.stopSetTimer)
   const addSet = useWorkoutSession((s) => s.addSet)
   const removeSet = useWorkoutSession((s) => s.removeSet)
   const removeExercise = useWorkoutSession((s) => s.removeExercise)
@@ -367,7 +406,7 @@ export function GymModeWorkout() {
       exercise_id: exercise.id,
       exercise,
       notes: '',
-      sets: [{ set_number: 1, target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }],
+      sets: [blankSessionSet(1)],
     })
     setShowPicker(false)
   }
@@ -641,6 +680,8 @@ export function GymModeWorkout() {
   // above fixes activeIdx (no store writes during render).
   const ex = session.exercises[activeIdx]
   if (!ex) return null
+  const type = trackingTypeOf(ex.exercise)
+  const inputs = setInputs(type)
   const isLast = activeIdx === session.exercises.length - 1
 
   // ── Exercise info ─────────────────────────────────────────
@@ -657,8 +698,8 @@ export function GymModeWorkout() {
     ]
     const planStats = [
       { icon: Layers, label: t('gym.labels.sets'), value: String(ex.sets.length) },
-      { icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) },
-      { icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` },
+      ...(inputs.reps ? [{ icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) }] : []),
+      ...(inputs.weight ? [{ icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` }] : []),
     ]
     return overlay(
       <>
@@ -759,6 +800,12 @@ export function GymModeWorkout() {
     setToast(message)
   }
 
+  const updateSetField = (field: SetField, v: number) => {
+    if (field === 'reps') updateSet(activeIdx, clampedSetIdx, 'actual_reps', v)
+    else if (field === 'weight') updateSet(activeIdx, clampedSetIdx, 'actual_weight', displayToLbs(v, settings.weight_unit))
+    else updateSet(activeIdx, clampedSetIdx, field, v)
+  }
+
   const handleRemoveSet = (setIdx: number) => {
     removeSet(activeIdx, setIdx)
     setActiveSetIdx(Math.max(0, Math.min(setIdx, ex.sets.length - 2)))
@@ -856,19 +903,34 @@ export function GymModeWorkout() {
             </AppText>
           ) : null}
 
-          {/* reps + weight steppers */}
-          <View className="w-full flex-row gap-3">
-            <View className="flex-1">
-              <StepperTile icon={Repeat} label={t('gym.labels.reps')} name={t('gym.labels.repsName')} step={REP_STEP} disabled={set.completed} onStep={(d) => updateSet(activeIdx, clampedSetIdx, 'actual_reps', clampStep(set.actual_reps || 0, d, { min: 0 }))}>
-                <NumberField key={`reps-${activeIdx}-${clampedSetIdx}`} inputMode="numeric" value={set.actual_reps ? String(set.actual_reps) : ''} onChange={(v) => updateSet(activeIdx, clampedSetIdx, 'actual_reps', Math.round(clampValue(v)))} placeholder={set.target_reps > 0 ? String(set.target_reps) : '0'} disabled={set.completed} accessibilityLabel={t('gym.labels.reps')} inputAccessoryViewID={KEYBOARD_DONE_ID} />
-              </StepperTile>
-            </View>
-            <View className="flex-1">
-              <StepperTile icon={Dumbbell} label={t('common.weightWithUnit', { unit: wUnit })} name={t('common.weightName')} step={PLATE_STEP} disabled={set.completed} onStep={(d) => updateSet(activeIdx, clampedSetIdx, 'actual_weight', displayToLbs(clampStep(displayWeight(set.actual_weight, wUnit), d, { min: 0 }), settings.weight_unit))}>
-                <NumberField key={`wt-${activeIdx}-${clampedSetIdx}`} inputMode="decimal" value={set.actual_weight ? String(displayWeight(set.actual_weight, wUnit)) : ''} onChange={(v) => updateSet(activeIdx, clampedSetIdx, 'actual_weight', displayToLbs(clampValue(v), settings.weight_unit))} placeholder={set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : '0'} disabled={set.completed} accessibilityLabel={t('gym.labels.weight')} inputAccessoryViewID={KEYBOARD_DONE_ID} />
-              </StepperTile>
-            </View>
-          </View>
+          {/* the inputs this exercise's tracking type asks for */}
+          <SetFields
+            type={type}
+            variant="tiles"
+            unit={wUnit}
+            value={{
+              weight: displayWeight(set.actual_weight, wUnit),
+              reps: set.actual_reps,
+              duration: set.duration,
+              distance: set.distance,
+            }}
+            onChange={(field, v) => updateSetField(field, v)}
+            disabled={set.completed}
+            placeholders={{
+              reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
+              weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : undefined,
+            }}
+            inputAccessoryViewID={KEYBOARD_DONE_ID}
+            resetKey={`${activeIdx}-${clampedSetIdx}`}
+            timer={(
+              <SetTimer
+                startedAt={set.timer_started_at}
+                disabled={set.completed}
+                onStart={() => startSetTimer(activeIdx, clampedSetIdx)}
+                onStop={() => stopSetTimer(activeIdx, clampedSetIdx)}
+              />
+            )}
+          />
 
           <View className="w-full items-center gap-3">
             <Pressable onPress={() => handleCompleteSetGym(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`w-full flex-row items-center justify-center gap-3 rounded-2xl py-5 active:scale-95 ${set.completed ? 'border-2 border-brand-500/40 bg-brand-500/15' : 'bg-brand-500'} ${interactive(set.completed ? 'hover:bg-brand-500/25' : 'hover:bg-brand-600')}`}>

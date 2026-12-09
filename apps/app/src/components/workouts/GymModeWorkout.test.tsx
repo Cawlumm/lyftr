@@ -394,3 +394,46 @@ describe('exercise info instructions', () => {
     await view.unmount()
   })
 })
+
+describe('tracking types in gym mode', () => {
+  const typed = (tracking_type: string, set: object = {}): ActiveSession => {
+    const s = session()
+    return {
+      ...s,
+      exercises: [{
+        ...s.exercises[0],
+        exercise: { ...s.exercises[0].exercise, tracking_type } as never,
+        sets: [{ set_number: 1, target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false, ...set }],
+      }],
+    }
+  }
+  beforeEach(() => {
+    useWorkoutSession.getState().clearRest()
+  })
+
+  it('GymModeWorkout shows time and distance tiles for a run', async () => {
+    useWorkoutSession.setState({ session: typed('distance_time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+    const view = await render(<GymModeWorkout />)
+    expect(screen.getByLabelText('Time')).toBeTruthy()
+    expect(screen.getByLabelText('Distance')).toBeTruthy()
+    expect(screen.queryByLabelText('Reps')).toBeNull()
+    expect(screen.queryByLabelText('Weight')).toBeNull()
+    expect(screen.getByText('Start timer')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('GymModeWorkout timer: stop writes elapsed seconds', async () => {
+    useWorkoutSession.setState({ session: typed('time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByText('Start timer'))
+    expect(useWorkoutSession.getState().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
+    await act(async () => { jest.advanceTimersByTime(65_000) })
+    expect(screen.getByLabelText('Stop timer, 1:05')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('gym-set-timer'))
+    const set = useWorkoutSession.getState().session!.exercises[0].sets[0]
+    expect(set.duration).toBe(65)
+    expect(set.timer_started_at).toBeUndefined()
+    expect(screen.getByLabelText('Time').props.value).toBe('1:05')
+    await view.unmount()
+  })
+})

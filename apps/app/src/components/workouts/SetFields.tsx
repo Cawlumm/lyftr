@@ -22,10 +22,10 @@ export interface SetFieldValues {
   distance?: number
 }
 
-// The one place that says which inputs a set shows, and in what order: weight, reps,
-// distance, time. Headers and rows both read it, so they cannot shear.
+// The one place that says which inputs a set shows, and in what order: reps, weight,
+// distance, time (reps first, as the list always read). Headers and rows both read it, so they cannot shear.
 const DURATION: SetField = 'duration'
-const FIELD_ORDER: SetField[] = ['weight', 'reps', 'distance', 'duration']
+const FIELD_ORDER: SetField[] = ['reps', 'weight', 'distance', 'duration']
 export const setFieldColumns = (type: TrackingType): SetField[] => FIELD_ORDER.filter((f) => setInputs(type)[f])
 
 // The column header for a field; `unit` is the weight unit (kg or lb), distance follows it.

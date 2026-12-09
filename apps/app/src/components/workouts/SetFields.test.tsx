@@ -9,7 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
 const LABELS = { weight: 'W', reps: 'R', distance: 'D', duration: 'T' }
 const EXPECTED: Record<TrackingType, SetField[]> = {
-  weight_reps: ['weight', 'reps'],
+  weight_reps: ['reps', 'weight'],
   reps: ['reps'],
   time: ['duration'],
   distance_time: ['distance', 'duration'],
@@ -45,8 +45,8 @@ describe('SetFields', () => {
     }
   })
 
-  it('SetFields renders the weight, reps, distance, time order', async () => {
-    expect(setFieldColumns('weight_reps')).toEqual(['weight', 'reps'])
+  it('SetFields renders the reps, weight, distance, time order', async () => {
+    expect(setFieldColumns('weight_reps')).toEqual(['reps', 'weight'])
     expect(setFieldColumns('distance_time')).toEqual(['distance', 'duration'])
   })
 
