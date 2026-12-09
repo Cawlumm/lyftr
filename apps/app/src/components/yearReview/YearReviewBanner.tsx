@@ -6,7 +6,7 @@ import { AppText, IconButton } from '../ui'
 import { ArrowRight, Star, X } from '../ui/icons'
 import { Icon } from '../ui/Icon'
 import { linkProps } from '../ui/link'
-import { useServerInfo } from '../../lib/lyftr'
+import { client, useServerInfo } from '../../lib/lyftr'
 import { storage } from '../../lib/storage'
 import { useTheme } from '../../theme/useTheme'
 
@@ -34,6 +34,9 @@ export function useYearReviewBanner(): YearReviewBannerState {
   const { year, showBanner } = recapYearFor(todayStr())
   const [dismissed, setDismissed] = useState<boolean | null>(showBanner ? null : true)
   const [waited, setWaited] = useState(!showBanner)
+  // The year's own workout count: a recap of nothing is not "ready". A failed read hides the
+  // banner, since the recap behind it would fail the same way.
+  const [workouts, setWorkouts] = useState<number | null>(showBanner ? null : 0)
 
   useEffect(() => {
     if (!showBanner) return
@@ -42,6 +45,7 @@ export function useYearReviewBanner(): YearReviewBannerState {
       .then(() => storage.get(yearReviewDismissedKey(year)))
       .then((v) => live && setDismissed(v != null))
       .catch(() => live && setDismissed(false))
+    client.statsAPI.year(year).then((r) => live && setWorkouts(r.workouts ?? 0), () => live && setWorkouts(0))
     const timer = setTimeout(() => live && setWaited(true), BANNER_WAIT_MS)
     return () => { live = false; clearTimeout(timer) }
   }, [year, showBanner])
@@ -56,8 +60,8 @@ export function useYearReviewBanner(): YearReviewBannerState {
   // Fixed in the very render it becomes known, so it can never flip to "show" a frame after the
   // content appeared.
   const decided = useRef<boolean | null>(showBanner ? null : false)
-  if (decided.current === null && dismissed !== null && (info !== null || waited)) {
-    decided.current = yearReview(info) && dismissed === false
+  if (decided.current === null && dismissed !== null && ((info !== null && workouts !== null) || waited)) {
+    decided.current = yearReview(info) && dismissed === false && (workouts ?? 0) > 0
   }
 
   return { pending: decided.current === null, show: !!decided.current && dismissed === false, year, dismiss }

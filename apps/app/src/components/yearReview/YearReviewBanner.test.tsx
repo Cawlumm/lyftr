@@ -14,7 +14,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 let mockInfo: { year_review?: boolean } | null = { year_review: true }
-jest.mock('../../lib/lyftr', () => ({ ...jest.requireActual('../../lib/lyftr'), useServerInfo: () => mockInfo }))
 
 const mockStore = new Map<string, string>()
 let mockGetFails = false
@@ -26,6 +25,14 @@ jest.mock('../../lib/storage', () => ({
   },
 }))
 
+let mockWorkouts = 12
+const mockYear = jest.fn(async (_year?: number) => ({ workouts: mockWorkouts }))
+jest.mock('../../lib/lyftr', () => ({
+  ...jest.requireActual('../../lib/lyftr'),
+  useServerInfo: () => mockInfo,
+  client: { statsAPI: { year: (y?: number) => mockYear(y) } },
+}))
+
 let mockToday = '2026-12-03'
 jest.mock('@lyftr/shared', () => ({ ...jest.requireActual('@lyftr/shared'), todayStr: () => mockToday }))
 
@@ -35,6 +42,8 @@ beforeEach(() => {
   mockGetFails = false
   mockInfo = { year_review: true }
   mockToday = '2026-12-03'
+  mockWorkouts = 12
+  mockYear.mockClear()
 })
 
 describe('YearReviewBanner (en-US)', () => {
@@ -61,6 +70,21 @@ describe('YearReviewBanner (en-US)', () => {
     const b = await render(<Host />)
     await waitFor(() => expect(b.queryByText('content')).toBeTruthy())
     expect(b.queryByText(/is ready/)).toBeNull()
+  })
+
+  it('stays away for an account with no workouts that year, and asks for the recap year', async () => {
+    mockWorkouts = 0
+    const { findByText, queryByText } = await render(<Host />)
+    expect(await findByText('content')).toBeTruthy()
+    expect(queryByText(/is ready/)).toBeNull()
+    expect(mockYear).toHaveBeenCalledWith(2026)
+  })
+
+  it('stays away when the count cannot be read', async () => {
+    mockYear.mockRejectedValueOnce(new Error('boom'))
+    const { findByText, queryByText } = await render(<Host />)
+    expect(await findByText('content')).toBeTruthy()
+    expect(queryByText(/is ready/)).toBeNull()
   })
 
   it('dismisses for the year and stays dismissed', async () => {
