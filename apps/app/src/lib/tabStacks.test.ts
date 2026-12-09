@@ -1,4 +1,4 @@
-import { TabRouter } from 'expo-router/build/react-navigation/routers/index'
+import { StackRouter, TabRouter } from 'expo-router/build/react-navigation/routers/index'
 import { resetTabToRoot, tabPressListener, tabRouterOverride } from './tabStacks'
 
 const NAMES = ['index', 'workouts', 'programs', 'settings']
@@ -15,6 +15,8 @@ const stack = (names: string[], index = names.length - 1) => ({
   routes: names.map((name, i) => ({ key: `${name}-${seq}-${i}`, name })),
 })
 const marked = (s: ReturnType<typeof stack>) => ({ ...s, __internal__routerActionState: true })
+// A stack a cross-tab link left behind carries the module's tag; a cold deep link's does not.
+const linked = (s: ReturnType<typeof stack>) => ({ ...s, lyftrOpenedByLink: true }) as ReturnType<typeof stack>
 
 type Nested = ReturnType<typeof stack>
 function tabsState(focus: string, nestedByTab: Record<string, Nested | undefined> = {}, visited = [focus]) {
@@ -55,8 +57,18 @@ describe.each(['firstRoute', 'fullHistory'] as const)('tabRouterOverride (%s)', 
   })
 
   it('a link into a leftover stack that starts off-root is [target]', () => {
-    const next = run(from({ workouts: stack(['x', 'y']) }, ['index', 'workouts']), link('workouts', marked(stack(['y']))))
+    const next = run(from({ workouts: linked(stack(['x', 'y'])) }, ['index', 'workouts']), link('workouts', marked(stack(['y']))))
     expect(names(nestedOf(next, 'workouts'))).toEqual(['y'])
+  })
+
+  it('tags the stack a link opens, and the tag survives a push on the real StackRouter', () => {
+    const next = run(from({}, ['index']), link('workouts', marked(stack(['index', 'x']))))
+    const opened = nestedOf(next, 'workouts')
+    expect(opened.lyftrOpenedByLink).toBe(true)
+    const stackRouter = StackRouter({})
+    const pushed = stackRouter.getStateForAction(opened, { type: 'PUSH', payload: { name: 'y' } } as never, { routeNames: ['index', 'x', 'y'], routeParamList: {}, routeGetIdList: {} } as never) as any
+    expect(names(pushed.state ?? pushed)).toEqual(['x', 'y'])
+    expect((pushed.state ?? pushed).lyftrOpenedByLink).toBe(true)
   })
 
   it('a link into a mid-task tab pushes on top and keeps the stack', () => {
@@ -110,9 +122,14 @@ describe.each(['firstRoute', 'fullHistory'] as const)('tabRouterOverride (%s)', 
     if (bb === 'firstRoute') expect(expected).not.toContain('programs-tab')
   })
 
-  it('a plain switch to an off-root tab resets its stack', () => {
-    const next = run(from({ workouts: stack(['x']) }, ['index', 'workouts']), link('workouts'))
+  it('a plain switch to a stack a link left resets it', () => {
+    const next = run(from({ workouts: linked(stack(['x'])) }, ['index', 'workouts']), link('workouts'))
     expect(nestedOf(next, 'workouts')).toBeUndefined()
+  })
+
+  it('a plain switch keeps a cold deep link\'s stack, which also lacks its root', () => {
+    const next = run(from({ workouts: stack(['x']) }, ['index', 'workouts']), link('workouts'))
+    expect(names(nestedOf(next, 'workouts'))).toEqual(['x'])
   })
 
   it('a plain switch to a tab holding [index, x] keeps it', () => {
@@ -144,15 +161,16 @@ describe('tabPressListener', () => {
     return { dispatch, e }
   }
 
-  it('prevents the default and resets a focused off-root tab', () => {
-    const { dispatch, e } = press(tabsState('workouts', { workouts: stack(['x']) }, ['index', 'workouts']), 'workouts-tab', 'workouts')
+  it('prevents the default and resets a focused stack a link left', () => {
+    const { dispatch, e } = press(tabsState('workouts', { workouts: linked(stack(['x'])) }, ['index', 'workouts']), 'workouts-tab', 'workouts')
     expect(e.preventDefault).toHaveBeenCalled()
     expect(dispatch).toHaveBeenCalledWith(resetTabToRoot('workouts'))
   })
 
   it.each([
     ['a focused tab that starts at its root', tabsState('workouts', { workouts: stack(['index', 'x']) }, ['index', 'workouts']), 'workouts'],
-    ['an unfocused tab', tabsState('index', { workouts: stack(['x']) }, ['index', 'workouts']), 'workouts'],
+    ['an unfocused tab', tabsState('index', { workouts: linked(stack(['x'])) }, ['index', 'workouts']), 'workouts'],
+    ['a focused cold deep link', tabsState('workouts', { workouts: stack(['x']) }, ['index', 'workouts']), 'workouts'],
   ])('does nothing for %s', (_label, tabs, name) => {
     const { dispatch, e } = press(tabs, `${name}-tab`, name)
     expect(e.preventDefault).not.toHaveBeenCalled()

@@ -1,31 +1,36 @@
 // Rule: a link into another tab opens its target as that tab's whole stack, so Back returns
-// to the tab the link came from; a plain switch or a re-tap never leaves a tab on a stack that
-// does not start at its root. A tab mid-task (root plus more screens) keeps its stack.
+// to the tab the link came from; a plain switch or a re-tap never leaves a tab on a stack such a
+// link left behind. A tab mid-task (root plus more screens) keeps its stack, and so does a stack a
+// cold deep link opened (a URL or refresh on /workouts/new is the user's own place in that tab).
+// The link's stack is tagged so it can be told apart from a deep link's, which also lacks its root.
 // Wired as UNSTABLE_router + screenListeners on <Tabs> in app/(tabs)/_layout.tsx.
 import type { NavigationAction, Router, TabNavigationState } from 'expo-router'
 
 type ParamListBase = Record<string, object | undefined>
 type TabsState = TabNavigationState<ParamListBase>
 type TabRoute = TabsState['routes'][number]
-type NestedState = NonNullable<TabRoute['state']> & { routes: { name: string }[]; index?: number }
+type NestedState = NonNullable<TabRoute['state']> & { routes: { name: string }[]; index?: number; [LINKED]?: true }
 type HistoryItem = { type: 'route'; key: string }
 type Result = ReturnType<Router<TabsState, NavigationAction>['getStateForAction']>
 type Handled = { state: TabsState; affectedRouteKey: string | undefined }
 
 const ROOT = 'index'
+// Kept on the nested stack state: the stack routers spread state, and browser history restores whole snapshots.
+const LINKED = 'lyftrOpenedByLink'
 const RESET_TAB = 'LYFTR_RESET_TAB_TO_ROOT'
 const SWITCHING = new Set(['NAVIGATE', 'PUSH', 'JUMP_TO', 'REPLACE'])
 
 export const resetTabToRoot = (name: string) => ({ type: RESET_TAB, payload: { name } }) as const
 
 const nested = (route: TabRoute | undefined) => route?.state as NestedState | undefined
-const isOffRoot = (route: TabRoute | undefined) => {
+// A stack a cross-tab link left: tagged by the link, and still without the tab's root under it.
+const isLinkLeftover = (route: TabRoute | undefined) => {
   const s = nested(route)
-  return !!s && s.routes[0]?.name !== ROOT
+  return !!s && s[LINKED] === true && s.routes[0]?.name !== ROOT
 }
 const isAtRest = (route: TabRoute | undefined) => {
   const s = nested(route)
-  return !s || s.routes.length <= 1 || isOffRoot(route)
+  return !s || s.routes.length <= 1 || isLinkLeftover(route)
 }
 const isHandled = (r: Result | undefined): r is Handled => !!r && typeof r === 'object' && 'state' in r
 
@@ -41,10 +46,10 @@ function clearTabs(state: TabsState, shouldClear: (route: TabRoute) => boolean):
   }
 }
 
-function onlyFocusedRoute(resolved: NestedState & { routes: object[] }) {
-  if (resolved.routes.length <= 1) return resolved
+function asLinkedStack(resolved: NestedState & { routes: object[] }) {
+  if (resolved.routes.length <= 1) return { ...resolved, [LINKED]: true as const }
   const focused = resolved.routes[resolved.index ?? resolved.routes.length - 1]
-  return { ...resolved, routes: [focused], index: 0 }
+  return { ...resolved, routes: [focused], index: 0, [LINKED]: true as const }
 }
 
 function withOriginBeforeTarget(before: TabsState, after: TabsState): TabsState {
@@ -81,9 +86,9 @@ export function tabRouterOverride(original: Router<TabsState, NavigationAction>)
       if (payload.state) {
         if (isAtRest(target)) {
           nextState = clearTabs(state, (r) => r.name === targetName)
-          nextAction = { ...action, payload: { ...payload, state: onlyFocusedRoute(payload.state) } }
+          nextAction = { ...action, payload: { ...payload, state: asLinkedStack(payload.state) } }
         }
-      } else if (isOffRoot(target)) {
+      } else if (isLinkLeftover(target)) {
         nextState = clearTabs(state, (r) => r.name === targetName)
       }
 
@@ -104,7 +109,7 @@ export const tabPressListener = ({ navigation, route }: PressProps) => ({
   tabPress: (e: { preventDefault(): void }) => {
     const tabs = navigation.getState() as TabsState
     if (tabs.routes[tabs.index]?.key !== route.key) return
-    if (!isOffRoot(tabs.routes.find((r) => r.key === route.key))) return
+    if (!isLinkLeftover(tabs.routes.find((r) => r.key === route.key))) return
     e.preventDefault()
     navigation.dispatch(resetTabToRoot(route.name))
   },
