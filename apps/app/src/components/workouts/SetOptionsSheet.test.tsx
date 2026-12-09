@@ -1,4 +1,4 @@
-import { Platform } from 'react-native'
+import { Platform, TextInput } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
@@ -88,6 +88,29 @@ describe('SetOptionsButton', () => {
     expect(screen.queryByText('Done')).toBeNull()
     await fireEvent.press(button)
     expect(screen.getByText('Done')).toBeTruthy()
+  })
+
+  describe('the focused field', () => {
+    const original = Platform.OS
+    afterEach(() => { Platform.OS = original; jest.restoreAllMocks() })
+
+    it('is blurred on open on Android, so closing the modal has nothing to hand focus back to', async () => {
+      Platform.OS = 'android'
+      const blur = jest.fn()
+      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ blur } as never)
+      await render(<SetOptionsButton variant="icon" {...props} />)
+      await fireEvent.press(screen.getByRole('button', { name: 'Set 2 options, Bench Press' }))
+      expect(blur).toHaveBeenCalledTimes(1)
+    })
+
+    it('is left alone on web, where the sheet returns focus to the opener', async () => {
+      Platform.OS = 'web'
+      const blur = jest.fn()
+      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ blur } as never)
+      await render(<SetOptionsButton variant="icon" {...props} />)
+      await fireEvent.press(screen.getByRole('button', { name: 'Set 2 options, Bench Press' }))
+      expect(blur).not.toHaveBeenCalled()
+    })
   })
 
   it('removes only after the sheet has closed', async () => {

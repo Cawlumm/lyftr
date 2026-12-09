@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { useId, useRef, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Platform, Pressable, TextInput, View } from 'react-native'
 import { formatRpe, useTranslation } from '@lyftr/shared'
 import { AppText, Sheet, SheetButton, Toggle } from '../ui'
 import { MoreVertical, Trash2 } from '../ui/icons'
@@ -113,19 +113,28 @@ export function setOptionsSummary(t: Translate, isWarmup: boolean, rpe: number |
   return [isWarmup ? t('workouts.set.warmup') : '', rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : ''].filter(Boolean).join(' · ')
 }
 
+// Android hands window focus back to the last focused EditText when the Modal closes, which
+// reopens the keyboard under the sheet's result. Blurring before the sheet opens leaves nothing
+// to give it back to. Web restores focus to the opener itself.
+const blurFocusedField = () => {
+  if (Platform.OS === 'web') return
+  TextInput.State.currentlyFocusedInput()?.blur()
+}
+
 // The ⋮ that opens SetOptionsSheet. It owns the open state, so a row only passes the set's state.
 export function SetOptionsButton({ variant, ...rest }: ButtonProps) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
   const label = t('workouts.set.optionsFor', { set: rest.setLabel, name: rest.exerciseName })
+  const openSheet = () => { blurFocusedField(); setOpen(true) }
   const hit = touchTarget(36, 44)
   const summary = setOptionsSummary(t, rest.isWarmup, rest.rpe)
   return (
     <>
       {variant === 'icon' ? (
         <Pressable
-          onPress={() => setOpen(true)}
+          onPress={openSheet}
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ expanded: open }}
@@ -138,7 +147,7 @@ export function SetOptionsButton({ variant, ...rest }: ButtonProps) {
         </Pressable>
       ) : (
         <Pressable
-          onPress={() => setOpen(true)}
+          onPress={openSheet}
           accessibilityRole="button"
           accessibilityLabel={summary ? `${label}, ${summary}` : label}
           accessibilityState={{ expanded: open }}
