@@ -1879,7 +1879,9 @@
           "back": "Espalda",
           "core": "Core",
           "legs": "Piernas"
-        }
+        },
+        "trackingHint": "Parte de la categoría que elijas. Cámbialo si este ejercicio se registra de otra forma.",
+        "trackingHintEdit": "Cómo se registran las series de este ejercicio. Cambiar la categoría no lo modifica."
       },
       "actions": {
         "menu": "Acciones del ejercicio",
@@ -1927,7 +1929,10 @@
         "time": "Tiempo",
         "distance_time": "Distancia y tiempo",
         "time_weight": "Peso y tiempo"
-      }
+      },
+      "scope": "Se aplica a las series que registres a partir de ahora, también en un entrenamiento en curso. Los entrenamientos pasados conservan los valores con los que se registraron.",
+      "changed": "Seguimiento actualizado.",
+      "changedInWorkout": "Seguimiento actualizado, también en tu entrenamiento en curso."
     }
   },
   "home": {

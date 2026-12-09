@@ -202,6 +202,14 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // to the one that replaced it, and offers nothing to change.
   const showActions = custom && canManage && !exercise.merged_into_id
   const detailPath = (id: number) => `${String(backFallback)}/exercise/${id}`
+  // The running workout reads the type from its own copy of the exercise, so it is told here; the
+  // toast says so only when this exercise is in it.
+  const trackingChanged = (updated: Exercise) => {
+    setExercise(updated)
+    const inSession = !!session?.exercises.some((e) => e.exercise_id === updated.id)
+    if (inSession) useWorkoutSession.getState().setExerciseTrackingType(updated.id, trackingTypeOf(updated))
+    setToast({ variant: 'success', title: t(inSession ? 'exercises.tracking.changedInWorkout' : 'exercises.tracking.changed') })
+  }
   // Archiving is one tap and easy to reverse, so it is undone from its toast rather than confirmed.
   const setArchived = async (archive: boolean) => {
     if (archiving) return
@@ -316,7 +324,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     </Pressable>
   ) : null
   const trackingSheet = canTrack ? (
-    <TrackingTypeSheet exercise={exercise} open={trackingOpen} onClose={() => setTrackingOpen(false)} onChanged={setExercise} />
+    <TrackingTypeSheet exercise={exercise} open={trackingOpen} onClose={() => setTrackingOpen(false)} onChanged={trackingChanged} />
   ) : null
   const overlays = showActions ? (
     <>
@@ -343,9 +351,10 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
         onClose={() => setMerging(false)}
         onMerged={(result) => { setMerging(false); router.replace({ pathname: detailPath(result.into.id), params: { merged: exercise.name } } as unknown as Href) }}
       />
-      {toast ? <Toast variant={toast.variant} title={toast.title} action={toast.action} onDismiss={() => setToast(null)} /> : null}
     </>
   ) : null
+  // Outside the custom-only overlays: a catalog exercise's tracking change is confirmed here too.
+  const toastView = toast ? <Toast variant={toast.variant} title={toast.title} action={toast.action} onDismiss={() => setToast(null)} /> : null
 
   const equipLabel = equipmentLabel(exercise.equipment)
   const periodOptions = HISTORY_PERIODS.map((p) => ({ value: p, label: t(`exercises.detail.period.${p}`) }))
@@ -523,7 +532,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
             </View>
           </View>
         </ScrollView>
-        {overlays}{trackingSheet}
+        {overlays}{trackingSheet}{toastView}
       </SafeAreaView>
     )
   }
@@ -587,7 +596,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
           {historyCard}
         </View>
       </ScrollView>
-      {overlays}{trackingSheet}
+      {overlays}{trackingSheet}{toastView}
     </SafeAreaView>
   )
 }
