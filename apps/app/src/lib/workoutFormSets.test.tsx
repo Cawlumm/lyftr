@@ -91,3 +91,19 @@ it('retrying a failed settings read shows the loader, then seeds in the real uni
   await screen.findByText('Running')
   expect(screen.getAllByLabelText(/weight/i)[0].props.value).toBe('45.4')
 })
+
+// The half-width duration stepper has about 23px for its number at 320, so "125" read "25".
+const pairRow = () => {
+  let n = screen.getByLabelText('Duration in minutes').parent
+  while (n && !String(n.props.className ?? '').includes('gap-3')) n = n.parent
+  return String(n?.props.className)
+}
+
+it.each([[320, false], [390, true]])('edit at %ipx: Date and Duration share a row only when it is wide enough (%s)', async (width, shared) => {
+  const dims = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 })
+  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout([{ set_number: 1, reps: 5, weight: 100 }], 'weight_reps') as never)
+  await render(<EditWorkout />)
+  await screen.findByText('Running')
+  expect(pairRow().includes('flex-row')).toBe(shared)
+  dims.mockRestore()
+})
