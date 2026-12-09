@@ -27,6 +27,7 @@ export default function EditProgram() {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
+  const settingsLoaded = useSettingsStore((s) => s.loaded)
   const wUnit = weightShort(settings.weight_unit)
   const { brand, isDark } = useTheme()
   const { lg } = useBreakpoint()
@@ -57,6 +58,8 @@ export default function EditProgram() {
   useEffect(() => {
     const programId = Number(id)
     if (!programId) { router.replace('/programs'); return }
+    // Seeding before settings arrive shows lbs as kg and saving rescales them.
+    if (!settingsLoaded) return
     let cancelled = false
     client.programAPI.get(programId)
       .then((p) => {
@@ -91,7 +94,7 @@ export default function EditProgram() {
       .finally(() => { if (!cancelled) setInitialLoading(false) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retryKey])
+  }, [id, retryKey, settingsLoaded])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/programs'))
 

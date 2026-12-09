@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
-import { client } from './lyftr'
+import { client, useSettingsStore } from './lyftr'
 import EditWorkout from '../../app/(tabs)/workouts/[id]/edit'
 import AddWorkout from '../../app/(tabs)/workouts/new'
 import { SHEET_CLOSE_MAX_MS } from '../components/ui/Sheet'
@@ -47,7 +47,10 @@ const pickMenu = async (idx: number, item: string) => {
   jest.useRealTimers()
 }
 
-beforeEach(async () => { await i18n.changeLanguage('en') })
+beforeEach(async () => {
+  await i18n.changeLanguage('en')
+  useSettingsStore.setState({ loaded: true, loadFailed: false })
+})
 afterEach(() => jest.restoreAllMocks())
 
 const groups = (payload: { exercises: { superset_group?: number | null }[] }) =>
