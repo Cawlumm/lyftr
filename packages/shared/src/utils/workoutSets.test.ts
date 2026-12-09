@@ -1,4 +1,4 @@
-import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange } from './workoutSets'
+import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe } from './workoutSets'
 
 describe('exerciseFractions', () => {
   const sets = (...done: boolean[]) => ({ sets: done.map((completed) => ({ completed })) })
@@ -164,5 +164,54 @@ describe('formSummary', () => {
   it('reports volume in kg', () => {
     const form = apiSetToForm({ set_number: 1, reps: 10, weight: 100 }, 'kg')
     expect(formSummary([{ sets: [form] }], 'kg').volume).toBe(454)
+  })
+})
+
+describe('set counting with warm-ups', () => {
+  const w = (completed: boolean) => ({ completed, is_warmup: true })
+  const s = (completed: boolean) => ({ completed, is_warmup: false })
+
+  it('setOrdinals numbers warm-ups and working sets separately, positions untouched', () => {
+    expect(setOrdinals([w(false), s(false), w(false), s(false), s(false)])).toEqual([
+      { warmup: true, ordinal: 1 }, { warmup: false, ordinal: 1 }, { warmup: true, ordinal: 2 },
+      { warmup: false, ordinal: 2 }, { warmup: false, ordinal: 3 },
+    ])
+    expect(setOrdinals([])).toEqual([])
+  })
+
+  it('setProgress counts working sets only', () => {
+    expect(setProgress([w(true), s(true), s(false)])).toEqual({ done: 1, total: 2 })
+    expect(setProgress([w(true)])).toEqual({ done: 0, total: 0 })
+  })
+
+  it('exerciseDone needs every working set; a warm-up-only exercise needs all of its sets', () => {
+    expect(exerciseDone([w(false), s(true)])).toBe(true)
+    expect(exerciseDone([w(true), s(false)])).toBe(false)
+    expect(exerciseDone([w(true), w(false)])).toBe(false)
+    expect(exerciseDone([w(true), w(true)])).toBe(true)
+    expect(exerciseDone([])).toBe(false)
+  })
+
+  it('sessionProgress sums working sets across exercises', () => {
+    expect(sessionProgress([{ sets: [w(true), s(true), s(false)] }, { sets: [s(true)] }, { sets: [w(true)] }])).toEqual({ done: 2, total: 3 })
+  })
+
+  it('exerciseFractions ignores warm-ups unless that is all there is', () => {
+    expect(exerciseFractions([{ sets: [w(true), s(true), s(false)] }, { sets: [w(true), w(false)] }, { sets: [] }])).toEqual([0.5, 0.5, 0])
+  })
+})
+
+describe('RPE', () => {
+  it('offers 6 to 10 in half steps', () => {
+    expect(RPE_CHOICES[0]).toBe(6)
+    expect(RPE_CHOICES[RPE_CHOICES.length - 1]).toBe(10)
+    expect(RPE_CHOICES).toHaveLength(9)
+  })
+
+  it('formatRpe is empty when unset and drops a trailing .0 (en-US)', () => {
+    expect(formatRpe(undefined)).toBe('')
+    expect(formatRpe(0)).toBe('')
+    expect(formatRpe(8)).toBe('8')
+    expect(formatRpe(8.5)).toBe('8.5')
   })
 })

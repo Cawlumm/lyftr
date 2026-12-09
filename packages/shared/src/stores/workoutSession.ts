@@ -91,6 +91,10 @@ export interface WorkoutSessionStore {
   restoreSession: (session: types.ActiveSession) => void
   updateSet: (exIdx: number, setIdx: number, field: SetUpdateField, val: number) => void
   completeSet: (exIdx: number, setIdx: number) => void
+  // The set options menu. Neither renumbers or reorders: set_number stays positional.
+  setWarmup: (exIdx: number, setIdx: number, on: boolean) => void
+  // undefined clears; the value is clamped to 0..10 and rounded to a half step.
+  setRpe: (exIdx: number, setIdx: number, rpe: number | undefined) => void
   // Set stopwatch (gym mode): one set at a time carries timer_started_at; elapsed is
   // always derived from that stamp, so it survives minimize and relaunch.
   startSetTimer: (exIdx: number, setIdx: number) => void
@@ -244,6 +248,36 @@ export function createWorkoutSession(storage: StorageAdapter) {
       set({ session: updated })
     },
 
+    setWarmup: (exIdx, setIdx, on) => {
+      const session = get().session
+      if (!session) return
+      const exercises = session.exercises.map((ex, i) =>
+        i !== exIdx ? ex : { ...ex, sets: ex.sets.map((s, j) => (j === setIdx ? { ...s, is_warmup: on } : s)) },
+      )
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    setRpe: (exIdx, setIdx, rpe) => {
+      const session = get().session
+      if (!session) return
+      const value = rpe == null || !Number.isFinite(rpe) ? undefined : Math.min(10, Math.max(0, Math.round(rpe * 2) / 2))
+      const exercises = session.exercises.map((ex, i) =>
+        i !== exIdx ? ex : {
+          ...ex,
+          sets: ex.sets.map((s, j) => {
+            if (j !== setIdx) return s
+            const { rpe: _drop, ...rest } = s
+            return value ? { ...rest, rpe: value } : rest
+          }),
+        },
+      )
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
     completeSet: (exIdx, setIdx) => {
       const session = get().session
       if (!session) return
@@ -327,7 +361,6 @@ export function createWorkoutSession(storage: StorageAdapter) {
       const exercises = session.exercises.map((ex, i) => {
         if (i !== exIdx) return ex
         const last = ex.sets[ex.sets.length - 1]
-        const inputs = setInputs(trackingTypeOf(ex.exercise))
         return {
           ...ex,
           sets: [...ex.sets, {
@@ -337,8 +370,6 @@ export function createWorkoutSession(storage: StorageAdapter) {
             actual_reps: last?.actual_reps ?? 0,
             actual_weight: last?.actual_weight ?? 0,
             is_warmup: false,
-            ...(inputs.duration && last?.duration != null && { duration: last.duration }),
-            ...(inputs.distance && last?.distance != null && { distance: last.distance }),
           }],
         }
       })
@@ -458,7 +489,7 @@ export function createWorkoutSession(storage: StorageAdapter) {
               ...(inputs.reps && { reps: s.actual_reps || s.target_reps }),
               ...(inputs.weight && { weight: s.actual_weight || s.target_weight }),
               ...(s.is_warmup != null && { is_warmup: s.is_warmup }),
-              ...(s.rpe != null && { rpe: s.rpe }),
+              ...(s.rpe && { rpe: s.rpe }),
               ...(s.duration != null && { duration: s.duration }),
               ...(s.distance != null && { distance: s.distance }),
               program_set_id: s.program_set_id ?? null, // which routine target this set can progress (#40)

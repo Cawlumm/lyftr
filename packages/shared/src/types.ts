@@ -302,9 +302,10 @@ export interface ActiveSessionSet {
   actual_reps: number
   actual_weight: number
   completed: boolean
-  // Not edited in the live session yet; carried so a set keeps them into the saved workout.
+  // Edited from the set options menu; absent rpe is unset, never 0.
   is_warmup?: boolean
   rpe?: number
+  // Carried so a set keeps them into the saved workout.
   duration?: number
   distance?: number
   // Gym-mode stopwatch: epoch ms it started. Elapsed is derived from it; never sent to the server.

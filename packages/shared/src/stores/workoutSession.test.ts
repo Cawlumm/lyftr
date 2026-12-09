@@ -512,13 +512,14 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
     expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, reps: 5, weight: 100, program_set_id: null }])
   })
 
-  it('addSet copies duration and distance for a distance_time exercise', () => {
-    const { store } = seed('distance_time', [{ set_number: 1, ...blank, completed: true, duration: 600, distance: 1609 }])
+  it('addSet leaves duration and distance empty, whatever the previous set held', () => {
+    const { store } = seed('distance_time', [{ set_number: 1, ...blank, completed: true, duration: 600, distance: 1609, rpe: 8 }])
     store().addSet(0)
-    expect(store().session!.exercises[0].sets[1]).toMatchObject({ set_number: 2, duration: 600, distance: 1609, completed: false })
-    const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true, duration: 600 }])
-    lift.store().addSet(0)
-    expect(lift.store().session!.exercises[0].sets[1].duration).toBeUndefined()
+    const added = store().session!.exercises[0].sets[1]
+    expect(added).toMatchObject({ set_number: 2, completed: false, is_warmup: false })
+    expect(added.duration).toBeUndefined()
+    expect(added.distance).toBeUndefined()
+    expect(added.rpe).toBeUndefined()
   })
 
   it('stopSetTimer writes elapsed seconds from the stamp', () => {
@@ -596,5 +597,58 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
     expect(none.store().buildPayload().exercises).toEqual([])
     const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true }])
     expect(lift.store().buildPayload().exercises[0].sets).toHaveLength(1)
+  })
+})
+
+describe('workoutSession set options (warm-up and RPE)', () => {
+  const blank = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }
+  const seed = () => {
+    const ctx = setup()
+    ctx.store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'X' }, notes: '', sets: [{ set_number: 1, ...blank }, { set_number: 2, ...blank }, { set_number: 3, ...blank }] },
+    ] as any)
+    return ctx
+  }
+  const sets = (store: () => { session: any }) => store().session!.exercises[0].sets as { set_number: number; is_warmup?: boolean; rpe?: number }[]
+
+  it('setWarmup flips the flag without renumbering or reordering', () => {
+    const { store } = seed()
+    store().setWarmup(0, 1, true)
+    expect(sets(store).map((s) => s.set_number)).toEqual([1, 2, 3])
+    expect(sets(store).map((s) => !!s.is_warmup)).toEqual([false, true, false])
+    store().setWarmup(0, 1, false)
+    expect(sets(store)[1].is_warmup).toBe(false)
+  })
+
+  it('setRpe rounds to a half step, clamps to 0..10 and deletes the key when cleared', () => {
+    const { store } = seed()
+    store().setRpe(0, 0, 8.3)
+    expect(sets(store)[0].rpe).toBe(8.5)
+    store().setRpe(0, 0, 14)
+    expect(sets(store)[0].rpe).toBe(10)
+    store().setRpe(0, 0, undefined)
+    expect('rpe' in sets(store)[0]).toBe(false)
+    store().setRpe(0, 2, 0)
+    expect('rpe' in sets(store)[2]).toBe(false)
+  })
+
+  it('persists the change', async () => {
+    const { store, storage } = seed()
+    store().setRpe(0, 0, 7)
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).exercises[0].sets[0].rpe).toBe(7)
+  })
+
+  it('buildPayload sends warm-up and RPE, and never a cleared RPE as 0', () => {
+    const { store } = seed()
+    store().completeSet(0, 0)
+    store().completeSet(0, 1)
+    store().setWarmup(0, 0, true)
+    store().setRpe(0, 1, 8.5)
+    store().setRpe(0, 0, 9)
+    store().setRpe(0, 0, undefined)
+    const out = store().buildPayload().exercises[0].sets
+    expect(out[0]).toMatchObject({ is_warmup: true })
+    expect('rpe' in out[0]).toBe(false)
+    expect(out[1].rpe).toBe(8.5)
   })
 })
