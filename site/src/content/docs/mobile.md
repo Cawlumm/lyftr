@@ -20,9 +20,26 @@ a workout whether or not your server has HTTPS, where a browser only allows eith
 3. Launch Lyftr and enter your server URL when asked.
 
 :::note[Side-loaded builds don't auto-update]
-When a new release drops, download and install it over the old one. Store builds with
-auto-update are on the roadmap.
+When a new release drops, download and install it over the old one, or let Obtainium do it
+for you (next section).
 :::
+
+### Install with Obtainium
+
+[Obtainium](https://obtainium.imranr.dev) installs apps straight from their GitHub releases and
+tells you when a new one is out, so you get updates without a store.
+
+1. Install Obtainium, then tap **Add app**.
+2. Under **App source URL**, enter `https://github.com/Cawlumm/lyftr` and tap **Add**.
+3. Lyftr is still in beta, and every release is marked as a prerelease. In the app's
+   additional options, turn on **Include prereleases**, or Obtainium will find nothing.
+4. Install it, and Obtainium keeps it current from then on.
+
+The release asset is the signed APK, named like `lyftr-v0.1.0-beta.12.apk`.
+
+Pick one source and stick with it. A Lyftr from Google Play is signed with a different key than
+the GitHub APK, so neither can update the other. To switch, uninstall first and sign in again;
+your data is on your server and is not lost.
 
 ## Pointing the app at your server
 

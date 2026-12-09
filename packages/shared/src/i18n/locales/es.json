@@ -228,6 +228,10 @@
       "description": "Cierra la sesión en este dispositivo",
       "button": "Cerrar sesión"
     },
+    "privacy": {
+      "label": "Política de privacidad",
+      "description": "Qué hace Lyftr con tus datos"
+    },
     "deleteAccount": {
       "label": "Eliminar cuenta",
       "description": "Elimina permanentemente todos tus datos",
@@ -654,6 +658,7 @@
       "demo": "Probar cuenta demo",
       "demoHint": "sin registro",
       "newHere": "¿Primera vez por aquí?",
+      "privacyLink": "Política de privacidad",
       "createAccountLink": "Crear cuenta"
     },
     "register": {
