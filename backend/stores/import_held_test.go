@@ -65,3 +65,29 @@ func TestHeldWorkoutsMatchesByKeySecondAndLocalWallClock(t *testing.T) {
 		t.Error("another user's workout counted as held")
 	}
 }
+
+func TestImportWorkoutSecondInsertOfTheSameKeyIsSkipped(t *testing.T) {
+	conn := testDB(t)
+	s := NewWorkoutStore(conn)
+	uid := newUser(t, conn, "clash@example.com")
+	ex := yrExercise(t, conn, "Row", "back")
+	wall := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
+	first := heldReq(t, ex, "A", wall, 0)
+
+	h1, _ := s.HeldWorkouts(uid)
+	if made, err := s.ImportWorkout(uid, first, "same-key", wall, h1); err != nil || !made {
+		t.Fatalf("first = %v, %v", made, err)
+	}
+	// A concurrent request loaded its set before the first insert, so the in-memory check misses it.
+	stale := &HeldWorkouts{keys: map[string]bool{}, moves: map[string]bool{}}
+	second := heldReq(t, ex, "B", wall.Add(time.Hour), 0)
+	made, err := s.ImportWorkout(uid, second, "same-key", wall.Add(time.Hour), stale)
+	if err != nil || made {
+		t.Fatalf("second = %v, %v, want skipped", made, err)
+	}
+	var n int
+	conn.QueryRow(`SELECT COUNT(*) FROM workouts WHERE user_id = ?`, uid).Scan(&n)
+	if n != 1 {
+		t.Errorf("workouts = %d, want 1 (the failed insert rolled back)", n)
+	}
+}

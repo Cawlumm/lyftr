@@ -394,10 +394,6 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 		}
 	}
 
-	known, err := h.s.Workout.ImportedKeys(uid)
-	if utils.DBError(c, err) {
-		return
-	}
 	heldNow, err := h.s.Workout.HeldWorkouts(uid)
 	if utils.DBError(c, err) {
 		return
@@ -406,12 +402,12 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 	imported, skipped := 0, 0
 	for _, w := range f.Workouts {
 		key := w.Key(f.Format)
-		if known[key] {
+		if heldNow.HasKey(key) {
 			skipped++
 			continue
 		}
-		known[key] = true
 		if w.SetCount() > models.MaxWorkoutSets {
+			heldNow.MarkKey(key)
 			warnings.Add(importer.WarnWorkoutTooLarge, w.Title+" "+w.Wall.Format("2006-01-02"))
 			continue
 		}

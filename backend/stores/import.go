@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // ImportCandidates lists what an import may point at: the catalog rows the app lists plus the
@@ -84,24 +85,6 @@ func (s *ExerciseStore) CustomByName(userID int64, name string) (int64, bool, er
 	return 0, false, rows.Err()
 }
 
-// ImportedKeys returns the subset of keys the user already holds a workout for.
-func (s *WorkoutStore) ImportedKeys(uid int64) (map[string]bool, error) {
-	rows, err := s.db.Query(`SELECT import_key FROM workouts WHERE user_id = ? AND import_key IS NOT NULL`, uid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]bool{}
-	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
-			return nil, err
-		}
-		out[k] = true
-	}
-	return out, rows.Err()
-}
-
 // heldWorkoutsSQL lists what the user already has, as the two forms a workout is held under:
 // the stored start to the second (stored times carry fractions, a CSV's do not), and the
 // workout's own local wall clock by its stored offset. The second is what a Lyftr export writes
@@ -129,6 +112,13 @@ func (h *HeldWorkouts) Holds(req models.CreateWorkoutRequest, key string, wall t
 		h.moves[heldMove(req.Name, req.StartedAt.UTC().Format("2006-01-02 15:04:05"))] ||
 		h.moves[heldMove(req.Name, wall.Format("2006-01-02 15:04:05"))]
 }
+
+// HasKey reports whether a workout with this import key is held.
+func (h *HeldWorkouts) HasKey(key string) bool { return h.keys[key] }
+
+// MarkKey records a key as seen without storing anything, so a repeat of a skipped workout in
+// the same file counts as a duplicate.
+func (h *HeldWorkouts) MarkKey(key string) { h.keys[key] = true }
 
 func (h *HeldWorkouts) add(req models.CreateWorkoutRequest, key string, wall time.Time) {
 	h.keys[key] = true
@@ -163,6 +153,12 @@ func (s *WorkoutStore) HeldWorkouts(uid int64) (*HeldWorkouts, error) {
 	return h, rows.Err()
 }
 
+// isImportKeyClash is the unique (user_id, import_key) index refusing a second copy: a
+// concurrent import of the same file got there first. Any other failure is not one.
+func isImportKeyClash(err error) bool {
+	return utils.IsUniqueViolation(err) && strings.Contains(err.Error(), "workouts.import_key")
+}
+
 // ImportWorkout stores one imported workout in its own transaction: no progression, no PR
 // snapshot, nothing staged. created is false when held already has it (HeldWorkouts), and a
 // created workout is added to held; wall is the date and time as the file wrote it.
@@ -183,6 +179,9 @@ func (s *WorkoutStore) ImportWorkout(uid int64, req models.CreateWorkoutRequest,
 	})
 	if created {
 		held.add(req, key, wall)
+	} else if isImportKeyClash(err) {
+		held.add(req, key, wall)
+		return false, nil
 	}
 	return created, err
 }
