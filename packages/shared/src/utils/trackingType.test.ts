@@ -1,6 +1,6 @@
 import { i18n } from '../i18n'
 import {
-  TRACKING_TYPES, trackingTypeOf, setInputs, countsForWeightStats, isSetLogged, formatSet, paceLabel,
+  TRACKING_TYPES, trackingTypeOf, setInputs, countsForWeightStats, isSetLogged, formatSet, paceLabel, bestSet, summarizeSets,
 } from './trackingType'
 
 const t = (k: string) => (k === 'weight.bodyweightShort' ? 'BW' : k)
@@ -97,5 +97,48 @@ describe('paceLabel', () => {
     expect(paceLabel(1609.344, 600, 'lbs')).toBe('10:00 /mi')
     expect(paceLabel(0, 600, 'kg')).toBe('')
     expect(paceLabel(5000, 0, 'kg')).toBe('')
+  })
+})
+
+describe('bestSet and summarizeSets (en-US)', () => {
+  const opts = { unit: 'lb', t }
+  const run = (distance: number, duration: number) => ({ distance, duration, reps: 0, weight: 0 })
+
+  it('picks the heaviest strength set, then the most reps, and ignores warm-ups', () => {
+    const sets = [{ weight: 300, reps: 1, is_warmup: true }, { weight: 185, reps: 8 }, { weight: 205, reps: 5 }, { weight: 205, reps: 6 }]
+    expect(bestSet(sets, 'weight_reps')).toEqual({ weight: 205, reps: 6 })
+    expect(summarizeSets(sets, 'weight_reps', opts)).toBe('3× 205 lb × 6')
+  })
+
+  it('shows reps for a bodyweight set and a lone set without a count', () => {
+    expect(summarizeSets([{ weight: 0, reps: 12 }], 'reps', opts)).toBe('12 × BW')
+  })
+
+  it('adds cardio up instead of repeating the first set', () => {
+    const sets = [run(5000, 900), run(5000, 900)]
+    expect(summarizeSets(sets, 'distance_time', opts)).toBe('6.21 mi · 30:00')
+    expect(bestSet([run(1000, 600), run(3000, 400)], 'distance_time')).toEqual(run(3000, 400))
+  })
+
+  it('takes the longest timed set', () => {
+    const sets = [{ duration: 30 }, { duration: 60 }, { duration: 45 }]
+    expect(bestSet(sets, 'time')).toEqual({ duration: 60 })
+    expect(summarizeSets(sets, 'time', opts)).toBe('3× 1:00')
+  })
+
+  it('shows what a set holds after the type changed, never a bare BW', () => {
+    const sets = [run(5000, 900)]
+    expect(summarizeSets(sets, 'weight_reps', opts)).toBe('3.11 mi · 15:00')
+  })
+
+  it('prefers the exercise kind when sets of two kinds exist', () => {
+    const sets = [run(5000, 900), { weight: 100, reps: 5 }]
+    expect(summarizeSets(sets, 'weight_reps', opts)).toBe('100 lb × 5')
+  })
+
+  it('is empty with no working set', () => {
+    expect(summarizeSets([], 'weight_reps', opts)).toBe('')
+    expect(summarizeSets([{ weight: 50, reps: 5, is_warmup: true }], 'weight_reps', opts)).toBe('')
+    expect(bestSet(undefined, 'time')).toBeNull()
   })
 })
