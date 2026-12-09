@@ -151,6 +151,14 @@ describe.each(['firstRoute', 'fullHistory'] as const)('tabRouterOverride (%s)', 
     expect(names(nestedOf(next, 'index'))).toEqual(['index', 'z'])
     expect(run(next, resetTabToRoot('workouts'))).toBeTruthy()
   })
+
+  it('resetTabToRoot drops the route params that would reopen the old screen', () => {
+    const start = tabsState('workouts', { workouts: linked(stack(['x'])) }, ['index', 'workouts'])
+    start.routes[1] = { ...start.routes[1], params: { screen: 'x', params: { id: '7' }, id: '7' } } as never
+    const next = run(start, resetTabToRoot('workouts'))
+    expect(next.routes[1].params).toBeUndefined()
+    expect(next.routes[1].state).toBeUndefined()
+  })
 })
 
 describe('tabPressListener', () => {

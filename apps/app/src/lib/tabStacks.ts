@@ -40,7 +40,8 @@ function clearTabs(state: TabsState, shouldClear: (route: TabRoute) => boolean):
     ...state,
     routes: state.routes.map((r) => {
       if (!r.state || !shouldClear(r)) return r
-      const { state: _dropped, ...rest } = r
+      // params carry the link's `screen`/`params`, which a remounted stack would reopen.
+      const { state: _state, params: _params, ...rest } = r
       return rest
     }),
   }
