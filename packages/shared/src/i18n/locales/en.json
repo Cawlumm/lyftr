@@ -1305,7 +1305,6 @@
       "loadFailed": "Couldn't load this workout",
       "gone": "That workout no longer exists.",
       "backToWorkouts": "Back to workouts",
-      "back": "Workouts",
       "editLabel": "Edit workout",
       "deleteLabel": "Delete workout",
       "duration": "Duration",

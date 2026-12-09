@@ -1345,7 +1345,6 @@
       "loadFailed": "No se pudo cargar este entrenamiento",
       "gone": "Ese entrenamiento ya no existe.",
       "backToWorkouts": "Volver a entrenamientos",
-      "back": "Entrenamientos",
       "editLabel": "Editar entrenamiento",
       "deleteLabel": "Eliminar entrenamiento",
       "duration": "Duración",
