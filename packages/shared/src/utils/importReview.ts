@@ -239,7 +239,13 @@ const FIELD_KEYS = {
 } as const
 const VALUE_LINE = /^(weight|reps|distance|seconds|rpe): line (\d+)$/
 const ROW_LINE = /^line (\d+)$/
-const TITLE_DAY = /^(.*?)\s*(\d{4}-\d{2}-\d{2})$/
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+// "<title> YYYY-MM-DD" split without a backtracking regex (the title is file text).
+function titleDay(d: string): [string, string] | null {
+  const day = d.slice(-10)
+  return DAY.test(day) ? [d.slice(0, -10).trimEnd(), day] : null
+}
 
 // The file's own text, kept short enough for a phone line.
 const clip = (text: string) => (text.length > DETAIL_TEXT_MAX ? `${text.slice(0, DETAIL_TEXT_MAX - 1).trimEnd()}…` : text)
@@ -264,11 +270,11 @@ export function warningDetail(w: ImportWarning, t: Translate): string {
     case 'workout_unreadable_date':
       return t('settings.data.import.warnings.first.date', { text: clip(d) })
     case 'workout_too_large': {
-      const m = TITLE_DAY.exec(d)
+      const m = titleDay(d)
       if (!m) return ''
-      const date = formatDay(m[2], 'monthDayYear')
+      const date = formatDay(m[1], 'monthDayYear')
       if (date === UNKNOWN_DAY) return ''
-      return m[1] ? t('settings.data.import.warnings.first.workout', { title: clip(m[1]), date }) : t('settings.data.import.warnings.first.date', { text: date })
+      return m[0] ? t('settings.data.import.warnings.first.workout', { title: clip(m[0]), date }) : t('settings.data.import.warnings.first.date', { text: date })
     }
     default:
       return ''
