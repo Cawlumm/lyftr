@@ -280,6 +280,8 @@
           "workout_too_large_other": "{{n}} workouts have too many sets and were skipped",
           "workout_unreadable_date_one": "{{n}} workout has a date that could not be read and was skipped",
           "workout_unreadable_date_other": "{{n}} workouts have dates that could not be read and were skipped",
+          "workout_date_out_of_range_one": "{{n}} workout is dated before 1970 or in the future and was skipped",
+          "workout_date_out_of_range_other": "{{n}} workouts are dated before 1970 or in the future and were skipped",
           "unknown_one": "{{n}} other note about the file",
           "unknown_other": "{{n}} other notes about the file",
           "fields": {

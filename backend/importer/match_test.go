@@ -59,7 +59,7 @@ func TestFind(t *testing.T) {
 		{"Curl (Barbell)", 3, "normalised", false},
 		{"Calf Raise (Machine)", 5, "exact", false},
 		{"Row (Cable)", 9, "normalised", false},
-		{"  plank ", 7, "alias", false},
+		{"  plank ", 7, "exact", false},
 		{"CABLE row", 9, "exact", false},
 		{"Shrug (Barbell)", 6, "alias", false},
 		{"Rear Delt Fly (Cable)", 10, "alias", false},
@@ -114,5 +114,15 @@ func TestGuessNew(t *testing.T) {
 		if got := GuessNew(in); got != want {
 			t.Errorf("GuessNew(%q) = %+v, want %+v", in, got, want)
 		}
+	}
+}
+
+func TestFindLabelsAnAliasWhoseTargetIsTheSameNameExact(t *testing.T) {
+	m := NewMatcher(catalog())
+	if got, ok := m.Find("Plank"); !ok || got.ID != 7 || got.How != "exact" {
+		t.Errorf("Plank = %+v, want exact", got)
+	}
+	if got, ok := m.Find("Side Plank"); ok && got.How == "exact" {
+		t.Errorf("Side Plank = %+v, a different name is not exact", got)
 	}
 }

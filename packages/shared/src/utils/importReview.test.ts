@@ -118,7 +118,7 @@ describe('warningLine', () => {
     expect(line('set_type_flattened', 'failure')).toBe('settings.data.import.warnings.failure|2')
     expect(line('set_type_flattened', 'amrap')).toBe('settings.data.import.warnings.other|2')
     expect(line('set_type_flattened')).toBe('settings.data.import.warnings.other|2')
-    for (const c of ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']) {
+    for (const c of ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date', 'workout_date_out_of_range']) {
       expect(line(c)).toBe(`settings.data.import.warnings.${c}|2`)
     }
     const unknown = line('brand_new_code', 'x')

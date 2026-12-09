@@ -210,9 +210,16 @@ const WARNING_KEYS = {
   row_skipped: 'settings.data.import.warnings.row_skipped',
   workout_too_large: 'settings.data.import.warnings.workout_too_large',
   workout_unreadable_date: 'settings.data.import.warnings.workout_unreadable_date',
+  workout_date_out_of_range: 'settings.data.import.warnings.workout_date_out_of_range',
   unknown: 'settings.data.import.warnings.unknown',
 } as const
-const PLAIN_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date'] as const
+const PLAIN_CODES = [
+  'unreadable_value',
+  'row_skipped',
+  'workout_too_large',
+  'workout_unreadable_date',
+  'workout_date_out_of_range',
+] as const
 const isPlainCode = (c: string): c is (typeof PLAIN_CODES)[number] => (PLAIN_CODES as readonly string[]).includes(c)
 /** True for a note about something the import did not bring in (a value, row or workout), not just a change. */
 export const isSkippedWarning = (w: ImportWarning): boolean => isPlainCode(w.code)

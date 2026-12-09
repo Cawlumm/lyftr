@@ -712,3 +712,29 @@ func TestMonthSeries_CapsALongSpan(t *testing.T) {
 		t.Errorf("exactly the cap: %d months, want %d", len(got), maxSeriesMonths)
 	}
 }
+
+func TestImport_ADateOutOfRangeIsSkippedWithAWarningInPreviewAndImport(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ids := seedCatalog(t, "plank")
+	file := []byte("Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n" +
+		"1900-01-01 10:00:00,Old,,Plank,1,0,1\n" +
+		"2099-01-01 10:00:00,Future,,Plank,1,0,1\n" +
+		"2026-03-02 10:00:00,Fine,,Plank,1,0,1\n")
+	opts := map[string]any{"mapping": map[string]any{"Plank": ids["plank"]}}
+	for _, preview := range []bool{true, false} {
+		code, body := postImport(t, uid, preview, file, opts)
+		d := importDataOf(body)
+		if code != 200 {
+			t.Fatalf("preview %v = %d %v", preview, code, body)
+		}
+		w := d["warnings"].([]any)
+		if len(w) != 1 || w[0].(map[string]any)["code"] != "workout_date_out_of_range" ||
+			w[0].(map[string]any)["count"] != float64(2) || w[0].(map[string]any)["detail"] != "1900-01-01 10:00:00" {
+			t.Errorf("preview %v warnings = %v", preview, w)
+		}
+		if !preview && d["imported"] != float64(1) {
+			t.Errorf("imported = %v", d["imported"])
+		}
+	}
+}

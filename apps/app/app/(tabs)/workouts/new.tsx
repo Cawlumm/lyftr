@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, lbsToDisplay, weightShort, formSetToReq, newFormSet, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/interaction'
@@ -90,7 +90,7 @@ export default function AddWorkout() {
         notes: ex.notes || '',
         rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
         superset_group: ex.superset_group ?? null,
-        sets: (ex.sets || []).map((s) => ({ set_number: s.set_number, reps: s.target_reps, weight: lbsToDisplay(s.target_weight, settings.weight_unit) })),
+        sets: (ex.sets || []).map((s) => apiSetToForm({ set_number: s.set_number, reps: s.target_reps, weight: s.target_weight }, settings.weight_unit)),
       }
     })
     setPickerExercises(newMap)
@@ -134,12 +134,11 @@ export default function AddWorkout() {
     }))
   }, [])
 
-  // Web parity: removing a middle set does NOT renumber the rest.
   const removeSet = useCallback((exIdx: number, setIdx: number) => {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== setIdx) }),
+        i !== exIdx ? ex : { ...ex, sets: removeFormSet(ex.sets, setIdx) }),
     }))
   }, [])
 
@@ -210,17 +209,13 @@ export default function AddWorkout() {
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
   const rowKeys = occurrenceKeys(selectedIds)
   const canReorder = formData.exercises.length > 1
-  const totalSets = formData.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
-  const totalWeight = formData.exercises.reduce(
-    (sum, ex) => sum + ex.sets.reduce((s, set) => s + (set.weight || 0), 0),
-    0
-  )
+  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, settings.weight_unit)
   const counts = {
-    exercises: t('common.count.exercises', { count: formData.exercises.length }),
-    sets: t('common.count.sets', { count: totalSets }),
+    exercises: t('common.count.exercises', { count: exerciseCount }),
+    sets: t('common.count.sets', { count: setCount }),
   }
-  const summary = totalWeight > 0
-    ? t('workouts.form.summaryWithWeight', { ...counts, weight: Math.round(totalWeight), unit: wUnit })
+  const summary = volume > 0
+    ? t('workouts.form.summaryWithWeight', { ...counts, weight: volume, unit: wUnit })
     : t('workouts.form.summary', counts)
 
   return (

@@ -25,8 +25,6 @@ const MaxImportBytes = 20 << 20
 // at the limit is refused by the file check with its own code rather than by the body cap.
 const ImportBodyLimit = MaxImportBytes + 1<<20
 
-const kgToLbs = 2.20462
-
 // importOptions is the JSON in the multipart field "options". Every field is optional.
 type importOptions struct {
 	// Unit is "kg" or "lb"; read only when the file's own headers do not name one.
@@ -94,7 +92,7 @@ func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, boo
 		utils.Fail(c, utils.CodeImportOptionsInvalid, nil)
 		return nil, opts, false
 	}
-	parsed, err := importer.ParseWithOrder(data, opts.DateOrder)
+	parsed, err := importer.ParseWithOrderAt(data, opts.DateOrder, time.Now())
 	switch {
 	case errors.Is(err, importer.ErrEmptyFile):
 		utils.Fail(c, utils.CodeImportEmpty, nil)
@@ -173,6 +171,10 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	}
 	var list []*previewExercise
 	index := map[string]*previewExercise{}
+	heldNow, err := h.s.Workout.HeldWorkouts(uid)
+	if utils.DBError(c, err) {
+		return
+	}
 	sets, dupes := 0, 0
 	first, last := time.Time{}, time.Time{}
 	perMonth := map[string]int{}
@@ -184,11 +186,7 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 			utils.Fail(c, utils.CodeUnknownTimezone, map[string]any{"timezone": opts.Timezone})
 			return
 		}
-		held, err := h.s.Workout.HoldsWorkout(uid, req, w.Key(f.Format), w.Wall)
-		if utils.DBError(c, err) {
-			return
-		}
-		if held {
+		if heldNow.Holds(req, w.Key(f.Format), w.Wall) {
 			dupes++
 		}
 		if first.IsZero() || w.Wall.Before(first) {
@@ -396,7 +394,7 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 		}
 	}
 
-	known, err := h.s.Workout.ImportedKeys(uid)
+	heldNow, err := h.s.Workout.HeldWorkouts(uid)
 	if utils.DBError(c, err) {
 		return
 	}
@@ -404,12 +402,12 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 	imported, skipped := 0, 0
 	for _, w := range f.Workouts {
 		key := w.Key(f.Format)
-		if known[key] {
+		if heldNow.HasKey(key) {
 			skipped++
 			continue
 		}
-		known[key] = true
 		if w.SetCount() > models.MaxWorkoutSets {
+			heldNow.MarkKey(key)
 			warnings.Add(importer.WarnWorkoutTooLarge, w.Title+" "+w.Wall.Format("2006-01-02"))
 			continue
 		}
@@ -418,7 +416,7 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 			utils.Fail(c, utils.CodeUnknownTimezone, map[string]any{"timezone": opts.Timezone})
 			return
 		}
-		made, err := h.s.Workout.ImportWorkout(uid, req, key, w.Wall)
+		made, err := h.s.Workout.ImportWorkout(uid, req, key, w.Wall, heldNow)
 		if utils.IsForeignKeyViolation(err) {
 			utils.Fail(c, utils.CodeUnknownExercises, nil)
 			return
@@ -502,7 +500,7 @@ func (h *Handler) workoutRequest(uid int64, w importer.Workout, unit, tz string,
 		for i, s := range e.Sets {
 			weight := s.Weight
 			if unit == "kg" {
-				weight = math.Round(weight*kgToLbs*10000) / 10000
+				weight = math.Round(weight*models.LbsPerKg*10000) / 10000
 			}
 			ex.Sets = append(ex.Sets, models.CreateSetReq{
 				SetNumber: i + 1, Reps: s.Reps, Weight: weight, Duration: s.Seconds,

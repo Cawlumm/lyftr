@@ -1,4 +1,4 @@
-import { apiSetToForm, formSetToReq, newFormSet, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange } from './workoutSets'
+import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange } from './workoutSets'
 
 describe('exerciseFractions', () => {
   const sets = (...done: boolean[]) => ({ sets: done.map((completed) => ({ completed })) })
@@ -95,7 +95,7 @@ describe('set form mapping', () => {
 
   it('leaves absent fields absent, never 0', () => {
     const form = apiSetToForm({ set_number: 1, reps: 8, weight: 100 }, 'lbs')
-    expect(Object.keys(form).sort()).toEqual(['reps', 'set_number', 'weight'])
+    expect(Object.keys(form).sort()).toEqual(['origLbs', 'reps', 'set_number', 'weight'])
     expect(Object.keys(formSetToReq(form, 'lbs')).sort()).toEqual(['reps', 'set_number', 'weight'])
   })
 
@@ -105,5 +105,64 @@ describe('set form mapping', () => {
 
   it('a new set is not a warm-up and carries no other extras', () => {
     expect(newFormSet(3)).toEqual({ set_number: 3, reps: 0, weight: 0, is_warmup: false })
+  })
+})
+
+describe('untouched weights', () => {
+  it('shows a rounded kg value but saves the exact stored lbs', () => {
+    const form = apiSetToForm({ set_number: 1, reps: 5, weight: 100 }, 'kg')
+    expect(form.weight).toBe(45.4)
+    const req = formSetToReq(form, 'kg')
+    expect(req.weight).toBe(100)
+    expect(req).not.toHaveProperty('origLbs')
+  })
+
+  it('keeps an odd lbs value exact in lb too', () => {
+    const form = apiSetToForm({ set_number: 1, reps: 5, weight: 45.25 }, 'lb')
+    expect(formSetToReq(form, 'lb').weight).toBe(45.25)
+  })
+
+  it('converts once the user changes the weight', () => {
+    const form = { ...apiSetToForm({ set_number: 1, reps: 5, weight: 100 }, 'kg'), weight: 50 }
+    expect(formSetToReq(form, 'kg').weight).toBeCloseTo(110.231, 3)
+  })
+
+  it('a hand-made set converts as before', () => {
+    expect(formSetToReq({ ...newFormSet(1), weight: 50 }, 'kg').weight).toBeCloseTo(110.231, 3)
+  })
+})
+
+describe('removeFormSet', () => {
+  const sets = [1, 2, 3].map((n) => newFormSet(n))
+  it('renumbers so the next added set is unique', () => {
+    const left = removeFormSet(sets, 1)
+    expect(left.map((s) => s.set_number)).toEqual([1, 2])
+  })
+  it('renumbers around a warm-up like any other set', () => {
+    const mixed = [{ ...newFormSet(1), is_warmup: true }, newFormSet(2), newFormSet(3)]
+    const left = removeFormSet(mixed, 1)
+    expect(left.map((s) => [s.set_number, s.is_warmup])).toEqual([[1, true], [2, false]])
+  })
+  it('removing the last leaves numbers alone', () => {
+    expect(removeFormSet(sets, 2).map((s) => s.set_number)).toEqual([1, 2])
+  })
+})
+
+describe('formSummary', () => {
+  const set = (reps: number, weight: number, is_warmup = false) => ({ ...newFormSet(1), reps, weight, is_warmup })
+  it('counts working sets and sums reps x weight, excluding warm-ups', () => {
+    const s = formSummary([{ sets: [set(10, 20, true), set(5, 100), set(5, 100)] }, { sets: [set(10, 50)] }], 'lb')
+    expect(s).toEqual({ exerciseCount: 2, setCount: 3, volume: 1500 })
+  })
+  it('uses an edited weight, not the seeded one', () => {
+    const form = { ...apiSetToForm({ set_number: 1, reps: 10, weight: 100 }, 'lbs'), weight: 150 }
+    expect(formSummary([{ sets: [form] }], 'lbs').volume).toBe(1500)
+  })
+  it('has no volume for empty sets', () => {
+    expect(formSummary([{ sets: [newFormSet(1)] }], 'lb').volume).toBe(0)
+  })
+  it('reports volume in kg', () => {
+    const form = apiSetToForm({ set_number: 1, reps: 10, weight: 100 }, 'kg')
+    expect(formSummary([{ sets: [form] }], 'kg').volume).toBe(454)
   })
 })
