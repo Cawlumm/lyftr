@@ -49,4 +49,4 @@ export const workoutDistance = (w: Pick<Workout, 'exercises'> | undefined | null
 
 // Sets an exercise adds to the dashboard's muscle balance. A run is cardio, not work for its muscle group.
 export const muscleBalanceSets = (ex: Pick<WorkoutExercise, 'exercise' | 'sets'>): number =>
-  trackingTypeOf(ex.exercise) === 'distance_time' ? 0 : (ex.sets ?? []).length
+  trackingTypeOf(ex.exercise) === 'distance_time' ? 0 : (ex.sets ?? []).filter(s => !s.is_warmup).length

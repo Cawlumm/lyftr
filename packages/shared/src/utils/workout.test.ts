@@ -91,6 +91,7 @@ describe('muscle balance', () => {
     const sets = [set(), set()]
     expect(muscleBalanceSets({ exercise: { tracking_type: 'distance_time' }, sets } as never)).toBe(0)
     expect(muscleBalanceSets({ exercise: { tracking_type: 'weight_reps' }, sets } as never)).toBe(2)
+    expect(muscleBalanceSets({ exercise: { tracking_type: 'weight_reps' }, sets: [set(), { ...set(), is_warmup: true }] } as never)).toBe(1)
     expect(muscleBalanceSets({ exercise: undefined, sets: undefined } as never)).toBe(0)
   })
 })

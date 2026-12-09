@@ -571,4 +571,30 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
     expect(s.timer_started_at).toBeUndefined()
     expect(JSON.stringify(store().buildPayload())).not.toContain('timer_started_at')
   })
+
+  it('timer on A, tick B: A\'s duration is written, A\'s stamp cleared, rest starts', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 45_000
+    store().completeSet(1, 0)
+    const [a, b] = [store().session!.exercises[0].sets[0], store().session!.exercises[1].sets[0]]
+    expect(a.timer_started_at).toBeUndefined()
+    expect(a.duration).toBe(45)
+    expect(a.completed).toBe(false)
+    expect(b.completed).toBe(true)
+    store().startRest(60, 1, 0)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('buildPayload drops a ticked time or distance set with nothing logged', () => {
+    const empty = seed('distance_time', [
+      { set_number: 1, ...blank, completed: true },
+      { set_number: 2, ...blank, completed: true, distance: 800 },
+    ])
+    expect(empty.store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, distance: 800, program_set_id: null }])
+    const none = seed('time', [{ set_number: 1, ...blank, completed: true, duration: 0 }])
+    expect(none.store().buildPayload().exercises).toEqual([])
+    const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true }])
+    expect(lift.store().buildPayload().exercises[0].sets).toHaveLength(1)
+  })
 })

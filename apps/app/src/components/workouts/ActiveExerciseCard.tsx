@@ -2,7 +2,7 @@ import { memo, useRef } from 'react'
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Unlink2, X } from '../ui/icons'
-import { displayToLbs, displayWeight, paceLabel, trackingTypeOf, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
+import { displayToLbs, displayWeight, paceLabel, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID } from '../ui'
 import { Icon } from '../ui/Icon'
 import { WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
@@ -32,8 +32,7 @@ interface Props {
   onNotesChange: (index: number, text: string) => void
   onAddSet: (index: number) => void
   onRemoveSet: (index: number, setIdx: number) => void
-  /** Method syntax on purpose: the session store narrows to reps and weight until it learns time and distance. */
-  onUpdateSet(index: number, setIdx: number, field: 'actual_reps' | 'actual_weight' | 'duration' | 'distance', value: number): void
+  onUpdateSet: (index: number, setIdx: number, field: SetUpdateField, value: number) => void
   onCompleteSet: (index: number, setIdx: number) => void
   onJumpToExercise: (index: number) => void
   onRequestFinish: () => void
@@ -171,7 +170,7 @@ function ActiveExerciseCardBase({
             >
             <View className={`flex-row items-center ${narrow ? 'gap-1' : 'gap-2'}`}>
               <View className={`${narrow ? 'w-7' : 'w-8'} items-center py-3`}>
-                {set.is_warmup ? <WarmupMark color={set.completed ? accent : colors.txMuted} /> : (
+                {set.is_warmup ? <WarmupMark /> : (
                   <Text className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{set.set_number}</Text>
                 )}
               </View>

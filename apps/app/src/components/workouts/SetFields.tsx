@@ -49,18 +49,20 @@ const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1
 export const setColumnFlex = (field: SetField) => LIVE_FLEX[field]
 
 const round2 = (n: number) => Math.round(n * 100) / 100
+// Only float noise is trimmed (a micro-unit), never what the person typed: 3.145 km stays 3.145.
+const trimNoise = (n: number) => Math.round(n * 1e6) / 1e6
 
 // A field's value as the canonical text its input buffer holds ('' when unset).
 function valueText(field: SetField, v: SetFieldValues, unit: string): string {
   const n = v[field] ?? 0
   if (!(n > 0)) return ''
-  return String(field === 'distance' ? round2(metersToDisplay(n, unit)) : n)
+  return String(field === 'distance' ? trimNoise(metersToDisplay(n, unit)) : n)
 }
 
 // What state gets for a typed value: reps and weight as today (whole / decimal), the
 // distance converted to meters, a duration already seconds.
 function fromText(field: SetField, text: string, unit: string): number {
-  if (field === 'distance') return parseDistanceInput(text, unit)
+  if (field === 'distance') return trimNoise(parseDistanceInput(text, unit))
   return Number(text) || 0
 }
 
@@ -329,7 +331,7 @@ function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityL
 
 // Where a warm-up set's number would sit: a "W" read as "Warm-up set". Text, not colour alone.
 // An amber status tile, so a warm-up is told apart without reading the letter.
-export function WarmupMark(_props: { color?: string }) {
+export function WarmupMark() {
   const { t } = useTranslation()
   const { mode } = useTheme()
   return (

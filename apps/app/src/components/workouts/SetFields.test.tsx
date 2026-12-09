@@ -83,6 +83,20 @@ describe('SetFields', () => {
     expect(meters).toBeCloseTo(4988.97, 1)
   })
 
+  it('SetFields keeps exactly what is typed in a distance field', async () => {
+    const km = await setup('distance_time', 'row', {}, 'kg')
+    await fireEvent.changeText(screen.getByLabelText('D'), '3.145')
+    expect(km.onChange).toHaveBeenCalledWith('distance', 3145)
+    await fireEvent.changeText(screen.getByLabelText('D'), '0.005')
+    expect(km.onChange).toHaveBeenCalledWith('distance', 5)
+    await km.view.unmount()
+    const shown = await setup('distance_time', 'row', { distance: 3145 }, 'kg')
+    expect(screen.getByLabelText('D').props.value).toBe('3.145')
+    await shown.view.unmount()
+    await setup('distance_time', 'row', { distance: 5 }, 'kg')
+    expect(screen.getByLabelText('D').props.value).toBe('0.005')
+  })
+
   it('SetFields sanitises typed numbers (comma decimal, letters)', async () => {
     const { onChange } = await setup('weight_reps', 'row')
     await fireEvent.changeText(screen.getByLabelText('W'), '12,5kg')

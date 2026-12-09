@@ -158,7 +158,7 @@ function ExerciseFormCardBase({
         {sets.map((set, setIdx) => (
           <View key={setIdx} className="flex-row items-center gap-2">
             <View className={`${COL_SET} items-center`}>
-              {set.is_warmup ? <WarmupMark color={colors.txMuted} /> : (
+              {set.is_warmup ? <WarmupMark /> : (
                 <AppText variant="subheading" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>
                   {set.set_number}
                 </AppText>

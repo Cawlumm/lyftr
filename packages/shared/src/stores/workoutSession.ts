@@ -3,7 +3,7 @@ import * as types from '../types'
 import { StorageAdapter } from '../storage'
 import { moveItem, remapIndex } from '../utils/reorder'
 import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/supersets'
-import { setInputs, trackingTypeOf } from '../utils/trackingType'
+import { isSetLogged, setInputs, trackingTypeOf } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
@@ -247,20 +247,21 @@ export function createWorkoutSession(storage: StorageAdapter) {
     completeSet: (exIdx, setIdx) => {
       const session = get().session
       if (!session) return
-      const exercises = session.exercises.map((ex, i) =>
-        i !== exIdx ? ex : {
-          ...ex,
-          sets: ex.sets.map((s, j) => {
-            if (j !== setIdx) return s
-            // Ticking a set with a running stopwatch stops it first; the time is what was logged.
-            if (!s.completed && s.timer_started_at != null) {
-              const { timer_started_at, ...rest } = s
-              return { ...rest, duration: elapsedSeconds(timer_started_at), completed: true }
-            }
-            return { ...s, completed: !s.completed }
-          }),
-        }
-      )
+      const now = Date.now()
+      const ticking = !session.exercises[exIdx]?.sets[setIdx]?.completed
+      const exercises = session.exercises.map((ex, i) => ({
+        ...ex,
+        sets: ex.sets.map((s, j) => {
+          const target = i === exIdx && j === setIdx
+          // Ticking a set stops every running stopwatch, each writing its own elapsed time: a stale
+          // one on another set must not leave rest disabled. The ticked set is also completed.
+          if (ticking && s.timer_started_at != null) {
+            const { timer_started_at, ...rest } = s
+            return { ...rest, duration: elapsedSeconds(timer_started_at, now), ...(target && { completed: true }) }
+          }
+          return target ? { ...s, completed: !s.completed } : s
+        }),
+      }))
       const updated = { ...session, exercises }
       saveLocal(updated)
       set({ session: updated })
@@ -436,7 +437,12 @@ export function createWorkoutSession(storage: StorageAdapter) {
         // A partner with no ticked sets is dropped, so groups are re-normalised afterwards.
         exercises: normaliseSupersets(
           session.exercises
-            .map(ex => ({ ex, done: (ex.sets ?? []).filter(s => s.completed) }))
+            .map(ex => {
+              const type = trackingTypeOf(ex.exercise)
+              // A ticked time or distance set with nothing logged says nothing, so it is not sent.
+              const sent = (s: types.ActiveSessionSet) => s.completed && (setInputs(type).reps || isSetLogged({ duration: s.duration, distance: s.distance }, type))
+              return { ex, done: (ex.sets ?? []).filter(sent) }
+            })
             .filter(({ done }) => done.length > 0)
             .map(({ ex, done }) => ({ ex, done, superset_group: ex.superset_group ?? null })),
         )
