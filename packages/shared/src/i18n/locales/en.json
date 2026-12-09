@@ -344,6 +344,10 @@
       "description": "Log out of this device",
       "button": "Sign out"
     },
+    "privacy": {
+      "label": "Privacy policy",
+      "description": "What Lyftr does with your data"
+    },
     "deleteAccount": {
       "label": "Delete account",
       "description": "Permanently delete all your data",
@@ -764,6 +768,7 @@
       "demo": "Try demo account",
       "demoHint": "no sign-up",
       "newHere": "New here?",
+      "privacyLink": "Privacy policy",
       "createAccountLink": "Create account"
     },
     "register": {
