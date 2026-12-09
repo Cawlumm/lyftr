@@ -14,6 +14,29 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Tracking types: cardio and timed sets (additive)
+
+Every exercise has a `tracking_type`, which says what a set of it asks for: `weight_reps` (default),
+`reps`, `time`, `distance_time` or `time_weight`. Nothing existing changes shape; old clients ignore the
+new fields and keep logging weight and reps.
+
+- `Exercise` (list, get, and the exercise inside a workout or program) gains `tracking_type`, as the caller
+  sees it, and `tracking_type_overridden` (present, `true`, only when the caller has overridden it).
+  Catalog rows are typed by the sync (`cardio` is `distance_time`, `stretching` and `plank` are `time`, the
+  rest `weight_reps`); the first boot after upgrading backfills the same rule.
+- `POST /exercises` and `PUT /exercises/:id` take an optional `tracking_type`. A create without it takes the
+  category's default; a PUT without it keeps the stored value. An unknown value is `422 INVALID_TAXONOMY`
+  with `field: "tracking_type"`.
+- New, protected: `PUT /exercises/:id/tracking-type` with `{ "tracking_type": "time" }` records the caller's
+  own type for a catalog exercise; `DELETE` on the same path removes it. Both return the exercise. The
+  choice is per account, never on the shared row. Your own custom exercise answers `400` (edit the exercise
+  instead); another user's custom exercise or a missing id answers `404`.
+- Program sets (`CreateProgramSetReq`, `ProgramSet`) gain `target_duration` (seconds) and `target_distance`
+  (meters), both defaulting to 0.
+- Logged sets: `duration` is now bounded to 0 to 86400 and `distance` to 0 to 1000000 (meters), and a value
+  outside is `422`. The server does not clear fields a type does not use.
+- The database gains `exercises.tracking_type`, `exercise_tracking_overrides` and
+  `program_sets.target_duration` / `target_distance`.
 ## Data export: `GET /export` (additive)
 
 New, protected: `GET /api/v1/export?format=json|csv` (`json` when omitted), the caller's own data as a download

@@ -522,6 +522,11 @@ export function createClient(
         headers: { 'Content-Type': 'multipart/form-data' },
       }).then(unwrap)
     },
+    // The signed-in user's own tracking type for a catalog exercise; a custom one is changed
+    // through its form and the server answers 400.
+    setTrackingType: (id: number, trackingType: string) =>
+      api.put<{ data: types.Exercise }>(`/exercises/${id}/tracking-type`, { tracking_type: trackingType }).then(unwrap),
+    clearTrackingType: (id: number) => api.delete<{ data: types.Exercise }>(`/exercises/${id}/tracking-type`).then(unwrap),
     deletePhoto: (id: number) => api.delete<{ data: types.Exercise }>(`/exercises/${id}/photo`).then(unwrap),
     // The route needs the bearer token, so an <Image uri> cannot fetch it; the caller turns the Blob
     // into a data URI. photoId is the cache buster: it changes whenever the picture does.

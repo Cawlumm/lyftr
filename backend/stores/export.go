@@ -114,11 +114,18 @@ type ExportCustomExercise struct {
 	SecondaryMuscles json.RawMessage `json:"secondary_muscles"`
 	Category         string          `json:"category"`
 	Equipment        string          `json:"equipment"`
+	TrackingType     string          `json:"tracking_type"`
 	Description      string          `json:"description"`
 	Instructions     json.RawMessage `json:"instructions"`
 	ArchivedAt       *time.Time      `json:"archived_at"`
 	MergedIntoID     *int64          `json:"merged_into_id"`
 	CreatedAt        *time.Time      `json:"created_at"`
+}
+
+// ExportTrackingOverride is the caller's own choice of how a catalog exercise is tracked.
+type ExportTrackingOverride struct {
+	Exercise     ExportExerciseRef `json:"exercise"`
+	TrackingType string            `json:"tracking_type"`
 }
 
 type ExportSettings struct {
@@ -153,6 +160,8 @@ var ExportTableKeys = map[string]string{
 	"food_logs":         "food_logs",
 	"saved_foods":       "saved_foods",
 	"exercises":         "custom_exercises",
+
+	"exercise_tracking_overrides": "tracking_overrides",
 }
 
 // ExportOmitted lists the tables the export leaves out, with why.
@@ -259,6 +268,11 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.array("custom_exercises", func(emit func(any) error) error {
 				return s.eachCustomExercise(uid, func(e ExportCustomExercise) error { return emit(e) })
+			})
+		},
+		func() error {
+			return d.array("tracking_overrides", func(emit func(any) error) error {
+				return s.eachTrackingOverride(uid, func(o ExportTrackingOverride) error { return emit(o) })
 			})
 		},
 		func() error {
@@ -381,7 +395,7 @@ func rawJSONOr(s sql.NullString, fallback string) json.RawMessage {
 
 func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise) error) error {
 	rows, err := s.db.Query(`SELECT id, COALESCE(custom_uuid, ''), name, muscle_group, secondary_muscles, category, equipment,
-		description, instructions, archived_at, merged_into_id, created_at
+		tracking_type, description, instructions, archived_at, merged_into_id, created_at
 		FROM exercises WHERE owner_user_id = ? ORDER BY id`, uid)
 	if err != nil {
 		return err
@@ -394,7 +408,7 @@ func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise
 		var archived, created sql.NullTime
 		var merged sql.NullInt64
 		if err := rows.Scan(&e.ID, &e.CustomUUID, &e.Name, &e.MuscleGroup, &sec, &e.Category, &e.Equipment,
-			&e.Description, &ins, &archived, &merged, &created); err != nil {
+			&e.TrackingType, &e.Description, &ins, &archived, &merged, &created); err != nil {
 			return err
 		}
 		e.SecondaryMuscles = rawJSONOr(sec, "[]")
@@ -416,6 +430,37 @@ func (s *ExportStore) eachCustomExercise(uid int64, fn func(ExportCustomExercise
 	rows.Close()
 	for _, e := range all {
 		if err := fn(e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// eachTrackingOverride reads the whole table before calling fn: it has no id to page by, holds
+// at most one row per exercise, and nothing may be written while a cursor is open.
+func (s *ExportStore) eachTrackingOverride(uid int64, fn func(ExportTrackingOverride) error) error {
+	rows, err := s.db.Query(`SELECT e.id, e.name, COALESCE(e.oedb_id, ''), COALESCE(e.slug, ''), COALESCE(e.custom_uuid, ''), o.tracking_type
+		FROM exercise_tracking_overrides o JOIN exercises e ON e.id = o.exercise_id
+		WHERE o.user_id = ? ORDER BY e.id`, uid)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var all []ExportTrackingOverride
+	for rows.Next() {
+		var o ExportTrackingOverride
+		r := &o.Exercise
+		if err := rows.Scan(&r.ID, &r.Name, &r.OedbID, &r.Slug, &r.CustomUUID, &o.TrackingType); err != nil {
+			return err
+		}
+		all = append(all, o)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for _, o := range all {
+		if err := fn(o); err != nil {
 			return err
 		}
 	}
