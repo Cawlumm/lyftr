@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, displayToLbs, lbsToDisplay, weightShort, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, lbsToDisplay, weightShort, formSetToReq, newFormSet, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/interaction'
@@ -35,7 +35,7 @@ interface WorkoutFormData {
     notes: string
     rest_seconds: number
     superset_group?: number | null
-    sets: { set_number: number; reps: number; weight: number }[]
+    sets: FormSet[]
   }[]
 }
 
@@ -110,7 +110,7 @@ export default function AddWorkout() {
           notes: '',
           rest_seconds: settings.rest_seconds_default ?? 90,
           superset_group: null,
-          sets: [{ set_number: 1, reps: 0, weight: 0 }],
+          sets: [newFormSet(1)],
         },
       ],
     }))
@@ -130,7 +130,7 @@ export default function AddWorkout() {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, { set_number: ex.sets.length + 1, reps: 0, weight: 0 }] }),
+        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, newFormSet(ex.sets.length + 1)] }),
     }))
   }, [])
 
@@ -183,7 +183,7 @@ export default function AddWorkout() {
     started_at: dayToInstant(formData.date),
     exercises: formData.exercises.map((ex) => ({
     ...ex,
-    sets: ex.sets.map((s) => ({ ...s, weight: displayToLbs(s.weight, settings.weight_unit) })),
+    sets: ex.sets.map((s) => formSetToReq(s, settings.weight_unit)),
     })),
     }
     await client.workoutAPI.create(payload)

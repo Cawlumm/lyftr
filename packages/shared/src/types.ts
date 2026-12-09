@@ -302,6 +302,11 @@ export interface ActiveSessionSet {
   actual_reps: number
   actual_weight: number
   completed: boolean
+  // Not edited in the live session yet; carried so a set keeps them into the saved workout.
+  is_warmup?: boolean
+  rpe?: number
+  duration?: number
+  distance?: number
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number

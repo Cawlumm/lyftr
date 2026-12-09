@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, displayToLbs, lbsToDisplay, weightShort, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, newFormSet, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, ErrorState, Field, IconButton, Loading, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../../src/components/ui/interaction'
@@ -34,7 +34,7 @@ interface WorkoutFormData {
     notes: string
     rest_seconds: number
     superset_group?: number | null
-    sets: { set_number: number; reps: number; weight: number }[]
+    sets: FormSet[]
   }[]
 }
 
@@ -111,11 +111,7 @@ export default function EditWorkout() {
             rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
             superset_group: ex.superset_group ?? null,
             // Web parity: unrounded lbsToDisplay prefill (kg users see long decimals).
-            sets: (ex.sets || []).map((s) => ({
-              set_number: s.set_number,
-              reps: s.reps,
-              weight: lbsToDisplay(s.weight, settings.weight_unit),
-            })),
+            sets: (ex.sets || []).map((s) => apiSetToForm(s, settings.weight_unit)),
           })),
         })
       })
@@ -138,7 +134,7 @@ export default function EditWorkout() {
           notes: '',
           rest_seconds: settings.rest_seconds_default ?? 90,
           superset_group: null,
-          sets: [{ set_number: 1, reps: 0, weight: 0 }],
+          sets: [newFormSet(1)],
         },
       ],
     }))
@@ -155,7 +151,7 @@ export default function EditWorkout() {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, { set_number: ex.sets.length + 1, reps: 0, weight: 0 }] }),
+        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, newFormSet(ex.sets.length + 1)] }),
     }))
   }, [])
 
@@ -209,7 +205,7 @@ export default function EditWorkout() {
     : originalStartedAt || new Date().toISOString(),
     exercises: formData.exercises.map((ex) => ({
     ...ex,
-    sets: ex.sets.map((s) => ({ ...s, weight: displayToLbs(s.weight, settings.weight_unit) })),
+    sets: ex.sets.map((s) => formSetToReq(s, settings.weight_unit)),
     })),
     }
     await client.workoutAPI.update(Number(id), payload)
