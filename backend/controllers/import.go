@@ -61,6 +61,10 @@ type importPlan struct {
 func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, bool) {
 	var opts importOptions
 	if err := c.Request.ParseMultipartForm(1 << 20); err != nil {
+		if errors.Is(err, http.ErrNotMultipart) || errors.Is(err, http.ErrMissingBoundary) {
+			utils.Fail(c, utils.CodeImportNoFile, nil)
+			return nil, opts, false
+		}
 		importReadFailure(c, err)
 		return nil, opts, false
 	}

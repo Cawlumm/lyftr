@@ -112,3 +112,13 @@ func TestServerInfoReportsRegistrationState(t *testing.T) {
 		}
 	})
 }
+
+func TestInfo_AdvertisesDataImport(t *testing.T) {
+	setupTestDB(t)
+	c, w := newContext(0, "GET", "/api/v1/info", nil)
+	th.ServerInfo(c)
+	data := decodeResponse(t, w)["data"].(map[string]any)
+	if data["data_import"] != true {
+		t.Errorf("data_import = %v, want true", data["data_import"])
+	}
+}

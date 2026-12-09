@@ -43,6 +43,28 @@ server {
         client_max_body_size 11m;
     }
 
+    # A workout-history import is a file of up to 20 MB and runs synchronously, so it gets a
+    # longer body cap and read timeout than /api/ (prefix: covers /import/preview). Without
+    # this a 12 MB file meets nginx's HTML 413 and a slow import a 504. Same proxy directives
+    # as /api/ above; it sets no add_header, so it needs no security-headers include.
+    location /api/v1/import {
+        proxy_pass http://${BACKEND_ORIGIN};
+        proxy_http_version 1.1;
+        # $http_host keeps the port: the backend's CORS check short-circuits only when the
+        # browser's Origin equals http://<Host>, and $host drops the port (Origin has :8081).
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # Overwritten, never appended: the backend trusts private peers (this container is
+        # one), so a chain "<anything the client sent>, <its address>" would let a client on
+        # a LAN or a Docker bridge pick the rate limiter's key. Behind another proxy this
+        # keys on that proxy's address; set TRUSTED_PROXIES and forward its header instead.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        client_max_body_size 21m;
+    }
+
     # W3C Change Password URL. Password managers (Safari Keychain, Chrome Password
     # Checkup, 1Password) open this path to take a user straight to the change-password
     # form. Exact-match so it wins over the SPA fallback, which would otherwise answer

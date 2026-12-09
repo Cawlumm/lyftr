@@ -54,6 +54,18 @@ const (
 
 type Warnings []Warning
 
+// flattenedKind names a set type Lyftr cannot keep as one of dropset, failure or other, so a
+// warning's detail never carries a file's own spelling ("d", "f", "amrap").
+func flattenedKind(t string) string {
+	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "d", "dropset":
+		return "dropset"
+	case "f", "failure":
+		return "failure"
+	}
+	return "other"
+}
+
 // Add counts an occurrence. Repeats of a code share one warning, naming the first occurrence,
 // except set_type_flattened, which keeps one warning per set type.
 func (w *Warnings) Add(code, detail string) {
@@ -585,11 +597,11 @@ func ParseWithOrder(data []byte, order string) (*File, error) {
 			set.Warmup = true
 		case cols.setType >= 0:
 			if t := strings.ToLower(cell(row, cols.setType)); t != "" && t != "normal" {
-				f.Warnings.Add(WarnSetTypeFlattened, t)
+				f.Warnings.Add(WarnSetTypeFlattened, flattenedKind(t))
 			}
 		default:
 			if _, err := strconv.Atoi(setOrder); err != nil && setOrder != "" {
-				f.Warnings.Add(WarnSetTypeFlattened, setOrder)
+				f.Warnings.Add(WarnSetTypeFlattened, flattenedKind(setOrder))
 			}
 		}
 		b.ex.Sets = append(b.ex.Sets, set)

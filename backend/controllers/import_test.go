@@ -598,3 +598,40 @@ func TestImport_SlashDateOrder(t *testing.T) {
 		t.Errorf("mixed = %d %v", code, body)
 	}
 }
+
+func TestImport_NotMultipartIsFileMissing(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	for _, ct := range []string{"application/json", "application/x-www-form-urlencoded"} {
+		body := "{}"
+		if ct != "application/json" {
+			body = "a=b"
+		}
+		for _, preview := range []bool{true, false} {
+			gin.SetMode(gin.TestMode)
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request, _ = http.NewRequest(http.MethodPost, "/api/v1/import", strings.NewReader(body))
+			c.Request.Header.Set("Content-Type", ct)
+			c.Set("user_id", uid)
+			if preview {
+				th.PreviewImport(c)
+			} else {
+				th.ImportWorkouts(c)
+			}
+			if got := decodeResponse(t, w); w.Code != 400 || got["code"] != "IMPORT_FILE_MISSING" {
+				t.Errorf("%s (preview %v) = %d %v", ct, preview, w.Code, got)
+			}
+		}
+	}
+}
+
+func TestImport_MultipartWithoutFileIsFileMissing(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	for _, preview := range []bool{true, false} {
+		if code, body := postImport(t, uid, preview, nil, nil); code != 400 || body["code"] != "IMPORT_FILE_MISSING" {
+			t.Errorf("preview %v = %d %v", preview, code, body)
+		}
+	}
+}

@@ -228,13 +228,43 @@ func TestKeyIgnoresTheZone(t *testing.T) {
 	}
 }
 
+func TestSetRowsFlattenedDetailIsNormalised(t *testing.T) {
+	body := setRowsHead + "2026-01-01 10:00:00,W,,Squat,D,5,5\n2026-01-01 10:00:00,W,,Squat,d,5,5\n2026-01-01 10:00:00,W,,Squat,F,5,5\n2026-01-01 10:00:00,W,,Squat,x,5,5\n"
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Warnings{{WarnSetTypeFlattened, 2, "dropset"}, {WarnSetTypeFlattened, 1, "failure"}, {WarnSetTypeFlattened, 1, "other"}}
+	if len(f.Warnings) != len(want) {
+		t.Fatalf("warnings = %+v, want %+v", f.Warnings, want)
+	}
+	for i := range want {
+		if f.Warnings[i] != want[i] {
+			t.Errorf("warning %d = %+v, want %+v", i, f.Warnings[i], want[i])
+		}
+	}
+}
+
+func TestTypedSetRowsUnknownSetTypeIsOther(t *testing.T) {
+	body := "title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_kg,reps,distance_km,duration_seconds,rpe\n" +
+		"A,\"1 Mar 2026, 18:30\",\"1 Mar 2026, 19:30\",,Squat,,,0,amrap,50,5,,,\n" +
+		"A,\"1 Mar 2026, 18:30\",\"1 Mar 2026, 19:30\",,Squat,,,1,dropset,50,5,,,\n"
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Warnings) != 2 || f.Warnings[0].Detail != "other" || f.Warnings[1].Detail != "dropset" {
+		t.Errorf("warnings = %+v", f.Warnings)
+	}
+}
+
 func TestSetTypeWarningsCountPerType(t *testing.T) {
 	body := setRowsHead + "2026-01-01 10:00:00,W,,Squat,D,5,5\n2026-01-01 10:00:00,W,,Squat,D,5,5\n2026-01-01 10:00:00,W,,Squat,F,5,5\n"
 	f, err := Parse([]byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Warnings) != 2 || f.Warnings[0] != (Warning{WarnSetTypeFlattened, 2, "d"}) || f.Warnings[1] != (Warning{WarnSetTypeFlattened, 1, "f"}) {
+	if len(f.Warnings) != 2 || f.Warnings[0] != (Warning{WarnSetTypeFlattened, 2, "dropset"}) || f.Warnings[1] != (Warning{WarnSetTypeFlattened, 1, "failure"}) {
 		t.Errorf("warnings = %+v", f.Warnings)
 	}
 }
