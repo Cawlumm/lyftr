@@ -1,6 +1,6 @@
 package importer
 
-// aliases maps names Strong and Hevy use to the open-exercise-db slug they mean. Their names
+// aliases maps exercise names common in other trackers' exports to the open-exercise-db slug they mean. Those names
 // carry the equipment in brackets ("Bench Press (Barbell)") where the catalog puts it in front
 // ("Barbell Bench Press - Medium Grip"), so many of these cannot be found by reordering words.
 // aliases_test.go holds every slug to testdata/catalog_slugs.txt, a copy of the catalog's slug

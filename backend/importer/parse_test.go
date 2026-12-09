@@ -19,10 +19,10 @@ func load(t *testing.T, name string) *File {
 	return f
 }
 
-func TestStrongComma(t *testing.T) {
-	f := load(t, "strong_comma.csv")
-	if f.Format != FormatStrong || f.Unit != "" {
-		t.Fatalf("format %q unit %q, want strong and no unit (header says only Weight)", f.Format, f.Unit)
+func TestSetRowsComma(t *testing.T) {
+	f := load(t, "set_rows_comma.csv")
+	if f.Format != FormatSetRows || f.Unit != "" {
+		t.Fatalf("format %q unit %q, want set_rows and no unit (header says only Weight)", f.Format, f.Unit)
 	}
 	if len(f.Workouts) != 2 {
 		t.Fatalf("workouts = %d", len(f.Workouts))
@@ -35,7 +35,7 @@ func TestStrongComma(t *testing.T) {
 		t.Fatalf("exercises = %d", len(w.Exercises))
 	}
 	bench := w.Exercises[0]
-	if bench.Notes != "Felt strong" || len(bench.Sets) != 3 || bench.Sets[1].Weight != 62.5 || bench.Sets[1].RPE != 8.5 {
+	if bench.Notes != "Felt good" || len(bench.Sets) != 3 || bench.Sets[1].Weight != 62.5 || bench.Sets[1].RPE != 8.5 {
 		t.Errorf("bench = %+v", bench)
 	}
 	run := f.Workouts[1]
@@ -48,8 +48,8 @@ func TestStrongComma(t *testing.T) {
 	}
 }
 
-func TestStrongSemicolon(t *testing.T) {
-	f := load(t, "strong_semicolon.csv")
+func TestSetRowsSemicolon(t *testing.T) {
+	f := load(t, "set_rows_semicolon.csv")
 	if f.Unit != "kg" {
 		t.Fatalf("unit = %q", f.Unit)
 	}
@@ -75,16 +75,16 @@ func TestStrongSemicolon(t *testing.T) {
 	}
 }
 
-func TestStrongUnitHeader(t *testing.T) {
-	f := load(t, "strong_units.csv")
+func TestSetRowsUnitHeader(t *testing.T) {
+	f := load(t, "set_rows_unit_header.csv")
 	if f.Unit != "lb" {
 		t.Errorf("unit = %q", f.Unit)
 	}
 }
 
-func TestHevy(t *testing.T) {
-	kg, lbs := load(t, "hevy_kg.csv"), load(t, "hevy_lbs.csv")
-	if kg.Format != FormatHevy || kg.Unit != "kg" || lbs.Unit != "lb" {
+func TestTypedSetRows(t *testing.T) {
+	kg, lbs := load(t, "typed_set_rows_kg.csv"), load(t, "typed_set_rows_lbs.csv")
+	if kg.Format != FormatTypedSetRows || kg.Unit != "kg" || lbs.Unit != "lb" {
 		t.Fatalf("formats/units: %q %q / %q", kg.Format, kg.Unit, lbs.Unit)
 	}
 	w := kg.Workouts[0]
@@ -98,8 +98,9 @@ func TestHevy(t *testing.T) {
 	if bench.Sets[1].RPE != 8 {
 		t.Errorf("rpe = %v", bench.Sets[1].RPE)
 	}
-	if got := kg.Warnings; len(got) != 1 || got[0].Code != WarnSetTypeFlattened || got[0].Count != 2 {
-		t.Errorf("warnings = %+v, want failure and dropset counted", got)
+	got := kg.Warnings
+	if len(got) != 2 || got[0] != (Warning{WarnSetTypeFlattened, 1, "failure"}) || got[1] != (Warning{WarnSetTypeFlattened, 1, "dropset"}) {
+		t.Errorf("warnings = %+v, want one per type with its own count", got)
 	}
 	// Lat Pulldown and Seated Cable Row share superset_id 1; Face Pull's lone id is its own group.
 	groups := []int{}
@@ -140,7 +141,7 @@ func TestSupersetIDReusedAfterAGapIsANewGroup(t *testing.T) {
 
 func TestLyftrExport(t *testing.T) {
 	f := load(t, "lyftr_export.csv")
-	if f.Format != FormatStrong || f.Unit != "kg" {
+	if f.Format != FormatSetRows || f.Unit != "kg" {
 		t.Fatalf("format %q unit %q", f.Format, f.Unit)
 	}
 	w := f.Workouts[0]
@@ -217,12 +218,23 @@ func TestRejects(t *testing.T) {
 }
 
 func TestKeyIgnoresTheZone(t *testing.T) {
-	a := load(t, "strong_comma.csv").Workouts[0]
-	b := load(t, "strong_comma.csv").Workouts[0]
-	if a.Key(FormatStrong) != b.Key(FormatStrong) || a.Key(FormatStrong) == a.Key(FormatHevy) {
+	a := load(t, "set_rows_comma.csv").Workouts[0]
+	b := load(t, "set_rows_comma.csv").Workouts[0]
+	if a.Key(FormatSetRows) != b.Key(FormatSetRows) || a.Key(FormatSetRows) == a.Key(FormatTypedSetRows) {
 		t.Error("key should be stable per format")
 	}
-	if a.Key(FormatStrong) == load(t, "strong_comma.csv").Workouts[1].Key(FormatStrong) {
+	if a.Key(FormatSetRows) == load(t, "set_rows_comma.csv").Workouts[1].Key(FormatSetRows) {
 		t.Error("different workouts share a key")
+	}
+}
+
+func TestSetTypeWarningsCountPerType(t *testing.T) {
+	body := setRowsHead + "2026-01-01 10:00:00,W,,Squat,D,5,5\n2026-01-01 10:00:00,W,,Squat,D,5,5\n2026-01-01 10:00:00,W,,Squat,F,5,5\n"
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Warnings) != 2 || f.Warnings[0] != (Warning{WarnSetTypeFlattened, 2, "d"}) || f.Warnings[1] != (Warning{WarnSetTypeFlattened, 1, "f"}) {
+		t.Errorf("warnings = %+v", f.Warnings)
 	}
 }

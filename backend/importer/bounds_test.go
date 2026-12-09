@@ -8,25 +8,25 @@ import (
 	"time"
 )
 
-const strongHead = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n"
+const setRowsHead = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n"
 
 func TestHostileFilesFailFastWithBoundedMemory(t *testing.T) {
 	var wide strings.Builder
-	wide.WriteString(strongHead)
-	wide.WriteString(strings.Repeat(",", 20<<20-len(strongHead)))
+	wide.WriteString(setRowsHead)
+	wide.WriteString(strings.Repeat(",", 20<<20-len(setRowsHead)))
 	var long strings.Builder
-	long.WriteString(strongHead)
+	long.WriteString(setRowsHead)
 	long.WriteString("2026-01-01 10:00:00,W,,Squat,1,5,5,")
 	long.WriteString(strings.Repeat("x", 1<<20))
 	var cols strings.Builder
 	cols.WriteString(strings.Repeat("c,", 5000) + "\n")
 	var names strings.Builder
-	names.WriteString(strongHead)
+	names.WriteString(setRowsHead)
 	for i := 0; i <= maxExerciseNames; i++ {
 		fmt.Fprintf(&names, "2026-01-01 10:00:00,W,,Exercise %d,1,5,5\n", i)
 	}
 	var days strings.Builder
-	days.WriteString(strongHead)
+	days.WriteString(setRowsHead)
 	for i := 0; i <= maxWorkouts; i++ {
 		fmt.Fprintf(&days, "2026-01-01 10:00:%02d,W%d,,Squat,1,5,5\n", i%60, i)
 	}
@@ -67,7 +67,7 @@ func TestSlashDateOrder(t *testing.T) {
 		{"both orders in one file", row("13/02/2026 10:00") + row("02/13/2026 10:00"), "", "", false, ErrDateOrderConflict},
 		{"iso dates never ask", row("2026-04-03 10:00"), "", "2026-04-03", false, nil},
 	} {
-		f, err := ParseWithOrder([]byte(strongHead+tc.body), tc.order)
+		f, err := ParseWithOrder([]byte(setRowsHead+tc.body), tc.order)
 		if err != tc.err {
 			t.Errorf("%s: err = %v", tc.name, err)
 			continue
@@ -83,7 +83,7 @@ func TestSlashDateOrder(t *testing.T) {
 }
 
 func TestOneWorkoutWhateverHowItsTimeIsSpelled(t *testing.T) {
-	body := strongHead + "2026-01-01 10:00,W,,Squat,1,5,5\n2026-01-01 10:00:00,W,,Squat,2,5,5\n"
+	body := setRowsHead + "2026-01-01 10:00,W,,Squat,1,5,5\n2026-01-01 10:00:00,W,,Squat,2,5,5\n"
 	f, err := Parse([]byte(body))
 	if err != nil || len(f.Workouts) != 1 || f.Workouts[0].SetCount() != 2 {
 		t.Fatalf("workouts = %+v, %v", f, err)

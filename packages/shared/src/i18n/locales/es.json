@@ -395,7 +395,7 @@
         "WORKOUT_NOT_FOUND": "Ese entrenamiento ya no existe.",
         "UNKNOWN_EXERCISES": "Uno o más de esos ejercicios ya no existen.",
         "IMPORT_FILE_MISSING": "Elige un archivo para importar.",
-        "IMPORT_FORMAT_UNKNOWN": "Lyftr no puede leer ese archivo. Usa un CSV exportado de Strong, Hevy o Lyftr.",
+        "IMPORT_FORMAT_UNKNOWN": "Lyftr no puede leer ese archivo. Usa un CSV de historial de entrenamientos con una fila por serie, como una exportación de Lyftr.",
         "IMPORT_FILE_TOO_LARGE": "Ese archivo es demasiado grande. Usa uno de menos de 20 MB.",
         "IMPORT_FILE_TOO_COMPLEX": "Ese archivo tiene más columnas, entrenamientos o ejercicios de los que Lyftr puede importar.",
         "IMPORT_DATE_ORDER_REQUIRED": "Indica si las fechas de ese archivo van con el día primero o el mes primero.",

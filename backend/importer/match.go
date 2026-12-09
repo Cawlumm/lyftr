@@ -53,7 +53,7 @@ func normKey(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// equipmentWords maps what Strong and Hevy write in brackets to the catalog's equipment slug
+// equipmentWords maps the bracketed equipment suffix of a name ("Bench Press (Barbell)") to the catalog's equipment slug
 // and the words the catalog puts in front of a name.
 var equipmentWords = map[string]struct{ slug, word string }{
 	"barbell":         {"barbell", "barbell"},

@@ -130,7 +130,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.DELETE("exercises/:id/photo", h.DeleteExercisePhoto)
 		protected.GET("exercises/:id/photo", h.GetExercisePhoto)
 
-		// Import a Strong, Hevy or Lyftr CSV: preview reads it, import writes it (stateless; both take the file)
+		// Import a workout history CSV: preview reads it, import writes it (stateless; both take the file)
 		protected.POST("import/preview", middleware.NoWriteDeadline(), h.PreviewImport)
 		protected.POST("import", middleware.NoWriteDeadline(), h.ImportWorkouts)
 

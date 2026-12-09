@@ -1,4 +1,4 @@
-// Package importer reads a workout-history CSV exported by Strong, Hevy or Lyftr itself into
+// Package importer reads a workout-history CSV, in one of two layouts (see Format), into
 // one neutral shape, and decides which exercise each name in it means. It never touches the
 // database or the network: callers hand it the file and the exercises the user can see.
 package importer
@@ -20,13 +20,13 @@ import (
 type Format string
 
 const (
-	// FormatStrong covers Strong's export and Lyftr's own CSV, which uses Strong's columns.
-	FormatStrong Format = "strong"
-	FormatHevy   Format = "hevy"
+	// FormatSetRows covers Lyftr's own CSV export and any file with the same columns.
+	FormatSetRows      Format = "set_rows"
+	FormatTypedSetRows Format = "typed_set_rows"
 )
 
 var (
-	ErrUnknownFormat = errors.New("not a Strong, Hevy or Lyftr CSV")
+	ErrUnknownFormat = errors.New("not a workout CSV layout this importer reads")
 	ErrEmptyFile     = errors.New("no workouts in the file")
 	// ErrTooComplex is a file past the limits below: too many columns, a line too long, or too
 	// many workouts or distinct exercises to be a workout log.
@@ -54,9 +54,11 @@ const (
 
 type Warnings []Warning
 
+// Add counts an occurrence. Repeats of a code share one warning, naming the first occurrence,
+// except set_type_flattened, which keeps one warning per set type.
 func (w *Warnings) Add(code, detail string) {
 	for i := range *w {
-		if (*w)[i].Code == code {
+		if (*w)[i].Code == code && (code != WarnSetTypeFlattened || (*w)[i].Detail == detail) {
 			(*w)[i].Count++
 			return
 		}
@@ -179,7 +181,7 @@ func readColumns(header []string) (columns, Format, error) {
 	var f Format
 	switch {
 	case indexOf(header, "workout name") >= 0 && indexOf(header, "exercise name") >= 0 && indexOf(header, "date") >= 0:
-		f = FormatStrong
+		f = FormatSetRows
 		c.date, c.title = indexOf(header, "date"), indexOf(header, "workout name")
 		c.duration, c.end = indexOf(header, "duration"), -1
 		c.exercise = indexOf(header, "exercise name")
@@ -198,7 +200,7 @@ func readColumns(header []string) (columns, Format, error) {
 		}
 		c.distance = indexOf(header, "distance (meters)", "distance (m)", "distance")
 	case indexOf(header, "title") >= 0 && indexOf(header, "start_time") >= 0 && indexOf(header, "exercise_title") >= 0:
-		f = FormatHevy
+		f = FormatTypedSetRows
 		c.date, c.title = indexOf(header, "start_time"), indexOf(header, "title")
 		c.end, c.duration = indexOf(header, "end_time"), -1
 		c.exercise = indexOf(header, "exercise_title")

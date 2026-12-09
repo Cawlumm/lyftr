@@ -96,17 +96,17 @@ func importDataOf(body map[string]any) map[string]any {
 	return d
 }
 
-func TestImportPreview_Strong(t *testing.T) {
+func TestImportPreview_SetRows(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
 	ids := seedCatalog(t, "barbell-bench-press-medium-grip", "plank")
 
-	code, body := postImport(t, uid, true, fixture(t, "strong_comma.csv"), nil)
+	code, body := postImport(t, uid, true, fixture(t, "set_rows_comma.csv"), nil)
 	if code != 200 {
 		t.Fatalf("preview = %d %v", code, body)
 	}
 	d := importDataOf(body)
-	if d["format"] != "strong" || d["needs_unit"] != true || d["unit"] != "" || d["workouts"] != float64(2) || d["sets"] != float64(7) {
+	if d["format"] != "set_rows" || d["needs_unit"] != true || d["unit"] != "" || d["workouts"] != float64(2) || d["sets"] != float64(7) {
 		t.Errorf("preview = %v", d)
 	}
 	if d["first_date"] != "2026-03-01" || d["last_date"] != "2026-03-03" || d["already_imported"] != float64(0) {
@@ -131,7 +131,7 @@ func TestImport_NeedsAUnit(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
 	seedCatalog(t, "barbell-bench-press-medium-grip", "plank")
-	file := fixture(t, "strong_comma.csv")
+	file := fixture(t, "set_rows_comma.csv")
 	all := map[string]any{"mapping": allNew()}
 
 	code, body := postImport(t, uid, false, file, all)
@@ -162,7 +162,7 @@ func allNew() map[string]any {
 func TestImport_UnmappedNamesRefuseTheWholeImport(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
-	code, body := postImport(t, uid, false, fixture(t, "strong_comma.csv"), map[string]any{"unit": "kg"})
+	code, body := postImport(t, uid, false, fixture(t, "set_rows_comma.csv"), map[string]any{"unit": "kg"})
 	if code != 400 || body["code"] != "IMPORT_EXERCISES_UNMAPPED" {
 		t.Fatalf("= %d %v", code, body)
 	}
@@ -174,7 +174,7 @@ func TestImport_UnmappedNamesRefuseTheWholeImport(t *testing.T) {
 	}
 }
 
-func TestImport_StrongEndToEndAndReimport(t *testing.T) {
+func TestImport_SetRowsEndToEndAndReimport(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
 	setUserTimezone(t, uid, "America/New_York")
@@ -184,7 +184,7 @@ func TestImport_StrongEndToEndAndReimport(t *testing.T) {
 		"Rickshaw Zottman Thing":   map[string]any{"new": map[string]any{"muscle_group": "biceps", "category": "strength", "equipment": "dumbbell"}},
 		"Running":                  map[string]any{"new": map[string]any{"muscle_group": "quadriceps", "category": "cardio", "equipment": "other"}},
 	}}
-	file := fixture(t, "strong_comma.csv")
+	file := fixture(t, "set_rows_comma.csv")
 
 	code, body := postImport(t, uid, false, file, opts)
 	if code != 200 {
@@ -210,7 +210,7 @@ func TestImport_StrongEndToEndAndReimport(t *testing.T) {
 		WHERE s.set_number = 2 AND we.order_index = 0`).Scan(&weight, &rpe, &notes); err != nil {
 		t.Fatal(err)
 	}
-	if math.Abs(weight-62.5*2.20462) > 0.001 || rpe != 8.5 || notes != "Felt strong" {
+	if math.Abs(weight-62.5*2.20462) > 0.001 || rpe != 8.5 || notes != "Felt good" {
 		t.Errorf("set = weight %v rpe %v notes %q, want 62.5 kg stored in lb", weight, rpe, notes)
 	}
 	if n := count(t, `SELECT COUNT(*) FROM workouts WHERE import_key IS NOT NULL`); n != 2 {
@@ -247,7 +247,7 @@ func TestImport_DayFollowsTheZoneAtThatInstant(t *testing.T) {
 	uid := createTestUser(t)
 	seedCatalog(t, "barbell-deadlift", "pullups")
 	opts := map[string]any{"timezone": "America/New_York"}
-	code, body := postImport(t, uid, false, fixture(t, "strong_units.csv"), opts)
+	code, body := postImport(t, uid, false, fixture(t, "set_rows_unit_header.csv"), opts)
 	if code != 200 || importDataOf(body)["imported"] != float64(3) {
 		t.Fatalf("import = %d %v", code, body)
 	}
@@ -272,7 +272,7 @@ func TestImport_DayFollowsTheZoneAtThatInstant(t *testing.T) {
 	if off != -300 && off != -240 || !strings.HasPrefix(at, "2026-03-08T0") {
 		t.Errorf("gap workout = %q offset %d", at, off)
 	}
-	if code, body := postImport(t, uid, false, fixture(t, "strong_units.csv"), map[string]any{"timezone": "Mars/Olympus"}); code != 400 || body["code"] != "UNKNOWN_TIMEZONE" {
+	if code, body := postImport(t, uid, false, fixture(t, "set_rows_unit_header.csv"), map[string]any{"timezone": "Mars/Olympus"}); code != 400 || body["code"] != "UNKNOWN_TIMEZONE" {
 		t.Errorf("bad zone = %d %v", code, body)
 	}
 }
@@ -281,7 +281,7 @@ func TestImport_Semicolon(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
 	ids := seedCatalog(t, "barbell-full-squat", "leg-press")
-	code, body := postImport(t, uid, false, fixture(t, "strong_semicolon.csv"), map[string]any{
+	code, body := postImport(t, uid, false, fixture(t, "set_rows_semicolon.csv"), map[string]any{
 		"mapping": map[string]any{"Leg Press": ids["leg-press"]},
 	})
 	d := importDataOf(body)
@@ -311,7 +311,7 @@ func TestImport_MappingTargetsAreChecked(t *testing.T) {
 	ids := seedCatalog(t, "barbell-full-squat")
 	res, _ := db.DB.Exec(`INSERT INTO exercises (name, muscle_group, owner_user_id, custom_uuid) VALUES ('Theirs', 'chest', ?, 'u-1')`, other)
 	theirs, _ := res.LastInsertId()
-	file := fixture(t, "strong_semicolon.csv")
+	file := fixture(t, "set_rows_semicolon.csv")
 
 	for label, id := range map[string]int64{"another user's custom": theirs, "no such exercise": 9999} {
 		code, body := postImport(t, uid, false, file, map[string]any{"mapping": map[string]any{"Leg Press": id}})
@@ -345,7 +345,7 @@ func TestImport_NewCustomReusesTheUsersOwnOfThatName(t *testing.T) {
 	res, _ := db.DB.Exec(`INSERT INTO exercises (name, muscle_group, owner_user_id, custom_uuid) VALUES ('Leg Press', 'quadriceps', ?, 'u-2')`, uid)
 	mine, _ := res.LastInsertId()
 	n := map[string]any{"new": map[string]any{"muscle_group": "chest", "category": "strength", "equipment": "barbell"}}
-	code, body := postImport(t, uid, false, fixture(t, "strong_semicolon.csv"), map[string]any{"mapping": map[string]any{"Leg Press": n}})
+	code, body := postImport(t, uid, false, fixture(t, "set_rows_semicolon.csv"), map[string]any{"mapping": map[string]any{"Leg Press": n}})
 	if code != 200 || importDataOf(body)["created_exercises"] != float64(0) {
 		t.Fatalf("import = %d %v", code, body)
 	}
@@ -354,12 +354,12 @@ func TestImport_NewCustomReusesTheUsersOwnOfThatName(t *testing.T) {
 	}
 }
 
-func TestImport_Hevy(t *testing.T) {
+func TestImport_TypedSetRows(t *testing.T) {
 	for _, tc := range []struct {
 		file string
 		mult float64
 		km   float64
-	}{{"hevy_kg.csv", 2.20462, 5000}, {"hevy_lbs.csv", 1, 8046.72}} {
+	}{{"typed_set_rows_kg.csv", 2.20462, 5000}, {"typed_set_rows_lbs.csv", 1, 8046.72}} {
 		setupTestDB(t)
 		uid := createTestUser(t)
 		n := map[string]any{"new": map[string]any{"muscle_group": "chest", "category": "strength", "equipment": "barbell"}}
@@ -368,7 +368,7 @@ func TestImport_Hevy(t *testing.T) {
 			mapping[name] = n
 		}
 		// The unit comes from the header, so a different one sent alongside is ignored.
-		other := map[string]string{"hevy_kg.csv": "lb", "hevy_lbs.csv": "kg"}[tc.file]
+		other := map[string]string{"typed_set_rows_kg.csv": "lb", "typed_set_rows_lbs.csv": "kg"}[tc.file]
 		code, body := postImport(t, uid, false, fixture(t, tc.file), map[string]any{"unit": other, "mapping": mapping})
 		d := importDataOf(body)
 		if code != 200 || d["imported"] != float64(2) {
@@ -421,7 +421,7 @@ func TestImport_LyftrOwnExport(t *testing.T) {
 
 	code, body := postImport(t, uid, true, file, nil)
 	d := importDataOf(body)
-	if code != 200 || d["format"] != "strong" || d["unit"] != "kg" || d["needs_unit"] != false {
+	if code != 200 || d["format"] != "set_rows" || d["unit"] != "kg" || d["needs_unit"] != false {
 		t.Fatalf("preview = %d %v", code, body)
 	}
 	if m := d["exercises"].([]any)[0].(map[string]any)["match"].(map[string]any); m["how"] != "custom" {
@@ -457,7 +457,7 @@ func TestImport_RefusesWhatItCannotRead(t *testing.T) {
 		{"no file", nil, nil, 400, "IMPORT_FILE_MISSING"},
 		{"not a workout csv", []byte("a,b\n1,2\n"), nil, 422, "IMPORT_FORMAT_UNKNOWN"},
 		{"header only", []byte("Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n"), nil, 422, "IMPORT_FILE_EMPTY"},
-		{"options not json", fixture(t, "strong_units.csv"), "{nope", 400, "IMPORT_OPTIONS_INVALID"},
+		{"options not json", fixture(t, "set_rows_unit_header.csv"), "{nope", 400, "IMPORT_OPTIONS_INVALID"},
 	} {
 		for _, preview := range []bool{true, false} {
 			if code, body := postImport(t, uid, preview, tc.file, tc.opts); code != tc.code || body["code"] != tc.id {

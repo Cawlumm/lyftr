@@ -16,9 +16,11 @@ add the entry in that PR.
 
 ## Import: `POST /import/preview` and `POST /import` (additive)
 
-New, protected. Both take `multipart/form-data`: field `file` (a Strong, Hevy or Lyftr CSV, up to 20 MB) and an
+New, protected. Both take `multipart/form-data`: field `file` (a workout history CSV in the `set_rows` or `typed_set_rows` layout, up to 20 MB) and an
 optional field `options`, JSON: `{"unit": "kg"|"lb", "timezone": "<IANA zone>", "mapping": {"<source name>": <exercise id> | {"new": {"muscle_group", "category", "equipment"}}}}`.
 Nothing is stored between the two calls.
+Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, Set Order, Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`
+(comma or semicolon delimited; Lyftr's own CSV export is this layout); `typed_set_rows` is `title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles, duration_seconds, rpe`.
 
 - Preview answers `format`, `unit`, `needs_unit`, `workouts`, `sets`, `first_date`, `last_date`, `already_imported`,
   `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
@@ -35,7 +37,7 @@ Nothing is stored between the two calls.
   its local clock time by its own stored offset reads as the file's (so a Lyftr export re-imports as skipped).
 - Clock times in the file are read in `timezone`, else the account's zone. Weights are stored in lb. Importing the same
   file again skips workouts already imported (`workouts.import_key`, new column).
-- Hevy `failure`/`dropset` sets and unknown Strong set orders import as normal sets (counted in `warnings`); `W` is a warm-up.
+- `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets (one `set_type_flattened` warning per type, with its count); `W` is a warm-up.
   A workout over 500 sets is skipped with a `workout_too_large` warning.
 
 ## Exercise catalog: static snapshot only; `OEDB_BASE_URL` removed

@@ -113,7 +113,7 @@ var (
 	CodePhotoTooLarge            = define("PHOTO_TOO_LARGE", 413, "That photo is too large. Use one under 10 MB and 40 megapixels.")
 	CodeUnknownExercises         = define("UNKNOWN_EXERCISES", 400, "One or more of those exercises no longer exist.")
 	CodeImportNoFile             = define("IMPORT_FILE_MISSING", 400, "Choose a file to import.")
-	CodeImportUnknownFormat      = define("IMPORT_FORMAT_UNKNOWN", 422, "Lyftr can't read that file. Use a CSV exported from Strong, Hevy or Lyftr.")
+	CodeImportUnknownFormat      = define("IMPORT_FORMAT_UNKNOWN", 422, "Lyftr can't read that file. Use a workout history CSV with one row per set, such as a Lyftr export.")
 	CodeImportTooLarge           = define("IMPORT_FILE_TOO_LARGE", 413, "That file is too large. Use one under 20 MB.")
 	CodeImportTooComplex         = define("IMPORT_FILE_TOO_COMPLEX", 422, "That file has more columns, workouts or exercises than Lyftr can import.")
 	CodeImportDateOrderRequired  = define("IMPORT_DATE_ORDER_REQUIRED", 400, "Say whether the dates in that file are day first or month first.")

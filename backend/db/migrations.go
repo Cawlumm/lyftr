@@ -1254,7 +1254,7 @@ CREATE TABLE IF NOT EXISTS program_sets (
 );
 `
 
-// workoutImportKeyMigration marks a workout that came from a Strong/Hevy/Lyftr CSV with a hash of
+// workoutImportKeyMigration marks a workout that came from an imported CSV with a hash of
 // what the file said (format, date as written, title), so importing the same file again
 // skips what is already there. NULL for every workout logged in the app, which the partial
 // unique index leaves alone.
