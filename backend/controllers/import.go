@@ -41,6 +41,9 @@ type newExerciseChoice struct {
 	MuscleGroup string `json:"muscle_group"`
 	Category    string `json:"category"`
 	Equipment   string `json:"equipment"`
+	// TrackingType is optional: left out, a new exercise takes the type the file names for it
+	// (a Lyftr export does), else its category's default.
+	TrackingType string `json:"tracking_type"`
 }
 
 // choice is one resolved mapping entry: exactly one of id or create is set.
@@ -359,12 +362,26 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 	if utils.DBError(c, err) {
 		return
 	}
+	fileTracking := map[string]string{}
+	for _, w := range f.Workouts {
+		for _, e := range w.Exercises {
+			if fileTracking[e.Name] == "" && stores.ValidTrackingType(e.TrackingType) {
+				fileTracking[e.Name] = e.TrackingType
+			}
+		}
+	}
 	for name, ch := range resolved {
 		if ch.create == nil {
 			if to, ok := targets[ch.id]; ok {
 				resolved[name] = choice{id: to}
 			}
 			continue
+		}
+		if ch.create.TrackingType == "" {
+			made := *ch.create
+			made.TrackingType = fileTracking[name]
+			ch.create = &made
+			resolved[name] = ch
 		}
 		if err := stores.CheckCustomTaxonomy(customRequest(name, *ch.create)); customExerciseFailure(c, err, name) {
 			return
@@ -446,7 +463,7 @@ func customRequest(name string, n newExerciseChoice) models.CreateExerciseReques
 	if len(r) > 100 {
 		r = r[:100]
 	}
-	return models.CreateExerciseRequest{Name: string(r), MuscleGroup: n.MuscleGroup, Category: n.Category, Equipment: n.Equipment}
+	return models.CreateExerciseRequest{Name: string(r), MuscleGroup: n.MuscleGroup, Category: n.Category, Equipment: n.Equipment, TrackingType: n.TrackingType}
 }
 
 // importCustom makes the custom exercise a source name asks for, or reuses the caller's own

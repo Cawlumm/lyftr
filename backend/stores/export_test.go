@@ -275,7 +275,7 @@ func TestExportCSVKilograms(t *testing.T) {
 	mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps, weight) VALUES (?, 1, 3, 100)`, we)
 
 	recs := readCSV(t, s, uid)
-	wantHeader := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE"
+	wantHeader := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE,Superset,Tracking Type,Duration (s),UTC Offset"
 	if got := strings.Join(recs[0], ","); got != wantHeader {
 		t.Fatalf("header = %q, want %q", got, wantHeader)
 	}
@@ -293,7 +293,10 @@ func TestExportCSVKilograms(t *testing.T) {
 	if work[4] != "1" || work[5] != "100" || work[6] != "5" || work[7] != "100" || work[8] != "30" || work[9] != "note-A" || work[10] != "felt good A" || work[11] != "8.5" {
 		t.Errorf("working row = %v", work)
 	}
-	if cust[4] != "1" || cust[11] != "" {
+	if work[12] != "1" || work[13] != "duration" || work[14] != "3900" {
+		t.Errorf("working row superset, tracking type, exact duration = %v", work[12:])
+	}
+	if cust[4] != "1" || cust[11] != "" || cust[12] != "" {
 		t.Errorf("custom row = %v", cust)
 	}
 	// 00:00 UTC at +540 is 09:00 the same day in Tokyo, whatever zone the account or the reader is in.
