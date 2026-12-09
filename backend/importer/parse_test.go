@@ -197,7 +197,7 @@ func TestRejects(t *testing.T) {
 	if _, err := Parse([]byte("a,b,c\n1,2,3\n")); err != ErrUnknownFormat {
 		t.Errorf("other csv = %v", err)
 	}
-	if _, err := Parse([]byte("")); err != ErrUnknownFormat {
+	if _, err := Parse([]byte("")); err != ErrEmptyFile {
 		t.Errorf("empty = %v", err)
 	}
 	head := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n"

@@ -440,6 +440,9 @@ func ParseWithOrder(data []byte, order string) (*File, error) {
 // ParseWithOrderAt is ParseWithOrder with the clock given, which bounds the dates a file may hold.
 func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, ErrEmptyFile
+	}
 	delim := detectDelimiter(data)
 	if err := checkBounds(data, byte(delim)); err != nil {
 		return nil, err
@@ -450,9 +453,6 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	r.LazyQuotes = true
 	header, err := r.Read()
 	if err != nil {
-		if errors.Is(err, io.EOF) {
-			return nil, ErrUnknownFormat
-		}
 		return nil, ErrUnknownFormat
 	}
 	if len(header) > maxColumns {

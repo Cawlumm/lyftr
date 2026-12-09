@@ -72,3 +72,11 @@ func TestParseDropsAWorkoutDurationOverTenDays(t *testing.T) {
 		t.Errorf("duration %d, warnings %+v", f.Workouts[0].Duration, f.Warnings)
 	}
 }
+
+func TestParseOfAnEmptyOrBlankFileIsEmpty(t *testing.T) {
+	for _, in := range []string{"", "  \n\r\n\t", "\xef\xbb\xbf\n"} {
+		if _, err := ParseWithOrderAt([]byte(in), "", guardsNow); err != ErrEmptyFile {
+			t.Errorf("%q: err = %v", in, err)
+		}
+	}
+}
