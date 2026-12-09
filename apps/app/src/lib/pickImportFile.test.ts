@@ -45,13 +45,19 @@ describe('pickImportFile (native)', () => {
 describe('pickImportFile (web)', () => {
   type Listener = () => void
   let input: any
+  const winListeners: Record<string, Listener> = {}
   beforeEach(() => {
+    jest.useRealTimers()
     const listeners: Record<string, Listener> = {}
     input = {
       style: {}, files: null as unknown, click: jest.fn(), remove: jest.fn(),
       addEventListener: (n: string, fn: Listener) => { listeners[n] = fn },
       fire: (n: string) => listeners[n](),
     }
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { addEventListener: (n: string, fn: Listener) => { winListeners[n] = fn }, removeEventListener: (n: string) => { delete winListeners[n] } },
+    })
     Object.defineProperty(globalThis, 'document', {
       configurable: true,
       value: { createElement: () => input, body: { appendChild: jest.fn() } },
@@ -74,6 +80,29 @@ describe('pickImportFile (web)', () => {
     const q = pickWeb()
     input.fire('cancel')
     expect(await q).toBeNull()
+  })
+
+  it('settles null when the window regains focus with no change, for browsers without a cancel event', async () => {
+    jest.useFakeTimers()
+    const p = pickWeb()
+    winListeners.focus()
+    jest.advanceTimersByTime(1000)
+    expect(await p).toBeNull()
+    expect(input.remove).toHaveBeenCalled()
+    expect(winListeners.focus).toBeUndefined()
+    jest.useRealTimers()
+  })
+
+  it('a change arriving after focus still wins over the grace timer', async () => {
+    jest.useFakeTimers()
+    const p = pickWeb()
+    winListeners.focus()
+    jest.advanceTimersByTime(300)
+    input.files = [{ name: 'h.csv', size: 10 }]
+    input.fire('change')
+    jest.advanceTimersByTime(2000)
+    expect(await p).toMatchObject({ name: 'h.csv' })
+    jest.useRealTimers()
   })
 
   it('refuses a file over 20 MB', async () => {

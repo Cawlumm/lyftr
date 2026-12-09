@@ -3,9 +3,8 @@ import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useTranslation, type ImportNewExercise, type ImportPreviewExercise } from '@lyftr/shared'
 import { AppText, Card, FieldHeader, IconTileGroup, Sheet, SheetButton } from '../ui'
 import { Dumbbell, Layers, Pencil, Target } from '../ui/icons'
-import { CATEGORY_OPTIONS, DEFAULT_CATEGORY, DEFAULT_EQUIPMENT, EQUIPMENT_OPTIONS, MUSCLE_GROUPS, MUSCLE_VALUES } from '../workouts/exerciseOptions'
+import { categoryTiles, equipmentTiles, muscleGroupsFor, startCategory, startEquipment, startMuscle } from '../workouts/exerciseOptions'
 import { BodyMapPicker } from '../workouts/BodyMapPicker'
-import { muscleChipLabel, titleCase } from '../../utils/exerciseUtils'
 
 interface Props {
   /** The file's exercise to create; null closes the sheet. */
@@ -16,9 +15,6 @@ interface Props {
   onClose: () => void
 }
 
-const offered = (list: readonly string[], v: string | undefined, fallback: string) => (v && list.includes(v) ? v : fallback)
-const OFFERED_EQUIPMENT: readonly string[] = EQUIPMENT_OPTIONS.map((o) => o.value)
-const OFFERED_CATEGORY: readonly string[] = CATEGORY_OPTIONS.map((o) => o.value)
 // Room left for the sheet's own title and button.
 const SHEET_CHROME = 200
 
@@ -26,11 +22,11 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
   const { t } = useTranslation()
   const { height } = useWindowDimensions()
   const start = current ?? exercise.new_guess
-  const [muscle, setMuscle] = useState<string | null>(start?.muscle_group && MUSCLE_VALUES.includes(start.muscle_group) ? start.muscle_group : null)
-  const [equipment, setEquipment] = useState(offered(OFFERED_EQUIPMENT, start?.equipment, DEFAULT_EQUIPMENT))
-  const [category, setCategory] = useState(offered(OFFERED_CATEGORY, start?.category, DEFAULT_CATEGORY))
+  const [muscle, setMuscle] = useState<string | null>(startMuscle(start?.muscle_group))
+  const [equipment, setEquipment] = useState(startEquipment(start?.equipment))
+  const [category, setCategory] = useState(startCategory(start?.category))
   const [missing, setMissing] = useState(false)
-  const groups = MUSCLE_GROUPS.map((g) => ({ key: g.key, label: t(g.labelKey), muscles: g.muscles.map((m) => ({ value: m, label: muscleChipLabel(m) })) }))
+  const groups = muscleGroupsFor(t)
 
   const save = () => {
     if (!muscle) { setMissing(true); return }
@@ -41,7 +37,7 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
     <View className="px-6">
       <AppText variant="heading" headingLevel={2} className="mb-3 text-center">{t('settings.data.import.newExercise.title')}</AppText>
       <ScrollView style={{ maxHeight: Math.max(240, height - SHEET_CHROME) }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View className="gap-4 pb-4">
+        <View className="gap-4 pb-20">
           <View>
             <FieldHeader icon={Pencil} label={t('settings.data.import.newExercise.name')} />
             <Card><AppText variant="bodySemibold">{exercise.source_name}</AppText></Card>
@@ -58,7 +54,7 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
             <IconTileGroup
               layout="tile"
               label={t('settings.data.import.newExercise.equipment')}
-              options={EQUIPMENT_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: t(o.labelKey) }))}
+              options={equipmentTiles(t)}
               value={equipment}
               onChange={setEquipment}
             />
@@ -67,7 +63,7 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
             <FieldHeader icon={Layers} label={t('settings.data.import.newExercise.category')} />
             <IconTileGroup
               label={t('settings.data.import.newExercise.category')}
-              options={CATEGORY_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: titleCase(t(o.labelKey)) }))}
+              options={categoryTiles(t)}
               value={category}
               onChange={setCategory}
             />

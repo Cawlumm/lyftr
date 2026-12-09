@@ -53,13 +53,15 @@ interface Props {
   onBack?: () => void
   fallback?: Href
   guard?: DiscardGuard
-  primary: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean }
+  primary: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; /** Tapped while disabled: say what is missing. */ onDisabledPress?: () => void }
   /** Beside the primary (Cancel). It leaves through the same Back, so the discard guard covers it. */
   secondary?: { label: string; onPress: () => void }
   /** Replaces the primary button when the page needs another pair of actions after a save. */
   footer?: ReactNode
   /** What the last action said, shown above the button it came from. */
   error?: string | null
+  /** A quiet line in the same slot as the error: what the primary is waiting for. An error replaces it. */
+  hint?: string | null
   onRetry?: () => void
   destructive?: { label: string; confirmTitle: string; confirmMessage: string; confirmLabel: string; onConfirm: () => Promise<void> | void; failedMessage: string }
   scrollRef?: RefObject<ScrollViewInstance | null>
@@ -69,7 +71,7 @@ interface Props {
 // The page every full-screen form is built from: header with Back, a scroll that gives way to the
 // keyboard, and a footer pinned above it holding the one primary action and whatever it just said.
 export function FormPage({
-  title, subtitle, onBack, fallback, guard, primary, secondary, footer, error, onRetry, destructive, scrollRef, children,
+  title, subtitle, onBack, fallback, guard, primary, secondary, footer, error, hint, onRetry, destructive, scrollRef, children,
 }: Props) {
   const { t } = useTranslation()
   const { lg } = useBreakpoint()
@@ -134,6 +136,8 @@ export function FormPage({
           <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : pillInset }}>
             {error ? (
               <Alert variant="error" size="compact">{error}</Alert>
+            ) : hint ? (
+              <AppText variant="caption" color="secondary">{hint}</AppText>
             ) : null}
             {footer ?? (
               <View className={wide ? 'flex-row justify-end gap-3' : 'flex-row gap-3'}>
@@ -145,6 +149,7 @@ export function FormPage({
                   onPress={primary.onPress}
                   loading={primary.busy}
                   disabled={primary.disabled}
+                  onDisabledPress={primary.onDisabledPress}
                 />
               </View>
             )}

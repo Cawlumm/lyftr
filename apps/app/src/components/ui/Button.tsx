@@ -11,6 +11,8 @@ interface Props {
   variant?: ButtonVariant
   loading?: boolean
   disabled?: boolean
+  /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
+  onDisabledPress?: () => void
   className?: string
 }
 
@@ -29,16 +31,20 @@ export function Button({
   variant = 'primary',
   loading = false,
   disabled = false,
+  onDisabledPress,
   className = '',
 }: Props) {
   const { accent, isDark } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
+  const explains = disabled && !loading && !!onDisabledPress
   return (
     <Pressable
-      onPress={onPress}
-      disabled={isDisabled}
+      onPress={explains ? onDisabledPress : onPress}
+      // Left unset (not false) so Pressable does not overwrite the disabled state announced below.
+      disabled={explains ? undefined : isDisabled}
+      accessibilityState={explains ? { disabled: true } : undefined}
       accessibilityRole="button"
       // active:scale-95 is the standard press feedback for every tappable (see
       // CONVENTIONS.md "native feel") — it reads as native where hover states can't.

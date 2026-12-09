@@ -389,6 +389,9 @@ export function createClient(
   // beside other traffic for a large file. A timed-out import may still finish on the server;
   // running it again is safe because workouts already imported are skipped.
   const IMPORT_TIMEOUT = 180000
+  // A preview only parses and matches (the server answers in seconds) and writes nothing, so a
+  // dead connection should say so within a minute, not three.
+  const PREVIEW_TIMEOUT = 60000
 
   // `part` is the FormData file part: a File on web, a { uri, name, type } descriptor on React
   // Native. Options ride as one JSON field, and only when there are any. No Content-Type is
@@ -399,13 +402,13 @@ export function createClient(
     if (options && Object.keys(options).length > 0) form.append('options', JSON.stringify(options))
     return form
   }
-  const importConfig = { timeout: IMPORT_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }
+  const importConfig = (timeout: number) => ({ timeout, headers: { 'Content-Type': 'multipart/form-data' } })
 
   const importAPI = {
     preview: (part: unknown, options?: types.ImportOptions) =>
-      api.post<{ data: types.ImportPreview }>('/import/preview', importForm(part, options), importConfig).then(unwrap),
+      api.post<{ data: types.ImportPreview }>('/import/preview', importForm(part, options), importConfig(PREVIEW_TIMEOUT)).then(unwrap),
     run: (part: unknown, options: types.ImportOptions) =>
-      api.post<{ data: types.ImportResult }>('/import', importForm(part, options), importConfig).then(unwrap),
+      api.post<{ data: types.ImportResult }>('/import', importForm(part, options), importConfig(IMPORT_TIMEOUT)).then(unwrap),
   }
 
   const userAPI = {

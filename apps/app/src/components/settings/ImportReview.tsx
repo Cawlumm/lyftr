@@ -4,8 +4,8 @@ import { router } from 'expo-router'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import {
   apiErrorCode, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount, importErrorMessage,
-  initialChoices, previewOptions, reviewBlockers, useTranslation, warningLine,
-  type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ReviewChoices, type RowChoice,
+  initialChoices, previewErrorMessage, previewOptions, reviewBlockers, useTranslation, warningLine,
+  type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ReviewChoices, type RowChoice,
 } from '@lyftr/shared'
 import { ActivityIndicator } from 'react-native'
 import { Alert, AppText, Card, FieldHeader, FormPage, IconTileGroup, RequiredLegend, useDiscardGuard } from '../ui'
@@ -18,10 +18,10 @@ import { ImportChoiceSheet } from './ImportChoiceSheet'
 import { ImportExerciseList } from './ImportExerciseList'
 import { ImportNewExerciseSheet } from './ImportNewExerciseSheet'
 import { ImportResultView } from './ImportResultView'
-import { useImportT } from './useImportT'
 
 const KEEP_AWAKE_TAG = 'lyftr-import'
 const SCROLL_MARGIN = 12
+const FLASH_MS = 1600
 const UNMAPPED = 'IMPORT_EXERCISES_UNMAPPED'
 
 // The review page of an import: what the file holds, what it could not say (unit, date order),
@@ -29,7 +29,6 @@ const UNMAPPED = 'IMPORT_EXERCISES_UNMAPPED'
 // result, so Back never lands on a form that has already been spent.
 export function ImportReview() {
   const { t } = useTranslation()
-  const loose = useImportT()
   const { accent } = useTheme()
   const file = useImportDraft((s) => s.file)
   const preview = useImportDraft((s) => s.preview)
@@ -67,7 +66,10 @@ export function ImportReview() {
   const [pickFor, setPickFor] = useState<string | null>(null)
   const [newFor, setNewFor] = useState<string | null>(null)
   const scrollRef = useRef<ScrollViewInstance>(null)
-  const pos = useRef({ exercises: 0, needs: 0 })
+  const pos = useRef({ exercises: 0, needs: 0, unit: 0, dateOrder: 0 })
+  const [flash, setFlash] = useState<ImportBlocker | null>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
 
   const dirty = !result && !!preview && (choicesChanged(preview, choices) || unit !== null || dateOrder !== null)
   const guard = useDiscardGuard(dirty)
@@ -81,7 +83,17 @@ export function ImportReview() {
 
   const byName = useMemo(() => new Map((preview?.exercises ?? []).map((e) => [e.source_name, e])), [preview])
   const set = (name: string, choice: RowChoice) => setChoices((p) => ({ ...p, [name]: choice }))
-  const scrollToNeeds = () => scrollRef.current?.scrollTo({ y: Math.max(0, pos.current.exercises + pos.current.needs - SCROLL_MARGIN), animated: true })
+  const scrollTo = (y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, y - SCROLL_MARGIN), animated: true })
+  const scrollToNeeds = () => scrollTo(pos.current.exercises + pos.current.needs)
+  // A tap on the disabled action: take the person to the first thing it is waiting for and ring it.
+  const showFirstUnmet = (first: ImportBlocker | undefined) => {
+    if (!first || first === 'nothing_new') return
+    scrollTo(first === 'unit' ? pos.current.unit : first === 'date_order' ? pos.current.dateOrder : pos.current.exercises + pos.current.needs)
+    setFlash(first)
+    clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS)
+  }
+  const ring = (b: ImportBlocker) => `-mx-2 rounded-xl border-2 px-2 py-1 ${flash === b ? 'border-brand-500 bg-brand-500/10' : 'border-transparent'}`
 
   // The date order changes how the file reads (its range and what is already held), so the
   // preview is asked again; the person's exercise choices ride over to the new one.
@@ -93,7 +105,9 @@ export function ImportReview() {
     setDateFailure(null)
     try {
       const next = await client.importAPI.preview(file.part, previewOptions(unit, order))
-      useImportDraft.getState().setPreview(next)
+      // The person may have left, or picked another file, while this was out: it is not theirs now.
+      if (useImportDraft.getState().file !== file) return
+      useImportDraft.getState().setPreview(file, next)
       setAsked((a) => ({ unit: a.unit || next.needs_unit, dateOrder: a.dateOrder || next.needs_date_order }))
       setChoices((p) => carryChoices(next, p))
     } catch (cause) {
@@ -147,8 +161,8 @@ export function ImportReview() {
   const pickExercise: ImportPreviewExercise | null = (pickFor && byName.get(pickFor)) || null
   const newExercise: ImportPreviewExercise | null = (newFor && byName.get(newFor)) || null
   const newCurrent = newExercise && choices[newExercise.source_name]?.kind === 'new' ? (choices[newExercise.source_name] as Extract<RowChoice, { kind: 'new' }>) : null
-  const hint = blockers.find((b) => b !== 'nothing_new')
-  const errorText = failure ? importErrorMessage(failure.cause, loose, 'settings.data.import.failed') : null
+  const firstUnmet = blockers[0]
+  const errorText = failure ? importErrorMessage(failure.cause, t, 'settings.data.import.failed') : null
   const range = preview.first_date
     ? t('settings.data.import.summary.range', { from: formatDay(preview.first_date, 'monthDayYear'), to: formatDay(preview.last_date, 'monthDayYear') })
     : null
@@ -160,9 +174,17 @@ export function ImportReview() {
       guard={guard}
       scrollRef={scrollRef}
       error={errorText}
-      onRetry={() => { void run() }}
-      primary={{ label: t('settings.data.import.submit', { count }), onPress: () => { void run() }, busy: running, disabled: blockers.length > 0 || dateBusy }}
-      secondary={{ label: t('common.cancel'), onPress: goData }}
+      hint={running ? t('settings.data.import.running') : firstUnmet ? t(blockerKey(firstUnmet)) : null}
+      primary={{
+        label: t('settings.data.import.submit', { count }),
+        onPress: () => { void run() },
+        busy: running,
+        disabled: blockers.length > 0 || dateBusy,
+        onDisabledPress: () => showFirstUnmet(firstUnmet),
+      }}
+      // After an error the row is the import button alone, which is the retry: a Cancel or a
+      // Try again beside it wraps its label at 320. Back (through the discard guard) still leaves.
+      secondary={errorText ? undefined : { label: t('common.cancel'), onPress: goData }}
     >
       {anyAsked ? <RequiredLegend /> : null}
 
@@ -188,26 +210,28 @@ export function ImportReview() {
       ) : null}
 
       {asked.unit ? (
-        <View>
-          <FieldHeader icon={Scale} label={t('settings.data.import.unit.label')} hint={t('settings.data.import.unit.help')} required />
+        <View className={ring('unit')} onLayout={(ev: LayoutChangeEvent) => { pos.current.unit = ev.nativeEvent.layout.y }}>
+          <FieldHeader icon={Scale} label={t('settings.data.import.unit.label')} required />
           <IconTileGroup
             label={t('settings.data.import.unit.label')}
             options={[{ value: 'kg', label: t('settings.data.import.unit.kg') }, { value: 'lb', label: t('settings.data.import.unit.lb') }]}
             value={unit}
             onChange={setUnit}
           />
+          <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.unit.help')}</AppText>
         </View>
       ) : null}
 
       {asked.dateOrder ? (
-        <View>
-          <FieldHeader icon={CalendarDays} label={t('settings.data.import.dateOrder.label')} hint={t('settings.data.import.dateOrder.help')} required />
+        <View className={ring('date_order')} onLayout={(ev: LayoutChangeEvent) => { pos.current.dateOrder = ev.nativeEvent.layout.y }}>
+          <FieldHeader icon={CalendarDays} label={t('settings.data.import.dateOrder.label')} required />
           <IconTileGroup
             label={t('settings.data.import.dateOrder.label')}
             options={[{ value: 'dmy', label: t('settings.data.import.dateOrder.dmy') }, { value: 'mdy', label: t('settings.data.import.dateOrder.mdy') }]}
             value={dateOrder}
             onChange={(v) => { void pickDateOrder(v) }}
           />
+          <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.dateOrder.help')}</AppText>
           {dateBusy ? (
             <View className="mt-2 flex-row items-center gap-2">
               <ActivityIndicator color={accent} />
@@ -216,13 +240,13 @@ export function ImportReview() {
           ) : null}
           {dateFailure ? (
             <Alert variant="error" size="compact" className="mt-2">
-              {importErrorMessage(dateFailure.cause, loose, 'settings.data.import.dateOrder.failed')}
+              {previewErrorMessage(dateFailure.cause, t, 'settings.data.import.dateOrder.failed')}
             </Alert>
           ) : null}
         </View>
       ) : null}
 
-      <View onLayout={(ev: LayoutChangeEvent) => { pos.current.exercises = ev.nativeEvent.layout.y }}>
+      <View className={ring('exercises')} onLayout={(ev: LayoutChangeEvent) => { pos.current.exercises = ev.nativeEvent.layout.y }}>
         <AppText variant="subheading" className="mb-2">{t('settings.data.import.exercises.title')}</AppText>
         <ImportExerciseList
           exercises={preview.exercises ?? []}
@@ -236,15 +260,9 @@ export function ImportReview() {
         <View className="gap-1.5">
           <AppText variant="subheading">{t('settings.data.import.notes.title')}</AppText>
           {(preview.warnings ?? []).map((w, i) => (
-            <AppText key={`${w.code}-${w.detail ?? ''}-${i}`} variant="caption" color="muted">{warningLine(w, loose)}</AppText>
+            <AppText key={`${w.code}-${w.detail ?? ''}-${i}`} variant="caption" color="muted">{warningLine(w, t)}</AppText>
           ))}
         </View>
-      ) : null}
-
-      {running ? (
-        <AppText variant="caption" color="muted">{t('settings.data.import.running')}</AppText>
-      ) : hint ? (
-        <AppText variant="caption" color="muted">{loose(blockerKey(hint))}</AppText>
       ) : null}
 
       <ImportChoiceSheet

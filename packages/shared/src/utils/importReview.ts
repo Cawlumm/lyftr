@@ -6,6 +6,7 @@ import type {
   ImportPreview,
   ImportWarning,
 } from '../types'
+import type { Translate } from '../i18n'
 import { classifyNetworkError } from './networkError'
 
 // What the review screen holds for each exercise name in the file, keyed by `source_name`.
@@ -19,8 +20,6 @@ export type ReviewChoices = Record<string, RowChoice>
 export type ImportUnit = 'kg' | 'lb'
 export type ImportDateOrder = 'dmy' | 'mdy'
 export type ImportBlocker = 'unit' | 'date_order' | 'exercises' | 'nothing_new'
-
-type Translate = (key: string, options?: Record<string, unknown>) => string
 
 // Matched by the server: keep it. Unmatched with a guess that names a muscle: create it from the
 // guess, so the common case needs no tap and the row shows what will be made. Anything else waits
@@ -42,8 +41,9 @@ export function carryChoices(preview: ImportPreview, previous: ReviewChoices): R
   for (const name of Object.keys(fresh)) {
     const kept = previous[name]
     if (!kept) continue
-    // A match is the server's own word, never the person's; take the new one.
-    if (kept.kind === 'match' || fresh[name].kind === 'match') continue
+    // A kept match is the server's own word, not the person's, so a fresh answer replaces it. A
+    // pick the person made (another exercise, a new one) wins over whatever the server now says.
+    if (kept.kind === 'match') continue
     fresh[name] = kept
   }
   return fresh
@@ -91,9 +91,15 @@ export function reviewBlockers({ preview, unit, dateOrder, choices }: ReviewStat
   return out
 }
 
+const BLOCKER_KEYS = {
+  unit: 'settings.data.import.blockers.unit',
+  date_order: 'settings.data.import.blockers.dateOrder',
+  exercises: 'settings.data.import.blockers.exercises',
+  nothing_new: 'settings.data.import.blockers.nothingNew',
+} as const satisfies Record<ImportBlocker, string>
+
 /** Catalog key of the sentence for a blocker. */
-export const blockerKey = (b: ImportBlocker): string =>
-  `settings.data.import.blockers.${b === 'date_order' ? 'dateOrder' : b === 'nothing_new' ? 'nothingNew' : b}`
+export const blockerKey = (b: ImportBlocker) => BLOCKER_KEYS[b]
 
 // The import request's options. Unit and date order go only when the preview asked, so a file
 // that names its own unit is never second-guessed; no timezone, the account's zone applies.
@@ -114,23 +120,43 @@ export function previewOptions(unit: ImportUnit | null, dateOrder: ImportDateOrd
   return out
 }
 
-const FLATTENED_DETAILS = ['dropset', 'failure', 'other']
-const WARNING_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']
+const WARNING_KEYS = {
+  dropset: 'settings.data.import.warnings.dropset',
+  failure: 'settings.data.import.warnings.failure',
+  other: 'settings.data.import.warnings.other',
+  unreadable_value: 'settings.data.import.warnings.unreadable_value',
+  row_skipped: 'settings.data.import.warnings.row_skipped',
+  workout_too_large: 'settings.data.import.warnings.workout_too_large',
+  workout_unreadable_date: 'settings.data.import.warnings.workout_unreadable_date',
+  unknown: 'settings.data.import.warnings.unknown',
+} as const
+const PLAIN_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date'] as const
+const isPlainCode = (c: string): c is (typeof PLAIN_CODES)[number] => (PLAIN_CODES as readonly string[]).includes(c)
 
-// One sentence for a warning. A code this client does not know gets the generic line with its
-// count; the raw code is never shown.
-export function warningLine(w: ImportWarning, t: Translate): string {
-  const count = w.count
-  let name = 'unknown'
-  if (w.code === 'set_type_flattened') name = FLATTENED_DETAILS.includes(w.detail ?? '') ? (w.detail as string) : 'other'
-  else if (WARNING_CODES.includes(w.code)) name = w.code
-  return t(`settings.data.import.warnings.${name}`, { count })
+// The catalog key for a warning. A code this client does not know gets the generic line.
+export function warningKey(w: ImportWarning): (typeof WARNING_KEYS)[keyof typeof WARNING_KEYS] {
+  if (w.code === 'set_type_flattened') {
+    const d = w.detail ?? ''
+    return WARNING_KEYS[d === 'dropset' || d === 'failure' ? d : 'other']
+  }
+  return WARNING_KEYS[isPlainCode(w.code) ? w.code : 'unknown']
 }
 
-// A failed preview or import in words. A timeout gets its own sentence: the import may still be
-// finishing on the server, and the person should look before running it again.
-export function importErrorMessage(err: unknown, t: Translate, fallbackKey: string): string {
+// One sentence for a warning, pluralised by its count. The raw code is never shown.
+export const warningLine = (w: ImportWarning, t: Translate): string => t(warningKey(w), { count: w.count })
+
+export type ImportFailureKey = 'settings.data.import.failed' | 'settings.data.import.dateOrder.failed'
+
+// A failed import in words. A timeout may mean it is still finishing on the server, so it says to
+// look before running it again.
+export function importErrorMessage(err: unknown, t: Translate, fallbackKey: ImportFailureKey): string {
   if (classifyNetworkError(err) === 'timeout') return t('settings.data.import.timeout')
+  return apiErrorMessage(err, t(fallbackKey))
+}
+
+// A failed preview in words. A preview writes nothing, so a timeout only says to try again.
+export function previewErrorMessage(err: unknown, t: Translate, fallbackKey: ImportFailureKey): string {
+  if (classifyNetworkError(err) === 'timeout') return t('settings.data.import.previewTimeout')
   return apiErrorMessage(err, t(fallbackKey))
 }
 

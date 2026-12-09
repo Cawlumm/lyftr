@@ -1,7 +1,8 @@
 import {
   buildMapping, buildOptions, carryChoices, choicesChanged, importCount, initialChoices, previewOptions,
-  reviewBlockers, warningLine, importErrorMessage, blockerKey,
+  reviewBlockers, warningLine, importErrorMessage, previewErrorMessage, blockerKey,
 } from './importReview'
+import type { Translate } from '../i18n'
 import type { ImportPreview, ImportPreviewExercise } from '../types'
 
 const ex = (over: Partial<ImportPreviewExercise>): ImportPreviewExercise => ({
@@ -12,7 +13,7 @@ const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
   first_date: '2026-01-01', last_date: '2026-02-01', already_imported: 0, exercises: [], warnings: [], ...over,
 })
 const guess = { muscle_group: 'chest', category: 'strength', equipment: 'barbell' }
-const t = (key: string, o?: Record<string, unknown>) => `${key}|${o?.count}`
+const t = ((key: string, o?: Record<string, unknown>) => `${key}|${o?.count}`) as unknown as Translate
 
 describe('initialChoices', () => {
   it('matched, guess with a muscle, guess without a muscle', () => {
@@ -41,6 +42,14 @@ describe('carryChoices and choicesChanged', () => {
     expect(next.Odd).toEqual(prev.Odd)
     expect(next.Fly).toEqual({ kind: 'new', ...guess })
     expect(next.Gone).toBeUndefined()
+  })
+  it('keeps a pick the person made over a fresh server match; only a kept match yields', () => {
+    const matched = preview({ exercises: [ex({ source_name: 'Odd', match: { id: 1, name: 'Bench Press', how: 'exact' } })] })
+    const picked = { Odd: { kind: 'existing' as const, id: 9, name: 'Row' } }
+    expect(carryChoices(matched, picked).Odd).toEqual(picked.Odd)
+    const created = { Odd: { kind: 'new' as const, ...guess } }
+    expect(carryChoices(matched, created).Odd).toEqual(created.Odd)
+    expect(carryChoices(matched, { Odd: { kind: 'match' as const } }).Odd).toEqual({ kind: 'match' })
   })
   it('reports a change only when a row differs from the start', () => {
     expect(choicesChanged(p, initialChoices(p))).toBe(false)
@@ -116,5 +125,9 @@ describe('importErrorMessage', () => {
     expect(importErrorMessage(timeout, t, 'settings.data.import.failed')).toBe('settings.data.import.timeout|undefined')
     const coded = { response: { status: 400, data: { error: 'Say the unit.', code: 'IMPORT_UNIT_REQUIRED' } } }
     expect(importErrorMessage(coded, t, 'settings.data.import.failed')).not.toContain('settings.data.import')
+  })
+  it('a preview timeout says to retry, not that the import may have finished', () => {
+    const timeout = Object.assign(new Error('timeout of 60000ms exceeded'), { code: 'ECONNABORTED' })
+    expect(previewErrorMessage(timeout, t, 'settings.data.import.failed')).toBe('settings.data.import.previewTimeout|undefined')
   })
 })

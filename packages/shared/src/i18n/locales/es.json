@@ -171,6 +171,7 @@
         "previewFailed": "No se pudo leer ese archivo. Inténtalo de nuevo.",
         "failed": "No se pudo importar ese archivo. Inténtalo de nuevo.",
         "timeout": "Está tardando más de lo esperado. Puede que termine: revisa tus entrenos antes de reintentar. Importar el mismo archivo dos veces nunca duplica entrenos.",
+        "previewTimeout": "No se pudo leer el archivo a tiempo. Revisa tu conexión e inténtalo de nuevo.",
         "running": "Con un archivo grande puede tardar un minuto.",
         "page": {
           "title": "Importar entrenos"
@@ -229,7 +230,8 @@
           "suggestions": "Sugerencias",
           "another": "Elegir otro ejercicio…",
           "createNew": "Crear como ejercicio nuevo",
-          "match": "Coincidencia de Lyftr"
+          "match": "Coincidencia de Lyftr: {{name}}",
+          "prompt": "Elige una opción para {{name}}"
         },
         "newExercise": {
           "title": "Ejercicio nuevo",
@@ -270,9 +272,9 @@
           "unknown_many": "{{count}} otras notas sobre el archivo"
         },
         "blockers": {
-          "unit": "Elige la unidad de peso.",
-          "dateOrder": "Elige el orden de las fechas.",
-          "exercises": "Elige qué hacer con los ejercicios marcados «Elegir…».",
+          "unit": "Elige la unidad de peso para continuar.",
+          "dateOrder": "Elige el orden de las fechas para continuar.",
+          "exercises": "Elige una opción para cada ejercicio marcado «Elegir…» para continuar.",
           "nothingNew": "No hay nada nuevo que importar."
         },
         "submit_one": "Importar {{count}} entreno",
@@ -280,15 +282,12 @@
         "submit_many": "Importar {{count}} entrenos",
         "result": {
           "title": "Importación terminada",
-          "imported_one": "{{count}} entreno importado",
-          "imported_other": "{{count}} entrenos importados",
-          "imported_many": "{{count}} entrenos importados",
-          "skipped_one": "{{count}} omitido, ya está en Lyftr",
-          "skipped_other": "{{count}} omitidos, ya están en Lyftr",
-          "skipped_many": "{{count}} omitidos, ya están en Lyftr",
-          "created_one": "{{count}} ejercicio nuevo creado",
-          "created_other": "{{count}} ejercicios nuevos creados",
-          "created_many": "{{count}} ejercicios nuevos creados",
+          "heading": "Tu historial ya está en Lyftr",
+          "rows": {
+            "imported": "Entrenos importados",
+            "created": "Ejercicios nuevos",
+            "skipped": "Omitidos, ya están en Lyftr"
+          },
           "view": "Ver entrenos",
           "done": "Listo"
         }

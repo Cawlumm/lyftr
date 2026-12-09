@@ -171,6 +171,7 @@
         "previewFailed": "Couldn't read that file. Try again.",
         "failed": "Couldn't import that file. Try again.",
         "timeout": "This is taking longer than expected. It may still finish: check your workouts before trying again. Importing the same file twice never duplicates workouts.",
+        "previewTimeout": "Couldn't read the file in time. Check your connection and try again.",
         "running": "This can take a minute for a large file.",
         "page": {
           "title": "Import workouts"
@@ -224,7 +225,8 @@
           "suggestions": "Suggestions",
           "another": "Choose another exercise…",
           "createNew": "Create as a new exercise",
-          "match": "Matched by Lyftr"
+          "match": "Matched by Lyftr: {{name}}",
+          "prompt": "Choose an option for {{name}}"
         },
         "newExercise": {
           "title": "New exercise",
@@ -257,21 +259,21 @@
           "unknown_other": "{{count}} other notes about the file"
         },
         "blockers": {
-          "unit": "Choose the weight unit.",
-          "dateOrder": "Choose the date order.",
-          "exercises": "Choose what to do with the exercises marked \"Choose…\".",
+          "unit": "Choose the weight unit to continue.",
+          "dateOrder": "Choose the date order to continue.",
+          "exercises": "Choose an option for each exercise marked “Choose…” to continue.",
           "nothingNew": "Nothing new to import."
         },
         "submit_one": "Import {{count}} workout",
         "submit_other": "Import {{count}} workouts",
         "result": {
           "title": "Import finished",
-          "imported_one": "{{count}} workout imported",
-          "imported_other": "{{count}} workouts imported",
-          "skipped_one": "{{count}} skipped, already in Lyftr",
-          "skipped_other": "{{count}} skipped, already in Lyftr",
-          "created_one": "{{count}} new exercise created",
-          "created_other": "{{count}} new exercises created",
+          "heading": "Your history is in Lyftr",
+          "rows": {
+            "imported": "Workouts imported",
+            "created": "New exercises",
+            "skipped": "Skipped, already in Lyftr"
+          },
           "view": "View workouts",
           "done": "Done"
         }

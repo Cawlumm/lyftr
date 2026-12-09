@@ -53,7 +53,7 @@ describe('ImportReview', () => {
     draft(first)
     previewCall.mockResolvedValue(first)
     await render(<ImportReview />)
-    expect(screen.getByText('Choose the weight unit.')).toBeTruthy()
+    expect(screen.getByText('Choose the weight unit to continue.')).toBeTruthy()
     expect(disabled(importButton(3))).toBe(true)
 
     await fireEvent.press(screen.getByRole('radio', { name: 'kg' }))
@@ -98,6 +98,28 @@ describe('ImportReview', () => {
     expect(run.mock.calls[0][1]).toEqual({ unit: 'lb', date_order: 'dmy' })
   })
 
+  it('a stale date-order answer for a file since left does not land on the draft', async () => {
+    const first = makePreview({ needs_date_order: true })
+    const f = draft(first)
+    let release: (p: typeof first) => void = () => {}
+    previewCall.mockReturnValue(new Promise<typeof first>((r) => { release = r }))
+    await render(<ImportReview />)
+    await fireEvent.press(screen.getByRole('radio', { name: /Day first/ }))
+    const other = { part: {}, name: 'other.csv', size: 1, dispose: jest.fn() }
+    await act(async () => { useImportDraft.getState().set(other, makePreview({ workouts: 7 })) })
+    await act(async () => { release(makePreview({ needs_date_order: true, workouts: 5 })) })
+    expect(useImportDraft.getState().preview?.workouts).toBe(7)
+    expect(f.dispose).toHaveBeenCalled()
+  })
+
+  it('tapping the disabled action rings the first unmet field and says why beside it', async () => {
+    draft(makePreview({ needs_unit: true }))
+    await render(<ImportReview />)
+    expect(screen.getByText('Choose the weight unit to continue.')).toBeTruthy()
+    await fireEvent.press(importButton(3))
+    expect(run).not.toHaveBeenCalled()
+  })
+
   it('says why nothing can be imported when every workout is already held', async () => {
     draft(makePreview({ workouts: 3, already_imported: 3 }))
     await render(<ImportReview />)
@@ -111,8 +133,8 @@ describe('ImportReview', () => {
     await render(<ImportReview />)
     await fireEvent.press(importButton(3))
     await waitFor(() => expect(screen.getByText('Server error. Please try again shortly.')).toBeTruthy())
-    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.getByText('3 workouts imported')).toBeTruthy())
+    await fireEvent.press(importButton(3))
+    await waitFor(() => expect(screen.getByText('Workouts imported')).toBeTruthy())
     expect(run).toHaveBeenCalledTimes(2)
   })
 
@@ -121,9 +143,9 @@ describe('ImportReview', () => {
     run.mockResolvedValue({ imported: 2, skipped_duplicates: 1, created_exercises: 1, warnings: [{ code: 'set_type_flattened', count: 2, detail: 'dropset' }] })
     await render(<ImportReview />)
     await fireEvent.press(importButton(3))
-    await waitFor(() => expect(screen.getByText('2 workouts imported')).toBeTruthy())
-    expect(screen.getByText('1 skipped, already in Lyftr')).toBeTruthy()
-    expect(screen.getByText('1 new exercise created')).toBeTruthy()
+    await waitFor(() => expect(screen.getByText('Workouts imported')).toBeTruthy())
+    expect(screen.getByText('Skipped, already in Lyftr')).toBeTruthy()
+    expect(screen.getByText('New exercises')).toBeTruthy()
     expect(screen.getByText('2 drop sets were imported as normal sets')).toBeTruthy()
     expect(f.dispose).toHaveBeenCalled()
     expect(useImportDraft.getState().file).toBeNull()

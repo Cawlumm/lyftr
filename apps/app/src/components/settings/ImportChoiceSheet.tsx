@@ -1,5 +1,7 @@
 import { useTranslation, type ImportPreviewExercise, type RowChoice } from '@lyftr/shared'
-import { ActionSheet, type SheetAction } from '../ui'
+import { View } from 'react-native'
+import { ActionSheet, AppText, type SheetAction } from '../ui'
+import { usageLine } from './ImportExerciseList'
 import { Plus, Search } from '../ui/icons'
 
 const MAX_SUGGESTIONS = 3
@@ -22,7 +24,7 @@ export function ImportChoiceSheet({ exercise, onChoose, onPickOther, onCreate, o
   const { t } = useTranslation()
   const actions: SheetAction[] = []
   if (exercise?.match) {
-    actions.push({ label: `${t('settings.data.import.choice.match')}: ${exercise.match.name}`, onPress: () => onChoose({ kind: 'match' }) })
+    actions.push({ label: t('settings.data.import.choice.match', { name: exercise.match.name }), onPress: () => onChoose({ kind: 'match' }) })
   }
   for (const s of (exercise?.suggestions ?? []).filter((x) => x.id !== exercise?.match?.id).slice(0, MAX_SUGGESTIONS)) {
     actions.push({ label: s.name, onPress: () => onChoose({ kind: 'existing', id: s.id, name: s.name }) })
@@ -33,8 +35,14 @@ export function ImportChoiceSheet({ exercise, onChoose, onPickOther, onCreate, o
   return (
     <ActionSheet
       open={exercise !== null}
-      title={t('settings.data.import.exercises.title')}
-      subtitle={exercise?.source_name}
+      header={exercise ? (
+        <View className="items-center gap-1">
+          <AppText variant="heading" headingLevel={2} className="text-center">
+            {t('settings.data.import.choice.prompt', { name: exercise.source_name })}
+          </AppText>
+          <AppText variant="caption" color="muted">{usageLine(exercise, t)}</AppText>
+        </View>
+      ) : undefined}
       actions={actions}
       onClose={onClose}
     />

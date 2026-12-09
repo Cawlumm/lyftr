@@ -1067,7 +1067,7 @@ describe('importAPI', () => {
     expect((seen[1].data as FormData).has('options')).toBe(false)
     await client.importAPI.preview(file(), { date_order: 'dmy' })
     expect(JSON.parse((seen[2].data as FormData).get('options') as string)).toEqual({ date_order: 'dmy' })
-    expect(seen[2].timeout).toBe(180000)
+    expect(seen[2].timeout).toBe(60000)
   })
 
   it('importAPI.run sends options as one JSON field and uses the import timeout', async () => {

@@ -1,8 +1,9 @@
 import { View, type LayoutChangeEvent } from 'react-native'
-import { useTranslation, type ImportPreviewExercise, type RowChoice, type ReviewChoices } from '@lyftr/shared'
+import { semanticInk, useTranslation, type ImportPreviewExercise, type RowChoice, type ReviewChoices, type Translate } from '@lyftr/shared'
 import { AppText, ListRow } from '../ui'
 import { FoldToggle, OPTION_FOLD, useFold } from '../ui/fold'
-import { useImportT, type LooseT } from './useImportT'
+import { ChevronRight, TriangleAlert } from '../ui/icons'
+import { useTheme } from '../../theme/useTheme'
 import { equipmentLabel, muscleChipLabel } from '../../utils/exerciseUtils'
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 
 const unset: RowChoice = { kind: 'unset' }
 
-function outcome(e: ImportPreviewExercise, c: RowChoice, t: LooseT): { text: string; warn: boolean } {
+function outcome(e: ImportPreviewExercise, c: RowChoice, t: Translate): { text: string; warn: boolean } {
   if (c.kind === 'existing') return { text: t('settings.data.import.exercises.row.matchedTo', { name: c.name }), warn: false }
   if (c.kind === 'match') return { text: t('settings.data.import.exercises.row.matchedTo', { name: e.match?.name ?? e.source_name }), warn: false }
   if (c.kind === 'new') {
@@ -24,13 +25,18 @@ function outcome(e: ImportPreviewExercise, c: RowChoice, t: LooseT): { text: str
   return { text: t('settings.data.import.exercises.row.choose'), warn: true }
 }
 
+// "2 sets in 1 workout": shared with the choice sheet, which says it again under the prompt.
+export const usageLine = (e: ImportPreviewExercise, t: Translate) =>
+  t('settings.data.import.exercises.row.usage', {
+    sets: t('settings.data.import.exercises.row.sets', { count: e.count }),
+    workouts: t('settings.data.import.exercises.row.workouts', { count: e.workouts }),
+  })
+
 function Row({ exercise, choice, onOpen }: { exercise: ImportPreviewExercise; choice: RowChoice; onOpen: (name: string) => void }) {
   const { t } = useTranslation()
-  const out = outcome(exercise, choice, useImportT())
-  const usage = t('settings.data.import.exercises.row.usage', {
-    sets: t('settings.data.import.exercises.row.sets', { count: exercise.count }),
-    workouts: t('settings.data.import.exercises.row.workouts', { count: exercise.workouts }),
-  })
+  const { colors } = useTheme()
+  const out = outcome(exercise, choice, t)
+  const usage = usageLine(exercise, t)
   return (
     <ListRow
       className="min-h-[44px]"
@@ -41,6 +47,7 @@ function Row({ exercise, choice, onOpen }: { exercise: ImportPreviewExercise; ch
           <AppText variant="caption" color={out.warn ? 'warning' : 'secondary'}>{out.text}</AppText>
         </>
       )}
+      right={choice.kind === 'unset' ? <ChevronRight size={18} color={colors.txMuted} /> : undefined}
       onPress={() => onOpen(exercise.source_name)}
     />
   )
@@ -67,6 +74,7 @@ function FoldedGroup({ title, rows, choices, onOpen }: { title: string; rows: re
 // blocking is ever out of sight), what will be created, and what matched.
 export function ImportExerciseList({ exercises, choices, onOpen, onNeedsLayout }: Props) {
   const { t } = useTranslation()
+  const { isDark } = useTheme()
   const kindOf = (e: ImportPreviewExercise) => (choices[e.source_name] ?? unset).kind
   const needs = exercises.filter((e) => kindOf(e) === 'unset')
   const created = exercises.filter((e) => kindOf(e) === 'new')
@@ -77,9 +85,12 @@ export function ImportExerciseList({ exercises, choices, onOpen, onNeedsLayout }
     <View className="gap-4">
       {needs.length > 0 ? (
         <View onLayout={layout}>
-          <AppText variant="subheading" color="warning" className="mb-1">
-            {t('settings.data.import.exercises.needsChoice', { count: needs.length })}
-          </AppText>
+          <View className="mb-1 flex-row items-center gap-2">
+            <TriangleAlert size={16} color={semanticInk[isDark ? 'dark' : 'light'].warning} />
+            <AppText variant="subheading" color="warning">
+              {t('settings.data.import.exercises.needsChoice', { count: needs.length })}
+            </AppText>
+          </View>
           {needs.map((e) => <Row key={e.source_name} exercise={e} choice={unset} onOpen={onOpen} />)}
         </View>
       ) : null}
