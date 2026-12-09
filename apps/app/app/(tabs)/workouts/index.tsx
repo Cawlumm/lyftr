@@ -14,8 +14,8 @@ import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
 
-// Cross-tab jump (workouts → programs), same rule as programs/[id]'s handleStart:
-// router.navigate, not push, or it corrupts the native tab/back stack.
+// Cross-tab jump (workouts → programs): router.navigate, not push (push stacks a second copy on a
+// tab mid-task); lib/tabStacks decides what the target tab's stack becomes.
 const programHref = (id: number) => `/programs/${id}` as unknown as Href
 
 // Module-level so a render does not make a new component type (an inline one rebuilt every gap).

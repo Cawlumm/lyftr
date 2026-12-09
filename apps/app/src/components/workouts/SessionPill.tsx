@@ -45,8 +45,8 @@ export function SessionPill() {
 
   const handlePress = () => {
     // Both layouts land on the active screen (gym renders its overlay there); openGym keeps
-    // the gym flag consistent. navigate (not push): the pill fires from any tab, so this is
-    // a cross-tab jump — push corrupts the native tab/back stack.
+    // the gym flag consistent. navigate, not push: the pill fires from any tab, and push stacks a
+    // second active screen on a Workouts tab mid-task; lib/tabStacks decides the rest.
     if (layout === 'gym') openGym()
     router.navigate('/workouts/active')
   }

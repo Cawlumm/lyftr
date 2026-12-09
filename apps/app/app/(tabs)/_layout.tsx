@@ -6,6 +6,7 @@ import { palette, useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../src/theme/useTheme'
 import { useBreakpoint } from '../../src/lib/useBreakpoint'
 import { Sidebar } from '../../src/components/shell/Sidebar'
+import { tabPressListener, tabRouterOverride } from '../../src/lib/tabStacks'
 
 // The sidebar's labels are AppText; the bottom bar's are React Navigation's own Text.
 const WEB_TAB_LABEL = { fontFamily: 'PlusJakartaSans_600SemiBold' }
@@ -18,6 +19,9 @@ export default function TabsLayout() {
   const sidebar = Platform.OS === 'web' && lg
   return (
     <Tabs
+      // Cross-tab links, tab switches and re-taps: the rule lives in lib/tabStacks.
+      UNSTABLE_router={tabRouterOverride}
+      screenListeners={tabPressListener}
       // A tab switch is a browser history entry on the web, as a link click is on any site, so
       // Back and Forward walk between tabs. The default only pushes the first switch away from
       // Home and replaces after that. Native keeps the default (Android's back button).
