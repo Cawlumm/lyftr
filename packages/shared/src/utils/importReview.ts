@@ -1,5 +1,6 @@
 import { apiErrorMessage } from '../client'
 import { countParams } from './number'
+import { formatDay } from './dateUtils'
 import type {
   ImportMappingChoice,
   ImportMonth,
@@ -95,10 +96,10 @@ export function suggestionCount(preview: Pick<ImportPreview, 'exercises'>, choic
   return n
 }
 
+// Only the tags that say something: "Similar name" and "Your exercise". An exact or alias match is
+// the ordinary case, and a pill on every row is noise.
 const MATCH_HOW_KEYS = {
-  exact: 'settings.data.import.match.exact',
   normalised: 'settings.data.import.match.normalised',
-  alias: 'settings.data.import.match.alias',
   custom: 'settings.data.import.match.custom',
 } as const
 
@@ -161,12 +162,15 @@ export function importCount(preview: ImportPreview): number {
 }
 
 // Why the primary action is disabled; empty means go.
+// A file with nothing new in it has nothing to ask: its only state is 'nothing_new', unless the
+// date order is still unanswered (the counts depend on it), when the normal blockers apply.
 export function reviewBlockers({ preview, unit, dateOrder, choices }: ReviewState): ImportBlocker[] {
+  const dateOrderPending = preview.needs_date_order && !dateOrder
+  if (importCount(preview) === 0 && !dateOrderPending) return ['nothing_new']
   const out: ImportBlocker[] = []
   if (preview.needs_unit && !unit) out.push('unit')
   if (preview.needs_date_order && !dateOrder) out.push('date_order')
   if (Object.values(choices).some((c) => c.kind === 'unset')) out.push('exercises')
-  if (importCount(preview) === 0) out.push('nothing_new')
   return out
 }
 
@@ -174,11 +178,10 @@ const BLOCKER_KEYS = {
   unit: 'settings.data.import.blockers.unit',
   date_order: 'settings.data.import.blockers.dateOrder',
   exercises: 'settings.data.import.blockers.exercises',
-  nothing_new: 'settings.data.import.blockers.nothingNew',
-} as const satisfies Record<ImportBlocker, string>
+} as const satisfies Record<Exclude<ImportBlocker, 'nothing_new'>, string>
 
-/** Catalog key of the sentence for a blocker. */
-export const blockerKey = (b: ImportBlocker) => BLOCKER_KEYS[b]
+/** Catalog key of the sentence for a blocker. `nothing_new` is not a hint: the page itself says it. */
+export const blockerKey = (b: Exclude<ImportBlocker, 'nothing_new'>) => BLOCKER_KEYS[b]
 
 // The import request's options. Unit and date order go only when the preview asked, so a file
 // that names its own unit is never second-guessed; no timezone, the account's zone applies.
@@ -223,6 +226,57 @@ export function warningKey(w: ImportWarning): (typeof WARNING_KEYS)[keyof typeof
 
 // One sentence for a warning, pluralised by its count. The raw code is never shown.
 export const warningLine = (w: ImportWarning, t: Translate): string => t(warningKey(w), countParams(w.count))
+
+const DETAIL_TEXT_MAX = 40
+const FIELD_KEYS = {
+  weight: 'settings.data.import.warnings.fields.weight',
+  reps: 'settings.data.import.warnings.fields.reps',
+  distance: 'settings.data.import.warnings.fields.distance',
+  seconds: 'settings.data.import.warnings.fields.seconds',
+  rpe: 'settings.data.import.warnings.fields.rpe',
+} as const
+const VALUE_LINE = /^(weight|reps|distance|seconds|rpe): line (\d+)$/
+const ROW_LINE = /^line (\d+)$/
+const TITLE_DAY = /^(.*?)\s*(\d{4}-\d{2}-\d{2})$/
+
+// The file's own text, kept short enough for a phone line.
+const clip = (text: string) => (text.length > DETAIL_TEXT_MAX ? `${text.slice(0, DETAIL_TEXT_MAX - 1).trimEnd()}…` : text)
+
+// Where the first occurrence of a warning is, in words ("First: weight on line 4."); empty when the
+// code has nothing to point at or its detail is not a shape this client knows. Shapes are the
+// importer's (backend/importer/parse.go; workout_too_large is built in controllers/import.go).
+export function warningDetail(w: ImportWarning, t: Translate): string {
+  const d = (w.detail ?? '').trim()
+  if (!d) return ''
+  switch (w.code) {
+    case 'unreadable_value': {
+      const v = VALUE_LINE.exec(d)
+      if (v) return t('settings.data.import.warnings.first.field', { field: t(FIELD_KEYS[v[1] as keyof typeof FIELD_KEYS]), n: Number(v[2]) })
+      if (d.startsWith('duration:') && d.slice(9).trim()) return t('settings.data.import.warnings.first.duration', { text: clip(d.slice(9).trim()) })
+      return ''
+    }
+    case 'row_skipped': {
+      const m = ROW_LINE.exec(d)
+      return m ? t('settings.data.import.warnings.first.line', { n: Number(m[1]) }) : ''
+    }
+    case 'workout_unreadable_date':
+      return t('settings.data.import.warnings.first.date', { text: clip(d) })
+    case 'workout_too_large': {
+      const m = TITLE_DAY.exec(d)
+      if (!m) return ''
+      const date = formatDay(m[2], 'monthDayYear')
+      return m[1] ? t('settings.data.import.warnings.first.workout', { title: clip(m[1]), date }) : t('settings.data.import.warnings.first.date', { text: date })
+    }
+    default:
+      return ''
+  }
+}
+
+// A note's whole line: the sentence, then where it first happened.
+export function warningText(w: ImportWarning, t: Translate): string {
+  const detail = warningDetail(w, t)
+  return detail ? `${warningLine(w, t)}. ${detail}` : warningLine(w, t)
+}
 
 export type ImportFailureKey = 'settings.data.import.failed' | 'settings.data.import.dateOrder.failed'
 

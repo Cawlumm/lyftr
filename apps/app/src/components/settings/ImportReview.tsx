@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { View, type ScrollViewInstance, type LayoutChangeEvent } from 'react-native'
-import { router } from 'expo-router'
+import { router, usePreventRemove } from 'expo-router'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import {
   acceptSuggestions, apiErrorCode, countParams, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount,
-  importErrorMessage, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningLine,
+  importErrorMessage, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningText,
   type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ResultSummary,
   type ReviewChoices, type RowChoice,
 } from '@lyftr/shared'
@@ -27,6 +27,8 @@ const KEEP_AWAKE_TAG = 'lyftr-import'
 const SCROLL_MARGIN = 12
 const FLASH_MS = 1600
 const UNMAPPED = 'IMPORT_EXERCISES_UNMAPPED'
+// Notes about rows or workouts that were not imported; any other note only tells of a change.
+const SKIPPED_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']
 
 // The review page of an import: what the file holds, what it could not say (unit, date order),
 // what to do with each exercise, and the one action. Once it has run, the same page shows the
@@ -45,7 +47,7 @@ export function ImportReview() {
   }, [file, result])
 
   // Leaving drops the file. Deferred a tick so a development remount (cleanup, then setup) does
-  // not throw away a live page's draft.
+  // not throw away a live page's draft. A run still reading the file settles first: `run` drops it then.
   const live = useRef(true)
   useEffect(() => {
     live.current = true
@@ -53,7 +55,9 @@ export function ImportReview() {
       live.current = false
       // Only the draft this page held: a file picked since is the next page's.
       const held = useImportDraft.getState().file
-      setTimeout(() => { if (!live.current && useImportDraft.getState().file === held) useImportDraft.getState().clear() }, 0)
+      setTimeout(() => {
+        if (!live.current && !runningRef.current && useImportDraft.getState().file === held) useImportDraft.getState().clear()
+      }, 0)
     }
   }, [])
 
@@ -66,6 +70,8 @@ export function ImportReview() {
   const [dateBusy, setDateBusy] = useState(false)
   const [dateFailure, setDateFailure] = useState<{ cause: unknown } | null>(null)
   const [running, setRunning] = useState(false)
+  const [leaveNote, setLeaveNote] = useState(false)
+  const runningRef = useRef(false)
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   const [active, setActive] = useState<string | null>(null)
   const [pickFor, setPickFor] = useState<string | null>(null)
@@ -77,7 +83,11 @@ export function ImportReview() {
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
   const dirty = !result && !!preview && (choicesChanged(preview, choices) || unit !== null || dateOrder !== null)
-  const guard = useDiscardGuard(dirty)
+  const guard = useDiscardGuard(dirty && !running)
+
+  // A run cannot be cancelled: leaving would orphan it, and what it did could not be seen. Every
+  // way out (header Back, Android back, iOS swipe, a browser Back) says to stay instead.
+  usePreventRemove(running, () => setLeaveNote(true))
 
   // A backgrounded app drops the request, so the screen stays on while it runs.
   useEffect(() => {
@@ -134,6 +144,7 @@ export function ImportReview() {
     if (!file || !preview || running) return
     const state = { preview: { ...preview, needs_unit: asked.unit, needs_date_order: asked.dateOrder }, unit, dateOrder, choices }
     if (reviewBlockers(state).length > 0) return
+    runningRef.current = true
     setRunning(true)
     setFailure(null)
     try {
@@ -146,7 +157,11 @@ export function ImportReview() {
       setFailure({ cause })
       if (apiErrorCode(cause) === UNMAPPED) scrollToNeeds()
     } finally {
+      runningRef.current = false
       setRunning(false)
+      setLeaveNote(false)
+      // The page was left while this ran (a tab tap): its unmount cleanup waited for this.
+      if (!live.current && useImportDraft.getState().file === file) useImportDraft.getState().clear()
     }
   }
 
@@ -167,14 +182,17 @@ export function ImportReview() {
   if (!file || !preview) return null
 
   const blockers = reviewBlockers({ preview: { ...preview, needs_unit: asked.unit, needs_date_order: asked.dateOrder }, unit, dateOrder, choices })
-  const nothingNew = blockers.includes('nothing_new')
+  const allDupes = blockers[0] === 'nothing_new'
+  const datesPending = asked.dateOrder && (!dateOrder || dateBusy)
   const anyAsked = asked.unit || asked.dateOrder
   const count = importCount(preview)
   const activeExercise: ImportPreviewExercise | null = (active && byName.get(active)) || null
   const pickExercise: ImportPreviewExercise | null = (pickFor && byName.get(pickFor)) || null
   const newExercise: ImportPreviewExercise | null = (newFor && byName.get(newFor)) || null
   const newCurrent = newExercise && choices[newExercise.source_name]?.kind === 'new' ? (choices[newExercise.source_name] as Extract<RowChoice, { kind: 'new' }>) : null
-  const firstUnmet = blockers[0]
+  const firstUnmet = blockers[0] === 'nothing_new' ? undefined : blockers[0]
+  const warnings = preview.warnings ?? []
+  const noteVariant = warnings.some((w) => SKIPPED_CODES.includes(w.code)) ? 'warning' : 'info'
   const errorText = failure ? importErrorMessage(failure.cause, t, 'settings.data.import.failed') : null
   const resultingRange = dateOrder && !dateBusy && preview.first_date
     ? t('settings.data.import.dateOrder.range', { from: formatDay(preview.first_date, 'monthDayYear'), to: formatDay(preview.last_date, 'monthDayYear') })
@@ -183,13 +201,14 @@ export function ImportReview() {
   return (
     <FormPage
       title={t('settings.data.import.page.title')}
-      onBack={goData}
+      onBack={running ? () => setLeaveNote(true) : goData}
       guard={guard}
       scrollRef={scrollRef}
       error={errorText}
-      hint={running ? null : firstUnmet ? t(blockerKey(firstUnmet)) : null}
-      primary={{
-        label: count > 0 ? t('settings.data.import.submit', countParams(count)) : t('settings.data.import.submitNothing'),
+      hint={running || !firstUnmet ? null : t(blockerKey(firstUnmet))}
+      primary={allDupes ? { label: t('settings.data.import.result.done'), onPress: goData } : {
+        label: datesPending ? t('settings.data.import.submitPlain') : t('settings.data.import.submit', countParams(count)),
+        busyLabel: t('settings.data.import.importing.busy'),
         onPress: () => { void run() },
         busy: running,
         disabled: blockers.length > 0 || dateBusy,
@@ -197,22 +216,29 @@ export function ImportReview() {
       }}
       // After an error the row is the import button alone, which is the retry: a Cancel or a
       // Try again beside it wraps its label at 320. Back (through the discard guard) still leaves.
-      secondary={errorText || running ? undefined : { label: t('common.cancel'), onPress: goData }}
+      secondary={errorText || running || allDupes ? undefined : { label: t('common.cancel'), onPress: goData }}
     >
       {running ? (
-        <ImportRunning name={file.name} workouts={count} firstDate={preview.first_date} lastDate={preview.last_date} />
+        <ImportRunning name={file.name} workouts={count} firstDate={preview.first_date} lastDate={preview.last_date} leaveNote={leaveNote} />
       ) : (
         <>
-          <ImportSummaryCard name={file.name} preview={preview} count={count} />
+          <ImportSummaryCard name={file.name} preview={preview} count={count} datesPending={datesPending} showPlan={!allDupes} />
 
-          {nothingNew ? (
+          {allDupes ? (
             <Alert variant="info" size="compact">
               <AppText variant="bodySemibold">{t('settings.data.import.summary.nothingNew.title')}</AppText>
-              {'\n'}{t('settings.data.import.summary.nothingNew.body')}
+              {'\n'}{t('settings.data.import.summary.nothingNew.body', countParams(preview.workouts))}
             </Alert>
           ) : null}
 
-          {anyAsked ? (
+          {!allDupes && warnings.length > 0 ? (
+            <Alert variant={noteVariant} size="compact">
+              <AppText variant="bodySemibold">{t('settings.data.import.notes.title')}</AppText>
+              {warnings.map((w, i) => <Fragment key={`${w.code}-${w.detail ?? ''}-${i}`}>{'\n'}{warningText(w, t)}</Fragment>)}
+            </Alert>
+          ) : null}
+
+          {!allDupes && anyAsked ? (
             <View className="gap-2" onLayout={placeAsk}>
               <View className="flex-row items-center justify-between gap-3">
                 <AppText variant="heading">{t('settings.data.import.ask.title')}</AppText>
@@ -261,35 +287,28 @@ export function ImportReview() {
             </View>
           ) : null}
 
-          <View className="gap-3" onLayout={placeExercises}>
-            <View className="flex-row items-baseline justify-between gap-3">
-              <AppText variant="heading">{t('settings.data.import.exercises.title')}</AppText>
-              <AppText variant="caption" color="muted">{t('settings.data.import.exercises.names', countParams((preview.exercises ?? []).length))}</AppText>
+          {allDupes ? null : (
+            <View className="gap-3" onLayout={placeExercises}>
+              <View className="flex-row items-baseline justify-between gap-3">
+                <AppText variant="heading">{t('settings.data.import.exercises.title')}</AppText>
+                <AppText variant="caption" color="muted">{t('settings.data.import.exercises.names', countParams((preview.exercises ?? []).length))}</AppText>
+              </View>
+              <ImportExerciseSummary choices={choices} onJump={(g) => scrollTo(groupY(g))} />
+              <View onLayout={placeList}>
+                <ImportExerciseList
+                  exercises={preview.exercises ?? []}
+                  choices={choices}
+                  flash={flash === 'exercises'}
+                  onOpen={setActive}
+                  onChoose={set}
+                  onFind={setPickFor}
+                  onCreate={setNewFor}
+                  onAcceptSuggestions={() => setChoices((p) => acceptSuggestions(preview, p))}
+                  onGroupLayout={(g, y) => { pos.current[g] = y }}
+                />
+              </View>
             </View>
-            <ImportExerciseSummary choices={choices} onJump={(g) => scrollTo(groupY(g))} />
-            <View onLayout={placeList}>
-              <ImportExerciseList
-                exercises={preview.exercises ?? []}
-                choices={choices}
-                flash={flash === 'exercises'}
-                onOpen={setActive}
-                onChoose={set}
-                onFind={setPickFor}
-                onCreate={setNewFor}
-                onAcceptSuggestions={() => setChoices((p) => acceptSuggestions(preview, p))}
-                onGroupLayout={(g, y) => { pos.current[g] = y }}
-              />
-            </View>
-          </View>
-
-          {(preview.warnings ?? []).length > 0 ? (
-            <View className="gap-1.5">
-              <AppText variant="subheading">{t('settings.data.import.notes.title')}</AppText>
-              {(preview.warnings ?? []).map((w, i) => (
-                <AppText key={`${w.code}-${w.detail ?? ''}-${i}`} variant="caption" color="muted">{warningLine(w, t)}</AppText>
-              ))}
-            </View>
-          ) : null}
+          )}
         </>
       )}
 

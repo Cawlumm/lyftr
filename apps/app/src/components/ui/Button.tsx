@@ -11,6 +11,8 @@ interface Props {
   onPress?: () => void
   variant?: ButtonVariant
   loading?: boolean
+  /** Shown beside the spinner while `loading`; without it the spinner stands alone. */
+  loadingTitle?: string
   disabled?: boolean
   /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
   onDisabledPress?: () => void
@@ -31,6 +33,7 @@ export function Button({
   onPress,
   variant = 'primary',
   loading = false,
+  loadingTitle,
   disabled = false,
   onDisabledPress,
   className = '',
@@ -77,9 +80,12 @@ export function Button({
       {loading ? (
         // White only sits on the brand-filled primary; other variants keep the surface
         // background, where a white spinner would vanish on the light theme.
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
+        <>
+          <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
+          {loadingTitle ? <Text numberOfLines={1} className={`shrink font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+        </>
       ) : (
-        <Text className={`font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+        <Text numberOfLines={1} className={`shrink font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
       )}
     </Pressable>
   )

@@ -2,9 +2,11 @@ import { ScrollView } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 
 const mockReplace = jest.fn()
+const mockPrevent: { on: boolean; cb?: () => void } = { on: false }
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: (...a: unknown[]) => mockReplace(...a), back: jest.fn(), canGoBack: () => false },
-  usePreventRemove: () => jest.fn(),
+  // The run's own call is the last in a render, after the discard guard's.
+  usePreventRemove: (on: boolean, cb: () => void) => { mockPrevent.on = on; mockPrevent.cb = cb; return jest.fn() },
 }))
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -25,7 +27,7 @@ const run = jest.spyOn(client.importAPI, 'run')
 const previewCall = jest.spyOn(client.importAPI, 'preview')
 const file = () => ({ part: { uri: 'x' }, name: 'sets.csv', size: 10, dispose: jest.fn() })
 const draft = (p = makePreview()) => { const f = file(); useImportDraft.getState().set(f, p); return f }
-const importButton = (n: number) => screen.getByRole('button', { name: n === 0 ? 'Nothing to import' : n === 1 ? 'Import 1 workout' : `Import ${n} workouts` })
+const importButton = (n: number) => screen.getByRole('button', { name: n === 1 ? 'Import 1 workout' : `Import ${n} workouts` })
 const disabled = (el: { props: { accessibilityState?: { disabled?: boolean } } }) => !!el.props.accessibilityState?.disabled
 
 beforeEach(() => { useImportDraft.getState().clear() })
@@ -77,13 +79,13 @@ describe('ImportReview', () => {
     previewCall.mockResolvedValue(first)
     await render(<ImportReview />)
     expect(screen.getByText('Choose the weight unit to continue.')).toBeTruthy()
-    expect(disabled(importButton(3))).toBe(true)
+    expect(disabled(screen.getByRole('button', { name: 'Import workouts' }))).toBe(true)
 
     await fireEvent.press(screen.getByRole('radio', { name: 'kg' }))
-    expect(disabled(importButton(3))).toBe(true)
+    expect(disabled(screen.getByRole('button', { name: 'Import workouts' }))).toBe(true)
     await fireEvent.press(screen.getByRole('radio', { name: /Day first/ }))
     await waitFor(() => expect(previewCall).toHaveBeenCalled())
-    expect(disabled(importButton(3))).toBe(true)
+    await waitFor(() => expect(disabled(importButton(3))).toBe(true))
 
     await fireEvent.press(screen.getByRole('button', { name: /^Zottman Curl/ }))
     await waitFor(() => expect(screen.getByText('→ Zottman Curl')).toBeTruthy())
@@ -178,12 +180,78 @@ describe('ImportReview', () => {
     await waitFor(() => expect(screen.getByText('Import finished')).toBeTruthy())
   })
 
-  it('says why nothing can be imported when every workout is already held', async () => {
-    draft(makePreview({ workouts: 3, already_imported: 3 }))
+  it('with every workout already held, shows the card and why, and the one action is Done', async () => {
+    draft(makePreview({ workouts: 3, already_imported: 3, needs_unit: true, exercises: [exercise({ source_name: 'Zz Lift' })] }))
     await render(<ImportReview />)
     expect(screen.getByText('Nothing new in this file')).toBeTruthy()
-    expect(disabled(importButton(0))).toBe(true)
-    expect(screen.queryByText(/Import 0 workouts/)).toBeNull()
+    expect(screen.getByText(/All 3 workouts in it are already in Lyftr\./)).toBeTruthy()
+    expect(screen.queryByText(/is already in Lyftr and will be skipped|are already in Lyftr and will be skipped/)).toBeNull()
+    expect(screen.queryByText('Zz Lift')).toBeNull()
+    expect(screen.queryByText('Choose the weight unit to continue.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
+    expect(mockReplace).toHaveBeenCalledWith('/settings/data')
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('holds the dates back until the date order is chosen, then shows them', async () => {
+    const p = makePreview({ needs_date_order: true, months: [{ month: '2026-03', workouts: 1 }, { month: '2026-04', workouts: 2 }] })
+    draft(p)
+    previewCall.mockResolvedValue(p)
+    await render(<ImportReview />)
+    expect(screen.getByText('Choose the date order below to see the dates')).toBeTruthy()
+    expect(screen.queryByText('Mar 1, 2026 to Mar 20, 2026')).toBeNull()
+    expect(screen.queryByRole('image')).toBeNull()
+    expect(screen.getByLabelText('3 Workouts')).toBeTruthy()
+    expect(disabled(screen.getByRole('button', { name: 'Import workouts' }))).toBe(true)
+    expect(screen.getByText('Choose the date order to continue.')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: /Day first/ }))
+    await waitFor(() => expect(screen.getByText('Mar 1, 2026 to Mar 20, 2026')).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'Import 3 workouts' })).toBeTruthy()
+  })
+
+  it('lists the notes from the file under the card, one line each, with where it first happened', async () => {
+    draft(makePreview({ warnings: [{ code: 'unreadable_value', count: 2, detail: 'weight: line 4' }, { code: 'brand_new_code', count: 1, detail: 'x' }] }))
+    await render(<ImportReview />)
+    expect(screen.getByText(/Notes from the file/)).toBeTruthy()
+    expect(screen.getByText(/2 values could not be read and were left blank\. First: weight on line 4\./)).toBeTruthy()
+    expect(screen.getByText(/1 other note about the file/)).toBeTruthy()
+  })
+
+  it('stays put on Back while the import runs, and says why', async () => {
+    draft()
+    let finish: (r: { imported: number; skipped_duplicates: number; created_exercises: number; warnings: [] }) => void = () => {}
+    run.mockReturnValue(new Promise((r) => { finish = r }))
+    await render(<ImportReview />)
+    expect(mockPrevent.on).toBe(false)
+    await fireEvent.press(importButton(3))
+    await waitFor(() => expect(screen.getByText('Importing 3 workouts')).toBeTruthy())
+    expect(mockPrevent.on).toBe(true)
+    expect(screen.queryByText(/still running/)).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Go back' }))
+    expect(screen.getByText('The import is still running. Stay on this page until it finishes.')).toBeTruthy()
+    expect(mockReplace).not.toHaveBeenCalledWith('/settings/data')
+    await act(async () => { finish({ imported: 3, skipped_duplicates: 0, created_exercises: 0, warnings: [] }) })
+    await waitFor(() => expect(screen.getByText('Import finished')).toBeTruthy())
+    expect(screen.queryByText(/still running/)).toBeNull()
+  })
+
+  it('does not drop the file while a run that left the page is still reading it', async () => {
+    jest.useFakeTimers()
+    try {
+      const f = draft()
+      let finish: (r: { imported: number; skipped_duplicates: number; created_exercises: number; warnings: [] }) => void = () => {}
+      run.mockReturnValue(new Promise((r) => { finish = r }))
+      const { unmount } = await render(<ImportReview />)
+      await fireEvent.press(importButton(3))
+      await unmount()
+      await act(async () => { jest.runAllTimers() })
+      expect(useImportDraft.getState().file).toBe(f)
+      await act(async () => { finish({ imported: 3, skipped_duplicates: 0, created_exercises: 0, warnings: [] }) })
+      expect(useImportDraft.getState().file).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('groups every count the way the stat tiles do', async () => {
