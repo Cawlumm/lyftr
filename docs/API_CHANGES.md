@@ -79,11 +79,17 @@ rather than ended cleanly, so a client sees a failed request, never a truncated 
   lbs whatever the account's display unit. Every exercise reference carries the server's `id`, its `name` and a key that
   survives a move: `oedb_id` and `slug` for a catalog exercise, `custom_uuid` for one the user made. Exercise photos and
   the live-workout draft are not included.
-- `csv`: workouts only, one row per set, in the `set_rows` layout (lossy: durations rounded to the minute), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
-  Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`. The weight is in the account's unit, named
+- `csv`: workouts only, one row per set, in the `set_rows` layout (Lyftr imports it back unchanged), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
+  Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE, Superset, Tracking Type, Duration (s), UTC Offset`. The weight is in the account's unit, named
   in the header. `Date` is the wall clock where the workout happened (`YYYY-MM-DD HH:MM:SS`, from the workout's own
   `tz_offset_minutes`). `Duration` is `1h 5m` or `45m`. A warm-up set's `Set Order` is `W`; working sets count from 1.
   `Notes` is the exercise's note.
+  `Superset` is the exercise's group number within the workout, empty when none. `Tracking Type` is the exercise's type for
+  the account (`weight_reps`, `reps`, `time`, `distance_time`, `time_weight`); an import gives a new custom exercise that
+  type and leaves an existing one as it is. `Duration (s)` is the exact workout length, read in preference to the rounded
+  `Duration`. A workout with no exercises, or an exercise with no sets, is one row with the set fields empty. A text cell
+  opening with `=`, `+`, `-`, `@`, tab or CR is written with a leading `'` (formula injection) and the importer strips
+  exactly one. `UTC Offset` is the workout's `tz_offset_minutes` as `-05:00` (empty when unknown); with it the importer restores the exact instant and offset whatever the importing account's timezone. Files without the last four columns import as before.
 
 `lyftr-api export --email <address> [--format json|csv] [--out <file>]` writes the same files from the server's shell.
 

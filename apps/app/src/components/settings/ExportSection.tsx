@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { ActivityIndicator, Platform, View } from 'react-native'
 import { todayStr, useAsyncAction, useTranslation } from '@lyftr/shared'
 import { Alert, SettingsGroup, SettingsRow } from '../ui'
 import { FileJson, FileSpreadsheet } from '../ui/icons'
@@ -23,15 +23,20 @@ export function ExportSection() {
   const { t } = useTranslation()
   const { accent } = useTheme()
   const [active, setActive] = useState<ExportFormat | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
 
   const run = useAsyncAction(async (format: ExportFormat) => {
     setActive(format)
+    setSaved(null)
     try {
       const text = await client.exportAPI.download(format)
+      const fileName = `lyftr-export-${todayStr()}.${format}`
       await saveExport(
-        { text, fileName: `lyftr-export-${todayStr()}.${format}`, mimeType: FORMATS[format].mimeType },
+        { text, fileName, mimeType: FORMATS[format].mimeType },
         { dialogTitle: t('settings.data.export.shareTitle') },
       )
+      // A phone's share sheet is its own confirmation; a browser download just happens.
+      if (Platform.OS === 'web') setSaved(fileName)
     } finally {
       setActive(null)
     }
@@ -62,6 +67,9 @@ export function ExportSection() {
           onPress={press(CSV_EXPORT)}
         />
       </SettingsGroup>
+      {saved && !run.error ? (
+        <Alert variant="success" size="compact">{t('settings.data.export.saved', { name: saved })}</Alert>
+      ) : null}
       {run.error ? <Alert variant="error" size="compact">{run.error}</Alert> : null}
     </View>
   )

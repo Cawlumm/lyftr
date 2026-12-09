@@ -468,7 +468,11 @@ export interface ImportWarning {
   /** Stable code; the wording lives in the catalog (see `warningLine`). */
   code: string
   count: number
-  /** For set_type_flattened: dropset, failure or other. */
+  /**
+   * The first occurrence, by code: set_type_flattened is dropset, failure or other; unreadable_value
+   * is "<field>: line N" or "duration: <text>"; row_skipped is "line N"; workout_unreadable_date is
+   * the file's date text; workout_too_large is "<title> YYYY-MM-DD". See `warningDetail`.
+   */
   detail?: string
 }
 

@@ -136,10 +136,12 @@ function MatchedRow({ exercise, choice, onPress }: { exercise: ImportPreviewExer
   const { t } = useTranslation()
   const lyftrName = choice.kind === 'existing' ? choice.name : exercise.match?.name ?? exercise.source_name
   const howKey = choice.kind === 'match' ? matchHowKey(exercise.match?.how) : null
+  // The same name needs no arrow: it would only say the row twice.
+  const same = lyftrName.trim().toLowerCase() === exercise.source_name.trim().toLowerCase()
   return (
     <TapRow onPress={onPress}>
       <Name exercise={exercise} beside>
-        <AppText variant="caption" color="secondary">{t('settings.data.import.exercises.row.matchedTo', { name: lyftrName })}</AppText>
+        {same ? null : <AppText variant="caption" color="secondary">{t('settings.data.import.exercises.row.matchedTo', { name: lyftrName })}</AppText>}
       </Name>
       {howKey ? <Tag label={t(howKey)} /> : null}
     </TapRow>
