@@ -182,12 +182,12 @@ func TestDateLayouts(t *testing.T) {
 		"March 1, 2026, 6:30 PM":    "2026-03-01 18:30:00",
 		"2026-03-01T18:30:00-05:00": "2026-03-01 18:30:00",
 	} {
-		w, _, ok := parseWhen(in)
+		w, _, ok := parseWhen(in, "")
 		if !ok || w.Format("2006-01-02 15:04:05") != want {
 			t.Errorf("parseWhen(%q) = %v, %v, want %s", in, w, ok, want)
 		}
 	}
-	if _, abs, _ := parseWhen("2026-03-01T18:30:00-05:00"); abs == nil {
+	if _, abs, _ := parseWhen("2026-03-01T18:30:00-05:00", ""); abs == nil {
 		t.Error("an offset in the file should be kept")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 
@@ -20,6 +21,10 @@ import (
 // MaxImportBytes bounds the uploaded file; routes.go raises the body cap to match.
 const MaxImportBytes = 20 << 20
 
+// ImportBodyLimit is the request cap: the file plus room for the form's other parts, so a file
+// at the limit is refused by the file check with its own code rather than by the body cap.
+const ImportBodyLimit = MaxImportBytes + 1<<20
+
 const kgToLbs = 2.20462
 
 // importOptions is the JSON in the multipart field "options". Every field is optional.
@@ -30,6 +35,8 @@ type importOptions struct {
 	Timezone string `json:"timezone"`
 	// Mapping answers a source exercise name with an exercise id, or {"new": {...}} to create one.
 	Mapping map[string]json.RawMessage `json:"mapping"`
+	// DateOrder is "dmy" or "mdy", read only when the file's slash dates fit both.
+	DateOrder string `json:"date_order"`
 }
 
 type newExerciseChoice struct {
@@ -54,7 +61,7 @@ type importPlan struct {
 func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, bool) {
 	var opts importOptions
 	if err := c.Request.ParseMultipartForm(1 << 20); err != nil {
-		utils.BindError(c, err)
+		importReadFailure(c, err)
 		return nil, opts, false
 	}
 	file, _, err := c.Request.FormFile("file")
@@ -65,7 +72,7 @@ func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, boo
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, MaxImportBytes+1))
 	if err != nil {
-		utils.BindError(c, err)
+		importReadFailure(c, err)
 		return nil, opts, false
 	}
 	if len(data) > MaxImportBytes {
@@ -79,10 +86,20 @@ func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, boo
 			return nil, opts, false
 		}
 	}
-	parsed, err := importer.Parse(data)
+	if opts.DateOrder != "" && opts.DateOrder != importer.OrderDMY && opts.DateOrder != importer.OrderMDY {
+		utils.Fail(c, utils.CodeImportOptionsInvalid, nil)
+		return nil, opts, false
+	}
+	parsed, err := importer.ParseWithOrder(data, opts.DateOrder)
 	switch {
 	case errors.Is(err, importer.ErrEmptyFile):
 		utils.Fail(c, utils.CodeImportEmpty, nil)
+		return nil, opts, false
+	case errors.Is(err, importer.ErrTooComplex):
+		utils.Fail(c, utils.CodeImportTooComplex, nil)
+		return nil, opts, false
+	case errors.Is(err, importer.ErrDateOrderConflict):
+		utils.Fail(c, utils.CodeImportDateOrderConflict, nil)
 		return nil, opts, false
 	case err != nil:
 		utils.Fail(c, utils.CodeImportUnknownFormat, nil)
@@ -95,6 +112,17 @@ func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, boo
 		}
 	}
 	return parsed, opts, true
+}
+
+// importReadFailure answers a request body that could not be read: over the cap is the
+// file being too large, anything else is the usual body failure.
+func importReadFailure(c *gin.Context, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		utils.Fail(c, utils.CodeImportTooLarge, nil)
+		return
+	}
+	utils.BindError(c, err)
 }
 
 // weightUnit is the unit the file's weights are in: its own headers first, then what the
@@ -129,10 +157,6 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	if utils.DBError(c, err) {
 		return
 	}
-	known, err := h.s.Workout.ImportedKeys(uid)
-	if utils.DBError(c, err) {
-		return
-	}
 	m := importer.NewMatcher(cands)
 
 	type previewExercise struct {
@@ -149,7 +173,16 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	first, last := time.Time{}, time.Time{}
 	for _, w := range f.Workouts {
 		sets += w.SetCount()
-		if known[w.Key(f.Format)] {
+		req, err := h.workoutRequest(uid, w, unit, opts.Timezone, nil)
+		if err != nil {
+			utils.Fail(c, utils.CodeUnknownTimezone, map[string]any{"timezone": opts.Timezone})
+			return
+		}
+		held, err := h.s.Workout.HoldsWorkout(uid, req, w.Key(f.Format), w.Wall)
+		if utils.DBError(c, err) {
+			return
+		}
+		if held {
 			dupes++
 		}
 		if first.IsZero() || w.Wall.Before(first) {
@@ -191,6 +224,7 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 		"format":           f.Format,
 		"unit":             unit,
 		"needs_unit":       unit == "",
+		"needs_date_order": f.NeedsDateOrder,
 		"workouts":         len(f.Workouts),
 		"sets":             sets,
 		"first_date":       first.Format("2006-01-02"),
@@ -240,6 +274,10 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 	}
 	if unit == "" {
 		utils.Fail(c, utils.CodeImportUnitRequired, nil)
+		return
+	}
+	if f.NeedsDateOrder {
+		utils.Fail(c, utils.CodeImportDateOrderRequired, nil)
 		return
 	}
 	mapped, ok := readMapping(opts.Mapping)
@@ -345,7 +383,7 @@ func (h *Handler) ImportWorkouts(c *gin.Context) {
 			utils.Fail(c, utils.CodeUnknownTimezone, map[string]any{"timezone": opts.Timezone})
 			return
 		}
-		made, err := h.s.Workout.ImportWorkout(uid, req, key)
+		made, err := h.s.Workout.ImportWorkout(uid, req, key, w.Wall)
 		if utils.IsForeignKeyViolation(err) {
 			utils.Fail(c, utils.CodeUnknownExercises, nil)
 			return

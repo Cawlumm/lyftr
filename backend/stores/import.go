@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -101,17 +102,41 @@ func (s *WorkoutStore) ImportedKeys(uid int64) (map[string]bool, error) {
 	return out, rows.Err()
 }
 
+// heldWorkoutSQL finds a workout the user already has: the same import key, or one of that name
+// that started in the same second (stored times carry fractions, a CSV's do not) or whose own
+// local wall clock, by its stored offset, reads as the CSV's. The second form is what a Lyftr
+// export writes (see ExportStore.WriteWorkoutsCSV), and it holds when the account's zone is
+// not the one the workout happened in.
+const heldWorkoutSQL = `SELECT COUNT(*) FROM workouts WHERE user_id = ? AND (import_key = ? OR (name = ? AND (
+	replace(substr(started_at, 1, 19), 'T', ' ') = ?
+	OR datetime(replace(substr(started_at, 1, 19), 'T', ' '), CAST(COALESCE(tz_offset_minutes, 0) AS TEXT) || ' minutes') = ?)))`
+
+type queryRower interface {
+	QueryRow(query string, args ...any) *sql.Row
+}
+
+func holdsWorkout(q queryRower, uid int64, req models.CreateWorkoutRequest, key string, wall time.Time) (bool, error) {
+	var n int
+	err := q.QueryRow(heldWorkoutSQL, uid, key, req.Name,
+		req.StartedAt.UTC().Format("2006-01-02 15:04:05"), wall.Format("2006-01-02 15:04:05")).Scan(&n)
+	return n > 0, err
+}
+
+// HoldsWorkout reports whether an import of req would be skipped as already there.
+func (s *WorkoutStore) HoldsWorkout(uid int64, req models.CreateWorkoutRequest, key string, wall time.Time) (bool, error) {
+	return holdsWorkout(s.db, uid, req, key, wall)
+}
+
 // ImportWorkout stores one imported workout in its own transaction: no progression, no PR
-// snapshot, nothing staged. created is false when the user already holds it (same import key,
-// or a workout of that name at that instant).
-func (s *WorkoutStore) ImportWorkout(uid int64, req models.CreateWorkoutRequest, key string) (created bool, err error) {
+// snapshot, nothing staged. created is false when the user already holds it (heldWorkoutSQL);
+// wall is the date and time as the file wrote it.
+func (s *WorkoutStore) ImportWorkout(uid int64, req models.CreateWorkoutRequest, key string, wall time.Time) (created bool, err error) {
 	err = inTxDo(s.db, func(tx *sql.Tx) error {
-		var n int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM workouts WHERE user_id = ? AND (import_key = ? OR (name = ? AND started_at = ?))`,
-			uid, key, req.Name, req.StartedAt).Scan(&n); err != nil {
+		held, err := holdsWorkout(tx, uid, req, key, wall)
+		if err != nil {
 			return err
 		}
-		if n > 0 {
+		if held {
 			return nil
 		}
 		id, err := createWorkoutTx(tx, uid, req)

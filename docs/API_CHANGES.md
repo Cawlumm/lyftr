@@ -26,7 +26,13 @@ Nothing is stored between the two calls.
   when the file has no weight unit and none was sent (`400 IMPORT_UNIT_REQUIRED`), when a source name matches nothing and
   has no mapping (`400 IMPORT_EXERCISES_UNMAPPED`), or when a mapped id is not an exercise the caller may log
   (`400 UNKNOWN_EXERCISES`). Other codes: `IMPORT_FILE_MISSING`, `IMPORT_FORMAT_UNKNOWN` (422), `IMPORT_FILE_EMPTY` (422),
-  `IMPORT_FILE_TOO_LARGE` (413), `IMPORT_OPTIONS_INVALID`.
+  `IMPORT_FILE_TOO_LARGE` (413), `IMPORT_FILE_TOO_COMPLEX` (422: over 64 columns, a 64 KB line, 2,000 exercise names or
+  20,000 workouts), `IMPORT_OPTIONS_INVALID`.
+- Slash dates: the order is read from the file when a day or month over 12 settles it (`IMPORT_DATE_ORDER_CONFLICT` if
+  rows disagree). When every date fits both, preview answers `needs_date_order: true` and import needs
+  `options.date_order` (`"dmy"` or `"mdy"`), else `400 IMPORT_DATE_ORDER_REQUIRED`.
+- A workout is "already imported" when its import key matches, or one of the same name started in the same second, or
+  its local clock time by its own stored offset reads as the file's (so a Lyftr export re-imports as skipped).
 - Clock times in the file are read in `timezone`, else the account's zone. Weights are stored in lb. Importing the same
   file again skips workouts already imported (`workouts.import_key`, new column).
 - Hevy `failure`/`dropset` sets and unknown Strong set orders import as normal sets (counted in `warnings`); `W` is a warm-up.

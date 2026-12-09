@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,12 @@ const (
 var (
 	ErrUnknownFormat = errors.New("not a Strong, Hevy or Lyftr CSV")
 	ErrEmptyFile     = errors.New("no workouts in the file")
+	// ErrTooComplex is a file past the limits below: too many columns, a line too long, or too
+	// many workouts or distinct exercises to be a workout log.
+	ErrTooComplex = errors.New("file has too many columns, workouts or exercises")
+	// ErrDateOrderConflict is a file whose slash dates put the day first in some rows and the
+	// month first in others.
+	ErrDateOrderConflict = errors.New("dates in the file mix day-first and month-first")
 )
 
 // Warning is something the importer changed or could not read. Code is stable for clients to
@@ -100,8 +107,29 @@ func (w Workout) SetCount() int {
 	return n
 }
 
+const (
+	maxColumns   = 64
+	maxLineBytes = 64 << 10
+	// maxLineSeparators bounds the fields one line can hold however long it is; real rows have
+	// the header's count plus a few commas inside quoted notes.
+	maxLineSeparators = 256
+	maxExerciseNames  = 2000
+	maxWorkouts       = 20000
+)
+
+// DateOrder says how a slash date such as 03/04/2026 reads: "dmy" or "mdy".
+const (
+	OrderDMY = "dmy"
+	OrderMDY = "mdy"
+)
+
 type File struct {
-	Format Format
+	// DateOrder is the order slash dates were read in, "" when the file has none.
+	DateOrder string
+	// NeedsDateOrder is set when every slash date could be read either way and the caller named
+	// no order. The workouts are then read month first, for a preview only; an import must ask.
+	NeedsDateOrder bool
+	Format         Format
 	// Unit is "kg" or "lb" when a header names it, else "" and the caller must ask.
 	Unit     string
 	Workouts []Workout
@@ -214,14 +242,18 @@ var wallLayouts = []string{
 	"2 Jan 2006, 15:04", "2 Jan 2006, 3:04 PM", "2 Jan 2006 15:04", "2 Jan 2006, 15:04:05",
 	"January 2, 2006, 3:04 PM", "January 2, 2006 3:04 PM", "Jan 2, 2006, 3:04 PM", "Jan 2, 2006 3:04 PM",
 	"Jan 2, 2006, 15:04", "January 2, 2006, 15:04", "2006/01/02 15:04:05", "2006/01/02 15:04",
-	"01/02/2006 15:04:05", "01/02/2006 15:04", "2006-01-02",
+	"2006-01-02",
 }
+
+var slashTails = []string{" 15:04:05", " 15:04", " 3:04:05 PM", " 3:04 PM", ""}
+
+var slashDate = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/\d{4}\b`)
 
 var absoluteLayouts = []string{time.RFC3339, "2006-01-02T15:04:05Z0700", "2006-01-02 15:04:05Z07:00", "2006-01-02 15:04:05 -0700"}
 
 // parseWhen reads a date. A file that writes an offset is read as that instant; every other
-// layout is a wall clock.
-func parseWhen(s string) (wall time.Time, abs *time.Time, ok bool) {
+// layout is a wall clock. order reads d/m/yyyy dates: OrderDMY, else month first.
+func parseWhen(s, order string) (wall time.Time, abs *time.Time, ok bool) {
 	for _, l := range absoluteLayouts {
 		if t, err := time.Parse(l, s); err == nil {
 			_, off := t.Zone()
@@ -234,7 +266,60 @@ func parseWhen(s string) (wall time.Time, abs *time.Time, ok bool) {
 			return t, nil, true
 		}
 	}
+	if slashDate.MatchString(s) {
+		head := "1/2/2006"
+		if order == OrderDMY {
+			head = "2/1/2006"
+		}
+		for _, tail := range slashTails {
+			if t, err := time.Parse(head+tail, s); err == nil {
+				return t, nil, true
+			}
+		}
+	}
 	return time.Time{}, nil, false
+}
+
+// inferOrder reads the order from the slash dates in a column: a first field over 12 is a day,
+// so is a second field over 12 a month-first date's day. "" means every date fits both.
+func inferOrder(dates []string) (string, error) {
+	dayFirst, monthFirst := false, false
+	for _, d := range dates {
+		m := slashDate.FindStringSubmatch(strings.TrimSpace(d))
+		if m == nil {
+			continue
+		}
+		a, _ := strconv.Atoi(m[1])
+		b, _ := strconv.Atoi(m[2])
+		dayFirst = dayFirst || a > 12
+		monthFirst = monthFirst || b > 12
+	}
+	switch {
+	case dayFirst && monthFirst:
+		return "", ErrDateOrderConflict
+	case dayFirst:
+		return OrderDMY, nil
+	case monthFirst:
+		return OrderMDY, nil
+	}
+	return "", nil
+}
+
+// checkBounds refuses a file before any of it is split into fields: one line of nothing but
+// commas would otherwise become millions of empty strings.
+func checkBounds(data []byte, delim byte) error {
+	for len(data) > 0 {
+		line := data
+		if i := bytes.IndexByte(data, '\n'); i >= 0 {
+			line, data = data[:i], data[i+1:]
+		} else {
+			data = nil
+		}
+		if len(line) > maxLineBytes || bytes.Count(line, []byte{delim}) > maxLineSeparators {
+			return ErrTooComplex
+		}
+	}
+	return nil
 }
 
 // ParseDuration reads "1h 5m", "45m", "1h 5m 30s", "01:02:00", "62:10" (minutes:seconds) or
@@ -316,10 +401,18 @@ const (
 
 // Parse reads a whole export. Rows it cannot use are skipped and counted in File.Warnings;
 // a file with no usable workout is ErrEmptyFile and one with unrecognisable columns ErrUnknownFormat.
-func Parse(data []byte) (*File, error) {
+func Parse(data []byte) (*File, error) { return ParseWithOrder(data, "") }
+
+// ParseWithOrder is Parse for a caller that knows how slash dates read ("dmy" or "mdy"). The
+// file's own dates settle it when they can; order is used only when they cannot.
+func ParseWithOrder(data []byte, order string) (*File, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	delim := detectDelimiter(data)
+	if err := checkBounds(data, byte(delim)); err != nil {
+		return nil, err
+	}
 	r := csv.NewReader(bytes.NewReader(data))
-	r.Comma = detectDelimiter(data)
+	r.Comma = delim
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
 	header, err := r.Read()
@@ -329,11 +422,59 @@ func Parse(data []byte) (*File, error) {
 		}
 		return nil, ErrUnknownFormat
 	}
+	if len(header) > maxColumns {
+		return nil, ErrTooComplex
+	}
+	columnCount := len(header)
 	cols, format, err := readColumns(header)
 	if err != nil {
 		return nil, err
 	}
 	f := &File{Format: format, Unit: cols.unit}
+
+	type record struct {
+		row  []string
+		line int
+	}
+	var recs []record
+	lineNo := 1
+	for {
+		row, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		lineNo++
+		if err != nil || len(row) > columnCount+8 {
+			f.Warnings.Add(WarnRowSkipped, "line "+strconv.Itoa(lineNo))
+			continue
+		}
+		recs = append(recs, record{row, lineNo})
+	}
+	dates := make([]string, len(recs))
+	for i, rc := range recs {
+		dates[i] = cell(rc.row, cols.date)
+	}
+	inferred, err := inferOrder(dates)
+	if err != nil {
+		return nil, err
+	}
+	if order != OrderDMY && order != OrderMDY {
+		order = ""
+	}
+	hasSlash := false
+	for _, d := range dates {
+		hasSlash = hasSlash || slashDate.MatchString(d)
+	}
+	switch {
+	case inferred != "":
+		order = inferred
+	case hasSlash && order == "":
+		f.NeedsDateOrder = true
+	}
+	if hasSlash {
+		f.DateOrder = order
+	}
+	names := map[string]bool{}
 
 	type block struct {
 		ex         Exercise
@@ -346,17 +487,8 @@ func Parse(data []byte) (*File, error) {
 	}
 	byKey := map[string]*draft{}
 	var drafts []*draft
-	lineNo := 1
-	for {
-		row, err := r.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		lineNo++
-		if err != nil {
-			f.Warnings.Add(WarnRowSkipped, "line "+strconv.Itoa(lineNo))
-			continue
-		}
+	for _, rc := range recs {
+		row, lineNo := rc.row, rc.line
 		dateText := cell(row, cols.date)
 		title := cell(row, cols.title)
 		name := cell(row, cols.exercise)
@@ -367,7 +499,7 @@ func Parse(data []byte) (*File, error) {
 		if setOrder == "rest timer" || name == "" {
 			continue
 		}
-		wall, abs, ok := parseWhen(dateText)
+		wall, abs, ok := parseWhen(dateText, order)
 		if !ok {
 			f.Warnings.Add(WarnWorkoutNoDate, dateText)
 			continue
@@ -375,9 +507,15 @@ func Parse(data []byte) (*File, error) {
 		if title == "" {
 			title = "Workout"
 		}
-		k := dateText + "\x00" + title
+		if names[name] = true; len(names) > maxExerciseNames {
+			return nil, ErrTooComplex
+		}
+		k := wall.Format("2006-01-02T15:04:05") + "\x00" + title
 		d := byKey[k]
 		if d == nil {
+			if len(byKey) >= maxWorkouts {
+				return nil, ErrTooComplex
+			}
 			d = &draft{w: Workout{Title: title, Wall: wall, Absolute: abs}}
 			byKey[k] = d
 			drafts = append(drafts, d)
@@ -388,7 +526,7 @@ func Parse(data []byte) (*File, error) {
 					f.Warnings.Add(WarnUnreadableValue, "duration: "+cell(row, cols.duration))
 				}
 			} else if cols.end >= 0 {
-				if end, _, ok := parseWhen(cell(row, cols.end)); ok && end.After(wall) {
+				if end, _, ok := parseWhen(cell(row, cols.end), order); ok && end.After(wall) {
 					d.w.Duration = int(end.Sub(wall).Seconds())
 				}
 			}

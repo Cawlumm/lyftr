@@ -442,13 +442,6 @@ func TestImport_LyftrOwnExport(t *testing.T) {
 	if count(t, `SELECT COUNT(*) FROM sets WHERE is_warmup = 1`) != 1 {
 		t.Error("the W row should be the warm-up")
 	}
-
-	// A workout logged in the app at the same moment under the same name is not doubled either.
-	db.DB.Exec(`UPDATE workouts SET import_key = NULL`)
-	code, body = postImport(t, uid, false, file, nil)
-	if code != 200 || dataOf(body)["imported"] != float64(0) || dataOf(body)["skipped_duplicates"] != float64(2) {
-		t.Errorf("re-import over app-logged workouts = %d %v", code, body)
-	}
 }
 
 func TestImport_RefusesWhatItCannotRead(t *testing.T) {
@@ -492,5 +485,116 @@ func TestImport_AWorkoutOverTheSetCapIsSkippedWithAWarning(t *testing.T) {
 	w := d["warnings"].([]any)
 	if len(w) != 1 || w[0].(map[string]any)["code"] != "workout_too_large" {
 		t.Errorf("warnings = %v", w)
+	}
+}
+
+func TestImport_SkipsAWorkoutLoggedInTheApp(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	setUserTimezone(t, uid, "Asia/Tokyo") // not where the workout happened
+	ids := seedCatalog(t, "plank")
+
+	// Logged the normal way, with fractions of a second, in New York (-300).
+	c, w := newContext(uid, http.MethodPost, "/api/v1/workouts", map[string]any{
+		"name": "Push A", "started_at": "2026-03-01T23:30:00.456Z", "tz_offset_minutes": -300,
+		"exercises": []map[string]any{{"exercise_id": ids["plank"], "sets": []map[string]any{{"reps": 1}}}},
+	})
+	th.CreateWorkout(c)
+	if w.Code != 201 {
+		t.Fatalf("create = %d %s", w.Code, w.Body)
+	}
+	// What the exporter writes for it: local time by the workout's own offset.
+	file := []byte("Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE\n" +
+		"2026-03-01 18:30:00,Push A,0m,Plank,1,0,1,0,0,,,\n")
+	opts := map[string]any{"mapping": map[string]any{"Plank": ids["plank"]}}
+
+	code, body := postImport(t, uid, true, file, opts)
+	if code != 200 || dataOf(body)["already_imported"] != float64(1) {
+		t.Errorf("preview = %d %v", code, body)
+	}
+	code, body = postImport(t, uid, false, file, opts)
+	if code != 200 || dataOf(body)["imported"] != float64(0) || dataOf(body)["skipped_duplicates"] != float64(1) {
+		t.Errorf("import = %d %v", code, body)
+	}
+	if n := count(t, `SELECT COUNT(*) FROM workouts`); n != 1 {
+		t.Errorf("workouts = %d, want the one logged in the app", n)
+	}
+	// Same time, another name, is a different workout.
+	other := bytes.Replace(file, []byte("Push A"), []byte("Push B"), 1)
+	if code, body = postImport(t, uid, false, other, opts); dataOf(body)["imported"] != float64(1) {
+		t.Errorf("other name = %d %v", code, body)
+	}
+}
+
+func TestImport_FileTooLargeAndTooComplex(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+
+	// A body the route's cap cuts off answers as the file being too large.
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "export.csv")
+	fw.Write(bytes.Repeat([]byte("x"), 4096))
+	mw.Close()
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request, _ = http.NewRequest(http.MethodPost, "/api/v1/import", &body)
+	c.Request.Header.Set("Content-Type", mw.FormDataContentType())
+	c.Request.Body = http.MaxBytesReader(w, c.Request.Body, 1024)
+	c.Set("user_id", uid)
+	th.ImportWorkouts(c)
+	if got := decodeResponse(t, w); w.Code != 413 || got["code"] != "IMPORT_FILE_TOO_LARGE" {
+		t.Errorf("capped body = %d %v", w.Code, got)
+	}
+	if ImportBodyLimit <= MaxImportBytes {
+		t.Error("the route cap leaves no room for the form around a full-size file")
+	}
+
+	hostile := []byte("Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n" + strings.Repeat(",", 1<<20))
+	for _, preview := range []bool{true, false} {
+		if code, got := postImport(t, uid, preview, hostile, nil); code != 422 || got["code"] != "IMPORT_FILE_TOO_COMPLEX" {
+			t.Errorf("hostile (preview %v) = %d %v", preview, code, got)
+		}
+	}
+}
+
+func TestImport_SlashDateOrder(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	ids := seedCatalog(t, "plank")
+	head := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n"
+	ambiguous := []byte(head + "03/04/2026 10:00:00,W,,Plank,1,0,1\n")
+	mapping := map[string]any{"Plank": ids["plank"]}
+
+	code, body := postImport(t, uid, true, ambiguous, nil)
+	if code != 200 || dataOf(body)["needs_date_order"] != true {
+		t.Errorf("preview = %d %v", code, body)
+	}
+	code, body = postImport(t, uid, false, ambiguous, map[string]any{"mapping": mapping})
+	if code != 400 || body["code"] != "IMPORT_DATE_ORDER_REQUIRED" {
+		t.Errorf("import without an order = %d %v", code, body)
+	}
+	if code, body = postImport(t, uid, false, ambiguous, map[string]any{"mapping": mapping, "date_order": "ymd"}); code != 400 || body["code"] != "IMPORT_OPTIONS_INVALID" {
+		t.Errorf("bad order = %d %v", code, body)
+	}
+	code, body = postImport(t, uid, false, ambiguous, map[string]any{"mapping": mapping, "date_order": "dmy"})
+	if code != 200 || dataOf(body)["imported"] != float64(1) {
+		t.Fatalf("import = %d %v", code, body)
+	}
+	var at string
+	db.DB.QueryRow(`SELECT started_at FROM workouts`).Scan(&at)
+	if !strings.HasPrefix(at, "2026-04-03") {
+		t.Errorf("03/04/2026 read day first = %q, want 3 April", at)
+	}
+
+	// A day over 12 settles it without being asked, whatever order was sent.
+	settled := []byte(head + "13/04/2026 10:00:00,W2,,Plank,1,0,1\n")
+	if code, body = postImport(t, uid, true, settled, nil); dataOf(body)["needs_date_order"] != false {
+		t.Errorf("settled preview = %d %v", code, body)
+	}
+	mixed := []byte(head + "13/04/2026 10:00:00,W,,Plank,1,0,1\n04/13/2026 10:00:00,W,,Plank,1,0,1\n")
+	if code, body = postImport(t, uid, true, mixed, nil); code != 422 || body["code"] != "IMPORT_DATE_ORDER_CONFLICT" {
+		t.Errorf("mixed = %d %v", code, body)
 	}
 }
