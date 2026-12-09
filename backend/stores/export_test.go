@@ -28,6 +28,7 @@ func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOf
 	we1 := mustExec(t, conn, `INSERT INTO workout_exercises (workout_id, exercise_id, order_index, notes, rest_seconds, superset_group) VALUES (?, ?, 0, ?, 120, 1)`, w, cat, "note-"+tag)
 	mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps, weight, is_warmup) VALUES (?, 1, 10, 45, 1)`, we1)
 	mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps, weight, duration, distance, rpe) VALUES (?, 2, 5, 220.462262185, 30, 100, 8.5)`, we1)
+	mustExec(t, conn, `INSERT INTO exercise_tracking_overrides (user_id, exercise_id, tracking_type) VALUES (?, ?, 'duration')`, uid, cat)
 	we2 := mustExec(t, conn, `INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, 1)`, w, cust)
 	mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps, weight) VALUES (?, 1, 8, 100)`, we2)
 
@@ -172,6 +173,17 @@ func TestExportJSONContent(t *testing.T) {
 	ce := doc["custom_exercises"].([]any)[0].(map[string]any)
 	if ce["custom_uuid"] != "uuid-A" || ce["secondary_muscles"].([]any)[0] != "biceps" || ce["instructions"].([]any)[0] != "step one" {
 		t.Errorf("custom exercise = %v", ce)
+	}
+	if ce["tracking_type"] != "weight_reps" {
+		t.Errorf("custom exercise tracking_type = %v", ce["tracking_type"])
+	}
+	ov := doc["tracking_overrides"].([]any)
+	if len(ov) != 1 {
+		t.Fatalf("tracking_overrides = %v", ov)
+	}
+	ovRef := ov[0].(map[string]any)["exercise"].(map[string]any)
+	if ov[0].(map[string]any)["tracking_type"] != "duration" || ovRef["oedb_id"] != "oedb-A" || ovRef["slug"] != "slug-A" || ovRef["name"] != "Catalog A" || ovRef["id"] == nil {
+		t.Errorf("tracking override = %v", ov[0])
 	}
 	ps := doc["programs"].([]any)[0].(map[string]any)["days"].([]any)[0].(map[string]any)["exercises"].([]any)[0].(map[string]any)["sets"].([]any)[0].(map[string]any)
 	if ps["target_weight"] != float64(135) || ps["suggested_weight"] != float64(140) || ps["suggested_reps"] != float64(5) {
@@ -402,3 +414,30 @@ func TestExportDoesNotHoldTheDatabaseWhileWriting(t *testing.T) {
 type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestExportTrackingOverridesAreTheCallersOwn(t *testing.T) {
+	conn := testDB(t)
+	s := NewExportStore(conn)
+	a := seedExportAccount(t, conn, "a@x.com", "AAA", "lbs", 0)
+	b := seedExportAccount(t, conn, "b@x.com", "BBB", "lbs", 0)
+	var shared int64
+	if err := conn.QueryRow(`SELECT id FROM exercises WHERE oedb_id = 'oedb-AAA'`).Scan(&shared); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, conn, `INSERT INTO exercise_tracking_overrides (user_id, exercise_id, tracking_type) VALUES (?, ?, 'distance_duration')`, b, shared)
+
+	docA, _ := exportJSON(t, s, a)
+	ovA := docA["tracking_overrides"].([]any)
+	if len(ovA) != 1 || ovA[0].(map[string]any)["tracking_type"] != "duration" {
+		t.Errorf("A's overrides = %v", ovA)
+	}
+	docB, _ := exportJSON(t, s, b)
+	if len(docB["tracking_overrides"].([]any)) != 2 {
+		t.Errorf("B's overrides = %v", docB["tracking_overrides"])
+	}
+	c := mustExec(t, conn, `INSERT INTO users (email, password_hash) VALUES ('c@x.com', 'x')`)
+	docC, _ := exportJSON(t, s, c)
+	if ov, ok := docC["tracking_overrides"].([]any); !ok || len(ov) != 0 {
+		t.Errorf("C's overrides = %v", docC["tracking_overrides"])
+	}
+}
