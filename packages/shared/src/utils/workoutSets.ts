@@ -2,11 +2,12 @@ import { i18n } from '../i18n'
 import type { Set as WorkoutSet } from '../types'
 import type { Workout } from '../types'
 import { calcVolume, countWorkingSets } from './workout'
+import { formatNumber } from './number'
 import { displayToLbs, displayVolume, displayWeight, resolveWeightLbs } from './weight'
 
-// A set as the workout forms edit it: weight in DISPLAY units. The extra fields have no
-// input on these screens yet, but they ride along untouched so editing a workout never
-// erases what an import or the API wrote. Absent stays absent — never 0.
+// A set as the workout forms edit it: weight in DISPLAY units. Duration and distance ride along
+// untouched so editing a workout never erases what an import or the API wrote; the warm-up flag
+// and RPE have their own menu (SetOptionsSheet). Absent stays absent — never 0.
 export interface FormSet {
   set_number: number
   reps: number
@@ -22,9 +23,20 @@ export interface FormSet {
 
 const EXTRA_KEYS = ['duration', 'distance', 'rpe', 'is_warmup'] as const
 
+// The one rule for an RPE value, shared by the session store and the workout forms: rounded to a
+// half step, held to 0..10 (what the API accepts), and 0, NaN or absent mean unset (undefined).
+export function normaliseRpe(rpe: number | null | undefined): number | undefined {
+  if (rpe == null || !Number.isFinite(rpe)) return undefined
+  return Math.min(10, Math.max(0, Math.round(rpe * 2) / 2)) || undefined
+}
+
 function pickExtras(src: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>>) {
   const out: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>> = {}
   for (const k of EXTRA_KEYS) if (src[k] != null) (out as Record<string, unknown>)[k] = src[k]
+  // A value an older version or an import left out of range would make every save of this workout a 400.
+  const rpe = normaliseRpe(src.rpe)
+  if (rpe == null) delete out.rpe
+  else out.rpe = rpe
   return out
 }
 
@@ -51,6 +63,19 @@ export const formSetToReq = (s: FormSet, unit: string): FormSet => {
 // next added set never repeats a number.
 export const removeFormSet = <T extends { set_number: number }>(sets: T[], index: number): T[] =>
   sets.filter((_, i) => i !== index).map((s, i) => (s.set_number === i + 1 ? s : { ...s, set_number: i + 1 }))
+
+// Set the warm-up flag of one set; numbering and order do not change.
+export const setFormSetWarmup = <T extends { is_warmup?: boolean }>(sets: T[], index: number, on: boolean): T[] =>
+  sets.map((s, i) => (i === index ? { ...s, is_warmup: on } : s))
+
+// Set (or clear, with undefined) the RPE of one set; a cleared one has no key, never 0.
+export const setFormSetRpe = <T extends { rpe?: number }>(sets: T[], index: number, rpe: number | undefined): T[] =>
+  sets.map((s, i) => {
+    if (i !== index) return s
+    const { rpe: _drop, ...rest } = s
+    const value = normaliseRpe(rpe)
+    return (value ? { ...rest, rpe: value } : rest) as T
+  })
 
 // Header summary for a workout form, defined exactly as the saved views define it: working
 // sets only (warm-ups excluded), volume = Σ reps × weight, in the user's unit.
@@ -89,10 +114,58 @@ export function nextIncompleteSet(sets: { completed?: boolean }[], afterIdx: num
   return sets.findIndex((s, i) => i > afterIdx && !s.completed)
 }
 
-// One value per exercise, 0..1: the share of its sets completed. An exercise with no sets
-// is 0, never NaN. Gym Mode draws one progress segment from each.
-export function exerciseFractions(exercises: { sets: { completed?: boolean }[] }[]): number[] {
-  return exercises.map(({ sets }) => (sets.length ? sets.filter((s) => s.completed).length / sets.length : 0))
+// The sets that count toward progress: working sets, and every set for an exercise that is
+// warm-ups only (so it can still be finished).
+type Tickable = { completed?: boolean; is_warmup?: boolean }
+const workingSets = <T extends Tickable>(sets: T[]): T[] => sets.filter((s) => !s.is_warmup)
+
+// Working sets ticked / working sets. Ticking a warm-up moves nothing; a warm-up-only exercise is 0/0.
+export function setProgress(sets: Tickable[]): { done: number; total: number } {
+  const working = workingSets(sets)
+  return { done: working.filter((s) => s.completed).length, total: working.length }
+}
+
+// Every working set ticked; a warm-up-only exercise is done when all of its sets are. No sets is not done.
+export function exerciseDone(sets: Tickable[]): boolean {
+  const working = workingSets(sets)
+  const counted = working.length > 0 ? working : sets
+  return counted.length > 0 && counted.every((s) => s.completed)
+}
+
+// setProgress summed over the session.
+export function sessionProgress(exercises: { sets: Tickable[] }[]): { done: number; total: number } {
+  return exercises.reduce(
+    (acc, ex) => {
+      const p = setProgress(ex.sets ?? [])
+      return { done: acc.done + p.done, total: acc.total + p.total }
+    },
+    { done: 0, total: 0 },
+  )
+}
+
+// Display numbering. The stored set_number stays positional; what a person reads is derived:
+// working sets count 1..n skipping warm-ups, and warm-ups count 1..n among themselves.
+export function setOrdinals(sets: { is_warmup?: boolean }[]): { warmup: boolean; ordinal: number }[] {
+  let warmups = 0
+  let working = 0
+  return sets.map((s) => (s.is_warmup ? { warmup: true, ordinal: ++warmups } : { warmup: false, ordinal: ++working }))
+}
+
+// RPE as the app offers it: 6 to 10 in half steps. A stored value outside this still shows.
+export const RPE_CHOICES: readonly number[] = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
+
+// An RPE in the reader's notation (8.5 / 8,5). 0 or absent is unset: empty.
+export const formatRpe = (n: number | null | undefined): string => (n ? formatNumber(n, { decimals: 1 }) : '')
+
+// One value per exercise, 0..1: the share of its working sets completed (all of its sets when it
+// has only warm-ups). An exercise with no sets is 0, never NaN. Gym Mode draws one progress
+// segment from each.
+export function exerciseFractions(exercises: { sets: Tickable[] }[]): number[] {
+  return exercises.map(({ sets }) => {
+    const working = workingSets(sets)
+    const counted = working.length > 0 ? working : sets
+    return counted.length ? counted.filter((s) => s.completed).length / counted.length : 0
+  })
 }
 
 // Elapsed time for a running workout: h:mm:ss once past an hour, mm:ss below it.

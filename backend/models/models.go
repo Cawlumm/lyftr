@@ -352,7 +352,7 @@ const LbsPerKg = 2.20462
 const (
 	MaxSetDurationSeconds = 86400
 	MaxSetDistanceMeters  = 1000000
-	// MaxRPE is the top of the 1-10 scale; the model does not validate it, the importer does.
+	// MaxRPE is the top of the 1-10 scale; 0 means unset. Held in CreateSetReq's tag and by the importer.
 	MaxRPE = 10
 )
 
@@ -401,7 +401,7 @@ type CreateSetReq struct {
 	Weight    float64 `json:"weight"`
 	Duration  int     `json:"duration" validate:"gte=0,lte=86400"`   // seconds
 	Distance  float64 `json:"distance" validate:"gte=0,lte=1000000"` // meters
-	RPE       float64 `json:"rpe"`
+	RPE       float64 `json:"rpe" validate:"gte=0,lte=10"`
 	IsWarmup  bool    `json:"is_warmup"`
 	// ProgramSetID links this logged set back to the routine set it came from, so
 	// auto-progression (issue #40) can bump exactly that target. nil for sets not

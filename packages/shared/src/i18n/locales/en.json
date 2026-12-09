@@ -1431,10 +1431,10 @@
         "weight": "Weight",
         "done": "Done"
       },
-      "completeSet": "Complete set {{number}}, {{name}}",
-      "completedSet": "Completed set {{number}}, {{name}}",
-      "repsLabel": "Reps, set {{number}}, {{name}}",
-      "weightLabel": "Weight, set {{number}}, {{name}}",
+      "completeSet": "Complete {{set}}, {{name}}",
+      "completedSet": "Completed {{set}}, {{name}}",
+      "repsLabel": "Reps, {{set}}, {{name}}",
+      "weightLabel": "Weight, {{set}}, {{name}}",
       "removeSet": "Remove set",
       "previous": "Previous exercise",
       "addSet": "Add Set",
@@ -1444,6 +1444,7 @@
       "saveFailed": "Failed to save workout",
       "keepGoing": "Keep Going",
       "finishConfirm": {
+        "warmupsOnly": "Only warm-up sets are done. They'll be saved with the workout.",
         "title": "Finish Workout?",
         "message_one": "{{done}} of {{count}} set completed. Workout will be saved.",
         "message_other": "{{done}} of {{count}} sets completed. Workout will be saved.",
@@ -1459,8 +1460,8 @@
         "message": "All progress will be lost."
       },
       "markSetDone": "Set {{number}}, mark done",
-      "timeLabel": "Time, set {{number}}, {{name}}",
-      "distanceLabel": "Distance, set {{number}}, {{name}}"
+      "timeLabel": "Time, {{set}}, {{name}}",
+      "distanceLabel": "Distance, {{set}}, {{name}}"
     },
     "reorder": {
       "title": "Reorder exercises",
@@ -1520,13 +1521,13 @@
         "paused": "Paused",
         "resting": "Rest",
         "over": "Rest over",
-        "upNext": "Set {{next}} up next",
-        "setDone": "Set {{done}} done",
-        "setDonePaused": "Set {{done}} done · paused",
-        "setDoneNext": "Set {{done}} done · set {{next}} next",
-        "setDoneNextExercise": "Set {{done}} done · {{name}} next",
-        "setDoneResting": "Set {{done}} done · resting",
-        "overNext": "Rest over · set {{next}} next"
+        "upNext": "{{next}} up next",
+        "setDone": "{{done}} done",
+        "setDonePaused": "{{done}} done · paused",
+        "setDoneNext": "{{done}} done · {{next}} next",
+        "setDoneNextExercise": "{{done}} done · {{name}} next",
+        "setDoneResting": "{{done}} done · resting",
+        "overNext": "Rest over · {{next}} next"
       },
       "pause": "Pause rest timer",
       "resume": "Resume rest timer",
@@ -1536,7 +1537,18 @@
     },
     "set": {
       "warmup": "Warm-up set",
-      "warmupShort": "W"
+      "warmupShort": "W",
+      "options": "Set options",
+      "optionsFor": "{{set}} options, {{name}}",
+      "numbered": "Set {{number}}",
+      "warmupNumbered": "Warm-up {{number}}",
+      "numberedInline": "set {{number}}",
+      "warmupNumberedInline": "warm-up {{number}}",
+      "warmupToggle": "Warm-up set",
+      "rpe": "RPE",
+      "rpeValue": "RPE {{value}}",
+      "rpeHint": "How hard it felt, 10 = max",
+      "rpeClear": "Clear"
     }
   },
   "gym": {
@@ -1589,10 +1601,10 @@
       "begin": "Begin Exercise"
     },
     "set": {
-      "chip": "Set {{number}}",
-      "chipDone": "Set {{number}}, done",
-      "chipResting": "Set {{number}}, resting",
-      "chipDoneResting": "Set {{number}}, done, resting"
+      "chip": "{{set}}",
+      "chipDone": "{{set}}, done",
+      "chipResting": "{{set}}, resting",
+      "chipDoneResting": "{{set}}, done, resting"
     },
     "target": {
       "label": "Target",
@@ -1601,7 +1613,6 @@
     "supersetNext": "Next: {{name}}, set {{number}}",
     "completeSet": "Complete Set",
     "completed": "Completed",
-    "removeSet": "Remove this set",
     "removeExercise": "Remove this exercise",
     "removeConfirm": {
       "title": "Remove exercise?",
@@ -1619,15 +1630,15 @@
     "superset": {
       "pill": "Superset {{letter}} · Round {{n}} of {{total}}",
       "then": "Then",
-      "thenRest": "Rest {{rest}}, then {{name}} · set {{number}}",
-      "thenStraight": "Straight to {{name}} · set {{number}}, no rest",
+      "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
+      "thenStraight": "Straight to {{name}} · {{set}}, no rest",
       "roundDone": "Round {{n}} of {{total}} done",
       "thisRound": "This round",
       "upNext": "Up next",
       "upNextFinal": "Up next · final round",
       "finalRound": "Final round",
-      "next": "Next: {{name}}, set {{number}}",
-      "upNextTitle": "{{name}} · set {{number}}",
+      "next": "Next: {{name}}, {{set}}",
+      "upNextTitle": "{{name}} · {{set}}",
       "upNextThen": "{{detail}}, then straight to {{name}}",
       "effort": "{{weight}} × {{reps}}"
     },

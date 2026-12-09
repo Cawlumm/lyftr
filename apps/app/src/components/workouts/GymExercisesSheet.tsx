@@ -12,10 +12,12 @@ export type ExercisesSheetMode = 'list' | 'reorder'
 
 export interface ExerciseProgress {
   name: string
-  /** Completed sets. */
+  /** Completed working sets. */
   done: number
-  /** All sets. */
+  /** Working sets (warm-ups excluded). */
   total: number
+  /** Every working set ticked (exerciseDone); falls back to done === total. */
+  finished?: boolean
   /** Set when it is in a superset. */
   superset?: { letter: string; position: number; total: number }
   imageUrl?: string
@@ -28,7 +30,7 @@ export type RowStatus = 'current' | 'done' | 'upcoming'
 
 /** The one being worked is "current" even once its sets are all done: that is where you are. */
 export const rowStatus = (i: number, current: number, e: ExerciseProgress): RowStatus =>
-  i === current ? 'current' : e.total > 0 && e.done === e.total ? 'done' : 'upcoming'
+  i === current ? 'current' : (e.finished ?? (e.total > 0 && e.done === e.total)) ? 'done' : 'upcoming'
 
 const ROW_LABEL = {
   current: 'gym.exercises.rowCurrent',

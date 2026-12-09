@@ -5,7 +5,7 @@ import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useRestTimer } from '../../hooks/useRestTimer'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { interactive } from '../ui/interaction'
-import { fmtClock, formatElapsed, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { fmtClock, formatElapsed, sessionProgress, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 
 // Port of web Layout's ActiveSessionBar — the minimized session pill. Floats above the
 // tab bar on every screen except: the gym overlay (gym layout, open) and the active
@@ -40,8 +40,7 @@ export function SessionPill() {
   // trapping you on one tab.
   if (pathname === '/workouts/active') return null
 
-  const completedSets = session.exercises.reduce((s, ex) => s + ex.sets.filter((set) => set.completed).length, 0)
-  const totalSets = session.exercises.reduce((s, ex) => s + ex.sets.length, 0)
+  const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
 
   const handlePress = () => {
     // Both layouts land on the active screen (gym renders its overlay there); openGym keeps

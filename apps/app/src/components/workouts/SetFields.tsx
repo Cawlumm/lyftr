@@ -359,12 +359,12 @@ function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityL
 
 // Where a warm-up set's number would sit: a "W" read as "Warm-up set". Text, not colour alone.
 // An amber status tile, so a warm-up is told apart without reading the letter.
-export function WarmupMark() {
+export function WarmupMark({ label }: { label?: string }) {
   const { t } = useTranslation()
   const { mode } = useTheme()
   return (
     <View className="h-6 w-6 items-center justify-center rounded-md bg-warning-500/20">
-      <Text accessibilityLabel={t('workouts.set.warmup')} className="font-sans-bold text-sm" style={{ color: semanticInk[mode].warning }}>
+      <Text accessibilityLabel={label ?? t('workouts.set.warmup')} className="font-sans-bold text-sm" style={{ color: semanticInk[mode].warning }}>
         {t('workouts.set.warmupShort')}
       </Text>
     </View>

@@ -8,7 +8,7 @@ import (
 
 func TestSetLimitConstantsMatchTheValidateTags(t *testing.T) {
 	typ := reflect.TypeOf(CreateSetReq{})
-	for field, limit := range map[string]int{"Duration": MaxSetDurationSeconds, "Distance": MaxSetDistanceMeters} {
+	for field, limit := range map[string]int{"Duration": MaxSetDurationSeconds, "Distance": MaxSetDistanceMeters, "RPE": MaxRPE} {
 		f, _ := typ.FieldByName(field)
 		if want := fmt.Sprintf("gte=0,lte=%d", limit); f.Tag.Get("validate") != want {
 			t.Errorf("%s tag = %q, want %q", field, f.Tag.Get("validate"), want)
