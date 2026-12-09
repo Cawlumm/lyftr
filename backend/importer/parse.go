@@ -163,9 +163,12 @@ type columns struct {
 	exercise, setOrder, setType, weight, reps, distance int
 	seconds, rpe, superset                              int
 	trackingType, durationSecs, utcOffset               int
-	// unescape is set for Lyftr's own layout, whose writer prefixes a formula-looking text with
-	// an apostrophe (see stores.CSVTextCell).
-	unescape     bool
+	// lyftr is set for a file written by this version of Lyftr's export, recognised by its
+	// "UTC Offset" or "Tracking Type" column. Only such a file gets what that writer adds: the
+	// formula guard on text, placeholder rows for an empty exercise or workout, and the
+	// superset, tracking type, exact duration and offset columns. Any other set_rows file is
+	// read as it always was.
+	lyftr        bool
 	unit         string
 	distanceUnit string
 }
@@ -213,10 +216,13 @@ func readColumns(header []string) (columns, Format, error) {
 		c.notes, c.wnotes = indexOf(header, "notes"), indexOf(header, "workout notes")
 		c.reps, c.rpe = indexOf(header, "reps"), indexOf(header, "rpe")
 		c.seconds = indexOf(header, "seconds")
-		c.superset = indexOf(header, "superset")
-		c.trackingType, c.durationSecs = indexOf(header, "tracking type"), indexOf(header, "duration (s)")
-		c.utcOffset = indexOf(header, "utc offset")
-		c.unescape = true
+		c.superset, c.trackingType, c.durationSecs, c.utcOffset = -1, -1, -1, -1
+		if indexOf(header, "utc offset") >= 0 || indexOf(header, "tracking type") >= 0 {
+			c.lyftr = true
+			c.superset = indexOf(header, "superset")
+			c.trackingType, c.durationSecs = indexOf(header, "tracking type"), indexOf(header, "duration (s)")
+			c.utcOffset = indexOf(header, "utc offset")
+		}
 		c.weight = indexOf(header, "weight (kg)")
 		if c.weight >= 0 {
 			c.unit = "kg"
@@ -265,11 +271,17 @@ func FormulaLead(s string) bool {
 	return s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0]))
 }
 
-// UnescapeText undoes the guard Lyftr's CSV writer puts on a free text that opens like a
-// formula (stores.CSVTextCell): exactly one leading apostrophe in front of a formula character,
-// or in front of an apostrophe and then one.
+// NeedsFormulaGuard reports whether a text, after any leading apostrophes, opens with a formula
+// character. The writer gives such a text one more apostrophe and the reader takes one off, so
+// the two agree for every text, including ones that already start with apostrophes.
+func NeedsFormulaGuard(s string) bool {
+	return FormulaLead(strings.TrimLeft(s, "'"))
+}
+
+// UnescapeText undoes the guard Lyftr's CSV writer puts on a text that needs one
+// (stores.CSVTextCell): exactly one leading apostrophe.
 func UnescapeText(s string) string {
-	if strings.HasPrefix(s, "'") && (FormulaLead(s[1:]) || strings.HasPrefix(s, "''") && FormulaLead(s[2:])) {
+	if strings.HasPrefix(s, "'") && NeedsFormulaGuard(s) {
 		return s[1:]
 	}
 	return s
@@ -277,7 +289,7 @@ func UnescapeText(s string) string {
 
 // text reads a free-text cell, undoing the writer's guard in Lyftr's own layout.
 func (c columns) text(row []string, i int) string {
-	if v := cell(row, i); c.unescape {
+	if v := cell(row, i); c.lyftr {
 		return UnescapeText(v)
 	}
 	return cell(row, i)
@@ -567,6 +579,11 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	type block struct {
 		ex         Exercise
 		supersetID string
+		// held is a Lyftr placeholder row's exercise: it has no sets, and a row after it that
+		// names the same exercise is another one.
+		held bool
+		// worked is set once the block holds a working set.
+		worked bool
 	}
 	type draft struct {
 		w      Workout
@@ -589,9 +606,9 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 		}
 		// In Lyftr's layout a row with no set values is a placeholder: with no exercise it is
 		// a workout that has none, with one it is an exercise that has no sets.
-		placeholder := cols.unescape && setOrder == "" && cell(row, cols.weight) == "" && cell(row, cols.reps) == "" &&
+		placeholder := cols.lyftr && setOrder == "" && cell(row, cols.weight) == "" && cell(row, cols.reps) == "" &&
 			cell(row, cols.distance) == "" && cell(row, cols.seconds) == "" && cell(row, cols.rpe) == ""
-		bare := name == "" && placeholder && title != ""
+		bare := name == "" && placeholder && (title != "" || dateText != "")
 		if name == "" && !bare {
 			continue
 		}
@@ -647,10 +664,21 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 		}
 
 		var b *block
+		join := false
 		if n := len(d.blocks); n > 0 && d.blocks[n-1].ex.Name == name {
-			b = d.blocks[n-1]
+			last := d.blocks[n-1]
+			join = true
+			if cols.lyftr {
+				// The writer numbers working sets from 1 and puts warm-ups first, so a row that
+				// starts over is the next exercise even under the same name.
+				restart := setOrder == "1" && last.worked || setOrder == "w" && last.worked
+				join = !restart && !placeholder && !last.held && cell(row, cols.superset) == last.supersetID
+			}
+		}
+		if join {
+			b = d.blocks[len(d.blocks)-1]
 		} else {
-			b = &block{ex: Exercise{Name: name, TrackingType: strings.ToLower(cell(row, cols.trackingType))}, supersetID: cell(row, cols.superset)}
+			b = &block{ex: Exercise{Name: name, TrackingType: strings.ToLower(cell(row, cols.trackingType))}, supersetID: cell(row, cols.superset), held: placeholder}
 			d.blocks = append(d.blocks, b)
 		}
 		if b.ex.Notes == "" {
@@ -709,6 +737,7 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 			}
 		}
 		b.ex.Sets = append(b.ex.Sets, set)
+		b.worked = b.worked || !set.Warmup
 	}
 
 	for _, d := range drafts {

@@ -90,7 +90,7 @@ func TestExportCoversEveryColumnOfTheStructTables(t *testing.T) {
 func TestCSVTextCellGuardsFormulasAndIsReversible(t *testing.T) {
 	for in, want := range map[string]string{
 		"=1+1": "'=1+1", "+1": "'+1", "-1": "'-1", "@x": "'@x", "\tx": "'\tx", "\rx": "'\rx",
-		"'=x": "''=x", "plain": "plain", "": "", "'plain": "'plain", "a=b": "a=b",
+		"'=x": "''=x", "''-x": "'''-x", "'''@x": "''''@x", "''=x": "'''=x", "'-": "''-", "plain": "plain", "": "", "'plain": "'plain", "a=b": "a=b",
 	} {
 		got := CSVTextCell(in)
 		if got != want {

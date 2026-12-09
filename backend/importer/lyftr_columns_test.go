@@ -138,3 +138,34 @@ func TestParseCombinesDateAndUTCOffsetIntoTheInstant(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePreChangeHeaderIsReadAsBefore(t *testing.T) {
+	f, err := Parse([]byte("Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE\n" +
+		"2026-03-01 18:30:00,'-Push,1m,'-Lift,1,60,5,0,0,'=n,,\n" +
+		"2026-03-01 18:30:00,'-Push,1m,Bench,,,,,,,,\n" +
+		"2026-03-01 18:30:00,'-Push,1m,Bench,,,,,,,,\n" +
+		"2026-03-02 18:30:00,Blank,1m,,,,,,,,,\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Workouts) != 1 {
+		t.Fatalf("workouts = %d, want the blank-exercise row skipped", len(f.Workouts))
+	}
+	w := f.Workouts[0]
+	if w.Title != "'-Push" || len(w.Exercises) != 2 || w.Exercises[0].Name != "'-Lift" || w.Exercises[0].Notes != "'=n" {
+		t.Errorf("workout = %+v", w)
+	}
+	if bench := w.Exercises[1]; bench.Name != "Bench" || len(bench.Sets) != 2 {
+		t.Errorf("bench = %+v, want one block of two empty sets as before", bench)
+	}
+}
+
+func TestParseBareWorkoutWithNoTitleIsKept(t *testing.T) {
+	f, err := Parse([]byte(lyftrHead + "2026-03-01 18:30:00,,0m,,,,,,,,,,,,20\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := f.Workouts[0]; w.Title != "Workout" || len(w.Exercises) != 0 || w.Duration != 20 {
+		t.Errorf("workout = %+v", w)
+	}
+}

@@ -81,6 +81,10 @@ func TestExportCSVRoundTripsThroughImport(t *testing.T) {
 	we3 := addEx(w1, burn, 3, "'+quoted", 2)
 	addSet(we3, 1, 0, 0, 1500, 5000, 0, 0)
 	addEx(w1, plank, 4, "no sets yet", nil)
+	// Same-name neighbours stay separate exercises: an empty one, then two with sets.
+	for i := 5; i <= 6; i++ {
+		addSet(addEx(w1, plank, i, "", nil), 1, 0, 0, 30+i, 0, 0, 0)
+	}
 	rtExec(t, `INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes) VALUES (?, 'Rest day', '', 20, '2026-03-03 15:00:00', -300)`, a)
 
 	var csvBuf bytes.Buffer

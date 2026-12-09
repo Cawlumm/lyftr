@@ -719,10 +719,10 @@ func CSVHeader(weightUnit string) []string {
 
 // CSVTextCell guards a free-text cell against spreadsheet formula injection: a cell opening
 // with = + - @ tab or CR is run as a formula by Excel and Sheets, so it is written with a
-// leading apostrophe. A text that already opens with an apostrophe before one of those
+// leading apostrophe. A text that already opens with apostrophes before one of those
 // characters gets one more, so that stripping exactly one on the way back is always exact.
 func CSVTextCell(s string) string {
-	if importer.FormulaLead(s) || strings.HasPrefix(s, "'") && importer.FormulaLead(s[1:]) {
+	if importer.NeedsFormulaGuard(s) {
 		return "'" + s
 	}
 	return s
