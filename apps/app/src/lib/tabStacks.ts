@@ -1,0 +1,111 @@
+// Rule: a link into another tab opens its target as that tab's whole stack, so Back returns
+// to the tab the link came from; a plain switch or a re-tap never leaves a tab on a stack that
+// does not start at its root. A tab mid-task (root plus more screens) keeps its stack.
+// Wired as UNSTABLE_router + screenListeners on <Tabs> in app/(tabs)/_layout.tsx.
+import type { NavigationAction, Router, TabNavigationState } from 'expo-router'
+
+type ParamListBase = Record<string, object | undefined>
+type TabsState = TabNavigationState<ParamListBase>
+type TabRoute = TabsState['routes'][number]
+type NestedState = NonNullable<TabRoute['state']> & { routes: { name: string }[]; index?: number }
+type HistoryItem = { type: 'route'; key: string }
+type Result = ReturnType<Router<TabsState, NavigationAction>['getStateForAction']>
+type Handled = { state: TabsState; affectedRouteKey: string | undefined }
+
+const ROOT = 'index'
+const RESET_TAB = 'LYFTR_RESET_TAB_TO_ROOT'
+const SWITCHING = new Set(['NAVIGATE', 'PUSH', 'JUMP_TO', 'REPLACE'])
+
+export const resetTabToRoot = (name: string) => ({ type: RESET_TAB, payload: { name } }) as const
+
+const nested = (route: TabRoute | undefined) => route?.state as NestedState | undefined
+const isOffRoot = (route: TabRoute | undefined) => {
+  const s = nested(route)
+  return !!s && s.routes[0]?.name !== ROOT
+}
+const isAtRest = (route: TabRoute | undefined) => {
+  const s = nested(route)
+  return !s || s.routes.length <= 1 || isOffRoot(route)
+}
+const isHandled = (r: Result | undefined): r is Handled => !!r && typeof r === 'object' && 'state' in r
+
+function clearTabs(state: TabsState, shouldClear: (route: TabRoute) => boolean): TabsState {
+  if (!state.routes.some((r) => r.state && shouldClear(r))) return state
+  return {
+    ...state,
+    routes: state.routes.map((r) => {
+      if (!r.state || !shouldClear(r)) return r
+      const { state: _dropped, ...rest } = r
+      return rest
+    }),
+  }
+}
+
+function onlyFocusedRoute(resolved: NestedState & { routes: object[] }) {
+  if (resolved.routes.length <= 1) return resolved
+  const focused = resolved.routes[resolved.index ?? resolved.routes.length - 1]
+  return { ...resolved, routes: [focused], index: 0 }
+}
+
+function withOriginBeforeTarget(before: TabsState, after: TabsState): TabsState {
+  const origin = before.routes[before.index]?.key
+  const history = (after.history ?? []) as HistoryItem[]
+  const target = history[history.length - 1]
+  if (!origin || !target || target.key === origin || history[history.length - 2]?.key === origin) return after
+  const earlier = history.slice(0, -1).filter((item) => item.key !== origin)
+  return { ...after, history: [...earlier, { type: 'route' as const, key: origin }, target] }
+}
+
+export function tabRouterOverride(original: Router<TabsState, NavigationAction>) {
+  return {
+    getStateForAction(state: TabsState, action: NavigationAction, options: Parameters<typeof original.getStateForAction>[2]): Result {
+      if (action.type === RESET_TAB) {
+        const name = (action.payload as { name: string }).name
+        const next = clearTabs(state, (r) => r.name === name)
+        return { state: next, affectedRouteKey: next.routes[next.index]?.key }
+      }
+      const payload = action.payload as { name?: string; state?: NestedState & { routes: object[] } } | undefined
+      const targetName = payload?.name
+      const focused = state.routes[state.index]
+      const switching =
+        SWITCHING.has(action.type) &&
+        (!action.target || action.target === state.key) &&
+        payload !== undefined &&
+        targetName !== undefined &&
+        focused?.name !== targetName
+      if (!switching) return original.getStateForAction(state, action, options)
+
+      const target = state.routes.find((r) => r.name === targetName)
+      let nextState = state
+      let nextAction = action
+      if (payload.state) {
+        if (isAtRest(target)) {
+          nextState = clearTabs(state, (r) => r.name === targetName)
+          nextAction = { ...action, payload: { ...payload, state: onlyFocusedRoute(payload.state) } }
+        }
+      } else if (isOffRoot(target)) {
+        nextState = clearTabs(state, (r) => r.name === targetName)
+      }
+
+      const result = original.getStateForAction(nextState, nextAction, options)
+      // Only a link puts its origin in the history; a tab-bar switch keeps the platform's backBehavior.
+      if (!isHandled(result) || !payload.state || action.type === 'REPLACE') return result
+      return { ...result, state: withOriginBeforeTarget(state, result.state) }
+    },
+  }
+}
+
+type PressProps = {
+  navigation: { getState(): unknown; dispatch(action: ReturnType<typeof resetTabToRoot>): void }
+  route: { name: string; key: string }
+}
+
+export const tabPressListener = ({ navigation, route }: PressProps) => ({
+  tabPress: (e: { preventDefault(): void }) => {
+    const tabs = navigation.getState() as TabsState
+    if (tabs.routes[tabs.index]?.key !== route.key) return
+    if (!isOffRoot(tabs.routes.find((r) => r.key === route.key))) return
+    e.preventDefault()
+    navigation.dispatch(resetTabToRoot(route.name))
+  },
+})
