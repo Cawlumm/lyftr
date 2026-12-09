@@ -19,8 +19,10 @@ export const blankSessionSet = (setNumber: number): types.ActiveSessionSet => ({
 
 export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'distance'
 
-const elapsedSeconds = (startedAt: number, now = Date.now()) =>
-  Math.min(MAX_DURATION_SECONDS, Math.max(0, Math.round((now - startedAt) / 1000)))
+// A stopwatch resumes: the time already on the set is the base, so start, stop, start counts
+// both runs and never discards the first.
+const elapsedSeconds = (startedAt: number, base = 0, now = Date.now()) =>
+  Math.min(MAX_DURATION_SECONDS, Math.max(0, base) + Math.max(0, Math.round((now - startedAt) / 1000)))
 
 export type GymPhase = 'overview' | 'exercise-info' | 'exercise'
 
@@ -101,6 +103,10 @@ export interface WorkoutSessionStore {
   startSetTimer: (exIdx: number, setIdx: number) => void
   stopSetTimer: (exIdx: number, setIdx: number) => void
   updateExerciseNotes: (exIdx: number, notes: string) => void
+  // A tracking type changed on the exercise's page: every row of that exercise in the running
+  // session takes it, so the inputs follow. Logged values stay; a stopwatch on a set that no
+  // longer has a time field is dropped, since nothing could stop it.
+  setExerciseTrackingType: (exerciseId: number, trackingType: string) => void
   addSet: (exIdx: number) => void
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
@@ -292,7 +298,7 @@ export function createWorkoutSession(storage: StorageAdapter) {
           // one on another set must not leave rest disabled. The ticked set is also completed.
           if (ticking && s.timer_started_at != null) {
             const { timer_started_at, ...rest } = s
-            return { ...rest, duration: elapsedSeconds(timer_started_at, now), ...(target && { completed: true }) }
+            return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration, now), ...(target && { completed: true }) }
           }
           return target ? { ...s, completed: !s.completed } : s
         }),
@@ -311,8 +317,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
         sets: ex.sets.map((s, j) => {
           if (i === exIdx && j === setIdx) return { ...s, timer_started_at: now }
           if (s.timer_started_at == null) return s
-          const { timer_started_at: _drop, ...rest } = s
-          return rest
+          const { timer_started_at, ...rest } = s
+          return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration, now) }
         }),
       }))
       const updated = { ...session, exercises }
@@ -329,10 +335,27 @@ export function createWorkoutSession(storage: StorageAdapter) {
           sets: ex.sets.map((s, j) => {
             if (j !== setIdx || s.timer_started_at == null) return s
             const { timer_started_at, ...rest } = s
-            return { ...rest, duration: elapsedSeconds(timer_started_at) }
+            return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration) }
           }),
         }
       )
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    setExerciseTrackingType: (exerciseId, trackingType) => {
+      const session = get().session
+      if (!session || !session.exercises.some((ex) => ex.exercise_id === exerciseId)) return
+      const timed = setInputs(trackingTypeOf({ tracking_type: trackingType })).duration
+      const exercises = session.exercises.map((ex) => {
+        if (ex.exercise_id !== exerciseId) return ex
+        return {
+          ...ex,
+          exercise: { ...ex.exercise, tracking_type: trackingType },
+          sets: timed ? ex.sets : ex.sets.map(({ timer_started_at: _drop, ...rest }) => rest),
+        }
+      })
       const updated = { ...session, exercises }
       saveLocal(updated)
       set({ session: updated })
