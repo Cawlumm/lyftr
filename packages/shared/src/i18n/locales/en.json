@@ -1207,6 +1207,8 @@
       },
       "time": "Time",
       "distanceWithUnit": "Distance ({{unit}})",
+      "distanceShort": "Dist ({{unit}})",
+      "weightShort": "{{unit}}",
       "setTimeLabel": "Set time",
       "setDistanceLabel": "Set distance"
     },

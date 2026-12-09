@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
-import { Text, TextInput, View, type TextInputInstance } from 'react-native'
+import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import {
@@ -10,6 +10,7 @@ import {
 import type { TFunction } from 'i18next'
 import { NumberField, StepperTile } from '../ui'
 import { useTheme } from '../../theme/useTheme'
+import { semanticInk } from '../../theme/theme'
 
 export type SetField = 'weight' | 'reps' | 'distance' | 'duration'
 
@@ -28,15 +29,24 @@ const DURATION: SetField = 'duration'
 const FIELD_ORDER: SetField[] = ['reps', 'weight', 'distance', 'duration']
 export const setFieldColumns = (type: TrackingType): SetField[] => FIELD_ORDER.filter((f) => setInputs(type)[f])
 
+// Below this a phone cannot fit full headers and comfortable cells in one live row.
+export const NARROW_WIDTH = 360
+export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
+
 // The column header for a field; `unit` is the weight unit (kg or lb), distance follows it.
-export function setColumnLabel(field: SetField, unit: string, t: TFunction): string {
+// `short` is for narrow phones, where a full header would wrap over two lines.
+export function setColumnLabel(field: SetField, unit: string, t: TFunction, short = false): string {
   switch (field) {
-    case 'weight': return t('common.weightWithUnit', { unit })
+    case 'weight': return short ? t('workouts.form.weightShort', { unit }) : t('common.weightWithUnit', { unit })
     case 'reps': return t('workouts.form.reps')
-    case 'distance': return t('workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
+    case 'distance': return t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
     case 'duration': return t('workouts.form.time')
   }
 }
+
+// A clock and a distance need more room than a count; the live row's header and cells share this.
+const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1.4, duration: 1.4 }
+export const setColumnFlex = (field: SetField) => LIVE_FLEX[field]
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -54,8 +64,9 @@ function fromText(field: SetField, text: string, unit: string): number {
   return Number(text) || 0
 }
 
-const CELL_COMFORTABLE = 'h-11 w-full rounded-lg border border-surface-border/60 bg-surface-overlay px-2 text-center font-sans text-base text-tx-primary'
-const CELL_COMPACT = 'h-9 w-full rounded-lg border border-surface-border/60 bg-surface-overlay px-2 py-0 text-center font-sans text-sm text-tx-primary'
+const CELL_COMFORTABLE = 'h-11 w-full rounded-lg border px-2 text-center font-sans text-base text-tx-primary'
+const CELL_NARROW = 'h-11 w-full rounded-lg border px-1 text-center font-sans text-sm text-tx-primary'
+const CELL_COMPACT = 'h-9 w-full rounded-lg border px-2 py-0 text-center font-sans text-sm text-tx-primary'
 
 export interface SetFieldsHandle {
   /** Focus the row's first input (the previous row's "next" key lands here). */
@@ -105,6 +116,10 @@ interface RowProps extends Props {
 
 function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, labels, inputAccessoryViewID, onNext }: RowProps) {
   const { colors } = useTheme()
+  const narrow = useNarrow()
+  const single = fields.length === 1
+  // A finished set reads at full contrast, still not editable: no fill, no border, no fade.
+  const skin = disabled ? 'border-transparent bg-transparent' : 'border-surface-border/60 bg-surface-overlay'
   return (
     <>
       {fields.map((field, i) => {
@@ -116,13 +131,13 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           placeholderColor: colors.txMuted,
           accessibilityLabel: labels?.[field],
           editable: !disabled,
-          className: `${compact ? CELL_COMPACT : CELL_COMFORTABLE} ${disabled ? 'opacity-40' : ''}`,
+          className: `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
           selectOnFocus: compact,
           inputAccessoryViewID,
           onNext: advance,
         }
         return (
-          <View key={field} className="flex-1">
+          <View key={field} className={`min-w-0 ${single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
             {field === 'duration'
               ? <DurationCell {...common} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} />
               : (
@@ -313,11 +328,15 @@ function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityL
 }
 
 // Where a warm-up set's number would sit: a "W" read as "Warm-up set". Text, not colour alone.
-export function WarmupMark({ color }: { color: string }) {
+// An amber status tile, so a warm-up is told apart without reading the letter.
+export function WarmupMark(_props: { color?: string }) {
   const { t } = useTranslation()
+  const { mode } = useTheme()
   return (
-    <Text accessibilityLabel={t('workouts.set.warmup')} className="font-sans-bold text-sm" style={{ color }}>
-      {t('workouts.set.warmupShort')}
-    </Text>
+    <View className="h-6 w-6 items-center justify-center rounded-md bg-warning-500/20">
+      <Text accessibilityLabel={t('workouts.set.warmup')} className="font-sans-bold text-sm" style={{ color: semanticInk[mode].warning }}>
+        {t('workouts.set.warmupShort')}
+      </Text>
+    </View>
   )
 }

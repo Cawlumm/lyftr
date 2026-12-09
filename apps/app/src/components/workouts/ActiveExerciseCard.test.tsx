@@ -191,4 +191,19 @@ describe('ActiveExerciseCard tracking types', () => {
     expect(screen.getByLabelText('Warm-up set')).toBeTruthy()
     expect(screen.getByText('2')).toBeTruthy()
   })
+
+  it('ActiveExerciseCard uses short one-line headers on a narrow phone', async () => {
+    const dims = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 640, scale: 1, fontScale: 1 })
+    await render(typedCard(mk('distance_time', [{ distance: 5000, duration: 1500 }]), 'lb'))
+    expect(screen.getByText('Dist (mi)')).toBeTruthy()
+    expect(screen.queryByText('Distance (mi)')).toBeNull()
+    dims.mockRestore()
+  })
+
+  it('ActiveExerciseCard shows a finished set at full contrast, still not editable', async () => {
+    await render(typedCard(mk('weight_reps', [{ actual_reps: 5, actual_weight: 50, completed: true }])))
+    const reps = screen.getByLabelText('Reps, set 1, Running')
+    expect(reps.props.editable).toBe(false)
+    expect(String(reps.props.className ?? '')).not.toMatch(/opacity/)
+  })
 })

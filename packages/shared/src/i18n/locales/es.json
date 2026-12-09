@@ -1222,6 +1222,8 @@
       },
       "time": "Tiempo",
       "distanceWithUnit": "Distancia ({{unit}})",
+      "distanceShort": "Dist. ({{unit}})",
+      "weightShort": "{{unit}}",
       "setTimeLabel": "Tiempo de la serie",
       "setDistanceLabel": "Distancia de la serie"
     },

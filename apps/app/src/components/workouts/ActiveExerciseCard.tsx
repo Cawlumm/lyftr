@@ -5,10 +5,10 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, U
 import { displayToLbs, displayWeight, paceLabel, trackingTypeOf, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID } from '../ui'
 import { Icon } from '../ui/Icon'
-import { WEB_BUTTON, interactive } from '../ui/interaction'
+import { WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { ExerciseImage } from './ExerciseImage'
-import { SetFields, WarmupMark, setColumnLabel, setFieldColumns, type SetField, type SetFieldsHandle } from './SetFields'
+import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, useNarrow, type SetField, type SetFieldsHandle } from './SetFields'
 import { useTheme } from '../../theme/useTheme'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
@@ -89,6 +89,8 @@ function ActiveExerciseCardBase({
   const { colors, accent } = useTheme()
   const type = trackingTypeOf(ex.exercise)
   const columns = setFieldColumns(type)
+  const narrow = useNarrow()
+  const removeHit = touchTarget(36, 44)
   // The last field's "next" key lands on the next row's first input.
   const rowRefs = useRef<(SetFieldsHandle | null)[]>([])
   const allSetsComplete = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
@@ -114,7 +116,7 @@ function ActiveExerciseCardBase({
           : <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />}
         <Pressable className={`min-w-0 flex-1 ${interactive('rounded-lg hover:opacity-80')}`} {...(Platform.OS === 'web' ? linkProps(`/workouts/exercise/${ex.exercise_id}`, () => router.push(exerciseHref(ex.exercise_id))) : { onPress: () => router.push(exerciseHref(ex.exercise_id)) })}>
           <AppText variant="bodySemibold" numberOfLines={1}>{ex.exercise.name}</AppText>
-          <View className="mt-1 flex-row items-center gap-2">
+          <View className={narrow ? 'mt-1 items-start gap-1' : 'mt-1 flex-row items-center gap-2'}>
             <MuscleBadge muscle={ex.exercise.muscle_group} />
             <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.active.setProgress', { done: completedHere, total: ex.sets.length })}</AppText>
           </View>
@@ -150,24 +152,25 @@ function ActiveExerciseCardBase({
 
       {/* Sets */}
       <View className="gap-2 px-3 pb-3">
-        <View className="flex-row items-center gap-2 px-1">
-          <View className="w-8 items-center"><AppText variant="caption" color="muted">{t('workouts.active.columns.set')}</AppText></View>
+        <View className={`flex-row items-center px-1 ${narrow ? 'gap-1' : 'gap-2'}`}>
+          <View className={`${narrow ? 'w-7' : 'w-8'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.set')}</AppText></View>
           {columns.map((f) => (
-            <View key={f} className="flex-1 items-center"><AppText variant="caption" color="muted">{setColumnLabel(f, wUnit, t)}</AppText></View>
+            <View key={f} className="min-w-0 items-center" style={{ flex: setColumnFlex(f) }}><AppText variant="caption" color="muted" numberOfLines={1}>{setColumnLabel(f, wUnit, t, narrow)}</AppText></View>
           ))}
-          <View className="w-12 items-center"><AppText variant="caption" color="muted">{t('workouts.active.columns.done')}</AppText></View>
-          <View className="w-7" />
+          <View className={`${narrow ? 'w-11' : 'w-12'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.done')}</AppText></View>
+          <View className="ml-1 w-9" />
         </View>
         {ex.sets.map((set, setIdx) => {
           const isNextSet = isActive && !set.completed && ex.sets.slice(0, setIdx).every((s) => s.completed)
           const labelArgs = { number: set.set_number, name: ex.exercise.name }
           const pace = type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : ''
           return (
-            <View key={setIdx}>
             <View
-              className={`flex-row items-center gap-2 rounded-xl border ${set.completed ? 'border-brand-500/20 bg-brand-500/10' : isNextSet ? 'border-brand-500/35 bg-surface-muted/50' : 'border-surface-border/60 bg-surface-muted/30'}`}
+              key={setIdx}
+              className={`rounded-xl border ${set.completed ? 'border-brand-500/20 bg-brand-500/10' : isNextSet ? 'border-brand-500/35 bg-surface-muted/50' : 'border-surface-border/60 bg-surface-muted/30'}`}
             >
-              <View className="w-8 items-center py-3">
+            <View className={`flex-row items-center ${narrow ? 'gap-1' : 'gap-2'}`}>
+              <View className={`${narrow ? 'w-7' : 'w-8'} items-center py-3`}>
                 {set.is_warmup ? <WarmupMark color={set.completed ? accent : colors.txMuted} /> : (
                   <Text className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{set.set_number}</Text>
                 )}
@@ -206,18 +209,20 @@ function ActiveExerciseCardBase({
               />
               <Pressable
                 onPress={() => onCompleteSet(index, setIdx)}
-                className={`h-11 w-12 items-center justify-center ${set.completed ? 'bg-brand-500' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-brand-600' : 'hover:bg-brand-500/30', { inset: true })}`}
+                className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${set.completed ? 'bg-brand-500' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-brand-600' : 'hover:bg-brand-500/30', { inset: true })}`}
                 accessibilityRole="button"
                 accessibilityLabel={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', { number: set.set_number, name: ex.exercise.name })}
               >
                 <CheckCircle2 size={24} color={set.completed ? '#ffffff' : isNextSet ? accent : colors.txMuted} />
               </Pressable>
-              <Pressable onPress={() => onRemoveSet(index, setIdx)} hitSlop={6} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeSet')} className={`w-7 items-center justify-center ${interactive('rounded hover:opacity-70', { inset: true })}`}>
-                <X size={14} color={colors.txMuted} />
+              <Pressable onPress={() => onRemoveSet(index, setIdx)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeSet')} className={`ml-1 ${removeHit.outer}`} style={removeHit.style}>
+                <View className={`h-11 w-9 items-center justify-center rounded-lg group-hover/hit:bg-surface-muted ${removeHit.inner}`}>
+                  <X size={14} color={colors.txMuted} />
+                </View>
               </Pressable>
             </View>
             {pace ? (
-              <AppText variant="caption" color="muted" className="px-1 pt-1" style={{ fontVariant: ['tabular-nums'] }}>{pace}</AppText>
+              <AppText variant="caption" color="muted" className="px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{pace}</AppText>
             ) : null}
             </View>
           )
