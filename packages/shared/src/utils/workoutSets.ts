@@ -1,6 +1,8 @@
 import { i18n } from '../i18n'
 import type { Set as WorkoutSet } from '../types'
-import { displayToLbs, lbsToDisplay } from './weight'
+import type { Workout } from '../types'
+import { calcVolume, countWorkingSets } from './workout'
+import { displayToLbs, displayVolume, displayWeight, resolveWeightLbs } from './weight'
 
 // A set as the workout forms edit it: weight in DISPLAY units. The extra fields have no
 // input on these screens yet, but they ride along untouched so editing a workout never
@@ -13,6 +15,9 @@ export interface FormSet {
   distance?: number
   rpe?: number
   is_warmup?: boolean
+  // The stored lbs this set was seeded from. Weights are shown rounded, so converting the shown
+  // value back drifts; while `weight` still equals the rounded display of this, the original wins.
+  origLbs?: number
 }
 
 const EXTRA_KEYS = ['duration', 'distance', 'rpe', 'is_warmup'] as const
@@ -27,15 +32,40 @@ function pickExtras(src: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>>) {
 export const apiSetToForm = (s: WorkoutSet, unit: string): FormSet => ({
   set_number: s.set_number,
   reps: s.reps,
-  weight: lbsToDisplay(s.weight, unit),
+  weight: displayWeight(s.weight, unit),
+  origLbs: s.weight,
   ...pickExtras(s),
 })
 
+// The lbs a form set saves as: its exact stored value while the weight is untouched.
+export const formSetLbs = (s: FormSet, unit: string): number =>
+  s.origLbs != null ? resolveWeightLbs(String(s.weight), s.origLbs, unit) : displayToLbs(s.weight, unit)
+
 // Form set -> CreateSetReq body (weight back to lbs). Spreading keeps every extra field.
-export const formSetToReq = (s: FormSet, unit: string): FormSet => ({
-  ...s,
-  weight: displayToLbs(s.weight, unit),
-})
+export const formSetToReq = (s: FormSet, unit: string): FormSet => {
+  const { origLbs: _origLbs, ...rest } = s
+  return { ...rest, weight: formSetLbs(s, unit) }
+}
+
+// Drop one set and renumber the rest 1..n (warm-ups are numbered like any other set), so the
+// next added set never repeats a number.
+export const removeFormSet = <T extends { set_number: number }>(sets: T[], index: number): T[] =>
+  sets.filter((_, i) => i !== index).map((s, i) => (s.set_number === i + 1 ? s : { ...s, set_number: i + 1 }))
+
+// Header summary for a workout form, defined exactly as the saved views define it: working
+// sets only (warm-ups excluded), volume = Σ reps × weight, in the user's unit.
+export function formSummary(exercises: { sets: FormSet[] }[], unit: string) {
+  const asWorkout = {
+    exercises: exercises.map((ex) => ({
+      sets: ex.sets.map((s) => ({ ...s, weight: formSetLbs(s, unit) })),
+    })),
+  } as unknown as Pick<Workout, 'exercises'>
+  return {
+    exerciseCount: exercises.length,
+    setCount: countWorkingSets(asWorkout),
+    volume: displayVolume(calcVolume(asWorkout), unit),
+  }
+}
 
 // A set added by hand: empty, not a warm-up, none of the extra measurements.
 export const newFormSet = (setNumber: number): FormSet => ({

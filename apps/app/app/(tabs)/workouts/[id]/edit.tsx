@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, newFormSet, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, ErrorState, Field, IconButton, Loading, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../../src/components/ui/interaction'
@@ -17,6 +17,7 @@ import { ExercisePicker } from '../../../../src/components/workouts/ExercisePick
 import { ReorderButton, ReorderExercisesSheet } from '../../../../src/components/workouts/ReorderExercisesSheet'
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
+import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
@@ -50,7 +51,7 @@ export default function EditWorkout() {
   const { t } = useTranslation()
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
-  const fetchSettings = useSettingsStore((s) => s.fetch)
+  const settingsGate = useSettingsReady()
   const wUnit = weightShort(settings.weight_unit)
   const { brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
@@ -77,10 +78,6 @@ export default function EditWorkout() {
   const [originalStartedAt, setOriginalStartedAt] = useState('')
   const scrollRef = useRef<ScrollViewInstance>(null)
 
-  useEffect(() => {
-    fetchSettings()
-  }, [fetchSettings])
-
 
   useEffect(() => {
     const workoutId = Number(id)
@@ -88,6 +85,9 @@ export default function EditWorkout() {
       router.replace('/workouts')
       return
     }
+    // A cold load reaches here before settings do, and seeding with the lb default shows lbs as
+    // kg (and saving multiplies them). Wait for the real unit; a failed read is a load error.
+    if (!settingsGate.ready) return
     client.workoutAPI.get(workoutId)
       .then((workout) => {
         const map: Record<number, Exercise> = {}
@@ -110,16 +110,15 @@ export default function EditWorkout() {
             notes: ex.notes || '',
             rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
             superset_group: ex.superset_group ?? null,
-            // Web parity: unrounded lbsToDisplay prefill (kg users see long decimals).
             sets: (ex.sets || []).map((s) => apiSetToForm(s, settings.weight_unit)),
           })),
         })
       })
       .catch((err) => setLoadError({ key: 'errors.unknown', cause: err }))
       .finally(() => setInitialLoading(false))
-    // Web effect deps: [id] only — settings are fetched before a user can navigate here.
+    // The unit is read once to seed; a later change must not re-seed over the user's edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retryKey])
+  }, [id, retryKey, settingsGate.ready])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
 
@@ -159,7 +158,7 @@ export default function EditWorkout() {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== setIdx) }),
+        i !== exIdx ? ex : { ...ex, sets: removeFormSet(ex.sets, setIdx) }),
     }))
   }, [])
 
@@ -229,14 +228,17 @@ export default function EditWorkout() {
     void save.run()
   }
 
-  if (loadError) {
+  if (settingsGate.retrying) return <Loading />
+  const settingsError: UiMessage | null = settingsGate.failed ? { key: 'errors.unknown' } : null
+  const shownLoadError = loadError ?? settingsError
+  if (shownLoadError) {
     return (
       <Screen maxWidth="medium">
         <ErrorState
           size="page"
           title={t('workouts.detail.loadFailed')}
-          message={uiMessage(loadError)}
-          onRetry={() => { setLoadError(null); setRetryKey((k) => k + 1) }}
+          message={uiMessage(shownLoadError)}
+          onRetry={settingsError ? settingsGate.retry : () => { setLoadError(null); setInitialLoading(true); setRetryKey((k) => k + 1) }}
           secondary={<Button title={t('workouts.detail.backToWorkouts')} variant="secondary" onPress={goBack} />}
         />
       </Screen>
@@ -248,17 +250,13 @@ export default function EditWorkout() {
 
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
   const rowKeys = occurrenceKeys(selectedIds)
-  const totalSets = formData.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
-  const totalWeight = formData.exercises.reduce(
-    (sum, ex) => sum + ex.sets.reduce((s, set) => s + (set.weight || 0), 0),
-    0
-  )
+  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, settings.weight_unit)
   const counts = {
-    exercises: t('common.count.exercises', { count: formData.exercises.length }),
-    sets: t('common.count.sets', { count: totalSets }),
+    exercises: t('common.count.exercises', { count: exerciseCount }),
+    sets: t('common.count.sets', { count: setCount }),
   }
-  const summary = totalWeight > 0
-    ? t('workouts.form.summaryWithWeight', { ...counts, weight: Math.round(totalWeight), unit: wUnit })
+  const summary = volume > 0
+    ? t('workouts.form.summaryWithWeight', { ...counts, weight: volume, unit: wUnit })
     : t('workouts.form.summary', counts)
 
   return (
