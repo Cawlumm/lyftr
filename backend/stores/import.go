@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // ImportCandidates lists what an import may point at: the catalog rows the app lists plus the
@@ -84,61 +85,88 @@ func (s *ExerciseStore) CustomByName(userID int64, name string) (int64, bool, er
 	return 0, false, rows.Err()
 }
 
-// ImportedKeys returns the subset of keys the user already holds a workout for.
-func (s *WorkoutStore) ImportedKeys(uid int64) (map[string]bool, error) {
-	rows, err := s.db.Query(`SELECT import_key FROM workouts WHERE user_id = ? AND import_key IS NOT NULL`, uid)
+// heldWorkoutsSQL lists what the user already has, as the two forms a workout is held under:
+// the stored start to the second (stored times carry fractions, a CSV's do not), and the
+// workout's own local wall clock by its stored offset. The second is what a Lyftr export writes
+// (see ExportStore.WriteWorkoutsCSV), and it holds when the account's zone is not the one the
+// workout happened in.
+const heldWorkoutsSQL = `SELECT name,
+	replace(substr(started_at, 1, 19), 'T', ' '),
+	datetime(replace(substr(started_at, 1, 19), 'T', ' '), CAST(COALESCE(tz_offset_minutes, 0) AS TEXT) || ' minutes'),
+	import_key
+FROM workouts WHERE user_id = ?`
+
+// HeldWorkouts is what a user already holds, loaded once so a file of thousands of workouts is
+// checked in memory instead of by a query each.
+type HeldWorkouts struct {
+	keys  map[string]bool
+	moves map[string]bool
+}
+
+func heldMove(name, at string) string { return name + "\x00" + at }
+
+// Holds reports whether an import of req would be skipped as already there: the same import
+// key, or one of that name that started in the same second or whose wall clock reads as wall.
+func (h *HeldWorkouts) Holds(req models.CreateWorkoutRequest, key string, wall time.Time) bool {
+	return h.keys[key] ||
+		h.moves[heldMove(req.Name, req.StartedAt.UTC().Format("2006-01-02 15:04:05"))] ||
+		h.moves[heldMove(req.Name, wall.Format("2006-01-02 15:04:05"))]
+}
+
+// HasKey reports whether a workout with this import key is held.
+func (h *HeldWorkouts) HasKey(key string) bool { return h.keys[key] }
+
+// MarkKey records a key as seen without storing anything, so a repeat of a skipped workout in
+// the same file counts as a duplicate.
+func (h *HeldWorkouts) MarkKey(key string) { h.keys[key] = true }
+
+func (h *HeldWorkouts) add(req models.CreateWorkoutRequest, key string, wall time.Time) {
+	h.keys[key] = true
+	h.moves[heldMove(req.Name, req.StartedAt.UTC().Format("2006-01-02 15:04:05"))] = true
+	h.moves[heldMove(req.Name, wall.Format("2006-01-02 15:04:05"))] = true
+}
+
+// HeldWorkouts loads the user's held workouts in one query.
+func (s *WorkoutStore) HeldWorkouts(uid int64) (*HeldWorkouts, error) {
+	rows, err := s.db.Query(heldWorkoutsSQL, uid)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]bool{}
+	h := &HeldWorkouts{keys: map[string]bool{}, moves: map[string]bool{}}
 	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
+		var name string
+		var utc, local, key sql.NullString
+		if err := rows.Scan(&name, &utc, &local, &key); err != nil {
 			return nil, err
 		}
-		out[k] = true
+		if utc.Valid {
+			h.moves[heldMove(name, utc.String)] = true
+		}
+		if local.Valid {
+			h.moves[heldMove(name, local.String)] = true
+		}
+		if key.Valid {
+			h.keys[key.String] = true
+		}
 	}
-	return out, rows.Err()
+	return h, rows.Err()
 }
 
-// heldWorkoutSQL finds a workout the user already has: the same import key, or one of that name
-// that started in the same second (stored times carry fractions, a CSV's do not) or whose own
-// local wall clock, by its stored offset, reads as the CSV's. The second form is what a Lyftr
-// export writes (see ExportStore.WriteWorkoutsCSV), and it holds when the account's zone is
-// not the one the workout happened in.
-const heldWorkoutSQL = `SELECT COUNT(*) FROM workouts WHERE user_id = ? AND (import_key = ? OR (name = ? AND (
-	replace(substr(started_at, 1, 19), 'T', ' ') = ?
-	OR datetime(replace(substr(started_at, 1, 19), 'T', ' '), CAST(COALESCE(tz_offset_minutes, 0) AS TEXT) || ' minutes') = ?)))`
-
-type queryRower interface {
-	QueryRow(query string, args ...any) *sql.Row
-}
-
-func holdsWorkout(q queryRower, uid int64, req models.CreateWorkoutRequest, key string, wall time.Time) (bool, error) {
-	var n int
-	err := q.QueryRow(heldWorkoutSQL, uid, key, req.Name,
-		req.StartedAt.UTC().Format("2006-01-02 15:04:05"), wall.Format("2006-01-02 15:04:05")).Scan(&n)
-	return n > 0, err
-}
-
-// HoldsWorkout reports whether an import of req would be skipped as already there.
-func (s *WorkoutStore) HoldsWorkout(uid int64, req models.CreateWorkoutRequest, key string, wall time.Time) (bool, error) {
-	return holdsWorkout(s.db, uid, req, key, wall)
+// isImportKeyClash is the unique (user_id, import_key) index refusing a second copy: a
+// concurrent import of the same file got there first. Any other failure is not one.
+func isImportKeyClash(err error) bool {
+	return utils.IsUniqueViolation(err) && strings.Contains(err.Error(), "workouts.import_key")
 }
 
 // ImportWorkout stores one imported workout in its own transaction: no progression, no PR
-// snapshot, nothing staged. created is false when the user already holds it (heldWorkoutSQL);
-// wall is the date and time as the file wrote it.
-func (s *WorkoutStore) ImportWorkout(uid int64, req models.CreateWorkoutRequest, key string, wall time.Time) (created bool, err error) {
+// snapshot, nothing staged. created is false when held already has it (HeldWorkouts), and a
+// created workout is added to held; wall is the date and time as the file wrote it.
+func (s *WorkoutStore) ImportWorkout(uid int64, req models.CreateWorkoutRequest, key string, wall time.Time, held *HeldWorkouts) (created bool, err error) {
+	if held.Holds(req, key, wall) {
+		return false, nil
+	}
 	err = inTxDo(s.db, func(tx *sql.Tx) error {
-		held, err := holdsWorkout(tx, uid, req, key, wall)
-		if err != nil {
-			return err
-		}
-		if held {
-			return nil
-		}
 		id, err := createWorkoutTx(tx, uid, req)
 		if err != nil {
 			return err
@@ -149,6 +177,12 @@ func (s *WorkoutStore) ImportWorkout(uid int64, req models.CreateWorkoutRequest,
 		created = true
 		return nil
 	})
+	if created {
+		held.add(req, key, wall)
+	} else if isImportKeyClash(err) {
+		held.add(req, key, wall)
+		return false, nil
+	}
 	return created, err
 }
 

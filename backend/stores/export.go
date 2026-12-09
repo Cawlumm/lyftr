@@ -711,8 +711,6 @@ func csvWeightUnit(u string) string {
 	return "lb"
 }
 
-const lbsPerKg = 2.20462262185
-
 // FormatCSVDuration writes seconds as "1h 5m", or "45m" under an hour, rounded
 // to the nearest minute.
 func FormatCSVDuration(seconds int) string {
@@ -765,7 +763,7 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 				}
 				weight := st.Weight
 				if kg {
-					weight = st.Weight / lbsPerKg
+					weight = st.Weight / models.LbsPerKg
 				}
 				rpe := ""
 				if st.RPE > 0 {

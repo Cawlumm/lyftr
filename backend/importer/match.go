@@ -143,6 +143,9 @@ func (m *Matcher) Find(source string) (Match, bool) {
 	}
 	if slug, ok := aliasBySource[key]; ok {
 		if c, ok := m.bySlug[slug]; ok {
+			if normKey(c.Name) == key {
+				return Match{c.ID, c.Name, "exact"}, true
+			}
 			return Match{c.ID, c.Name, "alias"}, true
 		}
 	}
