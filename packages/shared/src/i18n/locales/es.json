@@ -1473,10 +1473,10 @@
         "weight": "Peso",
         "done": "Listo"
       },
-      "completeSet": "Completar serie {{number}}, {{name}}",
-      "completedSet": "Serie {{number}} completada, {{name}}",
-      "repsLabel": "Reps, serie {{number}}, {{name}}",
-      "weightLabel": "Peso, serie {{number}}, {{name}}",
+      "completeSet": "Completar {{set}}, {{name}}",
+      "completedSet": "Completada: {{set}}, {{name}}",
+      "repsLabel": "Reps, {{set}}, {{name}}",
+      "weightLabel": "Peso, {{set}}, {{name}}",
       "removeSet": "Quitar serie",
       "previous": "Ejercicio anterior",
       "addSet": "Agregar serie",
@@ -1486,6 +1486,7 @@
       "saveFailed": "No se pudo guardar el entrenamiento",
       "keepGoing": "Seguir entrenando",
       "finishConfirm": {
+        "warmupsOnly": "Solo se hicieron series de calentamiento. Se guardarán con el entrenamiento.",
         "title": "¿Terminar el entrenamiento?",
         "message_one": "{{done}} de {{count}} serie completada. Se guardará el entrenamiento.",
         "message_other": "{{done}} de {{count}} series completadas. Se guardará el entrenamiento.",
@@ -1503,8 +1504,8 @@
         "message": "Se perderá todo el progreso."
       },
       "markSetDone": "Serie {{number}}, marcar como hecha",
-      "timeLabel": "Tiempo, serie {{number}}, {{name}}",
-      "distanceLabel": "Distancia, serie {{number}}, {{name}}"
+      "timeLabel": "Tiempo, {{set}}, {{name}}",
+      "distanceLabel": "Distancia, {{set}}, {{name}}"
     },
     "reorder": {
       "title": "Reordenar ejercicios",
@@ -1565,13 +1566,13 @@
         "paused": "En pausa",
         "resting": "Descanso",
         "over": "Descanso terminado",
-        "upNext": "Sigue la serie {{next}}",
-        "setDone": "Serie {{done}} hecha",
-        "setDonePaused": "Serie {{done}} hecha · en pausa",
-        "setDoneNext": "Serie {{done}} hecha · sigue la serie {{next}}",
-        "setDoneNextExercise": "Serie {{done}} hecha · sigue {{name}}",
-        "setDoneResting": "Serie {{done}} hecha · descansando",
-        "overNext": "Descanso terminado · sigue la serie {{next}}"
+        "upNext": "Sigue {{next}}",
+        "setDone": "{{done}} hecha",
+        "setDonePaused": "{{done}} hecha · en pausa",
+        "setDoneNext": "{{done}} hecha · sigue {{next}}",
+        "setDoneNextExercise": "{{done}} hecha · sigue {{name}}",
+        "setDoneResting": "{{done}} hecha · descansando",
+        "overNext": "Descanso terminado · sigue {{next}}"
       },
       "pause": "Pausar temporizador de descanso",
       "resume": "Reanudar temporizador de descanso",
@@ -1581,7 +1582,18 @@
     },
     "set": {
       "warmup": "Serie de calentamiento",
-      "warmupShort": "C"
+      "warmupShort": "C",
+      "options": "Opciones de la serie",
+      "optionsFor": "{{set}}: opciones, {{name}}",
+      "numbered": "Serie {{number}}",
+      "warmupNumbered": "Calentamiento {{number}}",
+      "numberedInline": "serie {{number}}",
+      "warmupNumberedInline": "calentamiento {{number}}",
+      "warmupToggle": "Serie de calentamiento",
+      "rpe": "RPE",
+      "rpeValue": "RPE {{value}}",
+      "rpeHint": "Qué tan dura se sintió, 10 = máximo",
+      "rpeClear": "Quitar"
     }
   },
   "gym": {
@@ -1634,10 +1646,10 @@
       "begin": "Empezar ejercicio"
     },
     "set": {
-      "chip": "Serie {{number}}",
-      "chipDone": "Serie {{number}}, hecha",
-      "chipResting": "Serie {{number}}, en descanso",
-      "chipDoneResting": "Serie {{number}}, hecha, en descanso"
+      "chip": "{{set}}",
+      "chipDone": "{{set}}, hecha",
+      "chipResting": "{{set}}, en descanso",
+      "chipDoneResting": "{{set}}, hecha, en descanso"
     },
     "target": {
       "label": "Objetivo",
@@ -1646,7 +1658,6 @@
     "supersetNext": "Siguiente: {{name}}, serie {{number}}",
     "completeSet": "Completar serie",
     "completed": "Completada",
-    "removeSet": "Quitar esta serie",
     "removeExercise": "Quitar este ejercicio",
     "removeConfirm": {
       "title": "¿Quitar ejercicio?",
@@ -1665,15 +1676,15 @@
     "superset": {
       "pill": "Superserie {{letter}} · Ronda {{n}} de {{total}}",
       "then": "Después",
-      "thenRest": "Descanso de {{rest}}, luego {{name}} · serie {{number}}",
-      "thenStraight": "Directo a {{name}} · serie {{number}}, sin descanso",
+      "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
+      "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
       "roundDone": "Ronda {{n}} de {{total}} completada",
       "thisRound": "Esta ronda",
       "upNext": "Sigue",
       "upNextFinal": "Sigue · última ronda",
       "finalRound": "Última ronda",
-      "next": "Siguiente: {{name}}, serie {{number}}",
-      "upNextTitle": "{{name}} · serie {{number}}",
+      "next": "Siguiente: {{name}}, {{set}}",
+      "upNextTitle": "{{name}} · {{set}}",
       "upNextThen": "{{detail}}, luego directo a {{name}}",
       "effort": "{{weight}} × {{reps}}"
     },

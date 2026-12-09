@@ -236,7 +236,7 @@ func TestProgramSetTargetsRoundTrip(t *testing.T) {
 	check("get", dataOf(t, decodeResponse(t, w)))
 }
 
-func TestCreateWorkout_RejectsOutOfRangeDurationAndDistance(t *testing.T) {
+func TestCreateWorkout_RejectsOutOfRangeDurationDistanceAndRPE(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
 	ex := createTestExercise(t)
@@ -245,6 +245,8 @@ func TestCreateWorkout_RejectsOutOfRangeDurationAndDistance(t *testing.T) {
 		"negative duration":     {"duration": -1},
 		"distance over 1000 km": {"distance": 1000001.0},
 		"negative distance":     {"distance": -5.0},
+		"rpe over 10":           {"rpe": 10.5},
+		"negative rpe":          {"rpe": -1.0},
 	} {
 		c, w := newContext(uid, http.MethodPost, "/api/v1/workouts", map[string]any{
 			"name": "w", "exercises": []map[string]any{{"exercise_id": ex, "sets": []map[string]any{set}}},

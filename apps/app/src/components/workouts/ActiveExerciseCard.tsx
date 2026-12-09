@@ -2,16 +2,17 @@ import { memo, useRef } from 'react'
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Unlink2, X } from '../ui/icons'
-import { displayToLbs, displayWeight, paceLabel, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
+import { displayToLbs, displayWeight, exerciseDone, formatRpe, paceLabel, setOrdinals, setProgress, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID } from '../ui'
 import { Icon } from '../ui/Icon'
-import { WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
+import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { ExerciseImage } from './ExerciseImage'
 import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, useNarrow, type SetField, type SetFieldsHandle } from './SetFields'
 import { useTheme } from '../../theme/useTheme'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
+import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 
 const exerciseHref = (id: number) => `/workouts/exercise/${id}` as unknown as Href
 
@@ -32,6 +33,8 @@ interface Props {
   onNotesChange: (index: number, text: string) => void
   onAddSet: (index: number) => void
   onRemoveSet: (index: number, setIdx: number) => void
+  onSetWarmup: (index: number, setIdx: number, on: boolean) => void
+  onSetRpe: (index: number, setIdx: number, rpe: number | undefined) => void
   onUpdateSet: (index: number, setIdx: number, field: SetUpdateField, value: number) => void
   onCompleteSet: (index: number, setIdx: number) => void
   onJumpToExercise: (index: number) => void
@@ -80,7 +83,7 @@ export function SupersetStatusToast({ message }: { message: string | null }) {
 // into every exercise's ~2 TextInputs-per-set (same fix as ExerciseFormCard).
 function ActiveExerciseCardBase({
   index, ex, isActive, isLast, wUnit, weightUnit,
-  onCardLayout, onRemoveExercise, onNotesChange, onAddSet, onRemoveSet, onUpdateSet, onCompleteSet,
+  onCardLayout, onRemoveExercise, onNotesChange, onAddSet, onRemoveSet, onSetWarmup, onSetRpe, onUpdateSet, onCompleteSet,
   onJumpToExercise, onRequestFinish, supersetLetter, supersetPosition, supersetTotal,
   supersetColorIndex = 0, upNext = false, onPairWith, onRemoveFromSuperset,
 }: Props) {
@@ -89,11 +92,11 @@ function ActiveExerciseCardBase({
   const type = trackingTypeOf(ex.exercise)
   const columns = setFieldColumns(type)
   const narrow = useNarrow()
-  const removeHit = touchTarget(36, 44)
   // The last field's "next" key lands on the next row's first input.
   const rowRefs = useRef<(SetFieldsHandle | null)[]>([])
-  const allSetsComplete = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
-  const completedHere = ex.sets.filter((s) => s.completed).length
+  const allSetsComplete = exerciseDone(ex.sets)
+  const progress = setProgress(ex.sets)
+  const ordinals = setOrdinals(ex.sets)
   const inSuperset = !!supersetLetter && !!supersetPosition && !!supersetTotal
   const menuItems = onPairWith
     ? [inSuperset && onRemoveFromSuperset
@@ -117,7 +120,7 @@ function ActiveExerciseCardBase({
           <AppText variant="bodySemibold" numberOfLines={1}>{ex.exercise.name}</AppText>
           <View className={narrow ? 'mt-1 items-start gap-1' : 'mt-1 flex-row items-center gap-2'}>
             <MuscleBadge muscle={ex.exercise.muscle_group} />
-            <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.active.setProgress', { done: completedHere, total: ex.sets.length })}</AppText>
+            <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.active.setProgress', { done: progress.done, total: progress.total })}</AppText>
           </View>
           {upNext ? (
             <View className="mt-1 self-start"><UpNextPill colorIndex={supersetColorIndex} /></View>
@@ -161,8 +164,12 @@ function ActiveExerciseCardBase({
         </View>
         {ex.sets.map((set, setIdx) => {
           const isNextSet = isActive && !set.completed && ex.sets.slice(0, setIdx).every((s) => s.completed)
-          const labelArgs = { number: set.set_number, name: ex.exercise.name }
-          const pace = type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : ''
+          const ord = ordinals[setIdx]
+          const labelArgs = { set: setOrdinalInline(t, ord), name: ex.exercise.name }
+          const caption = [
+            type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : '',
+            set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : '',
+          ].filter(Boolean).join(' · ')
           return (
             <View
               key={setIdx}
@@ -170,8 +177,8 @@ function ActiveExerciseCardBase({
             >
             <View className={`flex-row items-center ${narrow ? 'gap-1' : 'gap-2'}`}>
               <View className={`${narrow ? 'w-7' : 'w-8'} items-center py-3`}>
-                {set.is_warmup ? <WarmupMark /> : (
-                  <Text className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{set.set_number}</Text>
+                {set.is_warmup ? <WarmupMark label={setOrdinalLabel(t, ord)} /> : (
+                  <Text accessibilityLabel={setOrdinalLabel(t, ord)} className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{ord.ordinal}</Text>
                 )}
               </View>
               <SetFields
@@ -210,18 +217,25 @@ function ActiveExerciseCardBase({
                 onPress={() => onCompleteSet(index, setIdx)}
                 className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${set.completed ? 'bg-brand-500' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-brand-600' : 'hover:bg-brand-500/30', { inset: true })}`}
                 accessibilityRole="button"
-                accessibilityLabel={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', { number: set.set_number, name: ex.exercise.name })}
+                accessibilityLabel={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', labelArgs)}
               >
                 <CheckCircle2 size={24} color={set.completed ? '#ffffff' : isNextSet ? accent : colors.txMuted} />
               </Pressable>
-              <Pressable onPress={() => onRemoveSet(index, setIdx)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeSet')} className={`ml-1 ${removeHit.outer}`} style={removeHit.style}>
-                <View className={`h-11 w-9 items-center justify-center rounded-lg group-hover/hit:bg-surface-muted ${removeHit.inner}`}>
-                  <X size={14} color={colors.txMuted} />
-                </View>
-              </Pressable>
+              <View className="ml-1">
+              <SetOptionsButton
+                variant="icon"
+                setLabel={setOrdinalLabel(t, ord)}
+                exerciseName={ex.exercise.name}
+                isWarmup={!!set.is_warmup}
+                rpe={set.rpe}
+                onWarmupChange={(on) => onSetWarmup(index, setIdx, on)}
+                onRpeChange={(v) => onSetRpe(index, setIdx, v)}
+                onRemove={() => onRemoveSet(index, setIdx)}
+              />
+              </View>
             </View>
-            {pace ? (
-              <AppText variant="caption" color="muted" className="px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{pace}</AppText>
+            {caption ? (
+              <AppText variant="caption" color="muted" className="px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{caption}</AppText>
             ) : null}
             </View>
           )

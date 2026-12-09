@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/interaction'
@@ -139,6 +139,20 @@ export default function AddWorkout() {
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
         i !== exIdx ? ex : { ...ex, sets: removeFormSet(ex.sets, setIdx) }),
+    }))
+  }, [])
+
+  const setSetWarmup = useCallback((exIdx: number, setIdx: number, on: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetWarmup(ex.sets, setIdx, on) })),
+    }))
+  }, [])
+
+  const setSetRpe = useCallback((exIdx: number, setIdx: number, rpe: number | undefined) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetRpe(ex.sets, setIdx, rpe) })),
     }))
   }, [])
 
@@ -360,6 +374,8 @@ export default function AddWorkout() {
                 onNotesChange={updateExNotes}
                 onAddSet={addSet}
                 onRemoveSet={removeSet}
+                onSetWarmup={setSetWarmup}
+                onSetRpe={setSetRpe}
                 onUpdateSet={updateSet}
                 onRestChange={setExRest}
                 inputAccessoryViewID={KEYPAD_DONE_ID}

@@ -1,4 +1,4 @@
-import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange } from './workoutSets'
+import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe, normaliseRpe, setFormSetWarmup, setFormSetRpe, type FormSet } from './workoutSets'
 
 describe('exerciseFractions', () => {
   const sets = (...done: boolean[]) => ({ sets: done.map((completed) => ({ completed })) })
@@ -164,5 +164,87 @@ describe('formSummary', () => {
   it('reports volume in kg', () => {
     const form = apiSetToForm({ set_number: 1, reps: 10, weight: 100 }, 'kg')
     expect(formSummary([{ sets: [form] }], 'kg').volume).toBe(454)
+  })
+})
+
+describe('set counting with warm-ups', () => {
+  const w = (completed: boolean) => ({ completed, is_warmup: true })
+  const s = (completed: boolean) => ({ completed, is_warmup: false })
+
+  it('setOrdinals numbers warm-ups and working sets separately, positions untouched', () => {
+    expect(setOrdinals([w(false), s(false), w(false), s(false), s(false)])).toEqual([
+      { warmup: true, ordinal: 1 }, { warmup: false, ordinal: 1 }, { warmup: true, ordinal: 2 },
+      { warmup: false, ordinal: 2 }, { warmup: false, ordinal: 3 },
+    ])
+    expect(setOrdinals([])).toEqual([])
+  })
+
+  it('setProgress counts working sets only', () => {
+    expect(setProgress([w(true), s(true), s(false)])).toEqual({ done: 1, total: 2 })
+    expect(setProgress([w(true)])).toEqual({ done: 0, total: 0 })
+  })
+
+  it('exerciseDone needs every working set; a warm-up-only exercise needs all of its sets', () => {
+    expect(exerciseDone([w(false), s(true)])).toBe(true)
+    expect(exerciseDone([w(true), s(false)])).toBe(false)
+    expect(exerciseDone([w(true), w(false)])).toBe(false)
+    expect(exerciseDone([w(true), w(true)])).toBe(true)
+    expect(exerciseDone([])).toBe(false)
+  })
+
+  it('sessionProgress sums working sets across exercises', () => {
+    expect(sessionProgress([{ sets: [w(true), s(true), s(false)] }, { sets: [s(true)] }, { sets: [w(true)] }])).toEqual({ done: 2, total: 3 })
+  })
+
+  it('exerciseFractions ignores warm-ups unless that is all there is', () => {
+    expect(exerciseFractions([{ sets: [w(true), s(true), s(false)] }, { sets: [w(true), w(false)] }, { sets: [] }])).toEqual([0.5, 0.5, 0])
+  })
+})
+
+describe('RPE', () => {
+  it('offers 6 to 10 in half steps', () => {
+    expect(RPE_CHOICES[0]).toBe(6)
+    expect(RPE_CHOICES[RPE_CHOICES.length - 1]).toBe(10)
+    expect(RPE_CHOICES).toHaveLength(9)
+  })
+
+  it('formatRpe is empty when unset and drops a trailing .0 (en-US)', () => {
+    expect(formatRpe(undefined)).toBe('')
+    expect(formatRpe(0)).toBe('')
+    expect(formatRpe(8)).toBe('8')
+    expect(formatRpe(8.5)).toBe('8.5')
+  })
+})
+
+describe('form set helpers for warm-up and RPE', () => {
+  const base: FormSet[] = [{ set_number: 1, reps: 5, weight: 100 }, { set_number: 2, reps: 5, weight: 100, rpe: 8 }]
+
+  it('normaliseRpe rounds to a half step, clamps to 0..10, and 0 or junk is unset', () => {
+    expect(normaliseRpe(8.3)).toBe(8.5)
+    expect(normaliseRpe(14)).toBe(10)
+    expect(normaliseRpe(-2)).toBeUndefined()
+    expect(normaliseRpe(0)).toBeUndefined()
+    expect(normaliseRpe(NaN)).toBeUndefined()
+    expect(normaliseRpe(undefined)).toBeUndefined()
+  })
+
+  it('apiSetToForm clamps an old out-of-range RPE so a save cannot 400', () => {
+    const form = (rpe: number) => apiSetToForm({ id: 1, set_number: 1, reps: 5, weight: 100, rpe } as never, 'lbs')
+    expect(form(11.5).rpe).toBe(10)
+    expect(form(8.5).rpe).toBe(8.5)
+    expect('rpe' in form(0)).toBe(false)
+  })
+
+  it('setFormSetWarmup flips one set and leaves numbering alone', () => {
+    const out = setFormSetWarmup(base, 0, true)
+    expect(out.map((s) => s.set_number)).toEqual([1, 2])
+    expect(out[0].is_warmup).toBe(true)
+    expect(out[1]).toBe(base[1])
+  })
+
+  it('setFormSetRpe sets, rounds and clears (no key, never 0)', () => {
+    expect(setFormSetRpe(base, 0, 7.8)[0].rpe).toBe(8)
+    expect('rpe' in setFormSetRpe(base, 1, undefined)[1]).toBe(false)
+    expect('rpe' in setFormSetRpe(base, 1, 0)[1]).toBe(false)
   })
 })

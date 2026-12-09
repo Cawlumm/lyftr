@@ -8,13 +8,14 @@ import {
   LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  blankSessionSet, formatDuration, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
+  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  blankSessionSet, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
 import { SetFields, type SetField } from './SetFields'
+import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { RestPicker } from './RestPicker'
 import { InstructionSteps } from './InstructionSteps'
 import { ExercisePicker } from './ExercisePicker'
@@ -199,7 +200,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
           <ExerciseThumb url={rows[target.exIdx].exercise.image_url} photo={{ exerciseId: rows[target.exIdx].exercise_id, photoId: rows[target.exIdx].exercise.photo_id }} tag={exerciseTag(rows, target.exIdx)} colorIndex={groupColorIndex(rows, restExIdx)} />
           <View className="min-w-0 flex-1">
             <AppText variant="label" className="uppercase" style={{ color: c.ink }}>{t(final ? 'gym.superset.upNextFinal' : 'gym.superset.upNext')}</AppText>
-            <AppText variant="bodySemibold" numberOfLines={1}>{t('gym.superset.upNextTitle', { name: rows[target.exIdx].exercise.name, number: target.setIdx + 1 })}</AppText>
+            <AppText variant="bodySemibold" numberOfLines={1}>{t('gym.superset.upNextTitle', { name: rows[target.exIdx].exercise.name, set: setOrdinalInline(t, setOrdinals(rows[target.exIdx].sets)[target.setIdx]) })}</AppText>
             {effort || thenName ? (
               <AppText variant="caption" color="secondary">
                 {thenName ? t('gym.superset.upNextThen', { detail: effort, name: thenName }) : effort}
@@ -268,6 +269,8 @@ export function GymModeWorkout() {
   const stopSetTimer = useWorkoutSession((s) => s.stopSetTimer)
   const addSet = useWorkoutSession((s) => s.addSet)
   const removeSet = useWorkoutSession((s) => s.removeSet)
+  const setWarmup = useWorkoutSession((s) => s.setWarmup)
+  const setRpe = useWorkoutSession((s) => s.setRpe)
   const removeExercise = useWorkoutSession((s) => s.removeExercise)
   const addExercise = useWorkoutSession((s) => s.addExercise)
   const moveExercise = useWorkoutSession((s) => s.moveExercise)
@@ -372,10 +375,9 @@ export function GymModeWorkout() {
 
   if (!session) return null
 
-  const totalSets = session.exercises.reduce((s, ex) => s + ex.sets.length, 0)
-  const completedSets = session.exercises.reduce((s, ex) => s + ex.sets.filter((st) => st.completed).length, 0)
+  const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allDone = completedSets === totalSets && totalSets > 0
-  const finishCopy = finishConfirmCopy(t, completedSets, totalSets)
+  const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
 
 
   const handleMinimize = () => {
@@ -455,7 +457,7 @@ export function GymModeWorkout() {
       <GymExercisesSheet
         open={exercisesSheet}
         exercises={session.exercises.map((e, i) => ({
-          name: e.exercise.name, done: e.sets.filter((st) => st.completed).length, total: e.sets.length,
+          name: e.exercise.name, ...progressOf(e.sets), finished: exerciseDone(e.sets),
           superset: supersetInfo(session.exercises, i),
           imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id }, colorIndex: groupColorIndex(session.exercises, i),
         }))}
@@ -622,7 +624,7 @@ export function GymModeWorkout() {
             </View>
           ) : (
             session.exercises.map((ex, i) => {
-              const done = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
+              const done = exerciseDone(ex.sets)
               return (
                 <View key={i} className={`flex-row items-center gap-3 rounded-2xl border p-3 ${done ? 'border-brand-500/30 bg-brand-500/5' : 'border-surface-border bg-surface-base'}`}>
                   <View className="h-8 w-8 items-center justify-center rounded-full border border-surface-border bg-surface-muted">
@@ -640,7 +642,7 @@ export function GymModeWorkout() {
                     <View className="mt-0.5 flex-row items-center gap-2">
                       <MuscleBadge muscle={ex.exercise.muscle_group} border />
                       {supersetInfo(session.exercises, i) ? <SupersetMarker {...supersetInfo(session.exercises, i)!} /> : null}
-                      <AppText variant="caption" color="muted">{t('common.count.sets', { count: ex.sets.length })}</AppText>
+                      <AppText variant="caption" color="muted">{t('common.count.sets', { count: progressOf(ex.sets).total })}</AppText>
                     </View>
                   </View>
                   {done ? <CheckCircle2 size={16} color={accent} /> : null}
@@ -687,7 +689,7 @@ export function GymModeWorkout() {
       ...(exercise.category ? [categoryLabel(exercise.category)] : []),
     ]
     const planStats = [
-      { icon: Layers, label: t('gym.labels.sets'), value: String(ex.sets.length) },
+      { icon: Layers, label: t('gym.labels.sets'), value: String(progressOf(ex.sets).total) },
       ...(inputs.reps ? [{ icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) }] : []),
       ...(inputs.weight ? [{ icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` }] : []),
     ]
@@ -767,9 +769,12 @@ export function GymModeWorkout() {
   }
 
   // ── Exercise sets ─────────────────────────────────────────
-  const allSetsComplete = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
+  const allSetsComplete = exerciseDone(ex.sets)
   const completedHere = ex.sets.filter((s) => s.completed).length
-  const setsDoneHere = t('workouts.active.setsDone', { done: completedHere, count: ex.sets.length })
+  const progressHere = progressOf(ex.sets)
+  const setsDoneHere = t('workouts.active.setsDone', { done: progressHere.done, count: progressHere.total })
+  const ords = setOrdinals(ex.sets)
+  const ordInline = (sets: { is_warmup?: boolean }[], idx: number) => setOrdinalInline(t, setOrdinals(sets)[idx])
   const clampedSetIdx = Math.min(activeSetIdx, ex.sets.length - 1)
   const set = ex.sets[clampedSetIdx]
 
@@ -785,7 +790,7 @@ export function GymModeWorkout() {
     if (!to) return
     if (to.exIdx === activeIdx) { setActiveSetIdx(to.setIdx); return }
     setGymState('exercise', to.exIdx, to.setIdx)
-    const message = t('gym.superset.next', { name: rows[to.exIdx].exercise.name, number: to.setIdx + 1 })
+    const message = t('gym.superset.next', { name: rows[to.exIdx].exercise.name, set: ordInline(rows[to.exIdx].sets, to.setIdx) })
     announce(message)
     setToast(message)
   }
@@ -817,7 +822,7 @@ export function GymModeWorkout() {
       const round = roundRest(sim, activeIdx, clampedSetIdx)
       const secs = sim[round.sourceExIdx]?.rest_seconds ?? settings.rest_seconds_default ?? 90
       const rests = round.rest && settings.rest_enabled !== false && secs > 0
-      const args = { name: sim[to.exIdx].exercise.name, number: to.setIdx + 1 }
+      const args = { name: sim[to.exIdx].exercise.name, set: ordInline(sim[to.exIdx].sets, to.setIdx) }
       then = {
         label: rests ? t('gym.superset.thenRest', { ...args, rest: restLabel(secs) }) : t('gym.superset.thenStraight', args),
         rest: rests ? restLabel(secs) : null,
@@ -872,14 +877,14 @@ export function GymModeWorkout() {
                     s.completed
                       ? (resting ? 'gym.set.chipDoneResting' : 'gym.set.chipDone')
                       : (resting ? 'gym.set.chipResting' : 'gym.set.chip'),
-                    { number: i + 1 },
+                    { set: setOrdinalLabel(t, ords[i]) },
                   )}
                   className={`h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3 active:scale-95 ${
                     i === clampedSetIdx ? 'bg-brand-500' : s.completed ? `bg-brand-500/15 ${resting ? 'border border-brand-500/60' : ''}` : 'bg-surface-muted'
                   } ${interactive(i === clampedSetIdx ? '' : 'hover:bg-surface-border')}`}
                 >
                   {s.completed ? <Check size={14} color={i === clampedSetIdx ? '#ffffff' : accent} /> : null}
-                  <Text className="font-sans-bold text-sm" style={{ color: i === clampedSetIdx ? '#ffffff' : s.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{i + 1}</Text>
+                  <Text className="font-sans-bold text-sm" style={{ color: i === clampedSetIdx ? '#ffffff' : s.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{s.is_warmup ? t('workouts.set.warmupShort') : ords[i].ordinal}</Text>
                 </Pressable>
               )
             })}
@@ -929,11 +934,16 @@ export function GymModeWorkout() {
               <Text className={`font-sans-bold text-base ${set.completed ? '' : 'text-white'}`} style={set.completed ? { color: accent } : undefined}>{set.completed ? t('gym.completed') : t('gym.completeSet')}</Text>
             </Pressable>
             {then ? <ThenCard label={then.label} rest={then.rest} target={then.target} colorIndex={groupColorIndex(session.exercises, activeIdx)} /> : null}
-            {ex.sets.length > 1 && !set.completed ? (
-              <Pressable onPress={() => handleRemoveSet(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`min-h-11 justify-center px-3 active:opacity-60 ${interactive('rounded hover:opacity-70')}`}>
-                <Text className="font-sans text-xs text-tx-muted">{t('gym.removeSet')}</Text>
-              </Pressable>
-            ) : null}
+            <SetOptionsButton
+              variant="text"
+              setLabel={setOrdinalLabel(t, ords[clampedSetIdx])}
+              exerciseName={ex.exercise.name}
+              isWarmup={!!set.is_warmup}
+              rpe={set.rpe}
+              onWarmupChange={(on) => setWarmup(activeIdx, clampedSetIdx, on)}
+              onRpeChange={(v) => setRpe(activeIdx, clampedSetIdx, v)}
+              onRemove={ex.sets.length > 1 && !set.completed ? () => handleRemoveSet(clampedSetIdx) : undefined}
+            />
           </View>
         </View>
         )}
