@@ -1,0 +1,6 @@
+Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps
+2026-03-02 18:30:{{S1}},Import Day A {{TAG}},45m,Ab Crunch Machine,1,40,12
+2026-03-02 18:30:{{S1}},Import Day A {{TAG}},45m,Ab Crunch Machine,2,45,10
+2026-03-02 18:30:{{S1}},Import Day A {{TAG}},45m,Zz Imported Lift {{TAG}},1,20,8
+2026-03-04 07:15:{{S2}},Import Day B {{TAG}},30m,Zz Imported Lift {{TAG}},1,22.5,8
+2026-03-04 07:15:{{S2}},Import Day B {{TAG}},30m,Zz Imported Lift {{TAG}},2,22.5,7
