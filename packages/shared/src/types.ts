@@ -442,3 +442,65 @@ export interface YearReview {
   muscles: YearReviewMuscle[]
   records: { count: number; top: YearReviewRecord[] }
 }
+
+// Workout CSV import. The server answers a preview for the file as parsed, then an import for
+// the same file with the person's choices.
+export interface ImportNewExercise {
+  muscle_group: string
+  category: string
+  equipment: string
+}
+
+/** What to do with one exercise name in the file: an existing exercise's id, or create one. */
+export type ImportMappingChoice = number | { new: ImportNewExercise }
+
+export interface ImportOptions {
+  unit?: 'kg' | 'lb'
+  date_order?: 'dmy' | 'mdy'
+  /** Keyed by the exercise name as written in the file (`source_name`). */
+  mapping?: Record<string, ImportMappingChoice>
+}
+
+export interface ImportWarning {
+  /** Stable code; the wording lives in the catalog (see `warningLine`). */
+  code: string
+  count: number
+  /** For set_type_flattened: dropset, failure or other. */
+  detail?: string
+}
+
+export interface ImportPreviewExercise {
+  source_name: string
+  /** Sets of this exercise in the file. */
+  count: number
+  /** Workouts that contain it. */
+  workouts: number
+  /** Set when Lyftr resolved the name itself (how: custom, alias, exact or normalised). */
+  match: { id: number; name: string; how: string } | null
+  suggestions: { id: number; name: string }[]
+  /** Set only when there is no match. muscle_group is empty when nothing in the name says. */
+  new_guess: ImportNewExercise | null
+}
+
+export interface ImportPreview {
+  format: string
+  /** The unit the server will use: the file's own, the one sent, or '' when still needed. */
+  unit: 'kg' | 'lb' | ''
+  needs_unit: boolean
+  needs_date_order: boolean
+  workouts: number
+  sets: number
+  /** YYYY-MM-DD, the file's own wall-clock days. */
+  first_date: string
+  last_date: string
+  already_imported: number
+  exercises: ImportPreviewExercise[]
+  warnings: ImportWarning[]
+}
+
+export interface ImportResult {
+  imported: number
+  skipped_duplicates: number
+  created_exercises: number
+  warnings: ImportWarning[]
+}

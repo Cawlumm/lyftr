@@ -81,3 +81,9 @@ export function customExercises(info: ServerInfo | null | undefined): boolean {
 export function yearReview(info: ServerInfo | null | undefined): boolean {
   return info?.year_review === true
 }
+
+// Whether the server can import a workout CSV. Only an explicit true, like yearReview(): an older
+// server has no endpoint, and a row that 404s reads as the app being broken.
+export function dataImport(info: ServerInfo | null | undefined): boolean {
+  return info?.data_import === true
+}

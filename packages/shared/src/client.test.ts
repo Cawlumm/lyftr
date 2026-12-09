@@ -1039,3 +1039,49 @@ describe('exerciseAPI.uploadPhoto', () => {
     expect(String(sent.headers['Content-Type'])).toMatch(/^multipart\/form-data/)
   })
 })
+
+describe('importAPI', () => {
+  const importClient = (fail?: { status: number; data: unknown }) => {
+    const client = createClient(memStorage())
+    const seen: any[] = []
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push(config)
+      const res = { data: fail?.data ?? { data: { ok: true } }, status: fail?.status ?? 200, statusText: '', headers: {}, config }
+      if (fail) throw Object.assign(new Error('failed'), { isAxiosError: true, response: res, config })
+      return res
+    }
+    return { client, seen }
+  }
+  const file = () => new Blob(['a,b\n'], { type: 'text/csv' })
+
+  it('importAPI.preview posts multipart with the file and no options field when there are none', async () => {
+    const { client, seen } = importClient()
+    await client.importAPI.preview(file())
+    expect(seen[0].url).toBe('/import/preview')
+    expect(seen[0].method).toBe('post')
+    expect(seen[0].data).toBeInstanceOf(FormData)
+    expect((seen[0].data as FormData).get('file')).toBeTruthy()
+    expect((seen[0].data as FormData).has('options')).toBe(false)
+    expect(String(seen[0].headers['Content-Type'])).toMatch(/^multipart\/form-data/)
+    await client.importAPI.preview(file(), {})
+    expect((seen[1].data as FormData).has('options')).toBe(false)
+    await client.importAPI.preview(file(), { date_order: 'dmy' })
+    expect(JSON.parse((seen[2].data as FormData).get('options') as string)).toEqual({ date_order: 'dmy' })
+    expect(seen[2].timeout).toBe(180000)
+  })
+
+  it('importAPI.run sends options as one JSON field and uses the import timeout', async () => {
+    const { client, seen } = importClient()
+    const options = { unit: 'kg' as const, mapping: { Squat: 4, Curl: { new: { muscle_group: 'biceps', category: 'strength', equipment: 'dumbbell' } } } }
+    await client.importAPI.run(file(), options)
+    expect(seen[0].url).toBe('/import')
+    expect(seen[0].timeout).toBe(180000)
+    expect(JSON.parse((seen[0].data as FormData).get('options') as string)).toEqual(options)
+  })
+
+  it('importAPI failure keeps its code for apiErrorMessage', async () => {
+    const { client } = importClient({ status: 400, data: { error: 'Say the unit.', code: 'IMPORT_UNIT_REQUIRED' } })
+    const err = await client.importAPI.preview(file()).catch((e) => e)
+    expect(apiErrorCode(err)).toBe('IMPORT_UNIT_REQUIRED')
+  })
+})

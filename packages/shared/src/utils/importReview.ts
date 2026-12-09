@@ -1,0 +1,145 @@
+import { apiErrorMessage } from '../client'
+import type {
+  ImportMappingChoice,
+  ImportNewExercise,
+  ImportOptions,
+  ImportPreview,
+  ImportWarning,
+} from '../types'
+import { classifyNetworkError } from './networkError'
+
+// What the review screen holds for each exercise name in the file, keyed by `source_name`.
+export type RowChoice =
+  | { kind: 'match' }
+  | { kind: 'existing'; id: number; name: string }
+  | ({ kind: 'new' } & ImportNewExercise)
+  | { kind: 'unset' }
+
+export type ReviewChoices = Record<string, RowChoice>
+export type ImportUnit = 'kg' | 'lb'
+export type ImportDateOrder = 'dmy' | 'mdy'
+export type ImportBlocker = 'unit' | 'date_order' | 'exercises' | 'nothing_new'
+
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+// Matched by the server: keep it. Unmatched with a guess that names a muscle: create it from the
+// guess, so the common case needs no tap and the row shows what will be made. Anything else waits
+// for the person.
+export function initialChoices(preview: ImportPreview): ReviewChoices {
+  const out: ReviewChoices = {}
+  for (const e of preview.exercises ?? []) {
+    if (e.match) out[e.source_name] = { kind: 'match' }
+    else if (e.new_guess?.muscle_group) out[e.source_name] = { kind: 'new', ...e.new_guess }
+    else out[e.source_name] = { kind: 'unset' }
+  }
+  return out
+}
+
+// A re-run preview (a date order was picked) keeps what the person already chose for every name
+// still in the file; names that are new to it start from the server's answer.
+export function carryChoices(preview: ImportPreview, previous: ReviewChoices): ReviewChoices {
+  const fresh = initialChoices(preview)
+  for (const name of Object.keys(fresh)) {
+    const kept = previous[name]
+    if (!kept) continue
+    // A match is the server's own word, never the person's; take the new one.
+    if (kept.kind === 'match' || fresh[name].kind === 'match') continue
+    fresh[name] = kept
+  }
+  return fresh
+}
+
+// True when any row differs from what the preview started with: the discard guard's test.
+export function choicesChanged(preview: ImportPreview, choices: ReviewChoices): boolean {
+  const base = initialChoices(preview)
+  const names = new Set([...Object.keys(base), ...Object.keys(choices)])
+  for (const name of names) {
+    if (JSON.stringify(base[name]) !== JSON.stringify(choices[name])) return true
+  }
+  return false
+}
+
+// The request's mapping: matches are left to the server, so an untouched file sends nothing.
+export function buildMapping(choices: ReviewChoices): Record<string, ImportMappingChoice> {
+  const out: Record<string, ImportMappingChoice> = {}
+  for (const [name, c] of Object.entries(choices)) {
+    if (c.kind === 'existing') out[name] = c.id
+    else if (c.kind === 'new') out[name] = { new: { muscle_group: c.muscle_group, category: c.category, equipment: c.equipment } }
+  }
+  return out
+}
+
+interface ReviewState {
+  preview: ImportPreview
+  unit: ImportUnit | null
+  dateOrder: ImportDateOrder | null
+  choices: ReviewChoices
+}
+
+/** Workouts the import will write: the file's, less those already held. */
+export function importCount(preview: ImportPreview): number {
+  return Math.max(0, preview.workouts - preview.already_imported)
+}
+
+// Why the primary action is disabled; empty means go.
+export function reviewBlockers({ preview, unit, dateOrder, choices }: ReviewState): ImportBlocker[] {
+  const out: ImportBlocker[] = []
+  if (preview.needs_unit && !unit) out.push('unit')
+  if (preview.needs_date_order && !dateOrder) out.push('date_order')
+  if (Object.values(choices).some((c) => c.kind === 'unset')) out.push('exercises')
+  if (importCount(preview) === 0) out.push('nothing_new')
+  return out
+}
+
+/** Catalog key of the sentence for a blocker. */
+export const blockerKey = (b: ImportBlocker): string =>
+  `settings.data.import.blockers.${b === 'date_order' ? 'dateOrder' : b === 'nothing_new' ? 'nothingNew' : b}`
+
+// The import request's options. Unit and date order go only when the preview asked, so a file
+// that names its own unit is never second-guessed; no timezone, the account's zone applies.
+export function buildOptions({ preview, unit, dateOrder, choices }: ReviewState): ImportOptions {
+  const out: ImportOptions = {}
+  if (preview.needs_unit && unit) out.unit = unit
+  if (preview.needs_date_order && dateOrder) out.date_order = dateOrder
+  const mapping = buildMapping(choices)
+  if (Object.keys(mapping).length > 0) out.mapping = mapping
+  return out
+}
+
+// The options for re-running the preview after a choice that changes how the file reads.
+export function previewOptions(unit: ImportUnit | null, dateOrder: ImportDateOrder | null): ImportOptions {
+  const out: ImportOptions = {}
+  if (unit) out.unit = unit
+  if (dateOrder) out.date_order = dateOrder
+  return out
+}
+
+const FLATTENED_DETAILS = ['dropset', 'failure', 'other']
+const WARNING_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']
+
+// One sentence for a warning. A code this client does not know gets the generic line with its
+// count; the raw code is never shown.
+export function warningLine(w: ImportWarning, t: Translate): string {
+  const count = w.count
+  let name = 'unknown'
+  if (w.code === 'set_type_flattened') name = FLATTENED_DETAILS.includes(w.detail ?? '') ? (w.detail as string) : 'other'
+  else if (WARNING_CODES.includes(w.code)) name = w.code
+  return t(`settings.data.import.warnings.${name}`, { count })
+}
+
+// A failed preview or import in words. A timeout gets its own sentence: the import may still be
+// finishing on the server, and the person should look before running it again.
+export function importErrorMessage(err: unknown, t: Translate, fallbackKey: string): string {
+  if (classifyNetworkError(err) === 'timeout') return t('settings.data.import.timeout')
+  return apiErrorMessage(err, t(fallbackKey))
+}
+
+// The server's own bound (backend MaxImportBytes). A known size over it is refused before any
+// upload, with the same sentence the server's refusal gets.
+export const IMPORT_MAX_BYTES = 20 * 1024 * 1024
+
+// Shaped like the server's refusal, so apiErrorMessage words it from errors.api.codes.
+export const importFileTooLarge = () =>
+  Object.assign(new Error('import file over the size limit'), {
+    response: { status: 413, data: { code: 'IMPORT_FILE_TOO_LARGE' } },
+  })

@@ -1,4 +1,4 @@
-import { registrationOpen, demoMode, customExercises, customExercisePhotos, yearReview } from './useServerInfo'
+import { registrationOpen, demoMode, customExercises, customExercisePhotos, yearReview, dataImport } from './useServerInfo'
 
 // The one rule worth pinning: which values hide the "Create account" affordance.
 // Getting the absent case backwards would hide signup on every server older than the
@@ -89,5 +89,15 @@ describe('yearReview', () => {
   it('is false while loading or unreachable', () => {
     expect(yearReview(null)).toBe(false)
     expect(yearReview(undefined)).toBe(false)
+  })
+})
+
+describe('dataImport', () => {
+  const base = { name: 'lyftr', version: '1.0.0' }
+  it('is true only on an explicit true', () => {
+    expect(dataImport({ ...base, data_import: true })).toBe(true)
+    expect(dataImport({ ...base, data_import: false })).toBe(false)
+    expect(dataImport(base)).toBe(false)
+    expect(dataImport(null)).toBe(false)
   })
 })
