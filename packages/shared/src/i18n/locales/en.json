@@ -1236,9 +1236,7 @@
         "set": "Set",
         "reps": "Reps",
         "weight": "Weight",
-        "done": "Done",
-        "time": "Time",
-        "distanceWithUnit": "Distance ({{unit}})"
+        "done": "Done"
       },
       "completeSet": "Complete set {{number}}, {{name}}",
       "completedSet": "Completed set {{number}}, {{name}}",
@@ -1269,8 +1267,7 @@
       },
       "markSetDone": "Set {{number}}, mark done",
       "timeLabel": "Time, set {{number}}, {{name}}",
-      "distanceLabel": "Distance, set {{number}}, {{name}}",
-      "warmupSetNumber": "Warm-up, set {{number}}"
+      "distanceLabel": "Distance, set {{number}}, {{name}}"
     },
     "reorder": {
       "title": "Reorder exercises",

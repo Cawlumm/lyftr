@@ -1,0 +1,54 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { i18n } from '@lyftr/shared'
+import { client } from './lyftr'
+import EditWorkout from '../../app/(tabs)/workouts/[id]/edit'
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true, dismissTo: jest.fn() },
+  useLocalSearchParams: () => ({ id: '7' }),
+}))
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}))
+
+beforeEach(async () => { await i18n.changeLanguage('en') })
+afterEach(() => jest.restoreAllMocks())
+
+const workout = (sets: object[], trackingType: string) => ({
+  id: 7, name: 'Run', notes: '', duration: 3600, started_at: '2026-04-25T10:00:00Z', tz_offset_minutes: 0,
+  exercises: [{
+    exercise_id: 1, exercise: { id: 1, name: 'Running', muscle_group: 'quadriceps', tracking_type: trackingType },
+    notes: '', rest_seconds: 60, superset_group: null, sets,
+  }],
+})
+
+it('edit keeps duration and distance through a save', async () => {
+  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout([
+    { set_number: 1, reps: 0, weight: 0, duration: 1500, distance: 5200 },
+    { set_number: 2, reps: 5, weight: 100, duration: 30, is_warmup: true },
+  ], 'distance_time') as never)
+  const update = jest.spyOn(client.workoutAPI, 'update').mockResolvedValue({} as never)
+  await render(<EditWorkout />)
+  await screen.findByText('Running')
+  expect(screen.getAllByLabelText('Set time')[0].props.value).toBe('25:00')
+  expect(screen.getAllByLabelText('Set distance')[0].props.value).toBe('3.23')
+  await fireEvent.press(screen.getByText('Save Changes'))
+  await waitFor(() => expect(update).toHaveBeenCalled())
+  const sets = (update.mock.calls[0][1] as { exercises: { sets: Record<string, unknown>[] }[] }).exercises[0].sets
+  expect(sets[0]).toMatchObject({ duration: 1500, distance: 5200, reps: 0 })
+  expect(sets[1]).toMatchObject({ duration: 30, is_warmup: true, reps: 5 })
+})
+
+it('edit shows a changed time and saves it as seconds', async () => {
+  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout([{ set_number: 1, reps: 0, weight: 0, duration: 60 }], 'time') as never)
+  const update = jest.spyOn(client.workoutAPI, 'update').mockResolvedValue({} as never)
+  await render(<EditWorkout />)
+  await screen.findByText('Running')
+  await fireEvent.changeText(screen.getByLabelText('Set time'), '230')
+  await fireEvent.press(screen.getByText('Save Changes'))
+  await waitFor(() => expect(update).toHaveBeenCalled())
+  expect((update.mock.calls[0][1] as { exercises: { sets: { duration: number }[] }[] }).exercises[0].sets[0].duration).toBe(150)
+})

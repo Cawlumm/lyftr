@@ -1252,9 +1252,7 @@
         "set": "N.º",
         "reps": "Reps",
         "weight": "Peso",
-        "done": "Listo",
-        "time": "Tiempo",
-        "distanceWithUnit": "Distancia ({{unit}})"
+        "done": "Listo"
       },
       "completeSet": "Completar serie {{number}}, {{name}}",
       "completedSet": "Serie {{number}} completada, {{name}}",
@@ -1287,8 +1285,7 @@
       },
       "markSetDone": "Serie {{number}}, marcar como hecha",
       "timeLabel": "Tiempo, serie {{number}}, {{name}}",
-      "distanceLabel": "Distancia, serie {{number}}, {{name}}",
-      "warmupSetNumber": "Calentamiento, serie {{number}}"
+      "distanceLabel": "Distancia, serie {{number}}, {{name}}"
     },
     "reorder": {
       "title": "Reordenar ejercicios",

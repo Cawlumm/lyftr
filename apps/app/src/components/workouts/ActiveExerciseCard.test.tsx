@@ -145,3 +145,50 @@ describe('SupersetStatusToast', () => {
     expect(screen.queryByText(/done/)).toBeNull()
   })
 })
+
+const noopFn = () => {}
+const base = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }
+const mk = (trackingType: string, sets: object[]) => ({
+  exercise_id: 1,
+  exercise: { id: 1, name: 'Running', muscle_group: 'quadriceps', tracking_type: trackingType },
+  notes: '',
+  sets: sets.map((s, i) => ({ set_number: i + 1, ...base, ...s })),
+}) as unknown as ActiveSessionExercise
+
+const typedCard = (ex: ActiveSessionExercise, wUnit = 'kg') => (
+  <ActiveExerciseCard
+    index={0} ex={ex} isActive isLast wUnit={wUnit} weightUnit={wUnit as 'kg'}
+    onCardLayout={noopFn} onRemoveExercise={noopFn} onNotesChange={noopFn} onAddSet={noopFn} onRemoveSet={noopFn}
+    onUpdateSet={noopFn} onCompleteSet={noopFn} onJumpToExercise={noopFn} onRequestFinish={noopFn}
+  />
+)
+
+describe('ActiveExerciseCard tracking types', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en') })
+
+
+  it('ActiveExerciseCard shows pace for a distance and time set', async () => {
+    await render(typedCard(mk('distance_time', [{ distance: 5000, duration: 1500 }, { distance: 0, duration: 600 }])))
+    expect(screen.getByText('5:00 /km')).toBeTruthy()
+    expect(screen.getAllByText(/\/km$/)).toHaveLength(1)
+    expect(screen.getByText('Distance (km)')).toBeTruthy()
+    expect(screen.getByText('Time')).toBeTruthy()
+    expect(screen.queryByText('Reps')).toBeNull()
+  })
+
+  it('ActiveExerciseCard shows only time for a plank and weight and reps without a type', async () => {
+    const view = await render(typedCard(mk('time', [{ duration: 60 }])))
+    expect(screen.getByLabelText('Time, set 1, Running').props.value).toBe('1:00')
+    expect(screen.queryByText('Reps')).toBeNull()
+    await view.unmount()
+    await render(typedCard(mk('', [{ actual_reps: 5 }])))
+    expect(screen.getByText('Reps')).toBeTruthy()
+    expect(screen.getByLabelText('Reps, set 1, Running').props.value).toBe('5')
+  })
+
+  it('ActiveExerciseCard marks a warm-up set', async () => {
+    await render(typedCard(mk('weight_reps', [{ is_warmup: true }, {}])))
+    expect(screen.getByLabelText('Warm-up set')).toBeTruthy()
+    expect(screen.getByText('2')).toBeTruthy()
+  })
+})
