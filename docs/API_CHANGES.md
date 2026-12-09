@@ -42,7 +42,8 @@ Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, 
   A workout over 500 sets is skipped with a `workout_too_large` warning.
   A workout dated before 1970-01-01 or more than a day ahead of the server's clock is skipped with a
   `workout_date_out_of_range` warning (`detail`: the first such date as the file wrote it). A set value over what a
-  logged set may hold (duration 86400 s, distance 1,000,000 m, RPE 10) is left blank with `unreadable_value`.
+  logged set may hold (duration 86400 s, distance 1,000,000 m, RPE 10) is left blank with `unreadable_value`, and so
+  is a workout duration over 10 days.
 ## Tracking types: cardio and timed sets (additive)
 
 Every exercise has a `tracking_type`, which says what a set of it asks for: `weight_reps` (default),

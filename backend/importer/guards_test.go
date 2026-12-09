@@ -16,6 +16,8 @@ func TestParseSkipsWorkoutsDatedOutOfRange(t *testing.T) {
 		"1900-01-01 10:00:00,Older,,Squat,1,5,5\n" +
 		"2099-01-01 10:00:00,Future,,Squat,1,5,5\n" +
 		"2026-12-10 11:00:00,Tomorrow,,Squat,1,5,5\n" +
+		"2026-12-10 12:00:00,Edge,,Squat,1,5,5\n" +
+		"2026-12-10 12:00:01,PastEdge,,Squat,1,5,5\n" +
 		"2026-12-10 13:00:00,TooSoon,,Squat,1,5,5\n" +
 		"1970-01-01 00:00:00,Epoch,,Squat,1,5,5\n"
 	f, err := ParseWithOrderAt([]byte(file), "", guardsNow)
@@ -26,10 +28,10 @@ func TestParseSkipsWorkoutsDatedOutOfRange(t *testing.T) {
 	for _, w := range f.Workouts {
 		titles = append(titles, w.Title)
 	}
-	if strings.Join(titles, ",") != "Tomorrow,Epoch" {
+	if strings.Join(titles, ",") != "Tomorrow,Edge,Epoch" {
 		t.Errorf("kept %v", titles)
 	}
-	if len(f.Warnings) != 1 || f.Warnings[0] != (Warning{WarnWorkoutDateOutOfRange, 4, "1969-12-31 23:59:59"}) {
+	if len(f.Warnings) != 1 || f.Warnings[0] != (Warning{WarnWorkoutDateOutOfRange, 5, "1969-12-31 23:59:59"}) {
 		t.Errorf("warnings = %+v", f.Warnings)
 	}
 }
