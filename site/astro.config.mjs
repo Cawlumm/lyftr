@@ -63,6 +63,8 @@ export default defineConfig({
           items: [
             { label: 'FAQ', slug: 'faq' },
             { label: 'Support Lyftr', slug: 'support' },
+            { label: 'Privacy policy', slug: 'privacy' },
+            { label: 'Delete your account', slug: 'delete-account' },
           ],
         },
       ],
