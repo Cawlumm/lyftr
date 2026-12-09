@@ -1,4 +1,5 @@
-import { Pressable, Text, ActivityIndicator } from 'react-native'
+import { useEffect, useRef, type ComponentRef } from 'react'
+import { ActivityIndicator, Platform, Pressable, Text } from 'react-native'
 import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { interactive } from './interaction'
@@ -11,6 +12,8 @@ interface Props {
   variant?: ButtonVariant
   loading?: boolean
   disabled?: boolean
+  /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
+  onDisabledPress?: () => void
   className?: string
 }
 
@@ -29,16 +32,40 @@ export function Button({
   variant = 'primary',
   loading = false,
   disabled = false,
+  onDisabledPress,
   className = '',
 }: Props) {
   const { accent, isDark } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
+  const explains = disabled && !loading && !!onDisabledPress
+  const ref = useRef<ComponentRef<typeof Pressable>>(null)
+  // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
+  // pass, and a Pressable that is really disabled takes no tap. A button that still explains
+  // itself has to be both, so on web the attribute is set on the element: it is what a screen
+  // reader and Playwright's toBeDisabled read, and the button stays focusable (WAI-ARIA).
+  const wrote = useRef(false)
+  useEffect(() => {
+    if (Platform.OS !== 'web') return
+    const el = ref.current as unknown as HTMLElement | null
+    if (!el) return
+    if (explains) {
+      el.setAttribute('aria-disabled', 'true')
+      wrote.current = true
+    } else if (wrote.current) {
+      // Ours to clear only once nothing disables the button; a real disabled is React's own write.
+      wrote.current = false
+      if (!isDisabled) el.removeAttribute('aria-disabled')
+    }
+  }, [explains, isDisabled])
   return (
     <Pressable
-      onPress={onPress}
-      disabled={isDisabled}
+      ref={ref}
+      onPress={explains ? onDisabledPress : onPress}
+      // Left unset (not false) so Pressable does not overwrite the disabled state announced below.
+      disabled={explains ? undefined : isDisabled}
+      accessibilityState={explains ? { disabled: true } : undefined}
       accessibilityRole="button"
       // active:scale-95 is the standard press feedback for every tappable (see
       // CONVENTIONS.md "native feel") — it reads as native where hover states can't.

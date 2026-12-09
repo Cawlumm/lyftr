@@ -23,7 +23,7 @@ Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, 
 (comma or semicolon delimited; Lyftr's own CSV export is this layout); `typed_set_rows` is `title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles, duration_seconds, rpe`.
 
 - Preview answers `format`, `unit`, `needs_unit`, `workouts`, `sets`, `first_date`, `last_date`, `already_imported`,
-  `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
+  `months` (`[{"month": "YYYY-MM", "workouts": n}]`, ascending, the file's own wall-clock months from the first to the last with empty ones as 0; additive, an older server omits it), `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
 - Import answers `imported`, `skipped_duplicates`, `created_exercises`, `warnings`. It is refused whole (nothing written)
   when the file has no weight unit and none was sent (`400 IMPORT_UNIT_REQUIRED`), when a source name matches nothing and
   has no mapping (`400 IMPORT_EXERCISES_UNMAPPED`), or when a mapped id is not an exercise the caller may log
@@ -37,7 +37,8 @@ Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, 
   its local clock time by its own stored offset reads as the file's (so a Lyftr export re-imports as skipped).
 - Clock times in the file are read in `timezone`, else the account's zone. Weights are stored in lb. Importing the same
   file again skips workouts already imported (`workouts.import_key`, new column).
-- `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets (one `set_type_flattened` warning per type, with its count); `W` is a warm-up.
+- `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets, with one `set_type_flattened` warning per kind and its count; the warning's `detail` is always `dropset`, `failure` or `other`, whatever the file wrote. `W` is a warm-up.
+- A POST that is not `multipart/form-data` answers `400 IMPORT_FILE_MISSING`. `GET /info` gains `data_import: true`, which clients read to show the import row. Behind your own reverse proxy, imports need a 20 MB request body and a 3 minute read timeout (the bundled nginx configs already set both on `/api/v1/import`).
   A workout over 500 sets is skipped with a `workout_too_large` warning.
 ## Tracking types: cardio and timed sets (additive)
 

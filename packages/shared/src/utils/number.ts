@@ -177,3 +177,7 @@ export function formatNumber(n: number, opts: { decimals?: number; grouped?: boo
   }
   return f.format(n)
 }
+
+// Interpolation for copy that says a count: `count` picks the plural form, `n` is what the reader
+// sees, grouped in their notation (1,000 / 1.000), so a line of copy agrees with the tiles around it.
+export const countParams = (count: number) => ({ count, n: formatNumber(count, { decimals: 0, grouped: true }) })

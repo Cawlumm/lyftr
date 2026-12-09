@@ -61,6 +61,10 @@ type importPlan struct {
 func (h *Handler) readImport(c *gin.Context) (*importer.File, importOptions, bool) {
 	var opts importOptions
 	if err := c.Request.ParseMultipartForm(1 << 20); err != nil {
+		if errors.Is(err, http.ErrNotMultipart) || errors.Is(err, http.ErrMissingBoundary) {
+			utils.Fail(c, utils.CodeImportNoFile, nil)
+			return nil, opts, false
+		}
 		importReadFailure(c, err)
 		return nil, opts, false
 	}
@@ -171,8 +175,10 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	index := map[string]*previewExercise{}
 	sets, dupes := 0, 0
 	first, last := time.Time{}, time.Time{}
+	perMonth := map[string]int{}
 	for _, w := range f.Workouts {
 		sets += w.SetCount()
+		perMonth[w.Wall.Format("2006-01")]++
 		req, err := h.workoutRequest(uid, w, unit, opts.Timezone, nil)
 		if err != nil {
 			utils.Fail(c, utils.CodeUnknownTimezone, map[string]any{"timezone": opts.Timezone})
@@ -230,9 +236,38 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 		"first_date":       first.Format("2006-01-02"),
 		"last_date":        last.Format("2006-01-02"),
 		"already_imported": dupes,
+		"months":           monthSeries(perMonth, first, last),
 		"exercises":        list,
 		"warnings":         warnings,
 	})
+}
+
+const maxSeriesMonths = 240
+
+type monthCount struct {
+	Month    string `json:"month"`
+	Workouts int    `json:"workouts"`
+}
+
+// monthSeries lists every month from first to last as YYYY-MM with its workout count, months with
+// none as 0, so a client draws the strip without handling gaps. The months are the file's own
+// wall-clock ones, the same source as first_date. An empty file has none, and so does one spanning
+// more than maxSeriesMonths (a stray 1900 row): a strip that long says nothing.
+func monthSeries(counts map[string]int, first, last time.Time) []monthCount {
+	out := []monthCount{}
+	if first.IsZero() {
+		return out
+	}
+	end := time.Date(last.Year(), last.Month(), 1, 0, 0, 0, 0, time.UTC)
+	start := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, time.UTC)
+	if (end.Year()-start.Year())*12+int(end.Month())-int(start.Month())+1 > maxSeriesMonths {
+		return out
+	}
+	for m := start; !m.After(end); m = m.AddDate(0, 1, 0) {
+		key := m.Format("2006-01")
+		out = append(out, monthCount{Month: key, Workouts: counts[key]})
+	}
+	return out
 }
 
 // readMapping turns the mapping JSON into choices, refusing malformed entries.

@@ -1,4 +1,4 @@
-import i18n from 'i18next'
+import i18n, { type TFunction } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import en from './locales/en.json'
 import es from './locales/es.json'
@@ -59,6 +59,9 @@ export function languageChoiceLabel(p: LanguagePreference): string {
   return i18n.t('settings.language.systemChoice', { name })
 }
 
+
+/** The typed `t` that `useTranslation` returns, for a helper that takes one. */
+export type Translate = TFunction
 
 export { useTranslation, Trans } from 'react-i18next'
 

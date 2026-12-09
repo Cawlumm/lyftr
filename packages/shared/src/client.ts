@@ -32,6 +32,8 @@ export interface ServerInfo {
   custom_exercise_photos?: boolean
   // Optional: read through yearReview(); an older server has no /stats/year endpoint.
   year_review?: boolean
+  // Optional: read through dataImport(); an older server has no /import endpoints.
+  data_import?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -383,6 +385,32 @@ export function createClient(
       }).then((r) => r.data),
   }
 
+  // An import parses, matches and writes years of history in one request: ~9 s alone and ~40 s
+  // beside other traffic for a large file. A timed-out import may still finish on the server;
+  // running it again is safe because workouts already imported are skipped.
+  const IMPORT_TIMEOUT = 180000
+  // A preview only parses and matches (the server answers in seconds) and writes nothing, so a
+  // dead connection should say so within a minute, not three.
+  const PREVIEW_TIMEOUT = 60000
+
+  // `part` is the FormData file part: a File on web, a { uri, name, type } descriptor on React
+  // Native. Options ride as one JSON field, and only when there are any. No Content-Type is
+  // set by hand beyond multipart/form-data, for the reason given at uploadPhoto.
+  const importForm = (part: unknown, options?: types.ImportOptions) => {
+    const form = new FormData()
+    form.append('file', part as Blob)
+    if (options && Object.keys(options).length > 0) form.append('options', JSON.stringify(options))
+    return form
+  }
+  const importConfig = (timeout: number) => ({ timeout, headers: { 'Content-Type': 'multipart/form-data' } })
+
+  const importAPI = {
+    preview: (part: unknown, options?: types.ImportOptions) =>
+      api.post<{ data: types.ImportPreview }>('/import/preview', importForm(part, options), importConfig(PREVIEW_TIMEOUT)).then(unwrap),
+    run: (part: unknown, options: types.ImportOptions) =>
+      api.post<{ data: types.ImportResult }>('/import', importForm(part, options), importConfig(IMPORT_TIMEOUT)).then(unwrap),
+  }
+
   const userAPI = {
     me:             () => api.get<{ data: types.User }>('/me').then(unwrap),
     getSettings:    () => api.get<{ data: types.UserSettings }>('/settings').then(unwrap),
@@ -600,6 +628,7 @@ export function createClient(
     authAPI,
     userAPI,
     exportAPI,
+    importAPI,
     workoutAPI,
     exerciseAPI,
     programAPI,

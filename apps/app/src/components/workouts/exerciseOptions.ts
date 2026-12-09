@@ -3,7 +3,8 @@ import {
   StretchHorizontal, Timer, Trophy, Volleyball, Waves, Weight, Zap,
 } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
-import type { TrackingType } from '@lyftr/shared'
+import { CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, type TrackingType, type Translate } from '@lyftr/shared'
+import { muscleChipLabel, titleCase } from '../../utils/exerciseUtils'
 
 // What the custom-exercise form offers. Adding an option is one line here (plus its label in the
 // locale files); exerciseOptions.test.ts holds these to the slug lists the server validates against.
@@ -56,3 +57,19 @@ export const TRACKING_TYPE_OPTIONS = [
 
 export const DEFAULT_EQUIPMENT = 'body-only'
 export const DEFAULT_CATEGORY = 'strength'
+
+// What a form starts from. A row saved before the options were narrowed to what the catalog uses
+// may hold a slug the server now refuses, and an import's guess may too: such a value is dropped
+// (a muscle is asked for again) or falls back to the default.
+const offered = (list: readonly string[], v: string | undefined) => (v && list.includes(v) ? v : undefined)
+export const startMuscle = (v: string | undefined) => offered(CUSTOM_EXERCISE_MUSCLES, v) ?? null
+export const startEquipment = (v: string | undefined) => offered(CUSTOM_EXERCISE_EQUIPMENT, v) ?? DEFAULT_EQUIPMENT
+export const startCategory = (v: string | undefined) => offered(CUSTOM_EXERCISE_CATEGORIES, v) ?? DEFAULT_CATEGORY
+
+// The body map picker's list view: the muscles by region, labelled.
+export const muscleGroupsFor = (t: Translate) =>
+  MUSCLE_GROUPS.map((g) => ({ key: g.key, label: t(g.labelKey), muscles: g.muscles.map((m) => ({ value: m, label: muscleChipLabel(m) })) }))
+
+// The `IconTileGroup` options for equipment and category.
+export const equipmentTiles = (t: Translate) => EQUIPMENT_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: t(o.labelKey) }))
+export const categoryTiles = (t: Translate) => CATEGORY_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: titleCase(t(o.labelKey)) }))

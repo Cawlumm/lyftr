@@ -44,6 +44,10 @@ server {
 }
 ```
 
+Importing a workout history sends a CSV of up to 20 MB and can run for a couple of minutes, so a proxy
+of your own in front of Lyftr needs `client_max_body_size 21m;` and `proxy_read_timeout 180s;` (Caddy
+needs no change). Without them a large import fails with the proxy's own 413 or 504.
+
 Then issue a certificate with [Certbot](https://certbot.eff.org):
 
 ```bash

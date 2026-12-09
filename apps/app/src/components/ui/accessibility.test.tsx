@@ -14,7 +14,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 
-import { Button, Field, IconButton, PasswordField } from '.'
+import { Button, Field, IconButton, MonthBars, PasswordField, ProportionBar } from '.'
 import { GradientButton, IconInput } from '../authui'
 
 // The screen-reader names and roles C11/C12 introduced. Pinned explicitly (not a snapshot) so
@@ -70,5 +70,16 @@ describe('accessibility labels and roles (en)', () => {
     )
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('MonthBars is a single image with the sentence as its label', async () => {
+    await render(<MonthBars months={[{ month: '2026-01', amount: 1 }, { month: '2026-02', amount: 2 }]} label="3 workouts from January 2026 to February 2026" />)
+    expect(screen.getByRole('image', { name: '3 workouts from January 2026 to February 2026' })).toBeTruthy()
+  })
+
+  it('ProportionBar is hidden from assistive tech', async () => {
+    await render(<ProportionBar segments={[{ tone: 'success', amount: 1 }]} />)
+    const tree = JSON.stringify(screen.toJSON())
+    expect(tree).toMatch(/accessibilityElementsHidden|aria-hidden/)
   })
 })

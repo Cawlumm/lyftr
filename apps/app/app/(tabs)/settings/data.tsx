@@ -4,12 +4,13 @@ import { useTranslation } from '@lyftr/shared'
 import { AppText, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
 import { ArrowLeft } from '../../../src/components/ui/icons'
 import { ExportSection } from '../../../src/components/settings/ExportSection'
+import { ImportSection } from '../../../src/components/settings/ImportSection'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 
 // A list of actions, not a form: nothing here is edited and then saved, so it is a Screen of
 // SettingsGroups (as Settings itself is) rather than a FormPage, whose footer exists for a
-// primary action and a discard guard this page has neither of. Import joins ExportSection as
-// a second section.
+// primary action and a discard guard this page has neither of. Picking a file for Import opens
+// settings/import, which is a form.
 export default function DataScreen() {
   const { t } = useTranslation()
   const pillInset = useSessionPillInset()
@@ -27,6 +28,7 @@ export default function DataScreen() {
             </View>
           </View>
           <ExportSection />
+          <ImportSection />
         </View>
       </ScrollView>
     </Screen>
