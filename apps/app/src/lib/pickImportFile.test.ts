@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { pickImportFile } from './pickImportFile'
 import { pickImportFile as pickWeb } from './pickImportFile.web'  // eslint-disable-line import/no-duplicates
 import { apiErrorMessage } from '@lyftr/shared'
@@ -9,7 +10,7 @@ jest.mock('expo-file-system', () => ({
   File: jest.fn().mockImplementation((uri: string) => ({ uri, delete: () => mockDelete(uri) })),
 }))
 
-afterEach(() => jest.clearAllMocks())
+afterEach(() => { jest.clearAllMocks(); Platform.OS = 'ios' })
 
 describe('pickImportFile (native)', () => {
   it('returns the part, null on cancel, dispose deletes the cache copy', async () => {
@@ -23,6 +24,21 @@ describe('pickImportFile (native)', () => {
 
     mockGet.mockResolvedValueOnce({ canceled: true, assets: null })
     expect(await pickImportFile()).toBeNull()
+  })
+
+  it('on Android reads the file in place: no cache copy is asked for, so none is left to delete', async () => {
+    Platform.OS = 'android'
+    const uri = 'content://com.android.providers.downloads.documents/document/42'
+    mockGet.mockResolvedValueOnce({ canceled: false, assets: [{ uri, name: 'h.csv', size: 1200 }] })
+    const file = await pickImportFile()
+    expect(mockGet).toHaveBeenCalledWith({ type: '*/*', copyToCacheDirectory: false, multiple: false })
+    expect(file!.part).toMatchObject({ uri })
+    file!.dispose()
+    expect(mockDelete).not.toHaveBeenCalled()
+
+    mockGet.mockResolvedValueOnce({ canceled: false, assets: [{ uri, name: 'big.csv', size: 21 * 1024 * 1024 }] })
+    await expect(pickImportFile()).rejects.toBeDefined()
+    expect(mockDelete).not.toHaveBeenCalled()
   })
 
   it('swallows a failed delete', async () => {

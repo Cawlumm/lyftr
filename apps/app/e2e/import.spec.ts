@@ -80,7 +80,7 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await pickFile(page)
   await expect(page.getByText('2 are already in Lyftr and will be skipped')).toBeVisible()
   await expect(page.getByText('Nothing new in this file')).toBeVisible()
-  await expect(primary(page, /^Import 0 workouts$/)).toBeDisabled()
+  await expect(primary(page, /^Nothing to import$/)).toBeDisabled()
 })
 
 // Three names the catalog only resembles (e2e/oedb-stub/catalog.json holds "Atlas Stones",

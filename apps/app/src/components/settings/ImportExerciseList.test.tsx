@@ -106,4 +106,33 @@ describe('ImportExerciseList', () => {
     await fireEvent.press(screen.getByText('Zz Lift'))
     expect(h.onCreate).toHaveBeenCalledWith('Zz Lift')
   })
+
+  describe('layout of the name block', () => {
+    // On native a flex-1 view in a column with no fixed height has basis 0 and collapses, taking
+    // the name and usage line with it. Walk up from the name to its block and read the class.
+    const blockOf = (text: string) => {
+      let n: any = screen.getByText(text)
+      while (n && !String(n.props.className ?? '').includes('min-w-0')) n = n.parent
+      return String(n.props.className)
+    }
+
+    it('a needs-choice row keeps its name and usage after the preview is re-run, and its block is not flex-1', async () => {
+      const h = handlers()
+      const before = [exercise({ source_name: 'Odd Machine', count: 1500, workouts: 2 })]
+      const choices: ReviewChoices = { 'Odd Machine': { kind: 'unset' } }
+      const { rerender } = await render(<ImportExerciseList exercises={before} choices={choices} {...h} />)
+      await rerender(<ImportExerciseList exercises={[exercise({ source_name: 'Odd Machine', count: 1500, workouts: 2 })]} choices={{ ...choices }} {...h} />)
+      expect(screen.getByText('Odd Machine')).toBeTruthy()
+      expect(screen.getByText('1,500 sets in 2 workouts')).toBeTruthy()
+      expect(blockOf('Odd Machine')).not.toMatch(/(^|\s)flex-1(\s|$)/)
+    })
+
+    it('rows beside a chevron or tag still take the leftover width', async () => {
+      const e = exercise({ source_name: 'Zz Lift' })
+      const m = matchedExercise('Known Lift')
+      await render(<ImportExerciseList exercises={[e, m]} choices={{ 'Zz Lift': { kind: 'new', muscle_group: 'chest', category: 'strength', equipment: 'barbell' }, 'Known Lift': { kind: 'match' } }} {...handlers()} />)
+      expect(blockOf('Zz Lift')).toMatch(/flex-1/)
+      expect(blockOf('Known Lift')).toMatch(/flex-1/)
+    })
+  })
 })

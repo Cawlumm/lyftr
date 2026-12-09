@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
-import { formatDay, formatNumber, palette, useTranslation } from '@lyftr/shared'
+import { countParams, formatDay, formatNumber, palette, useTranslation } from '@lyftr/shared'
 import { AppText, Card, IconTile, SR_ONLY } from '../ui'
 import { FileText } from '../ui/icons'
 import { useMotion } from '../../lib/useMotion'
@@ -65,13 +65,13 @@ export function ImportRunning({ name, workouts, firstDate, lastDate }: { name: s
     ? t('settings.data.import.summary.range', { from: formatDay(firstDate, 'monthDayYear'), to: formatDay(lastDate, 'monthDayYear') })
     : null
   return (
-    <View className="flex-1 gap-8">
+    <View className="gap-8">
       <Card className="flex-row items-center gap-3">
         <IconTile icon={FileText} />
         <View className="min-w-0 flex-1">
           <AppText variant="bodySemibold" numberOfLines={1}>{name}</AppText>
           <AppText variant="caption" color="secondary">
-            {[t('settings.data.import.summary.workouts', { count: workouts }), range].filter(Boolean).join(' · ')}
+            {[t('settings.data.import.summary.workouts', countParams(workouts)), range].filter(Boolean).join(' · ')}
           </AppText>
         </View>
       </Card>
@@ -79,7 +79,7 @@ export function ImportRunning({ name, workouts, firstDate, lastDate }: { name: s
         <View className="h-16 w-16 items-center justify-center rounded-full bg-brand-500/10">
           <ActivityIndicator size="large" color={accent} />
         </View>
-        <AppText variant="heading" headingLevel={2} className="text-center text-[22px]">{t('settings.data.import.importing.title', { count: workouts })}</AppText>
+        <AppText variant="heading" headingLevel={2} className="text-center text-[22px]">{t('settings.data.import.importing.title', countParams(workouts))}</AppText>
         <AppText variant="body" color="secondary" className="text-center">{t('settings.data.import.importing.body')}</AppText>
         <IndeterminateBar />
         <AppText variant="caption" color="secondary" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

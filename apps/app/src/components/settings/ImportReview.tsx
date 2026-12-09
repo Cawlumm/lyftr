@@ -3,7 +3,7 @@ import { View, type ScrollViewInstance, type LayoutChangeEvent } from 'react-nat
 import { router } from 'expo-router'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import {
-  acceptSuggestions, apiErrorCode, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount,
+  acceptSuggestions, apiErrorCode, countParams, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount,
   importErrorMessage, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningLine,
   type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ResultSummary,
   type ReviewChoices, type RowChoice,
@@ -189,7 +189,7 @@ export function ImportReview() {
       error={errorText}
       hint={running ? null : firstUnmet ? t(blockerKey(firstUnmet)) : null}
       primary={{
-        label: t('settings.data.import.submit', { count }),
+        label: count > 0 ? t('settings.data.import.submit', countParams(count)) : t('settings.data.import.submitNothing'),
         onPress: () => { void run() },
         busy: running,
         disabled: blockers.length > 0 || dateBusy,
@@ -264,7 +264,7 @@ export function ImportReview() {
           <View className="gap-3" onLayout={placeExercises}>
             <View className="flex-row items-baseline justify-between gap-3">
               <AppText variant="heading">{t('settings.data.import.exercises.title')}</AppText>
-              <AppText variant="caption" color="muted">{t('settings.data.import.exercises.names', { count: (preview.exercises ?? []).length })}</AppText>
+              <AppText variant="caption" color="muted">{t('settings.data.import.exercises.names', countParams((preview.exercises ?? []).length))}</AppText>
             </View>
             <ImportExerciseSummary choices={choices} onJump={(g) => scrollTo(groupY(g))} />
             <View onLayout={placeList}>

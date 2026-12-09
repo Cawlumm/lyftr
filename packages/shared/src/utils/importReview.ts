@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '../client'
+import { countParams } from './number'
 import type {
   ImportMappingChoice,
   ImportMonth,
@@ -221,7 +222,7 @@ export function warningKey(w: ImportWarning): (typeof WARNING_KEYS)[keyof typeof
 }
 
 // One sentence for a warning, pluralised by its count. The raw code is never shown.
-export const warningLine = (w: ImportWarning, t: Translate): string => t(warningKey(w), { count: w.count })
+export const warningLine = (w: ImportWarning, t: Translate): string => t(warningKey(w), countParams(w.count))
 
 export type ImportFailureKey = 'settings.data.import.failed' | 'settings.data.import.dateOrder.failed'
 

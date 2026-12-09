@@ -25,7 +25,7 @@ const run = jest.spyOn(client.importAPI, 'run')
 const previewCall = jest.spyOn(client.importAPI, 'preview')
 const file = () => ({ part: { uri: 'x' }, name: 'sets.csv', size: 10, dispose: jest.fn() })
 const draft = (p = makePreview()) => { const f = file(); useImportDraft.getState().set(f, p); return f }
-const importButton = (n: number) => screen.getByRole('button', { name: n === 1 ? 'Import 1 workout' : `Import ${n} workouts` })
+const importButton = (n: number) => screen.getByRole('button', { name: n === 0 ? 'Nothing to import' : n === 1 ? 'Import 1 workout' : `Import ${n} workouts` })
 const disabled = (el: { props: { accessibilityState?: { disabled?: boolean } } }) => !!el.props.accessibilityState?.disabled
 
 beforeEach(() => { useImportDraft.getState().clear() })
@@ -183,6 +183,15 @@ describe('ImportReview', () => {
     await render(<ImportReview />)
     expect(screen.getByText('Nothing new in this file')).toBeTruthy()
     expect(disabled(importButton(0))).toBe(true)
+    expect(screen.queryByText(/Import 0 workouts/)).toBeNull()
+  })
+
+  it('groups every count the way the stat tiles do', async () => {
+    draft(makePreview({ workouts: 1000, sets: 12000, already_imported: 0 }))
+    await render(<ImportReview />)
+    expect(screen.getByRole('button', { name: 'Import 1,000 workouts' })).toBeTruthy()
+    expect(screen.getByText(/1,000 will be imported/)).toBeTruthy()
+    expect(screen.getByText('1,000')).toBeTruthy()
   })
 
   it('shows a failed import beside the action and retries it', async () => {

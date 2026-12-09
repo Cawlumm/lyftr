@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { formatDay, formatNumber, semanticInk, useTranslation, warningLine, type ImportResult, type ResultSummary } from '@lyftr/shared'
+import { countParams, formatDay, formatNumber, semanticInk, useTranslation, warningLine, type ImportResult, type ResultSummary } from '@lyftr/shared'
 import { AppText, Card, IconTile, MonthBars, StatTile, TOUCH_MIN } from '../ui'
 import { CheckCircle2, ChevronRight, CopyCheck, Dumbbell, Plus } from '../ui/icons'
 import { interactive } from '../ui/interaction'
@@ -18,7 +18,7 @@ function TopRow({ item, peak, first }: { item: ResultSummary['top'][number]; pea
     <View className="min-w-0 flex-1 gap-1.5">
       <View className="flex-row items-baseline justify-between gap-3">
         <AppText variant="bodySemibold" className="min-w-0 flex-1" numberOfLines={1}>{item.name}</AppText>
-        <AppText variant="caption" color="secondary">{t('settings.data.import.result.top.sets', { count: item.sets })}</AppText>
+        <AppText variant="caption" color="secondary">{t('settings.data.import.result.top.sets', countParams(item.sets))}</AppText>
       </View>
       <View className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max(2, Math.round((item.sets / peak) * 100))}%` }} />
@@ -26,7 +26,7 @@ function TopRow({ item, peak, first }: { item: ResultSummary['top'][number]; pea
     </View>
   )
   const border = first ? '' : 'border-t border-surface-border'
-  if (href === null) return <View className={`py-3 ${border}`}>{body}</View>
+  if (href === null) return <View className={`flex-row py-3 ${border}`}>{body}</View>
   return (
     <Pressable
       {...linkProps(href, () => router.push(href as never))}
@@ -59,7 +59,7 @@ export function ImportResultView({ result, summary }: { result: ImportResult; su
             <CheckCircle2 size={26} color={semanticInk[isDark ? 'dark' : 'light'].success} />
           </View>
           <View className="min-w-0 flex-1">
-            <AppText variant="heading" headingLevel={2} className="text-[24px] leading-[28px]">{t('settings.data.import.result.heading', { count: result.imported })}</AppText>
+            <AppText variant="heading" headingLevel={2} className="text-[24px] leading-[28px]">{t('settings.data.import.result.heading', countParams(result.imported))}</AppText>
             {range ? <AppText variant="caption" color="secondary" className="mt-1">{range}</AppText> : null}
           </View>
         </View>
@@ -72,12 +72,12 @@ export function ImportResultView({ result, summary }: { result: ImportResult; su
       </Card>
 
       <View className="flex-row gap-3">
-        <StatTile icon={Dumbbell} value={num(result.imported)} label={t('settings.data.import.result.stat.imported', { count: result.imported })} />
+        <StatTile icon={Dumbbell} value={num(result.imported)} label={t('settings.data.import.result.stat.imported', countParams(result.imported))} />
         {result.created_exercises > 0 ? (
-          <StatTile icon={Plus} value={num(result.created_exercises)} label={t('settings.data.import.result.stat.created', { count: result.created_exercises })} />
+          <StatTile icon={Plus} value={num(result.created_exercises)} label={t('settings.data.import.result.stat.created', countParams(result.created_exercises))} />
         ) : null}
         {result.skipped_duplicates > 0 ? (
-          <StatTile icon={CopyCheck} tone="muted" value={num(result.skipped_duplicates)} label={t('settings.data.import.result.stat.skipped', { count: result.skipped_duplicates })} />
+          <StatTile icon={CopyCheck} tone="muted" value={num(result.skipped_duplicates)} label={t('settings.data.import.result.stat.skipped', countParams(result.skipped_duplicates))} />
         ) : null}
       </View>
 

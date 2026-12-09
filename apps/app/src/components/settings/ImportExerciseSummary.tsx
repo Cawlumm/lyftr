@@ -29,7 +29,7 @@ export function ImportExerciseSummary({ choices, onJump }: { choices: ReviewChoi
             <Pressable
               key={i.group}
               accessibilityRole="button"
-              accessibilityLabel={`${formatNumber(i.count)} ${label}`}
+              accessibilityLabel={`${formatNumber(i.count, { grouped: true })} ${label}`}
               onPress={() => onJump(i.group)}
               disabled={i.count === 0}
               style={{ minHeight: TOUCH_MIN }}
@@ -37,7 +37,7 @@ export function ImportExerciseSummary({ choices, onJump }: { choices: ReviewChoi
             >
               <View className="flex-row items-center gap-1.5">
                 <View className={`h-2 w-2 rounded-full ${DOT[i.group]}`} />
-                <AppText variant="numeric" className="text-[22px] leading-[26px]">{formatNumber(i.count)}</AppText>
+                <AppText variant="numeric" className="text-[22px] leading-[26px]">{formatNumber(i.count, { grouped: true })}</AppText>
               </View>
               <AppText variant="caption" color="secondary" className="font-sans-semibold">{label}</AppText>
             </Pressable>

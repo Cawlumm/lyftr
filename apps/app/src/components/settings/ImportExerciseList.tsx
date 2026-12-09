@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, View, type LayoutChangeEvent } from 'react-native'
 import {
-  matchHowKey, semanticInk, suggestionCount, useTranslation,
+  countParams, matchHowKey, semanticInk, suggestionCount, useTranslation,
   type ImportPreviewExercise, type RowChoice, type ReviewChoices, type Translate,
 } from '@lyftr/shared'
 import { ActionChip, AppText, Card, Tag, TOUCH_MIN } from '../ui'
@@ -37,8 +37,8 @@ const unset: RowChoice = { kind: 'unset' }
 // "2 sets in 1 workout": shared with the choice sheet, which says it again under the prompt.
 export const usageLine = (e: ImportPreviewExercise, t: Translate) =>
   t('settings.data.import.exercises.row.usage', {
-    sets: t('settings.data.import.exercises.row.sets', { count: e.count }),
-    workouts: t('settings.data.import.exercises.row.workouts', { count: e.workouts }),
+    sets: t('settings.data.import.exercises.row.sets', countParams(e.count)),
+    workouts: t('settings.data.import.exercises.row.workouts', countParams(e.workouts)),
   })
 
 function GroupHeader({ icon: Glyph, color, title, right }: { icon: LucideIcon; color: string; title: string; right?: ReactNode }) {
@@ -63,10 +63,12 @@ function Rows({ rows, children }: { rows: readonly ImportPreviewExercise[]; chil
   )
 }
 
-function Name({ exercise, children }: { exercise: ImportPreviewExercise; children?: ReactNode }) {
+// `beside` is for a name sitting in a row next to other things, where it takes the leftover width.
+// Never flex-1 in a column: with no fixed height, basis 0 collapses it to nothing on native.
+function Name({ exercise, beside, children }: { exercise: ImportPreviewExercise; beside?: boolean; children?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <View className="min-w-0 flex-1">
+    <View className={beside ? 'min-w-0 flex-1' : 'min-w-0'}>
       <AppText variant="bodySemibold">{exercise.source_name}</AppText>
       {children}
       <AppText variant="caption" color="muted">{usageLine(exercise, t)}</AppText>
@@ -119,7 +121,7 @@ function CreatedRow({ exercise, choice, onPress }: { exercise: ImportPreviewExer
   const { colors } = useTheme()
   return (
     <TapRow onPress={onPress}>
-      <Name exercise={exercise}>
+      <Name exercise={exercise} beside>
         <View className="mt-1 flex-row flex-wrap items-center gap-2 pb-1">
           <MuscleBadge muscle={choice.muscle_group} pill />
           <AppText variant="caption" color="secondary">{equipmentLabel(choice.equipment)}</AppText>
@@ -136,7 +138,7 @@ function MatchedRow({ exercise, choice, onPress }: { exercise: ImportPreviewExer
   const howKey = choice.kind === 'match' ? matchHowKey(exercise.match?.how) : null
   return (
     <TapRow onPress={onPress}>
-      <Name exercise={exercise}>
+      <Name exercise={exercise} beside>
         <AppText variant="caption" color="secondary">{t('settings.data.import.exercises.row.matchedTo', { name: lyftrName })}</AppText>
       </Name>
       {howKey ? <Tag label={t(howKey)} /> : null}
@@ -177,7 +179,7 @@ export function ImportExerciseList(props: Props) {
           <GroupHeader
             icon={TriangleAlert}
             color={ink.warning}
-            title={t('settings.data.import.exercises.needsChoice', { count: needs.length })}
+            title={t('settings.data.import.exercises.needsChoice', countParams(needs.length))}
             right={suggestable >= 2 ? (
               <Pressable
                 accessibilityRole="button"
@@ -185,7 +187,7 @@ export function ImportExerciseList(props: Props) {
                 style={{ minHeight: TOUCH_MIN }}
                 className={`justify-center px-1 active:opacity-70 ${interactive('hover:opacity-80')}`}
               >
-                <AppText variant="subheading" color="brand">{t('settings.data.import.exercises.useSuggestions', { count: suggestable })}</AppText>
+                <AppText variant="subheading" color="brand">{t('settings.data.import.exercises.useSuggestions', countParams(suggestable))}</AppText>
               </Pressable>
             ) : undefined}
           />
@@ -194,7 +196,7 @@ export function ImportExerciseList(props: Props) {
       ) : null}
       {created.length > 0 ? (
         <Card className="py-2" onLayout={atCreated}>
-          <GroupHeader icon={Plus} color={ink.info} title={t('settings.data.import.exercises.willCreate', { count: created.length })} />
+          <GroupHeader icon={Plus} color={ink.info} title={t('settings.data.import.exercises.willCreate', countParams(created.length))} />
           <Rows rows={createdFold.shown}>
             {(e) => <CreatedRow exercise={e} choice={choiceOf(e) as Extract<RowChoice, { kind: 'new' }>} onPress={() => props.onCreate(e.source_name)} />}
           </Rows>
@@ -203,7 +205,7 @@ export function ImportExerciseList(props: Props) {
       ) : null}
       {matched.length > 0 ? (
         <Card className="py-2" onLayout={atMatched}>
-          <GroupHeader icon={Check} color={ink.success} title={t('settings.data.import.exercises.matched', { count: matched.length })} />
+          <GroupHeader icon={Check} color={ink.success} title={t('settings.data.import.exercises.matched', countParams(matched.length))} />
           <Rows rows={matchedFold.shown}>
             {(e) => <MatchedRow exercise={e} choice={choiceOf(e)} onPress={() => props.onOpen(e.source_name)} />}
           </Rows>
