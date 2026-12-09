@@ -7,6 +7,7 @@ import { AppText, Button, ErrorState, Field, IconButton, Loading, Screen, scroll
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramDaysEditor } from '../../../../src/components/programs/ProgramDaysEditor'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
+import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
@@ -26,8 +27,7 @@ export default function EditProgram() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
-  const fetchSettings = useSettingsStore((s) => s.fetch)
-  const settingsLoaded = useSettingsStore((s) => s.loaded)
+  const settingsGate = useSettingsReady()
   const wUnit = weightShort(settings.weight_unit)
   const { brand, isDark } = useTheme()
   const { lg } = useBreakpoint()
@@ -50,16 +50,12 @@ export default function EditProgram() {
   const [formData, setFormData] = useState<ProgramFormData>({ name: '', notes: '', days: [] })
   const scrollRef = useRef<ScrollViewInstance>(null)
 
-  useEffect(() => {
-    fetchSettings()
-  }, [fetchSettings])
-
 
   useEffect(() => {
     const programId = Number(id)
     if (!programId) { router.replace('/programs'); return }
     // Seeding before settings arrive shows lbs as kg and saving rescales them.
-    if (!settingsLoaded) return
+    if (!settingsGate.ready) return
     let cancelled = false
     client.programAPI.get(programId)
       .then((p) => {
@@ -94,7 +90,7 @@ export default function EditProgram() {
       .finally(() => { if (!cancelled) setInitialLoading(false) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retryKey, settingsLoaded])
+  }, [id, retryKey, settingsGate.ready])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/programs'))
 
@@ -148,14 +144,17 @@ export default function EditProgram() {
     void save.run()
   }
 
-  if (loadError) {
+  if (settingsGate.retrying) return <Loading />
+  const settingsError: UiMessage | null = settingsGate.failed ? { key: 'errors.unknown' } : null
+  const shownLoadError = loadError ?? settingsError
+  if (shownLoadError) {
     return (
       <Screen maxWidth="medium">
         <ErrorState
           size="page"
           title={t('programs.detail.loadFailed')}
-          message={uiMessage(loadError)}
-          onRetry={() => { setLoadError(null); setRetryKey((k) => k + 1) }}
+          message={uiMessage(shownLoadError)}
+          onRetry={settingsError ? settingsGate.retry : () => { setLoadError(null); setInitialLoading(true); setRetryKey((k) => k + 1) }}
           secondary={<Button title={t('programs.detail.backToPrograms')} variant="secondary" onPress={goBack} />}
         />
       </Screen>

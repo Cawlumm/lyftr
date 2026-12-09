@@ -2,7 +2,7 @@ import { i18n } from '../i18n'
 import type { Set as WorkoutSet } from '../types'
 import type { Workout } from '../types'
 import { calcVolume, countWorkingSets } from './workout'
-import { displayToLbs, displayVolume, displayWeight } from './weight'
+import { displayToLbs, displayVolume, displayWeight, resolveWeightLbs } from './weight'
 
 // A set as the workout forms edit it: weight in DISPLAY units. The extra fields have no
 // input on these screens yet, but they ride along untouched so editing a workout never
@@ -39,7 +39,7 @@ export const apiSetToForm = (s: WorkoutSet, unit: string): FormSet => ({
 
 // The lbs a form set saves as: its exact stored value while the weight is untouched.
 export const formSetLbs = (s: FormSet, unit: string): number =>
-  s.origLbs != null && s.weight === displayWeight(s.origLbs, unit) ? s.origLbs : displayToLbs(s.weight, unit)
+  s.origLbs != null ? resolveWeightLbs(String(s.weight), s.origLbs, unit) : displayToLbs(s.weight, unit)
 
 // Form set -> CreateSetReq body (weight back to lbs). Spreading keeps every extra field.
 export const formSetToReq = (s: FormSet, unit: string): FormSet => {

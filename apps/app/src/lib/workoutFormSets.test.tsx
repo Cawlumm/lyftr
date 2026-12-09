@@ -67,3 +67,27 @@ it('edit waits for settings, so a kg user is not seeded with the lb default', as
   await screen.findByText('Running')
   expect(screen.getAllByLabelText(/weight/i)[0].props.value).toBe('45.4')
 })
+
+it('edit with a failed settings read shows the load error and seeds nothing', async () => {
+  useSettingsStore.setState({ loaded: true, loadFailed: true })
+  const get = jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout([{ set_number: 1, reps: 5, weight: 100 }], 'weight_reps') as never)
+  await render(<EditWorkout />)
+  await screen.findByText("Couldn't load this workout")
+  expect(get).not.toHaveBeenCalled()
+})
+
+it('retrying a failed settings read shows the loader, then seeds in the real unit', async () => {
+  let finish: () => void = () => {}
+  const fetch = jest.fn(() => new Promise<void>((resolve) => {
+    finish = () => { useSettingsStore.setState({ loaded: true, loadFailed: false, settings: { ...useSettingsStore.getState().settings, weight_unit: 'kg' } }); resolve() }
+  }))
+  useSettingsStore.setState({ loaded: true, loadFailed: true, fetch } as never)
+  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout([{ set_number: 1, reps: 5, weight: 100 }], 'weight_reps') as never)
+  await render(<EditWorkout />)
+  await fireEvent.press(await screen.findByText('Try again'))
+  expect(screen.queryByText("Couldn't load this workout")).toBeNull()
+  expect(screen.queryByText('Running')).toBeNull()
+  await act(async () => { finish() })
+  await screen.findByText('Running')
+  expect(screen.getAllByLabelText(/weight/i)[0].props.value).toBe('45.4')
+})

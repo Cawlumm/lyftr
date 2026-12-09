@@ -17,6 +17,7 @@ import { ExercisePicker } from '../../../../src/components/workouts/ExercisePick
 import { ReorderButton, ReorderExercisesSheet } from '../../../../src/components/workouts/ReorderExercisesSheet'
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
+import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
@@ -50,9 +51,7 @@ export default function EditWorkout() {
   const { t } = useTranslation()
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
-  const fetchSettings = useSettingsStore((s) => s.fetch)
-  const settingsLoaded = useSettingsStore((s) => s.loaded)
-  const settingsFailed = useSettingsStore((s) => s.loadFailed)
+  const settingsGate = useSettingsReady()
   const wUnit = weightShort(settings.weight_unit)
   const { brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
@@ -79,10 +78,6 @@ export default function EditWorkout() {
   const [originalStartedAt, setOriginalStartedAt] = useState('')
   const scrollRef = useRef<ScrollViewInstance>(null)
 
-  useEffect(() => {
-    fetchSettings()
-  }, [fetchSettings])
-
 
   useEffect(() => {
     const workoutId = Number(id)
@@ -92,7 +87,7 @@ export default function EditWorkout() {
     }
     // A cold load reaches here before settings do, and seeding with the lb default shows lbs as
     // kg (and saving multiplies them). Wait for the real unit; a failed read is a load error.
-    if (!settingsLoaded || settingsFailed) return
+    if (!settingsGate.ready) return
     client.workoutAPI.get(workoutId)
       .then((workout) => {
         const map: Record<number, Exercise> = {}
@@ -123,7 +118,7 @@ export default function EditWorkout() {
       .finally(() => setInitialLoading(false))
     // The unit is read once to seed; a later change must not re-seed over the user's edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retryKey, settingsLoaded, settingsFailed])
+  }, [id, retryKey, settingsGate.ready])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
 
@@ -233,7 +228,8 @@ export default function EditWorkout() {
     void save.run()
   }
 
-  const settingsError: UiMessage | null = settingsLoaded && settingsFailed ? { key: 'errors.unknown' } : null
+  if (settingsGate.retrying) return <Loading />
+  const settingsError: UiMessage | null = settingsGate.failed ? { key: 'errors.unknown' } : null
   const shownLoadError = loadError ?? settingsError
   if (shownLoadError) {
     return (
@@ -242,7 +238,7 @@ export default function EditWorkout() {
           size="page"
           title={t('workouts.detail.loadFailed')}
           message={uiMessage(shownLoadError)}
-          onRetry={() => { setLoadError(null); setInitialLoading(true); setRetryKey((k) => k + 1); if (settingsFailed) void fetchSettings() }}
+          onRetry={settingsError ? settingsGate.retry : () => { setLoadError(null); setInitialLoading(true); setRetryKey((k) => k + 1) }}
           secondary={<Button title={t('workouts.detail.backToWorkouts')} variant="secondary" onPress={goBack} />}
         />
       </Screen>

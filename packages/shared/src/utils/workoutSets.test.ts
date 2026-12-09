@@ -138,6 +138,11 @@ describe('removeFormSet', () => {
     const left = removeFormSet(sets, 1)
     expect(left.map((s) => s.set_number)).toEqual([1, 2])
   })
+  it('renumbers around a warm-up like any other set', () => {
+    const mixed = [{ ...newFormSet(1), is_warmup: true }, newFormSet(2), newFormSet(3)]
+    const left = removeFormSet(mixed, 1)
+    expect(left.map((s) => [s.set_number, s.is_warmup])).toEqual([[1, true], [2, false]])
+  })
   it('removing the last leaves numbers alone', () => {
     expect(removeFormSet(sets, 2).map((s) => s.set_number)).toEqual([1, 2])
   })
@@ -148,6 +153,10 @@ describe('formSummary', () => {
   it('counts working sets and sums reps x weight, excluding warm-ups', () => {
     const s = formSummary([{ sets: [set(10, 20, true), set(5, 100), set(5, 100)] }, { sets: [set(10, 50)] }], 'lb')
     expect(s).toEqual({ exerciseCount: 2, setCount: 3, volume: 1500 })
+  })
+  it('uses an edited weight, not the seeded one', () => {
+    const form = { ...apiSetToForm({ set_number: 1, reps: 10, weight: 100 }, 'lbs'), weight: 150 }
+    expect(formSummary([{ sets: [form] }], 'lbs').volume).toBe(1500)
   })
   it('has no volume for empty sets', () => {
     expect(formSummary([{ sets: [newFormSet(1)] }], 'lb').volume).toBe(0)
