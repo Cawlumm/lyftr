@@ -271,11 +271,13 @@ func insertWorkoutExercises(tx *sql.Tx, wid int64, exercises []models.CreateWork
 // queries (#36) so a request never holds two pool connections at once.
 func (s *WorkoutStore) loadExercises(workoutID int64, locale string) ([]models.WorkoutExercise, error) {
 	join, joinArgs := translationJoin(locale)
+	trackCols, trackJoin := ResolvedTrackingTypeSQL(workoutOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT we.id, we.workout_id, we.exercise_id, we.order_index, we.notes, we.rest_seconds, we.superset_group,
-		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, '')
+		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+trackCols+`
 		 FROM workout_exercises we
-		 JOIN exercises e ON e.id = we.exercise_id`+join+`
+		 JOIN exercises e ON e.id = we.exercise_id`+join+trackJoin+`
 		 WHERE we.workout_id = ? ORDER BY we.order_index`,
 		append(joinArgs, workoutID)...,
 	)
@@ -290,6 +292,7 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string) ([]models.W
 			&we.ID, &we.WorkoutID, &we.ExerciseID, &we.OrderIndex, &we.Notes, &we.RestSeconds, &group,
 			&we.Exercise.Name, &we.Exercise.MuscleGroup, &we.Exercise.Category,
 			&we.Exercise.Equipment, &we.Exercise.ImageURL, &we.Exercise.IsCustom, &we.Exercise.PhotoID,
+			&we.Exercise.TrackingType, &we.Exercise.TrackingTypeOverridden,
 		); err != nil {
 			rows.Close()
 			return nil, err

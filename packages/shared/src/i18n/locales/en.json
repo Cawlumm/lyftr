@@ -137,6 +137,30 @@
       "saved": "Targets saved",
       "loadFailed": "Couldn't load your goals"
     },
+    "data": {
+      "group": "Data",
+      "title": "Import & export",
+      "subtitle": "Your data is yours to take",
+      "row": {
+        "label": "Import & export",
+        "description": "Download your workouts, weight and food"
+      },
+      "export": {
+        "title": "Export",
+        "footnote": "JSON is the exact copy of your data. CSV is workouts only, with durations rounded to the minute. Exercise photos are not included.",
+        "json": {
+          "label": "Export everything (JSON)",
+          "description": "Workouts, programs, weight, food and settings"
+        },
+        "csv": {
+          "label": "Export workouts (CSV)",
+          "description": "CSV, one row per set"
+        },
+        "busy": "Preparing your export",
+        "failed": "Couldn't export your data. Try again.",
+        "shareTitle": "Your Lyftr export"
+      }
+    },
     "server": {
       "title": "Server",
       "webTitle": "Self-Hosted Instance",
@@ -392,6 +416,16 @@
         "PROGRAM_NOT_FOUND": "That program no longer exists.",
         "WORKOUT_NOT_FOUND": "That workout no longer exists.",
         "UNKNOWN_EXERCISES": "One or more of those exercises no longer exist.",
+        "IMPORT_FILE_MISSING": "Choose a file to import.",
+        "IMPORT_FORMAT_UNKNOWN": "Lyftr can't read that file. Use a workout history CSV with one row per set, such as a Lyftr export.",
+        "IMPORT_FILE_TOO_LARGE": "That file is too large. Use one under 20 MB.",
+        "IMPORT_FILE_TOO_COMPLEX": "That file has more columns, workouts or exercises than Lyftr can import.",
+        "IMPORT_DATE_ORDER_REQUIRED": "Say whether the dates in that file are day first or month first.",
+        "IMPORT_DATE_ORDER_CONFLICT": "The dates in that file mix day-first and month-first, so Lyftr can't tell which is right.",
+        "IMPORT_FILE_EMPTY": "That file has no workouts in it.",
+        "IMPORT_UNIT_REQUIRED": "Say whether the weights in that file are in kg or lb.",
+        "IMPORT_OPTIONS_INVALID": "The import choices weren't valid.",
+        "IMPORT_EXERCISES_UNMAPPED": "Some exercises in that file still need a choice.",
         "EXERCISE_NAME_TAKEN": "You already have an exercise called {{name}}.",
         "EXERCISE_NOT_CUSTOM": "Only exercises you created can be changed.",
         "PHOTO_INVALID": "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.",
@@ -399,6 +433,7 @@
         "INVALID_TAXONOMY": "{{field}} isn't one of the known values.",
         "CUSTOM_EXERCISE_LIMIT": "You can have up to {{limit}} custom exercises. Archive one to make room.",
         "INVALID_MERGE_TARGET": "Choose a different exercise to merge into.",
+        "INVALID_EXPORT_FORMAT": "Format must be json or csv.",
         "INVALID_DATE": "Date must be in YYYY-MM-DD format.",
         "INVALID_LOGGED_ON": "Logged on must be in YYYY-MM-DD format.",
         "INVALID_FROM_DATE": "From must be in YYYY-MM-DD format.",
@@ -496,9 +531,12 @@
         "sets": "Sets",
         "started_at": "Started at",
         "superset_group": "Superset group",
+        "target_distance": "Target distance",
+        "target_duration": "Target duration",
         "target_reps": "Target reps",
         "target_weight": "Target weight",
         "timezone": "Timezone",
+        "tracking_type": "Tracking type",
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
         "weight_unit": "Weight unit",
@@ -1131,7 +1169,7 @@
       "removeExercise": "Remove exercise",
       "removeNamed": "Remove {{name}}",
       "exerciseFallback": "exercise",
-      "exerciseNotesPlaceholder": "e.g., Felt strong",
+      "exerciseNotesPlaceholder": "e.g., Felt good",
       "restBetweenSets": "Rest between sets",
       "set": "Set",
       "reps": "Reps",

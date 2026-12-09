@@ -1,0 +1,11 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Bench Press (Barbell)","","Pause reps",0,"warmup",40,10,0,0,
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Bench Press (Barbell)","","Pause reps",1,"normal",60,8,0,0,8
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Bench Press (Barbell)","","Pause reps",2,"failure",60,6,0,0,10
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Bicep Curl (Dumbbell)","","",0,"normal",12.5,10,0,0,
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Triceps Pushdown (Cable)","","",0,"normal",25,12,0,0,
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Triceps Pushdown (Cable)","","",1,"dropset",15,12,0,0,
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Lat Pulldown (Cable)","1","",0,"normal",50,10,0,0,
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Seated Cable Row","1","",0,"normal",45,10,0,0,
+"Upper A","1 Mar 2026, 18:30","1 Mar 2026, 19:35","Good session","Face Pull","2","",0,"normal",20,15,0,0,
+"Cardio","4 Mar 2026, 07:00","4 Mar 2026, 07:30","","Running","","",0,"normal",0,0,5,1800,

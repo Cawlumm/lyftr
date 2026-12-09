@@ -677,8 +677,8 @@ func insertProgramExercises(tx *sql.Tx, programID, dayID int64, exercises []mode
 				sn = j + 1
 			}
 			if _, err := tx.Exec(
-				`INSERT INTO program_sets (program_exercise_id, set_number, target_reps, target_weight) VALUES (?, ?, ?, ?)`,
-				peid, sn, st.TargetReps, st.TargetWeight,
+				`INSERT INTO program_sets (program_exercise_id, set_number, target_reps, target_weight, target_duration, target_distance) VALUES (?, ?, ?, ?, ?, ?)`,
+				peid, sn, st.TargetReps, st.TargetWeight, st.TargetDuration, st.TargetDistance,
 			); err != nil {
 				return err
 			}
@@ -732,11 +732,13 @@ func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.Progra
 // sets (#36), and surfaces scan errors.
 func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.ProgramExercise, error) {
 	join, joinArgs := translationJoin(locale)
+	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
-		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, '')
+		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+trackCols+`
 		 FROM program_exercises pe
-		 JOIN exercises e ON e.id = pe.exercise_id`+join+`
+		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
 		 WHERE pe.program_day_id = ? ORDER BY pe.order_index`,
 		append(joinArgs, dayID)...,
 	)
@@ -751,6 +753,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
 			&pe.Exercise.Name, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
+			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden,
 		); err != nil {
 			rows.Close()
 			return nil, err
@@ -777,7 +780,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 
 func (s *ProgramStore) loadSets(programExerciseID int64) ([]models.ProgramSet, error) {
 	rows, err := s.db.Query(
-		`SELECT id, program_exercise_id, set_number, target_reps, target_weight,
+		`SELECT id, program_exercise_id, set_number, target_reps, target_weight, target_duration, target_distance,
 		        suggested_weight, suggested_reps, suggested_is_pr
 		 FROM program_sets WHERE program_exercise_id = ? ORDER BY set_number`,
 		programExerciseID,
@@ -791,7 +794,7 @@ func (s *ProgramStore) loadSets(programExerciseID int64) ([]models.ProgramSet, e
 		var st models.ProgramSet
 		var sw sql.NullFloat64
 		var sr sql.NullInt64
-		if err := rows.Scan(&st.ID, &st.ProgramExerciseID, &st.SetNumber, &st.TargetReps, &st.TargetWeight,
+		if err := rows.Scan(&st.ID, &st.ProgramExerciseID, &st.SetNumber, &st.TargetReps, &st.TargetWeight, &st.TargetDuration, &st.TargetDistance,
 			&sw, &sr, &st.SuggestedIsPR); err != nil {
 			return nil, err
 		}

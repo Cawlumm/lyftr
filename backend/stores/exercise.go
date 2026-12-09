@@ -125,10 +125,14 @@ func translationJoin(locale string) (string, []any) {
 		ORDER BY t.locale = ? DESC LIMIT 1)`, []any{l, BaseLanguage(l), l}
 }
 
-func exerciseSelect(locale string) (string, []any) {
+// exerciseSelect reads an exercise as userID sees it: userID's tracking-type override, if any,
+// decides the type (0 sees none).
+func exerciseSelect(locale string, userID int64) (string, []any) {
 	join, args := translationJoin(locale)
+	trackCols, trackJoin := ResolvedTrackingTypeSQL("?")
 	return `SELECT e.id, ` + localizedName + `, e.muscle_group, e.secondary_muscles, e.category, e.equipment, ` +
-		localizedDescription + `, ` + localizedInstructions + `, e.image_url, e.owner_user_id IS NOT NULL, e.archived_at IS NOT NULL, e.merged_into_id, COALESCE(e.photo_id, '') FROM exercises e` + join, args
+		localizedDescription + `, ` + localizedInstructions + `, e.image_url, e.owner_user_id IS NOT NULL, e.archived_at IS NOT NULL, e.merged_into_id, COALESCE(e.photo_id, ''), ` +
+		trackCols + ` FROM exercises e` + join + trackJoin, append(args, userID)
 }
 
 type scanner interface{ Scan(dest ...any) error }
@@ -137,7 +141,7 @@ func scanExercise(row scanner, e *models.Exercise) error {
 	var secondaryRaw, instructionsRaw string
 	var merged sql.NullInt64
 	if err := row.Scan(&e.ID, &e.Name, &e.MuscleGroup, &secondaryRaw, &e.Category, &e.Equipment, &e.Description, &instructionsRaw, &e.ImageURL,
-		&e.IsCustom, &e.Archived, &merged, &e.PhotoID); err != nil {
+		&e.IsCustom, &e.Archived, &merged, &e.PhotoID, &e.TrackingType, &e.TrackingTypeOverridden); err != nil {
 		return err
 	}
 	if merged.Valid {
@@ -156,7 +160,7 @@ func scanExercise(row scanner, e *models.Exercise) error {
 
 func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	locale := NormalizeLocale(f.Locale)
-	sel, args := exerciseSelect(locale)
+	sel, args := exerciseSelect(locale, f.UserID)
 	q := sel + ` WHERE e.upstream_missing_at IS NULL`
 	if f.Mine {
 		q += " AND e.owner_user_id = ? AND e.archived_at IS NULL"
@@ -204,7 +208,7 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 // custom exercise.
 func (s *ExerciseStore) Get(id int64, locale string, userID int64) (models.Exercise, error) {
 	var e models.Exercise
-	sel, args := exerciseSelect(locale)
+	sel, args := exerciseSelect(locale, userID)
 	if err := scanExercise(s.db.QueryRow(sel+` WHERE e.id = ? AND (e.owner_user_id IS NULL OR e.owner_user_id = ?)`, append(args, id, userID)...), &e); err != nil {
 		return models.Exercise{}, err
 	}
@@ -256,13 +260,13 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 	defer tx.Rollback()
 
 	locale = NormalizeLocale(locale)
-	sel, selArgs := exerciseSelect(locale)
+	sel, selArgs := exerciseSelect(locale, 0)
 
 	byOedbID, err := tx.Prepare(`
 		UPDATE exercises SET
 		  name = COALESCE(?, name), muscle_group = ?, secondary_muscles = ?, category = ?,
 		  equipment = ?, description = COALESCE(?, description), instructions = COALESCE(?, instructions),
-		  image_url = ?, slug = ?,
+		  image_url = ?, slug = ?, tracking_type = ?,
 		  upstream_missing_at = NULL
 		WHERE oedb_id = ?`)
 	if err != nil {
@@ -271,8 +275,8 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 	defer byOedbID.Close()
 
 	byName, err := tx.Prepare(`
-		INSERT INTO exercises (name, muscle_group, secondary_muscles, category, equipment, description, instructions, image_url, oedb_id, slug)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO exercises (name, muscle_group, secondary_muscles, category, equipment, description, instructions, image_url, oedb_id, slug, tracking_type)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(name) WHERE owner_user_id IS NULL DO UPDATE SET
 		  muscle_group      = excluded.muscle_group,
 		  secondary_muscles = excluded.secondary_muscles,
@@ -283,6 +287,7 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 		  image_url         = excluded.image_url,
 		  oedb_id           = excluded.oedb_id,
 		  slug              = excluded.slug,
+		  tracking_type     = excluded.tracking_type,
 		  upstream_missing_at = NULL
 		WHERE exercises.oedb_id IS NULL OR exercises.upstream_missing_at IS NOT NULL`)
 	if err != nil {
@@ -319,9 +324,10 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 			stepsEnglish = string(stepsJSON)
 		}
 
+		tracking := DefaultTrackingType(it.Category, it.Slug)
 		args := []any{
 			nameEnglish, it.MuscleGroup, string(secondaryJSON), it.Category,
-			it.Equipment, descEnglish, stepsEnglish, it.ImageURL(imageBase), it.Slug, it.ID,
+			it.Equipment, descEnglish, stepsEnglish, it.ImageURL(imageBase), it.Slug, tracking, it.ID,
 		}
 		res, err := byOedbID.Exec(args...)
 		if utils.IsUniqueViolation(err) {
@@ -355,7 +361,7 @@ func (s *ExerciseStore) Materialize(items []oedb.Exercise, imageBase, locale str
 			}
 			nameRes, err := byName.Exec(
 				name, it.MuscleGroup, string(secondaryJSON), it.Category,
-				it.Equipment, baseDesc, baseSteps, it.ImageURL(imageBase), it.ID, it.Slug,
+				it.Equipment, baseDesc, baseSteps, it.ImageURL(imageBase), it.ID, it.Slug, tracking,
 				descEnglish, stepsEnglish,
 			)
 			if err != nil {

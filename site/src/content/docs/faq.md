@@ -47,10 +47,16 @@ are the same app, so features match. iOS is planned via TestFlight / the App Sto
 images are built for amd64, arm64 and armv7, so it runs on a Raspberry Pi, a VPS, a Synology NAS,
 Proxmox, and local Mac/Linux/Windows.
 
-## Can I import my data from Strong or Hevy?
+## Can I export my data? Can I import from another app?
 
-Not yet. Importing Strong's CSV export, and a full export and import of your own data, are
-planned. Until then your data is the SQLite file itself, which you can open with any SQLite tool.
+You can export. In the app, **Settings > Import & export** gives you everything as JSON (workouts,
+programs, weight, food, settings) or your workouts as a CSV with one row per set. The JSON
+is the exact copy of your data; the CSV is lossy (workouts only, durations rounded to the minute).
+Exercise photos are not included. On the server,
+`lyftr-api export --email you@example.com` writes the same files. Your data is also the SQLite file
+itself, which you can open with any SQLite tool.
+
+Importing is not there yet. Importing workout history from a CSV, and your own JSON back in, are planned.
 
 ## How do I get help?
 
