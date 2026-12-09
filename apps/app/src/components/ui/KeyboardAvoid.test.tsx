@@ -1,19 +1,21 @@
 import { Keyboard, Platform, TextInput } from 'react-native'
 import { act, render } from '@testing-library/react-native'
-import { BLUR_DELAY_MS, useKeyboardUp } from './KeyboardAvoid'
+import { BLUR_DELAY_MS, useBlurOnKeyboardHide, useKeyboardUp } from './KeyboardAvoid'
 
 function Probe({ onUp }: { onUp: (up: boolean) => void }) {
   onUp(useKeyboardUp())
+  useBlurOnKeyboardHide()
   return null
 }
 
-const handlers: Record<string, () => void> = {}
-const fire = async (event: string) => { await act(async () => { handlers[event]?.() }) }
+let handlers: Record<string, Array<() => void>> = {}
+const fire = async (event: string) => { await act(async () => { (handlers[event] ?? []).forEach((fn) => fn()) }) }
 
 describe('useKeyboardUp', () => {
   beforeEach(() => {
+    handlers = {}
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, fn: () => void) => {
-      handlers[event] = fn
+      (handlers[event] ??= []).push(fn)
       return { remove: jest.fn() }
     }) as never)
   })
