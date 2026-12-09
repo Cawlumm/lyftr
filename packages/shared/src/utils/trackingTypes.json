@@ -1,0 +1,4 @@
+{
+  "//": "What an exercise can ask a set for. Read by trackingType.ts (TRACKING_TYPES) and by backend/stores/tracking_type_test.go, which holds the Go list (stores.TrackingTypes) to it. The first entry is the default.",
+  "types": ["weight_reps", "reps", "time", "distance_time", "time_weight"]
+}

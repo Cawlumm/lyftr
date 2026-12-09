@@ -1,4 +1,49 @@
 import { i18n } from '../i18n'
+import type { Set as WorkoutSet } from '../types'
+import { displayToLbs, lbsToDisplay } from './weight'
+
+// A set as the workout forms edit it: weight in DISPLAY units. The extra fields have no
+// input on these screens yet, but they ride along untouched so editing a workout never
+// erases what an import or the API wrote. Absent stays absent — never 0.
+export interface FormSet {
+  set_number: number
+  reps: number
+  weight: number
+  duration?: number
+  distance?: number
+  rpe?: number
+  is_warmup?: boolean
+}
+
+const EXTRA_KEYS = ['duration', 'distance', 'rpe', 'is_warmup'] as const
+
+function pickExtras(src: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>>) {
+  const out: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>> = {}
+  for (const k of EXTRA_KEYS) if (src[k] != null) (out as Record<string, unknown>)[k] = src[k]
+  return out
+}
+
+// API set (weight in lbs) -> editable form set (weight in the user's unit).
+export const apiSetToForm = (s: WorkoutSet, unit: string): FormSet => ({
+  set_number: s.set_number,
+  reps: s.reps,
+  weight: lbsToDisplay(s.weight, unit),
+  ...pickExtras(s),
+})
+
+// Form set -> CreateSetReq body (weight back to lbs). Spreading keeps every extra field.
+export const formSetToReq = (s: FormSet, unit: string): FormSet => ({
+  ...s,
+  weight: displayToLbs(s.weight, unit),
+})
+
+// A set added by hand: empty, not a warm-up, none of the extra measurements.
+export const newFormSet = (setNumber: number): FormSet => ({
+  set_number: setNumber,
+  reps: 0,
+  weight: 0,
+  is_warmup: false,
+})
 
 // Format whole seconds as m:ss (e.g. 90 → "1:30"). Shared by the rest banner and
 // the minimized session-pill chip.

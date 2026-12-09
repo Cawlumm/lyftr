@@ -1,3 +1,4 @@
+import http from 'http'
 import axios from 'axios'
 import { apiErrorCode, apiErrorMessage, createClient, uiMessage } from './client'
 import { i18n } from './i18n'
@@ -249,6 +250,64 @@ describe('list timeouts scale with the requested limit', () => {
     await client.weightAPI.list()
     expect(seen[0].timeout).toBe(20000)
     expect(seen[1].timeout).toBe(20000)
+  })
+})
+
+describe('exportAPI.download', () => {
+  const body = '{"schema_version":1,"big":12345678901234567890}'
+  const exportClient = (status = 200, payload = body) => {
+    const seen: Array<{ url?: string; params?: any; timeout?: number }> = []
+    const client = createClient(memStorage())
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push({ url: config.url, params: config.params, timeout: config.timeout })
+      // The adapter hands back the raw body; the response transforms then run on it.
+      const data = config.transformResponse.reduce((d: any, fn: any) => fn.call(config, d, {}, status), payload)
+      const res = { data, status, statusText: '', headers: {}, config }
+      if (status >= 400) throw Object.assign(new Error(`status ${status}`), { isAxiosError: true, response: res, config })
+      return res
+    }
+    return { client, seen }
+  }
+
+  it('asks for the format, with a bound longer than 20s but not unbounded', async () => {
+    const { client, seen } = exportClient()
+    await client.exportAPI.download('csv')
+    expect(seen[0].url).toBe('/export')
+    expect(seen[0].params).toEqual({ format: 'csv' })
+    expect(seen[0].timeout).toBeGreaterThan(20000)
+    expect(Number.isFinite(seen[0].timeout)).toBe(true)
+  })
+
+  it('still parses a failure, so its code reaches apiErrorMessage', async () => {
+    const { client } = exportClient(400, '{"error":"Format must be json or csv.","code":"INVALID_EXPORT_FORMAT"}')
+    const err = await client.exportAPI.download('csv').catch((e) => e)
+    expect(apiErrorCode(err)).toBe('INVALID_EXPORT_FORMAT')
+  })
+
+  // The server drops the connection when an export fails part-way, so the body never ends
+  // cleanly. That has to reject, not resolve with half a file the person would save.
+  it('rejects, with a message, when the connection drops mid-body', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.write('{"schema_version":1,"workouts":[')
+      setTimeout(() => res.socket?.destroy(), 20)
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    try {
+      const port = (server.address() as { port: number }).port
+      const client = createClient(memStorage(), { baseUrlOverride: `http://127.0.0.1:${port}/api/v1` })
+      const err = await client.exportAPI.download('json').then(() => null, (e) => e)
+      expect(err).not.toBeNull()
+      expect(apiErrorMessage(err, 'fallback')).toBeTruthy()
+    } finally {
+      server.closeAllConnections()
+      await new Promise((r) => server.close(r))
+    }
+  })
+
+  it('returns the body untouched, not a parsed object', async () => {
+    const { client } = exportClient()
+    await expect(client.exportAPI.download('json')).resolves.toBe(body)
   })
 })
 

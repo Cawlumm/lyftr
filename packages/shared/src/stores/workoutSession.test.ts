@@ -246,6 +246,17 @@ describe('workoutSession buildPayload — only completed sets are saved', () => 
     expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, reps: 5, weight: 100, program_set_id: null }])
   })
 
+  it('forwards is_warmup, rpe, duration and distance when present, omits them when absent', () => {
+    const { store } = setup()
+    store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '',
+        sets: [set(1, true, { is_warmup: true, rpe: 8.5, duration: 90, distance: 400 }), set(2, true)] },
+    ] as any)
+    const [a, b] = store().buildPayload().exercises[0].sets
+    expect(a).toMatchObject({ is_warmup: true, rpe: 8.5, duration: 90, distance: 400 })
+    expect(Object.keys(b).sort()).toEqual(['program_set_id', 'reps', 'set_number', 'weight'])
+  })
+
   it('sends no exercises when nothing is ticked', () => {
     const { store } = setup()
     store().startSession('T', [

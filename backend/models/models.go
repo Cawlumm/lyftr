@@ -64,7 +64,7 @@ type Exercise struct {
 	Name             string   `json:"name" db:"name"`
 	MuscleGroup      string   `json:"muscle_group" db:"muscle_group"`
 	SecondaryMuscles []string `json:"secondary_muscles" db:"-"` // decoded from JSON column
-	Category         string   `json:"category" db:"category"`   // "strength", "cardio", "flexibility"
+	Category         string   `json:"category" db:"category"`   // a slug from stores/taxonomy.go, e.g. "strength", "cardio", "stretching"
 	Equipment        string   `json:"equipment" db:"equipment"`
 	Description      string   `json:"description" db:"description"`
 	Instructions     []string `json:"instructions" db:"-"` // never null; decoded from the JSON column
@@ -74,6 +74,10 @@ type Exercise struct {
 	Archived         bool     `json:"archived"`
 	MergedIntoID     *int64   `json:"merged_into_id,omitempty"`
 	PhotoID          string   `json:"photo_id,omitempty"`
+	// TrackingType is what a set of this exercise asks for, as the caller sees it: their override
+	// on a catalog row if they set one, else the row's own. Old clients ignore it.
+	TrackingType           string `json:"tracking_type"`
+	TrackingTypeOverridden bool   `json:"tracking_type_overridden,omitempty"`
 }
 
 // CreateExerciseRequest is the body of POST and PUT /exercises: PUT replaces every field.
@@ -83,7 +87,10 @@ type CreateExerciseRequest struct {
 	Equipment        string   `json:"equipment"`
 	Category         string   `json:"category"`
 	SecondaryMuscles []string `json:"secondary_muscles" validate:"max=10"`
-	Description      string   `json:"description" validate:"max=2000"`
+	// TrackingType is optional: a create without it takes the category's default, a PUT without
+	// it keeps what is stored (an older app editing a name must not reset it).
+	TrackingType string `json:"tracking_type"`
+	Description  string `json:"description" validate:"max=2000"`
 	// Instructions wins over Description when non-nil, even empty (an explicit clear).
 	// Nil means an older app that sends only Description.
 	Instructions []string `json:"instructions"`
@@ -93,6 +100,11 @@ type CreateExerciseRequest struct {
 }
 
 // MergeExerciseRequest is the body of POST /exercises/:id/merge.
+// SetTrackingTypeRequest is the body of PUT /exercises/:id/tracking-type.
+type SetTrackingTypeRequest struct {
+	TrackingType string `json:"tracking_type"`
+}
+
 type MergeExerciseRequest struct {
 	IntoID int64 `json:"into_id"`
 }
@@ -170,7 +182,7 @@ type Set struct {
 	WorkoutExerciseID int64   `json:"workout_exercise_id" db:"workout_exercise_id"`
 	SetNumber         int     `json:"set_number" db:"set_number"`
 	Reps              int     `json:"reps,omitempty" db:"reps"`
-	Weight            float64 `json:"weight,omitempty" db:"weight"`     // raw value in user's preferred unit (lbs or kg)
+	Weight            float64 `json:"weight,omitempty" db:"weight"`     // always lbs; the unit is a display convention
 	Duration          int     `json:"duration,omitempty" db:"duration"` // seconds, for timed sets
 	Distance          float64 `json:"distance,omitempty" db:"distance"` // meters
 	RPE               float64 `json:"rpe,omitempty" db:"rpe"`
@@ -367,15 +379,15 @@ type CreateWorkoutExerciseReq struct {
 	// Omitted by clients predating supersets: a create stores NULL, an update keeps
 	// what was stored (CreateWorkoutRequest.LegacySupersets).
 	SupersetGroup *int           `json:"superset_group" validate:"omitempty,gte=1,lte=999"`
-	Sets          []CreateSetReq `json:"sets" validate:"max=500"`
+	Sets          []CreateSetReq `json:"sets" validate:"max=500,dive"`
 }
 
 type CreateSetReq struct {
 	SetNumber int     `json:"set_number"`
 	Reps      int     `json:"reps"`
 	Weight    float64 `json:"weight"`
-	Duration  int     `json:"duration"`
-	Distance  float64 `json:"distance"`
+	Duration  int     `json:"duration" validate:"gte=0,lte=86400"`   // seconds
+	Distance  float64 `json:"distance" validate:"gte=0,lte=1000000"` // meters
 	RPE       float64 `json:"rpe"`
 	IsWarmup  bool    `json:"is_warmup"`
 	// ProgramSetID links this logged set back to the routine set it came from, so
@@ -519,6 +531,8 @@ type ProgramSet struct {
 	SetNumber         int     `json:"set_number"`
 	TargetReps        int     `json:"target_reps"`
 	TargetWeight      float64 `json:"target_weight"`
+	TargetDuration    int     `json:"target_duration"` // seconds
+	TargetDistance    float64 `json:"target_distance"` // meters
 	// Pending auto-progression suggestion (#40) — nil when none. The user approves
 	// it on the routine, which copies suggested_* into target_*. SuggestedIsPR marks
 	// the set as also an all-time best (drives the 🏆 flair).
@@ -577,13 +591,16 @@ type CreateProgramExerciseReq struct {
 	// Omitted by clients predating supersets: a create stores NULL, an update keeps
 	// what was stored (CreateProgramRequest.LegacySupersets).
 	SupersetGroup *int                  `json:"superset_group" validate:"omitempty,gte=1,lte=999"`
-	Sets          []CreateProgramSetReq `json:"sets" validate:"max=500"`
+	Sets          []CreateProgramSetReq `json:"sets" validate:"max=500,dive"`
 }
 
 type CreateProgramSetReq struct {
 	SetNumber    int     `json:"set_number"`
 	TargetReps   int     `json:"target_reps"`
 	TargetWeight float64 `json:"target_weight"`
+	// Cardio and timed sets: seconds and meters. Omitted by older clients, which read as 0.
+	TargetDuration int     `json:"target_duration" validate:"gte=0,lte=86400"`
+	TargetDistance float64 `json:"target_distance" validate:"gte=0,lte=1000000"`
 }
 
 type DailyStats struct {

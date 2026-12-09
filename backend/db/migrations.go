@@ -257,7 +257,44 @@ func alterMigrations() {
 
 	customExercisesMigration()
 	instructionsMigration()
+	trackingTypeMigration()
 	workoutImportKeyMigration()
+}
+
+// trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
+// log time and distance, not weight and reps), lets a user override that on a catalog row, and
+// gives routine sets time and distance targets.
+//
+// The backfill runs once, for catalog and custom rows alike: a sync that finds its manifest
+// unchanged writes nothing, so nothing else would ever fill the column on an existing install.
+// Its SQL is the rule as it stood when this shipped, frozen on purpose; stores.DefaultTrackingType
+// is the live rule every sync writes, and TestTrackingTypeBackfillMatchesDefault holds the two
+// equal. The overrides table is created after the flag so a failed backfill retries.
+func trackingTypeMigration() {
+	ensureColumn("exercises", "tracking_type", `ALTER TABLE exercises ADD COLUMN tracking_type TEXT NOT NULL DEFAULT 'weight_reps'`)
+	done, err := hasMigrationFlag("tracking_type_backfill")
+	if err != nil {
+		log.Printf("trackingTypeMigration: check flag: %v (skipping this boot)", err)
+	} else if !done {
+		if _, err := DB.Exec(`UPDATE exercises SET tracking_type = CASE
+			WHEN category = 'cardio' THEN 'distance_time'
+			WHEN category = 'stretching' OR slug = 'plank' THEN 'time'
+			ELSE 'weight_reps' END`); err != nil {
+			log.Fatalf("backfill exercises.tracking_type: %v", err)
+		}
+		setMigrationFlag("tracking_type_backfill")
+	}
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS exercise_tracking_overrides (
+		  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  exercise_id   INTEGER NOT NULL REFERENCES exercises(id),
+		  tracking_type TEXT    NOT NULL,
+		  PRIMARY KEY (user_id, exercise_id)
+		)`); err != nil {
+		log.Fatalf("create exercise_tracking_overrides: %v", err)
+	}
+	ensureColumn("program_sets", "target_duration", `ALTER TABLE program_sets ADD COLUMN target_duration INTEGER NOT NULL DEFAULT 0`)
+	ensureColumn("program_sets", "target_distance", `ALTER TABLE program_sets ADD COLUMN target_distance REAL NOT NULL DEFAULT 0`)
 }
 
 // customExercisesMigration lets a user own exercises. A custom row has owner_user_id set; a

@@ -137,6 +137,30 @@
       "saved": "Objetivos guardados",
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
+    "data": {
+      "group": "Datos",
+      "title": "Importar y exportar",
+      "subtitle": "Tus datos son tuyos",
+      "row": {
+        "label": "Importar y exportar",
+        "description": "Descarga tus entrenos, peso y comidas"
+      },
+      "export": {
+        "title": "Exportar",
+        "footnote": "El JSON es la copia exacta de tus datos. El CSV solo incluye entrenos, con duraciones redondeadas al minuto. Las fotos de ejercicios no se incluyen.",
+        "json": {
+          "label": "Exportar todo (JSON)",
+          "description": "Entrenos, rutinas, peso, comidas y ajustes"
+        },
+        "csv": {
+          "label": "Exportar entrenos (CSV)",
+          "description": "CSV, una fila por serie"
+        },
+        "busy": "Preparando tu exportación",
+        "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",
+        "shareTitle": "Tu exportación de Lyftr"
+      }
+    },
     "server": {
       "title": "Servidor",
       "webTitle": "Instancia autoalojada",
@@ -411,6 +435,7 @@
         "INVALID_TAXONOMY": "{{field}} no es uno de los valores conocidos.",
         "CUSTOM_EXERCISE_LIMIT": "Puedes tener hasta {{limit}} ejercicios personalizados. Archiva uno para hacer sitio.",
         "INVALID_MERGE_TARGET": "Elige un ejercicio distinto para combinar.",
+        "INVALID_EXPORT_FORMAT": "El formato debe ser json o csv.",
         "INVALID_DATE": "La fecha debe tener el formato AAAA-MM-DD.",
         "INVALID_LOGGED_ON": "La fecha del registro debe tener el formato AAAA-MM-DD.",
         "INVALID_FROM_DATE": "La fecha inicial debe tener el formato AAAA-MM-DD.",
@@ -508,9 +533,12 @@
         "sets": "Series",
         "started_at": "Inicio",
         "superset_group": "Grupo de superserie",
+        "target_distance": "Distancia objetivo",
+        "target_duration": "Duración objetivo",
         "target_reps": "Repeticiones objetivo",
         "target_weight": "Peso objetivo",
         "timezone": "Zona horaria",
+        "tracking_type": "Tipo de seguimiento",
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
         "weight_unit": "Unidad de peso",

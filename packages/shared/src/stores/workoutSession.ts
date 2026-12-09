@@ -271,6 +271,7 @@ export function createWorkoutSession(storage: StorageAdapter) {
             target_weight: last?.target_weight ?? 0,
             actual_reps: last?.actual_reps ?? 0,
             actual_weight: last?.actual_weight ?? 0,
+            is_warmup: false,
             completed: false,
           }],
         }
@@ -383,6 +384,10 @@ export function createWorkoutSession(storage: StorageAdapter) {
               set_number: i + 1,
               reps: s.actual_reps || s.target_reps,
               weight: s.actual_weight || s.target_weight,
+              ...(s.is_warmup != null && { is_warmup: s.is_warmup }),
+              ...(s.rpe != null && { rpe: s.rpe }),
+              ...(s.duration != null && { duration: s.duration }),
+              ...(s.distance != null && { distance: s.distance }),
               program_set_id: s.program_set_id ?? null, // which routine target this set can progress (#40)
             })),
           })),

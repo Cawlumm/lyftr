@@ -122,6 +122,7 @@ var (
 	CodeImportUnitRequired       = define("IMPORT_UNIT_REQUIRED", 400, "Say whether the weights in that file are in kg or lb.")
 	CodeImportOptionsInvalid     = define("IMPORT_OPTIONS_INVALID", 400, "The import choices weren't valid.")
 	CodeImportUnmapped           = define("IMPORT_EXERCISES_UNMAPPED", 400, "Some exercises in that file still need a choice.")
+	CodeInvalidExportFormat      = define("INVALID_EXPORT_FORMAT", 400, "Format must be json or csv.")
 	CodeInvalidDate              = define("INVALID_DATE", 400, "Date must be in YYYY-MM-DD format.")
 	CodeInvalidLoggedOn          = define("INVALID_LOGGED_ON", 400, "Logged on must be in YYYY-MM-DD format.")
 	CodeInvalidFromDate          = define("INVALID_FROM_DATE", 400, "From must be in YYYY-MM-DD format.")

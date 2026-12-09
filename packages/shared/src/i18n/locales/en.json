@@ -137,6 +137,30 @@
       "saved": "Targets saved",
       "loadFailed": "Couldn't load your goals"
     },
+    "data": {
+      "group": "Data",
+      "title": "Import & export",
+      "subtitle": "Your data is yours to take",
+      "row": {
+        "label": "Import & export",
+        "description": "Download your workouts, weight and food"
+      },
+      "export": {
+        "title": "Export",
+        "footnote": "JSON is the exact copy of your data. CSV is workouts only, with durations rounded to the minute. Exercise photos are not included.",
+        "json": {
+          "label": "Export everything (JSON)",
+          "description": "Workouts, programs, weight, food and settings"
+        },
+        "csv": {
+          "label": "Export workouts (CSV)",
+          "description": "CSV, one row per set"
+        },
+        "busy": "Preparing your export",
+        "failed": "Couldn't export your data. Try again.",
+        "shareTitle": "Your Lyftr export"
+      }
+    },
     "server": {
       "title": "Server",
       "webTitle": "Self-Hosted Instance",
@@ -405,6 +429,7 @@
         "INVALID_TAXONOMY": "{{field}} isn't one of the known values.",
         "CUSTOM_EXERCISE_LIMIT": "You can have up to {{limit}} custom exercises. Archive one to make room.",
         "INVALID_MERGE_TARGET": "Choose a different exercise to merge into.",
+        "INVALID_EXPORT_FORMAT": "Format must be json or csv.",
         "INVALID_DATE": "Date must be in YYYY-MM-DD format.",
         "INVALID_LOGGED_ON": "Logged on must be in YYYY-MM-DD format.",
         "INVALID_FROM_DATE": "From must be in YYYY-MM-DD format.",
@@ -502,9 +527,12 @@
         "sets": "Sets",
         "started_at": "Started at",
         "superset_group": "Superset group",
+        "target_distance": "Target distance",
+        "target_duration": "Target duration",
         "target_reps": "Target reps",
         "target_weight": "Target weight",
         "timezone": "Timezone",
+        "tracking_type": "Tracking type",
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
         "weight_unit": "Weight unit",

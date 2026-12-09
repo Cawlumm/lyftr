@@ -52,6 +52,11 @@ export interface Exercise {
   // Random id of the user's own picture; changes on replace, so it doubles as the cache key.
   // Absent when there is none (and on servers older than custom-exercise photos).
   photo_id?: string
+  // What a set of this exercise asks for, after the signed-in user's override. Read it with
+  // trackingTypeOf: servers older than tracking types omit it, which means weight_reps.
+  tracking_type?: string
+  // True when the user's own choice replaces the catalog default (catalog exercises only).
+  tracking_type_overridden?: boolean
 }
 
 // The body of POST /exercises and PUT /exercises/:id. muscle_group is required; the
@@ -61,6 +66,8 @@ export interface CustomExerciseInput {
   muscle_group: string
   equipment?: string
   category?: string
+  // Omitted on create: the server picks the category's default. Omitted on update: it keeps the stored one.
+  tracking_type?: string
   secondary_muscles?: string[]
   description?: string
   instructions?: string[]
@@ -241,6 +248,9 @@ export interface ProgramSet {
   set_number: number
   target_reps: number
   target_weight: number
+  // Seconds and meters; 0 = no target. Absent from servers older than tracking types.
+  target_duration?: number
+  target_distance?: number
   // Pending auto-progression suggestion (#40) — present when the last workout beat
   // this set's target. The user approves it on the routine (copies into target_*).
   suggested_reps?: number
@@ -292,6 +302,11 @@ export interface ActiveSessionSet {
   actual_reps: number
   actual_weight: number
   completed: boolean
+  // Not edited in the live session yet; carried so a set keeps them into the saved workout.
+  is_warmup?: boolean
+  rpe?: number
+  duration?: number
+  distance?: number
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number
@@ -332,6 +347,11 @@ export interface PersonalRecord {
   estimated_1rm: number
   date: string
   workout_id: number
+  // Absent from servers older than tracking types. Seconds, meters, and seconds per km.
+  tracking_type?: string
+  longest_duration?: number | null
+  farthest_distance?: number | null
+  best_pace?: number | null
 }
 
 export interface ExerciseHistoryPoint {

@@ -39,6 +39,48 @@ Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, 
   file again skips workouts already imported (`workouts.import_key`, new column).
 - `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets (one `set_type_flattened` warning per type, with its count); `W` is a warm-up.
   A workout over 500 sets is skipped with a `workout_too_large` warning.
+## Tracking types: cardio and timed sets (additive)
+
+Every exercise has a `tracking_type`, which says what a set of it asks for: `weight_reps` (default),
+`reps`, `time`, `distance_time` or `time_weight`. Nothing existing changes shape; old clients ignore the
+new fields and keep logging weight and reps.
+
+- `Exercise` (list, get, and the exercise inside a workout or program) gains `tracking_type`, as the caller
+  sees it, and `tracking_type_overridden` (present, `true`, only when the caller has overridden it).
+  Catalog rows are typed by the sync (`cardio` is `distance_time`, `stretching` and `plank` are `time`, the
+  rest `weight_reps`); the first boot after upgrading backfills the same rule.
+- `POST /exercises` and `PUT /exercises/:id` take an optional `tracking_type`. A create without it takes the
+  category's default; a PUT without it keeps the stored value. An unknown value is `422 INVALID_TAXONOMY`
+  with `field: "tracking_type"`.
+- New, protected: `PUT /exercises/:id/tracking-type` with `{ "tracking_type": "time" }` records the caller's
+  own type for a catalog exercise; `DELETE` on the same path removes it. Both return the exercise. The
+  choice is per account, never on the shared row. Your own custom exercise answers `400` (edit the exercise
+  instead); another user's custom exercise or a missing id answers `404`.
+- Program sets (`CreateProgramSetReq`, `ProgramSet`) gain `target_duration` (seconds) and `target_distance`
+  (meters), both defaulting to 0.
+- Logged sets: `duration` is now bounded to 0 to 86400 and `distance` to 0 to 1000000 (meters), and a value
+  outside is `422`. The server does not clear fields a type does not use.
+- The database gains `exercises.tracking_type`, `exercise_tracking_overrides` and
+  `program_sets.target_duration` / `target_distance`.
+## Data export: `GET /export` (additive)
+
+New, protected: `GET /api/v1/export?format=json|csv` (`json` when omitted), the caller's own data as a download
+(`Content-Disposition: attachment; filename="lyftr-export-YYYY-MM-DD.<ext>"`, the day being the account's today).
+It streams, so it is exempt from the server's write deadline. If it fails after the first byte the connection is dropped
+rather than ended cleanly, so a client sees a failed request, never a truncated file. Any other `format` is `400 INVALID_EXPORT_FORMAT`.
+
+- `json`: the whole account. `{schema_version: 1, exported_at, app_version, units: {weight: "lb", distance: "m",
+  duration: "s"}, settings, custom_exercises, workouts, programs, weight_logs, food_logs, saved_foods}`. Weights are
+  lbs whatever the account's display unit. Every exercise reference carries the server's `id`, its `name` and a key that
+  survives a move: `oedb_id` and `slug` for a catalog exercise, `custom_uuid` for one the user made. Exercise photos and
+  the live-workout draft are not included.
+- `csv`: workouts only, one row per set, in the `set_rows` layout (lossy: durations rounded to the minute), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
+  Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`. The weight is in the account's unit, named
+  in the header. `Date` is the wall clock where the workout happened (`YYYY-MM-DD HH:MM:SS`, from the workout's own
+  `tz_offset_minutes`). `Duration` is `1h 5m` or `45m`. A warm-up set's `Set Order` is `W`; working sets count from 1.
+  `Notes` is the exercise's note.
+
+`lyftr-api export --email <address> [--format json|csv] [--out <file>]` writes the same files from the server's shell.
 
 ## Exercise catalog: static snapshot only; `OEDB_BASE_URL` removed
 
