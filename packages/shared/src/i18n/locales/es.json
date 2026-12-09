@@ -154,7 +154,7 @@
         },
         "csv": {
           "label": "Exportar entrenos (CSV)",
-          "description": "CSV en formato Strong, una fila por serie"
+          "description": "CSV, una fila por serie"
         },
         "busy": "Preparando tu exportación",
         "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",

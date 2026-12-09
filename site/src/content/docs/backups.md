@@ -43,7 +43,7 @@ anywhere: open **Settings > Import & export** in the app and choose
 
 - **Export everything (JSON)**: workouts, programs, custom exercises, weight, food and settings.
   Weights are in pounds whatever unit you use, and the file says so.
-- **Export workouts (CSV)**: one row per set in the Strong format, with the weight in your unit
+- **Export workouts (CSV)**: one row per set, with the weight in your unit
   (named in the column header). Dates are the local time of each workout, and durations read like
   `1h 5m`.
 

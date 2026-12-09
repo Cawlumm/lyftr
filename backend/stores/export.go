@@ -652,8 +652,8 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 	return rows.Err()
 }
 
-// CSVHeader is the column list of the workouts CSV: Strong's, so Hevy and anything else that
-// reads a Strong export reads this one. The weight column carries its unit in the name.
+// CSVHeader is the column list of the workouts CSV, the importer's set_rows layout. The weight
+// column carries its unit in the name.
 func CSVHeader(weightUnit string) []string {
 	return []string{"Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight (" + csvWeightUnit(weightUnit) + ")",
 		"Reps", "Distance (meters)", "Seconds", "Notes", "Workout Notes", "RPE"}
@@ -668,7 +668,7 @@ func csvWeightUnit(u string) string {
 
 const lbsPerKg = 2.20462262185
 
-// FormatCSVDuration writes seconds as Strong does: "1h 5m", or "45m" under an hour, rounded
+// FormatCSVDuration writes seconds as "1h 5m", or "45m" under an hour, rounded
 // to the nearest minute.
 func FormatCSVDuration(seconds int) string {
 	m := (seconds + 30) / 60

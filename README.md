@@ -35,7 +35,7 @@ A workout tracker you run yourself. Log sessions from reusable programs, follow 
 with a rest timer, and keep nutrition and bodyweight next to your training. Everything you log
 lives in a single SQLite file on your server.
 
-No subscription, no cloud account. The database is already yours, and Settings can export it all as JSON or your workouts as a Strong-format CSV.
+No subscription, no cloud account. The database is already yours, and Settings can export it all as JSON or your workouts as a CSV with one row per set.
 
 <p align="center">
   <img src="docs/media/tour-desktop.gif" alt="A 14-second tour of Lyftr in a desktop browser: the dashboard and its charts, a push/pull/legs program, logging a set in Gym Mode with the rest timer counting down, the nutrition diary, and the bodyweight trend chart" width="100%" />

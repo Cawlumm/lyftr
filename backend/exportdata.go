@@ -18,7 +18,7 @@ const exportUsage = `usage: lyftr-api export --email <address> [--format json|cs
 Writes one account's data, the same file the app's Settings > Import & export gives.
 
   --format json   the whole account (default)
-  --format csv    workouts only, one row per set, in Strong's columns
+  --format csv    workouts only, one row per set
   --out <file>    write here instead of standard output; an existing file is not overwritten
 
 Run it against the container holding your data volume:

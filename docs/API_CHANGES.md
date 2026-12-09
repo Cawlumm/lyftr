@@ -26,7 +26,7 @@ rather than ended cleanly, so a client sees a failed request, never a truncated 
   lbs whatever the account's display unit. Every exercise reference carries the server's `id`, its `name` and a key that
   survives a move: `oedb_id` and `slug` for a catalog exercise, `custom_uuid` for one the user made. Exercise photos and
   the live-workout draft are not included.
-- `csv`: workouts only, one row per set, in the Strong format (lossy: durations rounded to the minute), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
+- `csv`: workouts only, one row per set, in the `set_rows` layout (lossy: durations rounded to the minute), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
   Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`. The weight is in the account's unit, named
   in the header. `Date` is the wall clock where the workout happened (`YYYY-MM-DD HH:MM:SS`, from the workout's own
   `tz_offset_minutes`). `Duration` is `1h 5m` or `45m`. A warm-up set's `Set Order` is `W`; working sets count from 1.

@@ -154,7 +154,7 @@
         },
         "csv": {
           "label": "Export workouts (CSV)",
-          "description": "Strong-format CSV, one row per set"
+          "description": "CSV, one row per set"
         },
         "busy": "Preparing your export",
         "failed": "Couldn't export your data. Try again.",

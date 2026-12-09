@@ -13,7 +13,7 @@ import (
 )
 
 // ExportData answers GET /export?format=json|csv with the caller's own data as a download:
-// json is the whole account, csv is the workouts one row per set (Strong's columns).
+// json is the whole account, csv is the workouts, one row per set.
 //
 // The body streams, so a failure after the first byte cannot become an error status; the file
 // is then cut short and the server logs why. Everything that can fail cheaply (the format,
