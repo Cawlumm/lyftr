@@ -262,11 +262,12 @@ export default function EditWorkout() {
 
   return (
     <Screen maxWidth="medium">
-      <KeyboardAvoid>
+      <KeyboardAvoid androidOnly>
       <ScrollView
         ref={scrollRef}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         // Drag-to-dismiss the keyboard: 'interactive' (finger-tracked) is iOS-only;
         // Android falls back to dismiss-on-drag-start.

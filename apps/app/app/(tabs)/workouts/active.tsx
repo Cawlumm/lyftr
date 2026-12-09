@@ -291,11 +291,12 @@ export default function ActiveWorkout() {
         ) : null}
       </View>
 
-      <KeyboardAvoid>
+      <KeyboardAvoid androidOnly>
       <ScrollView
         ref={scrollRef}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40, paddingTop: CARD_GAP, gap: CARD_GAP }}
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
       >
         {session.exercises.length === 0 ? (
