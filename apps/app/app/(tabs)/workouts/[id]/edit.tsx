@@ -162,6 +162,29 @@ export default function EditWorkout() {
     }))
   }, [])
 
+  const setSetWarmup = useCallback((exIdx: number, setIdx: number, on: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) =>
+        i !== exIdx ? ex : { ...ex, sets: ex.sets.map((s, j) => (j === setIdx ? { ...s, is_warmup: on } : s)) }),
+    }))
+  }, [])
+
+  const setSetRpe = useCallback((exIdx: number, setIdx: number, rpe: number | undefined) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) =>
+        i !== exIdx ? ex : {
+          ...ex,
+          sets: ex.sets.map((s, j) => {
+            if (j !== setIdx) return s
+            const { rpe: _drop, ...rest } = s
+            return rpe ? { ...rest, rpe } : rest
+          }),
+        }),
+    }))
+  }, [])
+
   const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight' | 'duration' | 'distance', value: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -380,6 +403,8 @@ export default function EditWorkout() {
                 onNotesChange={updateExNotes}
                 onAddSet={addSet}
                 onRemoveSet={removeSet}
+                onSetWarmup={setSetWarmup}
+                onSetRpe={setSetRpe}
                 onUpdateSet={updateSet}
                 onRestChange={setExRest}
                 inputAccessoryViewID={KEYPAD_DONE_ID}

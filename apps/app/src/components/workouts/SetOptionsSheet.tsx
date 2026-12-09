@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useId, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { formatRpe, useTranslation } from '@lyftr/shared'
@@ -99,8 +100,19 @@ interface ButtonProps extends Omit<SheetProps, 'open' | 'onClose'> {
   variant: 'icon' | 'text'
 }
 
+type Translate = TFunction
+export type SetOrdinal = { warmup: boolean; ordinal: number }
+
+// What a set is called on screen and to a screen reader: "Set 2", or "Warm-up 1".
+export const setOrdinalLabel = (t: Translate, o: SetOrdinal): string =>
+  t(o.warmup ? 'workouts.set.warmupNumbered' : 'workouts.set.numbered', { number: o.ordinal })
+
+// The {{number}} for copy that already says "set": the working number, or "Warm-up 1".
+export const setOrdinalNumber = (t: Translate, o: SetOrdinal): string | number =>
+  o.warmup ? t('workouts.set.warmupNumbered', { number: o.ordinal }) : o.ordinal
+
 // The state a set carries, in words: "Warm-up · RPE 8". Empty for a plain set.
-export function setOptionsSummary(t: (key: string, o?: Record<string, unknown>) => string, isWarmup: boolean, rpe: number | undefined): string {
+export function setOptionsSummary(t: Translate, isWarmup: boolean, rpe: number | undefined): string {
   return [isWarmup ? t('workouts.set.warmup') : '', rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : ''].filter(Boolean).join(' · ')
 }
 

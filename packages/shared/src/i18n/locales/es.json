@@ -1638,7 +1638,6 @@
     "supersetNext": "Siguiente: {{name}}, serie {{number}}",
     "completeSet": "Completar serie",
     "completed": "Completada",
-    "removeSet": "Quitar esta serie",
     "removeExercise": "Quitar este ejercicio",
     "removeConfirm": {
       "title": "¿Quitar ejercicio?",

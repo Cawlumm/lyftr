@@ -1594,7 +1594,6 @@
     "supersetNext": "Next: {{name}}, set {{number}}",
     "completeSet": "Complete Set",
     "completed": "Completed",
-    "removeSet": "Remove this set",
     "removeExercise": "Remove this exercise",
     "removeConfirm": {
       "title": "Remove exercise?",

@@ -3,7 +3,7 @@ import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, Vie
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
-import { currentRound, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { currentRound, exerciseDone, sessionProgress, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive } from '../../../src/components/ui/interaction'
 import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
@@ -45,6 +45,8 @@ export default function ActiveWorkout() {
   const updateExerciseNotes = useWorkoutSession((s) => s.updateExerciseNotes)
   const addSet = useWorkoutSession((s) => s.addSet)
   const removeSet = useWorkoutSession((s) => s.removeSet)
+  const setWarmup = useWorkoutSession((s) => s.setWarmup)
+  const setRpe = useWorkoutSession((s) => s.setRpe)
   const removeExercise = useWorkoutSession((s) => s.removeExercise)
   const addExercise = useWorkoutSession((s) => s.addExercise)
   const moveExercise = useWorkoutSession((s) => s.moveExercise)
@@ -229,8 +231,7 @@ export default function ActiveWorkout() {
     )
   }
 
-  const completedSets = session.exercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0)
-  const totalSets = session.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
+  const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allComplete = totalSets > 0 && completedSets === totalSets
   const finishCopy = finishConfirmCopy(t, completedSets, totalSets)
   const rowKeys = occurrenceKeys(session.exercises.map((e) => e.exercise_id))
@@ -268,7 +269,7 @@ export default function ActiveWorkout() {
         {session.exercises.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="py-2" contentContainerStyle={{ gap: 6 }}>
             {session.exercises.map((ex, i) => {
-              const done = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
+              const done = exerciseDone(ex.sets)
               const active = i === activeExIdx
               return (
                 <Pressable
@@ -333,6 +334,8 @@ export default function ActiveWorkout() {
                 onNotesChange={updateExerciseNotes}
                 onAddSet={addSet}
                 onRemoveSet={removeSet}
+                onSetWarmup={setWarmup}
+                onSetRpe={setRpe}
                 onUpdateSet={updateSet}
                 onCompleteSet={handleCompleteSet}
                 onJumpToExercise={jumpToExercise}

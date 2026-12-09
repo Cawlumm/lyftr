@@ -68,7 +68,7 @@ describe('ActiveExerciseCard copy', () => {
     const view = await render(
       <ActiveExerciseCard
         index={0} ex={exercise} isActive isLast wUnit="kg" weightUnit="kg"
-        onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop}
+        onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop} onSetWarmup={noop} onSetRpe={noop}
         onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop}
       />,
     )
@@ -90,7 +90,7 @@ describe('ActiveExerciseCard superset member', () => {
   const card = (extra: object) => (
     <ActiveExerciseCard
       index={0} ex={exercise} isActive isLast wUnit="kg" weightUnit="kg"
-      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop}
+      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop} onSetWarmup={noop} onSetRpe={noop}
       onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop}
       {...extra}
     />
@@ -158,7 +158,7 @@ const mk = (trackingType: string, sets: object[]) => ({
 const typedCard = (ex: ActiveSessionExercise, wUnit = 'kg') => (
   <ActiveExerciseCard
     index={0} ex={ex} isActive isLast wUnit={wUnit} weightUnit={wUnit as 'kg'}
-    onCardLayout={noopFn} onRemoveExercise={noopFn} onNotesChange={noopFn} onAddSet={noopFn} onRemoveSet={noopFn}
+    onCardLayout={noopFn} onRemoveExercise={noopFn} onNotesChange={noopFn} onAddSet={noopFn} onRemoveSet={noopFn} onSetWarmup={noopFn} onSetRpe={noopFn}
     onUpdateSet={noopFn} onCompleteSet={noopFn} onJumpToExercise={noopFn} onRequestFinish={noopFn}
   />
 )
@@ -205,5 +205,52 @@ describe('ActiveExerciseCard tracking types', () => {
     const reps = screen.getByLabelText('Reps, set 1, Running')
     expect(reps.props.editable).toBe(false)
     expect(String(reps.props.className ?? '')).not.toMatch(/opacity/)
+  })
+})
+
+describe('ActiveExerciseCard set options', () => {
+  const noop = () => {}
+  const blank = { target_reps: 8, target_weight: 100, actual_reps: 0, actual_weight: 0 }
+  const ex = {
+    exercise_id: 1,
+    exercise: { id: 1, name: 'Bench Press', muscle_group: 'chest' },
+    notes: '',
+    sets: [
+      { set_number: 1, ...blank, completed: true, is_warmup: true },
+      { set_number: 2, ...blank, completed: true, rpe: 8.5 },
+      { set_number: 3, ...blank, completed: false },
+    ],
+  } as unknown as ActiveSessionExercise
+  const card = (extra: object = {}) => (
+    <ActiveExerciseCard
+      index={0} ex={ex} isActive isLast wUnit="kg" weightUnit="kg"
+      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop}
+      onSetWarmup={noop} onSetRpe={noop} onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop}
+      {...extra}
+    />
+  )
+
+  it('numbers working sets skipping the warm-up, and counts only working sets', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getByText('W')).toBeTruthy()
+    expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
+    expect(screen.getByLabelText('Set 1')).toBeTruthy()
+    expect(screen.getByLabelText('Set 2')).toBeTruthy()
+    expect(screen.getByText('1/2 sets')).toBeTruthy()
+  })
+
+  it('has one options button per set, named for the set and exercise, and no bare remove X', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getByRole('button', { name: 'Warm-up 1 options, Bench Press' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Set 2 options, Bench Press' })).toBeTruthy()
+    expect(screen.queryByLabelText('Remove set')).toBeNull()
+  })
+
+  it('shows the RPE under the row only when set', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getAllByText('RPE 8.5')).toHaveLength(1)
   })
 })
