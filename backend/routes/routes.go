@@ -141,6 +141,9 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.DELETE("programs/:id", h.DeleteProgram)
 		protected.POST("programs/:id/suggestions/resolve", h.ResolveSuggestions)
 
+		// Export: streams the whole account, so it outlives the server's write timeout
+		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)
+
 		// Admin
 		admin := protected.Group("admin", middleware.AdminOnly(h.Admins()))
 		admin.POST("sync-exercises", middleware.NoWriteDeadline(), h.RefreshExerciseCache)

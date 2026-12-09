@@ -51,3 +51,17 @@ func TestNewServerSetsTimeouts(t *testing.T) {
 		t.Errorf("header timeout %v exceeds the whole-request timeout %v", s.ReadHeaderTimeout, s.ReadTimeout)
 	}
 }
+
+func TestExportIsRegistered(t *testing.T) {
+	if _, ok := subcommands["export"]; !ok {
+		t.Fatal("export is not in the subcommand table")
+	}
+}
+
+func TestExportRejectsBadArguments(t *testing.T) {
+	for _, args := range [][]string{nil, {"--email", "a@x.com", "--format", "xml"}, {"--format", "csv"}, {"--email", "a@x.com", "stray"}} {
+		if code := runExport(args); code != 2 {
+			t.Errorf("runExport(%v) = %d, want 2 (usage) before touching the database", args, code)
+		}
+	}
+}
