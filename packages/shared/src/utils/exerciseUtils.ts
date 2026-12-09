@@ -113,6 +113,15 @@ export function exerciseNameFromQuery(query: string): string {
   ).join('')
 }
 
+const foldName = (s: string) => s.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/\s+/g, ' ')
+
+// Whether a listed exercise already is what was typed, ignoring case and accents: the picker
+// then offers Create after the results instead of above the match.
+export function exerciseNameMatchesQuery(name: string, query: string): boolean {
+  const q = foldName(query)
+  return q !== '' && foldName(name) === q
+}
+
 export interface ExerciseBrowseFilters {
   query: string
   muscle: string | null

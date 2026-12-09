@@ -158,6 +158,14 @@ func scanExercise(row scanner, e *models.Exercise) error {
 	return nil
 }
 
+// searchRank is the one place a search is ordered by relevance (three ? = the query): exact
+// name, then name starts with it, then a word in the name starts with it, then the rest;
+// callers sort by name within a tier. The clients render the server's order as it comes.
+const searchRank = `CASE WHEN lower(` + localizedName + `) = lower(?) THEN 0
+		WHEN instr(lower(` + localizedName + `), lower(?)) = 1 THEN 1
+		WHEN instr(lower(` + localizedName + `), ' ' || lower(?)) > 0 THEN 2
+		ELSE 3 END`
+
 func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	locale := NormalizeLocale(f.Locale)
 	sel, args := exerciseSelect(locale, f.UserID)
@@ -185,7 +193,12 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 		q += " AND e.equipment = ?"
 		args = append(args, f.Equipment)
 	}
-	q += " ORDER BY " + localizedName + " LIMIT ? OFFSET ?"
+	order := localizedName
+	if f.Query != "" {
+		order = searchRank + ", " + localizedName
+		args = append(args, f.Query, f.Query, f.Query)
+	}
+	q += " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.offset())
 
 	rows, err := s.db.Query(q, args...)

@@ -199,6 +199,22 @@ describe('ExercisePicker (mobile)', () => {
       expect(screen.queryByText(/No exercises match/)).toBeNull()
     })
 
+    it('puts Create after the results when one matches the query exactly, before them otherwise', async () => {
+      mineState()
+      catalog()
+      await renderPicker()
+      await screen.findByText('Bench Press')
+      const order = () => screen.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? '')
+      const at = (re: RegExp) => order().findIndex((l: string) => re.test(l))
+      await type('bench press')
+      await screen.findByLabelText(/Create a custom exercise named/)
+      expect(at(/Bench Press/)).toBeGreaterThanOrEqual(0)
+      expect(at(/Create a custom exercise/)).toBeGreaterThan(at(/Bench Press/))
+      await type('bench')
+      await waitFor(() => expect(at(/Create a custom exercise named Bench$/)).toBeGreaterThanOrEqual(0))
+      expect(at(/Create a custom exercise/)).toBeLessThan(at(/Bench Press/))
+    })
+
     it('Create closes the picker, then opens the create page with the name and a request', async () => {
       const onClose = jest.fn()
       await pressCreate(jest.fn(), onClose)

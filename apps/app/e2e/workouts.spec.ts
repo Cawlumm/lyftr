@@ -79,7 +79,7 @@ test.describe('Workouts', () => {
     const search = page.getByPlaceholder(/search exercises/i)
     await expect(search).toBeVisible()
     await search.fill('bench press')
-    // The first row is "Create 'bench press'"; pick the catalog exercise.
+    // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
     await page.getByRole('button', { name: /^(?!Create a custom exercise).*bench press/i }).first().click()
 
     const reps = page.getByRole('textbox', { name: 'Set reps' }).first()
