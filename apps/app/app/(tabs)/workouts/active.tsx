@@ -6,6 +6,7 @@ import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../s
 import { currentRound, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive } from '../../../src/components/ui/interaction'
+import { KeyboardAvoid, useKeyboardUp } from '../../../src/components/ui/KeyboardAvoid'
 import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
 import { applyRestOnToggle } from '../../../src/lib/restOnSetToggle'
 import { ActiveExerciseCard, SupersetStatusToast } from '../../../src/components/workouts/ActiveExerciseCard'
@@ -60,12 +61,7 @@ export default function ActiveWorkout() {
   const { colors, accent } = useTheme()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const [keyboardUp, setKeyboardUp] = useState(false)
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true))
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false))
-    return () => { show.remove(); hide.remove() }
-  }, [])
+  const keyboardUp = useKeyboardUp()
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [activeExIdx, setActiveExIdx] = useState(0)
   const [showPicker, setShowPicker] = useState(false)
@@ -295,12 +291,12 @@ export default function ActiveWorkout() {
         ) : null}
       </View>
 
+      <KeyboardAvoid>
       <ScrollView
         ref={scrollRef}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40, paddingTop: CARD_GAP, gap: CARD_GAP }}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
       >
         {session.exercises.length === 0 ? (
           <View className="items-center gap-1 py-16">
@@ -431,6 +427,7 @@ export default function ActiveWorkout() {
           <RestTimerBanner bottomInset={false} />
         </View>
       )}
+      </KeyboardAvoid>
 
       {/* Finish confirm */}
       <ConfirmSheet

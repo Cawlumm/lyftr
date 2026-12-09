@@ -16,6 +16,7 @@ import { DurationField } from '../../../../src/components/workouts/DurationField
 import { ExercisePicker } from '../../../../src/components/workouts/ExercisePicker'
 import { ReorderButton, ReorderExercisesSheet } from '../../../../src/components/workouts/ReorderExercisesSheet'
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
+import { KeyboardAvoid } from '../../../../src/components/ui/KeyboardAvoid'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
 import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
@@ -261,11 +262,11 @@ export default function EditWorkout() {
 
   return (
     <Screen maxWidth="medium">
+      <KeyboardAvoid>
       <ScrollView
         ref={scrollRef}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
-        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         // Drag-to-dismiss the keyboard: 'interactive' (finger-tracked) is iOS-only;
         // Android falls back to dismiss-on-drag-start.
@@ -411,6 +412,7 @@ export default function EditWorkout() {
         <Button title={t('common.cancel')} variant="secondary" className={wide ? 'min-w-32' : 'flex-1'} onPress={goBack} />
         <Button title={t('common.saveChanges')} className={wide ? 'min-w-40' : 'flex-1'} onPress={handleSubmit} loading={save.busy} />
       </View>
+      </KeyboardAvoid>
 
       {/* iOS-only Done bar docked above the numeric keypads (they have no return key). */}
       <KeyboardDoneAccessory nativeID={KEYPAD_DONE_ID} />

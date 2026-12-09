@@ -1,7 +1,7 @@
-import { createContext, type ComponentProps, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
+import { createContext, type ComponentProps, useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router, usePreventRemove, type Href } from 'expo-router'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAsyncAction, useTranslation } from '@lyftr/shared'
 import { ArrowLeft, Trash2 } from './icons'
 import { Alert } from './Alert'
@@ -11,6 +11,7 @@ import { Button } from './Button'
 import { ConfirmSheet } from './ConfirmSheet'
 import { ContentColumn } from './ContentColumn'
 import { IconButton } from './IconButton'
+import { KeyboardAvoid, useKeyboardUp } from './KeyboardAvoid'
 import { KEYBOARD_DONE_ID, KeyboardDoneAccessory } from './KeyboardDoneAccessory'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useSessionPillInset } from '../workouts/SessionPill'
@@ -92,17 +93,9 @@ export function FormPage({
     />
   )
   const pillInset = useSessionPillInset()
-  const insets = useSafeAreaInsets()
-  const [keyboardUp, setKeyboardUp] = useState(false)
+  const keyboardUp = useKeyboardUp()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const keyboardId = `form-done-${useId()}`
-
-  useEffect(() => {
-    if (Platform.OS === 'web') return
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true))
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false))
-    return () => { show.remove(); hide.remove() }
-  }, [])
 
   const back = () => {
     if (onBack) onBack()
@@ -119,10 +112,7 @@ export function FormPage({
     <KeyboardIdContext.Provider value={keyboardId}>
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="medium">
-        {/* KeyboardAvoidingView measures itself from its parent, not the screen. On edge-to-edge Android
-            that parent starts under the status bar, so without the offset the action bar ends up a
-            status bar's height behind the keyboard (measured on Android 16). */}
-        <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={Platform.OS === 'android' ? insets.top : 0}>
+        <KeyboardAvoid>
           <ScrollView
             ref={scrollRef}
             showsVerticalScrollIndicator={false}
@@ -163,7 +153,7 @@ export function FormPage({
               </View>
             )}
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </ContentColumn>
 
       {destructive ? (
