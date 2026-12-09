@@ -75,8 +75,14 @@ export function paceLabel(distanceM: number, durationS: number, weightUnit: stri
   return `${fmtClock(Math.round(durationS / metersToDisplay(distanceM, weightUnit)))} /${unit}`
 }
 
-// A logged set by the fields it holds, first match. Never by the exercise's type.
-export function formatSet(set: SetValues, opts: { unit: string; t: Translate }): string {
+// A logged set by the fields it holds, first match. Never by the exercise's type. markWarmup
+// prefixes "W · " for text-only places (labels, history lines); chips draw their own badge.
+export function formatSet(set: SetValues, opts: { unit: string; t: Translate; markWarmup?: boolean }): string {
+  const text = formatSetFields(set, opts)
+  return opts.markWarmup && set.is_warmup ? `${opts.t('workouts.set.warmupShort')} · ${text}` : text
+}
+
+function formatSetFields(set: SetValues, opts: { unit: string; t: Translate }): string {
   const { unit, t } = opts
   const reps = set.reps ?? 0
   const weight = set.weight ?? 0

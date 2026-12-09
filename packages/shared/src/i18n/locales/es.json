@@ -1218,7 +1218,11 @@
         "createFirst": "Primero crea un programa",
         "close": "Cerrar selector de programas",
         "noMatches": "No hay programas que coincidan"
-      }
+      },
+      "time": "Tiempo",
+      "distanceWithUnit": "Distancia ({{unit}})",
+      "setTimeLabel": "Tiempo de la serie",
+      "setDistanceLabel": "Distancia de la serie"
     },
     "active": {
       "noWorkout": {
@@ -1248,7 +1252,9 @@
         "set": "N.º",
         "reps": "Reps",
         "weight": "Peso",
-        "done": "Listo"
+        "done": "Listo",
+        "time": "Tiempo",
+        "distanceWithUnit": "Distancia ({{unit}})"
       },
       "completeSet": "Completar serie {{number}}, {{name}}",
       "completedSet": "Serie {{number}} completada, {{name}}",
@@ -1279,7 +1285,10 @@
         "title": "¿Cancelar el entrenamiento?",
         "message": "Se perderá todo el progreso."
       },
-      "markSetDone": "Serie {{number}}, marcar como hecha"
+      "markSetDone": "Serie {{number}}, marcar como hecha",
+      "timeLabel": "Tiempo, serie {{number}}, {{name}}",
+      "distanceLabel": "Distancia, serie {{number}}, {{name}}",
+      "warmupSetNumber": "Calentamiento, serie {{number}}"
     },
     "reorder": {
       "title": "Reordenar ejercicios",
@@ -1353,6 +1362,10 @@
       "shorten": "Acortar el descanso 15 segundos",
       "extend": "Alargar el descanso 15 segundos",
       "skip": "Saltar"
+    },
+    "set": {
+      "warmup": "Serie de calentamiento",
+      "warmupShort": "C"
     }
   },
   "gym": {
@@ -1385,7 +1398,11 @@
       "sets": "Series",
       "reps": "Reps",
       "weight": "Peso",
-      "repsName": "repeticiones"
+      "repsName": "repeticiones",
+      "time": "Tiempo",
+      "timeName": "tiempo",
+      "distance": "Distancia",
+      "distanceName": "distancia"
     },
     "overview": {
       "exercises": "Ejercicios",
@@ -1443,6 +1460,11 @@
       "upNextTitle": "{{name}} · serie {{number}}",
       "upNextThen": "{{detail}}, luego directo a {{name}}",
       "effort": "{{weight}} × {{reps}}"
+    },
+    "timer": {
+      "start": "Iniciar temporizador",
+      "stop": "Detener temporizador",
+      "overBy": "+{{time}}"
     }
   },
   "exercises": {
@@ -1662,6 +1684,19 @@
       "addInstructions": "Añadir instrucciones",
       "unsupportedTitle": "Este servidor no puede guardar tus propios ejercicios",
       "unsupportedBody": "Actualiza tu servidor de Lyftr para crear ejercicios personalizados."
+    },
+    "tracking": {
+      "label": "Seguimiento",
+      "sheetTitle": "Registrar este ejercicio por",
+      "reset": "Restablecer valor predeterminado",
+      "failed": "No se pudo cambiar cómo se registra este ejercicio.",
+      "option": {
+        "weight_reps": "Peso y repeticiones",
+        "reps": "Solo repeticiones",
+        "time": "Tiempo",
+        "distance_time": "Distancia y tiempo",
+        "time_weight": "Peso y tiempo"
+      }
     }
   },
   "home": {

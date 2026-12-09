@@ -1203,7 +1203,11 @@
         "createFirst": "Create a program first",
         "close": "Close program picker",
         "noMatches": "No matching programs"
-      }
+      },
+      "time": "Time",
+      "distanceWithUnit": "Distance ({{unit}})",
+      "setTimeLabel": "Set time",
+      "setDistanceLabel": "Set distance"
     },
     "active": {
       "noWorkout": {
@@ -1232,7 +1236,9 @@
         "set": "Set",
         "reps": "Reps",
         "weight": "Weight",
-        "done": "Done"
+        "done": "Done",
+        "time": "Time",
+        "distanceWithUnit": "Distance ({{unit}})"
       },
       "completeSet": "Complete set {{number}}, {{name}}",
       "completedSet": "Completed set {{number}}, {{name}}",
@@ -1261,7 +1267,10 @@
         "title": "Cancel Workout?",
         "message": "All progress will be lost."
       },
-      "markSetDone": "Set {{number}}, mark done"
+      "markSetDone": "Set {{number}}, mark done",
+      "timeLabel": "Time, set {{number}}, {{name}}",
+      "distanceLabel": "Distance, set {{number}}, {{name}}",
+      "warmupSetNumber": "Warm-up, set {{number}}"
     },
     "reorder": {
       "title": "Reorder exercises",
@@ -1334,6 +1343,10 @@
       "shorten": "Shorten rest by 15 seconds",
       "extend": "Extend rest by 15 seconds",
       "skip": "Skip"
+    },
+    "set": {
+      "warmup": "Warm-up set",
+      "warmupShort": "W"
     }
   },
   "gym": {
@@ -1366,7 +1379,11 @@
       "sets": "Sets",
       "reps": "Reps",
       "weight": "Weight",
-      "repsName": "reps"
+      "repsName": "reps",
+      "time": "Time",
+      "timeName": "time",
+      "distance": "Distance",
+      "distanceName": "distance"
     },
     "overview": {
       "exercises": "Exercises",
@@ -1423,6 +1440,11 @@
       "upNextTitle": "{{name}} · set {{number}}",
       "upNextThen": "{{detail}}, then straight to {{name}}",
       "effort": "{{weight}} × {{reps}}"
+    },
+    "timer": {
+      "start": "Start timer",
+      "stop": "Stop timer",
+      "overBy": "+{{time}}"
     }
   },
   "exercises": {
@@ -1638,6 +1660,19 @@
       "addInstructions": "Add instructions",
       "unsupportedTitle": "This server can't save your own exercises",
       "unsupportedBody": "Update your Lyftr server to create custom exercises."
+    },
+    "tracking": {
+      "label": "Tracking",
+      "sheetTitle": "Track this exercise by",
+      "reset": "Reset to default",
+      "failed": "Couldn't change how this exercise is tracked.",
+      "option": {
+        "weight_reps": "Weight and reps",
+        "reps": "Reps only",
+        "time": "Time",
+        "distance_time": "Distance and time",
+        "time_weight": "Weight and time"
+      }
     }
   },
   "home": {
