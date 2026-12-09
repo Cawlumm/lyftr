@@ -40,6 +40,9 @@ Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, 
 - `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets, with one `set_type_flattened` warning per kind and its count; the warning's `detail` is always `dropset`, `failure` or `other`, whatever the file wrote. `W` is a warm-up.
 - A POST that is not `multipart/form-data` answers `400 IMPORT_FILE_MISSING`. `GET /info` gains `data_import: true`, which clients read to show the import row. Behind your own reverse proxy, imports need a 20 MB request body and a 3 minute read timeout (the bundled nginx configs already set both on `/api/v1/import`).
   A workout over 500 sets is skipped with a `workout_too_large` warning.
+  A workout dated before 1970-01-01 or more than a day ahead of the server's clock is skipped with a
+  `workout_date_out_of_range` warning (`detail`: the first such date as the file wrote it). A set value over what a
+  logged set may hold (duration 86400 s, distance 1,000,000 m, RPE 10) is left blank with `unreadable_value`.
 ## Tracking types: cardio and timed sets (additive)
 
 Every exercise has a `tracking_type`, which says what a set of it asks for: `weight_reps` (default),

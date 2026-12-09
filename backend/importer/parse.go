@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Cawlumm/lyftr-backend/models"
 )
 
 type Format string
@@ -50,6 +52,9 @@ const (
 	WarnRowSkipped       = "row_skipped"
 	WarnWorkoutTooLarge  = "workout_too_large"
 	WarnWorkoutNoDate    = "workout_unreadable_date"
+	// WarnWorkoutDateOutOfRange: a date that reads but cannot be a real workout (before 1970 or
+	// after tomorrow); Detail is the file's text.
+	WarnWorkoutDateOutOfRange = "workout_date_out_of_range"
 )
 
 type Warnings []Warning
@@ -408,10 +413,19 @@ func parseNumber(s string) (float64, bool) {
 }
 
 const (
-	maxReps    = 100000
-	maxWeight  = 100000.0
-	maxSeconds = 10 * 24 * 3600
+	maxReps   = 100000
+	maxWeight = 100000.0
+	// models.CreateWorkoutRequest has no bound on a workout's duration; a file's is held to ten days.
+	maxWorkoutSeconds = 10 * 24 * 3600
 )
+
+var earliestWorkout = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// dateInRange holds the day a file may write: 1970 on, up to a day past now (a wall clock can
+// be a day ahead of the server's).
+func dateInRange(wall, now time.Time) bool {
+	return !wall.Before(earliestWorkout) && !wall.After(now.AddDate(0, 0, 1))
+}
 
 // Parse reads a whole export. Rows it cannot use are skipped and counted in File.Warnings;
 // a file with no usable workout is ErrEmptyFile and one with unrecognisable columns ErrUnknownFormat.
@@ -420,6 +434,11 @@ func Parse(data []byte) (*File, error) { return ParseWithOrder(data, "") }
 // ParseWithOrder is Parse for a caller that knows how slash dates read ("dmy" or "mdy"). The
 // file's own dates settle it when they can; order is used only when they cannot.
 func ParseWithOrder(data []byte, order string) (*File, error) {
+	return ParseWithOrderAt(data, order, time.Now())
+}
+
+// ParseWithOrderAt is ParseWithOrder with the clock given, which bounds the dates a file may hold.
+func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	delim := detectDelimiter(data)
 	if err := checkBounds(data, byte(delim)); err != nil {
@@ -518,6 +537,10 @@ func ParseWithOrder(data []byte, order string) (*File, error) {
 			f.Warnings.Add(WarnWorkoutNoDate, dateText)
 			continue
 		}
+		if !dateInRange(wall, now) {
+			f.Warnings.Add(WarnWorkoutDateOutOfRange, dateText)
+			continue
+		}
 		if title == "" {
 			title = "Workout"
 		}
@@ -534,7 +557,7 @@ func ParseWithOrder(data []byte, order string) (*File, error) {
 			byKey[k] = d
 			drafts = append(drafts, d)
 			if cols.duration >= 0 {
-				if secs, ok := ParseDuration(cell(row, cols.duration)); ok {
+				if secs, ok := ParseDuration(cell(row, cols.duration)); ok && secs <= maxWorkoutSeconds {
 					d.w.Duration = secs
 				} else {
 					f.Warnings.Add(WarnUnreadableValue, "duration: "+cell(row, cols.duration))
@@ -578,16 +601,20 @@ func ParseWithOrder(data []byte, order string) (*File, error) {
 			if m, scaled := metersPer[cols.distanceUnit]; scaled {
 				v *= m
 			}
-			set.Distance = math.Round(v*100) / 100
+			if v = math.Round(v*100) / 100; v > models.MaxSetDistanceMeters {
+				bad("distance")
+			} else {
+				set.Distance = v
+			}
 		}
 		if cols.seconds >= 0 {
-			if secs, ok := ParseDuration(cell(row, cols.seconds)); !ok || secs > maxSeconds {
+			if secs, ok := ParseDuration(cell(row, cols.seconds)); !ok || secs > models.MaxSetDurationSeconds {
 				bad("seconds")
 			} else {
 				set.Seconds = secs
 			}
 		}
-		if v, ok := parseNumber(cell(row, cols.rpe)); !ok || v > 10 {
+		if v, ok := parseNumber(cell(row, cols.rpe)); !ok || v > models.MaxRPE {
 			bad("rpe")
 		} else {
 			set.RPE = v

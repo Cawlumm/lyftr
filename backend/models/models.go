@@ -343,6 +343,19 @@ type DeleteAccountRequest struct {
 // the per-list tags, is the real bound on that transaction's worst-case duration.
 const MaxWorkoutSets = 500
 
+// LbsPerKg is the one kg/lb factor of the backend (import multiplies, export divides). It
+// equals the app's (packages/shared/src/utils/weight.ts), so a round trip is exact.
+const LbsPerKg = 2.20462
+
+// Bounds on one set, held in the validate tags of CreateSetReq (a test keeps tag and constant
+// equal) and by the importer, which does not go through the validator.
+const (
+	MaxSetDurationSeconds = 86400
+	MaxSetDistanceMeters  = 1000000
+	// MaxRPE is the top of the 1-10 scale; the model does not validate it, the importer does.
+	MaxRPE = 10
+)
+
 type CreateWorkoutRequest struct {
 	Name      string    `json:"name" validate:"required"`
 	Notes     string    `json:"notes"`
