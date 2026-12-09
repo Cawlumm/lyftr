@@ -44,9 +44,10 @@ describe('duration bounds and display', () => {
   })
 })
 
-// Locale-neutral: the colon and the digits are the same in every locale a time field is typed
-// in, so these assert the canonical result for any device language (en-US and es-ES alike).
-describe('applyDurationInput', () => {
+// Locale: en-US (jest here sets none). The parser never reads the locale: a colon and ASCII digits
+// are canonical on every keyboard, and non-ASCII digits are folded by number.ts, so the
+// Arabic-Indic and Persian cases below stand in for non-en input.
+describe('applyDurationInput (en-US; locale-independent, see note above)', () => {
   const empty = durationEditOf(0)
   const type = (keys: string, from: DurationEdit = empty) =>
     [...keys].reduce((prev, k) => applyDurationInput(prev.text + k, prev), from)

@@ -1401,7 +1401,7 @@
       "weightShort": "Wt ({{unit}})",
       "setTimeLabel": "Set time",
       "setDistanceLabel": "Set distance",
-      "timeHint": "Minutes and seconds as m:ss, or h:mm:ss. Digits alone fill from the right, so 25 is 0:25."
+      "timeHint": "Digits fill from the right: 130 = 1:30. You can also paste a clock like 1:30 or 1:05:00."
     },
     "active": {
       "noWorkout": {
@@ -1587,7 +1587,7 @@
       "timeName": "time",
       "distance": "Distance",
       "distanceName": "distance",
-      "timeFormat": "m:ss or h:mm:ss"
+      "timeFormat": "130 = 1:30"
     },
     "overview": {
       "exercises": "Exercises",

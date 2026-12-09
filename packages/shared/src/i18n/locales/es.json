@@ -1442,7 +1442,7 @@
       "weightShort": "Peso ({{unit}})",
       "setTimeLabel": "Tiempo de la serie",
       "setDistanceLabel": "Distancia de la serie",
-      "timeHint": "Minutos y segundos como m:ss, o h:mm:ss. Los dígitos solos se rellenan desde la derecha: 25 es 0:25."
+      "timeHint": "Los dígitos se rellenan desde la derecha: 130 = 1:30. También puedes pegar un reloj como 1:30 o 1:05:00."
     },
     "active": {
       "noWorkout": {
@@ -1632,7 +1632,7 @@
       "timeName": "tiempo",
       "distance": "Distancia",
       "distanceName": "distancia",
-      "timeFormat": "m:ss o h:mm:ss"
+      "timeFormat": "130 = 1:30"
     },
     "overview": {
       "exercises": "Ejercicios",

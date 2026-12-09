@@ -239,7 +239,7 @@ function ActiveExerciseCardBase({
             {caption || type === 'distance_time' ? (
               // Pace appears as soon as distance and time are both typed; its line is held from the
               // start so the row does not grow under the finger mid-entry.
-              <AppText variant="caption" color="muted" className="min-h-5 px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{caption}</AppText>
+              <AppText variant="caption" color="muted" className="min-h-6 px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{caption}</AppText>
             ) : null}
             </View>
           )

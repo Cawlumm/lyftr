@@ -69,7 +69,7 @@ describe('SetFields', () => {
     expect(onChange).toHaveBeenCalledWith('duration', 3600)
   })
 
-  // Locale-neutral: a colon and ASCII digits are typed the same on every locale's keyboard.
+  // en-US: a colon and ASCII digits are typed the same on every locale's keyboard, so the result is locale-independent.
   it('SetFields time field: a typed colon reads as m:ss, and 99:99 keeps the last valid value', async () => {
     const Harness = () => {
       const [v, setV] = useState<SetFieldValues>({})
@@ -85,16 +85,28 @@ describe('SetFields', () => {
     expect(field().props.value).toBe('99:09')
   })
 
+  it('SetFields time field: leaving 100:00 shows the stored 1:40:00', async () => {
+    const Harness = () => {
+      const [v, setV] = useState<SetFieldValues>({})
+      return <SetFields type="time" variant="row" unit="kg" value={v} labels={LABELS} onChange={(_f, n) => setV({ duration: n })} />
+    }
+    await render(<Harness />)
+    for (const typed of ['1', '1:', '1:0', '100:', '100:0', '100:00']) await fireEvent.changeText(screen.getByLabelText('T'), typed === '1' ? '1' : typed === '1:' ? '0:01:' : typed === '1:0' ? '1:0' : typed)
+    expect(screen.getByLabelText('T').props.value).toBe('100:00')
+    await fireEvent(screen.getByLabelText('T'), 'blur')
+    expect(screen.getByLabelText('T').props.value).toBe('1:40:00')
+  })
+
   it('SetFields time field says what format it takes: placeholder and hint', async () => {
     await setup('time', 'row')
     expect(screen.getByLabelText('T').props.placeholder).toBe('0:00')
-    expect(screen.getByLabelText('T').props.accessibilityHint).toMatch(/m:ss.*h:mm:ss/)
+    expect(screen.getByLabelText('T').props.accessibilityHint).toMatch(/130 = 1:30/)
   })
 
   it('SetFields time tile shows the format caption', async () => {
     await setup('time', 'tiles')
-    expect(screen.getByText('m:ss or h:mm:ss')).toBeTruthy()
-    expect(screen.getByLabelText('Time').props.accessibilityHint).toMatch(/h:mm:ss/)
+    expect(screen.getByText('130 = 1:30')).toBeTruthy()
+    expect(screen.getByLabelText('Time').props.accessibilityHint).toMatch(/130 = 1:30/)
   })
 
   it('SetFields time tile: the steppers are disabled while the stopwatch runs, and say so', async () => {

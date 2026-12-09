@@ -214,7 +214,7 @@ describe('ActiveExerciseCard tracking types', () => {
   it('ActiveExerciseCard shows the 0:00 format hint in an empty time cell', async () => {
     await render(typedCard(mk('distance_time', [{}])))
     expect(screen.getByLabelText('Time, set 1, Running').props.placeholder).toBe('0:00')
-    expect(screen.getByLabelText('Time, set 1, Running').props.accessibilityHint).toMatch(/h:mm:ss/)
+    expect(screen.getByLabelText('Time, set 1, Running').props.accessibilityHint).toMatch(/1:30/)
   })
 
   it('ActiveExerciseCard shows a finished set at full contrast, still not editable', async () => {

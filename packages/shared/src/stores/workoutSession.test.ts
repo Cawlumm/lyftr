@@ -554,6 +554,15 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
     expect(store().session!.exercises[0].sets[0].duration).toBe(45)
   })
 
+  it('starting a set that is already running keeps its stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    const stamp = Date.now() - 5_000
+    store().session!.exercises[0].sets[0].timer_started_at = stamp
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBe(stamp)
+  })
+
   it('completing a running set adds to the time already on it', () => {
     const { store } = seed('time', [{ set_number: 1, ...blank, completed: false, duration: 20 }])
     store().startSetTimer(0, 0)

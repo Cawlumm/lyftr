@@ -311,6 +311,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
     startSetTimer: (exIdx, setIdx) => {
       const session = get().session
       if (!session) return
+      // Already running: a second start (a double tap) must not move the stamp.
+      if (session.exercises[exIdx]?.sets[setIdx]?.timer_started_at != null) return
       const now = Date.now()
       const exercises = session.exercises.map((ex, i) => ({
         ...ex,

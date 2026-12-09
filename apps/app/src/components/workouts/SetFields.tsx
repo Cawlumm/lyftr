@@ -3,7 +3,7 @@ import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } fr
 import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import {
-  PLATE_STEP, REP_STEP, applyDurationInput, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
+  PLATE_STEP, REP_STEP, applyDurationInput, type DurationEdit, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
   metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
   useTranslation, MAX_DURATION_SECONDS, type TrackingType,
 } from '@lyftr/shared'
@@ -235,25 +235,29 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
 // colon is typed, after which the text is read left to right as m:ss or h:mm:ss. The text
 // typed is the field's own buffer; it is rewritten only when the seconds change from outside
 // (a stepper, a stopwatch). A refused edit puts the previous text back.
-function useDurationText(seconds: number, onChange: (s: number) => void): [string, (raw: string) => void] {
+// Leaving the field shows the stored value in its own notation ("100:00" reads 1:40:00).
+// The latest edit lives in a ref too, so two changes in one render each read the one before.
+function useDurationText(seconds: number, onChange: (s: number) => void): [string, (raw: string) => void, () => void] {
   const [edit, setEdit] = useState(() => durationEditOf(seconds))
+  const latest = useRef(edit)
+  const put = (next: DurationEdit) => { latest.current = next; setEdit(next) }
   useEffect(() => {
-    if (edit.seconds !== seconds) setEdit(durationEditOf(seconds))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (latest.current.seconds !== seconds) put(durationEditOf(seconds))
   }, [seconds])
   const type = (raw: string) => {
-    const next = applyDurationInput(raw, edit)
-    setEdit({ ...next })
+    const next = applyDurationInput(raw, latest.current)
+    put({ ...next })
     if (next.seconds !== seconds) onChange(next.seconds)
   }
-  return [edit.text, type]
+  return [edit.text, type, () => put(durationEditOf(latest.current.seconds))]
 }
 
 function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: number; onChange: (s: number) => void }) {
-  const [text, type] = useDurationText(seconds, onChange)
+  const [text, type, settle] = useDurationText(seconds, onChange)
   return (
     <TextInput
       {...cellProps(cell)}
+      onBlur={settle}
       value={text}
       keyboardType="number-pad"
       onChangeText={type}
@@ -363,10 +367,11 @@ function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityL
   inputAccessoryViewID?: string
 }) {
   const { colors } = useTheme()
-  const [text, type] = useDurationText(seconds, onChange)
+  const [text, type, settle] = useDurationText(seconds, onChange)
   return (
     <TextInput
       value={text}
+      onBlur={settle}
       editable={!disabled}
       placeholder={placeholder}
       placeholderTextColor={colors.txMuted}
