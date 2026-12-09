@@ -1,4 +1,5 @@
-import { Pressable, Text, ActivityIndicator } from 'react-native'
+import { useEffect, useRef, type ComponentRef } from 'react'
+import { ActivityIndicator, Platform, Pressable, Text } from 'react-native'
 import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { interactive } from './interaction'
@@ -39,8 +40,20 @@ export function Button({
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
   const explains = disabled && !loading && !!onDisabledPress
+  const ref = useRef<ComponentRef<typeof Pressable>>(null)
+  // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
+  // pass, and a Pressable that is really disabled takes no tap. A button that still explains
+  // itself has to be both, so on web the attribute is set on the element: it is what a screen
+  // reader and Playwright's toBeDisabled read, and the button stays focusable (WAI-ARIA).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !explains) return
+    const el = ref.current as unknown as HTMLElement | null
+    el?.setAttribute('aria-disabled', 'true')
+    return () => el?.removeAttribute('aria-disabled')
+  }, [explains])
   return (
     <Pressable
+      ref={ref}
       onPress={explains ? onDisabledPress : onPress}
       // Left unset (not false) so Pressable does not overwrite the disabled state announced below.
       disabled={explains ? undefined : isDisabled}
