@@ -9,7 +9,7 @@ import {
 } from '../ui/icons'
 import {
   useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  blankSessionSet, formatDuration, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
+  blankSessionSet, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
@@ -377,7 +377,7 @@ export function GymModeWorkout() {
 
   const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allDone = completedSets === totalSets && totalSets > 0
-  const finishCopy = finishConfirmCopy(t, completedSets, totalSets)
+  const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
 
 
   const handleMinimize = () => {

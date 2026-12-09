@@ -233,7 +233,7 @@ export default function ActiveWorkout() {
 
   const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allComplete = totalSets > 0 && completedSets === totalSets
-  const finishCopy = finishConfirmCopy(t, completedSets, totalSets)
+  const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
   const rowKeys = occurrenceKeys(session.exercises.map((e) => e.exercise_id))
   keysRef.current = rowKeys
 

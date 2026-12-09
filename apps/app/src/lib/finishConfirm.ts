@@ -1,8 +1,10 @@
 import type { TFunction } from 'i18next'
 
 // Only completed sets are saved, so both layouts' Finish sheets say what is dropped, or offer Discard when nothing is done.
-export function finishConfirmCopy(t: TFunction, done: number, total: number) {
-  if (done === 0) {
+// done/total count working sets (what the screen shows); `saved` is every ticked set, warm-ups
+// included, because those are saved too: a session with only warm-ups ticked is not empty.
+export function finishConfirmCopy(t: TFunction, done: number, total: number, saved = done) {
+  if (saved === 0) {
     return {
       nothingToSave: true,
       title: t('workouts.active.nothingToSave.title'),
