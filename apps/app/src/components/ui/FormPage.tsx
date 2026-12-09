@@ -53,7 +53,7 @@ interface Props {
   onBack?: () => void
   fallback?: Href
   guard?: DiscardGuard
-  primary: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; /** Tapped while disabled: say what is missing. */ onDisabledPress?: () => void }
+  primary: { label: string; /** Shown beside the spinner while `busy`. */ busyLabel?: string; onPress: () => void; busy?: boolean; disabled?: boolean; /** Tapped while disabled: say what is missing. */ onDisabledPress?: () => void }
   /** Beside the primary (Cancel). It leaves through the same Back, so the discard guard covers it. */
   secondary?: { label: string; onPress: () => void }
   /** Replaces the primary button when the page needs another pair of actions after a save. */
@@ -69,6 +69,8 @@ interface Props {
 }
 
 const STACK_BELOW = 360
+// A side button on the row: its label's width (never narrower than 96), leaving the rest to the primary.
+const SIDE = 'min-w-24 px-5'
 
 // The page every full-screen form is built from: header with Back, a scroll that gives way to the
 // keyboard, and a footer pinned above it holding the one primary action and whatever it just said.
@@ -78,8 +80,9 @@ export function FormPage({
   const { t } = useTranslation()
   const { lg, width } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
-  // Below this width a long primary label wraps beside Cancel, so the primary goes full width
-  // above it. 390 and up keep the pair on one row.
+  // On a row the secondary takes its label's width and the primary the rest. Below this width
+  // even that leaves a long primary label too little room (it is cut to one line, not wrapped),
+  // so the primary goes full width above the secondary. 360 and up keep the pair on one row.
   const stacked = !wide && width < STACK_BELOW && !!(secondary || (error && onRetry))
   const primaryButton = (
     <Button
@@ -87,6 +90,8 @@ export function FormPage({
       title={primary.label}
       onPress={primary.onPress}
       loading={primary.busy}
+      loadingTitle={primary.busyLabel}
+      numberOfLines={1}
       disabled={primary.disabled}
       onDisabledPress={primary.onDisabledPress}
     />
@@ -157,8 +162,8 @@ export function FormPage({
             {footer ?? (
               <View className={wide ? 'flex-row justify-end gap-3' : stacked ? 'gap-3' : 'flex-row gap-3'}>
                 {stacked ? primaryButton : null}
-                {secondary ? <Button className={wide ? 'min-w-32' : stacked ? '' : 'flex-1'} variant="secondary" title={secondary.label} onPress={secondary.onPress} disabled={primary.busy} /> : null}
-                {error && onRetry ? <Button className={wide ? 'min-w-32' : stacked ? '' : 'flex-1'} variant="secondary" title={t('common.tryAgain')} onPress={onRetry} /> : null}
+                {secondary ? <Button className={wide ? 'min-w-32' : stacked ? '' : SIDE} variant="secondary" title={secondary.label} onPress={secondary.onPress} disabled={primary.busy} /> : null}
+                {error && onRetry ? <Button className={wide ? 'min-w-32' : stacked ? '' : SIDE} variant="secondary" title={t('common.tryAgain')} onPress={onRetry} /> : null}
                 {stacked ? null : primaryButton}
               </View>
             )}

@@ -191,7 +191,9 @@
           "alreadyImported_many": "{{n}} ya están en Lyftr y se omitirán",
           "nothingNew": {
             "title": "Nada nuevo en este archivo",
-            "body": "Todos sus entrenos ya están en Lyftr."
+            "body_one": "Su {{n}} entreno ya está en Lyftr.",
+            "body_other": "Los {{n}} entrenos que contiene ya están en Lyftr.",
+            "body_many": "Los {{n}} entrenos que contiene ya están en Lyftr."
           },
           "stats": {
             "workouts": "Entrenos",
@@ -207,7 +209,8 @@
           "monthsFile_many": "{{n}} entrenos en este archivo, de {{from}} a {{to}}",
           "willImport_one": "Se importará {{n}}.",
           "willImport_other": "Se importarán {{n}}.",
-          "willImport_many": "Se importarán {{n}}."
+          "willImport_many": "Se importarán {{n}}.",
+          "datePending": "Elige abajo el orden de las fechas para verlas"
         },
         "unit": {
           "label": "Unidad de peso",
@@ -299,18 +302,31 @@
           "workout_date_out_of_range_many": "{{n}} entrenos tienen una fecha anterior a 1970 o futura y se omitieron",
           "unknown_one": "{{n}} otra nota sobre el archivo",
           "unknown_other": "{{n}} otras notas sobre el archivo",
-          "unknown_many": "{{n}} otras notas sobre el archivo"
+          "unknown_many": "{{n}} otras notas sobre el archivo",
+          "fields": {
+            "weight": "peso",
+            "reps": "repeticiones",
+            "distance": "distancia",
+            "seconds": "segundos",
+            "rpe": "RPE"
+          },
+          "first": {
+            "field": "Primero: {{field}} en la línea {{n}}.",
+            "line": "Primero: línea {{n}}.",
+            "duration": "Primero: duración «{{text}}».",
+            "date": "Primero: «{{text}}».",
+            "workout": "Primero: {{title}}, {{date}}."
+          }
         },
         "blockers": {
           "unit": "Elige la unidad de peso para continuar.",
           "dateOrder": "Elige el orden de las fechas para continuar.",
-          "exercises": "Elige una opción para cada ejercicio que requiere tu elección para continuar.",
-          "nothingNew": "No hay nada nuevo que importar."
+          "exercises": "Elige una opción para cada ejercicio que requiere tu elección para continuar."
         },
         "submit_one": "Importar {{n}} entreno",
         "submit_other": "Importar {{n}} entrenos",
         "submit_many": "Importar {{n}} entrenos",
-        "submitNothing": "Nada que importar",
+        "submitPlain": "Importar entrenos",
         "result": {
           "title": "Importación terminada",
           "view": "Ver entrenos",
@@ -340,18 +356,18 @@
           "title": "Lo que el archivo no dice"
         },
         "match": {
-          "exact": "Exacto",
           "normalised": "Nombre parecido",
-          "alias": "También llamado",
           "custom": "Tu ejercicio"
         },
         "importing": {
           "title_one": "Importando {{n}} entreno",
           "title_other": "Importando {{n}} entrenos",
           "title_many": "Importando {{n}} entrenos",
-          "body": "Un archivo grande puede tardar hasta 3 minutos. Mantén Lyftr abierto: la pantalla sigue encendida y nada se guarda dos veces si lo repites.",
+          "body": "Un archivo grande puede tardar hasta 3 minutos. Mantén esta página abierta: la pantalla sigue encendida y nada se guarda dos veces si lo repites.",
           "elapsed": "{{time}} hasta ahora",
-          "elapsedAnnounce": "Sigue importando, van {{minutes}} min"
+          "elapsedAnnounce": "Sigue importando, van {{minutes}} min",
+          "leaveNote": "La importación sigue en curso. Quédate en esta página hasta que termine.",
+          "busy": "Importando…"
         }
       }
     },

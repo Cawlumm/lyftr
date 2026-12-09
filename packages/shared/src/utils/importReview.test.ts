@@ -1,8 +1,9 @@
 import {
   buildMapping, buildOptions, carryChoices, choicesChanged, importCount, initialChoices, previewOptions,
-  reviewBlockers, warningLine, importErrorMessage, previewErrorMessage, blockerKey,
+  reviewBlockers, isSkippedWarning, warningLine, warningDetail, warningText, importErrorMessage, previewErrorMessage, blockerKey,
   reviewCounts, acceptSuggestions, suggestionCount, matchHowKey, resultSummary,
 } from './importReview'
+import { formatDay } from './dateUtils'
 import type { Translate } from '../i18n'
 import type { ImportPreview, ImportPreviewExercise } from '../types'
 
@@ -80,12 +81,18 @@ describe('reviewBlockers', () => {
     expect(reviewBlockers({ ...base, preview: preview(), choices: { A: { kind: 'unset' } } })).toEqual(['exercises'])
     expect(reviewBlockers({ ...base, preview: preview({ workouts: 2, already_imported: 2 }) })).toEqual(['nothing_new'])
   })
+  it('a file with nothing new asks nothing else, unless the date order is still open', () => {
+    const dupes = { workouts: 2, already_imported: 2 }
+    const unset = { A: { kind: 'unset' as const } }
+    expect(reviewBlockers({ ...base, choices: unset, preview: preview({ ...dupes, needs_unit: true }) })).toEqual(['nothing_new'])
+    expect(reviewBlockers({ ...base, choices: unset, preview: preview({ ...dupes, needs_date_order: true }) })).toEqual(['date_order', 'exercises'])
+    expect(reviewBlockers({ ...base, dateOrder: 'dmy', choices: unset, preview: preview({ ...dupes, needs_date_order: true }) })).toEqual(['nothing_new'])
+  })
   it('counts what will be imported', () => {
     expect(importCount(preview({ workouts: 5, already_imported: 2 }))).toBe(3)
   })
   it('names a catalog key per blocker', () => {
     expect(blockerKey('date_order')).toBe('settings.data.import.blockers.dateOrder')
-    expect(blockerKey('nothing_new')).toBe('settings.data.import.blockers.nothingNew')
     expect(blockerKey('unit')).toBe('settings.data.import.blockers.unit')
   })
 })
@@ -117,6 +124,47 @@ describe('warningLine', () => {
     const unknown = line('brand_new_code', 'x')
     expect(unknown).toBe('settings.data.import.warnings.unknown|2')
     expect(unknown).not.toContain('brand_new_code')
+  })
+})
+
+describe('warningDetail', () => {
+  const tt = ((key: string, o?: Record<string, unknown>) => `${key}|${JSON.stringify(o)}`) as unknown as Translate
+  const detail = (code: string, d?: string) => warningDetail({ code, count: 2, detail: d }, tt)
+  const P = 'settings.data.import.warnings'
+  it('points at the first value, row, duration, date or workout', () => {
+    expect(detail('unreadable_value', 'weight: line 4')).toBe(`${P}.first.field|{"field":"${P}.fields.weight|undefined","n":4}`)
+    expect(detail('unreadable_value', 'rpe: line 12')).toContain('fields.rpe')
+    expect(detail('unreadable_value', 'duration: 1h ish')).toBe(`${P}.first.duration|{"text":"1h ish"}`)
+    expect(detail('row_skipped', 'line 9')).toBe(`${P}.first.line|{"n":9}`)
+    expect(detail('workout_unreadable_date', 'sometime')).toBe(`${P}.first.date|{"text":"sometime"}`)
+    expect(detail('workout_date_out_of_range', '1900-01-05 10:00:00')).toBe(`${P}.first.date|{"text":"1900-01-05 10:00:00"}`)
+    expect(detail('workout_too_large', 'Leg Day 2024-03-05')).toBe(`${P}.first.workout|{"title":"Leg Day","date":"Mar 5, 2024"}`.replace('Mar 5, 2024', formatDay('2024-03-05', 'monthDayYear')))
+  })
+  it('clips long file text', () => {
+    const out = detail('workout_unreadable_date', 'x'.repeat(100))
+    expect(out).toContain(`${'x'.repeat(39)}…`)
+    expect(out).not.toContain('x'.repeat(41))
+  })
+  it('says nothing for set types, unknown codes or shapes it does not know', () => {
+    expect(detail('set_type_flattened', 'dropset')).toBe('')
+    expect(detail('brand_new_code', 'line 3')).toBe('')
+    expect(detail('unreadable_value', 'something else')).toBe('')
+    expect(detail('row_skipped', 'somewhere')).toBe('')
+    expect(detail('workout_too_large', 'no date here')).toBe('')
+    expect(detail('workout_too_large', 'Leg Day 2024-99-99')).toBe('')
+    expect(detail('unreadable_value')).toBe('')
+  })
+  it('warningText adds the detail after the sentence, or leaves the sentence alone', () => {
+    expect(warningText({ code: 'row_skipped', count: 2, detail: 'line 9' }, t)).toBe(`${P}.row_skipped|2. ${P}.first.line|undefined`)
+    expect(warningText({ code: 'brand_new_code', count: 2, detail: 'x' }, t)).toBe(`${P}.unknown|2`)
+  })
+})
+
+describe('isSkippedWarning', () => {
+  it('is true for what was not imported, false for a changed set type or an unknown code', () => {
+    for (const code of ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']) expect(isSkippedWarning({ code, count: 1 })).toBe(true)
+    expect(isSkippedWarning({ code: 'set_type_flattened', count: 1, detail: 'dropset' })).toBe(false)
+    expect(isSkippedWarning({ code: 'brand_new_code', count: 1 })).toBe(false)
   })
 })
 
@@ -165,9 +213,9 @@ describe('acceptSuggestions and suggestionCount', () => {
 
 describe('matchHowKey', () => {
   it('names a key for each known how and none for an unknown or missing one', () => {
-    expect(matchHowKey('exact')).toBe('settings.data.import.match.exact')
+    expect(matchHowKey('exact')).toBeNull()
+    expect(matchHowKey('alias')).toBeNull()
     expect(matchHowKey('normalised')).toBe('settings.data.import.match.normalised')
-    expect(matchHowKey('alias')).toBe('settings.data.import.match.alias')
     expect(matchHowKey('custom')).toBe('settings.data.import.match.custom')
     expect(matchHowKey('fuzzy')).toBeNull()
     expect(matchHowKey('toString')).toBeNull()

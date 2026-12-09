@@ -19,11 +19,17 @@ export function monthsLabel(months: readonly ImportMonth[], t: Translate, inFile
 
 // The hero of the review: the file, its three counts, the strip of workouts per month (when the
 // server sent one and it spans more than a month) and what the import will do with it.
-export function ImportSummaryCard({ name, preview, count }: { name: string; preview: ImportPreview; count: number }) {
+// `datesPending`: the date order is still to be chosen, so the range, the strip and the plan (all
+// read from the dates) wait. `showPlan` false drops the line saying what will be imported.
+export function ImportSummaryCard({ name, preview, count, datesPending = false, showPlan = true }: {
+  name: string; preview: ImportPreview; count: number; datesPending?: boolean; showPlan?: boolean
+}) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
   const months = preview.months ?? []
-  const range = preview.first_date
+  const range = datesPending
+    ? t('settings.data.import.summary.datePending')
+    : preview.first_date
     ? t('settings.data.import.summary.range', { from: formatDay(preview.first_date, 'monthDayYear'), to: formatDay(preview.last_date, 'monthDayYear') })
     : null
   const dupes = preview.already_imported
@@ -43,13 +49,13 @@ export function ImportSummaryCard({ name, preview, count }: { name: string; prev
           { value: num(preview.exercises?.length ?? 0), label: t('settings.data.import.summary.stats.exercises') },
         ]}
       />
-      {months.length >= 2 ? (
+      {!datesPending && months.length >= 2 ? (
         <View className="gap-2">
           <AppText variant="label" color="secondary" style={{ letterSpacing: 0.6 }}>{t('settings.data.import.summary.perMonth')}</AppText>
           <MonthBars months={months.map((m) => ({ month: m.month, amount: m.workouts }))} label={monthsLabel(months, t)} />
         </View>
       ) : null}
-      {count > 0 || dupes > 0 ? (
+      {showPlan && !datesPending && (count > 0 || dupes > 0) ? (
         <>
           <View className="h-px bg-surface-border" />
           <View className="flex-row items-start gap-2">

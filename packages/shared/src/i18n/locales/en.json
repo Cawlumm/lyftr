@@ -188,7 +188,8 @@
           "alreadyImported_other": "{{n}} are already in Lyftr and will be skipped",
           "nothingNew": {
             "title": "Nothing new in this file",
-            "body": "Every workout in it is already in Lyftr."
+            "body_one": "Its {{n}} workout is already in Lyftr.",
+            "body_other": "All {{n}} workouts in it are already in Lyftr."
           },
           "stats": {
             "workouts": "Workouts",
@@ -201,7 +202,8 @@
           "monthsFile_one": "{{n}} workout in this file, from {{from}} to {{to}}",
           "monthsFile_other": "{{n}} workouts in this file, from {{from}} to {{to}}",
           "willImport_one": "{{n}} will be imported.",
-          "willImport_other": "{{n}} will be imported."
+          "willImport_other": "{{n}} will be imported.",
+          "datePending": "Choose the date order below to see the dates"
         },
         "unit": {
           "label": "Weight unit",
@@ -281,17 +283,30 @@
           "workout_date_out_of_range_one": "{{n}} workout is dated before 1970 or in the future and was skipped",
           "workout_date_out_of_range_other": "{{n}} workouts are dated before 1970 or in the future and were skipped",
           "unknown_one": "{{n}} other note about the file",
-          "unknown_other": "{{n}} other notes about the file"
+          "unknown_other": "{{n}} other notes about the file",
+          "fields": {
+            "weight": "weight",
+            "reps": "reps",
+            "distance": "distance",
+            "seconds": "seconds",
+            "rpe": "RPE"
+          },
+          "first": {
+            "field": "First: {{field}} on line {{n}}.",
+            "line": "First: line {{n}}.",
+            "duration": "First: duration “{{text}}”.",
+            "date": "First: “{{text}}”.",
+            "workout": "First: {{title}}, {{date}}."
+          }
         },
         "blockers": {
           "unit": "Choose the weight unit to continue.",
           "dateOrder": "Choose the date order to continue.",
-          "exercises": "Choose an option for each exercise that needs your choice to continue.",
-          "nothingNew": "Nothing new to import."
+          "exercises": "Choose an option for each exercise that needs your choice to continue."
         },
         "submit_one": "Import {{n}} workout",
         "submit_other": "Import {{n}} workouts",
-        "submitNothing": "Nothing to import",
+        "submitPlain": "Import workouts",
         "result": {
           "title": "Import finished",
           "view": "View workouts",
@@ -316,17 +331,17 @@
           "title": "The file does not say"
         },
         "match": {
-          "exact": "Exact",
           "normalised": "Similar name",
-          "alias": "Also known as",
           "custom": "Your exercise"
         },
         "importing": {
           "title_one": "Importing {{n}} workout",
           "title_other": "Importing {{n}} workouts",
-          "body": "A big file can take up to 3 minutes. Keep Lyftr open: the screen stays on, and nothing is saved twice if you run it again.",
+          "body": "A big file can take up to 3 minutes. Keep this page open: the screen stays on, and nothing is saved twice if you run it again.",
           "elapsed": "{{time}} so far",
-          "elapsedAnnounce": "Still importing after {{minutes}} min"
+          "elapsedAnnounce": "Still importing after {{minutes}} min",
+          "leaveNote": "The import is still running. Stay on this page until it finishes.",
+          "busy": "Importing…"
         }
       }
     },

@@ -75,21 +75,23 @@ describe('ImportExerciseList', () => {
     expect(h.onAcceptSuggestions).toHaveBeenCalled()
   })
 
-  it('tags a match by how it was found, and an unknown how gets no tag', async () => {
+  it('tags only a similar-name or own-exercise match, and drops the arrow when the names are the same', async () => {
     const rows = [
       exercise({ source_name: 'R1', match: { id: 1, name: 'One', how: 'exact' } }),
       exercise({ source_name: 'R2', match: { id: 2, name: 'Two', how: 'normalised' } }),
       exercise({ source_name: 'R3', match: { id: 3, name: 'Three', how: 'alias' } }),
       exercise({ source_name: 'R4', match: { id: 4, name: 'Four', how: 'custom' } }),
       exercise({ source_name: 'R5', match: { id: 5, name: 'Five', how: 'telepathy' } }),
+      exercise({ source_name: 'bench press', match: { id: 6, name: 'Bench Press', how: 'exact' } }),
     ]
     const choices = initialChoices(makePreview({ exercises: rows }))
     await render(<ImportExerciseList exercises={rows} choices={choices} {...handlers()} />)
-    expect(screen.getByText('Exact')).toBeTruthy()
+    expect(screen.queryByText('Exact')).toBeNull()
+    expect(screen.queryByText('Also known as')).toBeNull()
     expect(screen.getByText('Similar name')).toBeTruthy()
-    expect(screen.getByText('Also known as')).toBeTruthy()
     expect(screen.getByText('Your exercise')).toBeTruthy()
     expect(screen.getAllByText(/^→ /)).toHaveLength(5)
+    expect(screen.queryByText('→ Bench Press')).toBeNull()
     expect(screen.getByText('→ Five')).toBeTruthy()
   })
 

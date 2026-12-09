@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { countParams, formatDay, formatNumber, palette, useTranslation } from '@lyftr/shared'
-import { AppText, Card, IconTile, SR_ONLY } from '../ui'
+import { Alert, AppText, Card, IconTile, SR_ONLY } from '../ui'
 import { FileText } from '../ui/icons'
 import { useMotion } from '../../lib/useMotion'
 import { AMBIENT, EASING } from '../../theme/motion'
@@ -42,13 +42,16 @@ function IndeterminateBar() {
   )
 }
 
+// From a start timestamp, not a count of ticks: a backgrounded app stops its timers, and a
+// counter would resume behind the real time.
 function useElapsed() {
-  const [s, setS] = useState(0)
+  const since = useRef(Date.now())
+  const [now, setNow] = useState(since.current)
   useEffect(() => {
-    const id = setInterval(() => setS((n) => n + 1), 1000)
+    const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
-  return s
+  return Math.max(0, Math.floor((now - since.current) / 1000))
 }
 
 const pad = (n: number) => (n < 10 ? `${formatNumber(0)}${formatNumber(n)}` : formatNumber(n))
@@ -56,7 +59,7 @@ const pad = (n: number) => (n < 10 ? `${formatNumber(0)}${formatNumber(n)}` : fo
 // What the page shows while the import request is out: the file, an honest wait (no invented
 // percentage), and the time so far. The clock is silent for a screen reader but for one polite
 // line a minute.
-export function ImportRunning({ name, workouts, firstDate, lastDate }: { name: string; workouts: number; firstDate: string; lastDate: string }) {
+export function ImportRunning({ name, workouts, firstDate, lastDate, leaveNote = false }: { name: string; workouts: number; firstDate: string; lastDate: string; leaveNote?: boolean }) {
   const { t } = useTranslation()
   const { accent } = useTheme()
   const elapsed = useElapsed()
@@ -66,6 +69,7 @@ export function ImportRunning({ name, workouts, firstDate, lastDate }: { name: s
     : null
   return (
     <View className="gap-8">
+      {leaveNote ? <Alert variant="warning" size="compact">{t('settings.data.import.importing.leaveNote')}</Alert> : null}
       <Card className="flex-row items-center gap-3">
         <IconTile icon={FileText} />
         <View className="min-w-0 flex-1">

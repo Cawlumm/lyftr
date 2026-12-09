@@ -78,9 +78,14 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await expect(page.getByRole('link', { name: new RegExp(`Import Day B ${TAG}`) }).locator('visible=true').first()).toBeVisible()
 
   await pickFile(page)
-  await expect(page.getByText('2 are already in Lyftr and will be skipped')).toBeVisible()
+  // Nothing new: one message and a way out, not a unit question for a file that writes nothing.
   await expect(page.getByText('Nothing new in this file')).toBeVisible()
-  await expect(primary(page, /^Nothing to import$/)).toBeDisabled()
+  await expect(page.getByText('All 2 workouts in it are already in Lyftr.')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'kg', exact: true })).toHaveCount(0)
+  const done = primary(page, /^Done$/)
+  await expect(done).toBeEnabled()
+  await done.click()
+  await expect(page).toHaveURL(/\/settings\/data$/)
 })
 
 // Three names the catalog only resembles (e2e/oedb-stub/catalog.json holds "Atlas Stones",
