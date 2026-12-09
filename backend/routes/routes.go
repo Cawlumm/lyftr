@@ -31,6 +31,8 @@ var bodyLimits = map[string]int64{
 	"POST /api/v1/programs":           4 << 20,
 	"PUT /api/v1/programs/:id":        4 << 20,
 	"PUT /api/v1/exercises/:id/photo": 10 << 20,
+	"POST /api/v1/import/preview":     controllers.ImportBodyLimit,
+	"POST /api/v1/import":             controllers.ImportBodyLimit,
 }
 
 func Setup(r *gin.Engine, h *controllers.Handler) {
@@ -129,6 +131,10 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.PUT("exercises/:id/photo", h.UploadExercisePhoto)
 		protected.DELETE("exercises/:id/photo", h.DeleteExercisePhoto)
 		protected.GET("exercises/:id/photo", h.GetExercisePhoto)
+
+		// Import a workout history CSV: preview reads it, import writes it (stateless; both take the file)
+		protected.POST("import/preview", middleware.NoWriteDeadline(), h.PreviewImport)
+		protected.POST("import", middleware.NoWriteDeadline(), h.ImportWorkouts)
 
 		// Active session
 		protected.GET("active-session", h.GetActiveSession)

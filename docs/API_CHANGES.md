@@ -14,6 +14,31 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Import: `POST /import/preview` and `POST /import` (additive)
+
+New, protected. Both take `multipart/form-data`: field `file` (a workout history CSV in the `set_rows` or `typed_set_rows` layout, up to 20 MB) and an
+optional field `options`, JSON: `{"unit": "kg"|"lb", "timezone": "<IANA zone>", "mapping": {"<source name>": <exercise id> | {"new": {"muscle_group", "category", "equipment"}}}}`.
+Nothing is stored between the two calls.
+Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, Set Order, Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`
+(comma or semicolon delimited; Lyftr's own CSV export is this layout); `typed_set_rows` is `title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles, duration_seconds, rpe`.
+
+- Preview answers `format`, `unit`, `needs_unit`, `workouts`, `sets`, `first_date`, `last_date`, `already_imported`,
+  `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
+- Import answers `imported`, `skipped_duplicates`, `created_exercises`, `warnings`. It is refused whole (nothing written)
+  when the file has no weight unit and none was sent (`400 IMPORT_UNIT_REQUIRED`), when a source name matches nothing and
+  has no mapping (`400 IMPORT_EXERCISES_UNMAPPED`), or when a mapped id is not an exercise the caller may log
+  (`400 UNKNOWN_EXERCISES`). Other codes: `IMPORT_FILE_MISSING`, `IMPORT_FORMAT_UNKNOWN` (422), `IMPORT_FILE_EMPTY` (422),
+  `IMPORT_FILE_TOO_LARGE` (413), `IMPORT_FILE_TOO_COMPLEX` (422: over 64 columns, a 64 KB line, 2,000 exercise names or
+  20,000 workouts), `IMPORT_OPTIONS_INVALID`.
+- Slash dates: the order is read from the file when a day or month over 12 settles it (`IMPORT_DATE_ORDER_CONFLICT` if
+  rows disagree). When every date fits both, preview answers `needs_date_order: true` and import needs
+  `options.date_order` (`"dmy"` or `"mdy"`), else `400 IMPORT_DATE_ORDER_REQUIRED`.
+- A workout is "already imported" when its import key matches, or one of the same name started in the same second, or
+  its local clock time by its own stored offset reads as the file's (so a Lyftr export re-imports as skipped).
+- Clock times in the file are read in `timezone`, else the account's zone. Weights are stored in lb. Importing the same
+  file again skips workouts already imported (`workouts.import_key`, new column).
+- `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets (one `set_type_flattened` warning per type, with its count); `W` is a warm-up.
+  A workout over 500 sets is skipped with a `workout_too_large` warning.
 ## Tracking types: cardio and timed sets (additive)
 
 Every exercise has a `tracking_type`, which says what a set of it asks for: `weight_reps` (default),
