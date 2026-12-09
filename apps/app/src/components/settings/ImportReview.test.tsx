@@ -226,7 +226,7 @@ describe('ImportReview', () => {
     await fireEvent.press(importButton(4))
     await waitFor(() => expect(screen.getByText('4 workouts are in Lyftr')).toBeTruthy())
     expect(screen.getByText('Mar 1, 2026 to Mar 20, 2026')).toBeTruthy()
-    expect(screen.getByRole('image', { name: '4 workouts from March 2026 to April 2026' })).toBeTruthy()
+    expect(screen.getByRole('image', { name: '4 workouts in this file, from March 2026 to April 2026' })).toBeTruthy()
     expect(screen.getByText('Most logged in this file')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Bench Press/ })).toBeTruthy()
     expect(screen.getByText('Zz Lift')).toBeTruthy()

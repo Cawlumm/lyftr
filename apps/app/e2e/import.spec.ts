@@ -32,8 +32,8 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await page.setViewportSize({ width: 390, height: 844 })
   await pickFile(page)
 
-  await expect(page.getByLabel('2 Workouts')).toBeVisible()
-  await expect(page.getByLabel('5 Sets')).toBeVisible()
+  await expect(page.getByLabel('2 Workouts', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('5 Sets', { exact: true })).toBeVisible()
   const importBtn = primary(page, 'Import 2 workouts')
   // The file names no unit and one exercise is unknown: neither is guessed for the person.
   await expect(importBtn).toBeDisabled()
@@ -47,10 +47,12 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   // The row offers what it can inline: Create new when nothing in the catalog resembles the name,
   // else a suggestion and Other…, whose sheet holds the create option.
   const createNow = page.getByRole('button', { name: `Create new: ${LIFT}` })
-  if (await createNow.count()) {
+  const other = page.getByRole('button', { name: `Other…: ${LIFT}` })
+  await expect(createNow.or(other)).toBeVisible()
+  if (await createNow.isVisible()) {
     await createNow.click()
   } else {
-    await page.getByRole('button', { name: `Other…: ${LIFT}` }).click()
+    await other.click()
     await page.getByRole('dialog').getByRole('button', { name: 'Create as a new exercise' }).click()
   }
   const sheet = page.getByRole('dialog')
@@ -81,7 +83,9 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await expect(primary(page, /^Import 0 workouts$/)).toBeDisabled()
 })
 
-// Three names the catalog only resembles: each row offers its best match inline, one tap takes it,
+// Three names the catalog only resembles (e2e/oedb-stub/catalog.json holds "Atlas Stones",
+// "Atlas Stone Trainer" and "Balance Board", which the three `Zz` names below resemble; rename
+// those and the suggestions here stop appearing): each row offers its best match inline, one tap takes it,
 // and "Use suggestions" settles the rest together.
 test('a suggestion is taken inline and Use suggestions settles the others', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

@@ -698,3 +698,17 @@ func TestMonthSeries_EmptyIsAnEmptyList(t *testing.T) {
 		t.Errorf("empty = %s", b)
 	}
 }
+
+func TestMonthSeries_CapsALongSpan(t *testing.T) {
+	first := time.Date(1900, 1, 5, 0, 0, 0, 0, time.UTC)
+	last := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	counts := map[string]int{"1900-01": 1, "2026-01": 2, "2026-03": 1}
+	b, _ := json.Marshal(monthSeries(counts, first, last))
+	if string(b) != "[]" {
+		t.Errorf("1900..2026 = %s, want []", b)
+	}
+	got := monthSeries(counts, time.Date(2006, 4, 1, 0, 0, 0, 0, time.UTC), last)
+	if len(got) != maxSeriesMonths {
+		t.Errorf("exactly the cap: %d months, want %d", len(got), maxSeriesMonths)
+	}
+}

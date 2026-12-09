@@ -206,6 +206,17 @@ describe('resultSummary', () => {
       { name: 'Row', sets: 10 },
     ])
   })
+  it('file names resolved to one exercise are one row, their sets summed', () => {
+    const r = resultSummary(
+      preview({ exercises: [
+        ex({ source_name: 'Bench A', count: 10, match: { id: 7, name: 'Bench Press', how: 'exact' } }),
+        ex({ source_name: 'Bench B', count: 15 }),
+        ex({ source_name: 'Row', count: 12 }),
+      ] }),
+      { 'Bench A': { kind: 'match' }, 'Bench B': { kind: 'existing', id: 7, name: 'Bench Press' }, Row: { kind: 'unset' } },
+    )
+    expect(r.top).toEqual([{ id: 7, name: 'Bench Press', sets: 25 }, { name: 'Row', sets: 12 }])
+  })
   it('an older server without months gives an empty list', () => {
     expect(resultSummary(preview(), {}).months).toEqual([])
   })

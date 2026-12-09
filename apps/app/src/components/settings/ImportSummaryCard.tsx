@@ -7,9 +7,10 @@ import { useTheme } from '../../theme/useTheme'
 const num = (n: number) => formatNumber(n, { grouped: true })
 
 // "March 2024": the label's month names, from the first and last entry of the series.
-export function monthsLabel(months: readonly ImportMonth[], t: Translate): string {
+// `inFile` names the workouts as the file's, for the result page, whose heading counts what was imported.
+export function monthsLabel(months: readonly ImportMonth[], t: Translate, inFile = false): string {
   const total = months.reduce((n, m) => n + m.workouts, 0)
-  return t('settings.data.import.summary.monthsAlt', {
+  return t(inFile ? 'settings.data.import.summary.monthsFile' : 'settings.data.import.summary.monthsAlt', {
     count: total,
     from: formatDay(`${months[0].month}-01`, 'monthYearLong'),
     to: formatDay(`${months[months.length - 1].month}-01`, 'monthYearLong'),

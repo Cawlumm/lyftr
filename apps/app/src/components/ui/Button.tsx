@@ -45,12 +45,20 @@ export function Button({
   // pass, and a Pressable that is really disabled takes no tap. A button that still explains
   // itself has to be both, so on web the attribute is set on the element: it is what a screen
   // reader and Playwright's toBeDisabled read, and the button stays focusable (WAI-ARIA).
+  const wrote = useRef(false)
   useEffect(() => {
-    if (Platform.OS !== 'web' || !explains) return
+    if (Platform.OS !== 'web') return
     const el = ref.current as unknown as HTMLElement | null
-    el?.setAttribute('aria-disabled', 'true')
-    return () => el?.removeAttribute('aria-disabled')
-  }, [explains])
+    if (!el) return
+    if (explains) {
+      el.setAttribute('aria-disabled', 'true')
+      wrote.current = true
+    } else if (wrote.current) {
+      // Ours to clear only once nothing disables the button; a real disabled is React's own write.
+      wrote.current = false
+      if (!isDisabled) el.removeAttribute('aria-disabled')
+    }
+  }, [explains, isDisabled])
   return (
     <Pressable
       ref={ref}

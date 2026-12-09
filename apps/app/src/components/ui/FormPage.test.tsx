@@ -88,6 +88,24 @@ describe('FormPage', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
   })
 
+  describe('footer width', () => {
+    const order = async (width: number) => {
+      jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 })
+      await render(<Page secondary={{ label: 'Cancel', onPress: jest.fn() }} />)
+      const all = screen.getAllByRole('button')
+      return { save: all.indexOf(screen.getByRole('button', { name: 'Save' })), cancel: all.indexOf(screen.getByRole('button', { name: 'Cancel' })) }
+    }
+    afterEach(() => jest.restoreAllMocks())
+    it('stacks the primary above Cancel on a 320 screen', async () => {
+      const o = await order(320)
+      expect(o.save).toBeLessThan(o.cancel)
+    })
+    it('keeps Cancel beside the primary, before it, at 390', async () => {
+      const o = await order(390)
+      expect(o.cancel).toBeLessThan(o.save)
+    })
+  })
+
   it('Back goes back', async () => {
     await render(<Page />)
     await fireEvent.press(screen.getByRole('button', { name: 'Go back' }))

@@ -198,6 +198,8 @@
           "perMonth": "Workouts per month",
           "monthsAlt_one": "{{count}} workout from {{from}} to {{to}}",
           "monthsAlt_other": "{{count}} workouts from {{from}} to {{to}}",
+          "monthsFile_one": "{{count}} workout in this file, from {{from}} to {{to}}",
+          "monthsFile_other": "{{count}} workouts in this file, from {{from}} to {{to}}",
           "willImport_one": "{{count}} will be imported.",
           "willImport_other": "{{count}} will be imported."
         },

@@ -42,8 +42,15 @@ describe('summary pieces', () => {
     await render(<MonthBars months={months} label="12 workouts from November 2024 to April 2025" />)
     expect(screen.getByRole('image', { name: '12 workouts from November 2024 to April 2025' })).toBeTruthy()
     expect(screen.getByText('2025', { includeHiddenElements: true })).toBeTruthy()
-    // two bars is too short a run for a tick
-    expect(screen.queryByText('2024', { includeHiddenElements: true })).toBeNull()
+    // the first run is always named, however short
+    expect(screen.getByText('2024', { includeHiddenElements: true })).toBeTruthy()
+  })
+
+  it('MonthBars names the first year of a Nov to Feb series even though both runs are short', async () => {
+    const months = [{ month: '2025-11', amount: 1 }, { month: '2025-12', amount: 1 }, { month: '2026-01', amount: 1 }, { month: '2026-02', amount: 1 }]
+    await render(<MonthBars months={months} label="x" />)
+    expect(screen.getByText('2025', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.queryByText('2026', { includeHiddenElements: true })).toBeNull()
   })
 
   it('ProportionBar draws nothing a screen reader can reach', async () => {

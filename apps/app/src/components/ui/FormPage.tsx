@@ -68,14 +68,29 @@ interface Props {
   children: ReactNode
 }
 
+const STACK_BELOW = 360
+
 // The page every full-screen form is built from: header with Back, a scroll that gives way to the
 // keyboard, and a footer pinned above it holding the one primary action and whatever it just said.
 export function FormPage({
   title, subtitle, onBack, fallback, guard, primary, secondary, footer, error, hint, onRetry, destructive, scrollRef, children,
 }: Props) {
   const { t } = useTranslation()
-  const { lg } = useBreakpoint()
+  const { lg, width } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
+  // Below this width a long primary label wraps beside Cancel, so the primary goes full width
+  // above it. 390 and up keep the pair on one row.
+  const stacked = !wide && width < STACK_BELOW && !!(secondary || (error && onRetry))
+  const primaryButton = (
+    <Button
+      className={wide ? 'min-w-40' : stacked ? '' : 'flex-1'}
+      title={primary.label}
+      onPress={primary.onPress}
+      loading={primary.busy}
+      disabled={primary.disabled}
+      onDisabledPress={primary.onDisabledPress}
+    />
+  )
   const pillInset = useSessionPillInset()
   const insets = useSafeAreaInsets()
   const [keyboardUp, setKeyboardUp] = useState(false)
@@ -140,17 +155,11 @@ export function FormPage({
               <AppText variant="caption" color="secondary">{hint}</AppText>
             ) : null}
             {footer ?? (
-              <View className={wide ? 'flex-row justify-end gap-3' : 'flex-row gap-3'}>
-                {secondary ? <Button className={wide ? 'min-w-32' : 'flex-1'} variant="secondary" title={secondary.label} onPress={secondary.onPress} disabled={primary.busy} /> : null}
-                {error && onRetry ? <Button className={wide ? 'min-w-32' : 'flex-1'} variant="secondary" title={t('common.tryAgain')} onPress={onRetry} /> : null}
-                <Button
-                  className={wide ? 'min-w-40' : 'flex-1'}
-                  title={primary.label}
-                  onPress={primary.onPress}
-                  loading={primary.busy}
-                  disabled={primary.disabled}
-                  onDisabledPress={primary.onDisabledPress}
-                />
+              <View className={wide ? 'flex-row justify-end gap-3' : stacked ? 'gap-3' : 'flex-row gap-3'}>
+                {stacked ? primaryButton : null}
+                {secondary ? <Button className={wide ? 'min-w-32' : stacked ? '' : 'flex-1'} variant="secondary" title={secondary.label} onPress={secondary.onPress} disabled={primary.busy} /> : null}
+                {error && onRetry ? <Button className={wide ? 'min-w-32' : stacked ? '' : 'flex-1'} variant="secondary" title={t('common.tryAgain')} onPress={onRetry} /> : null}
+                {stacked ? null : primaryButton}
               </View>
             )}
           </View>

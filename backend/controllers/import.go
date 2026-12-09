@@ -242,6 +242,8 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	})
 }
 
+const maxSeriesMonths = 240
+
 type monthCount struct {
 	Month    string `json:"month"`
 	Workouts int    `json:"workouts"`
@@ -249,14 +251,19 @@ type monthCount struct {
 
 // monthSeries lists every month from first to last as YYYY-MM with its workout count, months with
 // none as 0, so a client draws the strip without handling gaps. The months are the file's own
-// wall-clock ones, the same source as first_date. An empty file has none.
+// wall-clock ones, the same source as first_date. An empty file has none, and so does one spanning
+// more than maxSeriesMonths (a stray 1900 row): a strip that long says nothing.
 func monthSeries(counts map[string]int, first, last time.Time) []monthCount {
 	out := []monthCount{}
 	if first.IsZero() {
 		return out
 	}
 	end := time.Date(last.Year(), last.Month(), 1, 0, 0, 0, 0, time.UTC)
-	for m := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, time.UTC); !m.After(end); m = m.AddDate(0, 1, 0) {
+	start := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, time.UTC)
+	if (end.Year()-start.Year())*12+int(end.Month())-int(start.Month())+1 > maxSeriesMonths {
+		return out
+	}
+	for m := start; !m.After(end); m = m.AddDate(0, 1, 0) {
 		key := m.Format("2006-01")
 		out = append(out, monthCount{Month: key, Workouts: counts[key]})
 	}

@@ -120,15 +120,20 @@ const TOP_EXERCISES = 5
 // The counts are the file's, duplicates included, so the page labels them "in this file". An
 // exercise created by the import has no id in the result, so it gets no link.
 export function resultSummary(preview: ImportPreview, choices: ReviewChoices): ResultSummary {
-  const top = [...(preview.exercises ?? [])]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, TOP_EXERCISES)
-    .map((e) => {
-      const c = choices[e.source_name]
-      if (c?.kind === 'existing') return { id: c.id, name: c.name, sets: e.count }
-      if (c?.kind === 'match' && e.match) return { id: e.match.id, name: e.match.name, sets: e.count }
-      return { name: e.source_name, sets: e.count }
-    })
+  const merged = new Map<string, ResultSummary['top'][number]>()
+  for (const e of preview.exercises ?? []) {
+    const c = choices[e.source_name]
+    const hit =
+      c?.kind === 'existing' ? { id: c.id, name: c.name }
+      : c?.kind === 'match' && e.match ? { id: e.match.id, name: e.match.name }
+      : { name: e.source_name }
+    // Two file names mapped to one exercise are one row; names with no id stay apart.
+    const key = 'id' in hit ? `id:${hit.id}` : `name:${hit.name}`
+    const row = merged.get(key)
+    if (row) row.sets += e.count
+    else merged.set(key, { ...hit, sets: e.count })
+  }
+  const top = [...merged.values()].sort((a, b) => b.sets - a.sets).slice(0, TOP_EXERCISES)
   return { first_date: preview.first_date, last_date: preview.last_date, months: preview.months ?? [], top }
 }
 

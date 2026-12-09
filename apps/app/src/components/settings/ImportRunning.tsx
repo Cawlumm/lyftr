@@ -18,7 +18,11 @@ function IndeterminateBar() {
   const [w, setW] = useState(0)
   const t = useSharedValue(0)
   useEffect(() => {
-    if (!w || reduced) return
+    if (reduced) {
+      t.value = 0
+      return
+    }
+    if (!w) return
     t.value = withRepeat(withTiming(1, { duration: AMBIENT.loadingCycle, easing: EASING.standard }), -1, true)
     return () => cancelAnimation(t)
   }, [w, t, reduced])

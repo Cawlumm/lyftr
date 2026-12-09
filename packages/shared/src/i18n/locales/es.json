@@ -202,6 +202,9 @@
           "monthsAlt_one": "{{count}} entreno de {{from}} a {{to}}",
           "monthsAlt_other": "{{count}} entrenos de {{from}} a {{to}}",
           "monthsAlt_many": "{{count}} entrenos de {{from}} a {{to}}",
+          "monthsFile_one": "{{count}} entreno en este archivo, de {{from}} a {{to}}",
+          "monthsFile_other": "{{count}} entrenos en este archivo, de {{from}} a {{to}}",
+          "monthsFile_many": "{{count}} entrenos en este archivo, de {{from}} a {{to}}",
           "willImport_one": "Se importará {{count}}.",
           "willImport_other": "Se importarán {{count}}.",
           "willImport_many": "Se importarán {{count}}."

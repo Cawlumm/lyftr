@@ -66,7 +66,7 @@ export function ImportResultView({ result, summary }: { result: ImportResult; su
         {months.length >= 2 ? (
           <View className="gap-2">
             <AppText variant="label" color="secondary" style={{ letterSpacing: 0.6 }}>{t('settings.data.import.summary.perMonth')}</AppText>
-            <MonthBars months={months.map((m) => ({ month: m.month, amount: m.workouts }))} label={monthsLabel(months, t)} />
+            <MonthBars months={months.map((m) => ({ month: m.month, amount: m.workouts }))} label={monthsLabel(months, t, true)} />
           </View>
         ) : null}
       </Card>
@@ -85,7 +85,7 @@ export function ImportResultView({ result, summary }: { result: ImportResult; su
         <View className="gap-2">
           <AppText variant="subheading" headingLevel={2}>{t('settings.data.import.result.top.title')}</AppText>
           <Card className="px-4 py-1">
-            {top.map((x, i) => <TopRow key={`${x.id ?? ''}${x.name}`} item={x} peak={peak} first={i === 0} />)}
+            {top.map((x, i) => <TopRow key={x.id !== undefined ? `id:${x.id}` : `name:${x.name}`} item={x} peak={peak} first={i === 0} />)}
           </Card>
         </View>
       ) : null}

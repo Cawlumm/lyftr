@@ -16,7 +16,8 @@ interface Props {
   height?: number
 }
 
-// A year's tick needs room for four digits; a shorter run of bars goes unlabelled.
+// A year's tick needs room for four digits; a shorter run of bars goes unlabelled, except the
+// first, which always names its year so the strip never starts unlabelled.
 const MIN_BARS_FOR_YEAR = 4
 
 const HIDDEN =
@@ -52,9 +53,9 @@ export function MonthBars({ months, label, height = 52 }: Props) {
         ))}
       </View>
       <View {...HIDDEN} className="mt-1 flex-row" style={{ gap }}>
-        {runs.map((r) => (
+        {runs.map((r, i) => (
           <View key={r.year} style={{ flexGrow: r.count, flexBasis: 0 }}>
-            {r.count >= MIN_BARS_FOR_YEAR || runs.length === 1 ? (
+            {i === 0 || r.count >= MIN_BARS_FOR_YEAR ? (
               <AppText variant="caption" color="muted" className="text-[11px]" numberOfLines={1}>{r.year}</AppText>
             ) : null}
           </View>
