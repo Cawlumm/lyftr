@@ -14,6 +14,24 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Import: `POST /import/preview` and `POST /import` (additive)
+
+New, protected. Both take `multipart/form-data`: field `file` (a Strong, Hevy or Lyftr CSV, up to 20 MB) and an
+optional field `options`, JSON: `{"unit": "kg"|"lb", "timezone": "<IANA zone>", "mapping": {"<source name>": <exercise id> | {"new": {"muscle_group", "category", "equipment"}}}}`.
+Nothing is stored between the two calls.
+
+- Preview answers `format`, `unit`, `needs_unit`, `workouts`, `sets`, `first_date`, `last_date`, `already_imported`,
+  `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
+- Import answers `imported`, `skipped_duplicates`, `created_exercises`, `warnings`. It is refused whole (nothing written)
+  when the file has no weight unit and none was sent (`400 IMPORT_UNIT_REQUIRED`), when a source name matches nothing and
+  has no mapping (`400 IMPORT_EXERCISES_UNMAPPED`), or when a mapped id is not an exercise the caller may log
+  (`400 UNKNOWN_EXERCISES`). Other codes: `IMPORT_FILE_MISSING`, `IMPORT_FORMAT_UNKNOWN` (422), `IMPORT_FILE_EMPTY` (422),
+  `IMPORT_FILE_TOO_LARGE` (413), `IMPORT_OPTIONS_INVALID`.
+- Clock times in the file are read in `timezone`, else the account's zone. Weights are stored in lb. Importing the same
+  file again skips workouts already imported (`workouts.import_key`, new column).
+- Hevy `failure`/`dropset` sets and unknown Strong set orders import as normal sets (counted in `warnings`); `W` is a warm-up.
+  A workout over 500 sets is skipped with a `workout_too_large` warning.
+
 ## Exercise catalog: static snapshot only; `OEDB_BASE_URL` removed
 
 open-exercise-db retired its hosted API. The catalog is now read only from its static snapshot
