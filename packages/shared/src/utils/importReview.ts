@@ -1,6 +1,6 @@
 import { apiErrorMessage } from '../client'
 import { countParams } from './number'
-import { formatDay } from './dateUtils'
+import { formatDay, UNKNOWN_DAY } from './dateUtils'
 import type {
   ImportMappingChoice,
   ImportMonth,
@@ -214,6 +214,8 @@ const WARNING_KEYS = {
 } as const
 const PLAIN_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date'] as const
 const isPlainCode = (c: string): c is (typeof PLAIN_CODES)[number] => (PLAIN_CODES as readonly string[]).includes(c)
+/** True for a note about something the import did not bring in (a value, row or workout), not just a change. */
+export const isSkippedWarning = (w: ImportWarning): boolean => isPlainCode(w.code)
 
 // The catalog key for a warning. A code this client does not know gets the generic line.
 export function warningKey(w: ImportWarning): (typeof WARNING_KEYS)[keyof typeof WARNING_KEYS] {
@@ -265,6 +267,7 @@ export function warningDetail(w: ImportWarning, t: Translate): string {
       const m = TITLE_DAY.exec(d)
       if (!m) return ''
       const date = formatDay(m[2], 'monthDayYear')
+      if (date === UNKNOWN_DAY) return ''
       return m[1] ? t('settings.data.import.warnings.first.workout', { title: clip(m[1]), date }) : t('settings.data.import.warnings.first.date', { text: date })
     }
     default:

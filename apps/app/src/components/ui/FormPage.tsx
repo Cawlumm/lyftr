@@ -91,6 +91,7 @@ export function FormPage({
       onPress={primary.onPress}
       loading={primary.busy}
       loadingTitle={primary.busyLabel}
+      numberOfLines={1}
       disabled={primary.disabled}
       onDisabledPress={primary.onDisabledPress}
     />

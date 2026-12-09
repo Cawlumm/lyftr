@@ -4,7 +4,7 @@ import { router, usePreventRemove } from 'expo-router'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import {
   acceptSuggestions, apiErrorCode, countParams, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount,
-  importErrorMessage, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningText,
+  importErrorMessage, isSkippedWarning, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningText,
   type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ResultSummary,
   type ReviewChoices, type RowChoice,
 } from '@lyftr/shared'
@@ -27,8 +27,6 @@ const KEEP_AWAKE_TAG = 'lyftr-import'
 const SCROLL_MARGIN = 12
 const FLASH_MS = 1600
 const UNMAPPED = 'IMPORT_EXERCISES_UNMAPPED'
-// Notes about rows or workouts that were not imported; any other note only tells of a change.
-const SKIPPED_CODES = ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']
 
 // The review page of an import: what the file holds, what it could not say (unit, date order),
 // what to do with each exercise, and the one action. Once it has run, the same page shows the
@@ -192,7 +190,7 @@ export function ImportReview() {
   const newCurrent = newExercise && choices[newExercise.source_name]?.kind === 'new' ? (choices[newExercise.source_name] as Extract<RowChoice, { kind: 'new' }>) : null
   const firstUnmet = blockers[0] === 'nothing_new' ? undefined : blockers[0]
   const warnings = preview.warnings ?? []
-  const noteVariant = warnings.some((w) => SKIPPED_CODES.includes(w.code)) ? 'warning' : 'info'
+  const noteVariant = warnings.some(isSkippedWarning) ? 'warning' : 'info'
   const errorText = failure ? importErrorMessage(failure.cause, t, 'settings.data.import.failed') : null
   const resultingRange = dateOrder && !dateBusy && preview.first_date
     ? t('settings.data.import.dateOrder.range', { from: formatDay(preview.first_date, 'monthDayYear'), to: formatDay(preview.last_date, 'monthDayYear') })

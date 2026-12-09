@@ -1,6 +1,6 @@
 import {
   buildMapping, buildOptions, carryChoices, choicesChanged, importCount, initialChoices, previewOptions,
-  reviewBlockers, warningLine, warningDetail, warningText, importErrorMessage, previewErrorMessage, blockerKey,
+  reviewBlockers, isSkippedWarning, warningLine, warningDetail, warningText, importErrorMessage, previewErrorMessage, blockerKey,
   reviewCounts, acceptSuggestions, suggestionCount, matchHowKey, resultSummary,
 } from './importReview'
 import { formatDay } from './dateUtils'
@@ -150,11 +150,20 @@ describe('warningDetail', () => {
     expect(detail('unreadable_value', 'something else')).toBe('')
     expect(detail('row_skipped', 'somewhere')).toBe('')
     expect(detail('workout_too_large', 'no date here')).toBe('')
+    expect(detail('workout_too_large', 'Leg Day 2024-99-99')).toBe('')
     expect(detail('unreadable_value')).toBe('')
   })
   it('warningText adds the detail after the sentence, or leaves the sentence alone', () => {
     expect(warningText({ code: 'row_skipped', count: 2, detail: 'line 9' }, t)).toBe(`${P}.row_skipped|2. ${P}.first.line|undefined`)
     expect(warningText({ code: 'brand_new_code', count: 2, detail: 'x' }, t)).toBe(`${P}.unknown|2`)
+  })
+})
+
+describe('isSkippedWarning', () => {
+  it('is true for what was not imported, false for a changed set type or an unknown code', () => {
+    for (const code of ['unreadable_value', 'row_skipped', 'workout_too_large', 'workout_unreadable_date']) expect(isSkippedWarning({ code, count: 1 })).toBe(true)
+    expect(isSkippedWarning({ code: 'set_type_flattened', count: 1, detail: 'dropset' })).toBe(false)
+    expect(isSkippedWarning({ code: 'brand_new_code', count: 1 })).toBe(false)
   })
 })
 
