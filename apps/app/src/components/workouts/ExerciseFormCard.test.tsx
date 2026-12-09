@@ -29,10 +29,11 @@ describe('ExerciseFormCard', () => {
       exercise: undefined,
       sets: [{ set_number: 7, reps: 10, weight: 40, is_warmup: true }, { set_number: 8, reps: 8, weight: 60 }],
     }))
-    expect(screen.getByLabelText('Warm-up set')).toBeTruthy()
+    expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
     expect(screen.getByText('W')).toBeTruthy()
-    expect(screen.getByText('8')).toBeTruthy()
+    expect(screen.getByLabelText('Set 1')).toBeTruthy()
     expect(screen.queryByText('7')).toBeNull()
+    expect(screen.queryByText('8')).toBeNull()
   })
 
   it('ExerciseFormCard shows distance and time for a run when typed, weight and reps otherwise', async () => {
@@ -49,5 +50,24 @@ describe('ExerciseFormCard', () => {
     await render(card({ exercise: run, onUpdateSet }))
     expect(screen.getByText('Reps')).toBeTruthy()
     expect(screen.queryByText('Time')).toBeNull()
+  })
+})
+
+describe('ExerciseFormCard set options', () => {
+  it('replaces the row X with the options button once warm-up and RPE callbacks are given', async () => {
+    await render(card({
+      exercise: undefined,
+      onSetWarmup: jest.fn(), onSetRpe: jest.fn(),
+      sets: [{ set_number: 1, reps: 10, weight: 40, rpe: 8.5 }],
+    }))
+    expect(screen.getByRole('button', { name: /^Set 1 options,/ })).toBeTruthy()
+    expect(screen.queryByLabelText('Remove set')).toBeNull()
+    expect(screen.getByText('RPE 8.5')).toBeTruthy()
+  })
+
+  it('keeps the plain X without them (the program editors)', async () => {
+    await render(card({ exercise: undefined, sets: [{ set_number: 1, reps: 10, weight: 40 }] }))
+    expect(screen.getByLabelText('Remove set')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /options,/ })).toBeNull()
   })
 })

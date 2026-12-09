@@ -188,8 +188,8 @@ describe('ActiveExerciseCard tracking types', () => {
 
   it('ActiveExerciseCard marks a warm-up set', async () => {
     await render(typedCard(mk('weight_reps', [{ is_warmup: true }, {}])))
-    expect(screen.getByLabelText('Warm-up set')).toBeTruthy()
-    expect(screen.getByText('2')).toBeTruthy()
+    expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
+    expect(screen.getByText('1')).toBeTruthy()
   })
 
   it('ActiveExerciseCard uses short one-line headers on a narrow phone', async () => {

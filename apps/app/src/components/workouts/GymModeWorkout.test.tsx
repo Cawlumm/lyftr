@@ -191,13 +191,26 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('offers Remove this set only on a set not yet logged', async () => {
+  it('offers Remove set in the options sheet only on a set not yet logged', async () => {
     useWorkoutSession.setState({ gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    expect(screen.queryByText('Remove this set')).toBeNull()
-    await fireEvent.press(screen.getByLabelText('Set 2'))
-    expect(screen.getByText('Remove this set')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText(/options, Bench Press/))
+    expect(screen.getByText('RPE')).toBeTruthy()
+    expect(screen.queryByText('Remove set')).toBeNull()
     await view.unmount()
+    useWorkoutSession.setState({ gymSetIdx: 1 })
+    await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText(/options, Bench Press/))
+    expect(screen.getByText('Remove set')).toBeTruthy()
+  })
+
+  it('marks a warm-up as W in the set chips and echoes the state on the options button', async () => {
+    useWorkoutSession.getState().setWarmup(0, 0, true)
+    useWorkoutSession.getState().setRpe(0, 0, 8)
+    useWorkoutSession.setState({ gymSetIdx: 0 })
+    await render(<GymModeWorkout />)
+    expect(screen.getByLabelText('Set Warm-up 1, done')).toBeTruthy()
+    expect(screen.getByText('Warm-up set · RPE 8')).toBeTruthy()
   })
 
   it('draws one progress segment per exercise', async () => {

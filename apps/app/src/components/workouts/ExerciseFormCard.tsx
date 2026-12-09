@@ -167,7 +167,7 @@ function ExerciseFormCardBase({
           <View key={setIdx}>
           <View className="flex-row items-center gap-2">
             <View className={`${COL_SET} items-center`}>
-              {set.is_warmup ? <WarmupMark /> : (
+              {set.is_warmup ? <WarmupMark label={setOrdinalLabel(t, ord)} /> : (
                 <AppText variant="subheading" color="secondary" accessibilityLabel={setOrdinalLabel(t, ord)} style={{ fontVariant: ['tabular-nums'] }}>
                   {ord.ordinal}
                 </AppText>

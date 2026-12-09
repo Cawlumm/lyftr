@@ -177,7 +177,7 @@ function ActiveExerciseCardBase({
             >
             <View className={`flex-row items-center ${narrow ? 'gap-1' : 'gap-2'}`}>
               <View className={`${narrow ? 'w-7' : 'w-8'} items-center py-3`}>
-                {set.is_warmup ? <WarmupMark /> : (
+                {set.is_warmup ? <WarmupMark label={setOrdinalLabel(t, ord)} /> : (
                   <Text accessibilityLabel={setOrdinalLabel(t, ord)} className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{ord.ordinal}</Text>
                 )}
               </View>

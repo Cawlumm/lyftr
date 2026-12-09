@@ -46,6 +46,9 @@ describe('rowStatus', () => {
     expect(rowStatus(2, 1, EXERCISES[2])).toBe('upcoming')
     // No sets is not done.
     expect(rowStatus(0, 1, { name: 'Curl', done: 0, total: 0 })).toBe('upcoming')
+    // A warm-up-only exercise has no working sets; `finished` says it is done anyway.
+    expect(rowStatus(0, 1, { name: 'Ramp', done: 0, total: 0, finished: true })).toBe('done')
+    expect(rowStatus(0, 1, { name: 'Ramp', done: 1, total: 2, finished: false })).toBe('upcoming')
   })
 })
 
