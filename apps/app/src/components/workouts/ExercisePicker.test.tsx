@@ -202,7 +202,7 @@ describe('ExercisePicker (mobile)', () => {
     describe('Create row placement', () => {
       const rowNames = () => screen.getAllByRole('button')
         .map((b) => String(b.props.accessibilityLabel ?? ''))
-        .filter((l) => /^Create a custom exercise|Bench|Exercise/.test(l))
+        .filter((l) => l.startsWith('Create a custom exercise') || /Bench|Exercise/.test(l))
         .map((l) => (l.startsWith('Create') ? 'Create' : l.split(',')[0]))
       const list = (rows: Exercise[]) => jest.spyOn(client.exerciseAPI, 'list').mockImplementation(((p?: { mine?: boolean }) =>
         Promise.resolve(p?.mine ? [] : rows)) as never)
