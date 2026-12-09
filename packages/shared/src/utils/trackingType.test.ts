@@ -101,13 +101,15 @@ describe('paceLabel', () => {
 })
 
 describe('bestSet and summarizeSets (en-US)', () => {
-  const opts = { unit: 'lb', t }
+  const tr = (k: string, o?: Record<string, unknown>) =>
+    k === 'home.lastWorkout.setsBest' ? `${o?.count} sets · best ${o?.best}` : t(k)
+  const opts = { unit: 'lb', t: tr }
   const run = (distance: number, duration: number) => ({ distance, duration, reps: 0, weight: 0 })
 
   it('picks the heaviest strength set, then the most reps, and ignores warm-ups', () => {
     const sets = [{ weight: 300, reps: 1, is_warmup: true }, { weight: 185, reps: 8 }, { weight: 205, reps: 5 }, { weight: 205, reps: 6 }]
     expect(bestSet(sets, 'weight_reps')).toEqual({ weight: 205, reps: 6 })
-    expect(summarizeSets(sets, 'weight_reps', opts)).toBe('3× 205 lb × 6')
+    expect(summarizeSets(sets, 'weight_reps', opts)).toBe('3 sets · best 205 lb × 6')
   })
 
   it('shows reps for a bodyweight set and a lone set without a count', () => {
@@ -123,7 +125,7 @@ describe('bestSet and summarizeSets (en-US)', () => {
   it('takes the longest timed set', () => {
     const sets = [{ duration: 30 }, { duration: 60 }, { duration: 45 }]
     expect(bestSet(sets, 'time')).toEqual({ duration: 60 })
-    expect(summarizeSets(sets, 'time', opts)).toBe('3× 1:00')
+    expect(summarizeSets(sets, 'time', opts)).toBe('3 sets · best 1:00')
   })
 
   it('shows what a set holds after the type changed, never a bare BW', () => {
@@ -140,5 +142,17 @@ describe('bestSet and summarizeSets (en-US)', () => {
     expect(summarizeSets([], 'weight_reps', opts)).toBe('')
     expect(summarizeSets([{ weight: 50, reps: 5, is_warmup: true }], 'weight_reps', opts)).toBe('')
     expect(bestSet(undefined, 'time')).toBeNull()
+  })
+})
+
+describe('summarizeSets (es)', () => {
+  it('says it is the best set, in Spanish, through the real catalog', async () => {
+    await i18n.changeLanguage('es')
+    try {
+      const sets = [{ weight: 205, reps: 6 }, { weight: 185, reps: 8 }, { weight: 185, reps: 8 }]
+      expect(summarizeSets(sets, 'weight_reps', { unit: 'lb', t: i18n.t.bind(i18n) })).toBe('3 series · mejor 205 lb × 6')
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })

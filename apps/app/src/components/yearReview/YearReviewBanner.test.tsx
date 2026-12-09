@@ -80,6 +80,32 @@ describe('YearReviewBanner (en-US)', () => {
     expect(mockYear).toHaveBeenCalledWith(2026)
   })
 
+  it('asks nothing when the banner cannot show', async () => {
+    mockInfo = { year_review: false }
+    const a = await render(<Host />)
+    await waitFor(() => expect(a.queryByText('content')).toBeTruthy())
+    mockStore.set('lyftr.yearReview.dismissed.2026', '1')
+    mockInfo = { year_review: true }
+    const b = await render(<Host />)
+    await waitFor(() => expect(b.queryByText('content')).toBeTruthy())
+    mockToday = '2026-06-10'
+    await render(<Host />)
+    expect(mockYear).not.toHaveBeenCalled()
+  })
+
+  it('hides the banner when the count is slower than the wait', async () => {
+    jest.useFakeTimers()
+    try {
+      mockYear.mockImplementationOnce(() => new Promise(() => {}))
+      const { findByText, queryByText } = await render(<Host />)
+      await act(async () => { jest.advanceTimersByTime(BANNER_WAIT_MS + 10) })
+      expect(await findByText('content')).toBeTruthy()
+      expect(queryByText(/is ready/)).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('stays away when the count cannot be read', async () => {
     mockYear.mockRejectedValueOnce(new Error('boom'))
     const { findByText, queryByText } = await render(<Host />)

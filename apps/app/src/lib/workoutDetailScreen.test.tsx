@@ -50,6 +50,7 @@ it('shows all four stats with whole numbers, in Spanish too', async () => {
   await render(<WorkoutDetail />)
   await screen.findByText('Mixed day')
   expect(screen.getByText(/Distancia/)).toBeTruthy()
+  expect(screen.getAllByText(/13\.550/).length).toBeGreaterThan(0)
   expect(screen.getAllByText(/2,55 mi/).length).toBeGreaterThan(0)
 })
 

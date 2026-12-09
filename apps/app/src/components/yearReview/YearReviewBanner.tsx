@@ -45,10 +45,18 @@ export function useYearReviewBanner(): YearReviewBannerState {
       .then(() => storage.get(yearReviewDismissedKey(year)))
       .then((v) => live && setDismissed(v != null))
       .catch(() => live && setDismissed(false))
-    client.statsAPI.year(year).then((r) => live && setWorkouts(r.workouts ?? 0), () => live && setWorkouts(0))
     const timer = setTimeout(() => live && setWaited(true), BANNER_WAIT_MS)
     return () => { live = false; clearTimeout(timer) }
   }, [year, showBanner])
+
+  // Asked only when the banner could show: the server offers it and it was not dismissed.
+  const canShow = yearReview(info) && dismissed === false
+  useEffect(() => {
+    if (!canShow) return
+    let live = true
+    client.statsAPI.year(year).then((r) => live && setWorkouts(r.workouts ?? 0), () => live && setWorkouts(0))
+    return () => { live = false }
+  }, [canShow, year])
 
   const dismiss = useCallback(() => {
     setDismissed(true)
@@ -60,8 +68,8 @@ export function useYearReviewBanner(): YearReviewBannerState {
   // Fixed in the very render it becomes known, so it can never flip to "show" a frame after the
   // content appeared.
   const decided = useRef<boolean | null>(showBanner ? null : false)
-  if (decided.current === null && dismissed !== null && ((info !== null && workouts !== null) || waited)) {
-    decided.current = yearReview(info) && dismissed === false && (workouts ?? 0) > 0
+  if (decided.current === null && dismissed !== null && ((info !== null && (!canShow || workouts !== null)) || waited)) {
+    decided.current = canShow && (workouts ?? 0) > 0
   }
 
   return { pending: decided.current === null, show: !!decided.current && dismissed === false, year, dismiss }

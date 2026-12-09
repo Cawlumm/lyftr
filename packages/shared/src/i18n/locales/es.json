@@ -1988,6 +1988,9 @@
       "moreExercises_one": "+{{count}} ejercicio más",
       "moreExercises_many": "+{{count}} de ejercicios más",
       "moreExercises_other": "+{{count}} ejercicios más",
+      "setsBest_one": "{{count}} serie · mejor {{best}}",
+      "setsBest_many": "{{count}} de series · mejor {{best}}",
+      "setsBest_other": "{{count}} series · mejor {{best}}",
       "empty": "Aún no hay entrenamientos registrados",
       "startFirst": "Empieza tu primer entrenamiento →"
     },

@@ -100,6 +100,8 @@ function formatSetFields(set: SetValues, opts: { unit: string; t: Translate }): 
   return '—'
 }
 
+// Same precedence as formatSetFields: distance, then duration, then reps, so a set is grouped
+// under the field its text leads with.
 const hasDistance = (s: SetValues) => (s.distance ?? 0) > 0
 const hasTime = (s: SetValues) => (s.duration ?? 0) > 0 && (s.reps ?? 0) < 1 && !hasDistance(s)
 const hasStrength = (s: SetValues) => !hasDistance(s) && !hasTime(s)
@@ -155,5 +157,5 @@ export function summarizeSets(sets: SetValues[] | null | undefined, type: Tracki
   }
   const best = bestSet(group.sets, type)!
   const text = formatSet(best, opts)
-  return group.sets.length > 1 ? `${group.sets.length}× ${text}` : text
+  return group.sets.length > 1 ? opts.t('home.lastWorkout.setsBest', { count: group.sets.length, best: text }) as string : text
 }
