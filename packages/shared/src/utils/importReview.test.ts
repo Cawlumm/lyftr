@@ -137,6 +137,7 @@ describe('warningDetail', () => {
     expect(detail('unreadable_value', 'duration: 1h ish')).toBe(`${P}.first.duration|{"text":"1h ish"}`)
     expect(detail('row_skipped', 'line 9')).toBe(`${P}.first.line|{"n":9}`)
     expect(detail('workout_unreadable_date', 'sometime')).toBe(`${P}.first.date|{"text":"sometime"}`)
+    expect(detail('workout_date_out_of_range', '1900-01-05 10:00:00')).toBe(`${P}.first.date|{"text":"1900-01-05 10:00:00"}`)
     expect(detail('workout_too_large', 'Leg Day 2024-03-05')).toBe(`${P}.first.workout|{"title":"Leg Day","date":"Mar 5, 2024"}`.replace('Mar 5, 2024', formatDay('2024-03-05', 'monthDayYear')))
   })
   it('clips long file text', () => {

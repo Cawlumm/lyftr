@@ -275,6 +275,7 @@ export function warningDetail(w: ImportWarning, t: Translate): string {
       return m ? t('settings.data.import.warnings.first.line', { n: Number(m[1]) }) : ''
     }
     case 'workout_unreadable_date':
+    case 'workout_date_out_of_range':
       return t('settings.data.import.warnings.first.date', { text: clip(d) })
     case 'workout_too_large': {
       const m = titleDay(d)
