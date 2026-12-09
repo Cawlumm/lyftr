@@ -102,6 +102,29 @@ func (h *Handler) daysAgoDay(uid int64, days int) string {
 // workout. Resolved through the zone at that instant rather than a fixed number, so
 // a summer workout gets the summer offset.
 func (h *Handler) tzOffsetMinutes(uid int64, instant time.Time) int {
-	_, seconds := instant.In(h.userLocation(uid)).Zone()
+	return offsetMinutes(h.userLocation(uid), instant)
+}
+
+func offsetMinutes(loc *time.Location, instant time.Time) int {
+	_, seconds := instant.In(loc).Zone()
 	return seconds / 60
+}
+
+// wallClockStart reads a date and time written with no zone (a CSV's "2026-03-08 18:30") as
+// the moment it happened in the zone named by tz, or the account's zone when tz is empty,
+// and returns it with the offset in force then. An unknown tz is an error; it is the one
+// place a caller-supplied zone is resolved for a write, so an import cannot invent a
+// fifth way to attribute a workout to a day. A time inside a spring-forward gap (02:30
+// on the night the clocks jump) does not exist; time.Date resolves it to the same instant as
+// an hour earlier, so it stays on that calendar day.
+func (h *Handler) wallClockStart(uid int64, tz string, wall time.Time) (time.Time, int, error) {
+	loc := h.userLocation(uid)
+	if tz != "" {
+		var err error
+		if loc, err = ParseLocation(tz); err != nil {
+			return time.Time{}, 0, err
+		}
+	}
+	instant := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), 0, loc).UTC()
+	return instant, offsetMinutes(loc, instant), nil
 }

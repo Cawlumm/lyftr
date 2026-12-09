@@ -257,6 +257,7 @@ func alterMigrations() {
 
 	customExercisesMigration()
 	instructionsMigration()
+	workoutImportKeyMigration()
 }
 
 // customExercisesMigration lets a user own exercises. A custom row has owner_user_id set; a
@@ -1252,3 +1253,12 @@ CREATE TABLE IF NOT EXISTS program_sets (
   target_weight       REAL    NOT NULL DEFAULT 0
 );
 `
+
+// workoutImportKeyMigration marks a workout that came from a Strong/Hevy/Lyftr CSV with a hash of
+// what the file said (format, date as written, title), so importing the same file again
+// skips what is already there. NULL for every workout logged in the app, which the partial
+// unique index leaves alone.
+func workoutImportKeyMigration() {
+	ensureColumn("workouts", "import_key", `ALTER TABLE workouts ADD COLUMN import_key TEXT`)
+	ensureIndex("idx_workouts_import_key", `CREATE UNIQUE INDEX IF NOT EXISTS idx_workouts_import_key ON workouts(user_id, import_key) WHERE import_key IS NOT NULL`)
+}
