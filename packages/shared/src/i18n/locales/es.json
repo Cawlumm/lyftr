@@ -1564,7 +1564,16 @@
     },
     "set": {
       "warmup": "Serie de calentamiento",
-      "warmupShort": "C"
+      "warmupShort": "C",
+      "options": "Opciones de la serie",
+      "optionsFor": "Opciones de {{set}}, {{name}}",
+      "numbered": "Serie {{number}}",
+      "warmupNumbered": "Calentamiento {{number}}",
+      "warmupToggle": "Serie de calentamiento",
+      "rpe": "RPE",
+      "rpeValue": "RPE {{value}}",
+      "rpeHint": "Qué tan dura se sintió, 10 = máximo",
+      "rpeClear": "Quitar"
     }
   },
   "gym": {

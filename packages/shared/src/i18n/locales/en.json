@@ -1520,7 +1520,16 @@
     },
     "set": {
       "warmup": "Warm-up set",
-      "warmupShort": "W"
+      "warmupShort": "W",
+      "options": "Set options",
+      "optionsFor": "{{set}} options, {{name}}",
+      "numbered": "Set {{number}}",
+      "warmupNumbered": "Warm-up {{number}}",
+      "warmupToggle": "Warm-up set",
+      "rpe": "RPE",
+      "rpeValue": "RPE {{value}}",
+      "rpeHint": "How hard it felt, 10 = max",
+      "rpeClear": "Clear"
     }
   },
   "gym": {
