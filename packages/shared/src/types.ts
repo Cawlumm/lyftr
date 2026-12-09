@@ -482,6 +482,12 @@ export interface ImportPreviewExercise {
   new_guess: ImportNewExercise | null
 }
 
+export interface ImportMonth {
+  /** YYYY-MM. */
+  month: string
+  workouts: number
+}
+
 export interface ImportPreview {
   format: string
   /** The unit the server will use: the file's own, the one sent, or '' when still needed. */
@@ -494,6 +500,8 @@ export interface ImportPreview {
   first_date: string
   last_date: string
   already_imported: number
+  /** Workouts per month, first to last month of the file, gaps as 0. Absent from an older server. */
+  months?: ImportMonth[]
   exercises: ImportPreviewExercise[]
   warnings: ImportWarning[]
 }

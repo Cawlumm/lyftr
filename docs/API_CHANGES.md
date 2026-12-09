@@ -23,7 +23,7 @@ Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, 
 (comma or semicolon delimited; Lyftr's own CSV export is this layout); `typed_set_rows` is `title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles, duration_seconds, rpe`.
 
 - Preview answers `format`, `unit`, `needs_unit`, `workouts`, `sets`, `first_date`, `last_date`, `already_imported`,
-  `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
+  `months` (`[{"month": "YYYY-MM", "workouts": n}]`, ascending, the file's own wall-clock months from the first to the last with empty ones as 0; additive, an older server omits it), `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
 - Import answers `imported`, `skipped_duplicates`, `created_exercises`, `warnings`. It is refused whole (nothing written)
   when the file has no weight unit and none was sent (`400 IMPORT_UNIT_REQUIRED`), when a source name matches nothing and
   has no mapping (`400 IMPORT_EXERCISES_UNMAPPED`), or when a mapped id is not an exercise the caller may log

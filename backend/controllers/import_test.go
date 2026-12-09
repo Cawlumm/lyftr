@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/gin-gonic/gin"
@@ -633,5 +634,67 @@ func TestImport_MultipartWithoutFileIsFileMissing(t *testing.T) {
 		if code, body := postImport(t, uid, preview, nil, nil); code != 400 || body["code"] != "IMPORT_FILE_MISSING" {
 			t.Errorf("preview %v = %d %v", preview, code, body)
 		}
+	}
+}
+
+func monthsOf(t *testing.T, d map[string]any) [][2]any {
+	t.Helper()
+	raw, ok := d["months"].([]any)
+	if !ok {
+		t.Fatalf("months missing or not a list: %v", d["months"])
+	}
+	out := make([][2]any, 0, len(raw))
+	for _, r := range raw {
+		m := r.(map[string]any)
+		out = append(out, [2]any{m["month"], m["workouts"]})
+	}
+	return out
+}
+
+func TestImportPreview_MonthsSingleMonthFile(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	_, body := postImport(t, uid, true, fixture(t, "set_rows_comma.csv"), nil)
+	d := importDataOf(body)
+	got := monthsOf(t, d)
+	if len(got) != 1 || got[0][0] != "2026-03" || got[0][1] != float64(2) {
+		t.Errorf("months = %v", got)
+	}
+}
+
+func TestImportPreview_MonthsZeroFillAcrossAYearAndSumToWorkouts(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	csv := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n" +
+		"2025-11-30 18:00:00,A,1h,Squat,1,100,5\n" +
+		"2025-11-12 18:00:00,B,1h,Squat,1,100,5\n" +
+		"2026-02-02 18:00:00,C,1h,Squat,1,100,5\n"
+	code, body := postImport(t, uid, true, []byte(csv), nil)
+	if code != 200 {
+		t.Fatalf("preview = %d %v", code, body)
+	}
+	d := importDataOf(body)
+	got := monthsOf(t, d)
+	want := [][2]any{{"2025-11", float64(2)}, {"2025-12", float64(0)}, {"2026-01", float64(0)}, {"2026-02", float64(1)}}
+	if len(got) != len(want) {
+		t.Fatalf("months = %v", got)
+	}
+	sum := 0.0
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("months[%d] = %v, want %v", i, got[i], want[i])
+		}
+		sum += got[i][1].(float64)
+	}
+	if sum != d["workouts"].(float64) {
+		t.Errorf("months sum to %v, workouts = %v", sum, d["workouts"])
+	}
+}
+
+func TestMonthSeries_EmptyIsAnEmptyList(t *testing.T) {
+	got := monthSeries(map[string]int{}, time.Time{}, time.Time{})
+	b, _ := json.Marshal(got)
+	if string(b) != "[]" {
+		t.Errorf("empty = %s", b)
 	}
 }

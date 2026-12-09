@@ -175,8 +175,10 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 	index := map[string]*previewExercise{}
 	sets, dupes := 0, 0
 	first, last := time.Time{}, time.Time{}
+	perMonth := map[string]int{}
 	for _, w := range f.Workouts {
 		sets += w.SetCount()
+		perMonth[w.Wall.Format("2006-01")]++
 		req, err := h.workoutRequest(uid, w, unit, opts.Timezone, nil)
 		if err != nil {
 			utils.Fail(c, utils.CodeUnknownTimezone, map[string]any{"timezone": opts.Timezone})
@@ -234,9 +236,31 @@ func (h *Handler) PreviewImport(c *gin.Context) {
 		"first_date":       first.Format("2006-01-02"),
 		"last_date":        last.Format("2006-01-02"),
 		"already_imported": dupes,
+		"months":           monthSeries(perMonth, first, last),
 		"exercises":        list,
 		"warnings":         warnings,
 	})
+}
+
+type monthCount struct {
+	Month    string `json:"month"`
+	Workouts int    `json:"workouts"`
+}
+
+// monthSeries lists every month from first to last as YYYY-MM with its workout count, months with
+// none as 0, so a client draws the strip without handling gaps. The months are the file's own
+// wall-clock ones, the same source as first_date. An empty file has none.
+func monthSeries(counts map[string]int, first, last time.Time) []monthCount {
+	out := []monthCount{}
+	if first.IsZero() {
+		return out
+	}
+	end := time.Date(last.Year(), last.Month(), 1, 0, 0, 0, 0, time.UTC)
+	for m := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, time.UTC); !m.After(end); m = m.AddDate(0, 1, 0) {
+		key := m.Format("2006-01")
+		out = append(out, monthCount{Month: key, Workouts: counts[key]})
+	}
+	return out
 }
 
 // readMapping turns the mapping JSON into choices, refusing malformed entries.
