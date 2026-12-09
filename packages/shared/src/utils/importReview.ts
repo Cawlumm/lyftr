@@ -1,6 +1,7 @@
 import { apiErrorMessage } from '../client'
 import type {
   ImportMappingChoice,
+  ImportMonth,
   ImportNewExercise,
   ImportOptions,
   ImportPreview,
@@ -57,6 +58,78 @@ export function choicesChanged(preview: ImportPreview, choices: ReviewChoices): 
     if (JSON.stringify(base[name]) !== JSON.stringify(choices[name])) return true
   }
   return false
+}
+
+// How many exercise names are settled by Lyftr's own match, will be created, or wait for the
+// person. The summary bar and the grouped list both read this, so they cannot disagree.
+export function reviewCounts(choices: ReviewChoices): { matched: number; created: number; needs: number } {
+  const out = { matched: 0, created: 0, needs: 0 }
+  for (const c of Object.values(choices)) {
+    if (c.kind === 'new') out.created++
+    else if (c.kind === 'unset') out.needs++
+    else out.matched++
+  }
+  return out
+}
+
+// "Use suggestions": every unset row that has a suggestion takes the first one. A row with none is
+// left for the person. Rows already settled are never touched.
+export function acceptSuggestions(preview: Pick<ImportPreview, 'exercises'>, choices: ReviewChoices): ReviewChoices {
+  const out = { ...choices }
+  for (const e of preview.exercises ?? []) {
+    const top = (e.suggestions ?? [])[0]
+    if (top && (out[e.source_name] ?? { kind: 'unset' }).kind === 'unset') {
+      out[e.source_name] = { kind: 'existing', id: top.id, name: top.name }
+    }
+  }
+  return out
+}
+
+/** How many rows "Use suggestions" would settle. */
+export function suggestionCount(preview: Pick<ImportPreview, 'exercises'>, choices: ReviewChoices): number {
+  let n = 0
+  for (const e of preview.exercises ?? []) {
+    if ((e.suggestions ?? []).length > 0 && (choices[e.source_name] ?? { kind: 'unset' }).kind === 'unset') n++
+  }
+  return n
+}
+
+const MATCH_HOW_KEYS = {
+  exact: 'settings.data.import.match.exact',
+  normalised: 'settings.data.import.match.normalised',
+  alias: 'settings.data.import.match.alias',
+  custom: 'settings.data.import.match.custom',
+} as const
+
+/** Catalog key of the confidence tag for a match; a `how` this client does not know gets none. */
+export function matchHowKey(how: string | undefined): (typeof MATCH_HOW_KEYS)[keyof typeof MATCH_HOW_KEYS] | null {
+  return how && Object.prototype.hasOwnProperty.call(MATCH_HOW_KEYS, how) ? MATCH_HOW_KEYS[how as keyof typeof MATCH_HOW_KEYS] : null
+}
+
+export interface ResultSummary {
+  first_date: string
+  last_date: string
+  months: ImportMonth[]
+  /** The file's most-logged exercises by the Lyftr exercise each resolved to; `id` only where one exists. */
+  top: { id?: number; name: string; sets: number }[]
+}
+
+const TOP_EXERCISES = 5
+
+// What the result page shows of the file, taken before the draft (and its preview) is cleared.
+// The counts are the file's, duplicates included, so the page labels them "in this file". An
+// exercise created by the import has no id in the result, so it gets no link.
+export function resultSummary(preview: ImportPreview, choices: ReviewChoices): ResultSummary {
+  const top = [...(preview.exercises ?? [])]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, TOP_EXERCISES)
+    .map((e) => {
+      const c = choices[e.source_name]
+      if (c?.kind === 'existing') return { id: c.id, name: c.name, sets: e.count }
+      if (c?.kind === 'match' && e.match) return { id: e.match.id, name: e.match.name, sets: e.count }
+      return { name: e.source_name, sets: e.count }
+    })
+  return { first_date: preview.first_date, last_date: preview.last_date, months: preview.months ?? [], top }
 }
 
 // The request's mapping: matches are left to the server, so an untouched file sends nothing.

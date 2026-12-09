@@ -1,6 +1,7 @@
 import {
   buildMapping, buildOptions, carryChoices, choicesChanged, importCount, initialChoices, previewOptions,
   reviewBlockers, warningLine, importErrorMessage, previewErrorMessage, blockerKey,
+  reviewCounts, acceptSuggestions, suggestionCount, matchHowKey, resultSummary,
 } from './importReview'
 import type { Translate } from '../i18n'
 import type { ImportPreview, ImportPreviewExercise } from '../types'
@@ -129,5 +130,83 @@ describe('importErrorMessage', () => {
   it('a preview timeout says to retry, not that the import may have finished', () => {
     const timeout = Object.assign(new Error('timeout of 60000ms exceeded'), { code: 'ECONNABORTED' })
     expect(previewErrorMessage(timeout, t, 'settings.data.import.failed')).toBe('settings.data.import.previewTimeout|undefined')
+  })
+})
+
+describe('reviewCounts', () => {
+  it('splits the choices into matched (match or existing), created and needs', () => {
+    expect(reviewCounts({
+      A: { kind: 'match' }, B: { kind: 'existing', id: 1, name: 'x' }, C: { kind: 'new', ...guess }, D: { kind: 'unset' }, E: { kind: 'unset' },
+    })).toEqual({ matched: 2, created: 1, needs: 2 })
+    expect(reviewCounts({})).toEqual({ matched: 0, created: 0, needs: 0 })
+  })
+})
+
+describe('acceptSuggestions and suggestionCount', () => {
+  const p = preview({
+    exercises: [
+      ex({ source_name: 'A', suggestions: [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }] }),
+      ex({ source_name: 'B' }),
+      ex({ source_name: 'C', suggestions: [{ id: 3, name: 'Three' }] }),
+    ],
+  })
+  it('sets only unset rows that have a suggestion, to the first one, and leaves the rest alone', () => {
+    const choices = { A: { kind: 'unset' as const }, B: { kind: 'unset' as const }, C: { kind: 'new' as const, ...guess } }
+    expect(suggestionCount(p, choices)).toBe(1)
+    expect(acceptSuggestions(p, choices)).toEqual({
+      A: { kind: 'existing', id: 1, name: 'One' }, B: { kind: 'unset' }, C: { kind: 'new', ...guess },
+    })
+    expect(choices.A).toEqual({ kind: 'unset' })
+  })
+  it('a row absent from the choices counts as unset', () => {
+    expect(suggestionCount(p, {})).toBe(2)
+  })
+})
+
+describe('matchHowKey', () => {
+  it('names a key for each known how and none for an unknown or missing one', () => {
+    expect(matchHowKey('exact')).toBe('settings.data.import.match.exact')
+    expect(matchHowKey('normalised')).toBe('settings.data.import.match.normalised')
+    expect(matchHowKey('alias')).toBe('settings.data.import.match.alias')
+    expect(matchHowKey('custom')).toBe('settings.data.import.match.custom')
+    expect(matchHowKey('fuzzy')).toBeNull()
+    expect(matchHowKey('toString')).toBeNull()
+    expect(matchHowKey(undefined)).toBeNull()
+  })
+})
+
+describe('resultSummary', () => {
+  const exs = [
+    ex({ source_name: 'S1', count: 1 }),
+    ex({ source_name: 'Bench (Barbell)', count: 50, match: { id: 7, name: 'Barbell Bench Press', how: 'alias' } }),
+    ex({ source_name: 'Fly', count: 40, new_guess: guess }),
+    ex({ source_name: 'Zz', count: 30 }),
+    ex({ source_name: 'Pull', count: 20 }),
+    ex({ source_name: 'Row', count: 10 }),
+    ex({ source_name: 'Squat', count: 5, match: { id: 2, name: 'Squat', how: 'exact' } }),
+  ]
+  const choices = {
+    S1: { kind: 'unset' as const },
+    'Bench (Barbell)': { kind: 'match' as const },
+    Fly: { kind: 'new' as const, ...guess },
+    Zz: { kind: 'existing' as const, id: 9, name: 'Zottman Curl' },
+    Pull: { kind: 'unset' as const },
+    Row: { kind: 'unset' as const },
+    Squat: { kind: 'match' as const },
+  }
+  it('keeps the range and months, and the top five by sets named by what each resolved to', () => {
+    const r = resultSummary(preview({ exercises: exs, months: [{ month: '2026-01', workouts: 2 }] }), choices)
+    expect(r.first_date).toBe('2026-01-01')
+    expect(r.months).toEqual([{ month: '2026-01', workouts: 2 }])
+    expect(r.top).toEqual([
+      { id: 7, name: 'Barbell Bench Press', sets: 50 },
+      { name: 'Fly', sets: 40 },
+      { id: 9, name: 'Zottman Curl', sets: 30 },
+      { name: 'Pull', sets: 20 },
+      { name: 'Row', sets: 10 },
+    ])
+  })
+  it('an older server without months gives an empty list', () => {
+    expect(resultSummary(preview(), {}).months).toEqual([])
   })
 })

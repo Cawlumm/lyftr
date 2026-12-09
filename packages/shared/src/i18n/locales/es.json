@@ -192,7 +192,19 @@
           "nothingNew": {
             "title": "Nada nuevo en este archivo",
             "body": "Todos sus entrenos ya están en Lyftr."
-          }
+          },
+          "stats": {
+            "workouts": "Entrenos",
+            "sets": "Series",
+            "exercises": "Ejercicios"
+          },
+          "perMonth": "Entrenos por mes",
+          "monthsAlt_one": "{{count}} entreno de {{from}} a {{to}}",
+          "monthsAlt_other": "{{count}} entrenos de {{from}} a {{to}}",
+          "monthsAlt_many": "{{count}} entrenos de {{from}} a {{to}}",
+          "willImport_one": "Se importará {{count}}.",
+          "willImport_other": "Se importarán {{count}}.",
+          "willImport_many": "Se importarán {{count}}."
         },
         "unit": {
           "label": "Unidad de peso",
@@ -206,24 +218,36 @@
           "dmy": "Día primero (31/12)",
           "mdy": "Mes primero (12/31)",
           "busy": "Revisando fechas",
-          "failed": "No se pudieron revisar las fechas. Inténtalo de nuevo."
+          "failed": "No se pudieron revisar las fechas. Inténtalo de nuevo.",
+          "range": "Leído así, el archivo va de {{from}} a {{to}}."
         },
         "exercises": {
           "title": "Ejercicios",
-          "needsChoice": "Requieren elegir ({{count}})",
+          "needsChoice": "Requieren tu elección ({{count}})",
           "willCreate": "Se crearán ({{count}})",
           "matched": "Coinciden ({{count}})",
           "row": {
             "usage": "{{sets}} en {{workouts}}",
             "matchedTo": "→ {{name}}",
-            "new": "Ejercicio nuevo · {{muscle}} · {{equipment}}",
-            "choose": "Elegir…",
             "sets_one": "{{count}} serie",
             "sets_other": "{{count}} series",
             "sets_many": "{{count}} series",
             "workouts_one": "{{count}} entreno",
             "workouts_other": "{{count}} entrenos",
-            "workouts_many": "{{count}} entrenos"
+            "workouts_many": "{{count}} entrenos",
+            "findInLyftr": "Buscar en Lyftr",
+            "createNew": "Crear nuevo",
+            "other": "Otro…",
+            "actionFor": "{{action}}: {{name}}"
+          },
+          "names_one": "{{count}} nombre en este archivo",
+          "names_other": "{{count}} nombres en este archivo",
+          "names_many": "{{count}} nombres en este archivo",
+          "useSuggestions": "Usar sugerencias ({{count}})",
+          "counts": {
+            "matched": "Coinciden",
+            "created": "Se crearán",
+            "needs": "Requieren elegir"
           }
         },
         "choice": {
@@ -274,7 +298,7 @@
         "blockers": {
           "unit": "Elige la unidad de peso para continuar.",
           "dateOrder": "Elige el orden de las fechas para continuar.",
-          "exercises": "Elige una opción para cada ejercicio marcado «Elegir…» para continuar.",
+          "exercises": "Elige una opción para cada ejercicio que requiere tu elección para continuar.",
           "nothingNew": "No hay nada nuevo que importar."
         },
         "submit_one": "Importar {{count}} entreno",
@@ -282,14 +306,45 @@
         "submit_many": "Importar {{count}} entrenos",
         "result": {
           "title": "Importación terminada",
-          "heading": "Tu historial ya está en Lyftr",
-          "rows": {
-            "imported": "Entrenos importados",
-            "created": "Ejercicios nuevos",
-            "skipped": "Omitidos, ya están en Lyftr"
-          },
           "view": "Ver entrenos",
-          "done": "Listo"
+          "done": "Listo",
+          "heading_one": "{{count}} entreno está en Lyftr",
+          "heading_other": "{{count}} entrenos están en Lyftr",
+          "heading_many": "{{count}} entrenos están en Lyftr",
+          "stat": {
+            "imported_one": "Entreno importado",
+            "imported_other": "Entrenos importados",
+            "imported_many": "Entrenos importados",
+            "created_one": "Ejercicio creado",
+            "created_other": "Ejercicios creados",
+            "created_many": "Ejercicios creados",
+            "skipped_one": "Ya estaba, omitido",
+            "skipped_other": "Ya estaban, omitidos",
+            "skipped_many": "Ya estaban, omitidos"
+          },
+          "top": {
+            "title": "Lo más registrado en este archivo",
+            "sets_one": "{{count}} serie",
+            "sets_other": "{{count}} series",
+            "sets_many": "{{count}} series"
+          }
+        },
+        "ask": {
+          "title": "Lo que el archivo no dice"
+        },
+        "match": {
+          "exact": "Exacto",
+          "normalised": "Nombre parecido",
+          "alias": "También llamado",
+          "custom": "Tu ejercicio"
+        },
+        "importing": {
+          "title_one": "Importando {{count}} entreno",
+          "title_other": "Importando {{count}} entrenos",
+          "title_many": "Importando {{count}} entrenos",
+          "body": "Un archivo grande puede tardar hasta 3 minutos. Mantén Lyftr abierto: la pantalla sigue encendida y nada se guarda dos veces si lo repites.",
+          "elapsed": "{{time}} hasta ahora",
+          "elapsedAnnounce": "Sigue importando, van {{minutes}} min"
         }
       }
     },
