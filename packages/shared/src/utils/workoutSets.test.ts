@@ -1,4 +1,4 @@
-import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe } from './workoutSets'
+import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe, normaliseRpe, setFormSetWarmup, setFormSetRpe, type FormSet } from './workoutSets'
 
 describe('exerciseFractions', () => {
   const sets = (...done: boolean[]) => ({ sets: done.map((completed) => ({ completed })) })
@@ -213,5 +213,38 @@ describe('RPE', () => {
     expect(formatRpe(0)).toBe('')
     expect(formatRpe(8)).toBe('8')
     expect(formatRpe(8.5)).toBe('8.5')
+  })
+})
+
+describe('form set helpers for warm-up and RPE', () => {
+  const base: FormSet[] = [{ set_number: 1, reps: 5, weight: 100 }, { set_number: 2, reps: 5, weight: 100, rpe: 8 }]
+
+  it('normaliseRpe rounds to a half step, clamps to 0..10, and 0 or junk is unset', () => {
+    expect(normaliseRpe(8.3)).toBe(8.5)
+    expect(normaliseRpe(14)).toBe(10)
+    expect(normaliseRpe(-2)).toBeUndefined()
+    expect(normaliseRpe(0)).toBeUndefined()
+    expect(normaliseRpe(NaN)).toBeUndefined()
+    expect(normaliseRpe(undefined)).toBeUndefined()
+  })
+
+  it('apiSetToForm clamps an old out-of-range RPE so a save cannot 400', () => {
+    const form = (rpe: number) => apiSetToForm({ id: 1, set_number: 1, reps: 5, weight: 100, rpe } as never, 'lbs')
+    expect(form(11.5).rpe).toBe(10)
+    expect(form(8.5).rpe).toBe(8.5)
+    expect('rpe' in form(0)).toBe(false)
+  })
+
+  it('setFormSetWarmup flips one set and leaves numbering alone', () => {
+    const out = setFormSetWarmup(base, 0, true)
+    expect(out.map((s) => s.set_number)).toEqual([1, 2])
+    expect(out[0].is_warmup).toBe(true)
+    expect(out[1]).toBe(base[1])
+  })
+
+  it('setFormSetRpe sets, rounds and clears (no key, never 0)', () => {
+    expect(setFormSetRpe(base, 0, 7.8)[0].rpe).toBe(8)
+    expect('rpe' in setFormSetRpe(base, 1, undefined)[1]).toBe(false)
+    expect('rpe' in setFormSetRpe(base, 1, 0)[1]).toBe(false)
   })
 })

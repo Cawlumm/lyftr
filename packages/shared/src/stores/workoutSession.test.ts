@@ -651,4 +651,23 @@ describe('workoutSession set options (warm-up and RPE)', () => {
     expect('rpe' in out[0]).toBe(false)
     expect(out[1].rpe).toBe(8.5)
   })
+
+  it('addSet starts from the last working set, not a warm-up', () => {
+    const { store } = seed()
+    store().updateSet(0, 0, 'actual_weight', 100)
+    store().updateSet(0, 1, 'actual_weight', 100)
+    store().updateSet(0, 2, 'actual_weight', 40)
+    store().setWarmup(0, 2, true)
+    store().addSet(0)
+    expect(store().session!.exercises[0].sets[3].actual_weight).toBe(100)
+    expect(store().session!.exercises[0].sets[3].is_warmup).toBe(false)
+  })
+
+  it('addSet falls back to the last set when every set is a warm-up', () => {
+    const { store } = seed()
+    for (let i = 0; i < 3; i++) store().setWarmup(0, i, true)
+    store().updateSet(0, 2, 'actual_weight', 30)
+    store().addSet(0)
+    expect(store().session!.exercises[0].sets[3].actual_weight).toBe(30)
+  })
 })

@@ -5,6 +5,7 @@ import { moveItem, remapIndex } from '../utils/reorder'
 import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/supersets'
 import { isSetLogged, setInputs, trackingTypeOf } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
+import { normaliseRpe } from '../utils/workoutSets'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
 // is a drop-in. Exported so tests (and hydration seeding) can reference them.
@@ -262,7 +263,7 @@ export function createWorkoutSession(storage: StorageAdapter) {
     setRpe: (exIdx, setIdx, rpe) => {
       const session = get().session
       if (!session) return
-      const value = rpe == null || !Number.isFinite(rpe) ? undefined : Math.min(10, Math.max(0, Math.round(rpe * 2) / 2))
+      const value = normaliseRpe(rpe)
       const exercises = session.exercises.map((ex, i) =>
         i !== exIdx ? ex : {
           ...ex,
@@ -360,7 +361,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
       if (!session) return
       const exercises = session.exercises.map((ex, i) => {
         if (i !== exIdx) return ex
-        const last = ex.sets[ex.sets.length - 1]
+        // The next set starts from the last working set: a warm-up's lighter load is not the target.
+        const last = [...ex.sets].reverse().find((s) => !s.is_warmup) ?? ex.sets[ex.sets.length - 1]
         return {
           ...ex,
           sets: [...ex.sets, {

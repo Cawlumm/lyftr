@@ -16,7 +16,9 @@ export function finishConfirmCopy(t: TFunction, done: number, total: number, sav
   return {
     nothingToSave: false,
     title: t('workouts.active.finishConfirm.title'),
-    message: unfinished > 0
+    message: done === 0
+      ? t('workouts.active.finishConfirm.warmupsOnly')
+      : unfinished > 0
       ? t('workouts.active.finishConfirm.unfinished', { done, total, count: unfinished })
       : t('workouts.active.finishConfirm.message', { done, count: total }),
     confirmLabel: t('workouts.active.finish'),

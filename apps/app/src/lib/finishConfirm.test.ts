@@ -12,6 +12,7 @@ describe('finishConfirmCopy', () => {
     const copy = finishConfirmCopy(i18n.t, 0, 3, 2)
     expect(copy.nothingToSave).toBe(false)
     expect(copy.confirmLabel).toBe('Finish')
+    expect(copy.message).toBe("Only warm-up sets are done. They'll be saved with the workout.")
   })
 
   it('says what is dropped when working sets are unfinished', () => {

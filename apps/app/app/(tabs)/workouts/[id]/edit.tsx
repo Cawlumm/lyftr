@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, ErrorState, Field, IconButton, Loading, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../../src/components/ui/interaction'
@@ -165,23 +165,14 @@ export default function EditWorkout() {
   const setSetWarmup = useCallback((exIdx: number, setIdx: number, on: boolean) => {
     setFormData((prev) => ({
       ...prev,
-      exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: ex.sets.map((s, j) => (j === setIdx ? { ...s, is_warmup: on } : s)) }),
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetWarmup(ex.sets, setIdx, on) })),
     }))
   }, [])
 
   const setSetRpe = useCallback((exIdx: number, setIdx: number, rpe: number | undefined) => {
     setFormData((prev) => ({
       ...prev,
-      exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : {
-          ...ex,
-          sets: ex.sets.map((s, j) => {
-            if (j !== setIdx) return s
-            const { rpe: _drop, ...rest } = s
-            return rpe ? { ...rest, rpe } : rest
-          }),
-        }),
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetRpe(ex.sets, setIdx, rpe) })),
     }))
   }, [])
 

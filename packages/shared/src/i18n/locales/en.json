@@ -1428,6 +1428,7 @@
       "saveFailed": "Failed to save workout",
       "keepGoing": "Keep Going",
       "finishConfirm": {
+        "warmupsOnly": "Only warm-up sets are done. They'll be saved with the workout.",
         "title": "Finish Workout?",
         "message_one": "{{done}} of {{count}} set completed. Workout will be saved.",
         "message_other": "{{done}} of {{count}} sets completed. Workout will be saved.",

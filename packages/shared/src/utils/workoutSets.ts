@@ -23,9 +23,20 @@ export interface FormSet {
 
 const EXTRA_KEYS = ['duration', 'distance', 'rpe', 'is_warmup'] as const
 
+// The one rule for an RPE value, shared by the session store and the workout forms: rounded to a
+// half step, held to 0..10 (what the API accepts), and 0, NaN or absent mean unset (undefined).
+export function normaliseRpe(rpe: number | null | undefined): number | undefined {
+  if (rpe == null || !Number.isFinite(rpe)) return undefined
+  return Math.min(10, Math.max(0, Math.round(rpe * 2) / 2)) || undefined
+}
+
 function pickExtras(src: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>>) {
   const out: Partial<Pick<FormSet, (typeof EXTRA_KEYS)[number]>> = {}
   for (const k of EXTRA_KEYS) if (src[k] != null) (out as Record<string, unknown>)[k] = src[k]
+  // A value an older version or an import left out of range would make every save of this workout a 400.
+  const rpe = normaliseRpe(src.rpe)
+  if (rpe == null) delete out.rpe
+  else out.rpe = rpe
   return out
 }
 
@@ -52,6 +63,19 @@ export const formSetToReq = (s: FormSet, unit: string): FormSet => {
 // next added set never repeats a number.
 export const removeFormSet = <T extends { set_number: number }>(sets: T[], index: number): T[] =>
   sets.filter((_, i) => i !== index).map((s, i) => (s.set_number === i + 1 ? s : { ...s, set_number: i + 1 }))
+
+// Set the warm-up flag of one set; numbering and order do not change.
+export const setFormSetWarmup = <T extends { is_warmup?: boolean }>(sets: T[], index: number, on: boolean): T[] =>
+  sets.map((s, i) => (i === index ? { ...s, is_warmup: on } : s))
+
+// Set (or clear, with undefined) the RPE of one set; a cleared one has no key, never 0.
+export const setFormSetRpe = <T extends { rpe?: number }>(sets: T[], index: number, rpe: number | undefined): T[] =>
+  sets.map((s, i) => {
+    if (i !== index) return s
+    const { rpe: _drop, ...rest } = s
+    const value = normaliseRpe(rpe)
+    return (value ? { ...rest, rpe: value } : rest) as T
+  })
 
 // Header summary for a workout form, defined exactly as the saved views define it: working
 // sets only (warm-ups excluded), volume = Σ reps × weight, in the user's unit.
