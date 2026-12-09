@@ -1,29 +1,38 @@
-import { View, type LayoutChangeEvent } from 'react-native'
-import { semanticInk, useTranslation, type ImportPreviewExercise, type RowChoice, type ReviewChoices, type Translate } from '@lyftr/shared'
-import { AppText, ListRow } from '../ui'
+import type { ReactNode } from 'react'
+import { Pressable, View, type LayoutChangeEvent } from 'react-native'
+import {
+  matchHowKey, semanticInk, suggestionCount, useTranslation,
+  type ImportPreviewExercise, type RowChoice, type ReviewChoices, type Translate,
+} from '@lyftr/shared'
+import { ActionChip, AppText, Card, Tag, TOUCH_MIN } from '../ui'
 import { FoldToggle, OPTION_FOLD, useFold } from '../ui/fold'
-import { ChevronRight, TriangleAlert } from '../ui/icons'
+import { interactive } from '../ui/interaction'
+import { Check, ChevronRight, Link2, Plus, Search, TriangleAlert, type LucideIcon } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
-import { equipmentLabel, muscleChipLabel } from '../../utils/exerciseUtils'
+import { equipmentLabel } from '../../utils/exerciseUtils'
+import { MuscleBadge } from '../workouts/MuscleBadge'
+import type { ExerciseGroup } from './ImportExerciseSummary'
 
 interface Props {
   exercises: readonly ImportPreviewExercise[]
   choices: ReviewChoices
+  /** Opens the choice sheet for a name (the "Other…" chip, and a matched row's change). */
   onOpen: (sourceName: string) => void
-  /** Where the "needs a choice" group starts, for a caller that scrolls to it. */
-  onNeedsLayout?: (y: number) => void
+  /** A suggestion tapped on a row. */
+  onChoose: (sourceName: string, choice: RowChoice) => void
+  /** The exercise picker for a name. */
+  onFind: (sourceName: string) => void
+  /** The new-exercise sheet for a name (to create one, or to edit one already to be created). */
+  onCreate: (sourceName: string) => void
+  /** "Use suggestions": settle every row that has one. */
+  onAcceptSuggestions: () => void
+  /** Where each group starts, relative to this list, for a caller that scrolls to it. */
+  onGroupLayout?: (group: ExerciseGroup, y: number) => void
+  /** Ring the "need your choice" group: the Import button was tapped while rows are still open. */
+  flash?: boolean
 }
 
 const unset: RowChoice = { kind: 'unset' }
-
-function outcome(e: ImportPreviewExercise, c: RowChoice, t: Translate): { text: string; warn: boolean } {
-  if (c.kind === 'existing') return { text: t('settings.data.import.exercises.row.matchedTo', { name: c.name }), warn: false }
-  if (c.kind === 'match') return { text: t('settings.data.import.exercises.row.matchedTo', { name: e.match?.name ?? e.source_name }), warn: false }
-  if (c.kind === 'new') {
-    return { text: t('settings.data.import.exercises.row.new', { muscle: muscleChipLabel(c.muscle_group), equipment: equipmentLabel(c.equipment) }), warn: false }
-  }
-  return { text: t('settings.data.import.exercises.row.choose'), warn: true }
-}
 
 // "2 sets in 1 workout": shared with the choice sheet, which says it again under the prompt.
 export const usageLine = (e: ImportPreviewExercise, t: Translate) =>
@@ -32,70 +41,175 @@ export const usageLine = (e: ImportPreviewExercise, t: Translate) =>
     workouts: t('settings.data.import.exercises.row.workouts', { count: e.workouts }),
   })
 
-function Row({ exercise, choice, onOpen }: { exercise: ImportPreviewExercise; choice: RowChoice; onOpen: (name: string) => void }) {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  const out = outcome(exercise, choice, t)
-  const usage = usageLine(exercise, t)
+function GroupHeader({ icon: Glyph, color, title, right }: { icon: LucideIcon; color: string; title: string; right?: ReactNode }) {
   return (
-    <ListRow
-      className="min-h-[44px]"
-      primary={<AppText variant="bodySemibold">{exercise.source_name}</AppText>}
-      secondary={(
-        <>
-          <AppText variant="caption" color="muted">{usage}</AppText>
-          <AppText variant="caption" color={out.warn ? 'warning' : 'secondary'}>{out.text}</AppText>
-        </>
-      )}
-      right={choice.kind === 'unset' ? <ChevronRight size={18} color={colors.txMuted} /> : undefined}
-      onPress={() => onOpen(exercise.source_name)}
-    />
-  )
-}
-
-// One group that folds by the shared rule (fold.tsx).
-function FoldedGroup({ title, rows, choices, onOpen }: { title: string; rows: readonly ImportPreviewExercise[]; choices: ReviewChoices; onOpen: (name: string) => void }) {
-  const fold = useFold(rows, OPTION_FOLD)
-  if (rows.length === 0) return null
-  return (
-    <View>
-      <AppText variant="subheading" className="mb-1">{title}</AppText>
-      {fold.shown.map((e) => <Row key={e.source_name} exercise={e} choice={choices[e.source_name] ?? unset} onOpen={onOpen} />)}
-      {fold.folds ? (
-        <View className="items-start pt-2">
-          <FoldToggle open={fold.open} hidden={fold.hidden} onPress={fold.toggle} />
-        </View>
-      ) : null}
+    <View className="flex-row items-center justify-between gap-2" style={{ minHeight: TOUCH_MIN }}>
+      <View className="min-w-0 flex-1 flex-row items-center gap-2">
+        <View className="shrink-0"><Glyph size={16} color={color} strokeWidth={2.2} /></View>
+        <AppText variant="subheading" className="shrink" accessibilityRole="header">{title}</AppText>
+      </View>
+      {right}
     </View>
   )
 }
 
-// The file's exercises in three groups: what needs a choice (first, never folded, so nothing
-// blocking is ever out of sight), what will be created, and what matched.
-export function ImportExerciseList({ exercises, choices, onOpen, onNeedsLayout }: Props) {
+function Rows({ rows, children }: { rows: readonly ImportPreviewExercise[]; children: (e: ImportPreviewExercise) => ReactNode }) {
+  return (
+    <>
+      {rows.map((e, i) => (
+        <View key={e.source_name} className={i > 0 ? 'border-t border-surface-border' : ''}>{children(e)}</View>
+      ))}
+    </>
+  )
+}
+
+function Name({ exercise, children }: { exercise: ImportPreviewExercise; children?: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <View className="min-w-0 flex-1">
+      <AppText variant="bodySemibold">{exercise.source_name}</AppText>
+      {children}
+      <AppText variant="caption" color="muted">{usageLine(exercise, t)}</AppText>
+    </View>
+  )
+}
+
+function TapRow({ onPress, children }: { onPress: () => void; children: ReactNode }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{ minHeight: TOUCH_MIN }}
+      className={`flex-row items-center gap-3 py-3 active:opacity-70 ${interactive('hover:bg-surface-muted', { inset: true })}`}
+    >
+      {children}
+    </Pressable>
+  )
+}
+
+function NeedsRow({ exercise, props }: { exercise: ImportPreviewExercise; props: Props }) {
+  const { t } = useTranslation()
+  const name = exercise.source_name
+  const top = exercise.suggestions?.[0]
+  const act = (action: string) => t('settings.data.import.exercises.row.actionFor', { action, name })
+  const other = t('settings.data.import.exercises.row.other')
+  const find = t('settings.data.import.exercises.row.findInLyftr')
+  const create = t('settings.data.import.exercises.row.createNew')
+  return (
+    <View className="gap-2 py-3">
+      <Name exercise={exercise} />
+      <View className="flex-row flex-wrap gap-2">
+        {top ? (
+          <>
+            <ActionChip icon={Link2} label={top.name} accessibilityLabel={act(top.name)} onPress={() => props.onChoose(name, { kind: 'existing', id: top.id, name: top.name })} />
+            <ActionChip tone="neutral" label={other} accessibilityLabel={act(other)} onPress={() => props.onOpen(name)} />
+          </>
+        ) : (
+          <>
+            <ActionChip icon={Search} label={find} accessibilityLabel={act(find)} onPress={() => props.onFind(name)} />
+            <ActionChip icon={Plus} label={create} accessibilityLabel={act(create)} onPress={() => props.onCreate(name)} />
+          </>
+        )}
+      </View>
+    </View>
+  )
+}
+
+function CreatedRow({ exercise, choice, onPress }: { exercise: ImportPreviewExercise; choice: Extract<RowChoice, { kind: 'new' }>; onPress: () => void }) {
+  const { colors } = useTheme()
+  return (
+    <TapRow onPress={onPress}>
+      <Name exercise={exercise}>
+        <View className="mt-1 flex-row flex-wrap items-center gap-2 pb-1">
+          <MuscleBadge muscle={choice.muscle_group} pill />
+          <AppText variant="caption" color="secondary">{equipmentLabel(choice.equipment)}</AppText>
+        </View>
+      </Name>
+      <ChevronRight size={18} color={colors.txMuted} />
+    </TapRow>
+  )
+}
+
+function MatchedRow({ exercise, choice, onPress }: { exercise: ImportPreviewExercise; choice: RowChoice; onPress: () => void }) {
+  const { t } = useTranslation()
+  const lyftrName = choice.kind === 'existing' ? choice.name : exercise.match?.name ?? exercise.source_name
+  const howKey = choice.kind === 'match' ? matchHowKey(exercise.match?.how) : null
+  return (
+    <TapRow onPress={onPress}>
+      <Name exercise={exercise}>
+        <AppText variant="caption" color="secondary">{t('settings.data.import.exercises.row.matchedTo', { name: lyftrName })}</AppText>
+      </Name>
+      {howKey ? <Tag label={t(howKey)} /> : null}
+    </TapRow>
+  )
+}
+
+// The file's exercises in three grouped cards: what needs a choice (first, ringed amber, never
+// folded, so nothing blocking is ever out of sight), what will be created, and what matched. The
+// last two fold by the shared rule (fold.tsx).
+export function ImportExerciseList(props: Props) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
-  const kindOf = (e: ImportPreviewExercise) => (choices[e.source_name] ?? unset).kind
-  const needs = exercises.filter((e) => kindOf(e) === 'unset')
-  const created = exercises.filter((e) => kindOf(e) === 'new')
-  const matched = exercises.filter((e) => ['match', 'existing'].includes(kindOf(e)))
-  const layout = (ev: LayoutChangeEvent) => onNeedsLayout?.(ev.nativeEvent.layout.y)
+  const { exercises, choices, onGroupLayout, flash } = props
+  const ink = semanticInk[isDark ? 'dark' : 'light']
+  const choiceOf = (e: ImportPreviewExercise) => choices[e.source_name] ?? unset
+  const needs = exercises.filter((e) => choiceOf(e).kind === 'unset')
+  const created = exercises.filter((e) => choiceOf(e).kind === 'new')
+  const matched = exercises.filter((e) => ['match', 'existing'].includes(choiceOf(e).kind))
+  const createdFold = useFold(created, OPTION_FOLD)
+  const matchedFold = useFold(matched, OPTION_FOLD)
+  const at = (group: ExerciseGroup) => (ev: LayoutChangeEvent) => onGroupLayout?.(group, ev.nativeEvent.layout.y)
+  const atNeeds = at('needs')
+  const atCreated = at('created')
+  const atMatched = at('matched')
+  const suggestable = suggestionCount({ exercises: [...exercises] }, choices)
+  const foldToggle = (f: typeof createdFold) => f.folds ? (
+    <View className="items-start border-t border-surface-border pt-2"><FoldToggle open={f.open} hidden={f.hidden} onPress={f.toggle} /></View>
+  ) : null
 
   return (
     <View className="gap-4">
       {needs.length > 0 ? (
-        <View onLayout={layout}>
-          <View className="mb-1 flex-row items-center gap-2">
-            <TriangleAlert size={16} color={semanticInk[isDark ? 'dark' : 'light'].warning} />
-            <AppText variant="subheading" color="warning">
-              {t('settings.data.import.exercises.needsChoice', { count: needs.length })}
-            </AppText>
-          </View>
-          {needs.map((e) => <Row key={e.source_name} exercise={e} choice={unset} onOpen={onOpen} />)}
+        <View
+          onLayout={atNeeds}
+          className={`rounded-xl border-[1.5px] px-4 py-2 ${flash ? 'border-brand-500 bg-brand-500/10' : 'border-warning-500 bg-surface-raised'}`}
+        >
+          <GroupHeader
+            icon={TriangleAlert}
+            color={ink.warning}
+            title={t('settings.data.import.exercises.needsChoice', { count: needs.length })}
+            right={suggestable >= 2 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={props.onAcceptSuggestions}
+                style={{ minHeight: TOUCH_MIN }}
+                className={`justify-center px-1 active:opacity-70 ${interactive('hover:opacity-80')}`}
+              >
+                <AppText variant="subheading" color="brand">{t('settings.data.import.exercises.useSuggestions', { count: suggestable })}</AppText>
+              </Pressable>
+            ) : undefined}
+          />
+          <Rows rows={needs}>{(e) => <NeedsRow exercise={e} props={props} />}</Rows>
         </View>
       ) : null}
-      <FoldedGroup title={t('settings.data.import.exercises.willCreate', { count: created.length })} rows={created} choices={choices} onOpen={onOpen} />
-      <FoldedGroup title={t('settings.data.import.exercises.matched', { count: matched.length })} rows={matched} choices={choices} onOpen={onOpen} />
+      {created.length > 0 ? (
+        <Card className="py-2" onLayout={atCreated}>
+          <GroupHeader icon={Plus} color={ink.info} title={t('settings.data.import.exercises.willCreate', { count: created.length })} />
+          <Rows rows={createdFold.shown}>
+            {(e) => <CreatedRow exercise={e} choice={choiceOf(e) as Extract<RowChoice, { kind: 'new' }>} onPress={() => props.onCreate(e.source_name)} />}
+          </Rows>
+          {foldToggle(createdFold)}
+        </Card>
+      ) : null}
+      {matched.length > 0 ? (
+        <Card className="py-2" onLayout={atMatched}>
+          <GroupHeader icon={Check} color={ink.success} title={t('settings.data.import.exercises.matched', { count: matched.length })} />
+          <Rows rows={matchedFold.shown}>
+            {(e) => <MatchedRow exercise={e} choice={choiceOf(e)} onPress={() => props.onOpen(e.source_name)} />}
+          </Rows>
+          {foldToggle(matchedFold)}
+        </Card>
+      ) : null}
     </View>
   )
 }

@@ -3,9 +3,10 @@ import { View, type ScrollViewInstance, type LayoutChangeEvent } from 'react-nat
 import { router } from 'expo-router'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import {
-  apiErrorCode, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount, importErrorMessage,
-  initialChoices, previewErrorMessage, previewOptions, reviewBlockers, useTranslation, warningLine,
-  type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ReviewChoices, type RowChoice,
+  acceptSuggestions, apiErrorCode, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount,
+  importErrorMessage, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningLine,
+  type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ResultSummary,
+  type ReviewChoices, type RowChoice,
 } from '@lyftr/shared'
 import { ActivityIndicator } from 'react-native'
 import { Alert, AppText, Card, FieldHeader, FormPage, IconTileGroup, RequiredLegend, useDiscardGuard } from '../ui'
@@ -16,8 +17,11 @@ import { useTheme } from '../../theme/useTheme'
 import { ExercisePicker } from '../workouts/ExercisePicker'
 import { ImportChoiceSheet } from './ImportChoiceSheet'
 import { ImportExerciseList } from './ImportExerciseList'
+import { ImportExerciseSummary, type ExerciseGroup } from './ImportExerciseSummary'
 import { ImportNewExerciseSheet } from './ImportNewExerciseSheet'
 import { ImportResultView } from './ImportResultView'
+import { ImportRunning } from './ImportRunning'
+import { ImportSummaryCard } from './ImportSummaryCard'
 
 const KEEP_AWAKE_TAG = 'lyftr-import'
 const SCROLL_MARGIN = 12
@@ -33,6 +37,7 @@ export function ImportReview() {
   const file = useImportDraft((s) => s.file)
   const preview = useImportDraft((s) => s.preview)
   const [result, setResult] = useState<ImportResult | null>(null)
+  const [summary, setSummary] = useState<ResultSummary | null>(null)
 
   // No draft (a reload, a deep link): there is nothing to review, so go back to Import & export.
   useEffect(() => {
@@ -66,7 +71,7 @@ export function ImportReview() {
   const [pickFor, setPickFor] = useState<string | null>(null)
   const [newFor, setNewFor] = useState<string | null>(null)
   const scrollRef = useRef<ScrollViewInstance>(null)
-  const pos = useRef({ exercises: 0, needs: 0, unit: 0, dateOrder: 0 })
+  const pos = useRef({ ask: 0, unit: 0, dateOrder: 0, exercises: 0, list: 0, needs: 0, created: 0, matched: 0 })
   const [flash, setFlash] = useState<ImportBlocker | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(flashTimer.current), [])
@@ -84,16 +89,23 @@ export function ImportReview() {
   const byName = useMemo(() => new Map((preview?.exercises ?? []).map((e) => [e.source_name, e])), [preview])
   const set = (name: string, choice: RowChoice) => setChoices((p) => ({ ...p, [name]: choice }))
   const scrollTo = (y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, y - SCROLL_MARGIN), animated: true })
-  const scrollToNeeds = () => scrollTo(pos.current.exercises + pos.current.needs)
+  const groupY = (g: ExerciseGroup) => pos.current.exercises + pos.current.list + pos.current[g]
+  const scrollToNeeds = () => scrollTo(groupY('needs'))
   // A tap on the disabled action: take the person to the first thing it is waiting for and ring it.
   const showFirstUnmet = (first: ImportBlocker | undefined) => {
     if (!first || first === 'nothing_new') return
-    scrollTo(first === 'unit' ? pos.current.unit : first === 'date_order' ? pos.current.dateOrder : pos.current.exercises + pos.current.needs)
+    scrollTo(first === 'unit' ? pos.current.ask + pos.current.unit : first === 'date_order' ? pos.current.ask + pos.current.dateOrder : groupY('needs'))
     setFlash(first)
     clearTimeout(flashTimer.current)
     flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS)
   }
   const ring = (b: ImportBlocker) => `-mx-2 rounded-xl border-2 px-2 py-1 ${flash === b ? 'border-brand-500 bg-brand-500/10' : 'border-transparent'}`
+  const place = (k: 'ask' | 'unit' | 'dateOrder' | 'exercises' | 'list') => (ev: LayoutChangeEvent) => { pos.current[k] = ev.nativeEvent.layout.y }
+  const placeAsk = place('ask')
+  const placeUnit = place('unit')
+  const placeDateOrder = place('dateOrder')
+  const placeExercises = place('exercises')
+  const placeList = place('list')
 
   // The date order changes how the file reads (its range and what is already held), so the
   // preview is asked again; the person's exercise choices ride over to the new one.
@@ -127,6 +139,7 @@ export function ImportReview() {
     try {
       const done = await client.importAPI.run(file.part, buildOptions(state))
       guard.allowLeave()
+      setSummary(resultSummary(preview, choices))
       setResult(done)
       useImportDraft.getState().clear()
     } catch (cause) {
@@ -147,7 +160,7 @@ export function ImportReview() {
         primary={{ label: t('settings.data.import.result.view'), onPress: () => router.replace('/workouts') }}
         secondary={{ label: t('settings.data.import.result.done'), onPress: goData }}
       >
-        <ImportResultView result={result} />
+        <ImportResultView result={result} summary={summary} />
       </FormPage>
     )
   }
@@ -163,8 +176,8 @@ export function ImportReview() {
   const newCurrent = newExercise && choices[newExercise.source_name]?.kind === 'new' ? (choices[newExercise.source_name] as Extract<RowChoice, { kind: 'new' }>) : null
   const firstUnmet = blockers[0]
   const errorText = failure ? importErrorMessage(failure.cause, t, 'settings.data.import.failed') : null
-  const range = preview.first_date
-    ? t('settings.data.import.summary.range', { from: formatDay(preview.first_date, 'monthDayYear'), to: formatDay(preview.last_date, 'monthDayYear') })
+  const resultingRange = dateOrder && !dateBusy && preview.first_date
+    ? t('settings.data.import.dateOrder.range', { from: formatDay(preview.first_date, 'monthDayYear'), to: formatDay(preview.last_date, 'monthDayYear') })
     : null
 
   return (
@@ -174,7 +187,7 @@ export function ImportReview() {
       guard={guard}
       scrollRef={scrollRef}
       error={errorText}
-      hint={running ? t('settings.data.import.running') : firstUnmet ? t(blockerKey(firstUnmet)) : null}
+      hint={running ? null : firstUnmet ? t(blockerKey(firstUnmet)) : null}
       primary={{
         label: t('settings.data.import.submit', { count }),
         onPress: () => { void run() },
@@ -184,86 +197,101 @@ export function ImportReview() {
       }}
       // After an error the row is the import button alone, which is the retry: a Cancel or a
       // Try again beside it wraps its label at 320. Back (through the discard guard) still leaves.
-      secondary={errorText ? undefined : { label: t('common.cancel'), onPress: goData }}
+      secondary={errorText || running ? undefined : { label: t('common.cancel'), onPress: goData }}
     >
-      {anyAsked ? <RequiredLegend /> : null}
+      {running ? (
+        <ImportRunning name={file.name} workouts={count} firstDate={preview.first_date} lastDate={preview.last_date} />
+      ) : (
+        <>
+          <ImportSummaryCard name={file.name} preview={preview} count={count} />
 
-      <Card className="gap-1">
-        <AppText variant="bodySemibold" numberOfLines={2}>{file.name}</AppText>
-        <AppText variant="body" color="secondary">
-          {t('settings.data.import.summary.line', {
-            workouts: t('settings.data.import.summary.workouts', { count: preview.workouts }),
-            sets: t('settings.data.import.summary.sets', { count: preview.sets }),
-          })}
-        </AppText>
-        {range ? <AppText variant="caption" color="muted">{range}</AppText> : null}
-        {preview.already_imported > 0 ? (
-          <AppText variant="caption" color="muted">{t('settings.data.import.summary.alreadyImported', { count: preview.already_imported })}</AppText>
-        ) : null}
-      </Card>
-
-      {nothingNew ? (
-        <Alert variant="info" size="compact">
-          <AppText variant="bodySemibold">{t('settings.data.import.summary.nothingNew.title')}</AppText>
-          {'\n'}{t('settings.data.import.summary.nothingNew.body')}
-        </Alert>
-      ) : null}
-
-      {asked.unit ? (
-        <View className={ring('unit')} onLayout={(ev: LayoutChangeEvent) => { pos.current.unit = ev.nativeEvent.layout.y }}>
-          <FieldHeader icon={Scale} label={t('settings.data.import.unit.label')} required />
-          <IconTileGroup
-            label={t('settings.data.import.unit.label')}
-            options={[{ value: 'kg', label: t('settings.data.import.unit.kg') }, { value: 'lb', label: t('settings.data.import.unit.lb') }]}
-            value={unit}
-            onChange={setUnit}
-          />
-          <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.unit.help')}</AppText>
-        </View>
-      ) : null}
-
-      {asked.dateOrder ? (
-        <View className={ring('date_order')} onLayout={(ev: LayoutChangeEvent) => { pos.current.dateOrder = ev.nativeEvent.layout.y }}>
-          <FieldHeader icon={CalendarDays} label={t('settings.data.import.dateOrder.label')} required />
-          <IconTileGroup
-            label={t('settings.data.import.dateOrder.label')}
-            options={[{ value: 'dmy', label: t('settings.data.import.dateOrder.dmy') }, { value: 'mdy', label: t('settings.data.import.dateOrder.mdy') }]}
-            value={dateOrder}
-            onChange={(v) => { void pickDateOrder(v) }}
-          />
-          <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.dateOrder.help')}</AppText>
-          {dateBusy ? (
-            <View className="mt-2 flex-row items-center gap-2">
-              <ActivityIndicator color={accent} />
-              <AppText variant="caption" color="muted">{t('settings.data.import.dateOrder.busy')}</AppText>
-            </View>
-          ) : null}
-          {dateFailure ? (
-            <Alert variant="error" size="compact" className="mt-2">
-              {previewErrorMessage(dateFailure.cause, t, 'settings.data.import.dateOrder.failed')}
+          {nothingNew ? (
+            <Alert variant="info" size="compact">
+              <AppText variant="bodySemibold">{t('settings.data.import.summary.nothingNew.title')}</AppText>
+              {'\n'}{t('settings.data.import.summary.nothingNew.body')}
             </Alert>
           ) : null}
-        </View>
-      ) : null}
 
-      <View className={ring('exercises')} onLayout={(ev: LayoutChangeEvent) => { pos.current.exercises = ev.nativeEvent.layout.y }}>
-        <AppText variant="subheading" className="mb-2">{t('settings.data.import.exercises.title')}</AppText>
-        <ImportExerciseList
-          exercises={preview.exercises ?? []}
-          choices={choices}
-          onOpen={setActive}
-          onNeedsLayout={(y) => { pos.current.needs = y }}
-        />
-      </View>
+          {anyAsked ? (
+            <View className="gap-2" onLayout={placeAsk}>
+              <View className="flex-row items-center justify-between gap-3">
+                <AppText variant="heading">{t('settings.data.import.ask.title')}</AppText>
+                <RequiredLegend />
+              </View>
+              <Card className="gap-4">
+                {asked.unit ? (
+                  <View className={ring('unit')} onLayout={placeUnit}>
+                    <FieldHeader icon={Scale} label={t('settings.data.import.unit.label')} required />
+                    <IconTileGroup
+                      label={t('settings.data.import.unit.label')}
+                      options={[{ value: 'kg', label: t('settings.data.import.unit.kg') }, { value: 'lb', label: t('settings.data.import.unit.lb') }]}
+                      value={unit}
+                      onChange={setUnit}
+                    />
+                    <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.unit.help')}</AppText>
+                  </View>
+                ) : null}
+                {asked.unit && asked.dateOrder ? <View className="h-px bg-surface-border" /> : null}
+                {asked.dateOrder ? (
+                  <View className={ring('date_order')} onLayout={placeDateOrder}>
+                    <FieldHeader icon={CalendarDays} label={t('settings.data.import.dateOrder.label')} required />
+                    <IconTileGroup
+                      label={t('settings.data.import.dateOrder.label')}
+                      options={[{ value: 'dmy', label: t('settings.data.import.dateOrder.dmy') }, { value: 'mdy', label: t('settings.data.import.dateOrder.mdy') }]}
+                      value={dateOrder}
+                      onChange={(v) => { void pickDateOrder(v) }}
+                    />
+                    <AppText variant="caption" color="muted" className="mt-2">
+                      {resultingRange ? `${t('settings.data.import.dateOrder.help')} ${resultingRange}` : t('settings.data.import.dateOrder.help')}
+                    </AppText>
+                    {dateBusy ? (
+                      <View className="mt-2 flex-row items-center gap-2">
+                        <ActivityIndicator color={accent} />
+                        <AppText variant="caption" color="muted">{t('settings.data.import.dateOrder.busy')}</AppText>
+                      </View>
+                    ) : null}
+                    {dateFailure ? (
+                      <Alert variant="error" size="compact" className="mt-2">
+                        {previewErrorMessage(dateFailure.cause, t, 'settings.data.import.dateOrder.failed')}
+                      </Alert>
+                    ) : null}
+                  </View>
+                ) : null}
+              </Card>
+            </View>
+          ) : null}
 
-      {(preview.warnings ?? []).length > 0 ? (
-        <View className="gap-1.5">
-          <AppText variant="subheading">{t('settings.data.import.notes.title')}</AppText>
-          {(preview.warnings ?? []).map((w, i) => (
-            <AppText key={`${w.code}-${w.detail ?? ''}-${i}`} variant="caption" color="muted">{warningLine(w, t)}</AppText>
-          ))}
-        </View>
-      ) : null}
+          <View className="gap-3" onLayout={placeExercises}>
+            <View className="flex-row items-baseline justify-between gap-3">
+              <AppText variant="heading">{t('settings.data.import.exercises.title')}</AppText>
+              <AppText variant="caption" color="muted">{t('settings.data.import.exercises.names', { count: (preview.exercises ?? []).length })}</AppText>
+            </View>
+            <ImportExerciseSummary choices={choices} onJump={(g) => scrollTo(groupY(g))} />
+            <View onLayout={placeList}>
+              <ImportExerciseList
+                exercises={preview.exercises ?? []}
+                choices={choices}
+                flash={flash === 'exercises'}
+                onOpen={setActive}
+                onChoose={set}
+                onFind={setPickFor}
+                onCreate={setNewFor}
+                onAcceptSuggestions={() => setChoices((p) => acceptSuggestions(preview, p))}
+                onGroupLayout={(g, y) => { pos.current[g] = y }}
+              />
+            </View>
+          </View>
+
+          {(preview.warnings ?? []).length > 0 ? (
+            <View className="gap-1.5">
+              <AppText variant="subheading">{t('settings.data.import.notes.title')}</AppText>
+              {(preview.warnings ?? []).map((w, i) => (
+                <AppText key={`${w.code}-${w.detail ?? ''}-${i}`} variant="caption" color="muted">{warningLine(w, t)}</AppText>
+              ))}
+            </View>
+          ) : null}
+        </>
+      )}
 
       <ImportChoiceSheet
         exercise={activeExercise}

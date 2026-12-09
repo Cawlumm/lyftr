@@ -1,39 +1,95 @@
-import { View, useWindowDimensions } from 'react-native'
-import { formatNumber, semanticInk, useTranslation, warningLine, type ImportResult } from '@lyftr/shared'
-import { AppText, Card } from '../ui'
-import { CheckCircle2 } from '../ui/icons'
+import { Pressable, View } from 'react-native'
+import { router } from 'expo-router'
+import { formatDay, formatNumber, semanticInk, useTranslation, warningLine, type ImportResult, type ResultSummary } from '@lyftr/shared'
+import { AppText, Card, IconTile, MonthBars, StatTile, TOUCH_MIN } from '../ui'
+import { CheckCircle2, ChevronRight, CopyCheck, Dumbbell, Plus } from '../ui/icons'
+import { interactive } from '../ui/interaction'
+import { linkProps } from '../ui/link'
+import { monthsLabel } from './ImportSummaryCard'
 import { useTheme } from '../../theme/useTheme'
 
-// Roughly the share of the screen the centred block takes, so a short result is not stranded at
-// the top of an empty page.
-const BLOCK_SHARE = 0.55
+const num = (n: number) => formatNumber(n, { grouped: true })
 
-function Count({ label, value }: { label: string; value: number }) {
-  return (
-    <View className="flex-row items-center justify-between py-2">
-      <AppText variant="body" color="secondary" className="flex-1 pr-3">{label}</AppText>
-      <AppText variant="numeric">{formatNumber(value, { grouped: true })}</AppText>
+function TopRow({ item, peak, first }: { item: ResultSummary['top'][number]; peak: number; first: boolean }) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const href = item.id !== undefined ? `/workouts/exercise/${item.id}` : null
+  const body = (
+    <View className="min-w-0 flex-1 gap-1.5">
+      <View className="flex-row items-baseline justify-between gap-3">
+        <AppText variant="bodySemibold" className="min-w-0 flex-1" numberOfLines={1}>{item.name}</AppText>
+        <AppText variant="caption" color="secondary">{t('settings.data.import.result.top.sets', { count: item.sets })}</AppText>
+      </View>
+      <View className="h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max(2, Math.round((item.sets / peak) * 100))}%` }} />
+      </View>
     </View>
+  )
+  const border = first ? '' : 'border-t border-surface-border'
+  if (href === null) return <View className={`py-3 ${border}`}>{body}</View>
+  return (
+    <Pressable
+      {...linkProps(href, () => router.push(href as never))}
+      style={{ minHeight: TOUCH_MIN }}
+      className={`flex-row items-center gap-3 py-3 active:opacity-70 ${border} ${interactive('hover:bg-surface-muted', { inset: true })}`}
+    >
+      {body}
+      <ChevronRight size={18} color={colors.txMuted} />
+    </Pressable>
   )
 }
 
-// What the import did: a success mark and the counts as rows, the page's content once it is done.
-export function ImportResultView({ result }: { result: ImportResult }) {
+// What the import did: a success hero with the file's range and months, the three counts as
+// tiles, the exercises it logged most (each a link to its history), and the notes.
+export function ImportResultView({ result, summary }: { result: ImportResult; summary: ResultSummary | null }) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
-  const { height } = useWindowDimensions()
   const warnings = result.warnings ?? []
+  const months = summary?.months ?? []
+  const range = summary?.first_date
+    ? t('settings.data.import.summary.range', { from: formatDay(summary.first_date, 'monthDayYear'), to: formatDay(summary.last_date, 'monthDayYear') })
+    : null
+  const top = summary?.top ?? []
+  const peak = Math.max(1, ...top.map((x) => x.sets))
   return (
-    <View className="justify-center gap-5" style={{ minHeight: Math.round(height * BLOCK_SHARE) }}>
-      <View className="items-center gap-3">
-        <CheckCircle2 size={44} color={semanticInk[isDark ? 'dark' : 'light'].success} />
-        <AppText variant="heading" headingLevel={2} className="text-center">{t('settings.data.import.result.heading')}</AppText>
-      </View>
-      <Card className="px-4 py-1">
-        <Count label={t('settings.data.import.result.rows.imported')} value={result.imported} />
-        {result.created_exercises > 0 ? <Count label={t('settings.data.import.result.rows.created')} value={result.created_exercises} /> : null}
-        {result.skipped_duplicates > 0 ? <Count label={t('settings.data.import.result.rows.skipped')} value={result.skipped_duplicates} /> : null}
+    <View className="gap-5">
+      <Card className="gap-4">
+        <View className="flex-row items-center gap-3">
+          <View className="h-12 w-12 items-center justify-center rounded-full bg-success-500/15">
+            <CheckCircle2 size={26} color={semanticInk[isDark ? 'dark' : 'light'].success} />
+          </View>
+          <View className="min-w-0 flex-1">
+            <AppText variant="heading" headingLevel={2} className="text-[24px] leading-[28px]">{t('settings.data.import.result.heading', { count: result.imported })}</AppText>
+            {range ? <AppText variant="caption" color="secondary" className="mt-1">{range}</AppText> : null}
+          </View>
+        </View>
+        {months.length >= 2 ? (
+          <View className="gap-2">
+            <AppText variant="label" color="secondary" style={{ letterSpacing: 0.6 }}>{t('settings.data.import.summary.perMonth')}</AppText>
+            <MonthBars months={months.map((m) => ({ month: m.month, amount: m.workouts }))} label={monthsLabel(months, t)} />
+          </View>
+        ) : null}
       </Card>
+
+      <View className="flex-row gap-3">
+        <StatTile icon={Dumbbell} value={num(result.imported)} label={t('settings.data.import.result.stat.imported', { count: result.imported })} />
+        {result.created_exercises > 0 ? (
+          <StatTile icon={Plus} value={num(result.created_exercises)} label={t('settings.data.import.result.stat.created', { count: result.created_exercises })} />
+        ) : null}
+        {result.skipped_duplicates > 0 ? (
+          <StatTile icon={CopyCheck} tone="muted" value={num(result.skipped_duplicates)} label={t('settings.data.import.result.stat.skipped', { count: result.skipped_duplicates })} />
+        ) : null}
+      </View>
+
+      {top.length > 0 ? (
+        <View className="gap-2">
+          <AppText variant="subheading" headingLevel={2}>{t('settings.data.import.result.top.title')}</AppText>
+          <Card className="px-4 py-1">
+            {top.map((x, i) => <TopRow key={`${x.id ?? ''}${x.name}`} item={x} peak={peak} first={i === 0} />)}
+          </Card>
+        </View>
+      ) : null}
+
       {warnings.length > 0 ? (
         <View className="gap-1.5">
           <AppText variant="subheading">{t('settings.data.import.notes.title')}</AppText>

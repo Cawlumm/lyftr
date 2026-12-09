@@ -32,19 +32,27 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await page.setViewportSize({ width: 390, height: 844 })
   await pickFile(page)
 
-  await expect(page.getByText('2 workouts, 5 sets')).toBeVisible()
+  await expect(page.getByLabel('2 Workouts')).toBeVisible()
+  await expect(page.getByLabel('5 Sets')).toBeVisible()
   const importBtn = primary(page, 'Import 2 workouts')
   // The file names no unit and one exercise is unknown: neither is guessed for the person.
   await expect(importBtn).toBeDisabled()
-  await expect(page.getByText('Needs a choice (1)')).toBeVisible()
+  await expect(page.getByText('Need your choice (1)')).toBeVisible()
   await expect(page.getByText('Matched (1)')).toBeVisible()
   expect(await noHorizontalScroll(page)).toBe(true)
 
   await page.getByRole('radio', { name: 'kg', exact: true }).click()
   await expect(importBtn).toBeDisabled()
 
-  await page.getByRole('button', { name: new RegExp(LIFT) }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Create as a new exercise' }).click()
+  // The row offers what it can inline: Create new when nothing in the catalog resembles the name,
+  // else a suggestion and Other…, whose sheet holds the create option.
+  const createNow = page.getByRole('button', { name: `Create new: ${LIFT}` })
+  if (await createNow.count()) {
+    await createNow.click()
+  } else {
+    await page.getByRole('button', { name: `Other…: ${LIFT}` }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Create as a new exercise' }).click()
+  }
   const sheet = page.getByRole('dialog')
   await expect(sheet.getByText(LIFT, { exact: true })).toBeVisible()
   await sheet.getByRole('button', { name: 'Use this' }).click()
@@ -57,8 +65,9 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await expect(importBtn).toBeEnabled()
   await importBtn.click()
 
-  await expect(page.getByText('2 workouts imported')).toBeVisible()
-  await expect(page.getByText('1 new exercise created')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '2 workouts are in Lyftr' })).toBeVisible()
+  await expect(page.getByText('Workouts imported')).toBeVisible()
+  await expect(page.getByText('Exercise created')).toBeVisible()
   expect(await noHorizontalScroll(page)).toBe(true)
 
   await primary(page, 'View workouts').click()
@@ -70,4 +79,34 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await expect(page.getByText('2 are already in Lyftr and will be skipped')).toBeVisible()
   await expect(page.getByText('Nothing new in this file')).toBeVisible()
   await expect(primary(page, /^Import 0 workouts$/)).toBeDisabled()
+})
+
+// Three names the catalog only resembles: each row offers its best match inline, one tap takes it,
+// and "Use suggestions" settles the rest together.
+test('a suggestion is taken inline and Use suggestions settles the others', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const names = [`Zz Atlas Stones ${TAG}`, `Zz Balance Board ${TAG}`, `Zz Atlas Stone Trainer ${TAG}`]
+  const suggest = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n' +
+    names.map((n) => `2026-04-02 18:30:${rand()},Suggest Day ${TAG},45m,${n},1,40,12`).join('\n') + '\n'
+  await page.goto('/settings/data')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /Import workouts \(CSV\)/ }).locator('visible=true').first().click()
+  await (await chooser).setFiles({ name: 'suggest.csv', mimeType: 'text/csv', buffer: Buffer.from(suggest) })
+
+  await expect(page.getByText('Need your choice (3)')).toBeVisible()
+  const importBtn = primary(page, 'Import 1 workout')
+  await expect(importBtn).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Use suggestions (3)' })).toBeVisible()
+
+  // The inline suggestion is the chip that is not "Other…".
+  await page.getByRole('button', { name: new RegExp(`^(?!Other…).*: ${names[0]}$`) }).click()
+  await expect(page.getByText('Need your choice (2)')).toBeVisible()
+  await expect(page.getByText('Matched (1)')).toBeVisible()
+  await expect(importBtn).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Use suggestions (2)' }).click()
+  await expect(page.getByText('Matched (3)')).toBeVisible()
+  await expect(page.getByText(/Need your choice/)).toHaveCount(0)
+  await expect(importBtn).toBeEnabled()
+  expect(await noHorizontalScroll(page)).toBe(true)
 })
