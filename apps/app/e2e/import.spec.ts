@@ -90,8 +90,10 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
 test('a suggestion is taken inline and Use suggestions settles the others', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const names = [`Zz Atlas Stones ${TAG}`, `Zz Balance Board ${TAG}`, `Zz Atlas Stone Trainer ${TAG}`]
+  // One timestamp for every row: the three names are one workout.
+  const at = `2026-04-02 18:30:${rand()}`
   const suggest = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n' +
-    names.map((n) => `2026-04-02 18:30:${rand()},Suggest Day ${TAG},45m,${n},1,40,12`).join('\n') + '\n'
+    names.map((n) => `${at},Suggest Day ${TAG},45m,${n},1,40,12`).join('\n') + '\n'
   await page.goto('/settings/data')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: /Import workouts \(CSV\)/ }).locator('visible=true').first().click()
