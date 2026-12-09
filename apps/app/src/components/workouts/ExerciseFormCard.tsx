@@ -203,7 +203,7 @@ function ExerciseFormCardBase({
             </View>
           </View>
           {set.rpe ? (
-            <AppText variant="caption" color="muted" className="pl-11" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.set.rpeValue', { value: formatRpe(set.rpe) })}</AppText>
+            <AppText variant="caption" color="muted" className="pl-1" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.set.rpeValue', { value: formatRpe(set.rpe) })}</AppText>
           ) : null}
           </View>
           )

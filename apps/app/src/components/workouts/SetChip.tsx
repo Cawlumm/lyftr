@@ -31,7 +31,7 @@ export function SetChip({ set, isBest, unit }: { set: WorkoutSet; isBest: boolea
       >
         {text}
       </AppText>
-      {rpe ? <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{rpe}</AppText> : null}
+      {rpe ? <AppText variant="caption" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>{rpe}</AppText> : null}
     </View>
   )
 }

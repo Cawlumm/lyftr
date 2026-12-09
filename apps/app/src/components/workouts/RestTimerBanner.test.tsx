@@ -62,3 +62,13 @@ it('keeps the caption for a rest outside a superset', async () => {
   await act(async () => {})
   expect(screen.queryByTestId('rest-round-chip')).toBeNull()
 })
+
+it('names a warm-up and the working set after it by their own numbers', async () => {
+  const ex = mk(1, 'Bench Press', null, true)
+  ex.sets = ex.sets.map((s, i) => ({ ...s, is_warmup: i === 0 })) as typeof ex.sets
+  seed([ex])
+  useWorkoutSession.getState().startRest(60, 0, 0)
+  await render(<RestTimerBanner />)
+  await act(async () => {})
+  expect(screen.getByText('Warm-up 1 done · set 1 next')).toBeTruthy()
+})

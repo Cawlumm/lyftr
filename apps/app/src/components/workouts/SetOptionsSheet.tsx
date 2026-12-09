@@ -51,6 +51,7 @@ export function SetOptionsSheet({
             onPress={() => onWarmupChange(!isWarmup)}
             accessible={false}
             importantForAccessibility="no"
+            focusable={false}
             tabIndex={-1}
             className="min-h-11 flex-1 justify-center"
           >
@@ -106,10 +107,6 @@ export type SetOrdinal = { warmup: boolean; ordinal: number }
 // What a set is called on screen and to a screen reader: "Set 2", or "Warm-up 1".
 export const setOrdinalLabel = (t: Translate, o: SetOrdinal): string =>
   t(o.warmup ? 'workouts.set.warmupNumbered' : 'workouts.set.numbered', { number: o.ordinal })
-
-// The {{number}} for copy that already says "set": the working number, or "Warm-up 1".
-export const setOrdinalNumber = (t: Translate, o: SetOrdinal): string | number =>
-  o.warmup ? t('workouts.set.warmupNumbered', { number: o.ordinal }) : o.ordinal
 
 // The state a set carries, in words: "Warm-up · RPE 8". Empty for a plain set.
 export function setOptionsSummary(t: Translate, isWarmup: boolean, rpe: number | undefined): string {

@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
@@ -108,5 +109,23 @@ describe('SetOptionsButton', () => {
   it('the text variant says "Set options" for a plain set', async () => {
     await render(<SetOptionsButton variant="text" {...props} />)
     expect(screen.getByText('Set options')).toBeTruthy()
+  })
+})
+
+describe('RpeChips on web', () => {
+  const os = Platform.OS
+  beforeEach(() => { Platform.OS = 'web' })
+  afterEach(() => { Platform.OS = os })
+
+  it('is one Tab stop and the arrow keys move and choose', async () => {
+    const onChange = jest.fn()
+    await render(<RpeChips value={8} onChange={onChange} />)
+    const chips = screen.getAllByRole('radio')
+    expect(chips.filter((c) => c.props.tabIndex === 0)).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: 'RPE 8' }).props.tabIndex).toBe(0)
+    await fireEvent(screen.getByRole('radio', { name: 'RPE 8' }), 'keyDown', { key: 'ArrowRight', preventDefault: () => {} })
+    expect(onChange).toHaveBeenLastCalledWith(8.5)
+    await fireEvent(screen.getByRole('radio', { name: 'RPE 8' }), 'keyDown', { key: 'ArrowLeft', preventDefault: () => {} })
+    expect(onChange).toHaveBeenLastCalledWith(7.5)
   })
 })
