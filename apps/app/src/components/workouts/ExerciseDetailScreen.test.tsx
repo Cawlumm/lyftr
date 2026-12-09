@@ -282,3 +282,47 @@ describe('ExerciseDetailScreen photo', () => {
     expect(photo).not.toHaveBeenCalled()
   })
 })
+
+describe('ExerciseDetailScreen tracking type', () => {
+  const catalog: Exercise = { ...base, tracking_type: 'weight_reps', tracking_type_overridden: false }
+
+  it('ExerciseDetailScreen: catalog exercise can change and reset its tracking type', async () => {
+    const set = jest.spyOn(client.exerciseAPI, 'setTrackingType').mockResolvedValue({ ...catalog, tracking_type: 'time', tracking_type_overridden: true })
+    const clear = jest.spyOn(client.exerciseAPI, 'clearTrackingType').mockResolvedValue(catalog)
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    expect(screen.queryByText('Reset to default')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(set).toHaveBeenCalledWith(5, 'time'))
+    expect(await screen.findByRole('button', { name: 'Tracking: Time' })).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Time' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Reset to default' }))
+    await waitFor(() => expect(clear).toHaveBeenCalledWith(5))
+    expect(await screen.findByRole('button', { name: 'Tracking: Weight and reps' })).toBeTruthy()
+  })
+
+  it('ExerciseDetailScreen: override failure stays in the sheet', async () => {
+    const set = jest.spyOn(client.exerciseAPI, 'setTrackingType').mockRejectedValue(new Error('boom'))
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Distance and time' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(set).toHaveBeenCalled())
+    expect(await screen.findByText("Can't reach the server right now.")).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tracking: Weight and reps' })).toBeTruthy()
+  })
+
+  it('ExerciseDetailScreen: custom exercise has no override row', async () => {
+    await load({ ...customRow, tracking_type: 'weight_reps' })
+    expect(screen.queryByRole('button', { name: /^Tracking:/ })).toBeNull()
+  })
+
+  it('has no row on a server that does not send the type', async () => {
+    await load(base)
+    expect(screen.queryByRole('button', { name: /^Tracking:/ })).toBeNull()
+  })
+})

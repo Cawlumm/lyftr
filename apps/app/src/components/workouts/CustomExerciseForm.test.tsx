@@ -240,7 +240,7 @@ describe('CustomExerciseForm', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1)
     expect(mockRouter.replace).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'body-only', category: 'strength',
+      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'body-only', category: 'strength', tracking_type: 'weight_reps',
     }))
   })
 
@@ -393,6 +393,30 @@ describe('CustomExerciseForm edge cases', () => {
   })
 })
 
+describe('CustomExerciseForm tracking', () => {
+  it('CustomExerciseForm: category default moves tracking until the user picks', async () => {
+    const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
+    await renderCreate()
+    expect(screen.getByRole('radio', { name: 'Weight and reps', checked: true })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
+    expect(screen.getByRole('radio', { name: 'Distance and time', checked: true })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Stretching' }))
+    expect(screen.getByRole('radio', { name: 'Time', checked: true })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Reps only' }))
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
+    expect(screen.getByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    await pickFromList()
+    await pressCreate()
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
+  })
+
+  it('is not starred: it always holds a value', async () => {
+    await renderCreate()
+    expect(screen.getAllByText('Tracking').length).toBe(1)
+  })
+})
+
 describe('CustomExerciseForm edit', () => {
   const existing: Exercise = { ...saved, equipment: 'dumbbell', category: 'stretching', secondary_muscles: ['hamstrings'], description: 'Slow', instructions: ['Slow', 'Hold'] }
   const renderEdit = async (ex: Exercise = existing) => {
@@ -410,9 +434,21 @@ describe('CustomExerciseForm edit', () => {
     await pressCreate('Save')
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled())
     expect(update).toHaveBeenCalledWith(7, {
-      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'dumbbell', category: 'stretching',
+      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'dumbbell', category: 'stretching', tracking_type: 'weight_reps',
       secondary_muscles: ['hamstrings'], instructions: ['Slow', 'Hold'], description: 'Slow\nHold',
     })
+  })
+
+  it('CustomExerciseForm edit keeps the stored tracking type', async () => {
+    const update = jest.spyOn(client.exerciseAPI, 'update').mockResolvedValue(saved)
+    await renderEdit({ ...existing, tracking_type: 'reps' })
+    expect(await screen.findByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    // Changing the category of a saved exercise leaves its type alone.
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
+    expect(screen.getByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    await pressCreate('Save')
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
   })
 
   it('a row holding slugs the form no longer offers starts from what it offers, and asks for the main muscle again', async () => {
