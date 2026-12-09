@@ -1,4 +1,4 @@
-import { exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange } from './workoutSets'
+import { apiSetToForm, formSetToReq, newFormSet, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange } from './workoutSets'
 
 describe('exerciseFractions', () => {
   const sets = (...done: boolean[]) => ({ sets: done.map((completed) => ({ completed })) })
@@ -77,5 +77,33 @@ describe('numericRange', () => {
 
   it('shows an em dash for no values', () => {
     expect(numericRange([])).toBe('—')
+  })
+})
+
+describe('set form mapping', () => {
+  const full = { set_number: 2, reps: 5, weight: 225, duration: 90, distance: 400, rpe: 8.5, is_warmup: true }
+
+  it('round-trips duration, distance, rpe and is_warmup through form and back', () => {
+    for (const unit of ['lbs', 'kg']) {
+      const form = apiSetToForm(full, unit)
+      expect(form).toMatchObject({ duration: 90, distance: 400, rpe: 8.5, is_warmup: true })
+      const req = formSetToReq(form, unit)
+      expect(req).toMatchObject({ set_number: 2, reps: 5, duration: 90, distance: 400, rpe: 8.5, is_warmup: true })
+      expect(req.weight).toBeCloseTo(225, 6)
+    }
+  })
+
+  it('leaves absent fields absent, never 0', () => {
+    const form = apiSetToForm({ set_number: 1, reps: 8, weight: 100 }, 'lbs')
+    expect(Object.keys(form).sort()).toEqual(['reps', 'set_number', 'weight'])
+    expect(Object.keys(formSetToReq(form, 'lbs')).sort()).toEqual(['reps', 'set_number', 'weight'])
+  })
+
+  it('keeps an explicit is_warmup=false', () => {
+    expect(apiSetToForm({ set_number: 1, reps: 1, weight: 1, is_warmup: false }, 'lbs').is_warmup).toBe(false)
+  })
+
+  it('a new set is not a warm-up and carries no other extras', () => {
+    expect(newFormSet(3)).toEqual({ set_number: 3, reps: 0, weight: 0, is_warmup: false })
   })
 })
