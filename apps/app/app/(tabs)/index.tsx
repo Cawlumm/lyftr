@@ -9,7 +9,7 @@ import {
 import {
   Activity, ArrowRight, BookOpen, ChevronRight, Dumbbell, Flame, Play, Plus, Scale, Timer, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
-import { isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { trackingTypeOf, formatSet, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
@@ -295,8 +295,10 @@ export default function Dashboard() {
   const muscleMap = new Map<string, number>()
   workouts.forEach((w) => {
     (w.exercises ?? []).forEach((ex) => {
+      const n = muscleBalanceSets(ex)
+      if (n === 0) return
       const mg = ex.exercise?.muscle_group || 'other'
-      muscleMap.set(mg, (muscleMap.get(mg) || 0) + (ex.sets ?? []).length)
+      muscleMap.set(mg, (muscleMap.get(mg) || 0) + n)
     })
   })
   const muscleData = Array.from(muscleMap.entries())
@@ -311,7 +313,7 @@ export default function Dashboard() {
     muscleSparklines.set(name, sparklineWorkouts.map((w) =>
       (w.exercises ?? [])
         .filter((ex) => ex.exercise?.muscle_group === name)
-        .reduce((s, ex) => s + (ex.sets ?? []).length, 0)
+        .reduce((s, ex) => s + muscleBalanceSets(ex), 0)
     ))
   })
   const topMuscle = muscleData[0]?.name ?? null
@@ -582,7 +584,7 @@ export default function Dashboard() {
   // ── Last workout ──
   const lastWorkoutCard = lastWorkout ? (() => {
     const exs = lastWorkout.exercises ?? []
-    const totalSets = exs.reduce((s, ex) => s + (ex.sets ?? []).length, 0)
+    const totalSets = countWorkingSets(lastWorkout)
     const totalVolume = displayVolume(calcVolume(lastWorkout), unit)
     const mins = Math.round(lastWorkout.duration / 60)
     return (
@@ -606,7 +608,9 @@ export default function Dashboard() {
           <View className="gap-2.5">
             {exs.slice(0, 4).map((ex, i) => {
               const sets = ex.sets ?? []
-              const best = sets.length > 0 ? sets.reduce((b, s) => (s.weight > b.weight ? s : b), sets[0]) : null
+              const timed = trackingTypeOf(ex.exercise) !== 'weight_reps' && trackingTypeOf(ex.exercise) !== 'reps'
+              const working = sets.filter((s) => !s.is_warmup)
+              const best = working.length > 0 ? working.reduce((b, s) => (s.weight > b.weight ? s : b), working[0]) : null
               return (
                 <View key={ex.id ?? i} className="flex-row items-center gap-2.5">
                   <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} size="row" />
@@ -616,7 +620,9 @@ export default function Dashboard() {
                   </View>
                   {best ? (
                     <Text className="text-xs text-tx-muted" style={{ fontVariant: ['tabular-nums'] }}>
-                      {sets.length}×{best.weight > 0 ? ` ${displayWeight(best.weight, unit)}${wUnit}` : ` ${t('weight.bodyweightShort')}`}
+                      {timed
+                        ? (working.length > 1 ? `${working.length}× ` : '') + formatSet(best, { unit: wUnit, t })
+                        : `${working.length}×${best.weight > 0 ? ` ${displayWeight(best.weight, unit)}${wUnit}` : ` ${t('weight.bodyweightShort')}`}`}
                     </Text>
                   ) : null}
                 </View>

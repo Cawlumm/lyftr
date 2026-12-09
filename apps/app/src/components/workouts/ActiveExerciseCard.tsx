@@ -1,68 +1,20 @@
-import { memo } from 'react'
+import { memo, useRef } from 'react'
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Unlink2, X } from '../ui/icons'
-import { displayToLbs, displayWeight, sanitizeNumericInput, useNumericText, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
+import { displayToLbs, displayWeight, paceLabel, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID } from '../ui'
 import { Icon } from '../ui/Icon'
-import { WEB_BUTTON, interactive } from '../ui/interaction'
+import { WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { ExerciseImage } from './ExerciseImage'
+import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, useNarrow, type SetField, type SetFieldsHandle } from './SetFields'
 import { useTheme } from '../../theme/useTheme'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
 
 const exerciseHref = (id: number) => `/workouts/exercise/${id}` as unknown as Href
 
-
-const CELL = 'h-11 w-full rounded-lg border border-surface-border/60 bg-surface-overlay px-2 text-center font-sans text-base text-tx-primary'
-
-
-// Both cells of a set row. A component rather than two inline TextInputs because each
-// row needs its own text buffer, and these render inside a .map over the sets - a hook
-// cannot be called in a loop.
-//
-// The buffer is half of #141. The parent re-derives `value` from a *number* every
-// keystroke, so typing "12." stores Number("12.") === 12, re-renders as "12", and RN
-// pushes that back into the native field - deleting the separator before the fractional
-// digit can be typed. ExerciseFormCard's WeightCell already had a buffer and says why;
-// this one, which backs the *default* List layout, never got the same treatment, so a
-// decimal weight could not be entered here by any route.
-//
-// No selectTextOnFocus, unlike the log/edit form: these are live sets being corrected
-// mid-workout, so a tap should land where it was aimed rather than replacing the value.
-// That is the case sanitizeNumericInput's first-separator-wins rule exists for - the
-// cursor can sit inside a prefilled "82,5".
-function SetCell({ value, editable, mode, placeholder, placeholderColor, accessibilityLabel, onChange }: {
-  value: string
-  editable: boolean
-  /** Reps are whole; weight takes one decimal separator. */
-  mode: 'numeric' | 'decimal'
-  placeholder: string
-  placeholderColor: string
-  accessibilityLabel: string
-  onChange: (next: string) => void
-}) {
-  const [text, setText] = useNumericText(value)
-  return (
-    <TextInput
-      value={text}
-      editable={editable}
-      onChangeText={(t) => {
-        const v = sanitizeNumericInput(t, mode)
-        setText(v)
-        onChange(v)
-      }}
-      keyboardType={mode === 'numeric' ? 'number-pad' : 'decimal-pad'}
-      inputAccessoryViewID={KEYBOARD_DONE_ID}
-      placeholder={placeholder}
-      placeholderTextColor={placeholderColor}
-      className={`${CELL} ${editable ? '' : 'opacity-40'}`}
-      style={{ fontVariant: ['tabular-nums'] }}
-      accessibilityLabel={accessibilityLabel}
-    />
-  )
-}
 
 interface Props {
   /** Position in the session — rendered as-is in callbacks so the owning screen
@@ -80,7 +32,7 @@ interface Props {
   onNotesChange: (index: number, text: string) => void
   onAddSet: (index: number) => void
   onRemoveSet: (index: number, setIdx: number) => void
-  onUpdateSet: (index: number, setIdx: number, field: 'actual_reps' | 'actual_weight', value: number) => void
+  onUpdateSet: (index: number, setIdx: number, field: SetUpdateField, value: number) => void
   onCompleteSet: (index: number, setIdx: number) => void
   onJumpToExercise: (index: number) => void
   onRequestFinish: () => void
@@ -134,6 +86,12 @@ function ActiveExerciseCardBase({
 }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
+  const type = trackingTypeOf(ex.exercise)
+  const columns = setFieldColumns(type)
+  const narrow = useNarrow()
+  const removeHit = touchTarget(36, 44)
+  // The last field's "next" key lands on the next row's first input.
+  const rowRefs = useRef<(SetFieldsHandle | null)[]>([])
   const allSetsComplete = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
   const completedHere = ex.sets.filter((s) => s.completed).length
   const inSuperset = !!supersetLetter && !!supersetPosition && !!supersetTotal
@@ -157,7 +115,7 @@ function ActiveExerciseCardBase({
           : <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />}
         <Pressable className={`min-w-0 flex-1 ${interactive('rounded-lg hover:opacity-80')}`} {...(Platform.OS === 'web' ? linkProps(`/workouts/exercise/${ex.exercise_id}`, () => router.push(exerciseHref(ex.exercise_id))) : { onPress: () => router.push(exerciseHref(ex.exercise_id)) })}>
           <AppText variant="bodySemibold" numberOfLines={1}>{ex.exercise.name}</AppText>
-          <View className="mt-1 flex-row items-center gap-2">
+          <View className={narrow ? 'mt-1 items-start gap-1' : 'mt-1 flex-row items-center gap-2'}>
             <MuscleBadge muscle={ex.exercise.muscle_group} />
             <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.active.setProgress', { done: completedHere, total: ex.sets.length })}</AppText>
           </View>
@@ -193,56 +151,78 @@ function ActiveExerciseCardBase({
 
       {/* Sets */}
       <View className="gap-2 px-3 pb-3">
-        <View className="flex-row items-center gap-2 px-1">
-          <View className="w-8 items-center"><AppText variant="caption" color="muted">{t('workouts.active.columns.set')}</AppText></View>
-          <View className="flex-1 items-center"><AppText variant="caption" color="muted">{t('workouts.active.columns.reps')}</AppText></View>
-          <View className="flex-1 items-center"><AppText variant="caption" color="muted">{t('common.weightWithUnit', { unit: wUnit })}</AppText></View>
-          <View className="w-12 items-center"><AppText variant="caption" color="muted">{t('workouts.active.columns.done')}</AppText></View>
-          <View className="w-7" />
+        <View className={`flex-row items-center px-1 ${narrow ? 'gap-1' : 'gap-2'}`}>
+          <View className={`${narrow ? 'w-7' : 'w-8'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.set')}</AppText></View>
+          {columns.map((f) => (
+            <View key={f} className="min-w-0 items-center" style={{ flex: setColumnFlex(f) }}><AppText variant="caption" color="muted" numberOfLines={1}>{setColumnLabel(f, wUnit, t, narrow)}</AppText></View>
+          ))}
+          <View className={`${narrow ? 'w-11' : 'w-12'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.done')}</AppText></View>
+          <View className="ml-1 w-9" />
         </View>
         {ex.sets.map((set, setIdx) => {
           const isNextSet = isActive && !set.completed && ex.sets.slice(0, setIdx).every((s) => s.completed)
+          const labelArgs = { number: set.set_number, name: ex.exercise.name }
+          const pace = type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : ''
           return (
             <View
               key={setIdx}
-              className={`flex-row items-center gap-2 rounded-xl border ${set.completed ? 'border-brand-500/20 bg-brand-500/10' : isNextSet ? 'border-brand-500/35 bg-surface-muted/50' : 'border-surface-border/60 bg-surface-muted/30'}`}
+              className={`rounded-xl border ${set.completed ? 'border-brand-500/20 bg-brand-500/10' : isNextSet ? 'border-brand-500/35 bg-surface-muted/50' : 'border-surface-border/60 bg-surface-muted/30'}`}
             >
-              <View className="w-8 items-center py-3">
-                <Text className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{set.set_number}</Text>
+            <View className={`flex-row items-center ${narrow ? 'gap-1' : 'gap-2'}`}>
+              <View className={`${narrow ? 'w-7' : 'w-8'} items-center py-3`}>
+                {set.is_warmup ? <WarmupMark /> : (
+                  <Text className="font-sans-bold text-sm" style={{ color: set.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{set.set_number}</Text>
+                )}
               </View>
-              <View className="flex-1">
-                <SetCell
-                  mode="numeric"
-                  editable={!set.completed}
-                  value={set.actual_reps ? String(set.actual_reps) : ''}
-                  onChange={(v) => onUpdateSet(index, setIdx, 'actual_reps', Number(v) || 0)}
-                  placeholder={set.target_reps > 0 ? String(set.target_reps) : '—'}
-                  placeholderColor={colors.txMuted}
-                  accessibilityLabel={t('workouts.active.repsLabel', { number: set.set_number, name: ex.exercise.name })}
-                />
-              </View>
-              <View className="flex-1">
-                <SetCell
-                  mode="decimal"
-                  editable={!set.completed}
-                  value={set.actual_weight ? String(displayWeight(set.actual_weight, wUnit)) : ''}
-                  onChange={(v) => onUpdateSet(index, setIdx, 'actual_weight', displayToLbs(Number(v) || 0, weightUnit))}
-                  placeholder={set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : '—'}
-                  placeholderColor={colors.txMuted}
-                  accessibilityLabel={t('workouts.active.weightLabel', { number: set.set_number, name: ex.exercise.name })}
-                />
-              </View>
+              <SetFields
+                ref={(r) => { rowRefs.current[setIdx] = r }}
+                type={type}
+                variant="row"
+                unit={wUnit}
+                disabled={set.completed}
+                value={{
+                  weight: displayWeight(set.actual_weight, wUnit),
+                  reps: set.actual_reps,
+                  duration: set.duration,
+                  distance: set.distance,
+                }}
+                onChange={(field: SetField, v: number) => {
+                  if (field === 'reps') onUpdateSet(index, setIdx, 'actual_reps', v)
+                  else if (field === 'weight') onUpdateSet(index, setIdx, 'actual_weight', displayToLbs(v, weightUnit))
+                  else onUpdateSet(index, setIdx, field, v)
+                }}
+                placeholders={{
+                  reps: set.target_reps > 0 ? String(set.target_reps) : '—',
+                  weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : '—',
+                  distance: '—',
+                  duration: '—',
+                }}
+                labels={{
+                  reps: t('workouts.active.repsLabel', labelArgs),
+                  weight: t('workouts.active.weightLabel', labelArgs),
+                  duration: t('workouts.active.timeLabel', labelArgs),
+                  distance: t('workouts.active.distanceLabel', labelArgs),
+                }}
+                inputAccessoryViewID={KEYBOARD_DONE_ID}
+                onNext={setIdx < ex.sets.length - 1 ? () => rowRefs.current[setIdx + 1]?.focus() : undefined}
+              />
               <Pressable
                 onPress={() => onCompleteSet(index, setIdx)}
-                className={`h-11 w-12 items-center justify-center ${set.completed ? 'bg-brand-500' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-brand-600' : 'hover:bg-brand-500/30', { inset: true })}`}
+                className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${set.completed ? 'bg-brand-500' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-brand-600' : 'hover:bg-brand-500/30', { inset: true })}`}
                 accessibilityRole="button"
                 accessibilityLabel={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', { number: set.set_number, name: ex.exercise.name })}
               >
                 <CheckCircle2 size={24} color={set.completed ? '#ffffff' : isNextSet ? accent : colors.txMuted} />
               </Pressable>
-              <Pressable onPress={() => onRemoveSet(index, setIdx)} hitSlop={6} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeSet')} className={`w-7 items-center justify-center ${interactive('rounded hover:opacity-70', { inset: true })}`}>
-                <X size={14} color={colors.txMuted} />
+              <Pressable onPress={() => onRemoveSet(index, setIdx)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeSet')} className={`ml-1 ${removeHit.outer}`} style={removeHit.style}>
+                <View className={`h-11 w-9 items-center justify-center rounded-lg group-hover/hit:bg-surface-muted ${removeHit.inner}`}>
+                  <X size={14} color={colors.txMuted} />
+                </View>
               </Pressable>
+            </View>
+            {pace ? (
+              <AppText variant="caption" color="muted" className="px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{pace}</AppText>
+            ) : null}
             </View>
           )
         })}

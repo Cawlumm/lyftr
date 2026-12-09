@@ -484,3 +484,117 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
     expect(await storage.get(GYM_UI_KEY)).toBeNull()
   })
 })
+
+describe('workoutSession tracking types and the set stopwatch (cardio #165)', () => {
+  const blank = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0 }
+  const seed = (type?: string, sets: object[] = [{ set_number: 1, ...blank, completed: false }]) => {
+    const ctx = setup()
+    ctx.store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'X', ...(type && { tracking_type: type }) }, notes: '', sets },
+      { exercise_id: 2, exercise: { id: 2, name: 'Y' }, notes: '', sets: [{ set_number: 1, ...blank, completed: false }] },
+    ] as any)
+    return ctx
+  }
+
+  it('buildPayload omits reps for time types and keeps logged time sets', () => {
+    const { store } = seed('time', [{ set_number: 1, ...blank, completed: true, duration: 90 }])
+    expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, duration: 90, program_set_id: null }])
+    const run = seed('distance_time', [{ set_number: 1, ...blank, completed: true, duration: 1500, distance: 5000 }])
+    expect(run.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, duration: 1500, distance: 5000, program_set_id: null })
+    const tw = seed('time_weight', [{ set_number: 1, ...blank, actual_weight: 45, completed: true, duration: 30 }])
+    expect(tw.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, weight: 45, duration: 30, program_set_id: null })
+    const reps = seed('reps', [{ set_number: 1, ...blank, actual_reps: 12, actual_weight: 9, completed: true }])
+    expect(reps.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, reps: 12, program_set_id: null })
+  })
+
+  it('buildPayload: session exercise without tracking_type behaves as weight_reps', () => {
+    const { store } = seed(undefined, [{ set_number: 1, ...blank, actual_reps: 5, actual_weight: 100, completed: true }])
+    expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, reps: 5, weight: 100, program_set_id: null }])
+  })
+
+  it('addSet copies duration and distance for a distance_time exercise', () => {
+    const { store } = seed('distance_time', [{ set_number: 1, ...blank, completed: true, duration: 600, distance: 1609 }])
+    store().addSet(0)
+    expect(store().session!.exercises[0].sets[1]).toMatchObject({ set_number: 2, duration: 600, distance: 1609, completed: false })
+    const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true, duration: 600 }])
+    lift.store().addSet(0)
+    expect(lift.store().session!.exercises[0].sets[1].duration).toBeUndefined()
+  })
+
+  it('stopSetTimer writes elapsed seconds from the stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 62_400
+    store().stopSetTimer(0, 0)
+    const s = store().session!.exercises[0].sets[0]
+    expect(s.duration).toBe(62)
+    expect(s.timer_started_at).toBeUndefined()
+  })
+
+  it('stopSetTimer caps at a day', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 3 * 86_400_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(86_400)
+  })
+
+  it('starting a set timer stops another and clears rest', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().startSetTimer(1, 0)
+    const [a, b] = [store().session!.exercises[0].sets[0], store().session!.exercises[1].sets[0]]
+    expect(a.timer_started_at).toBeUndefined()
+    expect(b.timer_started_at).toEqual(expect.any(Number))
+    store().cancelSession()
+    const r = seed('time')
+    r.store().startRest(60, 0, 0)
+    r.store().startSetTimer(0, 0)
+    expect(r.store().restEndsAt).toBeNull()
+  })
+
+  it('no rest starts while a set timer runs', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().startRest(60, 1, 0)
+    expect(store().restEndsAt).toBeNull()
+  })
+
+  it('completing a set with a running timer stops it first, and never sends the stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 30_000
+    store().completeSet(0, 0)
+    const s = store().session!.exercises[0].sets[0]
+    expect(s).toMatchObject({ completed: true, duration: 30 })
+    expect(s.timer_started_at).toBeUndefined()
+    expect(JSON.stringify(store().buildPayload())).not.toContain('timer_started_at')
+  })
+
+  it('timer on A, tick B: A\'s duration is written, A\'s stamp cleared, rest starts', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 45_000
+    store().completeSet(1, 0)
+    const [a, b] = [store().session!.exercises[0].sets[0], store().session!.exercises[1].sets[0]]
+    expect(a.timer_started_at).toBeUndefined()
+    expect(a.duration).toBe(45)
+    expect(a.completed).toBe(false)
+    expect(b.completed).toBe(true)
+    store().startRest(60, 1, 0)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('buildPayload drops a ticked time or distance set with nothing logged', () => {
+    const empty = seed('distance_time', [
+      { set_number: 1, ...blank, completed: true },
+      { set_number: 2, ...blank, completed: true, distance: 800 },
+    ])
+    expect(empty.store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, distance: 800, program_set_id: null }])
+    const none = seed('time', [{ set_number: 1, ...blank, completed: true, duration: 0 }])
+    expect(none.store().buildPayload().exercises).toEqual([])
+    const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true }])
+    expect(lift.store().buildPayload().exercises[0].sets).toHaveLength(1)
+  })
+})

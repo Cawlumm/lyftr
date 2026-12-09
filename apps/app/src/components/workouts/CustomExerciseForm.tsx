@@ -4,9 +4,9 @@ import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   customExercises, CUSTOM_EXERCISE_MUSCLES, customExercisePhotos, EXERCISE_SEARCH_DEBOUNCE_MS, exerciseSteps, linesToText, textLines, uiMessage, useAsyncAction, useTranslation,
-  type Exercise, type UiMessage,
+  trackingTypeOf, type Exercise, type TrackingType, type UiMessage,
 } from '@lyftr/shared'
-import { Dumbbell, FileText, Layers, Lock, Pencil, Target } from '../ui/icons'
+import { Dumbbell, FileText, Layers, Lock, Pencil, Target, Timer } from '../ui/icons'
 import {
   AppText, Button, Card, EmptyState, ErrorState, FieldHeader, FormField, FormPage, IconTileGroup, PhotoSlot, RequiredLegend, SR_ONLY, useDiscardGuard, type PhotoSlotLabels,
 } from '../ui'
@@ -19,9 +19,11 @@ import { useExercisePhoto } from '../../hooks/useExercisePhoto'
 import { usePhotoPicker } from '../../hooks/usePhotoPicker'
 import { useTheme } from '../../theme/useTheme'
 import { muscleLabel, titleCase } from '../../utils/exerciseUtils'
-import { categoryTiles, equipmentTiles, muscleGroupsFor, startCategory, startEquipment, startMuscle } from './exerciseOptions'
+import {
+  categoryTiles, DEFAULT_CATEGORY, equipmentTiles, muscleGroupsFor, startCategory, startEquipment, startMuscle, TRACKING_TYPE_OPTIONS,
+} from './exerciseOptions'
 import { BodyMapPicker } from './BodyMapPicker'
-import { MAX_SECONDARY_MUSCLES, MAX_STEPS, MAX_STEP_LENGTH, MAX_STEPS_TEXT, cleanName, cleanStep, validateCustomExercise, type CustomExerciseErrors } from './validateCustomExercise'
+import { MAX_SECONDARY_MUSCLES, MAX_STEPS, MAX_STEP_LENGTH, MAX_STEPS_TEXT, categoryTrackingType, cleanName, cleanStep, validateCustomExercise, type CustomExerciseErrors } from './validateCustomExercise'
 
 type Base = '/workouts' | '/programs'
 const SCROLL_MARGIN = 12
@@ -49,6 +51,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
     muscle: startMuscle(e?.muscle_group),
     equipment: startEquipment(e?.equipment),
     category: startCategory(e?.category),
+    tracking: e ? trackingTypeOf(e) : categoryTrackingType(DEFAULT_CATEGORY),
     secondary: (e?.secondary_muscles ?? []).filter((m) => CUSTOM_EXERCISE_MUSCLES.includes(m)),
     // The steps, one per line: what is typed is plain text, each line one step when saved.
     notes: e ? exerciseSteps(e).join('\n') : '',
@@ -57,6 +60,9 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const [muscle, setMuscle] = useState<string | null>(initial.muscle)
   const [equipment, setEquipment] = useState(initial.equipment)
   const [category, setCategory] = useState(initial.category)
+  const [tracking, setTracking] = useState<TrackingType>(initial.tracking)
+  // A saved exercise's type is a choice already made; a new one follows its category until picked.
+  const trackingTouched = useRef(mode === 'edit')
   const [secondary, setSecondary] = useState<string[]>(initial.secondary)
   const [notes, setNotes] = useState(initial.notes)
   const steps = textLines(notes)
@@ -75,7 +81,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
   const [saved, setSaved] = useState<Exercise | null>(null)
 
   const dirty = !saved && (
-    name !== initial.name || muscle !== initial.muscle || equipment !== initial.equipment || category !== initial.category
+    name !== initial.name || muscle !== initial.muscle || equipment !== initial.equipment || category !== initial.category || tracking !== initial.tracking
     || steps.join('\n') !== textLines(initial.notes).join('\n') || secondary.join() !== initial.secondary.join() || !!staged || photoRemoved
   )
   const guard = useDiscardGuard(dirty)
@@ -145,6 +151,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
       muscle_group: muscle ?? '',
       equipment,
       category,
+      tracking_type: tracking,
       secondary_muscles: secondary.filter((m) => m !== muscle),
       instructions: sent,
       description: linesToText(sent),
@@ -358,7 +365,17 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
           label={t('exercises.custom.form.category')}
           options={categoryTiles(t)}
           value={category}
-          onChange={setCategory}
+          onChange={(c) => { setCategory(c); if (!trackingTouched.current) setTracking(categoryTrackingType(c)) }}
+        />
+      </View>
+
+      <View>
+        <FieldHeader icon={Timer} label={t('exercises.tracking.label')} />
+        <IconTileGroup
+          label={t('exercises.tracking.label')}
+          options={TRACKING_TYPE_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: t(o.labelKey) }))}
+          value={tracking}
+          onChange={(v) => { trackingTouched.current = true; setTracking(v) }}
         />
       </View>
       </View>

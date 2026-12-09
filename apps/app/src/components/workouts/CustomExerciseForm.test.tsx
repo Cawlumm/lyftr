@@ -35,6 +35,35 @@ jest.mock('react-native-body-highlighter', () => {
   }
 })
 
+// The real picker draws two figures and a long list; only the tests about the picker pay for it.
+// Everything else gets a stand-in that offers the same List / radio path to a muscle.
+let mockRealPicker = false
+jest.mock('./BodyMapPicker', () => {
+  const React = require('react')
+  const { Pressable, Text, View } = require('react-native')
+  const actual = jest.requireActual('./BodyMapPicker') as Record<string, unknown> & { BodyMapPicker: (p: object) => import('react').ReactNode }
+  function FakePicker(props: { mode?: 'single' | 'multi'; value: unknown; onChange: (v: never) => void; groups: { muscles: { value: string; label: string }[] }[] }) {
+    const [open, setOpen] = React.useState(false)
+    const multi = props.mode === 'multi'
+    const picked = (multi ? props.value : [props.value]) as string[]
+    return (
+      <View>
+        <Pressable accessibilityRole="button" accessibilityLabel="List" onPress={() => setOpen(true)}><Text>List</Text></Pressable>
+        {open ? props.groups.flatMap((g) => g.muscles).map((m) => (
+          <Pressable
+            key={m.value}
+            accessibilityRole={multi ? 'checkbox' : 'radio'}
+            accessibilityLabel={m.label}
+            accessibilityState={{ checked: picked.includes(m.value) }}
+            onPress={() => props.onChange((multi ? (picked.includes(m.value) ? picked.filter((v) => v !== m.value) : [...picked, m.value]) : m.value) as never)}
+          ><Text>{m.label}</Text></Pressable>
+        )) : null}
+      </View>
+    )
+  }
+  return { ...actual, BodyMapPicker: (props: object) => (mockRealPicker ? <actual.BodyMapPicker {...props} /> : <FakePicker {...(props as Parameters<typeof FakePicker>[0])} />) }
+})
+
 let mockPhotos = false
 jest.mock('@lyftr/shared', () => {
   const actual = jest.requireActual('@lyftr/shared')
@@ -62,6 +91,7 @@ const saved: Exercise = {
 }
 
 beforeEach(() => {
+  mockRealPicker = false
   mockPhotos = false
   mockInfo = null
   mockPick.mockReset()
@@ -187,6 +217,7 @@ describe('CustomExerciseForm', () => {
   const region = (label: string, n = 0) => screen.getAllByLabelText(label, { hidden: true })[n]
 
   it('tapping a body region picks that muscle, and the chip under the map says so', async () => {
+    mockRealPicker = true
     await renderCreate()
     // Only the main muscle's map is live; the other muscles' waits, dimmed, for it.
     expect(screen.getAllByText('Nothing picked yet')).toHaveLength(1)
@@ -201,6 +232,7 @@ describe('CustomExerciseForm', () => {
   })
 
   it('a region that is not a muscle selects nothing', async () => {
+    mockRealPicker = true
     await renderCreate()
     await fireEvent.press(region('front-head'))
     expect(screen.getAllByText('Nothing picked yet')).toHaveLength(1)
@@ -208,6 +240,7 @@ describe('CustomExerciseForm', () => {
   })
 
   it('tapping the other muscles\' figure adds a removable chip; the main muscle is not one of them', async () => {
+    mockRealPicker = true
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
     await fireEvent.press(region('front-chest'))
@@ -220,6 +253,7 @@ describe('CustomExerciseForm', () => {
   })
 
   it('List shows every muscle the catalog uses as a Title Case radio under its region, and picks it', async () => {
+    mockRealPicker = true
     await renderCreate()
     await fireEvent.press(listButtons()[0])
     expect(screen.getByText('Chest & shoulders')).toBeTruthy()
@@ -240,7 +274,7 @@ describe('CustomExerciseForm', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1)
     expect(mockRouter.replace).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'body-only', category: 'strength',
+      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'body-only', category: 'strength', tracking_type: 'weight_reps',
     }))
   })
 
@@ -311,6 +345,7 @@ describe('CustomExerciseForm', () => {
   })
 
   it('other muscles come from their own body map list; the main muscle is shown there but not choosable', async () => {
+    mockRealPicker = true
     jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
     await pickFromList()
@@ -393,6 +428,30 @@ describe('CustomExerciseForm edge cases', () => {
   })
 })
 
+describe('CustomExerciseForm tracking', () => {
+  it('CustomExerciseForm: category default moves tracking until the user picks', async () => {
+    const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
+    await renderCreate()
+    expect(screen.getByRole('radio', { name: 'Weight and reps', checked: true })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
+    expect(screen.getByRole('radio', { name: 'Distance and time', checked: true })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Stretching' }))
+    expect(screen.getByRole('radio', { name: 'Time', checked: true })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Reps only' }))
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
+    expect(screen.getByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    await pickFromList()
+    await pressCreate()
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
+  })
+
+  it('is not starred: it always holds a value', async () => {
+    await renderCreate()
+    expect(screen.getAllByText('Tracking').length).toBe(1)
+  })
+})
+
 describe('CustomExerciseForm edit', () => {
   const existing: Exercise = { ...saved, equipment: 'dumbbell', category: 'stretching', secondary_muscles: ['hamstrings'], description: 'Slow', instructions: ['Slow', 'Hold'] }
   const renderEdit = async (ex: Exercise = existing) => {
@@ -402,6 +461,7 @@ describe('CustomExerciseForm edit', () => {
   }
 
   it('loads the exercise, prefills, and sends the full body to update, then goes back', async () => {
+    mockRealPicker = true
     const update = jest.spyOn(client.exerciseAPI, 'update').mockResolvedValue(saved)
     await renderEdit()
     expect(await screen.findByText('Edit exercise')).toBeTruthy()
@@ -410,9 +470,21 @@ describe('CustomExerciseForm edit', () => {
     await pressCreate('Save')
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled())
     expect(update).toHaveBeenCalledWith(7, {
-      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'dumbbell', category: 'stretching',
+      name: 'Soleus Slouch', muscle_group: 'calves', equipment: 'dumbbell', category: 'stretching', tracking_type: 'weight_reps',
       secondary_muscles: ['hamstrings'], instructions: ['Slow', 'Hold'], description: 'Slow\nHold',
     })
+  })
+
+  it('CustomExerciseForm edit keeps the stored tracking type', async () => {
+    const update = jest.spyOn(client.exerciseAPI, 'update').mockResolvedValue(saved)
+    await renderEdit({ ...existing, tracking_type: 'reps' })
+    expect(await screen.findByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    // Changing the category of a saved exercise leaves its type alone.
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
+    expect(screen.getByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    await pressCreate('Save')
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
   })
 
   it('a row holding slugs the form no longer offers starts from what it offers, and asks for the main muscle again', async () => {

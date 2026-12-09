@@ -77,6 +77,7 @@ export { default as PersonStanding } from 'lucide-react-native/dist/esm/icons/pe
 export { default as Play } from 'lucide-react-native/dist/esm/icons/play'
 export { default as Plus } from 'lucide-react-native/dist/esm/icons/plus'
 export { default as RefreshCw } from 'lucide-react-native/dist/esm/icons/refresh-cw'
+export { default as Route } from 'lucide-react-native/dist/esm/icons/route'
 export { default as Repeat } from 'lucide-react-native/dist/esm/icons/repeat'
 export { default as RotateCcw } from 'lucide-react-native/dist/esm/icons/rotate-ccw'
 export { default as Scale } from 'lucide-react-native/dist/esm/icons/scale'
