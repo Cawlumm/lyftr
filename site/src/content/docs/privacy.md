@@ -49,8 +49,10 @@ advertising. The server is where it is kept.
   IP address and nothing about you.
 - **Food pictures** load from Open Food Facts (`images.openfoodfacts.org`) when a food has
   one. Same thing: your IP address and the picture requested.
-- **Camera and barcode scanner (Android).** The camera is used to scan barcodes and to take a picture for an exercise you create. Camera frames are processed on
-  your device and are not stored or uploaded. The scanner is built on Google ML Kit, which
+- **Camera and photos.** The camera and your photo library are used only to attach a picture
+  to an exercise you create, and to scan food barcodes. A picture you attach is sent to your own
+  server, nothing else. Camera frames are processed on your device and are not stored or
+  uploaded. On Android the barcode scanner is built on Google ML Kit, which
   Google says can send diagnostic data and a per-installation identifier to Google while it
   runs. See Google's
   [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).

@@ -3,6 +3,9 @@ title: Delete your account
 description: How to delete your Lyftr account and everything in it, in the app, on the web, or from the server.
 ---
 
+**App:** Lyftr (`local.lyftr.app`) · **Developer:** cwlumm, publisher of the open-source
+[Lyftr project](https://github.com/Cawlumm/lyftr)
+
 Deleting an account removes the account and everything attached to it: workouts, programs,
 food and weight logs, notes, saved foods and any pictures you uploaded. It cannot be undone.
 
