@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
 )
 
@@ -53,7 +54,11 @@ type ExportWorkoutExercise struct {
 	Notes         string            `json:"notes"`
 	RestSeconds   int               `json:"rest_seconds"`
 	SupersetGroup *int              `json:"superset_group"`
-	Sets          []ExportSet       `json:"sets"`
+	// TrackingType is the exercise's type for this account (its override, else its own). The
+	// CSV carries it; the JSON export already holds both halves as custom_exercises and
+	// tracking_overrides, so it is not repeated there.
+	TrackingType string      `json:"-"`
+	Sets         []ExportSet `json:"sets"`
 }
 
 type ExportWorkout struct {
@@ -76,6 +81,8 @@ type ExportProgramSet struct {
 	SuggestedWeight *float64 `json:"suggested_weight"`
 	SuggestedReps   *int     `json:"suggested_reps"`
 	SuggestedIsPR   bool     `json:"suggested_is_pr"`
+	TargetDuration  int      `json:"target_duration"`
+	TargetDistance  float64  `json:"target_distance"`
 }
 
 type ExportProgramExercise struct {
@@ -528,14 +535,15 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 	for _, id := range ids {
 		args = append(args, id)
 	}
+	trackCols, trackJoin := ResolvedTrackingTypeSQL(workoutOwnerSQL)
 	rows, err := s.db.Query(`SELECT w.id, w.name, w.notes, w.duration, w.started_at, w.tz_offset_minutes, w.created_at,
 			w.program_id, w.program_day_id,
 			we.id, we.order_index, we.notes, we.rest_seconds, we.superset_group,
-			e.id, e.name, e.oedb_id, e.slug, e.custom_uuid,
+			e.id, e.name, e.oedb_id, e.slug, e.custom_uuid, `+trackCols+`,
 			st.set_number, st.reps, st.weight, st.duration, st.distance, st.rpe, st.is_warmup
 		FROM workouts w
 		LEFT JOIN workout_exercises we ON we.workout_id = w.id
-		LEFT JOIN exercises e ON e.id = we.exercise_id
+		LEFT JOIN exercises e ON e.id = we.exercise_id`+trackJoin+`
 		LEFT JOIN sets st ON st.workout_exercise_id = we.id
 		WHERE w.user_id = ? AND w.id IN (`+marks+`)
 		ORDER BY w.id, we.order_index, we.id, st.set_number, st.id`, args...)
@@ -550,11 +558,12 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 	for rows.Next() {
 		var w ExportWorkout
 		var tz, progID, dayID, weID, weOrder, weRest, weSuper, exID sql.NullInt64
-		var weNotes, exName, oedb, slug, uuid sql.NullString
+		var weNotes, exName, oedb, slug, uuid, tracking sql.NullString
+		var overridden sql.NullBool
 		var setNum, reps, dur, warm sql.NullInt64
 		var weight, dist, rpe sql.NullFloat64
 		if err := rows.Scan(&w.ID, &w.Name, &w.Notes, &w.Duration, &w.StartedAt, &tz, &w.CreatedAt, &progID, &dayID,
-			&weID, &weOrder, &weNotes, &weRest, &weSuper, &exID, &exName, &oedb, &slug, &uuid,
+			&weID, &weOrder, &weNotes, &weRest, &weSuper, &exID, &exName, &oedb, &slug, &uuid, &tracking, &overridden,
 			&setNum, &reps, &weight, &dur, &dist, &rpe, &warm); err != nil {
 			return nil, err
 		}
@@ -576,6 +585,7 @@ func (s *ExportStore) loadWorkouts(uid int64, ids []int64) (map[int64]*ExportWor
 				Notes:         weNotes.String,
 				RestSeconds:   int(weRest.Int64),
 				SupersetGroup: nullIntPtr(weSuper),
+				TrackingType:  tracking.String,
 				Sets:          []ExportSet{},
 			})
 			curWE = weID.Int64
@@ -646,7 +656,8 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 
 	rows, err := s.db.Query(`SELECT pe.id, pe.program_day_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
 			e.id, e.name, e.oedb_id, e.slug, e.custom_uuid,
-			ps.set_number, ps.target_reps, ps.target_weight, ps.suggested_weight, ps.suggested_reps, ps.suggested_is_pr
+			ps.set_number, ps.target_reps, ps.target_weight, ps.suggested_weight, ps.suggested_reps, ps.suggested_is_pr,
+			ps.target_duration, ps.target_distance
 		FROM program_exercises pe
 		JOIN exercises e ON e.id = pe.exercise_id
 		LEFT JOIN program_sets ps ON ps.program_exercise_id = pe.id
@@ -663,10 +674,11 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 		var dayID, superset, setNum, reps, sugReps, sugPR sql.NullInt64
 		var notes, oedb, slug, uuid sql.NullString
 		var ref ExportExerciseRef
-		var weight, sugWeight sql.NullFloat64
+		var weight, sugWeight, targetDist sql.NullFloat64
+		var targetDur sql.NullInt64
 		if err := rows.Scan(&peID, &dayID, &order, &notes, &rest, &superset,
 			&ref.ID, &ref.Name, &oedb, &slug, &uuid,
-			&setNum, &reps, &weight, &sugWeight, &sugReps, &sugPR); err != nil {
+			&setNum, &reps, &weight, &sugWeight, &sugReps, &sugPR, &targetDur, &targetDist); err != nil {
 			return err
 		}
 		ref.OedbID, ref.Slug, ref.CustomUUID = oedb.String, slug.String, uuid.String
@@ -685,7 +697,8 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 		}
 		if setNum.Valid {
 			ex := &(*list)[len(*list)-1]
-			set := ExportProgramSet{SetNumber: int(setNum.Int64), TargetReps: int(reps.Int64), TargetWeight: weight.Float64, SuggestedIsPR: sugPR.Int64 != 0}
+			set := ExportProgramSet{SetNumber: int(setNum.Int64), TargetReps: int(reps.Int64), TargetWeight: weight.Float64, SuggestedIsPR: sugPR.Int64 != 0,
+				TargetDuration: int(targetDur.Int64), TargetDistance: targetDist.Float64}
 			if sugWeight.Valid {
 				v := sugWeight.Float64
 				set.SuggestedWeight = &v
@@ -701,7 +714,18 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 // column carries its unit in the name.
 func CSVHeader(weightUnit string) []string {
 	return []string{"Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight (" + csvWeightUnit(weightUnit) + ")",
-		"Reps", "Distance (meters)", "Seconds", "Notes", "Workout Notes", "RPE"}
+		"Reps", "Distance (meters)", "Seconds", "Notes", "Workout Notes", "RPE", "Superset", "Tracking Type", "Duration (s)"}
+}
+
+// CSVTextCell guards a free-text cell against spreadsheet formula injection: a cell opening
+// with = + - @ tab or CR is run as a formula by Excel and Sheets, so it is written with a
+// leading apostrophe. A text that already opens with an apostrophe before one of those
+// characters gets one more, so that stripping exactly one on the way back is always exact.
+func CSVTextCell(s string) string {
+	if importer.FormulaLead(s) || strings.HasPrefix(s, "'") && importer.FormulaLead(s[1:]) {
+		return "'" + s
+	}
+	return s
 }
 
 func csvWeightUnit(u string) string {
@@ -729,7 +753,7 @@ func csvNumber(v float64, places int) string {
 	return strconv.FormatFloat(math.Round(v*p)/p, 'f', -1, 64)
 }
 
-// WriteWorkoutsCSV writes one row per set, workouts oldest first. Date is the wall clock where
+// WriteWorkoutsCSV writes one row per set (one empty row for an exercise or workout with none), workouts oldest first. Date is the wall clock where
 // the workout happened (its own tz_offset_minutes), never the reader's zone; a workout older
 // than that column falls back to the account's zone, then UTC.
 func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
@@ -753,7 +777,24 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 		}
 		date := local.Format("2006-01-02 15:04:05")
 		duration := FormatCSVDuration(wo.Duration)
+		exactDuration := strconv.Itoa(wo.Duration)
+		title, wnotes := CSVTextCell(wo.Name), CSVTextCell(wo.Notes)
+		// A workout with no exercises, or an exercise with no sets, still gets a row (the
+		// fields it has no value for left empty) so it survives a round trip.
+		if len(wo.Exercises) == 0 {
+			return cw.Write([]string{date, title, duration, "", "", "", "", "", "", "", wnotes, "", "", "", exactDuration})
+		}
 		for _, ex := range wo.Exercises {
+			group := ""
+			if ex.SupersetGroup != nil {
+				group = strconv.Itoa(*ex.SupersetGroup)
+			}
+			name, notes := CSVTextCell(ex.Exercise.Name), CSVTextCell(ex.Notes)
+			if len(ex.Sets) == 0 {
+				if err := cw.Write([]string{date, title, duration, name, "", "", "", "", "", notes, wnotes, "", group, ex.TrackingType, exactDuration}); err != nil {
+					return err
+				}
+			}
 			working := 0
 			for _, st := range ex.Sets {
 				order := "W"
@@ -770,9 +811,9 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 					rpe = csvNumber(st.RPE, 1)
 				}
 				if err := cw.Write([]string{
-					date, wo.Name, duration, ex.Exercise.Name, order,
+					date, title, duration, name, order,
 					csvNumber(weight, 2), strconv.Itoa(st.Reps), csvNumber(st.Distance, 2), strconv.Itoa(st.Duration),
-					ex.Notes, wo.Notes, rpe,
+					notes, wnotes, rpe, group, ex.TrackingType, exactDuration,
 				}); err != nil {
 					return err
 				}

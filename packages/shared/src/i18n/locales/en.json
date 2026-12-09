@@ -147,7 +147,7 @@
       },
       "export": {
         "title": "Export",
-        "footnote": "JSON is the exact copy of your data. CSV is workouts only, with durations rounded to the minute. Exercise photos are not included.",
+        "footnote": "JSON is the exact copy of your data. CSV is workouts only, and Lyftr can import it again. Exercise photos are not included.",
         "json": {
           "label": "Export everything (JSON)",
           "description": "Workouts, programs, weight, food and settings"
@@ -158,7 +158,8 @@
         },
         "busy": "Preparing your export",
         "failed": "Couldn't export your data. Try again.",
-        "shareTitle": "Your Lyftr export"
+        "shareTitle": "Your Lyftr export",
+        "saved": "Saved {{name}}"
       },
       "import": {
         "section": {
