@@ -50,7 +50,7 @@ func (h *Handler) ExportData(c *gin.Context) {
 		utils.DBError(c, err)
 		return
 	}
-	log.Printf("export %s for user %d failed after the first byte: %v", format, uid, err)
+	log.Printf("export failed after the first byte (user %d, csv %t): %v", uid, format == "csv", err)
 	abortStream(c)
 }
 
