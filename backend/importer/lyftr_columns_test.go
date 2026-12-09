@@ -108,3 +108,33 @@ func TestParseLeavesApostrophesAloneInTheOtherLayout(t *testing.T) {
 		t.Errorf("workout = %+v", w)
 	}
 }
+
+func TestParseCombinesDateAndUTCOffsetIntoTheInstant(t *testing.T) {
+	f, err := Parse([]byte(lyftrHead[:len(lyftrHead)-1] + ",UTC Offset\n" +
+		"2026-03-01 18:30:00,Push,1m,Bench,1,60,5,0,0,,,,,,45,-05:00\n" +
+		"2026-03-02 09:00:00,Tokyo,1m,Bench,1,60,5,0,0,,,,,,45,+09:00\n" +
+		"2026-03-03 09:00:00,Unknown,1m,Bench,1,60,5,0,0,,,,,,45,\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b, c := f.Workouts[0], f.Workouts[1], f.Workouts[2]
+	if a.Absolute == nil || a.Absolute.UTC().Format("2006-01-02 15:04") != "2026-03-01 23:30" {
+		t.Errorf("push = %v", a.Absolute)
+	}
+	if _, off := b.Absolute.Zone(); off != 9*3600 || b.Absolute.UTC().Hour() != 0 {
+		t.Errorf("tokyo = %v", b.Absolute)
+	}
+	if c.Absolute != nil || a.Wall.Format("15:04") != "18:30" {
+		t.Errorf("no offset: absolute %v wall %v", c.Absolute, a.Wall)
+	}
+	for _, s := range []string{"+05:30", "-0500", "Z"} {
+		if _, ok := parseUTCOffset(s); !ok {
+			t.Errorf("%q unread", s)
+		}
+	}
+	for _, s := range []string{"", "5", "+99:00", "+05:7x", "UTC"} {
+		if _, ok := parseUTCOffset(s); ok {
+			t.Errorf("%q read", s)
+		}
+	}
+}

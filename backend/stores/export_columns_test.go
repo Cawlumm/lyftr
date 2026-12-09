@@ -126,7 +126,7 @@ func TestExportCSVKeepsAnEmptyExerciseAndAnEmptyWorkout(t *testing.T) {
 	mustExec(t, conn, `INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, 2)`, first, cat)
 	mustExec(t, conn, `INSERT INTO workouts (user_id, name, duration, started_at, tz_offset_minutes) VALUES (?, 'Empty', 20, '2026-03-02 10:00:00', 0)`, uid)
 	recs := readCSV(t, s, uid)
-	if recs[0][len(recs[0])-1] != "Duration (s)" || recs[0][12] != "Superset" || recs[0][13] != "Tracking Type" {
+	if recs[0][len(recs[0])-1] != "UTC Offset" || recs[0][12] != "Superset" || recs[0][13] != "Tracking Type" {
 		t.Fatalf("header = %v", recs[0])
 	}
 	var lonely, empty []string
@@ -138,7 +138,7 @@ func TestExportCSVKeepsAnEmptyExerciseAndAnEmptyWorkout(t *testing.T) {
 			empty = r
 		}
 	}
-	if lonely == nil || lonely[4] != "" || lonely[14] != "3900" {
+	if lonely == nil || lonely[4] != "" || lonely[14] != "3900" || lonely[15] != "+00:00" {
 		t.Errorf("exercise with no sets = %v", lonely)
 	}
 	if empty == nil || empty[3] != "" || empty[2] != "0m" || empty[14] != "20" {

@@ -162,7 +162,7 @@ type columns struct {
 	date, title, duration, end, notes, wnotes           int
 	exercise, setOrder, setType, weight, reps, distance int
 	seconds, rpe, superset                              int
-	trackingType, durationSecs                          int
+	trackingType, durationSecs, utcOffset               int
 	// unescape is set for Lyftr's own layout, whose writer prefixes a formula-looking text with
 	// an apostrophe (see stores.CSVTextCell).
 	unescape     bool
@@ -215,6 +215,7 @@ func readColumns(header []string) (columns, Format, error) {
 		c.seconds = indexOf(header, "seconds")
 		c.superset = indexOf(header, "superset")
 		c.trackingType, c.durationSecs = indexOf(header, "tracking type"), indexOf(header, "duration (s)")
+		c.utcOffset = indexOf(header, "utc offset")
 		c.unescape = true
 		c.weight = indexOf(header, "weight (kg)")
 		if c.weight >= 0 {
@@ -235,7 +236,7 @@ func readColumns(header []string) (columns, Format, error) {
 		c.reps, c.rpe = indexOf(header, "reps"), indexOf(header, "rpe")
 		c.seconds = indexOf(header, "duration_seconds")
 		c.superset = indexOf(header, "superset_id")
-		c.trackingType, c.durationSecs = -1, -1
+		c.trackingType, c.durationSecs, c.utcOffset = -1, -1, -1
 		c.weight = indexOf(header, "weight_kg")
 		if c.weight >= 0 {
 			c.unit = "kg"
@@ -280,6 +281,27 @@ func (c columns) text(row []string, i int) string {
 		return UnescapeText(v)
 	}
 	return cell(row, i)
+}
+
+// parseUTCOffset reads "+05:30", "-0500" or "Z".
+func parseUTCOffset(s string) (int, bool) {
+	if s == "Z" {
+		return 0, true
+	}
+	if len(s) != 6 && len(s) != 5 || s[0] != '+' && s[0] != '-' {
+		return 0, false
+	}
+	digits := strings.Replace(s[1:], ":", "", 1)
+	h, errH := strconv.Atoi(digits[:2])
+	m, errM := strconv.Atoi(digits[2:])
+	if len(digits) != 4 || errH != nil || errM != nil || h > 14 || m > 59 {
+		return 0, false
+	}
+	secs := h*3600 + m*60
+	if s[0] == '-' {
+		secs = -secs
+	}
+	return secs, true
 }
 
 func cell(row []string, i int) string {
@@ -577,6 +599,10 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 		if !ok {
 			f.Warnings.Add(WarnWorkoutNoDate, dateText)
 			continue
+		}
+		if off, ok := parseUTCOffset(cell(row, cols.utcOffset)); abs == nil && ok {
+			t := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), 0, time.FixedZone("", off))
+			abs = &t
 		}
 		if !dateInRange(wall, now) {
 			f.Warnings.Add(WarnWorkoutDateOutOfRange, dateText)

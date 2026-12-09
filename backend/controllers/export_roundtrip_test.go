@@ -95,7 +95,7 @@ func TestExportCSVRoundTripsThroughImport(t *testing.T) {
 	}
 
 	b := importOtherUser(t)
-	opts := map[string]any{"timezone": "America/New_York", "mapping": map[string]any{
+	opts := map[string]any{"mapping": map[string]any{
 		"Bench Press": bench, "Cable Row": row, "Plank": plank,
 		"Wall Hold":    map[string]any{"new": map[string]any{"muscle_group": "abdominals", "category": "strength", "equipment": "other"}},
 		"=Cardio Burn": map[string]any{"new": map[string]any{"muscle_group": "quadriceps", "category": "cardio", "equipment": "other"}},

@@ -714,7 +714,7 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 // column carries its unit in the name.
 func CSVHeader(weightUnit string) []string {
 	return []string{"Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight (" + csvWeightUnit(weightUnit) + ")",
-		"Reps", "Distance (meters)", "Seconds", "Notes", "Workout Notes", "RPE", "Superset", "Tracking Type", "Duration (s)"}
+		"Reps", "Distance (meters)", "Seconds", "Notes", "Workout Notes", "RPE", "Superset", "Tracking Type", "Duration (s)", "UTC Offset"}
 }
 
 // CSVTextCell guards a free-text cell against spreadsheet formula injection: a cell opening
@@ -726,6 +726,15 @@ func CSVTextCell(s string) string {
 		return "'" + s
 	}
 	return s
+}
+
+// utcOffsetText writes minutes east of UTC as "-05:00".
+func utcOffsetText(minutes int) string {
+	sign := "+"
+	if minutes < 0 {
+		sign, minutes = "-", -minutes
+	}
+	return fmt.Sprintf("%s%02d:%02d", sign, minutes/60, minutes%60)
 }
 
 func csvWeightUnit(u string) string {
@@ -776,13 +785,17 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 			local = wo.StartedAt.UTC().Add(time.Duration(*wo.TZOffsetMinutes) * time.Minute)
 		}
 		date := local.Format("2006-01-02 15:04:05")
+		offset := ""
+		if wo.TZOffsetMinutes != nil {
+			offset = utcOffsetText(*wo.TZOffsetMinutes)
+		}
 		duration := FormatCSVDuration(wo.Duration)
 		exactDuration := strconv.Itoa(wo.Duration)
 		title, wnotes := CSVTextCell(wo.Name), CSVTextCell(wo.Notes)
 		// A workout with no exercises, or an exercise with no sets, still gets a row (the
 		// fields it has no value for left empty) so it survives a round trip.
 		if len(wo.Exercises) == 0 {
-			return cw.Write([]string{date, title, duration, "", "", "", "", "", "", "", wnotes, "", "", "", exactDuration})
+			return cw.Write([]string{date, title, duration, "", "", "", "", "", "", "", wnotes, "", "", "", exactDuration, offset})
 		}
 		for _, ex := range wo.Exercises {
 			group := ""
@@ -791,7 +804,7 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 			}
 			name, notes := CSVTextCell(ex.Exercise.Name), CSVTextCell(ex.Notes)
 			if len(ex.Sets) == 0 {
-				if err := cw.Write([]string{date, title, duration, name, "", "", "", "", "", notes, wnotes, "", group, ex.TrackingType, exactDuration}); err != nil {
+				if err := cw.Write([]string{date, title, duration, name, "", "", "", "", "", notes, wnotes, "", group, ex.TrackingType, exactDuration, offset}); err != nil {
 					return err
 				}
 			}
@@ -813,7 +826,7 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 				if err := cw.Write([]string{
 					date, title, duration, name, order,
 					csvNumber(weight, 2), strconv.Itoa(st.Reps), csvNumber(st.Distance, 2), strconv.Itoa(st.Duration),
-					notes, wnotes, rpe, group, ex.TrackingType, exactDuration,
+					notes, wnotes, rpe, group, ex.TrackingType, exactDuration, offset,
 				}); err != nil {
 					return err
 				}

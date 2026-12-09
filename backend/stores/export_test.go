@@ -275,7 +275,7 @@ func TestExportCSVKilograms(t *testing.T) {
 	mustExec(t, conn, `INSERT INTO sets (workout_exercise_id, set_number, reps, weight) VALUES (?, 1, 3, 100)`, we)
 
 	recs := readCSV(t, s, uid)
-	wantHeader := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE,Superset,Tracking Type,Duration (s)"
+	wantHeader := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE,Superset,Tracking Type,Duration (s),UTC Offset"
 	if got := strings.Join(recs[0], ","); got != wantHeader {
 		t.Fatalf("header = %q, want %q", got, wantHeader)
 	}
