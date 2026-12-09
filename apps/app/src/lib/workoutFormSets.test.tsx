@@ -34,7 +34,7 @@ it('edit keeps duration and distance through a save', async () => {
   await render(<EditWorkout />)
   await screen.findByText('Running')
   expect(screen.getAllByLabelText('Set time')[0].props.value).toBe('25:00')
-  expect(screen.getAllByLabelText('Set distance')[0].props.value).toBe('3.23113')
+  expect(screen.getAllByLabelText('Set distance')[0].props.value).toBe('3.23')
   await fireEvent.press(screen.getByText('Save Changes'))
   await waitFor(() => expect(update).toHaveBeenCalled())
   const sets = (update.mock.calls[0][1] as { exercises: { sets: Record<string, unknown>[] }[] }).exercises[0].sets

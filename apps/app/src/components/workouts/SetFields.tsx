@@ -4,7 +4,7 @@ import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import {
   PLATE_STEP, REP_STEP, clampStep, clampValue, displayToMeters, durationDigitsToSeconds, formatDuration,
-  metersToDisplay, parseDistanceInput, sanitizeDurationInput, sanitizeNumericInput, setInputs, useNumericText,
+  metersToDisplay, parseDistanceInput, sanitizeDurationInput, sanitizeNumericInput, setInputs,
   useTranslation, MAX_DURATION_SECONDS, type TrackingType,
 } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
@@ -49,14 +49,14 @@ const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1
 export const setColumnFlex = (field: SetField) => LIVE_FLEX[field]
 
 const round2 = (n: number) => Math.round(n * 100) / 100
-// Only float noise is trimmed (a micro-unit), never what the person typed: 3.145 km stays 3.145.
+// Only float noise is trimmed (a micro-unit) from the stored meters, never what the person typed: 3.145 km stays 3.145.
 const trimNoise = (n: number) => Math.round(n * 1e6) / 1e6
 
 // A field's value as the canonical text its input buffer holds ('' when unset).
 function valueText(field: SetField, v: SetFieldValues, unit: string): string {
   const n = v[field] ?? 0
   if (!(n > 0)) return ''
-  return String(field === 'distance' ? trimNoise(metersToDisplay(n, unit)) : n)
+  return String(field === 'distance' ? round2(metersToDisplay(n, unit)) : n)
 }
 
 // What state gets for a typed value: reps and weight as today (whole / decimal), the
@@ -147,6 +147,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                   {...common}
                   mode={field === 'reps' ? 'numeric' : 'decimal'}
                   text={valueText(field, value, unit)}
+                  tolerance={field === 'distance' ? DISTANCE_TOLERANCE : 0}
                   onChange={(text) => onChange(field, fromText(field, text, unit))}
                 />
               )}
@@ -188,12 +189,28 @@ function cellProps(p: CellProps) {
 
 // Each row cell owns a text buffer: the parent re-derives the value from a number on every
 // keystroke, so typing "12." would otherwise come back as "12" and eat the separator (#141).
-function NumberCell({ text, mode, onChange, ...cell }: CellProps & {
+// A distance shows two decimals but stores what was typed, so a stored value that sits within half
+// of the last shown decimal of the buffer is the buffer's own echo and must not rewrite it.
+const DISTANCE_TOLERANCE = 0.005 + 1e-9
+
+function useToleratedText(text: string, tolerance: number): [string, (next: string) => void] {
+  const [buffer, setBuffer] = useState(text)
+  useEffect(() => {
+    const a = parseFloat(buffer) || 0
+    const b = parseFloat(text) || 0
+    if (Math.abs(a - b) > tolerance) setBuffer(text)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text])
+  return [buffer, setBuffer]
+}
+
+function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
   text: string
   mode: 'numeric' | 'decimal'
+  tolerance: number
   onChange: (next: string) => void
 }) {
-  const [buffer, setBuffer] = useNumericText(text)
+  const [buffer, setBuffer] = useToleratedText(text, tolerance)
   return (
     <TextInput
       {...cellProps(cell)}
@@ -229,8 +246,16 @@ const TILE_ICONS: Record<SetField, LucideIcon> = { weight: Dumbbell, reps: Repea
 const TIME_STEP = 5
 const DISTANCE_STEP = 0.1
 
+// The tile's field shows a stored distance to two decimals, but while a typed value is what is stored it keeps the typed text.
+function useDistanceTileText(meters: number, unit: string): [string, (typed: string) => void] {
+  const [typed, setTyped] = useState('')
+  const shown = valueText('distance', { distance: meters }, unit)
+  return [typed && trimNoise(parseDistanceInput(typed, unit)) === meters ? typed : shown, setTyped]
+}
+
 function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
   const { t } = useTranslation()
+  const [distanceText, setDistanceTyped] = useDistanceTileText(value.distance ?? 0, unit)
 
   const step = (field: SetField, delta: number) => {
     if (field === 'reps') onChange('reps', Math.round(clampStep(value.reps ?? 0, delta, { min: 0 })))
@@ -259,8 +284,11 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
                 <NumberField
                   key={key}
                   inputMode={field === 'reps' ? 'numeric' : 'decimal'}
-                  value={valueText(field, value, unit)}
-                  onChange={(text) => onChange(field, field === 'reps' ? Math.round(clampValue(text)) : field === 'weight' ? clampValue(text) : fromText(field, text, unit))}
+                  value={field === 'distance' ? distanceText : valueText(field, value, unit)}
+                  onChange={(text) => {
+                    if (field === 'distance') setDistanceTyped(text)
+                    onChange(field, field === 'reps' ? Math.round(clampValue(text)) : field === 'weight' ? clampValue(text) : fromText(field, text, unit))
+                  }}
                   placeholder={placeholder}
                   disabled={disabled}
                   accessibilityLabel={field === 'distance' ? t('gym.labels.distance') : t(field === 'reps' ? 'gym.labels.reps' : 'gym.labels.weight')}

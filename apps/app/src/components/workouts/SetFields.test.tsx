@@ -83,17 +83,27 @@ describe('SetFields', () => {
     expect(meters).toBeCloseTo(4988.97, 1)
   })
 
-  it('SetFields keeps exactly what is typed in a distance field', async () => {
+  it('SetFields keeps exactly what is typed in a distance field, and shows a stored one tidy', async () => {
     const km = await setup('distance_time', 'row', {}, 'kg')
     await fireEvent.changeText(screen.getByLabelText('D'), '3.145')
     expect(km.onChange).toHaveBeenCalledWith('distance', 3145)
-    await fireEvent.changeText(screen.getByLabelText('D'), '0.005')
-    expect(km.onChange).toHaveBeenCalledWith('distance', 5)
     await km.view.unmount()
     const shown = await setup('distance_time', 'row', { distance: 3145 }, 'kg')
-    expect(screen.getByLabelText('D').props.value).toBe('3.145')
+    expect(screen.getByLabelText('D').props.value).toBe('3.15')
     await shown.view.unmount()
-    await setup('distance_time', 'row', { distance: 5 }, 'kg')
+    await setup('distance_time', 'row', { distance: 5200 }, 'lb')
+    expect(screen.getByLabelText('D').props.value).toBe('3.23')
+  })
+
+  it('SetFields: typing 3.145 is not rewritten while the store echoes it back', async () => {
+    const Harness = () => {
+      const [v, setV] = useState<SetFieldValues>({})
+      return <SetFields type="distance_time" variant="row" unit="kg" value={v} onChange={(f, n) => setV((p) => ({ ...p, [f]: n }))} labels={LABELS} />
+    }
+    await render(<Harness />)
+    for (const typed of ['3', '3.1', '3.14', '3.145']) await fireEvent.changeText(screen.getByLabelText('D'), typed)
+    expect(screen.getByLabelText('D').props.value).toBe('3.145')
+    await fireEvent.changeText(screen.getByLabelText('D'), '0.005')
     expect(screen.getByLabelText('D').props.value).toBe('0.005')
   })
 
