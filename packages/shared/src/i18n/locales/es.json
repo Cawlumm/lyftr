@@ -159,6 +159,139 @@
         "busy": "Preparando tu exportación",
         "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",
         "shareTitle": "Tu exportación de Lyftr"
+      },
+      "import": {
+        "section": {
+          "title": "Importar",
+          "footnote": "Un CSV con una fila por serie. Los entrenos que ya están en Lyftr se omiten.",
+          "label": "Importar entrenos (CSV)",
+          "description": "Trae tu historial desde un CSV"
+        },
+        "busy": "Leyendo tu archivo",
+        "previewFailed": "No se pudo leer ese archivo. Inténtalo de nuevo.",
+        "failed": "No se pudo importar ese archivo. Inténtalo de nuevo.",
+        "timeout": "Está tardando más de lo esperado. Puede que termine: revisa tus entrenos antes de reintentar. Importar el mismo archivo dos veces nunca duplica entrenos.",
+        "running": "Con un archivo grande puede tardar un minuto.",
+        "page": {
+          "title": "Importar entrenos"
+        },
+        "summary": {
+          "file": "Archivo",
+          "line": "{{workouts}}, {{sets}}",
+          "range": "{{from}} a {{to}}",
+          "workouts_one": "{{count}} entreno",
+          "workouts_other": "{{count}} entrenos",
+          "workouts_many": "{{count}} entrenos",
+          "sets_one": "{{count}} serie",
+          "sets_other": "{{count}} series",
+          "sets_many": "{{count}} series",
+          "alreadyImported_one": "{{count}} ya está en Lyftr y se omitirá",
+          "alreadyImported_other": "{{count}} ya están en Lyftr y se omitirán",
+          "alreadyImported_many": "{{count}} ya están en Lyftr y se omitirán",
+          "nothingNew": {
+            "title": "Nada nuevo en este archivo",
+            "body": "Todos sus entrenos ya están en Lyftr."
+          }
+        },
+        "unit": {
+          "label": "Unidad de peso",
+          "help": "El archivo no indica en qué unidad están sus pesos.",
+          "kg": "kg",
+          "lb": "lb"
+        },
+        "dateOrder": {
+          "label": "Orden de las fechas",
+          "help": "Las fechas de este archivo se pueden leer de dos maneras.",
+          "dmy": "Día primero (31/12)",
+          "mdy": "Mes primero (12/31)",
+          "busy": "Revisando fechas",
+          "failed": "No se pudieron revisar las fechas. Inténtalo de nuevo."
+        },
+        "exercises": {
+          "title": "Ejercicios",
+          "needsChoice": "Requieren elegir ({{count}})",
+          "willCreate": "Se crearán ({{count}})",
+          "matched": "Coinciden ({{count}})",
+          "row": {
+            "usage": "{{sets}} en {{workouts}}",
+            "matchedTo": "→ {{name}}",
+            "new": "Ejercicio nuevo · {{muscle}} · {{equipment}}",
+            "choose": "Elegir…",
+            "sets_one": "{{count}} serie",
+            "sets_other": "{{count}} series",
+            "sets_many": "{{count}} series",
+            "workouts_one": "{{count}} entreno",
+            "workouts_other": "{{count}} entrenos",
+            "workouts_many": "{{count}} entrenos"
+          }
+        },
+        "choice": {
+          "suggestions": "Sugerencias",
+          "another": "Elegir otro ejercicio…",
+          "createNew": "Crear como ejercicio nuevo",
+          "match": "Coincidencia de Lyftr"
+        },
+        "newExercise": {
+          "title": "Ejercicio nuevo",
+          "name": "Nombre",
+          "muscle": "Grupo muscular",
+          "muscleRequired": "Elige un grupo muscular.",
+          "equipment": "Equipo",
+          "category": "Categoría",
+          "save": "Usar esto"
+        },
+        "notes": {
+          "title": "Notas del archivo"
+        },
+        "warnings": {
+          "dropset_one": "{{count}} serie descendente se importó como serie normal",
+          "dropset_other": "{{count}} series descendentes se importaron como series normales",
+          "dropset_many": "{{count}} series descendentes se importaron como series normales",
+          "failure_one": "{{count}} serie al fallo se importó como serie normal",
+          "failure_other": "{{count}} series al fallo se importaron como series normales",
+          "failure_many": "{{count}} series al fallo se importaron como series normales",
+          "other_one": "{{count}} serie de otro tipo se importó como serie normal",
+          "other_other": "{{count}} series de otros tipos se importaron como series normales",
+          "other_many": "{{count}} series de otros tipos se importaron como series normales",
+          "unreadable_value_one": "{{count}} valor no se pudo leer y se dejó en blanco",
+          "unreadable_value_other": "{{count}} valores no se pudieron leer y se dejaron en blanco",
+          "unreadable_value_many": "{{count}} valores no se pudieron leer y se dejaron en blanco",
+          "row_skipped_one": "{{count}} fila no se pudo leer y se omitió",
+          "row_skipped_other": "{{count}} filas no se pudieron leer y se omitieron",
+          "row_skipped_many": "{{count}} filas no se pudieron leer y se omitieron",
+          "workout_too_large_one": "{{count}} entreno tiene demasiadas series y se omitió",
+          "workout_too_large_other": "{{count}} entrenos tienen demasiadas series y se omitieron",
+          "workout_too_large_many": "{{count}} entrenos tienen demasiadas series y se omitieron",
+          "workout_unreadable_date_one": "{{count}} entreno tiene una fecha ilegible y se omitió",
+          "workout_unreadable_date_other": "{{count}} entrenos tienen fechas ilegibles y se omitieron",
+          "workout_unreadable_date_many": "{{count}} entrenos tienen fechas ilegibles y se omitieron",
+          "unknown_one": "{{count}} otra nota sobre el archivo",
+          "unknown_other": "{{count}} otras notas sobre el archivo",
+          "unknown_many": "{{count}} otras notas sobre el archivo"
+        },
+        "blockers": {
+          "unit": "Elige la unidad de peso.",
+          "dateOrder": "Elige el orden de las fechas.",
+          "exercises": "Elige qué hacer con los ejercicios marcados «Elegir…».",
+          "nothingNew": "No hay nada nuevo que importar."
+        },
+        "submit_one": "Importar {{count}} entreno",
+        "submit_other": "Importar {{count}} entrenos",
+        "submit_many": "Importar {{count}} entrenos",
+        "result": {
+          "title": "Importación terminada",
+          "imported_one": "{{count}} entreno importado",
+          "imported_other": "{{count}} entrenos importados",
+          "imported_many": "{{count}} entrenos importados",
+          "skipped_one": "{{count}} omitido, ya está en Lyftr",
+          "skipped_other": "{{count}} omitidos, ya están en Lyftr",
+          "skipped_many": "{{count}} omitidos, ya están en Lyftr",
+          "created_one": "{{count}} ejercicio nuevo creado",
+          "created_other": "{{count}} ejercicios nuevos creados",
+          "created_many": "{{count}} ejercicios nuevos creados",
+          "view": "Ver entrenos",
+          "done": "Listo"
+        }
       }
     },
     "server": {

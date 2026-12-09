@@ -159,6 +159,122 @@
         "busy": "Preparing your export",
         "failed": "Couldn't export your data. Try again.",
         "shareTitle": "Your Lyftr export"
+      },
+      "import": {
+        "section": {
+          "title": "Import",
+          "footnote": "A CSV with one row per set. Workouts already in Lyftr are skipped.",
+          "label": "Import workouts (CSV)",
+          "description": "Bring in your history from a CSV"
+        },
+        "busy": "Reading your file",
+        "previewFailed": "Couldn't read that file. Try again.",
+        "failed": "Couldn't import that file. Try again.",
+        "timeout": "This is taking longer than expected. It may still finish: check your workouts before trying again. Importing the same file twice never duplicates workouts.",
+        "running": "This can take a minute for a large file.",
+        "page": {
+          "title": "Import workouts"
+        },
+        "summary": {
+          "file": "File",
+          "line": "{{workouts}}, {{sets}}",
+          "range": "{{from}} to {{to}}",
+          "workouts_one": "{{count}} workout",
+          "workouts_other": "{{count}} workouts",
+          "sets_one": "{{count}} set",
+          "sets_other": "{{count}} sets",
+          "alreadyImported_one": "{{count}} is already in Lyftr and will be skipped",
+          "alreadyImported_other": "{{count}} are already in Lyftr and will be skipped",
+          "nothingNew": {
+            "title": "Nothing new in this file",
+            "body": "Every workout in it is already in Lyftr."
+          }
+        },
+        "unit": {
+          "label": "Weight unit",
+          "help": "The file does not say which unit its weights use.",
+          "kg": "kg",
+          "lb": "lb"
+        },
+        "dateOrder": {
+          "label": "Date order",
+          "help": "The dates in this file could be read either way.",
+          "dmy": "Day first (31/12)",
+          "mdy": "Month first (12/31)",
+          "busy": "Checking dates",
+          "failed": "Couldn't check the dates. Try again."
+        },
+        "exercises": {
+          "title": "Exercises",
+          "needsChoice": "Needs a choice ({{count}})",
+          "willCreate": "Will be created ({{count}})",
+          "matched": "Matched ({{count}})",
+          "row": {
+            "usage": "{{sets}} in {{workouts}}",
+            "matchedTo": "→ {{name}}",
+            "new": "New exercise · {{muscle}} · {{equipment}}",
+            "choose": "Choose…",
+            "sets_one": "{{count}} set",
+            "sets_other": "{{count}} sets",
+            "workouts_one": "{{count}} workout",
+            "workouts_other": "{{count}} workouts"
+          }
+        },
+        "choice": {
+          "suggestions": "Suggestions",
+          "another": "Choose another exercise…",
+          "createNew": "Create as a new exercise",
+          "match": "Matched by Lyftr"
+        },
+        "newExercise": {
+          "title": "New exercise",
+          "name": "Name",
+          "muscle": "Muscle group",
+          "muscleRequired": "Choose a muscle group.",
+          "equipment": "Equipment",
+          "category": "Category",
+          "save": "Use this"
+        },
+        "notes": {
+          "title": "Notes from the file"
+        },
+        "warnings": {
+          "dropset_one": "{{count}} drop set was imported as a normal set",
+          "dropset_other": "{{count}} drop sets were imported as normal sets",
+          "failure_one": "{{count}} failure set was imported as a normal set",
+          "failure_other": "{{count}} failure sets were imported as normal sets",
+          "other_one": "{{count}} set of another type was imported as a normal set",
+          "other_other": "{{count}} sets of other types were imported as normal sets",
+          "unreadable_value_one": "{{count}} value could not be read and was left blank",
+          "unreadable_value_other": "{{count}} values could not be read and were left blank",
+          "row_skipped_one": "{{count}} row could not be read and was skipped",
+          "row_skipped_other": "{{count}} rows could not be read and were skipped",
+          "workout_too_large_one": "{{count}} workout has too many sets and was skipped",
+          "workout_too_large_other": "{{count}} workouts have too many sets and were skipped",
+          "workout_unreadable_date_one": "{{count}} workout has a date that could not be read and was skipped",
+          "workout_unreadable_date_other": "{{count}} workouts have dates that could not be read and were skipped",
+          "unknown_one": "{{count}} other note about the file",
+          "unknown_other": "{{count}} other notes about the file"
+        },
+        "blockers": {
+          "unit": "Choose the weight unit.",
+          "dateOrder": "Choose the date order.",
+          "exercises": "Choose what to do with the exercises marked \"Choose…\".",
+          "nothingNew": "Nothing new to import."
+        },
+        "submit_one": "Import {{count}} workout",
+        "submit_other": "Import {{count}} workouts",
+        "result": {
+          "title": "Import finished",
+          "imported_one": "{{count}} workout imported",
+          "imported_other": "{{count}} workouts imported",
+          "skipped_one": "{{count}} skipped, already in Lyftr",
+          "skipped_other": "{{count}} skipped, already in Lyftr",
+          "created_one": "{{count}} new exercise created",
+          "created_other": "{{count}} new exercises created",
+          "view": "View workouts",
+          "done": "Done"
+        }
       }
     },
     "server": {
