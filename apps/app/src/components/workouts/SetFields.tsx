@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { Text, TextInput, View, type TextInputInstance } from 'react-native'
 import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
@@ -80,6 +80,8 @@ interface Props {
   onNext?: () => void
   /** Tiles only: rendered inside the time tile (the gym-mode timer control). */
   timer?: ReactNode
+  /** Tiles only: epoch ms a running set stopwatch started; the time tile then shows the live elapsed clock, read-only. */
+  runningSince?: number
   /** Tiles only: remounts the typed buffers when the set on screen changes. */
   resetKey?: string
 }
@@ -210,7 +212,7 @@ const TILE_ICONS: Record<SetField, LucideIcon> = { weight: Dumbbell, reps: Repea
 const TIME_STEP = 5
 const DISTANCE_STEP = 0.1
 
-function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, resetKey = '' }: Props & { fields: SetField[] }) {
+function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
   const { t } = useTranslation()
 
   const step = (field: SetField, delta: number) => {
@@ -223,7 +225,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
   const steps: Record<SetField, number> = { weight: PLATE_STEP, reps: REP_STEP, distance: DISTANCE_STEP, duration: TIME_STEP }
 
   return (
-    <View className="w-full flex-row gap-3">
+    <View className="w-full flex-row items-stretch gap-3">
       {fields.map((field) => {
         const label = field === 'reps' ? t('gym.labels.reps') : field === 'duration' ? t('gym.labels.time') : setColumnLabel(field, unit, t)
         const name = t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[field])
@@ -233,7 +235,9 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
           <View key={field} className="flex-1">
             <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled} onStep={(d) => step(field, d)}>
               {field === 'duration' ? (
-                <TileDuration key={key} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} placeholder={placeholder} disabled={disabled} accessibilityLabel={t('gym.labels.time')} inputAccessoryViewID={inputAccessoryViewID} />
+                runningSince != null
+                  ? <RunningClock since={runningSince} />
+                  : <TileDuration key={key} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} placeholder={placeholder} disabled={disabled} accessibilityLabel={t('gym.labels.time')} inputAccessoryViewID={inputAccessoryViewID} />
               ) : (
                 <NumberField
                   key={key}
@@ -252,6 +256,31 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
         )
       })}
     </View>
+  )
+}
+
+// The live clock of a running stopwatch, in the value's place. Elapsed is re-derived from the
+// stamp each tick; it is a timer role, not a live region, so nothing is announced per second.
+function RunningClock({ since }: { since: number }) {
+  const { accent } = useTheme()
+  const { t } = useTranslation()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [since])
+  const clock = formatDuration(Math.min(MAX_DURATION_SECONDS, Math.max(0, Math.round((now - since) / 1000))))
+  return (
+    <Text
+      testID="gym-running-clock"
+      accessibilityRole="timer"
+      accessibilityLabel={`${t('gym.labels.time')} ${clock}`}
+      className="w-full py-1 text-center font-display-heavy text-3xl"
+      style={{ color: accent, fontVariant: ['tabular-nums'] }}
+    >
+      {clock}
+    </Text>
   )
 }
 

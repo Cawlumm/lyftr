@@ -94,32 +94,22 @@ function useEffort(unit: string) {
   }
 }
 
-// The set stopwatch. Elapsed is derived from the stamp on every tick, never accumulated,
-// so a re-render or a missed tick cannot drift it.
-function SetTimer({ startedAt, disabled, onStart, onStop }: { startedAt?: number; disabled: boolean; onStart: () => void; onStop: () => void }) {
+// The set stopwatch's button. The live clock is the time tile's own value (SetFields.runningSince).
+function SetTimer({ running, disabled, onStart, onStop }: { running: boolean; disabled: boolean; onStart: () => void; onStop: () => void }) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (startedAt == null) return
-    setNow(Date.now())
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [startedAt])
-  const running = startedAt != null
   if (disabled && !running) return null
-  const clock = formatDuration(Math.max(0, Math.round((now - (startedAt ?? now)) / 1000)))
   return (
     <Pressable
       onPress={running ? onStop : onStart}
       accessibilityRole={WEB_BUTTON}
-      accessibilityLabel={running ? `${t('gym.timer.stop')}, ${clock}` : t('gym.timer.start')}
+      accessibilityLabel={running ? t('gym.timer.stop') : t('gym.timer.start')}
       testID="gym-set-timer"
       className={`min-h-11 flex-row items-center justify-center gap-1.5 rounded-lg px-3 active:scale-95 ${running ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(running ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}
     >
       {running ? <TimerOff size={16} color="#ffffff" /> : <Timer size={16} color={accent} />}
-      <Text className={`font-sans-bold text-sm ${running ? 'text-white' : ''}`} style={running ? { fontVariant: ['tabular-nums'] } : { color: colors.txSecondary }}>
-        {running ? clock : t('gym.timer.start')}
+      <Text className={`font-sans-bold text-sm ${running ? 'text-white' : ''}`} style={running ? undefined : { color: colors.txSecondary }}>
+        {running ? t('gym.timer.stop') : t('gym.timer.start')}
       </Text>
     </Pressable>
   )
@@ -922,9 +912,10 @@ export function GymModeWorkout() {
             }}
             inputAccessoryViewID={KEYBOARD_DONE_ID}
             resetKey={`${activeIdx}-${clampedSetIdx}`}
+            runningSince={set.timer_started_at}
             timer={(
               <SetTimer
-                startedAt={set.timer_started_at}
+                running={set.timer_started_at != null}
                 disabled={set.completed}
                 onStart={() => startSetTimer(activeIdx, clampedSetIdx)}
                 onStop={() => stopSetTimer(activeIdx, clampedSetIdx)}

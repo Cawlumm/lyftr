@@ -428,8 +428,11 @@ describe('tracking types in gym mode', () => {
     await fireEvent.press(screen.getByText('Start timer'))
     expect(useWorkoutSession.getState().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
     await act(async () => { jest.advanceTimersByTime(65_000) })
-    expect(screen.getByLabelText('Stop timer, 1:05')).toBeTruthy()
+    expect(screen.getByTestId('gym-running-clock').props.children).toBe('1:05')
+    expect(screen.getByText('Stop timer')).toBeTruthy()
     await fireEvent.press(screen.getByTestId('gym-set-timer'))
+    expect(screen.queryByTestId('gym-running-clock')).toBeNull()
+    expect(screen.getByText('Start timer')).toBeTruthy()
     const set = useWorkoutSession.getState().session!.exercises[0].sets[0]
     expect(set.duration).toBe(65)
     expect(set.timer_started_at).toBeUndefined()
