@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import trackingTypes from './trackingTypes.json'
 import { formatNumber } from './number'
 import { displayWeight } from './weight'
@@ -66,7 +67,8 @@ export function isSetLogged(set: SetValues, type: TrackingType): boolean {
   }
 }
 
-type Translate = (key: string, opts?: Record<string, unknown>) => string
+// What useTranslation().t is, so callers pass it as is. A bare (key) => string fits too.
+type Translate = TFunction | ((key: string, opts?: Record<string, unknown>) => string)
 
 // Pace as m:ss per km or mi; empty when either side is 0.
 export function paceLabel(distanceM: number, durationS: number, weightUnit: string): string {

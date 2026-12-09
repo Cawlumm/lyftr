@@ -1,4 +1,4 @@
-import { calcVolume, countWorkingSets, exerciseVolume } from './workout'
+import { calcVolume, countWorkingSets, exerciseVolume, workoutDistance, muscleBalanceSets } from './workout'
 import type { Set, Workout } from '../types'
 
 const set = (over: Partial<Set> = {}): Set =>
@@ -60,5 +60,37 @@ describe('countWorkingSets', () => {
     expect(countWorkingSets(undefined)).toBe(0)
     expect(countWorkingSets({} as Workout)).toBe(0)
     expect(countWorkingSets({ exercises: [{ sets: undefined }] } as unknown as Workout)).toBe(0)
+  })
+})
+
+describe('workout volume and distance by set kind', () => {
+  it('exerciseVolume ignores sets without reps and warm-ups', () => {
+    const sets = [
+      set(),
+      set({ reps: 0, weight: 50, duration: 60 } as Partial<Set>),
+      set({ is_warmup: true, reps: 10, weight: 999 }),
+    ]
+    expect(exerciseVolume(sets)).toBe(1000)
+  })
+
+  it('workoutDistance sums meters', () => {
+    const w = {
+      exercises: [
+        { sets: [set({ reps: 0, weight: 0, distance: 5200 } as Partial<Set>), set({ reps: 0, weight: 0, distance: 1609 } as Partial<Set>)] },
+        { sets: [set({ reps: 0, distance: 999, is_warmup: true } as Partial<Set>), set()] },
+        { sets: undefined },
+      ],
+    } as unknown as Workout
+    expect(workoutDistance(w)).toBe(6809)
+    expect(workoutDistance(undefined)).toBe(0)
+  })
+})
+
+describe('muscle balance', () => {
+  it('muscle balance ignores distance_time exercises', () => {
+    const sets = [set(), set()]
+    expect(muscleBalanceSets({ exercise: { tracking_type: 'distance_time' }, sets } as never)).toBe(0)
+    expect(muscleBalanceSets({ exercise: { tracking_type: 'weight_reps' }, sets } as never)).toBe(2)
+    expect(muscleBalanceSets({ exercise: undefined, sets: undefined } as never)).toBe(0)
   })
 })

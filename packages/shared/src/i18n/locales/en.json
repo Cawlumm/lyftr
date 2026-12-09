@@ -1122,6 +1122,7 @@
       "minutesUnit": "min",
       "sets": "Sets",
       "volume": "Volume",
+      "distance": "Distance",
       "best": "best"
     },
     "start": {

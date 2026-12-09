@@ -86,7 +86,7 @@ function useEffort(unit: string) {
   const { t } = useTranslation()
   return (weightLbs: number, reps: number, ex?: ActiveSessionExercise, set?: ActiveSessionSet) => {
     if (ex && set && !setInputs(trackingTypeOf(ex.exercise)).reps) {
-      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, t: t as unknown as (key: string) => string })
+      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, t })
     }
     return weightLbs > 0
       ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })

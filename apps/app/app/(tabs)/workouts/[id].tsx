@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import {
-  ArrowLeft, ChevronRight, Clock, Edit2, Layers, TimerOff, Trash2, TrendingUp,
+  ArrowLeft, ChevronRight, Clock, Edit2, Layers, Route, TimerOff, Trash2, TrendingUp,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, displayVolume, displayWeight, weightShort, type Workout, type Set as WorkoutSet, workoutDay, calcVolume, countWorkingSets, exerciseVolume, formatDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, displayVolume, displayWeight, weightShort, type Workout, workoutDay, calcVolume, countWorkingSets, countsForWeightStats, exerciseDistance, exerciseVolume, formatDay, formatDistance, workoutDistance, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, ErrorState, Loading, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
 import { interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
@@ -12,6 +12,7 @@ import { ExerciseImage } from '../../../src/components/workouts/ExerciseImage'
 import { ExerciseThumb } from '../../../src/components/workouts/superset'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
+import { SetChip } from '../../../src/components/workouts/SetChip'
 import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
 import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -19,27 +20,6 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 // Exercise-detail leaf (workouts/exercise/[exerciseId]) — 1:1 port of web ExerciseDetail.
 const exercisePath = (exerciseId: number) => `/workouts/exercise/${exerciseId}`
 
-
-function SetChip({ set, isBest, unit }: { set: WorkoutSet; isBest: boolean; unit: string }) {
-  const { t } = useTranslation()
-  return (
-    // Web's ring-1 → a real border; non-best chips get border-transparent so both
-    // states are the same size (RN borders take layout space, rings don't).
-    <View
-      className={`px-2.5 py-1.5 rounded-lg ${
-        isBest ? 'bg-brand-500/15 border border-brand-500/25' : 'bg-surface-raised border border-transparent'
-      }`}
-    >
-      <AppText
-        variant="caption"
-        color={isBest ? 'brand' : 'secondary'}
-        style={{ fontVariant: ['tabular-nums'] }}
-      >
-        {set.reps > 0 ? set.reps : '—'} × {set.weight > 0 ? `${displayWeight(set.weight, unit)} ${unit}` : t('weight.bodyweightShort')}
-      </AppText>
-    </View>
-  )
-}
 
 // Edit and Delete are 36px tall; only their height needs padding out (Edit is wider than 44).
 const editHit = touchTarget(75, 36)
@@ -119,6 +99,7 @@ export default function WorkoutDetail() {
   const exs = workout.exercises ?? []
   const totalVolume = displayVolume(calcVolume(workout), wUnit)
   const totalSets = countWorkingSets(workout)
+  const distanceM = workoutDistance(workout)
   const durationMin = Math.round(workout.duration / 60)
   const backHit = touchTarget(92, 19)
   const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
@@ -205,23 +186,36 @@ export default function WorkoutDetail() {
                   <AppText variant="caption" color="muted"> {t('workouts.detail.minutesUnit')}</AppText>
                 </AppText>
               </View>
-              <View className="flex-1 items-center border-x border-surface-border">
+              <View className="flex-1 items-center border-l border-surface-border">
                 <View className="flex-row items-center gap-1 mb-0.5">
                   <Layers size={13} color={colors.txMuted} />
                   <AppText variant="caption" color="muted">{t('workouts.detail.sets')}</AppText>
                 </View>
                 <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{totalSets}</AppText>
               </View>
-              <View className="flex-1 items-center">
-                <View className="flex-row items-center gap-1 mb-0.5">
-                  <TrendingUp size={13} color={colors.txMuted} />
-                  <AppText variant="caption" color="muted">{t('workouts.detail.volume')}</AppText>
+              {(totalVolume > 0 || distanceM === 0) && (
+                <View className="flex-1 items-center border-l border-surface-border">
+                  <View className="flex-row items-center gap-1 mb-0.5">
+                    <TrendingUp size={13} color={colors.txMuted} />
+                    <AppText variant="caption" color="muted">{t('workouts.detail.volume')}</AppText>
+                  </View>
+                  <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
+                    {totalVolume > 0 ? totalVolume.toLocaleString() : '—'}
+                    {totalVolume > 0 && <AppText variant="caption" color="muted"> {wUnit}</AppText>}
+                  </AppText>
                 </View>
-                <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
-                  {totalVolume > 0 ? totalVolume.toLocaleString() : '—'}
-                  {totalVolume > 0 && <AppText variant="caption" color="muted"> {wUnit}</AppText>}
-                </AppText>
-              </View>
+              )}
+              {distanceM > 0 && (
+                <View className="flex-1 items-center border-l border-surface-border">
+                  <View className="flex-row items-center gap-1 mb-0.5">
+                    <Route size={13} color={colors.txMuted} />
+                    <AppText variant="caption" color="muted">{t('workouts.detail.distance')}</AppText>
+                  </View>
+                  <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatDistance(distanceM, wUnit)}
+                  </AppText>
+                </View>
+              )}
             </View>
 
             {workout.notes ? (
@@ -243,12 +237,15 @@ export default function WorkoutDetail() {
               const exIdx = slot.index
               const place = supersetPlace(exs, exIdx)
               const sets = ex.sets ?? []
-              const maxWeightLbs = sets.length > 0 ? Math.max(...sets.map((s) => s.weight || 0)) : 0
+              const weighted = sets.filter(countsForWeightStats)
+              const maxWeightLbs = weighted.length > 0 ? Math.max(...weighted.map((s) => s.weight || 0)) : 0
               const maxWeight = displayWeight(maxWeightLbs, wUnit)
               const exVol = displayVolume(exerciseVolume(sets), wUnit)
+              const exDistance = exerciseDistance(sets)
               const setsSummary = [
                 t('common.count.sets', { count: sets.length }),
                 ...(exVol > 0 ? [`${exVol.toLocaleString()} ${wUnit}`] : []),
+                ...(exDistance > 0 ? [formatDistance(exDistance, wUnit)] : []),
               ].join(' · ')
 
               return (
@@ -288,7 +285,7 @@ export default function WorkoutDetail() {
                     <View className="flex-row items-center gap-2 px-4 pb-4 pt-3 border-t border-surface-border/50">
                       <View className="flex-1 flex-row flex-wrap gap-1.5">
                         {sets.map((set, i) => (
-                          <SetChip key={i} set={set} isBest={set.weight === maxWeightLbs && maxWeightLbs > 0} unit={wUnit} />
+                          <SetChip key={i} set={set} isBest={countsForWeightStats(set) && set.weight === maxWeightLbs && maxWeightLbs > 0} unit={wUnit} />
                         ))}
                       </View>
                       {restOn && !slot.grouped && <ReadOnlyRest place={null} restSeconds={ex.rest_seconds} />}

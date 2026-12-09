@@ -1136,6 +1136,7 @@
       "minutesUnit": "min",
       "sets": "Series",
       "volume": "Volumen",
+      "distance": "Distancia",
       "best": "mejor"
     },
     "start": {

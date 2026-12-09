@@ -1,0 +1,37 @@
+import { render, screen } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { i18n, type Set as WorkoutSet } from '@lyftr/shared'
+import { SetChip } from './SetChip'
+
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+
+const set = (over: Partial<WorkoutSet>) => ({ id: 1, set_number: 1, reps: 0, weight: 0, ...over }) as WorkoutSet
+
+beforeEach(async () => { await i18n.changeLanguage('en') })
+
+describe('SetChip', () => {
+  it('SetChip shows a run as distance and time', async () => {
+    await render(<SetChip set={set({ distance: 5000, duration: 1500 })} isBest={false} unit="kg" />)
+    expect(screen.getByText('5 km · 25:00')).toBeTruthy()
+  })
+
+  it('SetChip shows a lifted set and bodyweight reps', async () => {
+    await render(<SetChip set={set({ reps: 8, weight: 100 })} isBest={false} unit="lb" />)
+    expect(screen.getByText('100 lb × 8')).toBeTruthy()
+    await render(<SetChip set={set({ reps: 12 })} isBest={false} unit="lb" />)
+    expect(screen.getByText(/^12 × /)).toBeTruthy()
+  })
+
+  it('SetChip marks a warm-up and never highlights it', async () => {
+    const view = await render(<SetChip set={set({ reps: 10, weight: 40, is_warmup: true })} isBest unit="lb" />)
+    expect(screen.getByText('W')).toBeTruthy()
+    expect(screen.getByLabelText('Warm-up set, 40 lb × 10')).toBeTruthy()
+    expect(JSON.stringify(view.toJSON())).not.toContain('bg-brand-500/15')
+  })
+
+  it('SetChip highlights a best working set', async () => {
+    const view = await render(<SetChip set={set({ reps: 5, weight: 100 })} isBest unit="kg" />)
+    expect(JSON.stringify(view.toJSON())).toContain('bg-brand-500/15')
+    expect(screen.queryByText('W')).toBeNull()
+  })
+})
