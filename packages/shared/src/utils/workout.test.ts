@@ -56,6 +56,11 @@ describe('countWorkingSets', () => {
     expect(calcVolume(w)).toBe(1000)
   })
 
+  it('counts one exercise the same way, so a card header agrees with the workout total', () => {
+    const ex = { sets: [set({ is_warmup: true }), set(), set()] }
+    expect(countWorkingSets({ exercises: [ex] } as Workout)).toBe(2)
+  })
+
   it('handles missing exercises or sets', () => {
     expect(countWorkingSets(undefined)).toBe(0)
     expect(countWorkingSets({} as Workout)).toBe(0)

@@ -34,4 +34,11 @@ describe('SetChip', () => {
     expect(JSON.stringify(view.toJSON())).toContain('bg-brand-500/15')
     expect(screen.queryByText('W')).toBeNull()
   })
+
+  it('SetChip draws a timed set in the same chip as a lifted one', async () => {
+    const lifted = await render(<SetChip set={set({ reps: 8, weight: 100 })} isBest={false} unit="lb" />)
+    const timed = await render(<SetChip set={set({ duration: 90 })} isBest={false} unit="lb" />)
+    expect(screen.getByText('1:30')).toBeTruthy()
+    for (const view of [lifted, timed]) expect(JSON.stringify(view.toJSON())).toContain('bg-surface-muted')
+  })
 })

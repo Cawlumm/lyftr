@@ -243,7 +243,7 @@ export default function WorkoutDetail() {
               const exVol = displayVolume(exerciseVolume(sets), wUnit)
               const exDistance = exerciseDistance(sets)
               const setsSummary = [
-                t('common.count.sets', { count: sets.length }),
+                t('common.count.sets', { count: countWorkingSets({ exercises: [ex] }) }),
                 ...(exVol > 0 ? [`${exVol.toLocaleString()} ${wUnit}`] : []),
                 ...(exDistance > 0 ? [formatDistance(exDistance, wUnit)] : []),
               ].join(' · ')
