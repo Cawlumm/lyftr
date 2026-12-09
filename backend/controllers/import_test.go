@@ -91,7 +91,7 @@ func count(t *testing.T, q string, args ...any) int {
 	return n
 }
 
-func dataOf(body map[string]any) map[string]any {
+func importDataOf(body map[string]any) map[string]any {
 	d, _ := body["data"].(map[string]any)
 	return d
 }
@@ -105,7 +105,7 @@ func TestImportPreview_Strong(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("preview = %d %v", code, body)
 	}
-	d := dataOf(body)
+	d := importDataOf(body)
 	if d["format"] != "strong" || d["needs_unit"] != true || d["unit"] != "" || d["workouts"] != float64(2) || d["sets"] != float64(7) {
 		t.Errorf("preview = %v", d)
 	}
@@ -190,7 +190,7 @@ func TestImport_StrongEndToEndAndReimport(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("import = %d %v", code, body)
 	}
-	d := dataOf(body)
+	d := importDataOf(body)
 	if d["imported"] != float64(2) || d["skipped_duplicates"] != float64(0) || d["created_exercises"] != float64(2) {
 		t.Errorf("result = %v", d)
 	}
@@ -222,11 +222,11 @@ func TestImport_StrongEndToEndAndReimport(t *testing.T) {
 	}
 
 	code, body = postImport(t, uid, true, file, nil)
-	if dataOf(body)["already_imported"] != float64(2) {
+	if importDataOf(body)["already_imported"] != float64(2) {
 		t.Errorf("preview after import = %d %v", code, body)
 	}
 	code, body = postImport(t, uid, false, file, opts)
-	d = dataOf(body)
+	d = importDataOf(body)
 	if code != 200 || d["imported"] != float64(0) || d["skipped_duplicates"] != float64(2) || d["created_exercises"] != float64(0) {
 		t.Errorf("second import = %d %v", code, body)
 	}
@@ -237,7 +237,7 @@ func TestImport_StrongEndToEndAndReimport(t *testing.T) {
 	// Another account holds none of it.
 	other := importOtherUser(t)
 	code, body = postImport(t, other, false, file, map[string]any{"unit": "kg", "mapping": allNew()})
-	if code != 200 || dataOf(body)["imported"] != float64(2) {
+	if code != 200 || importDataOf(body)["imported"] != float64(2) {
 		t.Errorf("other user = %d %v", code, body)
 	}
 }
@@ -248,7 +248,7 @@ func TestImport_DayFollowsTheZoneAtThatInstant(t *testing.T) {
 	seedCatalog(t, "barbell-deadlift", "pullups")
 	opts := map[string]any{"timezone": "America/New_York"}
 	code, body := postImport(t, uid, false, fixture(t, "strong_units.csv"), opts)
-	if code != 200 || dataOf(body)["imported"] != float64(3) {
+	if code != 200 || importDataOf(body)["imported"] != float64(3) {
 		t.Fatalf("import = %d %v", code, body)
 	}
 	for name, want := range map[string]struct {
@@ -284,7 +284,7 @@ func TestImport_Semicolon(t *testing.T) {
 	code, body := postImport(t, uid, false, fixture(t, "strong_semicolon.csv"), map[string]any{
 		"mapping": map[string]any{"Leg Press": ids["leg-press"]},
 	})
-	d := dataOf(body)
+	d := importDataOf(body)
 	if code != 200 || d["imported"] != float64(1) {
 		t.Fatalf("import = %d %v", code, body)
 	}
@@ -346,7 +346,7 @@ func TestImport_NewCustomReusesTheUsersOwnOfThatName(t *testing.T) {
 	mine, _ := res.LastInsertId()
 	n := map[string]any{"new": map[string]any{"muscle_group": "chest", "category": "strength", "equipment": "barbell"}}
 	code, body := postImport(t, uid, false, fixture(t, "strong_semicolon.csv"), map[string]any{"mapping": map[string]any{"Leg Press": n}})
-	if code != 200 || dataOf(body)["created_exercises"] != float64(0) {
+	if code != 200 || importDataOf(body)["created_exercises"] != float64(0) {
 		t.Fatalf("import = %d %v", code, body)
 	}
 	if count(t, `SELECT COUNT(*) FROM workout_exercises WHERE exercise_id = ?`, mine) != 1 || count(t, `SELECT COUNT(*) FROM exercises WHERE name = 'Leg Press'`) != 1 {
@@ -370,7 +370,7 @@ func TestImport_Hevy(t *testing.T) {
 		// The unit comes from the header, so a different one sent alongside is ignored.
 		other := map[string]string{"hevy_kg.csv": "lb", "hevy_lbs.csv": "kg"}[tc.file]
 		code, body := postImport(t, uid, false, fixture(t, tc.file), map[string]any{"unit": other, "mapping": mapping})
-		d := dataOf(body)
+		d := importDataOf(body)
 		if code != 200 || d["imported"] != float64(2) {
 			t.Fatalf("%s import = %d %v", tc.file, code, body)
 		}
@@ -420,7 +420,7 @@ func TestImport_LyftrOwnExport(t *testing.T) {
 	file := fixture(t, "lyftr_export.csv")
 
 	code, body := postImport(t, uid, true, file, nil)
-	d := dataOf(body)
+	d := importDataOf(body)
 	if code != 200 || d["format"] != "strong" || d["unit"] != "kg" || d["needs_unit"] != false {
 		t.Fatalf("preview = %d %v", code, body)
 	}
@@ -428,7 +428,7 @@ func TestImport_LyftrOwnExport(t *testing.T) {
 		t.Errorf("match = %v", m)
 	}
 	code, body = postImport(t, uid, false, file, nil)
-	if code != 200 || dataOf(body)["imported"] != float64(2) {
+	if code != 200 || importDataOf(body)["imported"] != float64(2) {
 		t.Fatalf("import = %d %v", code, body)
 	}
 	var reps, dur int
@@ -478,7 +478,7 @@ func TestImport_AWorkoutOverTheSetCapIsSkippedWithAWarning(t *testing.T) {
 	}
 	b.WriteString("2026-03-02 10:00:00,Fine,,Plank,1,0,1\n")
 	code, body := postImport(t, uid, false, []byte(b.String()), map[string]any{"mapping": map[string]any{"Plank": ids["plank"]}})
-	d := dataOf(body)
+	d := importDataOf(body)
 	if code != 200 || d["imported"] != float64(1) {
 		t.Fatalf("= %d %v", code, body)
 	}
@@ -509,11 +509,11 @@ func TestImport_SkipsAWorkoutLoggedInTheApp(t *testing.T) {
 	opts := map[string]any{"mapping": map[string]any{"Plank": ids["plank"]}}
 
 	code, body := postImport(t, uid, true, file, opts)
-	if code != 200 || dataOf(body)["already_imported"] != float64(1) {
+	if code != 200 || importDataOf(body)["already_imported"] != float64(1) {
 		t.Errorf("preview = %d %v", code, body)
 	}
 	code, body = postImport(t, uid, false, file, opts)
-	if code != 200 || dataOf(body)["imported"] != float64(0) || dataOf(body)["skipped_duplicates"] != float64(1) {
+	if code != 200 || importDataOf(body)["imported"] != float64(0) || importDataOf(body)["skipped_duplicates"] != float64(1) {
 		t.Errorf("import = %d %v", code, body)
 	}
 	if n := count(t, `SELECT COUNT(*) FROM workouts`); n != 1 {
@@ -521,7 +521,7 @@ func TestImport_SkipsAWorkoutLoggedInTheApp(t *testing.T) {
 	}
 	// Same time, another name, is a different workout.
 	other := bytes.Replace(file, []byte("Push A"), []byte("Push B"), 1)
-	if code, body = postImport(t, uid, false, other, opts); dataOf(body)["imported"] != float64(1) {
+	if code, body = postImport(t, uid, false, other, opts); importDataOf(body)["imported"] != float64(1) {
 		t.Errorf("other name = %d %v", code, body)
 	}
 }
@@ -568,7 +568,7 @@ func TestImport_SlashDateOrder(t *testing.T) {
 	mapping := map[string]any{"Plank": ids["plank"]}
 
 	code, body := postImport(t, uid, true, ambiguous, nil)
-	if code != 200 || dataOf(body)["needs_date_order"] != true {
+	if code != 200 || importDataOf(body)["needs_date_order"] != true {
 		t.Errorf("preview = %d %v", code, body)
 	}
 	code, body = postImport(t, uid, false, ambiguous, map[string]any{"mapping": mapping})
@@ -579,7 +579,7 @@ func TestImport_SlashDateOrder(t *testing.T) {
 		t.Errorf("bad order = %d %v", code, body)
 	}
 	code, body = postImport(t, uid, false, ambiguous, map[string]any{"mapping": mapping, "date_order": "dmy"})
-	if code != 200 || dataOf(body)["imported"] != float64(1) {
+	if code != 200 || importDataOf(body)["imported"] != float64(1) {
 		t.Fatalf("import = %d %v", code, body)
 	}
 	var at string
@@ -590,7 +590,7 @@ func TestImport_SlashDateOrder(t *testing.T) {
 
 	// A day over 12 settles it without being asked, whatever order was sent.
 	settled := []byte(head + "13/04/2026 10:00:00,W2,,Plank,1,0,1\n")
-	if code, body = postImport(t, uid, true, settled, nil); dataOf(body)["needs_date_order"] != false {
+	if code, body = postImport(t, uid, true, settled, nil); importDataOf(body)["needs_date_order"] != false {
 		t.Errorf("settled preview = %d %v", code, body)
 	}
 	mixed := []byte(head + "13/04/2026 10:00:00,W,,Plank,1,0,1\n04/13/2026 10:00:00,W,,Plank,1,0,1\n")
