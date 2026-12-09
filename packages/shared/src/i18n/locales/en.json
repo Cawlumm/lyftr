@@ -1542,6 +1542,8 @@
       "optionsFor": "{{set}} options, {{name}}",
       "numbered": "Set {{number}}",
       "warmupNumbered": "Warm-up {{number}}",
+      "numberedInline": "set {{number}}",
+      "warmupNumberedInline": "warm-up {{number}}",
       "warmupToggle": "Warm-up set",
       "rpe": "RPE",
       "rpeValue": "RPE {{value}}",

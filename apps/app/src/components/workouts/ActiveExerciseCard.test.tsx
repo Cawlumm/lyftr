@@ -178,12 +178,12 @@ describe('ActiveExerciseCard tracking types', () => {
 
   it('ActiveExerciseCard shows only time for a plank and weight and reps without a type', async () => {
     const view = await render(typedCard(mk('time', [{ duration: 60 }])))
-    expect(screen.getByLabelText('Time, Set 1, Running').props.value).toBe('1:00')
+    expect(screen.getByLabelText('Time, set 1, Running').props.value).toBe('1:00')
     expect(screen.queryByText('Reps')).toBeNull()
     await view.unmount()
     await render(typedCard(mk('', [{ actual_reps: 5 }])))
     expect(screen.getByText('Reps')).toBeTruthy()
-    expect(screen.getByLabelText('Reps, Set 1, Running').props.value).toBe('5')
+    expect(screen.getByLabelText('Reps, set 1, Running').props.value).toBe('5')
   })
 
   it('ActiveExerciseCard marks a warm-up set', async () => {
@@ -202,7 +202,7 @@ describe('ActiveExerciseCard tracking types', () => {
 
   it('ActiveExerciseCard shows a finished set at full contrast, still not editable', async () => {
     await render(typedCard(mk('weight_reps', [{ actual_reps: 5, actual_weight: 50, completed: true }])))
-    const reps = screen.getByLabelText('Reps, Set 1, Running')
+    const reps = screen.getByLabelText('Reps, set 1, Running')
     expect(reps.props.editable).toBe(false)
     expect(String(reps.props.className ?? '')).not.toMatch(/opacity/)
   })
@@ -238,6 +238,17 @@ describe('ActiveExerciseCard set options', () => {
     expect(screen.getByLabelText('Set 1')).toBeTruthy()
     expect(screen.getByLabelText('Set 2')).toBeTruthy()
     expect(screen.getByText('1/2 sets')).toBeTruthy()
+  })
+
+  it('names a set in lower case inside a sentence, in English and Spanish', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getByRole('button', { name: /^Complete warm-up 1, Bench Press$|^Completed warm-up 1, Bench Press$/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Complete(d)? set 2, Bench Press$/ })).toBeTruthy()
+    await i18n.changeLanguage('es')
+    await render(card())
+    expect(screen.getByRole('button', { name: /^Completar serie 2, |^Completada: serie 2, / })).toBeTruthy()
+    await i18n.changeLanguage('en')
   })
 
   it('has one options button per set, named for the set and exercise, and no bare remove X', async () => {

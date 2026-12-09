@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, Pause, Play, Sparkles, SkipForward } from '../ui/icons'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { useRestTimer } from '../../hooks/useRestTimer'
-import { setOrdinalLabel } from './SetOptionsSheet'
+import { setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { fmtClock, groupOf, nextSupersetTarget, roundRest, setOrdinals, totalRounds, useTranslation } from '@lyftr/shared'
 import { AppText, IconButton } from '../ui'
 import { useTheme } from '../../theme/useTheme'
@@ -90,7 +90,7 @@ export function RestTimerBanner({ bottomInset = true }: { bottomInset?: boolean 
   const nextIdx = target && !otherExercise ? target.setIdx : -1
   const ords = restEx ? setOrdinals(restEx.sets) : []
   const doneSetNum = restEx != null && restSetIdx != null && ords[restSetIdx] ? setOrdinalLabel(t, ords[restSetIdx]) : null
-  const nextLabel = nextIdx !== -1 && ords[nextIdx] ? setOrdinalLabel(t, ords[nextIdx]).toLowerCase() : ''
+  const nextLabel = nextIdx !== -1 && ords[nextIdx] ? setOrdinalInline(t, ords[nextIdx]) : ''
   const label =
     doneSetNum == null
       ? done ? t('workouts.rest.label.over') : paused ? t('workouts.rest.label.paused') : t('workouts.rest.label.resting')

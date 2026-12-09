@@ -625,7 +625,7 @@ test.describe('List layout rest timer', () => {
     const pause = page.getByRole('button', { name: 'Pause rest timer' })
     await expect(pause).toHaveCount(0)
 
-    await page.getByRole('button', { name: /^Complete Set 1/ }).click()
+    await page.getByRole('button', { name: /^Complete set 1/ }).click()
     await expect(pause).toBeVisible()
     await expect(page.getByText(/^0:(?:1[0-9]|20)$/)).toBeVisible()
     const add = page.getByRole('button', { name: 'Add Exercise' })
@@ -637,7 +637,7 @@ test.describe('List layout rest timer', () => {
     expect(bannerBox).not.toBeNull()
     expect(addBox!.y + addBox!.height).toBeLessThanOrEqual(bannerBox!.y)
 
-    await page.getByRole('button', { name: /^Completed Set 1/ }).click()
+    await page.getByRole('button', { name: /^Completed set 1/ }).click()
     await expect(pause).toHaveCount(0)
   })
 
@@ -659,26 +659,26 @@ test.describe('List layout rest timer', () => {
     await page.goto('/workouts/active')
     const pause = page.getByRole('button', { name: 'Pause rest timer' })
 
-    await page.getByRole('button', { name: 'Complete Set 1, Bench Press' }).click()
-    await expect(page.getByRole('button', { name: 'Completed Set 1, Bench Press' })).toBeVisible()
+    await page.getByRole('button', { name: 'Complete set 1, Bench Press' }).click()
+    await expect(page.getByRole('button', { name: 'Completed set 1, Bench Press' })).toBeVisible()
     await expect(pause).toHaveCount(0)
     await expect(page.getByRole('status').getByText('Bench Press done. Barbell Row is up, no rest.')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Complete Set 1, Barbell Row' }).click()
+    await page.getByRole('button', { name: 'Complete set 1, Barbell Row' }).click()
     await expect(pause).toBeVisible()
     // The length is the last member's own rest (20s), and the banner names who is next.
     await expect(page.getByText(/^0:(?:1[0-9]|20)$/)).toBeVisible()
     await expect(page.getByText('Round 1 of 2 done')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Completed Set 1, Barbell Row' }).click()
+    await page.getByRole('button', { name: 'Completed set 1, Barbell Row' }).click()
     await expect(pause).toHaveCount(0)
   })
 
   test('with the rest timer off, ticking a set shows no banner', async ({ page }) => {
     await seedList(page, false)
     await page.goto('/workouts/active')
-    await page.getByRole('button', { name: /^Complete Set 1/ }).click()
-    await expect(page.getByRole('button', { name: /^Completed Set 1/ })).toBeVisible()
+    await page.getByRole('button', { name: /^Complete set 1/ }).click()
+    await expect(page.getByRole('button', { name: /^Completed set 1/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Pause rest timer' })).toHaveCount(0)
   })
 })

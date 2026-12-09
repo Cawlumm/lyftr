@@ -15,7 +15,7 @@ import {
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
 import { SetFields, type SetField } from './SetFields'
-import { SetOptionsButton, setOrdinalLabel } from './SetOptionsSheet'
+import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { RestPicker } from './RestPicker'
 import { InstructionSteps } from './InstructionSteps'
 import { ExercisePicker } from './ExercisePicker'
@@ -200,7 +200,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
           <ExerciseThumb url={rows[target.exIdx].exercise.image_url} photo={{ exerciseId: rows[target.exIdx].exercise_id, photoId: rows[target.exIdx].exercise.photo_id }} tag={exerciseTag(rows, target.exIdx)} colorIndex={groupColorIndex(rows, restExIdx)} />
           <View className="min-w-0 flex-1">
             <AppText variant="label" className="uppercase" style={{ color: c.ink }}>{t(final ? 'gym.superset.upNextFinal' : 'gym.superset.upNext')}</AppText>
-            <AppText variant="bodySemibold" numberOfLines={1}>{t('gym.superset.upNextTitle', { name: rows[target.exIdx].exercise.name, set: setOrdinalLabel(t, setOrdinals(rows[target.exIdx].sets)[target.setIdx]) })}</AppText>
+            <AppText variant="bodySemibold" numberOfLines={1}>{t('gym.superset.upNextTitle', { name: rows[target.exIdx].exercise.name, set: setOrdinalInline(t, setOrdinals(rows[target.exIdx].sets)[target.setIdx]) })}</AppText>
             {effort || thenName ? (
               <AppText variant="caption" color="secondary">
                 {thenName ? t('gym.superset.upNextThen', { detail: effort, name: thenName }) : effort}
@@ -774,7 +774,7 @@ export function GymModeWorkout() {
   const progressHere = progressOf(ex.sets)
   const setsDoneHere = t('workouts.active.setsDone', { done: progressHere.done, count: progressHere.total })
   const ords = setOrdinals(ex.sets)
-  const ordLabel = (sets: { is_warmup?: boolean }[], idx: number) => setOrdinalLabel(t, setOrdinals(sets)[idx])
+  const ordInline = (sets: { is_warmup?: boolean }[], idx: number) => setOrdinalInline(t, setOrdinals(sets)[idx])
   const clampedSetIdx = Math.min(activeSetIdx, ex.sets.length - 1)
   const set = ex.sets[clampedSetIdx]
 
@@ -790,7 +790,7 @@ export function GymModeWorkout() {
     if (!to) return
     if (to.exIdx === activeIdx) { setActiveSetIdx(to.setIdx); return }
     setGymState('exercise', to.exIdx, to.setIdx)
-    const message = t('gym.superset.next', { name: rows[to.exIdx].exercise.name, set: ordLabel(rows[to.exIdx].sets, to.setIdx) })
+    const message = t('gym.superset.next', { name: rows[to.exIdx].exercise.name, set: ordInline(rows[to.exIdx].sets, to.setIdx) })
     announce(message)
     setToast(message)
   }
@@ -822,7 +822,7 @@ export function GymModeWorkout() {
       const round = roundRest(sim, activeIdx, clampedSetIdx)
       const secs = sim[round.sourceExIdx]?.rest_seconds ?? settings.rest_seconds_default ?? 90
       const rests = round.rest && settings.rest_enabled !== false && secs > 0
-      const args = { name: sim[to.exIdx].exercise.name, set: ordLabel(sim[to.exIdx].sets, to.setIdx) }
+      const args = { name: sim[to.exIdx].exercise.name, set: ordInline(sim[to.exIdx].sets, to.setIdx) }
       then = {
         label: rests ? t('gym.superset.thenRest', { ...args, rest: restLabel(secs) }) : t('gym.superset.thenStraight', args),
         rest: rests ? restLabel(secs) : null,

@@ -12,7 +12,7 @@ import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, 
 import { useTheme } from '../../theme/useTheme'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
-import { SetOptionsButton, setOrdinalLabel } from './SetOptionsSheet'
+import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 
 const exerciseHref = (id: number) => `/workouts/exercise/${id}` as unknown as Href
 
@@ -165,7 +165,7 @@ function ActiveExerciseCardBase({
         {ex.sets.map((set, setIdx) => {
           const isNextSet = isActive && !set.completed && ex.sets.slice(0, setIdx).every((s) => s.completed)
           const ord = ordinals[setIdx]
-          const labelArgs = { set: setOrdinalLabel(t, ord), name: ex.exercise.name }
+          const labelArgs = { set: setOrdinalInline(t, ord), name: ex.exercise.name }
           const caption = [
             type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : '',
             set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : '',

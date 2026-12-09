@@ -554,12 +554,12 @@ test.describe('Supersets', () => {
 
     await button(dialog(page), 'Complete Set').click()
     await expect(switcherName(page)).toHaveAccessibleName(/^Exercises, 2 of 3, Barbell Row, Superset A, exercise 2 of 2/)
-    await expect(dialog(page).getByTestId('gym-announcement')).toHaveText('Next: Barbell Row, Set 1')
+    await expect(dialog(page).getByTestId('gym-announcement')).toHaveText('Next: Barbell Row, set 1')
     await expect(rest(page)).toHaveCount(0)
 
     await button(dialog(page), 'Complete Set').click()
     await expect(switcherName(page)).toHaveAccessibleName(/^Exercises, 1 of 3, Bench Press, Superset A, exercise 1 of 2/)
-    await expect(dialog(page).getByTestId('gym-announcement')).toHaveText('Next: Bench Press, Set 2')
+    await expect(dialog(page).getByTestId('gym-announcement')).toHaveText('Next: Bench Press, set 2')
     await expect(rest(page)).toBeVisible()
     await expect(dialog(page).getByTestId('gym-round-complete')).toBeVisible()
     await expect(dialog(page).getByText('Round 1 of 2 done')).toBeVisible()

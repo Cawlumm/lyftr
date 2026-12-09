@@ -108,6 +108,10 @@ export type SetOrdinal = { warmup: boolean; ordinal: number }
 export const setOrdinalLabel = (t: Translate, o: SetOrdinal): string =>
   t(o.warmup ? 'workouts.set.warmupNumbered' : 'workouts.set.numbered', { number: o.ordinal })
 
+// The same name inside a sentence: "Complete set 2, Bench Press", "Next: Row, warm-up 1".
+export const setOrdinalInline = (t: Translate, o: SetOrdinal): string =>
+  t(o.warmup ? 'workouts.set.warmupNumberedInline' : 'workouts.set.numberedInline', { number: o.ordinal })
+
 // The state a set carries, in words: "Warm-up · RPE 8". Empty for a plain set.
 export function setOptionsSummary(t: Translate, isWarmup: boolean, rpe: number | undefined): string {
   return [isWarmup ? t('workouts.set.warmup') : '', rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : ''].filter(Boolean).join(' · ')
