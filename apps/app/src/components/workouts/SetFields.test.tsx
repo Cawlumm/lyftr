@@ -69,6 +69,49 @@ describe('SetFields', () => {
     expect(onChange).toHaveBeenCalledWith('duration', 3600)
   })
 
+  // Locale-neutral: a colon and ASCII digits are typed the same on every locale's keyboard.
+  it('SetFields time field: a typed colon reads as m:ss, and 99:99 keeps the last valid value', async () => {
+    const Harness = () => {
+      const [v, setV] = useState<SetFieldValues>({})
+      return <SetFields type="time" variant="row" unit="kg" value={v} labels={LABELS} onChange={(_f, n) => setV({ duration: n })} />
+    }
+    await render(<Harness />)
+    const field = () => screen.getByLabelText('T')
+    for (const typed of ['9', '9:', '99:', '99:9']) await fireEvent.changeText(field(), typed === '9' ? '9' : typed === '9:' ? '0:09:' : typed)
+    expect(field().props.value).toBe('99:9')
+    await fireEvent.changeText(field(), '99:99')
+    expect(field().props.value).toBe('99:9')
+    await fireEvent.changeText(field(), '99:09')
+    expect(field().props.value).toBe('99:09')
+  })
+
+  it('SetFields time field says what format it takes: placeholder and hint', async () => {
+    await setup('time', 'row')
+    expect(screen.getByLabelText('T').props.placeholder).toBe('0:00')
+    expect(screen.getByLabelText('T').props.accessibilityHint).toMatch(/m:ss.*h:mm:ss/)
+  })
+
+  it('SetFields time tile shows the format caption', async () => {
+    await setup('time', 'tiles')
+    expect(screen.getByText('m:ss or h:mm:ss')).toBeTruthy()
+    expect(screen.getByLabelText('Time').props.accessibilityHint).toMatch(/h:mm:ss/)
+  })
+
+  it('SetFields time tile: the steppers are disabled while the stopwatch runs, and say so', async () => {
+    const view = await render(<SetFields type="time" variant="tiles" unit="kg" value={{}} onChange={jest.fn()} />)
+    expect(screen.getByLabelText('Increase time').props.accessibilityState).toMatchObject({ disabled: false })
+    await view.rerender(<SetFields type="time" variant="tiles" unit="kg" value={{ duration: 30 }} runningSince={Date.now()} onChange={jest.fn()} />)
+    expect(screen.getByLabelText('Increase time').props.accessibilityState).toMatchObject({ disabled: true })
+    expect(screen.getByLabelText('Decrease time').props.accessibilityState).toMatchObject({ disabled: true })
+  })
+
+  it('SetFields running clock resumes from the time already on the set', async () => {
+    jest.useFakeTimers()
+    await render(<SetFields type="time" variant="tiles" unit="kg" value={{ duration: 30 }} runningSince={Date.now()} onChange={jest.fn()} />)
+    expect(screen.getByTestId('gym-running-clock').props.children).toBe('0:30')
+    jest.useRealTimers()
+  })
+
   it('SetFields distance converts by weight unit', async () => {
     const km = await setup('distance_time', 'row', { distance: 5200 }, 'kg')
     expect(screen.getByLabelText('D').props.value).toBe('5.2')

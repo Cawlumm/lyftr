@@ -10,7 +10,7 @@ import {
 import {
   useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
   blankSessionSet, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
-  exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
+  exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
@@ -44,6 +44,12 @@ const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => 
 
 const web = Platform.OS === 'web'
 
+// The exercise gym mode opens on: the first one with a set still to do, else the first.
+export const firstOpenExercise = (rows: { sets: { completed?: boolean }[] }[]) => {
+  const i = rows.findIndex((r) => !exerciseDone(r.sets))
+  return i < 0 ? 0 : i
+}
+
 // react-native-web never fires onEndEditing, so on web the note saves on blur (Enter blurs a
 // single-line field). Escape puts back what was saved, as the Vite page did, and is kept from
 // the dialog, which would otherwise minimize on the same key.
@@ -71,7 +77,7 @@ function ExerciseNotes({ exIdx, notes, onSave }: { exIdx: number; notes: string;
       {...(web ? webNotes(exIdx, notes, onSave) : {})}
       placeholder={t('workouts.active.notes.placeholderMobile')}
       placeholderTextColor={colors.txMuted}
-      className="min-h-6 font-sans text-xs text-tx-secondary"
+      className="min-h-11 font-sans text-xs text-tx-secondary"
     />
   )
 }
@@ -96,12 +102,22 @@ function useEffort(unit: string) {
 }
 
 // The set stopwatch's button. The live clock is the time tile's own value (SetFields.runningSince).
+// It is one control for start and stop, so it is the same node across the swap and keeps focus; on
+// web a re-render that did take focus away puts it back, and every start and stop is announced.
 function SetTimer({ running, disabled, onStart, onStop }: { running: boolean; disabled: boolean; onStart: () => void; onStop: () => void }) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
+  const ref = useRef<PressableInstance>(null)
+  const focused = useRef(false)
+  useEffect(() => {
+    if (web && focused.current) ref.current?.focus()
+  }, [running])
   if (disabled && !running) return null
   return (
     <Pressable
+      ref={ref}
+      onFocus={() => { focused.current = true }}
+      onBlur={() => { focused.current = false }}
       onPress={running ? onStop : onStart}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={running ? t('gym.timer.stop') : t('gym.timer.start')}
@@ -658,7 +674,7 @@ export function GymModeWorkout() {
             <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
           </Pressable>
           {session.exercises.length > 0 ? (
-            <Pressable onPress={() => openExercise(Math.min(activeIdx, session.exercises.length - 1))} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
+            <Pressable onPress={() => openExercise(firstOpenExercise(session.exercises))} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
               <Play size={20} color="#ffffff" />
               <Text className="font-sans-bold text-base text-white">{completedSets > 0 ? t('gym.overview.continueWorkout') : t('gym.overview.startWorkout')}</Text>
             </Pressable>
@@ -922,8 +938,11 @@ export function GymModeWorkout() {
               <SetTimer
                 running={set.timer_started_at != null}
                 disabled={set.completed}
-                onStart={() => startSetTimer(activeIdx, clampedSetIdx)}
-                onStop={() => stopSetTimer(activeIdx, clampedSetIdx)}
+                onStart={() => { startSetTimer(activeIdx, clampedSetIdx); announce(t('gym.timer.started')) }}
+                onStop={() => {
+                  stopSetTimer(activeIdx, clampedSetIdx)
+                  announce(t('gym.timer.stopped', { time: formatDuration(useWorkoutSession.getState().session?.exercises[activeIdx]?.sets[clampedSetIdx]?.duration ?? 0) }))
+                }}
               />
             )}
           />
@@ -960,29 +979,29 @@ export function GymModeWorkout() {
               which fires a dev-only printUpgradeWarning whose JSON.stringify walks into
               react-navigation's default context getter and throws. Keeping active: stable
               avoids the churn entirely. */}
-          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx - 1)} disabled={clampedSetIdx === 0} accessibilityRole={WEB_BUTTON} accessibilityLabel={web ? t('gym.previousSet') : undefined} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx === 0 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx === 0 })}`}>
+          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx - 1)} disabled={clampedSetIdx === 0} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('gym.previousSet')} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx === 0 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx === 0 })}`}>
             <ChevronLeft size={16} color={colors.txSecondary} />
           </Pressable>
-          <Pressable onPress={() => { addSet(activeIdx); setActiveSetIdx(ex.sets.length) }} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-border py-3 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}>
+          <Pressable onPress={() => { addSet(activeIdx); setActiveSetIdx(ex.sets.length) }} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-border py-3 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}>
             <Plus size={14} color={colors.txMuted} />
             <Text className="font-sans-semibold text-xs text-tx-muted">{t('workouts.active.addSet')}</Text>
           </Pressable>
-          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx + 1)} disabled={clampedSetIdx >= ex.sets.length - 1} accessibilityRole={WEB_BUTTON} accessibilityLabel={web ? t('gym.nextSet') : undefined} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx >= ex.sets.length - 1 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx >= ex.sets.length - 1 })}`}>
+          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx + 1)} disabled={clampedSetIdx >= ex.sets.length - 1} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('gym.nextSet')} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx >= ex.sets.length - 1 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx >= ex.sets.length - 1 })}`}>
             <ChevronRight size={16} color={colors.txSecondary} />
           </Pressable>
         </View>
         <View className="flex-row gap-2">
-          <Pressable onPress={() => setPhase('exercise-info')} accessibilityRole={WEB_BUTTON} className={`flex-row items-center gap-1.5 rounded-xl border border-surface-border bg-surface-muted px-4 py-3 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
+          <Pressable onPress={() => setPhase('exercise-info')} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center gap-1.5 rounded-xl border border-surface-border bg-surface-muted px-4 py-3 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
             <ChevronLeft size={16} color={colors.txSecondary} />
             <Text className="font-sans-semibold text-sm text-tx-secondary">{t('gym.nav.info')}</Text>
           </Pressable>
           {isLast ? (
-            <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}>
+            <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}>
               <Flag size={16} color={allSetsComplete ? '#ffffff' : accent} />
               <Text className={`font-sans-bold text-sm ${allSetsComplete ? 'text-white' : ''}`} style={allSetsComplete ? undefined : { color: accent }}>{t('gym.nav.finishWorkout')}</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => openExercise(activeIdx + 1)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={() => openExercise(activeIdx + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
               <Text className={`font-sans-bold text-sm ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('gym.nav.nextExercise')}</Text>
               <ChevronRight size={16} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
             </Pressable>

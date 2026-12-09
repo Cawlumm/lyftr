@@ -1398,9 +1398,10 @@
       "time": "Time",
       "distanceWithUnit": "Distance ({{unit}})",
       "distanceShort": "Dist ({{unit}})",
-      "weightShort": "{{unit}}",
+      "weightShort": "Wt ({{unit}})",
       "setTimeLabel": "Set time",
-      "setDistanceLabel": "Set distance"
+      "setDistanceLabel": "Set distance",
+      "timeHint": "Minutes and seconds as m:ss, or h:mm:ss. Digits alone fill from the right, so 25 is 0:25."
     },
     "active": {
       "noWorkout": {
@@ -1585,7 +1586,8 @@
       "time": "Time",
       "timeName": "time",
       "distance": "Distance",
-      "distanceName": "distance"
+      "distanceName": "distance",
+      "timeFormat": "m:ss or h:mm:ss"
     },
     "overview": {
       "exercises": "Exercises",
@@ -1645,7 +1647,9 @@
     "timer": {
       "start": "Start timer",
       "stop": "Stop timer",
-      "overBy": "+{{time}}"
+      "overBy": "+{{time}}",
+      "started": "Timer started",
+      "stopped": "Timer stopped at {{time}}"
     }
   },
   "exercises": {

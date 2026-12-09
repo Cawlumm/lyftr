@@ -200,6 +200,23 @@ describe('ActiveExerciseCard tracking types', () => {
     dims.mockRestore()
   })
 
+  it('ActiveExerciseCard keeps the weight header readable at 320 and lets a long title wrap to two lines', async () => {
+    const dims = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 640, scale: 1, fontScale: 1 })
+    const ex = mk('weight_reps', [{}])
+    ex.exercise.name = 'Incline Dumbbell Bench Press With A Very Long Name'
+    await render(typedCard(ex, 'lb'))
+    expect(screen.getByText('Wt (lb)')).toBeTruthy()
+    expect(screen.queryByText('lb')).toBeNull()
+    expect(screen.getByText(ex.exercise.name).props.numberOfLines).toBe(2)
+    dims.mockRestore()
+  })
+
+  it('ActiveExerciseCard shows the 0:00 format hint in an empty time cell', async () => {
+    await render(typedCard(mk('distance_time', [{}])))
+    expect(screen.getByLabelText('Time, set 1, Running').props.placeholder).toBe('0:00')
+    expect(screen.getByLabelText('Time, set 1, Running').props.accessibilityHint).toMatch(/h:mm:ss/)
+  })
+
   it('ActiveExerciseCard shows a finished set at full contrast, still not editable', async () => {
     await render(typedCard(mk('weight_reps', [{ actual_reps: 5, actual_weight: 50, completed: true }])))
     const reps = screen.getByLabelText('Reps, set 1, Running')

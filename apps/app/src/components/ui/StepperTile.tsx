@@ -54,6 +54,7 @@ export function StepperTile({
       accessibilityRole="button"
       accessibilityLabel={t(delta < 0 ? 'common.stepper.decrease' : 'common.stepper.increase', { name })}
       disabled={disabled}
+      accessibilityState={{ disabled }}
       onPress={() => tap(delta)}
       // The button is 40px tall and flush with the tile, so it is padded out 2px past it; the
       // tile therefore does not clip, and each button rounds its own outer corner.

@@ -3,12 +3,12 @@ import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } fr
 import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import {
-  PLATE_STEP, REP_STEP, clampStep, clampValue, displayToMeters, durationDigitsToSeconds, formatDuration,
-  metersToDisplay, parseDistanceInput, sanitizeDurationInput, sanitizeNumericInput, setInputs,
+  PLATE_STEP, REP_STEP, applyDurationInput, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
+  metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
   useTranslation, MAX_DURATION_SECONDS, type TrackingType,
 } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
-import { NumberField, StepperTile } from '../ui'
+import { AppText, NumberField, StepperTile } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 import { semanticInk } from '../../theme/theme'
 
@@ -66,9 +66,11 @@ function fromText(field: SetField, text: string, unit: string): number {
   return Number(text) || 0
 }
 
-const CELL_COMFORTABLE = 'h-11 w-full rounded-lg border px-2 text-center font-sans text-base text-tx-primary'
-const CELL_NARROW = 'h-11 w-full rounded-lg border px-1 text-center font-sans text-sm text-tx-primary'
-const CELL_COMPACT = 'h-9 w-full rounded-lg border px-2 py-0 text-center font-sans text-sm text-tx-primary'
+// A minimum height, never a fixed one: at a large font scale the digits need more than 44 and a
+// fixed box clips their top. Padding, not line height, centres them.
+const CELL_COMFORTABLE = 'min-h-11 w-full rounded-lg border px-2 py-2 text-center font-sans text-base text-tx-primary'
+const CELL_NARROW = 'min-h-11 w-full rounded-lg border px-1 py-2 text-center font-sans text-sm text-tx-primary'
+const CELL_COMPACT = 'min-h-9 w-full rounded-lg border px-2 py-1 text-center font-sans text-sm text-tx-primary'
 
 export interface SetFieldsHandle {
   /** Focus the row's first input (the previous row's "next" key lands here). */
@@ -118,6 +120,7 @@ interface RowProps extends Props {
 
 function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, labels, inputAccessoryViewID, onNext }: RowProps) {
   const { colors } = useTheme()
+  const { t } = useTranslation()
   const narrow = useNarrow()
   const single = fields.length === 1
   // A finished set reads at full contrast, still not editable: no fill, no border, no fade.
@@ -132,6 +135,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           placeholder: placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0'),
           placeholderColor: colors.txMuted,
           accessibilityLabel: labels?.[field],
+          accessibilityHint: field === 'duration' ? t('workouts.form.timeHint') : undefined,
           editable: !disabled,
           className: `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
           selectOnFocus: compact,
@@ -163,6 +167,7 @@ interface CellProps {
   placeholder: string
   placeholderColor: string
   accessibilityLabel?: string
+  accessibilityHint?: string
   editable: boolean
   className: string
   selectOnFocus: boolean
@@ -182,6 +187,7 @@ function cellProps(p: CellProps) {
     placeholder: p.placeholder,
     placeholderTextColor: p.placeholderColor,
     accessibilityLabel: p.accessibilityLabel,
+    accessibilityHint: p.accessibilityHint,
     className: p.className,
     style: { fontVariant: ['tabular-nums' as const] },
   }
@@ -225,18 +231,32 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
   )
 }
 
-// The text a time field shows for these seconds: a clock, empty when unset.
-const clockText = (seconds: number) => (seconds > 0 ? formatDuration(seconds) : '')
+// Time is a digit mask (digits fill from the right as h mm ss, so "130" reads 1:30) until a
+// colon is typed, after which the text is read left to right as m:ss or h:mm:ss. The text
+// typed is the field's own buffer; it is rewritten only when the seconds change from outside
+// (a stepper, a stopwatch). A refused edit puts the previous text back.
+function useDurationText(seconds: number, onChange: (s: number) => void): [string, (raw: string) => void] {
+  const [edit, setEdit] = useState(() => durationEditOf(seconds))
+  useEffect(() => {
+    if (edit.seconds !== seconds) setEdit(durationEditOf(seconds))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds])
+  const type = (raw: string) => {
+    const next = applyDurationInput(raw, edit)
+    setEdit({ ...next })
+    if (next.seconds !== seconds) onChange(next.seconds)
+  }
+  return [edit.text, type]
+}
 
-// Time is a digit mask (digits fill from the right as h mm ss), shown as the clock it
-// means, so it is derived from the seconds and needs no buffer: "130" reads 1:30.
 function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: number; onChange: (s: number) => void }) {
+  const [text, type] = useDurationText(seconds, onChange)
   return (
     <TextInput
       {...cellProps(cell)}
-      value={clockText(seconds)}
+      value={text}
       keyboardType="number-pad"
-      onChangeText={(raw) => onChange(durationDigitsToSeconds(sanitizeDurationInput(raw)))}
+      onChangeText={type}
     />
   )
 }
@@ -275,11 +295,11 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
         const key = `${field}-${resetKey}`
         return (
           <View key={field} className="flex-1">
-            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled} onStep={(d) => step(field, d)}>
+            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled || (field === DURATION && runningSince != null)} onStep={(d) => step(field, d)}>
               {field === 'duration' ? (
                 runningSince != null
-                  ? <RunningClock since={runningSince} />
-                  : <TileDuration key={key} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} placeholder={placeholder} disabled={disabled} accessibilityLabel={t('gym.labels.time')} inputAccessoryViewID={inputAccessoryViewID} />
+                  ? <RunningClock since={runningSince} base={value.duration ?? 0} />
+                  : <TileDuration key={key} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} placeholder={placeholder} disabled={disabled} accessibilityLabel={t('gym.labels.time')} accessibilityHint={t('workouts.form.timeHint')} inputAccessoryViewID={inputAccessoryViewID} />
               ) : (
                 <NumberField
                   key={key}
@@ -295,6 +315,9 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
                   inputAccessoryViewID={inputAccessoryViewID}
                 />
               )}
+              {field === 'duration' && runningSince == null && !disabled
+                ? <AppText variant="caption" color="muted" className="text-center">{t('gym.labels.timeFormat')}</AppText>
+                : null}
               {field === 'duration' ? timer : null}
             </StepperTile>
           </View>
@@ -306,7 +329,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
 
 // The live clock of a running stopwatch, in the value's place. Elapsed is re-derived from the
 // stamp each tick; it is a timer role, not a live region, so nothing is announced per second.
-function RunningClock({ since }: { since: number }) {
+function RunningClock({ since, base }: { since: number; base: number }) {
   const { accent } = useTheme()
   const { t } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
@@ -315,7 +338,7 @@ function RunningClock({ since }: { since: number }) {
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [since])
-  const clock = formatDuration(Math.min(MAX_DURATION_SECONDS, Math.max(0, Math.round((now - since) / 1000))))
+  const clock = formatDuration(Math.min(MAX_DURATION_SECONDS, base + Math.max(0, Math.round((now - since) / 1000))))
   return (
     <Text
       testID="gym-running-clock"
@@ -330,18 +353,20 @@ function RunningClock({ since }: { since: number }) {
 }
 
 // NumberField's look for a clock: the same big borderless number, fed by the digit mask.
-function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityLabel, inputAccessoryViewID }: {
+function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityLabel, accessibilityHint, inputAccessoryViewID }: {
   seconds: number
   onChange: (s: number) => void
   placeholder: string
   disabled: boolean
   accessibilityLabel: string
+  accessibilityHint: string
   inputAccessoryViewID?: string
 }) {
   const { colors } = useTheme()
+  const [text, type] = useDurationText(seconds, onChange)
   return (
     <TextInput
-      value={clockText(seconds)}
+      value={text}
       editable={!disabled}
       placeholder={placeholder}
       placeholderTextColor={colors.txMuted}
@@ -349,8 +374,9 @@ function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityL
       returnKeyType="done"
       selectTextOnFocus
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       inputAccessoryViewID={inputAccessoryViewID}
-      onChangeText={(raw) => onChange(durationDigitsToSeconds(sanitizeDurationInput(raw)))}
+      onChangeText={type}
       className={`w-full rounded-lg py-1 text-center font-display-heavy text-3xl text-tx-primary ${disabled ? 'opacity-40' : ''}`}
       style={{ fontVariant: ['tabular-nums'] }}
     />

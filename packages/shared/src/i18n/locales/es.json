@@ -1439,9 +1439,10 @@
       "time": "Tiempo",
       "distanceWithUnit": "Distancia ({{unit}})",
       "distanceShort": "Dist. ({{unit}})",
-      "weightShort": "{{unit}}",
+      "weightShort": "Peso ({{unit}})",
       "setTimeLabel": "Tiempo de la serie",
-      "setDistanceLabel": "Distancia de la serie"
+      "setDistanceLabel": "Distancia de la serie",
+      "timeHint": "Minutos y segundos como m:ss, o h:mm:ss. Los dígitos solos se rellenan desde la derecha: 25 es 0:25."
     },
     "active": {
       "noWorkout": {
@@ -1630,7 +1631,8 @@
       "time": "Tiempo",
       "timeName": "tiempo",
       "distance": "Distancia",
-      "distanceName": "distancia"
+      "distanceName": "distancia",
+      "timeFormat": "m:ss o h:mm:ss"
     },
     "overview": {
       "exercises": "Ejercicios",
@@ -1691,7 +1693,9 @@
     "timer": {
       "start": "Iniciar temporizador",
       "stop": "Detener temporizador",
-      "overBy": "+{{time}}"
+      "overBy": "+{{time}}",
+      "started": "Cronómetro iniciado",
+      "stopped": "Cronómetro detenido en {{time}}"
     }
   },
   "exercises": {
