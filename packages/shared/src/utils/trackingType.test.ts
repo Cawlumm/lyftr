@@ -56,6 +56,15 @@ describe('isSetLogged', () => {
 describe('formatSet', () => {
   afterEach(async () => { await i18n.changeLanguage('en') })
 
+  it('formatSet marks a warm-up only when asked', () => {
+    const tt = (k: string) => (k === 'workouts.set.warmupShort' ? 'W' : t(k))
+    const set = { reps: 10, weight: 40, is_warmup: true }
+    expect(formatSet(set, { unit: 'lbs', t: tt })).toBe('40 lbs × 10')
+    expect(formatSet(set, { unit: 'lbs', t: tt, markWarmup: true })).toBe('W · 40 lbs × 10')
+    expect(formatSet({ ...set, is_warmup: false }, { unit: 'lbs', t: tt, markWarmup: true })).toBe('40 lbs × 10')
+    expect(formatSet({ is_warmup: true }, { unit: 'lbs', t: tt, markWarmup: true })).toBe('W · —')
+  })
+
   it('formatSet reads the set, not the type', () => {
     expect(formatSet({ distance: 5200, duration: 1500 }, { unit: 'kg', t })).toBe('5.2 km · 25:00')
     expect(formatSet({ distance: 5000 }, { unit: 'kg', t })).toBe('5 km')

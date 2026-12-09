@@ -307,6 +307,8 @@ export interface ActiveSessionSet {
   rpe?: number
   duration?: number
   distance?: number
+  // Gym-mode stopwatch: epoch ms it started. Elapsed is derived from it; never sent to the server.
+  timer_started_at?: number
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number

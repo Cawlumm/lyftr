@@ -163,7 +163,7 @@ export default function EditWorkout() {
     }))
   }, [])
 
-  const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight', value: string) => {
+  const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight' | 'duration' | 'distance', value: string) => {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
@@ -385,6 +385,7 @@ export default function EditWorkout() {
                 onUpdateSet={updateSet}
                 onRestChange={setExRest}
                 inputAccessoryViewID={KEYPAD_DONE_ID}
+                typedSets
               />
               {/* Thumb-zone duplicate of Add Exercise: the header button scrolls away
                   as cards stack up, so the "next exercise" tap lands where the thumb

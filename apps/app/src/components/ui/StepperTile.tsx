@@ -67,8 +67,8 @@ export function StepperTile({
   )
 
   return (
-    <View className="bg-surface-raised border border-surface-border rounded-xl">
-      <View className="px-3 pt-3 pb-1.5 items-center gap-1">
+    <View className="grow bg-surface-raised border border-surface-border rounded-xl">
+      <View className="grow px-3 pt-3 pb-1.5 items-center gap-1">
         <View className="flex-row items-center gap-1.5">
           <Icon size={14} color={accent} strokeWidth={2.2} />
           <View className="flex-row items-center gap-0.5">

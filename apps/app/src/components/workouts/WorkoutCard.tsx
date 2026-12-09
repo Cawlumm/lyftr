@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Trash2, TrendingUp } from '../ui/icons'
-import { useAsyncAction, displayVolume, type Workout, workoutDay, formatDay, useTranslation } from '@lyftr/shared'
+import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
+import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 import { client } from '../../lib/lyftr'
@@ -33,13 +33,8 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
   // gutter — compact big volumes ("18.7k") so nothing truncates or wraps.
   const compact = (n: number) =>
     n >= 10000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : n.toLocaleString()
-  const totalVolume = displayVolume(
-    workout.exercises?.reduce(
-      (total, e) => total + (e.sets?.reduce((s, set) => s + (set.reps || 0) * (set.weight || 0), 0) || 0),
-      0
-    ) || 0,
-    unit
-  )
+  const totalVolume = displayVolume(calcVolume(workout), unit)
+  const distanceM = workoutDistance(workout)
 
   const exerciseCount = t('common.count.exercises', { count: workout.exercises?.length || 0 })
   const headerMeta = [
@@ -55,6 +50,13 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
     await client.workoutAPI.delete(workout.id)
     onDeleted(workout.id)
   }, t('workouts.deleteFailed'))
+
+  const distanceMeta = (
+    <View className="flex-row items-center gap-1">
+      <Route size={12} color={colors.txMuted} />
+      <AppText variant="caption" color="muted" numberOfLines={1}>{formatDistance(distanceM, unit)}</AppText>
+    </View>
+  )
 
   const body = (
     <>
@@ -88,7 +90,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
           {totalVolume > 0 && (
             <>
               <AppText variant="caption" color="muted">·</AppText>
-              <View className="flex-row items-center gap-1 flex-shrink">
+              <View className="flex-row items-center gap-1">
                 <TrendingUp size={12} color={colors.txMuted} />
                 <AppText variant="caption" color="muted" numberOfLines={1}>
                   {compact(totalVolume)} {unit}
@@ -96,7 +98,14 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
               </View>
             </>
           )}
+          {distanceM > 0 && totalVolume === 0 && (
+            <>
+              <AppText variant="caption" color="muted">·</AppText>
+              {distanceMeta}
+            </>
+          )}
         </View>
+        {distanceM > 0 && totalVolume > 0 && <View className="flex-row items-center mt-0.5">{distanceMeta}</View>}
       </View>
     </>
   )
@@ -172,6 +181,12 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
                 <View className="mt-1.5 flex-row items-center gap-1">
                   <TrendingUp size={12} color={colors.txMuted} />
                   <AppText variant="caption" color="muted">{t('workouts.card.totalVolume', { amount: compact(totalVolume), unit })}</AppText>
+                </View>
+              ) : null}
+              {distanceM > 0 ? (
+                <View className="mt-1.5 flex-row items-center gap-1">
+                  <Route size={12} color={colors.txMuted} />
+                  <AppText variant="caption" color="muted">{formatDistance(distanceM, unit)}</AppText>
                 </View>
               ) : null}
             </View>
