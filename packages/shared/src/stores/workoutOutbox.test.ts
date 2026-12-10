@@ -158,6 +158,19 @@ describe('workoutOutbox', () => {
     expect(await storage.get('refresh_token')).toBe('r')
   })
 
+  it('a workout deleted on the server leaves the outbox, and the flush goes on', async () => {
+    const send = jest.fn(async (p: Record<string, any>) => {
+      if (p.client_id === 'a') throw answered(410, { error: 'That workout was deleted.', code: 'WORKOUT_DELETED' })
+      return { id: 2 }
+    })
+    const { store, stored } = setup({ send })
+    await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+    await store().enqueue(entry('b', '2026-12-02T10:00:00Z'))
+    expect(await store().flush()).toEqual({ sent: 1, rejected: 0, stopped: null })
+    expect(await stored()).toEqual([])
+    expect(store().entries).toHaveLength(0)
+  })
+
   it('a rejection keeps the entry, marks it, and the flush goes on', async () => {
     const send = jest.fn(async (p: Record<string, any>) => {
       if (p.client_id === 'a') throw answered(422, coded)
