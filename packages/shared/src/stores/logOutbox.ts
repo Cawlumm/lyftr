@@ -12,6 +12,8 @@ export const LOG_OUTBOX_KEY = 'lyftr_log_outbox'
 export type LogOutboxDeps = OutboxDeps<types.LogOutboxEntry>
 export type LogOutboxStore = OutboxStore<types.LogOutboxEntry>
 
+// The payload's client_id is what the server dedups on; an entry whose own id differs would
+// remove or replay the wrong row, so it is unreadable.
 const text = (v: unknown) => typeof v === 'string' && v !== ''
 
 // The instant the person logged it; the day it is filed under is `payload.logged_on`.
@@ -19,8 +21,8 @@ const loggedAt = (e: types.LogOutboxEntry) => Date.parse(String(e.payload.logged
 
 const weightKind: OutboxKind<types.LogOutboxEntry> = {
   kind: 'weight.log',
-  extra: (_val, p) =>
-    typeof p.weight === 'number' && text(p.logged_on) && text(p.logged_at) && text(p.client_id) ? {} : null,
+  extra: (val, p) =>
+    typeof p.weight === 'number' && text(p.logged_on) && text(p.logged_at) && p.client_id === val.client_id ? {} : null,
   at: loggedAt,
   // POST /weight is one row per day already: a resend rewrites the same row.
   idempotent: () => true,
@@ -30,7 +32,7 @@ const weightKind: OutboxKind<types.LogOutboxEntry> = {
 
 const foodKind: OutboxKind<types.LogOutboxEntry> = {
   kind: 'food.log',
-  extra: (_val, p) => (text(p.name) && text(p.logged_on) && text(p.logged_at) && text(p.client_id) ? {} : null),
+  extra: (val, p) => (text(p.name) && text(p.logged_on) && text(p.logged_at) && p.client_id === val.client_id ? {} : null),
   at: loggedAt,
   idempotent: idempotentLogs,
 }

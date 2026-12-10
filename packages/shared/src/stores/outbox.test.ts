@@ -52,6 +52,14 @@ describe('logOutbox', () => {
     expect(JSON.parse((await storage.get(LOG_OUTBOX_KEY))!)).toHaveLength(1)
   })
 
+  it('an entry whose payload client_id differs from its own is unreadable', async () => {
+    const bad = weight('a', '2026-12-01')
+    const seed = { [LOG_OUTBOX_KEY]: JSON.stringify([{ ...bad, payload: { ...bad.payload, client_id: 'other' } }, { ...food('f'), payload: { ...food('f').payload, client_id: 'x' } }, weight('ok', '2026-12-02')]) }
+    const { store } = setup({}, {}, seed)
+    await store().hydrate()
+    expect(store().entries.map(e => e.client_id)).toEqual(['ok'])
+  })
+
   it('a weight for a day already pending replaces it', async () => {
     const { store, stored } = setup({})
     await store().enqueue(weight('a', '2026-12-01'))

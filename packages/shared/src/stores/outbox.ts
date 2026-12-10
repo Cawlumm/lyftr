@@ -217,6 +217,8 @@ export function createOutbox<E extends types.OutboxEntryBase>(
         mutate(all => {
           const prior = all.find(e => e.client_id === entry.client_id)
           const next = prior ? { ...entry, attempts: Math.max(prior.attempts, entry.attempts) } : entry
+          // An older weigh-in already in flight can still land after the newer one: the
+          // documented "last upload wins" limit, not prevented here.
           const supersedes = kindOf(entry)?.supersedes
           return [
             ...all.filter(e => e.client_id !== entry.client_id

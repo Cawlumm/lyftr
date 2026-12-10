@@ -3,8 +3,8 @@ import type { DailyStats, FoodLog, LogOutboxEntry, WeightLog } from '../types'
 // Queued weigh-ins and food logs, folded into what a list or a day total shows. Pure: the
 // screen passes what the outbox holds and what the server answered.
 
-const mine = (e: LogOutboxEntry, serverUrl: string, userId?: number) =>
-  e.server_url === serverUrl && (userId === undefined || e.user_id === userId)
+const mine = (e: LogOutboxEntry, serverUrl: string, userId: number) =>
+  e.server_url === serverUrl && e.user_id === userId
 
 const onServer = (e: LogOutboxEntry, logs: { client_id?: string }[]) =>
   logs.some(l => l.client_id === e.client_id)
@@ -22,7 +22,7 @@ export function mergePendingFood(
   entries: LogOutboxEntry[],
   day: string,
   serverUrl: string,
-  userId?: number,
+  userId: number,
 ): PendingFood {
   const pending = entries.filter((e): e is PendingFood['pending'][number] =>
     e.kind === 'food.log' && mine(e, serverUrl, userId) && e.payload.logged_on === day && !onServer(e, logs))
@@ -53,7 +53,7 @@ export function mergePendingWeights(
   logs: WeightLog[],
   entries: LogOutboxEntry[],
   serverUrl: string,
-  userId?: number,
+  userId: number,
 ): PendingWeights {
   const pending = entries.filter((e): e is PendingWeights['pending'][number] =>
     e.kind === 'weight.log' && mine(e, serverUrl, userId) && !onServer(e, logs))
