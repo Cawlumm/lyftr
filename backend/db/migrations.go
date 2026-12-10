@@ -261,6 +261,7 @@ func alterMigrations() {
 	workoutImportKeyMigration()
 	workoutClientIDMigration()
 	deletedWorkoutClientIDsMigration()
+	logClientIDMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1321,5 +1322,24 @@ func deletedWorkoutClientIDsMigration() {
 		PRIMARY KEY (user_id, client_id)
 	)`); err != nil {
 		log.Fatalf("deleted_workout_client_ids: %v", err)
+	}
+}
+
+// logClientIDMigration lets a food or weight entry be saved twice without being stored twice: the
+// phone makes a client_id when the user taps save, and a retry after a lost response finds the
+// row it already made. deleted_log_client_ids is the workouts' tombstone table for both kinds,
+// written whenever a client_id stops naming a live row.
+func logClientIDMigration() {
+	ensureColumn("food_logs", "client_id", `ALTER TABLE food_logs ADD COLUMN client_id TEXT`)
+	ensureColumn("weight_logs", "client_id", `ALTER TABLE weight_logs ADD COLUMN client_id TEXT`)
+	ensureIndex("idx_food_logs_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_food_logs_client_id ON food_logs(user_id, client_id) WHERE client_id IS NOT NULL`)
+	ensureIndex("idx_weight_logs_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_weight_logs_client_id ON weight_logs(user_id, client_id) WHERE client_id IS NOT NULL`)
+	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS deleted_log_client_ids (
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		client_id  TEXT NOT NULL,
+		deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (user_id, client_id)
+	)`); err != nil {
+		log.Fatalf("deleted_log_client_ids: %v", err)
 	}
 }

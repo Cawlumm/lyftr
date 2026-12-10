@@ -134,7 +134,7 @@ func TestCountDataCoversEveryUserOwnedTable(t *testing.T) {
 	// refresh_tokens are credentials, exercise_tracking_overrides a preference (like user_settings)
 	// and deleted_workout_client_ids server bookkeeping, not data the account holds, so CountData
 	// leaves them out.
-	want := []string{"active_sessions", "deleted_workout_client_ids", "exercise_tracking_overrides", "food_logs", "programs", "refresh_tokens", "saved_foods", "user_settings", "weight_logs", "workouts"}
+	want := []string{"active_sessions", "deleted_log_client_ids", "deleted_workout_client_ids", "exercise_tracking_overrides", "food_logs", "programs", "refresh_tokens", "saved_foods", "user_settings", "weight_logs", "workouts"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("user-owned tables = %v, want %v; add any new table to UserStore.CountData", got, want)
 	}

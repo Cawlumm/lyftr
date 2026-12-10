@@ -17,6 +17,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -84,6 +85,10 @@ func (h *Handler) LogFood(c *gin.Context) {
 		utils.Fail(c, code, map[string]any{"max": limit})
 		return
 	}
+	if req.ClientID != "" && !clientIDPattern.MatchString(req.ClientID) {
+		utils.Fail(c, utils.CodeInvalidClientID, nil)
+		return
+	}
 
 	req.LoggedAt = normalizeLoggedAt(req.LoggedAt)
 	if req.Servings == 0 {
@@ -96,8 +101,16 @@ func (h *Handler) LogFood(c *gin.Context) {
 		return
 	}
 
-	f, err := h.s.Food.Create(uid, req, day)
+	f, created, err := h.s.Food.Create(uid, req, day)
+	if errors.Is(err, stores.ErrEntryDeleted) {
+		utils.Fail(c, utils.CodeEntryDeleted, nil)
+		return
+	}
 	if utils.DBError(c, err) {
+		return
+	}
+	if !created {
+		utils.OK(c, f)
 		return
 	}
 	utils.Created(c, f)

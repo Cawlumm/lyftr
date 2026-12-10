@@ -177,6 +177,7 @@ var ExportOmitted = map[string]string{
 	"refresh_tokens":             "credentials, not data the account holds",
 	"active_sessions":            "a workout in progress: a client-shaped draft that is saved as a workout when finished",
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
+	"deleted_log_client_ids":     "server bookkeeping: ids of deleted food and weight entries, so a late retry cannot re-create one",
 	"exercise_translations":      "catalog text, not the account's",
 	"catalog_sync":               "server bookkeeping for the shared catalog",
 	"migration_flags":            "server bookkeeping",

@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"database/sql"
+	"errors"
 	"strconv"
 	"time"
 
@@ -66,6 +67,10 @@ func (h *Handler) LogWeight(c *gin.Context) {
 		utils.ValidationError(c, err)
 		return
 	}
+	if req.ClientID != "" && !clientIDPattern.MatchString(req.ClientID) {
+		utils.Fail(c, utils.CodeInvalidClientID, nil)
+		return
+	}
 	req.LoggedAt = normalizeLoggedAt(req.LoggedAt)
 
 	day, ok := h.resolveDay(uid, req.LoggedOn, req.LoggedAt)
@@ -73,8 +78,16 @@ func (h *Handler) LogWeight(c *gin.Context) {
 		utils.Fail(c, utils.CodeInvalidLoggedOn, nil)
 		return
 	}
-	log, err := h.s.Weight.UpsertForDay(uid, req, day)
+	log, created, err := h.s.Weight.UpsertForDay(uid, req, day)
+	if errors.Is(err, stores.ErrEntryDeleted) {
+		utils.Fail(c, utils.CodeEntryDeleted, nil)
+		return
+	}
 	if utils.DBError(c, err) {
+		return
+	}
+	if !created {
+		utils.OK(c, log)
 		return
 	}
 	utils.Created(c, log)

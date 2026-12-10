@@ -199,6 +199,8 @@ type WeightLog struct {
 	// It is also what "one entry per day" is enforced against.
 	LoggedOn  string    `json:"logged_on" db:"logged_on"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	// ClientID is the id the saving client made, when it sent one.
+	ClientID string `json:"client_id,omitempty" db:"client_id"`
 }
 
 type FoodLog struct {
@@ -227,6 +229,8 @@ type FoodLog struct {
 	// instant, for time-of-day display and ordering within a day.
 	LoggedOn  string    `json:"logged_on" db:"logged_on"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	// ClientID is the id the saving client made, when it sent one.
+	ClientID string `json:"client_id,omitempty" db:"client_id"`
 }
 
 type SavedFood struct {
@@ -420,6 +424,8 @@ type LogWeightRequest struct {
 	// LoggedOn is the calendar day this weigh-in belongs to, YYYY-MM-DD. Optional —
 	// see LogFoodRequest.LoggedOn.
 	LoggedOn string `json:"logged_on"`
+	// ClientID: see LogFoodRequest.ClientID.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // MaxServings bounds a single diary entry. Without a ceiling a fat-fingered amount logs
@@ -461,6 +467,9 @@ type LogFoodRequest struct {
 	// omitted by clients older than the stored-day change, in which case the server
 	// derives it from the account zone (see Handler.resolveDay).
 	LoggedOn string `json:"logged_on"`
+	// ClientID makes a create idempotent (POST only, ignored by PATCH/PUT): a lowercase UUID the
+	// client made when the user tapped save.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 type SaveFoodRequest struct {
