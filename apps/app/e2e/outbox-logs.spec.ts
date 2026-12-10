@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
-import { blackhole, lostResponse } from './faults'
+import { blackholeUntilSignal, lostResponse } from './faults'
 
 // Weigh-ins and food logs saved with no answer from the server (the sibling of outbox.spec.ts,
 // which does the same for a finished workout): kept on the phone, shown in their list with the
@@ -9,8 +9,9 @@ import { blackhole, lostResponse } from './faults'
 //
 // Faults are a black hole and a swallowed response, never a stopped server (CLAUDE.md,
 // "Failing Requests"). Only the POST is held: the page's own reads must still answer, or the
-// diary would never draw. Where a test needs the upload to run it reloads: the app start is an
-// upload trigger, and a reload also ends the request the fault is still holding.
+// diary would never draw. Where a test needs the upload to run it ends the fault and reloads: the
+// app start is an upload trigger. The request a black hole held stays held, as on a phone that
+// lost it.
 const FOOD = 'E2E Outbox Food'
 const FOOD_KCAL = 250
 const WEIGHT_NOTE = 'E2E outbox weigh-in'
@@ -37,6 +38,11 @@ const savedWeights = async (request: APIRequestContext) => {
 }
 const kcalToday = async (request: APIRequestContext) =>
   (await (await request.get(`${API}/food/stats?date=${today}`, { headers: auth() })).json()).data.total_calories as number
+
+// Saves this phone still holds. A lost response leaves one here while the diary already shows
+// the server's row: a pending entry whose client_id is in the server list is not drawn twice.
+const queued = (page: Page) =>
+  page.evaluate(() => (JSON.parse(window.localStorage.getItem('lyftr_log_outbox') ?? '[]') as unknown[]).length)
 
 const clean = async (request: APIRequestContext) => {
   for (const l of await savedFood(request)) await request.delete(`${API}/food/${l.id}`, { headers: auth() })
@@ -73,7 +79,7 @@ test.describe('Saving food and weight without signal', () => {
 
   test('a food log in a black hole shows in the diary, counts in the day, survives reload and uploads once', async ({ page, request }) => {
     const before = await kcalToday(request)
-    await blackhole(page, '**/api/v1/food')
+    const signal = await blackholeUntilSignal(page, '**/api/v1/food')
     await logFood(page)
 
     await page.waitForURL((u) => u.pathname === '/nutrition', { timeout: 15000 })
@@ -89,7 +95,7 @@ test.describe('Saving food and weight without signal', () => {
     expect(await savedFood(request)).toHaveLength(0)
 
     // Signal returns; the app start uploads it by itself.
-    await page.unroute('**/api/v1/food')
+    signal()
     await page.reload()
     await expect(page.getByTestId('food-status-pending')).toHaveCount(0, { timeout: 20000 })
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
@@ -102,18 +108,22 @@ test.describe('Saving food and weight without signal', () => {
     await logFood(page)
 
     await page.waitForURL((u) => u.pathname === '/nutrition', { timeout: 15000 })
-    await expect(page.getByTestId('food-status-pending')).toBeVisible()
-    // The server did commit it: only the answer was lost.
+    // The server did commit it: only the answer was lost. The phone still holds the save, and
+    // the diary shows the row once, as saved.
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
+    await expect.poll(() => queued(page)).toBe(1)
+    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toHaveCount(1)
+    await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
 
     await page.unroute('**/api/v1/food**')
     await page.reload()
-    await expect(page.getByTestId('food-status-pending')).toHaveCount(0, { timeout: 20000 })
+    await expect.poll(() => queued(page), { timeout: 20000 }).toBe(0)
+    await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
     expect(await savedFood(request)).toHaveLength(1)
   })
 
   test('a weigh-in in a black hole shows pending and uploads once', async ({ page, request }) => {
-    await blackhole(page, '**/api/v1/weight')
+    const signal = await blackholeUntilSignal(page, '**/api/v1/weight')
     await logWeight(page)
 
     await expect(page.getByTestId('weight-status-pending')).toBeVisible({ timeout: 15000 })
@@ -123,7 +133,7 @@ test.describe('Saving food and weight without signal', () => {
     await page.reload()
     await expect(page.getByTestId('weight-status-pending')).toBeVisible()
 
-    await page.unroute('**/api/v1/weight')
+    signal()
     await page.reload()
     await expect(page.getByTestId('weight-status-pending')).toHaveCount(0, { timeout: 20000 })
     await expect.poll(async () => (await savedWeights(request)).length).toBe(1)
@@ -136,15 +146,16 @@ test.describe('Saving food and weight without signal', () => {
     await logFood(page)
 
     await page.waitForURL((u) => u.pathname === '/nutrition', { timeout: 15000 })
-    await expect(page.getByTestId('food-status-pending')).toBeVisible()
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
+    await expect.poll(() => queued(page)).toBe(1)
     // Deleted elsewhere (the web, another phone) while this phone still holds the save.
     const [l] = await savedFood(request)
     expect((await request.delete(`${API}/food/${l.id}`, { headers: auth() })).ok()).toBe(true)
 
     await page.unroute('**/api/v1/food**')
     await page.reload()
-    await expect(page.getByTestId('food-status-pending')).toHaveCount(0, { timeout: 20000 })
+    await expect.poll(() => queued(page), { timeout: 20000 }).toBe(0)
+    await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
     expect(await savedFood(request)).toHaveLength(0)
   })
 })
