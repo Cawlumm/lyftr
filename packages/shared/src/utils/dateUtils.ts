@@ -5,7 +5,7 @@ import type en from '../i18n/locales/en.json'
 import { i18n } from '../i18n'
 // The one place a calendar day is produced or read on the client.
 //
-// The model, which is the one Fitbit, Garmin, Strava and Health Connect all use: a
+// The model, which common fitness-tracker APIs all use: a
 // row stores the instant it happened *plus* enough to name its own day, and that day
 // is never re-derived from wherever the reader happens to be standing.
 //
@@ -14,8 +14,8 @@ import { i18n } from '../i18n'
 //
 // Two shapes because the two questions differ. A diary entry is *about* a day and the
 // user picks it; a workout happened at a moment and its day follows from where that
-// moment was. Fitbit splits them identically — a food log carries `logDate` with no
-// time at all, an activity carries an offset inline on `startTime`.
+// moment was. Those APIs split them identically — a food log carries a plain date with no
+// time at all, an activity carries an offset inline on its start time.
 //
 // The device zone still answers exactly one question, "what day is it now", for
 // `todayStr` and `daysAgoStr`. Everywhere else read the stored answer: `entryDay` and

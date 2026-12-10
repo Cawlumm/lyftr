@@ -27,8 +27,8 @@ func (h *Handler) ListWeightLogs(c *gin.Context) {
 	// that can move later. Validated through resolveQueryDay so a range bound and a
 	// single-day lookup cannot disagree about what a day string is.
 	//
-	// Day-only is also what every peer range API takes (Fitbit's food log `date`,
-	// Garmin's `calendarDate`). An instant-bounded RFC3339 variant used to live here
+	// Day-only is also what every peer range API takes (a plain calendar
+	// date). An instant-bounded RFC3339 variant used to live here
 	// for exact windows; no client ever sent one, and it was a second way to ask the
 	// same question through a different column.
 	if from := c.Query("from"); from != "" {

@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Common questions about self-hosting Lyftr, the open-source Hevy / Strong alternative.
+description: Common questions about self-hosting Lyftr, the open-source, self-hosted workout tracker.
 ---
 
 ## Is Lyftr really free?
@@ -8,13 +8,12 @@ description: Common questions about self-hosting Lyftr, the open-source Hevy / S
 Yes. Lyftr is open source under the **MIT license**. No subscription, no paywalled features, no
 "your export is a Pro feature." You run it yourself.
 
-## How is it different from Hevy, Strong, Wger, or FitNotes?
+## How is it different from other workout trackers?
 
-- **Hevy / Strong** — polished, but cloud-only, increasingly paywalled, and your data lives on
-  someone else's server.
-- **Wger** — a solid self-hosted option; Lyftr's focus is a more modern, mobile-first UI and a
-  simpler one-command deploy.
-- **FitNotes** — local-only, with no sync or server deployment story.
+- **Cloud subscription apps** — often polished, but your data lives on someone else's server and
+  features tend to drift behind a paywall.
+- **Other open-source or self-hosted trackers** — you own your data there too. Lyftr's focus is a
+  modern, mobile-first UI and a simple one-command deploy.
 
 Lyftr is for people who want a modern, mobile-first workout tracker they **fully own** and can run
 on a $5 VPS or a Raspberry Pi.

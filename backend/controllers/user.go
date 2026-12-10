@@ -52,8 +52,8 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	if req.DisplayName != nil {
 		trimmed := strings.TrimSpace(*req.DisplayName)
 		// The only characters a name may not contain, and the reasoning is narrow on
-		// purpose. Of eight comparable apps — Mastodon, Discourse, Gitea, Nextcloud,
-		// Immich, GitLab, FitTrackee, wger — none applies character-level validation to
+		// purpose. Of eight comparable self-hosted apps — Mastodon, Discourse, Gitea, Nextcloud,
+		// Immich, GitLab and two fitness trackers — none applies character-level validation to
 		// a display name, so emoji, scripts and punctuation are all deliberately
 		// allowed: this name is shown to nobody but its owner, and the spoofing that
 		// motivates filtering elsewhere needs a second person to deceive.

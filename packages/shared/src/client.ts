@@ -125,7 +125,7 @@ export const apiErrorMessage = (err: any, fallback: string, detail: MessageDetai
     }
     // A reverse proxy answers with its own HTML page when the app behind it is down,
     // restarting, or was never there — the body is a document, not our {"error"} envelope.
-    // wger's client models this case explicitly (ErrorType.html) because self-hosted setups
+    // Other self-hosted clients model this case explicitly because self-hosted setups
     // meet it every time the stack is updated. Falling through to the caller's fallback
     // would report "Couldn't save your workout", hiding an infrastructure problem behind
     // what reads as an app bug.
@@ -196,9 +196,9 @@ const LOGOUT_TIMEOUT = 5000
 // a dead spot in their gym's wifi. Verified: before this, restoring connectivity after a
 // hung refresh dropped a live workout straight to the login screen.
 //
-// wger's Flutter client draws the same line and says so in the same terms — "pure network
-// errors keep the session intact so offline use continues to work" — but puts 5xx on the
-// revoked side, clearing on any non-200. We deliberately keep 5xx here, because both these
+// Other self-hosted clients draw the same line for pure network errors (the session stays intact
+// so offline use continues to work) but put 5xx on the revoked side, clearing on any non-200.
+// We deliberately keep 5xx here, because both these
 // apps talk to a box the user owns: `docker compose up -d` to update the backend means a
 // reverse proxy answering 502 for a few seconds, and that must not sign someone out
 // mid-workout. A genuinely dead refresh token still 401s, so nothing is left hanging.
@@ -268,8 +268,8 @@ export function createClient(
   // without this each one opens its own refresh: five round-trips where one would do, five
   // rotations of a token the server invalidates as it reissues it, and last-writer-wins
   // over the storage key. On the network this bug is actually about, it is also five
-  // separate REQUEST_TIMEOUT waits. wger's Flutter client shares one future the same way
-  // (`_refreshInFlight ??= _runRefresh().whenComplete(...)`), and it is what the axios
+  // separate REQUEST_TIMEOUT waits. Sharing one in-flight promise is the usual fix
+  // (`refreshInFlight ??= run().finally(...)`), and it is what the axios
   // ecosystem's isRefreshing-flag-plus-queue recipe reduces to once the queue is a promise.
   let refreshInFlight: Promise<string> | null = null
 

@@ -29,7 +29,7 @@ import (
 // Exercise thumbnails, made once from oedb's full image and kept on disk next to the database.
 //
 // oedb publishes one rendition per image (about 750x500, 55-100 KB) as a static file. Every
-// list row drew that at 44-56 px, so a 50-row page cost about 3 MB from a third-party origin. wger answers the same problem the same way: its server
+// list row drew that at 44-56 px, so a 50-row page cost about 3 MB from a third-party origin. Other trackers answer the same problem the same way: the server
 // makes small/medium thumbnails and the app asks for those.
 const (
 	// ThumbEdge is the shorter side of a thumbnail in pixels: the 56 px hero tile at 3x is 168.

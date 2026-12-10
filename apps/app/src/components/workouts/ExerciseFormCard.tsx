@@ -76,7 +76,7 @@ const COL_DELETE = 'w-9'
 
 // One exercise inside the Log/Edit Workout form: header (order badge · name ·
 // muscle) + a compact set table (columns declared once, one slim row per set —
-// the Hevy/Strong spreadsheet pattern) + ghost Add Set. Notes are progressive
+// the common workout-tracker spreadsheet pattern) + ghost Add Set. Notes are progressive
 // disclosure: hidden behind a "Note" toggle until they exist. Purely
 // presentational — all state stays in the owning screen.
 function ExerciseFormCardBase({

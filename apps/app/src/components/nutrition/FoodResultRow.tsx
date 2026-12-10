@@ -29,7 +29,7 @@ interface Props {
 // without logging it first.
 //
 // No confirmation, deliberately. A favourite is a bookmark, not a record: the row is not
-// data being destroyed, and tapping again restores it. This is what Cronometer does.
+// data being destroyed, and tapping again restores it. This is the common pattern in nutrition trackers.
 export function FoodResultRow({
   item, onPress, favorited, onToggleFavorite, togglingFavorite = false, loading = false,
 }: Props) {

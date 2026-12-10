@@ -82,7 +82,7 @@ export function RestTimerBanner({ bottomInset = true }: { bottomInset?: boolean 
   // Hidden when no rest is running or paused (auto-dismiss lives in useRestTimer).
   if (!active) return null
 
-  // Set ↔ timer linkage (Hevy-style): label the panel with the just-completed set +
+  // Set ↔ timer linkage (common workout-tracker pattern): label the panel with the just-completed set +
   // the next incomplete one (mirrors gym-mode's auto-advance).
   const restEx = restExIdx != null ? session?.exercises[restExIdx] : undefined
   const target = restEx != null && restExIdx != null && restSetIdx != null && session ? nextSupersetTarget(session.exercises, restExIdx, restSetIdx) : null

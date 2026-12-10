@@ -95,8 +95,8 @@ export function ReorderButton({ onPress, size = 'form', className = '' }: {
   )
 }
 
-// Reorder as its own step, opened from one button beside "Add exercise", the way StrengthLog
-// ("Reorder exercises") and Hevy (drag and drop from the exercise menu) do it: dragging a
+// Reorder as its own step, opened from one button beside "Add exercise", the way other
+// workout trackers do (a "Reorder exercises" button, or drag and drop from the exercise menu): dragging a
 // whole exercise card, set table and all, past other tall cards is the hard version of the
 // same task. Every move applies at once; Done just closes.
 export function ReorderExercisesSheet({ open, names, rowKeys, groups, onMove, onClose }: Props) {
