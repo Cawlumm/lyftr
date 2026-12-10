@@ -74,6 +74,13 @@ export function idempotentWorkouts(info: ServerInfo | null | undefined): boolean
   return info?.workout_client_id === true
 }
 
+// Whether a replayed POST /food with the same client_id returns the first entry instead of
+// storing a second. Only an explicit true, like idempotentWorkouts(). Weight needs no flag: POST
+// /weight is already one per day.
+export function idempotentLogs(info: ServerInfo | null | undefined): boolean {
+  return info?.log_client_id === true
+}
+
 // Whether this server can create custom exercises. Only an explicit true: an older server
 // has no create endpoint, and offering a Create row that 404s reads as the app being broken.
 export function customExercisePhotos(info: ServerInfo | null | undefined): boolean {

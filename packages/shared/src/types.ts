@@ -145,6 +145,8 @@ export interface WeightLog {
   logged_at: string
   /** Calendar day the entry is filed under, YYYY-MM-DD. Stored server-side, never re-derived. */
   logged_on: string
+  /** Echoed when the entry was saved under one; absent on older servers and rows. */
+  client_id?: string
   created_at?: string
 }
 
@@ -170,6 +172,7 @@ export interface FoodLog {
   logged_at: string
   /** Calendar day the entry is filed under, YYYY-MM-DD. Stored server-side, never re-derived. */
   logged_on: string
+  client_id?: string
   created_at?: string
 }
 
@@ -342,18 +345,43 @@ export interface ActiveSession {
 
 // A finished workout waiting on the phone until the server has it. `payload` is the frozen
 // request body (duration and offset included), `session` the snapshot "Open to fix" restores.
-export interface OutboxEntry {
-  kind: 'workout.create'
+export interface OutboxEntryBase {
+  kind: string
   client_id: string
   user_id: number
   server_url: string
   payload: Record<string, any>
-  session: ActiveSession
   queued_at: string
   attempts: number
   state: 'pending' | 'rejected'
   last_error?: string
 }
+
+export interface WorkoutOutboxEntry extends OutboxEntryBase {
+  kind: 'workout.create'
+  session: ActiveSession
+}
+
+// A weigh-in waiting on the phone. The payload is frozen at save: `logged_at`, `logged_on`
+// and `client_id` are what the server gets, wherever the phone is when it uploads.
+export interface WeightOutboxEntry extends OutboxEntryBase {
+  kind: 'weight.log'
+  payload: { weight: number; notes?: string; logged_at: string; logged_on: string; client_id: string } & Record<string, any>
+}
+
+export interface FoodOutboxEntry extends OutboxEntryBase {
+  kind: 'food.log'
+  payload: { name: string; meal: string; logged_at: string; logged_on: string; client_id: string } & Record<string, any>
+}
+
+export type LogOutboxEntry = WeightOutboxEntry | FoodOutboxEntry
+
+// A finished workout waiting on the phone until the server has it. `payload` is the frozen
+// request body (duration and offset included), `session` the snapshot "Open to fix" restores.
+// Kept as the workout entry so existing workout code is unchanged; see AnyOutboxEntry.
+export type OutboxEntry = WorkoutOutboxEntry
+
+export type AnyOutboxEntry = WorkoutOutboxEntry | WeightOutboxEntry | FoodOutboxEntry
 
 export interface AuthResponse {
   token: string

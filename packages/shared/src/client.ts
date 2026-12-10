@@ -39,6 +39,8 @@ export interface ServerInfo {
   data_import?: boolean
   // Optional: read through idempotentWorkouts(); an older server stores a replayed create twice.
   workout_client_id?: boolean
+  // Optional: read through idempotentLogs(); an older server stores a replayed food log twice.
+  log_client_id?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -218,8 +220,8 @@ export type OutboxVerdict = 'retry' | 'auth' | 'rejected' | 'gone'
 // What a failed upload of a queued workout means for the entry. Only our own server's
 // `{error, code}` envelope is a refusal of THIS workout; anything else, a proxy's 404, a
 // gateway's 4xx page, silence, is the path to the server failing, and the entry stays
-// pending. 410 WORKOUT_DELETED is the one coded answer that is not a refusal: the workout
-// was saved and then deleted, so the entry is done. 401 is its own answer: the interceptor already tried the refresh, so the entry
+// pending. A coded 410 (WORKOUT_DELETED, ENTRY_DELETED) is the one answer that is not a refusal: the
+// entry was saved and then deleted, so it is done. 401 is its own answer: the interceptor already tried the refresh, so the entry
 // is kept and flushing stops, but nothing here signs anyone out. A success never gets here.
 export const outboxVerdict = (err: any): OutboxVerdict => {
   const status = err?.response?.status
@@ -229,8 +231,9 @@ export const outboxVerdict = (err: any): OutboxVerdict => {
   const body = err.response.data
   const ours = status >= 400 && typeof body?.error === 'string' && typeof body?.code === 'string'
   if (!ours) return 'retry'
-  // The server saved this workout before and it has since been deleted: done, not refused.
-  return status === 410 && body.code === 'WORKOUT_DELETED' ? 'gone' : 'rejected'
+  // The server saved this entry before and it has since been deleted (WORKOUT_DELETED,
+  // ENTRY_DELETED): done, not refused.
+  return status === 410 ? 'gone' : 'rejected'
 }
 
 // Build a fully-wired API client bound to a platform storage adapter. All token
@@ -639,7 +642,7 @@ export function createClient(
     list:   (params?: { limit?: number; offset?: number; from?: string; to?: string }) =>
       api.get<{ data: types.WeightLog[] }>('/weight', { params, ...listTimeout(params?.limit) }).then(unwrap),
     get:    (id: number) => api.get<{ data: types.WeightLog }>(`/weight/${id}`).then(unwrap),
-    log:    (data: { weight: number; notes?: string; logged_at?: string }) =>
+    log:    (data: { weight: number; notes?: string; logged_at?: string; logged_on?: string; client_id?: string }) =>
       api.post<{ data: types.WeightLog }>('/weight', withLoggedOn(data)).then(unwrap),
     update: (id: number, data: { weight: number; notes?: string; logged_at?: string }) =>
       api.patch<{ data: types.WeightLog }>(`/weight/${id}`, withLoggedOn(data)).then(unwrap),
