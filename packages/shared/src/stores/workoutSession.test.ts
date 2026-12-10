@@ -792,4 +792,12 @@ describe('workoutSession client id and offset', () => {
     await again.getState().hydrate()
     expect(again.getState().session!.client_id).toBe(id)
   })
+
+  it('does not mistake text mentioning client_id for an id', async () => {
+    const legacy = { name: 'Push A', started_at: '2026-07-01T10:00:00Z', exercises: [{ sets: [], notes: 'the "client_id" thing' }] }
+    const { store, storage } = setup({ [WORKOUT_SESSION_KEY]: JSON.stringify(legacy) })
+    await store().hydrate()
+    await Promise.resolve()
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).client_id).toBe(store().session!.client_id)
+  })
 })

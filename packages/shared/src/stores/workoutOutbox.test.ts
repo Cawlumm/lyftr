@@ -100,7 +100,7 @@ describe('workoutOutbox', () => {
   it('flush is single-flight', async () => {
     let release!: () => void
     const gate = new Promise<void>(r => { release = r })
-    const { store, deps } = setup({ send: jest.fn(async () => { await gate; return {} }) })
+    const { store, deps } = setup({ send: jest.fn(async () => { await gate; return { id: 1 } }) })
     await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
     const one = store().flush()
     const two = store().flush()
@@ -116,7 +116,7 @@ describe('workoutOutbox', () => {
   it('an attempt in flight is shared with a flush, not sent twice', async () => {
     let release!: () => void
     const gate = new Promise<void>(r => { release = r })
-    const { store, deps } = setup({ send: jest.fn(async () => { await gate; return {} }) })
+    const { store, deps } = setup({ send: jest.fn(async () => { await gate; return { id: 1 } }) })
     await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
     const finish = store().attempt('a')
     await new Promise(r => setTimeout(r, 5))
@@ -161,7 +161,7 @@ describe('workoutOutbox', () => {
   it('a rejection keeps the entry, marks it, and the flush goes on', async () => {
     const send = jest.fn(async (p: Record<string, any>) => {
       if (p.client_id === 'a') throw answered(422, coded)
-      return {}
+      return { id: 2 }
     })
     const { store, stored } = setup({ send })
     await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
@@ -247,6 +247,68 @@ describe('workoutOutbox', () => {
       await store().flush()
       expect(sent.map(p => p.client_id)).toEqual(['fresh'])
     })
+  })
+
+  it('a 200 that is not a workout keeps the entry', async () => {
+    for (const body of ['<html>Sign in to the wifi</html>', '', {}, { id: 'x' }, null]) {
+      const { store } = setup({ send: jest.fn(async () => body) })
+      await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+      const r = await store().attempt('a')
+      expect(r.outcome).toBe('retry')
+      expect(store().entries.map(e => e.client_id)).toEqual(['a'])
+    }
+  })
+
+  it('refuses to send once the account or server is no longer the entry\'s, and spends no attempt', async () => {
+    let who = { userId: 1 as number | null, serverUrl: SERVER }
+    const { store, deps } = setup({ identity: () => who })
+    await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+    who = { userId: 2, serverUrl: SERVER }
+    expect((await store().attempt('a')).outcome).toBe('retry')
+    who = { userId: 1, serverUrl: 'https://elsewhere.example' }
+    expect((await store().attempt('a')).outcome).toBe('retry')
+    who = { userId: null, serverUrl: SERVER }
+    expect((await store().attempt('a')).outcome).toBe('retry')
+    expect(deps.send).not.toHaveBeenCalled()
+    expect(store().entries[0].attempts).toBe(0)
+  })
+
+  it('a flush whose identity changes mid-run stops sending the rest', async () => {
+    let who = { userId: 1 as number | null, serverUrl: SERVER }
+    const send = jest.fn(async () => { who = { userId: 2, serverUrl: SERVER }; return { id: 1 } })
+    const { store } = setup({ send, identity: () => who })
+    await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+    await store().enqueue(entry('b', '2026-12-02T10:00:00Z'))
+    await store().flush()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(store().entries.map(e => e.client_id)).toEqual(['b'])
+  })
+
+  it('hydrate cannot overwrite an enqueue that lands during it', async () => {
+    const good = entry('old', '2026-12-01T10:00:00Z')
+    const { storage, store, stored } = setup({}, { [WORKOUT_OUTBOX_KEY]: JSON.stringify([good, 'junk']) })
+    const get = storage.get
+    let release!: () => void
+    const gate = new Promise<void>(r => { release = r })
+    storage.get = async (k) => { const v = await get(k); await gate; return v }
+    const hydrating = store().hydrate()
+    const enqueued = store().enqueue(entry('new', '2026-12-02T10:00:00Z'))
+    release()
+    await Promise.all([hydrating, enqueued])
+    expect(await stored()).toEqual(['old', 'new'])
+    expect(store().entries.map(e => e.client_id).sort()).toEqual(['new', 'old'])
+    expect(store().isHydrated).toBe(true)
+  })
+
+  it('enqueueing an id again keeps the attempts already spent', async () => {
+    const send = jest.fn(async () => { throw answered(502, '<html>') })
+    const { store } = setup({ probe: jest.fn(async () => ok(false)), send })
+    await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+    await store().attempt('a')
+    await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+    expect(store().entries[0].attempts).toBe(1)
+    await store().flush()
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
   it('removeForUser drops only that account\'s entries', async () => {
