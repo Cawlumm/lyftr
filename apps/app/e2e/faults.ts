@@ -16,6 +16,20 @@ import type { Page } from '@playwright/test'
 export const blackhole = (page: Page, pattern: string) =>
   page.route(pattern, () => { /* never fulfilled, never aborted */ })
 
+/**
+ * A black hole the signal comes back to: the returned function lets later requests through.
+ *
+ * Use it, not `page.unroute`, to end a black hole. Unrouting lets go of every request the
+ * route is holding, even one from before a reload, and it reaches the server while the test
+ * has moved on: a finish meant to be lost lands behind its back. Here a held request stays
+ * held until the page closes, as it would on a phone that lost it.
+ */
+export async function blackholeUntilSignal(page: Page, pattern: string): Promise<() => void> {
+  let silent = true
+  await page.route(pattern, r => (silent ? undefined : r.fallback()))
+  return () => { silent = false }
+}
+
 /** The proxy is up, the backend is not — `docker compose up -d` mid-workout. */
 export const gateway = (page: Page, pattern: string, status: 502 | 503 | 504 = 502) =>
   page.route(pattern, r => r.fulfill({ status, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }))
