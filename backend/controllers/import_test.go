@@ -738,3 +738,20 @@ func TestImport_ADateOutOfRangeIsSkippedWithAWarningInPreviewAndImport(t *testin
 		}
 	}
 }
+
+func TestImport_LeavesClientIDNull(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	setUserTimezone(t, uid, "America/New_York")
+	seedCatalog(t, "barbell-bench-press-medium-grip", "plank")
+	opts := map[string]any{"unit": "kg", "mapping": allNew()}
+	if code, body := postImport(t, uid, false, fixture(t, "set_rows_comma.csv"), opts); code != 200 {
+		t.Fatalf("import = %d %v", code, body)
+	}
+	if n := count(t, `SELECT COUNT(*) FROM workouts`); n < 2 {
+		t.Fatalf("workouts = %d, want the file's", n)
+	}
+	if n := count(t, `SELECT COUNT(*) FROM workouts WHERE client_id IS NOT NULL`); n != 0 {
+		t.Errorf("imported workouts holding a client_id = %d, want 0", n)
+	}
+}

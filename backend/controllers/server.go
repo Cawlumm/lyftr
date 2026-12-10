@@ -38,5 +38,6 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"exercise_history":       true,
 		"year_review":            true,
 		"data_import":            true,
+		"workout_client_id":      true,
 	})
 }

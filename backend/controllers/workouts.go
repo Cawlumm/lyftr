@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"database/sql"
+	"errors"
 	"strconv"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
@@ -82,6 +83,22 @@ func (h *Handler) CreateWorkout(c *gin.Context) {
 		utils.ValidationError(c, err)
 		return
 	}
+	if req.ClientID != "" {
+		if !clientIDPattern.MatchString(req.ClientID) {
+			utils.Fail(c, utils.CodeInvalidClientID, nil)
+			return
+		}
+		// Before exercisesVisible: a replay must still answer after one of its exercises
+		// was deleted, and a lost response is exactly when the client retries.
+		saved, err := h.s.Workout.ByClientID(uid, req.ClientID, requestLocale(c))
+		if err == nil {
+			utils.OK(c, saved)
+			return
+		}
+		if err != sql.ErrNoRows && utils.DBError(c, err) {
+			return
+		}
+	}
 	// The due-day tracker orders workouts by started_at as stored TEXT, and the
 	// driver stores a time.Time with its zone suffix — a non-UTC offset would
 	// compare by wall-clock text, not instant, mis-ordering the anchor lookup
@@ -103,12 +120,20 @@ func (h *Handler) CreateWorkout(c *gin.Context) {
 	// #40) — closes a TOCTOU race where two concurrent submissions could both read the
 	// same stale prior best. Staging is still best-effort internally: a failure there
 	// never fails the already-saved workout.
-	w, progression, err := h.s.CreateWorkoutWithProgression(uid, req, requestLocale(c))
+	w, progression, created, err := h.s.CreateWorkoutWithProgression(uid, req, requestLocale(c))
+	if errors.Is(err, stores.ErrWorkoutDeleted) {
+		utils.Fail(c, utils.CodeWorkoutDeleted, nil)
+		return
+	}
 	if utils.IsForeignKeyViolation(err) {
 		utils.Fail(c, utils.CodeUnknownExercises, nil)
 		return
 	}
 	if utils.DBError(c, err) {
+		return
+	}
+	if !created {
+		utils.OK(c, w)
 		return
 	}
 	w.Progression = progression

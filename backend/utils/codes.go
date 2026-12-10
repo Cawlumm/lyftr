@@ -108,6 +108,7 @@ var (
 	CodeInstructionControlChars  = define("INSTRUCTION_CONTROL_CHARS", 422, "A step can't contain line breaks or other control characters.")
 	CodeInstructionsTextTooLong  = define("INSTRUCTIONS_TEXT_TOO_LONG", 422, "Instructions must be {{max}} characters or fewer.")
 	CodeInvalidClientID          = define("INVALID_CLIENT_ID", 422, "That request id isn't valid.")
+	CodeWorkoutDeleted           = define("WORKOUT_DELETED", 410, "That workout was deleted.")
 	CodeInvalidMergeTarget       = define("INVALID_MERGE_TARGET", 400, "Choose a different exercise to merge into.")
 	CodePhotoInvalid             = define("PHOTO_INVALID", 422, "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.")
 	CodePhotoTooLarge            = define("PHOTO_TOO_LARGE", 413, "That photo is too large. Use one under 10 MB and 40 megapixels.")

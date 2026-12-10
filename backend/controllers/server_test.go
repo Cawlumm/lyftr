@@ -125,3 +125,13 @@ func TestInfo_AdvertisesDataImport(t *testing.T) {
 		t.Errorf("data_import = %v, want true", data["data_import"])
 	}
 }
+
+func TestInfo_AdvertisesWorkoutClientID(t *testing.T) {
+	setupTestDB(t)
+	c, w := newContext(0, "GET", "/api/v1/info", nil)
+	th.ServerInfo(c)
+	data := decodeResponse(t, w)["data"].(map[string]any)
+	if data["workout_client_id"] != true {
+		t.Errorf("workout_client_id = %v, want true", data["workout_client_id"])
+	}
+}

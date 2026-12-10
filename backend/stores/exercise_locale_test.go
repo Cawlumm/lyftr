@@ -424,7 +424,7 @@ func TestWorkoutAndProgramReadsResolveLocale(t *testing.T) {
 	}
 
 	for locale, want := range map[string]string{"es": "Sentadilla", "es-MX": "Sentadilla", "en": "Squat", "": "Squat"} {
-		w, _, err := st.CreateWorkoutWithProgression(uid, wreq, locale)
+		w, _, _, err := st.CreateWorkoutWithProgression(uid, wreq, locale)
 		if err != nil {
 			t.Fatal(err)
 		}
