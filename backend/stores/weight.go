@@ -4,6 +4,7 @@ import (
 	"database/sql"
 
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // WeightStore owns all SQL for the weight_logs entity.
@@ -28,7 +29,7 @@ type WeightStats struct {
 	Change7d, Change30d             float64
 }
 
-const weightCols = `id, user_id, weight, notes, logged_at, logged_on, created_at`
+const weightCols = `id, user_id, weight, notes, logged_at, logged_on, created_at, COALESCE(client_id, '')`
 
 // weightDay is the day a row is filed under, for every query that filters, groups or
 // orders by day. NULL when the row has neither — see below for why that matters.
@@ -81,7 +82,7 @@ func (s *WeightStore) List(uid int64, f WeightFilter) ([]models.WeightLog, error
 	logs := []models.WeightLog{}
 	for rows.Next() {
 		var w models.WeightLog
-		if err := rows.Scan(&w.ID, &w.UserID, &w.Weight, &w.Notes, &w.LoggedAt, &w.LoggedOn, &w.CreatedAt); err != nil {
+		if err := rows.Scan(&w.ID, &w.UserID, &w.Weight, &w.Notes, &w.LoggedAt, &w.LoggedOn, &w.CreatedAt, &w.ClientID); err != nil {
 			return nil, err
 		}
 		logs = append(logs, w)
@@ -93,7 +94,7 @@ func (s *WeightStore) List(uid int64, f WeightFilter) ([]models.WeightLog, error
 func (s *WeightStore) get(id int64) (models.WeightLog, error) {
 	var w models.WeightLog
 	err := s.db.QueryRow(`SELECT `+weightCols+` FROM weight_logs WHERE id = ?`, id).
-		Scan(&w.ID, &w.UserID, &w.Weight, &w.Notes, &w.LoggedAt, &w.LoggedOn, &w.CreatedAt)
+		Scan(&w.ID, &w.UserID, &w.Weight, &w.Notes, &w.LoggedAt, &w.LoggedOn, &w.CreatedAt, &w.ClientID)
 	return w, err
 }
 
@@ -101,13 +102,19 @@ func (s *WeightStore) get(id int64) (models.WeightLog, error) {
 func (s *WeightStore) Get(uid, id int64) (models.WeightLog, error) {
 	var w models.WeightLog
 	err := s.db.QueryRow(`SELECT `+weightCols+` FROM weight_logs WHERE id = ? AND user_id = ?`, id, uid).
-		Scan(&w.ID, &w.UserID, &w.Weight, &w.Notes, &w.LoggedAt, &w.LoggedOn, &w.CreatedAt)
+		Scan(&w.ID, &w.UserID, &w.Weight, &w.Notes, &w.LoggedAt, &w.LoggedOn, &w.CreatedAt, &w.ClientID)
 	return w, err
 }
 
 // UpsertForDay enforces one entry per calendar day: update the day's existing
 // entry if present, else insert. req.LoggedAt must already be normalized to UTC.
-func (s *WeightStore) UpsertForDay(uid int64, req models.LogWeightRequest, day string) (models.WeightLog, error) {
+//
+// created is false when req.ClientID names an entry this user already saved: that entry comes
+// back untouched (not rewritten with the retry's numbers), so a lost response can be retried.
+// ErrEntryDeleted when the id names one that was deleted or replaced since. When the save
+// overwrites the day's entry, the id that entry held is remembered in the same transaction
+// and the row takes the new one.
+func (s *WeightStore) UpsertForDay(uid int64, req models.LogWeightRequest, day string) (w models.WeightLog, created bool, err error) {
 	// Keyed on the stored day, so "one per day" means one per the day the user filed
 	// it under. The previous instant-range version answered the same question through
 	// the account zone, which meant a zone change could make two entries collide on a
@@ -118,22 +125,42 @@ func (s *WeightStore) UpsertForDay(uid int64, req models.LogWeightRequest, day s
 	// row and both insert (duplicate day).
 	id, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
 		var id int64
+		if req.ClientID != "" {
+			err := tx.QueryRow(`SELECT id FROM weight_logs WHERE user_id = ? AND client_id = ?`, uid, req.ClientID).Scan(&id)
+			if err == nil {
+				return id, nil
+			}
+			if err != sql.ErrNoRows {
+				return 0, err
+			}
+			gone, err := logIDDeleted(tx, uid, req.ClientID)
+			if err != nil {
+				return 0, err
+			}
+			if gone {
+				return 0, ErrEntryDeleted
+			}
+		}
+		created = true
 		err := tx.QueryRow(
 			`SELECT id FROM weight_logs WHERE user_id = ? AND `+weightDay+` = ? ORDER BY id DESC LIMIT 1`,
 			uid, day,
 		).Scan(&id)
 		switch err {
 		case nil:
+			if err := tombstoneLogIDs(tx, "weight_logs", `id = ? AND client_id IS NOT ?`, id, nullableClientID(req.ClientID)); err != nil {
+				return 0, err
+			}
 			if _, e := tx.Exec(
-				`UPDATE weight_logs SET weight = ?, notes = ?, logged_at = ?, logged_on = ? WHERE id = ?`,
-				req.Weight, req.Notes, req.LoggedAt, day, id,
+				`UPDATE weight_logs SET weight = ?, notes = ?, logged_at = ?, logged_on = ?, client_id = ? WHERE id = ?`,
+				req.Weight, req.Notes, req.LoggedAt, day, nullableClientID(req.ClientID), id,
 			); e != nil {
 				return 0, e
 			}
 		case sql.ErrNoRows:
 			res, e := tx.Exec(
-				`INSERT INTO weight_logs (user_id, weight, notes, logged_at, logged_on) VALUES (?, ?, ?, ?, ?)`,
-				uid, req.Weight, req.Notes, req.LoggedAt, day,
+				`INSERT INTO weight_logs (user_id, weight, notes, logged_at, logged_on, client_id) VALUES (?, ?, ?, ?, ?, ?)`,
+				uid, req.Weight, req.Notes, req.LoggedAt, day, nullableClientID(req.ClientID),
 			)
 			if e != nil {
 				return 0, e
@@ -144,10 +171,19 @@ func (s *WeightStore) UpsertForDay(uid int64, req models.LogWeightRequest, day s
 		}
 		return id, nil
 	})
-	if err != nil {
-		return models.WeightLog{}, err
+	// A concurrent retry committed between the lookup and the write: a replay too.
+	if err != nil && req.ClientID != "" && utils.IsUniqueViolation(err) {
+		var f models.WeightLog
+		if rerr := s.db.QueryRow(`SELECT `+weightCols+` FROM weight_logs WHERE user_id = ? AND client_id = ?`, uid, req.ClientID).
+			Scan(&f.ID, &f.UserID, &f.Weight, &f.Notes, &f.LoggedAt, &f.LoggedOn, &f.CreatedAt, &f.ClientID); rerr == nil {
+			return f, false, nil
+		}
 	}
-	return s.get(id)
+	if err != nil {
+		return models.WeightLog{}, false, err
+	}
+	w, err = s.get(id)
+	return w, created, err
 }
 
 // Update edits an entry the user owns (sql.ErrNoRows if not theirs), then drops
@@ -167,6 +203,11 @@ func (s *WeightStore) Update(uid, id int64, req models.LogWeightRequest, day str
 		}
 		// Same day as the upsert keys on — one entry per the *user's* day. Runs after
 		// the update above, so it matches the row's new day, not the one it left.
+		// The dropped rows' client_ids are remembered first, so a retry of one of those
+		// saves cannot bring its row back.
+		if err := tombstoneLogIDs(tx, "weight_logs", `user_id = ? AND id != ? AND `+weightDay+` = ?`, uid, id, day); err != nil {
+			return err
+		}
 		_, err = tx.Exec(
 			`DELETE FROM weight_logs WHERE user_id = ? AND id != ? AND `+weightDay+` = ?`,
 			uid, id, day,
@@ -178,13 +219,21 @@ func (s *WeightStore) Update(uid, id int64, req models.LogWeightRequest, day str
 	return s.get(id)
 }
 
-func (s *WeightStore) Delete(uid, id int64) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM weight_logs WHERE id = ? AND user_id = ?`, id, uid)
-	if err != nil {
-		return 0, err
-	}
-	n, _ := res.RowsAffected()
-	return n, nil
+// Delete removes an entry and remembers its client_id, if it has one, in the same transaction
+// (see FoodStore.Delete).
+func (s *WeightStore) Delete(uid, id int64) (n int64, err error) {
+	err = inTxDo(s.db, func(tx *sql.Tx) error {
+		if err := tombstoneLogIDs(tx, "weight_logs", `id = ? AND user_id = ?`, id, uid); err != nil {
+			return err
+		}
+		res, err := tx.Exec(`DELETE FROM weight_logs WHERE id = ? AND user_id = ?`, id, uid)
+		if err != nil {
+			return err
+		}
+		n, _ = res.RowsAffected()
+		return nil
+	})
+	return n, err
 }
 
 // Stats summarizes a user's weight history. since7d/since30d are the window bounds

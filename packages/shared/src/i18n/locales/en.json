@@ -659,7 +659,8 @@
         "INSTRUCTION_CONTROL_CHARS": "A step can't contain line breaks or other control characters.",
         "INSTRUCTIONS_TEXT_TOO_LONG": "Instructions must be {{max}} characters or fewer.",
         "INVALID_CLIENT_ID": "That request id isn't valid.",
-        "WORKOUT_DELETED": "That workout was deleted."
+        "WORKOUT_DELETED": "That workout was deleted.",
+        "ENTRY_DELETED": "That entry was deleted."
       },
       "fields": {
         "accept": "Accept",

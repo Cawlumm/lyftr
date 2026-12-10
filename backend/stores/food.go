@@ -22,14 +22,14 @@ const foodDay = `CASE
 	  WHEN logged_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' THEN substr(logged_at, 1, 10)
 	END`
 
-const foodLogSelect = `SELECT id, user_id, name, brand, meal, calories, protein, carbs, fat, fiber, servings, serving_size, serving_quantity, serving_unit, barcode, image_url, logged_at, logged_on, created_at FROM food_logs`
+const foodLogSelect = `SELECT id, user_id, name, brand, meal, calories, protein, carbs, fat, fiber, servings, serving_size, serving_quantity, serving_unit, barcode, image_url, logged_at, logged_on, created_at, COALESCE(client_id, '') FROM food_logs`
 
 func scanFoodLog(row interface{ Scan(...any) error }, f *models.FoodLog) error {
 	return row.Scan(
 		&f.ID, &f.UserID, &f.Name, &f.Brand, &f.Meal,
 		&f.Calories, &f.Protein, &f.Carbs, &f.Fat, &f.Fiber,
 		&f.Servings, &f.ServingSize, &f.ServingQuantity, &f.ServingUnit, &f.Barcode, &f.ImageURL,
-		&f.LoggedAt, &f.LoggedOn, &f.CreatedAt,
+		&f.LoggedAt, &f.LoggedOn, &f.CreatedAt, &f.ClientID,
 	)
 }
 
@@ -67,18 +67,61 @@ func (s *FoodStore) Get(uid, id int64) (models.FoodLog, error) {
 
 // Create inserts an entry. day is the calendar day the user files it under, resolved
 // by the controller (client-supplied when sent, else from the account zone).
-func (s *FoodStore) Create(uid int64, req models.LogFoodRequest, day string) (models.FoodLog, error) {
-	res, err := s.db.Exec(
-		`INSERT INTO food_logs (user_id, name, brand, meal, calories, protein, carbs, fat, fiber, servings, serving_size, serving_quantity, serving_unit, barcode, image_url, logged_at, logged_on)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		uid, req.Name, req.Brand, req.Meal, req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber,
-		req.Servings, req.ServingSize, req.ServingQuantity, req.ServingUnit, req.Barcode, req.ImageURL, req.LoggedAt, day,
-	)
-	if err != nil {
-		return models.FoodLog{}, err
+//
+// created is false when req.ClientID names an entry this user already saved: that entry comes
+// back untouched, so a retry after a lost response is harmless. ErrEntryDeleted when the id
+// names one the user has since deleted.
+func (s *FoodStore) Create(uid int64, req models.LogFoodRequest, day string) (f models.FoodLog, created bool, err error) {
+	var id int64
+	err = inTxDo(s.db, func(tx *sql.Tx) error {
+		if req.ClientID != "" {
+			err := tx.QueryRow(`SELECT id FROM food_logs WHERE user_id = ? AND client_id = ?`, uid, req.ClientID).Scan(&id)
+			if err == nil {
+				return nil
+			}
+			if err != sql.ErrNoRows {
+				return err
+			}
+			gone, err := logIDDeleted(tx, uid, req.ClientID)
+			if err != nil {
+				return err
+			}
+			if gone {
+				return ErrEntryDeleted
+			}
+		}
+		res, err := tx.Exec(
+			`INSERT INTO food_logs (user_id, name, brand, meal, calories, protein, carbs, fat, fiber, servings, serving_size, serving_quantity, serving_unit, barcode, image_url, logged_at, logged_on, client_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			uid, req.Name, req.Brand, req.Meal, req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber,
+			req.Servings, req.ServingSize, req.ServingQuantity, req.ServingUnit, req.Barcode, req.ImageURL, req.LoggedAt, day,
+			nullableClientID(req.ClientID),
+		)
+		if err != nil {
+			return err
+		}
+		id, _ = res.LastInsertId()
+		created = true
+		return nil
+	})
+	// A concurrent retry committed between the lookup and the insert; the unique index
+	// refused the second row, which makes this call a replay too.
+	if err != nil && req.ClientID != "" && utils.IsUniqueViolation(err) {
+		if f, rerr := s.byClientID(uid, req.ClientID); rerr == nil {
+			return f, false, nil
+		}
 	}
-	id, _ := res.LastInsertId()
-	return s.Get(uid, id)
+	if err != nil {
+		return models.FoodLog{}, false, err
+	}
+	f, err = s.Get(uid, id)
+	return f, created, err
+}
+
+func (s *FoodStore) byClientID(uid int64, clientID string) (models.FoodLog, error) {
+	var f models.FoodLog
+	err := scanFoodLog(s.db.QueryRow(foodLogSelect+` WHERE user_id = ? AND client_id = ?`, uid, clientID), &f)
+	return f, err
 }
 
 func (s *FoodStore) Update(uid, id int64, req models.LogFoodRequest, day string) (models.FoodLog, error) {
@@ -99,13 +142,21 @@ func (s *FoodStore) Update(uid, id int64, req models.LogFoodRequest, day string)
 	return s.Get(uid, id)
 }
 
-func (s *FoodStore) Delete(uid, id int64) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM food_logs WHERE id = ? AND user_id = ?`, id, uid)
-	if err != nil {
-		return 0, err
-	}
-	n, _ := res.RowsAffected()
-	return n, nil
+// Delete removes an entry and remembers its client_id, if it has one, in the same transaction:
+// a retry of the original save must not bring it back (ErrEntryDeleted).
+func (s *FoodStore) Delete(uid, id int64) (n int64, err error) {
+	err = inTxDo(s.db, func(tx *sql.Tx) error {
+		if err := tombstoneLogIDs(tx, "food_logs", `id = ? AND user_id = ?`, id, uid); err != nil {
+			return err
+		}
+		res, err := tx.Exec(`DELETE FROM food_logs WHERE id = ? AND user_id = ?`, id, uid)
+		if err != nil {
+			return err
+		}
+		n, _ = res.RowsAffected()
+		return nil
+	})
+	return n, err
 }
 
 // DailyMacros returns the day's summed macros (WorkoutCount/Date are filled by
