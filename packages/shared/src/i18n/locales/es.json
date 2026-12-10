@@ -486,6 +486,7 @@
       "weekdayMonthDayYear": "EEE, d MMM yyyy",
       "year": "yyyy",
       "monthYearLong": "MMMM 'de' yyyy",
+      "monthShortYear": "MMM yyyy",
       "time": "H:mm",
       "monthDayTime": "d MMM, H:mm"
     },
@@ -1782,7 +1783,6 @@
       "primary": "Principal",
       "secondary": "Secundario",
       "alsoWorks": "También trabaja",
-      "yourBest": "Tu mejor marca",
       "personalBest": "Mejor marca",
       "estimated1rm": "1RM estimado",
       "weightProgression": "Progresión de peso",
@@ -1801,6 +1801,139 @@
       "noInstructions": "Este ejercicio aún no tiene instrucciones.",
       "musclesWorkedLabel": "Trabaja {{primary}}; también {{secondary}}",
       "musclesWorkedLabelOne": "Trabaja {{primary}}"
+    },
+    "history": {
+      "lastTime": "Última vez · {{when}}",
+      "today": "hoy",
+      "yesterday": "ayer",
+      "daysAgo_one": "hace {{amount}} día",
+      "daysAgo_many": "hace {{amount}} de días",
+      "daysAgo_other": "hace {{amount}} días",
+      "openWorkout": "Abrir ese entrenamiento",
+      "open": "Abrir",
+      "tiles": {
+        "bestSet": "Mejor serie",
+        "estMax": "Mejor máx. est.",
+        "totalReps": "Mejor entreno",
+        "workouts": "Entrenamientos"
+      },
+      "progress": {
+        "title": "Tu progreso"
+      },
+      "trendUpPct": "Sube un {{pct}} %",
+      "trendDownPct": "Baja un {{pct}} %",
+      "trendReps_one": "{{sign}}{{amount}} repetición",
+      "trendReps_many": "{{sign}}{{amount}} de repeticiones",
+      "trendReps_other": "{{sign}}{{amount}} repeticiones",
+      "since": "{{delta}} desde el {{date}}",
+      "metric": {
+        "est_1rm": {
+          "label": "Máx. est.",
+          "help": "Lo máximo que podrías levantar una vez, calculado a partir de tu mejor serie."
+        },
+        "max_weight": {
+          "label": "Más pesado",
+          "help": "El peso más alto que levantaste en el entrenamiento."
+        },
+        "volume": {
+          "label": "Volumen",
+          "help": "Peso × repeticiones de cada serie, sumado."
+        },
+        "best_reps": {
+          "label": "Mejor serie",
+          "help": "Más repeticiones que hiciste en una sola serie."
+        },
+        "total_reps": {
+          "label": "Reps totales",
+          "help": "Todas las repeticiones del entrenamiento sumadas."
+        },
+        "max_added": {
+          "label": "Añadido",
+          "help": "Peso extra en un cinturón o chaleco, cuando lo registras."
+        }
+      },
+      "range": {
+        "1m": "Mes",
+        "3m": "3 meses",
+        "1y": "Año",
+        "all": "Todo"
+      },
+      "rangeLabel": "Período",
+      "metricLabel": "Qué mostrar",
+      "rangeEmpty": {
+        "1m": "Nada en el último mes",
+        "3m": "Nada en los últimos 3 meses",
+        "1y": "Nada en el último año"
+      },
+      "lastDone": "Última vez: {{date}}",
+      "showAll": "Ver todo",
+      "oneInRange": "Solo un entrenamiento en este período",
+      "tapHint": "Toca un punto para ver ese entrenamiento",
+      "legendRecord": "Récord",
+      "weekly": "Un punto por semana",
+      "monthly": "Un punto por mes",
+      "bucket": {
+        "weekOf": "Semana del {{date}}",
+        "monthOf": "{{month}}",
+        "workouts_one": "{{amount}} entrenamiento",
+        "workouts_many": "{{amount}} de entrenamientos",
+        "workouts_other": "{{amount}} entrenamientos"
+      },
+      "one": {
+        "title": "Un entrenamiento más y aparece tu gráfico",
+        "body": "Necesitas dos para ver una tendencia."
+      },
+      "bwNote": "No hay peso registrado, así que seguimos las repeticiones.",
+      "records": {
+        "title": "Récords personales",
+        "help": "Tu peso más alto para cada número de repeticiones",
+        "helpBw": "Tus mejores repeticiones y el peso añadido",
+        "reps_one": "{{amount}} repetición",
+        "reps_many": "{{amount}} de repeticiones",
+        "reps_other": "{{amount}} repeticiones",
+        "newBadge": "Nuevo",
+        "notYet": "Aún no",
+        "bestSet": "Mejor serie",
+        "mostTotal": "Más en total",
+        "heaviestAdded": "Más peso añadido"
+      },
+      "recent": {
+        "title": "Entrenamientos recientes",
+        "total_one": "{{amount}} en total",
+        "total_many": "{{amount}} en total",
+        "total_other": "{{amount}} en total",
+        "soFar_one": "{{amount}} hasta ahora",
+        "soFar_many": "{{amount}} hasta ahora",
+        "soFar_other": "{{amount}} hasta ahora",
+        "seeAll_one": "Ver {{amount}} entrenamiento",
+        "seeAll_many": "Ver {{amount}} de entrenamientos",
+        "seeAll_other": "Ver los {{amount}} entrenamientos",
+        "record": "Récord"
+      },
+      "list": {
+        "title": "Entrenamientos con {{name}}",
+        "loadMore": "Cargar más"
+      },
+      "empty": {
+        "title": "Tu progreso empieza aquí",
+        "body": "Haz este ejercicio en un entrenamiento. Tu gráfico, tus récords y tus entrenamientos anteriores aparecerán aquí.",
+        "start": "Empezar un entrenamiento con él",
+        "add": "Añadir a tu entrenamiento",
+        "go": "Ir a tu entrenamiento"
+      },
+      "units": {
+        "set": "{{weight}} × {{reps}}",
+        "addedSet": "+{{weight}} × {{reps}}",
+        "reps_one": "{{amount}} repetición",
+        "reps_many": "{{amount}} de repeticiones",
+        "reps_other": "{{amount}} repeticiones",
+        "repsList_one": "{{list}} rep.",
+        "repsList_many": "{{list}} rep.",
+        "repsList_other": "{{list}} reps.",
+        "addedWeight": "+{{value}} {{unit}}"
+      },
+      "loading": "Cargando tu historial",
+      "loadFailed": "No se pudo cargar tu historial"
     },
     "custom": {
       "badge": "Personal",

@@ -381,6 +381,83 @@ export interface ExerciseHistoryPoint {
   sets_count: number
 }
 
+export interface HistorySet { weight: number; reps: number }
+
+export interface ExerciseWorkoutEntry {
+  workout_id: number
+  name: string
+  started_at: string
+  tz_offset_minutes?: number
+  sets: HistorySet[]
+  is_record: boolean
+}
+
+export interface ExerciseRecord {
+  reps: number
+  weight: number | null
+  workout_id: number | null
+  started_at: string | null
+  tz_offset_minutes?: number
+  is_new: boolean
+}
+
+// value is lbs, or reps for the bodyweight bests.
+export interface ExerciseBest {
+  value: number
+  workout_id: number
+  started_at: string
+  tz_offset_minutes?: number
+  is_new: boolean
+}
+
+export interface ExerciseSummary {
+  workouts: number
+  bodyweight: boolean
+  last: ExerciseWorkoutEntry | null
+  best_set: {
+    weight: number
+    reps: number
+    workout_id: number
+    started_at: string
+    tz_offset_minutes?: number
+  } | null
+  est_1rm: number | null
+  records: ExerciseRecord[]
+  bodyweight_records: {
+    best_reps: ExerciseBest | null
+    best_total_reps: ExerciseBest | null
+    max_added: ExerciseBest | null
+  } | null
+  recent: ExerciseWorkoutEntry[]
+  record_workout_ids: number[]
+  range_counts: { '30': number; '90': number; '365': number; all: number }
+}
+
+export interface ExerciseProgressPoint {
+  workout_id: number
+  name: string
+  started_at: string
+  tz_offset_minutes?: number
+  sets: HistorySet[]
+  est_1rm: number | null
+  max_weight: number
+  volume: number
+  best_reps: number
+  total_reps: number
+  max_added: number
+  is_record: boolean
+  count: number
+  /** Local Monday (week) or 1st of the month (month) of a bucketed point. */
+  bucket_day?: string
+}
+
+export interface ExerciseProgress {
+  bucket: 'workout' | 'week' | 'month'
+  points: ExerciseProgressPoint[]
+  last_started_at: string | null
+  last_tz_offset_minutes?: number
+}
+
 export interface LoginRequest {
   email: string
   password: string

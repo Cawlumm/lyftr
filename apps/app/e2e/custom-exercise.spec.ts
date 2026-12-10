@@ -187,8 +187,9 @@ test('merging a custom exercise states the counts and moves its history to the t
 
   await expect(page).toHaveURL(new RegExp(`/workouts/exercise/${target.id}$`))
   await expect(page.getByRole('heading', { level: 1, name: into })).toBeVisible()
-  await expect(page.getByText('Personal Best')).toBeVisible()
-  await expect(page.getByText('Weight Progression')).toBeVisible()
+  // The merged workouts now belong to the target: its history section has records and a chart.
+  await expect(page.getByText('Personal records')).toBeVisible()
+  await expect(page.getByText('Your progress')).toBeVisible()
 
   await page.goto(`/workouts/exercise/${source.id}`)
   await expect(page.getByText(/^Merged\./)).toBeVisible()

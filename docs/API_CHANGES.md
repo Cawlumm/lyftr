@@ -124,6 +124,22 @@ year in the account's zone, never a 400. Only working sets count (not warm-up, a
 stored; `weeks` is Monday-based, starting at the Monday on or before Jan 1; `eligible` is `workouts >= min_workouts`.
 `?locale=` localizes exercise names as it does on `/exercises`.
 
+## Exercise history (additive)
+
+`GET /api/v1/info` gains `"exercise_history": true`. Nothing existing changes: `/exercises/:id/history` and
+`/exercises/:id/prs` answer exactly as before.
+
+New, all protected, weights in lbs, warm-up sets and sets with `reps < 1` never counted, two blocks of the exercise in one
+workout are one workout. `404 EXERCISE_NOT_FOUND` for another user's custom exercise, `400 INVALID_EXERCISE_ID` for a bad
+id; an id nothing logged answers the empty shape. Bad query values fall back to their defaults and never fail the request.
+
+- `GET /exercises/:id/summary`: `{workouts, bodyweight, last, best_set, est_1rm, records, bodyweight_records, recent,
+  record_workout_ids, range_counts}`. `records` is the heaviest weight for 1, 3, 5, 8, 10 and 12 reps (a set counts for every
+  n up to its reps); `est_1rm` is Epley over sets of 1-12 reps. `range_counts` keys are `"30"`, `"90"`, `"365"`, `"all"`.
+- `GET /exercises/:id/progress?days=N`: `{bucket, points, last_started_at}`; `days` 1-3650, absent or invalid means all time.
+  `bucket` is `workout`, or `week` (ISO weeks) and then `month` once a range holds more than 150 points.
+- `GET /exercises/:id/workouts?offset=0&limit=20`: a plain array of workouts, newest first; `limit` 1-50, `offset` >= 0.
+
 ## Custom exercises (additive, one behaviour change)
 
 A user can create exercises of their own, private to them. `GET /api/v1/info` gains `"custom_exercises": true`,

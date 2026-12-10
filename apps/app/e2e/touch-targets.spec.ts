@@ -121,7 +121,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
     const headers = { Authorization: `Bearer ${token}` }
     await cleanupSeed(request, token, `${API}/workouts?limit=100`, `${API}/workouts`, ours)
     await cleanupSeed(request, token, `${API}/programs`, `${API}/programs`, ours)
-    const exercises = (await (await request.get(`${API}/exercises?limit=2`, { headers })).json()).data as { id: number }[]
+    const exercises = (await (await request.get(`${API}/exercises?equipment=barbell&limit=2`, { headers })).json()).data as { id: number }[]
     expect(exercises.length).toBe(2)
     const now = new Date()
     day = now.toISOString().slice(0, 10)
@@ -134,6 +134,14 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
       },
     })
     workoutId = (await w.json()).data.id
+    // An earlier workout with the same exercise: two give the exercise page its chart and range control.
+    await request.post(`${API}/workouts`, {
+      headers,
+      data: {
+        name: `${SEED} Workout earlier`, duration: 1800, started_at: new Date(now.getTime() - 3 * 86400000).toISOString(),
+        exercises: [{ exercise_id: exerciseId, notes: '', rest_seconds: 90, sets: [{ set_number: 1, reps: 8, weight: 90 }] }],
+      },
+    })
     const sets = [{ set_number: 1, target_reps: 8, target_weight: 100 }]
     const p = await request.post(`${API}/programs`, {
       headers,
@@ -182,6 +190,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('log workout', async ({ page }) => { await check(page, '/workouts/new') })
   test('edit workout', async ({ page }) => { await check(page, `/workouts/${workoutId}/edit`) })
   test('exercise detail', async ({ page }) => { await check(page, `/workouts/exercise/${exerciseId}`) })
+  test('exercise workouts', async ({ page }) => { await check(page, `/workouts/exercise/${exerciseId}/workouts`) })
   test('food entry', async ({ page }) => { await check(page, `/nutrition/${foodId}`) })
   test('log food', async ({ page }) => { await check(page, '/nutrition/log') })
   test('weight entry', async ({ page }) => { await check(page, `/weight/${weightId}`) })

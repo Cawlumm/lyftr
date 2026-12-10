@@ -30,6 +30,9 @@ export interface ServerInfo {
   custom_exercises?: boolean
   // Optional: read through customExercisePhotos(); only an explicit true offers photo upload.
   custom_exercise_photos?: boolean
+  // Optional: a backend older than exercise history v2 omits it and has no summary/progress
+  // endpoints. Read it through exerciseHistory().
+  exercise_history?: boolean
   // Optional: read through yearReview(); an older server has no /stats/year endpoint.
   year_review?: boolean
   // Optional: read through dataImport(); an older server has no /import endpoints.
@@ -570,6 +573,12 @@ export function createClient(
     unarchive: (id: number) => api.post<{ data: types.Exercise }>(`/exercises/${id}/unarchive`).then(unwrap),
     usage: (id: number, into?: number) =>
       api.get<{ data: types.ExerciseUsage }>(`/exercises/${id}/usage`, into ? { params: { into } } : undefined).then(unwrap),
+    getSummary: (id: number) => api.get<{ data: types.ExerciseSummary }>(`/exercises/${id}/summary`).then(unwrap),
+    // days omitted = all of it, which the server buckets to weeks or months when long.
+    getProgress: (id: number, days?: number) =>
+      api.get<{ data: types.ExerciseProgress }>(`/exercises/${id}/progress`, days === undefined ? undefined : { params: { days } }).then(unwrap),
+    getWorkouts: (id: number, offset: number, limit: number) =>
+      api.get<{ data: types.ExerciseWorkoutEntry[] }>(`/exercises/${id}/workouts`, { params: { offset, limit } }).then(unwrap),
     // Moves the signed-in user's workout and program rows from id to intoId and archives id. Final.
     merge: (id: number, intoId: number) => api.post<{ data: types.ExerciseMergeResult }>(`/exercises/${id}/merge`, { into_id: intoId }).then(unwrap),
     // `file` is the FormData part: a Blob on web, a { uri, name, type } descriptor on React Native.
