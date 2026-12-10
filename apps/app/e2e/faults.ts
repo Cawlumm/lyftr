@@ -51,12 +51,13 @@ export function countRequests(page: Page, fragment: string): () => number {
 /**
  * The server commits the request and the answer never arrives: the request goes through, the
  * response is swallowed. The client times out and the person retries, which without an
- * idempotent create stores the workout twice. `seen()` counts the requests that reached the
- * server this way.
+ * idempotent create stores the workout twice. Only POSTs are held; the returned function
+ * counts the ones that reached the server this way.
  */
 export function lostResponse(page: Page, pattern: string): () => number {
   let n = 0
   void page.route(pattern, async r => {
+    if (r.request().method() !== 'POST') return r.continue()
     n += 1
     await r.fetch()
     /* never fulfilled, never aborted */

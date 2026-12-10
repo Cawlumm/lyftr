@@ -141,7 +141,6 @@ export default function Workouts() {
 
   // Skeleton (not the barbell loader) for the list's first load: content-shaped
   // placeholders read as faster and match where the real cards will land.
-  if (initialLoading) return <WorkoutsSkeleton />
 
   // Post-session confirmation. Saved = quiet success; discarded = tap-to-undo
   // (restores the exact session snapshot and drops you back into it). Built before the
@@ -197,6 +196,10 @@ export default function Workouts() {
       />
     )
   ) : null
+
+  // Held back to here so a queued workout's toast shows even while the list is still loading
+  // (a dead network keeps it loading for as long as the request timeout).
+  if (initialLoading) return <WorkoutsSkeleton>{outcomeToast}</WorkoutsSkeleton>
 
   // Nothing arrived, so there is no screen to draw around the failure. One error for the
   // page, under the same title; a later page failing under loaded rows is the footer's.

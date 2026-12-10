@@ -89,7 +89,7 @@ test.describe('Finish without signal', () => {
   })
 
   test('a lost response does not make a second workout', async ({ page, request }) => {
-    lostResponse(page, '**/api/v1/workouts')
+    lostResponse(page, '**/api/v1/workouts**')
     await seedSession(page)
     await finish(page)
 
@@ -98,14 +98,14 @@ test.describe('Finish without signal', () => {
     // The server did commit it: only the answer was lost.
     await expect.poll(async () => (await saved(request)).length).toBe(1)
 
-    await page.unroute('**/api/v1/workouts')
+    await page.unroute('**/api/v1/workouts**')
     await page.reload()
     await expect(page.getByText('Not uploaded yet')).toHaveCount(0, { timeout: 20000 })
     expect(await saved(request)).toHaveLength(1)
   })
 
   test('a 502 keeps the workout queued and the user signed in', async ({ page, request }) => {
-    await gateway(page, '**/api/v1/workouts')
+    await gateway(page, '**/api/v1/workouts**')
     await seedSession(page)
     await finish(page)
 

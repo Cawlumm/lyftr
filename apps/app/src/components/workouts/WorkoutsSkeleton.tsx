@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { Plus } from '../ui/icons'
@@ -8,7 +9,7 @@ import { PendingWorkouts } from './PendingWorkoutCard'
 // ListScreenSkeleton (header · 3 stats · search · card rows). The PageHeader + its
 // "Log Workout" action are the REAL controls, live immediately; only the data-shaped
 // regions are placeholders.
-export function WorkoutsSkeleton() {
+export function WorkoutsSkeleton({ children }: { children?: ReactNode }) {
   const { t } = useTranslation()
   return (
     <ListScreenSkeleton
@@ -16,6 +17,7 @@ export function WorkoutsSkeleton() {
       subtitle={t('workouts.list.subtitle')}
       statCount={3}
       above={<PendingWorkouts />}
+      overlay={children}
       action={
         <IconButton
           icon={Plus}
