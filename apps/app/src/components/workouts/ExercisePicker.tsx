@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Modal, Platform, Pressable, TextInput, Vie
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { ArrowLeft, Dumbbell, Plus, Search } from '../ui/icons'
-import { exerciseCatalogEmpty, exerciseNameFromQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
+import { exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton } from '../ui'
 import { FIELD_FOCUS_RING, interactive, NO_INPUT_OUTLINE } from '../ui/interaction'
 import { client } from '../../lib/lyftr'
@@ -46,7 +46,7 @@ const PickerRow = memo(function PickerRow({ exercise, onSelect }: { exercise: Ex
     >
       <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
       <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={1}>{exercise.name}</AppText>
+        <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
         <View className="mt-0.5 flex-row flex-wrap items-center gap-1.5">
           {exercise.is_custom ? <CustomBadge /> : null}
           {/* Neutral muscle chip: a whole scrolling list of loud per-muscle colors
@@ -102,9 +102,14 @@ const CreateRow = memo(function CreateRow({ name, onPress }: { name: string; onP
   )
 })
 
+// The Create row rides in the list's data so it can sit after the exact match, wherever paging is.
+const CREATE_ITEM = { createRow: true } as const
+type ListItem = Exercise | typeof CREATE_ITEM
+const CREATE_KEY = 'create'
+const itemKey = (e: ListItem) => ('createRow' in e ? CREATE_KEY : String(e.id))
+
 export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true }: Props) {
   const select = useStableCallback(onSelect)
-  const renderRow = useCallback(({ item }: { item: Exercise }) => <PickerRow exercise={item} onSelect={select} />, [select])
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
   const [query, setQuery] = useState('')
@@ -149,6 +154,15 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const typed = query.trim()
   const showCreate = allowCreate && mine.supported && [...typed].length >= 2
   const createName = exerciseNameFromQuery(typed)
+  // Where Create goes: the server ranks an exact name first (tier 0), so the exact rows lead
+  // their group. Create follows them; with none it heads the list. Judged only against the rows
+  // fetched for the query now typed, so it does not jump while a new search is in flight.
+  const settled = debouncedQuery.trim() === typed
+  const isExact = (e: Exercise) => exerciseNameMatchesQuery(e.name, typed)
+  const leadingExact = (rows: Exercise[]) => { let n = 0; while (n < rows.length && isExact(rows[n])) n++; return n }
+  const mineExact = showCreate && settled ? leadingExact(myRows) : 0
+  const catalogExact = showCreate && settled && mineExact === 0 ? leadingExact(available) : 0
+  const createInHeader = showCreate && mineExact === 0 && catalogExact === 0
   // The create page lives in the tab the picker was opened from, so Back stays in that stack.
   const base = usePathname().startsWith('/programs') ? '/programs' : '/workouts'
   // The picker is an RN Modal and must be gone before the route changes, or the page would open
@@ -159,6 +173,15 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
     onClose()
     router.push({ pathname: `${base}/exercise/new`, params: { name: createName, request } } as unknown as Href)
   }, [select, onClose, base, createName])
+  const createRow = useMemo(() => showCreate ? <CreateRow name={createName} onPress={openCreate} /> : null, [showCreate, createName, openCreate])
+  const listData = useMemo<ListItem[]>(
+    () => catalogExact > 0 ? [...available.slice(0, catalogExact), CREATE_ITEM, ...available.slice(catalogExact)] : available,
+    [available, catalogExact],
+  )
+  const renderRow = useCallback(
+    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : <PickerRow exercise={item} onSelect={select} />,
+    [select, createRow],
+  )
   // From lg on web a centred panel over the dimmed app, like gym mode (GymFrame.web), rather
   // than a phone screen stretched across the desktop and over the sidebar.
   const { lg } = useBreakpoint()
@@ -218,8 +241,8 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
           </View>
         ) : (
           <FlatList
-            data={available}
-            keyExtractor={(e) => String(e.id)}
+            data={listData}
+            keyExtractor={itemKey}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
@@ -233,7 +256,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
                   {showCreate && available.length === 0 && myRows.length === 0 && !mine.failed && !listError ? (
                     <AppText variant="caption" color="muted" className="mb-2 px-1">{t('exercises.picker.noMatch', { query: typed })}</AppText>
                   ) : null}
-                  {showCreate ? <CreateRow name={createName} onPress={openCreate} /> : null}
+                  {createInHeader ? createRow : null}
                   {mine.failed ? <MyExercisesRetry onRetry={mine.reload} /> : null}
                   {myRows.length > 0 ? (
                     <View>
@@ -242,6 +265,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
                         <View key={e.id}>
                           {i > 0 ? <RowSeparator /> : null}
                           <PickerRow exercise={e} onSelect={select} />
+                          {i === mineExact - 1 ? <><RowSeparator />{createRow}</> : null}
                         </View>
                       ))}
                       {available.length > 0 ? (
@@ -281,19 +305,23 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
               )
             }
             ListFooterComponent={
-              // A later page failing under rows that did arrive: without this the list
-              // just stops, which reads as the end of the catalogue.
-              // Keyed on the rows actually listed, not on what loaded: with every loaded
-              // exercise already selected the list is empty, and the slot above would
-              // render the same failure a second time.
-              listError && available.length > 0 ? (
-                <ErrorState title={t('exercises.picker.loadMoreFailed')} message={listError} onRetry={retryList} />
-              ) : hasMore && available.length > 0 ? (
-                <View className="flex-row items-center justify-center gap-2 py-4">
-                  <ActivityIndicator color={accent} />
-                  <AppText variant="caption" color="muted">{t('common.loadingMore')}</AppText>
-                </View>
-              ) : undefined
+              <View>
+                {
+                  // A later page failing under rows that did arrive: without this the list
+                  // just stops, which reads as the end of the catalogue.
+                  // Keyed on the rows actually listed, not on what loaded: with every loaded
+                  // exercise already selected the list is empty, and the slot above would
+                  // render the same failure a second time.
+                  listError && available.length > 0 ? (
+                    <ErrorState title={t('exercises.picker.loadMoreFailed')} message={listError} onRetry={retryList} />
+                  ) : hasMore && available.length > 0 ? (
+                    <View className="flex-row items-center justify-center gap-2 py-4">
+                      <ActivityIndicator color={accent} />
+                      <AppText variant="caption" color="muted">{t('common.loadingMore')}</AppText>
+                    </View>
+                  ) : null
+                }
+              </View>
             }
           />
         )}

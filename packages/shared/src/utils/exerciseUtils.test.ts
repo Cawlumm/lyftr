@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseSteps, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
+import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, exerciseSteps, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
 
 // A stand-in for the per-platform tables — the rule under test is the lookup, not any
 // particular library's slug vocabulary.
@@ -328,5 +328,27 @@ describe('textLines / linesToText', () => {
   it('falls back to the typed lines of a custom exercise when the server sends no list', () => {
     expect(exerciseSteps({ is_custom: true, description: '1. Stand tall\nPress up' })).toEqual(['1. Stand tall', 'Press up'])
     expect(exerciseSteps({ is_custom: false, description: '1. Stand tall\n2. Press up' })).toEqual(['Stand tall', 'Press up'])
+  })
+})
+
+describe('exerciseNameMatchesQuery', () => {
+  it('ignores case, accents and surrounding space', () => {
+    expect(exerciseNameMatchesQuery('Plank', ' plank ')).toBe(true)
+    expect(exerciseNameMatchesQuery('Flexión de brazos', 'flexion  de brazos')).toBe(true)
+  })
+  it('is false for a partial or empty query', () => {
+    expect(exerciseNameMatchesQuery('Plank Jack', 'plank')).toBe(false)
+    expect(exerciseNameMatchesQuery('Plank', '')).toBe(false)
+  })
+  it('still matches unaccented names when normalize() throws, as on some Hermes builds', () => {
+    const spy = jest.spyOn(String.prototype, 'normalize').mockImplementation(() => {
+      throw new RangeError('normalize unavailable')
+    })
+    try {
+      expect(exerciseNameMatchesQuery('Plank', ' PLANK ')).toBe(true)
+      expect(exerciseNameMatchesQuery('Plank Jack', 'plank')).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
