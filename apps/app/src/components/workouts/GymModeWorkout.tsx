@@ -27,8 +27,9 @@ import { applyRestOnToggle } from '../../lib/restOnSetToggle'
 import { GymFrame } from './GymFrame'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { swallowEscapeKeyup } from '../ui/overlay'
-import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
+import { finishWorkout } from '../../lib/finishWorkout'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
 import { groupOf, nextIncompleteSet, nextSupersetTarget, numericRange } from '@lyftr/shared'
@@ -292,7 +293,6 @@ export function GymModeWorkout() {
   const moveExercise = useWorkoutSession((s) => s.moveExercise)
   const unlinkFromNext = useWorkoutSession((s) => s.unlinkFromNext)
   const updateExerciseNotes = useWorkoutSession((s) => s.updateExerciseNotes)
-  const buildPayload = useWorkoutSession((s) => s.buildPayload)
   const cancelSession = useWorkoutSession((s) => s.cancelSession)
   const setOutcome = useWorkoutOutcome((s) => s.setOutcome)
   const restExIdx = useWorkoutSession((s) => s.restExIdx)
@@ -382,9 +382,7 @@ export function GymModeWorkout() {
   // tapped Finish - the alternative, dismissing to a banner at the top of a scrolled
   // list, is what #145 felt like from the user's seat.
   const finish = useAsyncAction(async () => {
-    const created = await client.workoutAPI.create(buildPayload())
-    setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
-    cancelSession()
+    await finishWorkout()
     minimizeGym()
     router.replace('/workouts')
   }, t('workouts.active.saveFailed'))

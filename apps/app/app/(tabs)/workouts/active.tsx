@@ -15,10 +15,11 @@ import { AddSupersetPill, SupersetBlock, SupersetConnector, SupersetRestFooter, 
 import { GymModeWorkout } from '../../../src/components/workouts/GymModeWorkout'
 import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
-import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
 import { muscleLabel } from '../../../src/utils/exerciseUtils'
 import { pairLive } from '../../../src/lib/pairLiveSession'
 import { finishConfirmCopy } from '../../../src/lib/finishConfirm'
+import { finishWorkout } from '../../../src/lib/finishWorkout'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 
@@ -54,7 +55,6 @@ export default function ActiveWorkout() {
   const addExercise = useWorkoutSession((s) => s.addExercise)
   const moveExercise = useWorkoutSession((s) => s.moveExercise)
   const unlinkFromNext = useWorkoutSession((s) => s.unlinkFromNext)
-  const buildPayload = useWorkoutSession((s) => s.buildPayload)
   const cancelSession = useWorkoutSession((s) => s.cancelSession)
   const openGym = useWorkoutSession((s) => s.openGym)
   const setOutcome = useWorkoutOutcome((s) => s.setOutcome)
@@ -103,9 +103,7 @@ export default function ActiveWorkout() {
   // tapped Finish - the alternative, dismissing to a banner at the top of a scrolled
   // list, is what #145 felt like from the user's seat.
   const finish = useAsyncAction(async () => {
-    const created = await client.workoutAPI.create(buildPayload())
-    setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
-    cancelSession()
+    await finishWorkout()
     router.replace('/workouts')
   }, t('workouts.active.saveFailed'))
 

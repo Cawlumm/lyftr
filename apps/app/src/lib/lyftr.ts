@@ -12,11 +12,13 @@ import {
   createThemeStore,
   createLanguageStore,
   createWorkoutSession,
+  createWorkoutOutbox,
   i18n,
   testServerConnection,
   useServerInfoFor,
 } from '@lyftr/shared'
 import { storage } from './storage'
+import { useWorkoutOutcome } from './workoutOutcome'
 
 export const client = createClient(storage, {
   // A failed refresh means the session is dead. Say that ONCE, in the one place that
@@ -33,6 +35,8 @@ export const client = createClient(storage, {
     void useAuthStore.getState().logout()
   },
   getLocale: () => i18n.resolvedLanguage,
+  // Any answer from the server is the cue that queued workouts can try again.
+  onReachable: () => { void flushOutbox() },
 })
 
 export const useAuthStore = createAuthStore(client, storage)
@@ -71,3 +75,29 @@ export const useDisplayName = createUseDisplayName(useSettingsStore, useAuthStor
 // hook and same cache the web uses; only the store binding differs.
 export const useServerInfo = () =>
   useServerInfoFor(useServerStore((s) => s.serverUrl), testServerConnection)
+
+// Finished workouts that have not reached the server yet. The store never signs anyone out
+// and sends through `client` only; this binding names who is signed in and which server the
+// app points at, and shows the saved/PR toast when an upload lands after Finish gave up waiting.
+export const useWorkoutOutbox = createWorkoutOutbox(storage, {
+  send: async (payload) => {
+    const created = await client.workoutAPI.create(payload)
+    useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
+    return created
+  },
+  probe: (serverUrl) => testServerConnection(serverUrl),
+  identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
+})
+
+// The one way the app asks the outbox to try now (triggers, pull-to-refresh, Upload now).
+// Safe to call at any time: signed out or empty it returns without a request, and a flush
+// already running is shared.
+export const flushOutbox = (manual = false) => {
+  if (!useAuthStore.getState().isAuthenticated) return Promise.resolve(null)
+  return useWorkoutOutbox.getState().flush({ manual }).catch(() => null)
+}
+
+// Becoming signed in (login, or the stored session restored) is a trigger of its own.
+useAuthStore.subscribe((now, before) => {
+  if (now.isAuthenticated && !before.isAuthenticated) void flushOutbox()
+})
