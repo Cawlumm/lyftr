@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // CreateWorkoutWithProgression creates a workout and, if it came from a routine,
@@ -43,10 +44,23 @@ import (
 // struct-level validation (models.MaxWorkoutSets, enforced in
 // controllers/workouts.go's init()), which caps sum(len(Exercises[i].Sets)) across
 // the whole request.
-func (s *Stores) CreateWorkoutWithProgression(uid int64, req models.CreateWorkoutRequest, locale string) (models.Workout, *models.ProgressionResult, error) {
+//
+// created is false when req.ClientID names a workout this user already saved: that workout
+// comes back untouched and nothing is staged, so a retry after a lost response is harmless.
+func (s *Stores) CreateWorkoutWithProgression(uid int64, req models.CreateWorkoutRequest, locale string) (w models.Workout, progression *models.ProgressionResult, created bool, err error) {
 	var wid int64
-	var progression *models.ProgressionResult
-	err := inTxDo(s.db, func(tx *sql.Tx) error {
+	replayed := false
+	err = inTxDo(s.db, func(tx *sql.Tx) error {
+		if req.ClientID != "" {
+			err := tx.QueryRow(`SELECT id FROM workouts WHERE user_id = ? AND client_id = ?`, uid, req.ClientID).Scan(&wid)
+			if err == nil {
+				replayed = true
+				return nil
+			}
+			if err != sql.ErrNoRows {
+				return err
+			}
+		}
 		priors := snapshotPRsTx(tx, uid, req)
 
 		id, err := createWorkoutTx(tx, uid, req)
@@ -86,14 +100,21 @@ func (s *Stores) CreateWorkoutWithProgression(uid int64, req models.CreateWorkou
 		}
 		return nil
 	})
-	if err != nil {
-		return models.Workout{}, nil, err
+	// A concurrent retry committed between this transaction's lookup and its insert; the
+	// unique index refused the second row, which makes this call a replay too.
+	if err != nil && req.ClientID != "" && utils.IsUniqueViolation(err) {
+		if w, rerr := s.Workout.ByClientID(uid, req.ClientID, locale); rerr == nil {
+			return w, nil, false, nil
+		}
 	}
-	w, err := s.Workout.get(wid, locale)
 	if err != nil {
-		return models.Workout{}, nil, err
+		return models.Workout{}, nil, false, err
 	}
-	return w, progression, nil
+	w, err = s.Workout.get(wid, locale)
+	if err != nil {
+		return models.Workout{}, nil, false, err
+	}
+	return w, progression, !replayed, nil
 }
 
 // snapshotPRsTx records each routine exercise's current best (weight desc, then

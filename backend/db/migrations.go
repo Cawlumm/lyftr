@@ -259,6 +259,7 @@ func alterMigrations() {
 	instructionsMigration()
 	trackingTypeMigration()
 	workoutImportKeyMigration()
+	workoutClientIDMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1298,4 +1299,12 @@ CREATE TABLE IF NOT EXISTS program_sets (
 func workoutImportKeyMigration() {
 	ensureColumn("workouts", "import_key", `ALTER TABLE workouts ADD COLUMN import_key TEXT`)
 	ensureIndex("idx_workouts_import_key", `CREATE UNIQUE INDEX IF NOT EXISTS idx_workouts_import_key ON workouts(user_id, import_key) WHERE import_key IS NOT NULL`)
+}
+
+// workoutClientIDMigration lets a client name the workout it is saving, so a retry after a lost
+// response finds the first save instead of making a second one. NULL for every workout saved
+// without one (older clients, imports), which the partial unique index leaves alone.
+func workoutClientIDMigration() {
+	ensureColumn("workouts", "client_id", `ALTER TABLE workouts ADD COLUMN client_id TEXT`)
+	ensureIndex("idx_workouts_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_workouts_client_id ON workouts(user_id, client_id) WHERE client_id IS NOT NULL`)
 }

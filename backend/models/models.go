@@ -365,6 +365,10 @@ type CreateWorkoutRequest struct {
 	// Optional: nil from clients older than the stored-offset change, in which case
 	// the server derives it from the account zone at StartedAt.
 	TZOffsetMinutes *int `json:"tz_offset_minutes"`
+	// ClientID is a lowercase UUID the client made when the workout started. Saving the same
+	// one twice answers the first workout, so a retry after a lost response cannot duplicate
+	// it. Only POST reads it; PUT ignores it.
+	ClientID string `json:"client_id,omitempty"`
 	// ProgramID is set when the workout was started from a routine — it enables
 	// per-set auto-progression of that routine's targets (issue #40). nil for
 	// freestyle/quick workouts, which never progress a routine.
