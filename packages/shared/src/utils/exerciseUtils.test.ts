@@ -340,4 +340,15 @@ describe('exerciseNameMatchesQuery', () => {
     expect(exerciseNameMatchesQuery('Plank Jack', 'plank')).toBe(false)
     expect(exerciseNameMatchesQuery('Plank', '')).toBe(false)
   })
+  it('still matches unaccented names when normalize() throws, as on some Hermes builds', () => {
+    const spy = jest.spyOn(String.prototype, 'normalize').mockImplementation(() => {
+      throw new RangeError('normalize unavailable')
+    })
+    try {
+      expect(exerciseNameMatchesQuery('Plank', ' PLANK ')).toBe(true)
+      expect(exerciseNameMatchesQuery('Plank Jack', 'plank')).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
+  })
 })
