@@ -112,11 +112,11 @@ func alterMigrations() {
 	// The day a diary entry belongs to, and the offset a workout started at, stored
 	// ON THE ROW instead of derived from the account's current zone at read time.
 	//
-	// This is the split Fitbit and wger arrived at independently. Fitbit's food log
-	// entry is `logDate: "2019-03-21"` with no time component at all, and its weight
-	// entry carries separate local `date` and `time`; its *activity* keeps a real
-	// instant with the offset inline (`2019-01-03T12:08:29.000-08:00`). wger stores
-	// WorkoutSession.date as a plain DateField while its log rows stay timestamps.
+	// Other fitness trackers arrived at the same split independently: a food log
+	// entry is a plain date (`2019-03-21`) with no time component, a weight entry
+	// carries a separate local date and time, and an *activity* keeps a real instant
+	// with the offset inline (`2019-01-03T12:08:29.000-08:00`). Workout sessions are
+	// stored as a plain date while their log rows stay timestamps.
 	//
 	// Why a date for the diary but an offset for the workout, rather than one shape
 	// for both: a back-dated meal has no real instant — we invent local noon for it —

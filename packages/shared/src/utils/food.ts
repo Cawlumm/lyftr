@@ -175,10 +175,9 @@ export function findSavedFood(
 // number instead, so "500 servings" of a 30 g portion passes their guard and stores
 // 15000 g.
 //
-// (wger caps its amount at 1000, but that column doubles as a portion multiplier, which
-// is why it also carries a MinValueValidator of 1 — so it can log neither half a slice
-// nor a gram of anything, the very complaint #41 raised here. Waistline and FitBook have
-// no maximum at all.)
+// (Other trackers cap the amount at 1000 because the column doubles as a portion multiplier,
+// with a minimum of 1 — so they can log neither half a slice nor a gram of anything, the very
+// complaint #41 raised here. Some have no maximum at all.)
 export const MAX_SERVINGS = 100
 
 // The ceiling expressed in whatever the field is showing, for the message.

@@ -4,7 +4,7 @@ description: What Lyftr is, how to try the live demo, and where to go next.
 ---
 
 **Lyftr** is a self-hosted, open-source workout & nutrition tracker — a free, no-subscription
-alternative to Hevy and Strong. Your data lives on **your** server: a single SQLite file, a small
+alternative to cloud-only workout apps. Your data lives on **your** server: a single SQLite file, a small
 Docker stack, no cloud account.
 
 It is one app on every screen. Your instance serves it to any browser, with a sidebar layout on a

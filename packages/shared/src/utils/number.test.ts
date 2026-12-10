@@ -72,8 +72,8 @@ describe('clampValue', () => {
 
 // #141: a German user could not enter a decimal weight at all. Android's decimal-pad
 // draws the locale's separator and the field deleted it as "not a digit", so these are
-// the cases that bug is made of - plus the ones wger hit when they fixed the same report
-// against their Flutter app (wger-project/flutter#1147).
+// the cases that bug is made of - plus the ones another open-source tracker hit when it fixed the same report
+// in its Flutter app.
 describe('sanitizeNumericInput', () => {
   const dec = (s: string) => sanitizeNumericInput(s, 'decimal')
 
@@ -99,7 +99,7 @@ describe('sanitizeNumericInput', () => {
     expect(dec('12.5.')).toBe('12.5')
   })
 
-  it('does not guess which character was grouping - same rule as wger', () => {
+  it('does not guess which character was grouping - same rule as other trackers', () => {
     // Telling grouping from a decimal needs the locale's own separator, and then the
     // other character is grouping by definition (react-aria and Expensify both do that).
     // No locale is injected here, so a pasted grouped number keeps the first separator
@@ -121,7 +121,7 @@ describe('sanitizeNumericInput', () => {
 
   it('does not detect grouping - it cannot be, mid-type', () => {
     // "1," arrives with nothing after it, so a grouping-aware rule works on paste and
-    // lies while typing. 1,200 is 1.2 by both routes, deliberately. wger agrees.
+    // lies while typing. 1,200 is 1.2 by both routes, deliberately.
     expect(dec('1,200')).toBe('1.200')
   })
 
@@ -130,9 +130,9 @@ describe('sanitizeNumericInput', () => {
     expect(sanitizeNumericInput('8.5', 'numeric')).toBe('85')
   })
 
-  // Ported from Dart's intl (number_parser_base.dart), which is what wger's own
-  // NumberFormat.parse runs on. Their widget's filter is ASCII-only and strips these
-  // before the parser ever sees them, so this is a case their app still gets wrong.
+  // Ported from Dart's intl (number_parser_base.dart), which Dart's
+  // NumberFormat.parse runs on. An ASCII-only input filter strips these before the parser
+  // ever sees them, so this is a case such a filter still gets wrong.
   it('folds localised digits instead of deleting them', () => {
     expect(dec('١٢٫٥')).toBe('12.5') // ar_EG: Arabic-Indic
     expect(dec('۱۲٫۵')).toBe('12.5') // fa: Extended Arabic-Indic

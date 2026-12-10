@@ -258,7 +258,7 @@ func (s *ExerciseStore) Count() (int, error) {
 // language the returned rows are shown in.
 //
 // Name matching only adopts a row that no upstream id owns yet, or whose upstream
-// exercise has since been removed (wger's replaced_by: the history follows the
+// exercise has since been removed (an upstream replaced_by link: the history follows the
 // exercise that replaced it). An upstream
 // exercise whose name is already owned by another id, or that arrives translated
 // with no English row to attach to, is skipped and left out of the result, because oedb names are not unique and re-pointing the row would re-point
