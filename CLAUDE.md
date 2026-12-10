@@ -113,7 +113,7 @@ Silence is not a verdict: signing out on it ends a live workout whenever someone
 - **A bare `axios.*` call is not the client:** it skips the timeout, auth header and interceptor. `client.ts` has exactly two on purpose — the `/info` probe (8s, fails fast) and the refresh (cannot use `api` without recursing into its own interceptor). Both pass an explicit `timeout`; a third without one re-opens #145.
 - **RN does not report timeouts like the web:** no `ECONNABORTED`, no `request._timedOut` — just the literal string `timeout` on the XHR's `_response`. `classifyNetworkError` matches it.
 - **Reproduce network failure with a black hole, not a stopped server.** A stopped server gives an instant ECONNREFUSED and hides every bug of this class; a proxy that accepts and never replies is the faithful model.
-- **A workout deleted on the server while its outbox entry is still pending can come back.** If a response was lost, the server holds the workout; deleting it and then letting the retry run re-creates it. And a replay ignores a changed body by design: never reuse a `client_id` after editing the workout (Open to fix restores a rejected entry, which the server never stored).
+- **Deleting a workout remembers its `client_id`** (`deleted_workout_client_ids`, written in `WorkoutStore.Delete`'s transaction): a phone that lost the first answer and retries after the delete gets `410 WORKOUT_DELETED`, which `outboxVerdict` calls `gone` and the outbox drops, so the delete sticks. A replay still ignores a changed body by design: never reuse a `client_id` after editing the workout (Open to fix restores a rejected entry, which the server never stored).
 
 ---
 

@@ -54,6 +54,14 @@ describe('runFinish', () => {
     expect(t.setOutcome).not.toHaveBeenCalled()
   })
 
+  it('a workout already saved and deleted says so instead of claiming it is queued', async () => {
+    const gone = { response: { status: 410, data: { error: 'That workout was deleted.', code: 'WORKOUT_DELETED' } } }
+    const t = make(async () => ({ outcome: 'gone', error: gone }))
+    await expect(runFinish(t.deps)).rejects.toBe(gone)
+    expect(t.setOutcome).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'queued' }))
+    expect(t.cancelSession).not.toHaveBeenCalled()
+  })
+
   it('a failed write to the outbox keeps the session and never sends', async () => {
     const t = make(async () => ({ outcome: 'sent', workout: { id: 1 } }), async () => { throw new Error('disk full') })
     await expect(runFinish(t.deps)).rejects.toThrow('disk full')

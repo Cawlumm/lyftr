@@ -103,6 +103,24 @@ test.describe('Finish without signal', () => {
     expect(await saved(request)).toHaveLength(1)
   })
 
+  test('a workout deleted while its lost-answer retry waits is not brought back', async ({ page, request }) => {
+    lostResponse(page, '**/api/v1/workouts**')
+    await seedSession(page)
+    await finish(page)
+
+    await page.waitForURL('**/workouts', { timeout: 15000 })
+    await expect(page.getByTestId('workout-status-pending')).toBeVisible()
+    await expect.poll(async () => (await saved(request)).length).toBe(1)
+    // Deleted elsewhere (the web, another phone) while this phone still holds the save.
+    const [w] = await saved(request)
+    expect((await request.delete(`${API}/workouts/${w.id}`, { headers: { Authorization: `Bearer ${token}` } })).ok()).toBe(true)
+
+    await page.unroute('**/api/v1/workouts**')
+    await page.reload()
+    await expect(page.getByTestId('workout-status-pending')).toHaveCount(0, { timeout: 20000 })
+    expect(await saved(request)).toHaveLength(0)
+  })
+
   test('a 502 keeps the workout queued and the user signed in', async ({ page, request }) => {
     await gateway(page, '**/api/v1/workouts**')
     await seedSession(page)

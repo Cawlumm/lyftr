@@ -57,7 +57,9 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
     cancelSession()
     return 'saved'
   }
-  if (result !== 'late' && result.outcome === 'rejected') {
+  // 'gone': this session's workout was saved before and deleted since (the app died between the
+  // save and clearing the session). Saying so beats a "saved on this phone" that saves nothing.
+  if (result !== 'late' && (result.outcome === 'rejected' || result.outcome === 'gone')) {
     await deps.outbox.remove(clientId)
     throw result.error
   }
