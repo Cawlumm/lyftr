@@ -1,14 +1,16 @@
 import { memo, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
-import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, TrendingUp } from '../../../src/components/ui/icons'
+import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
 import { format } from 'date-fns'
 import { weightShort, workoutDay, useTranslation, type Workout } from '@lyftr/shared'
 import { AppText, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
+import { PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutCard'
 import { WorkoutCard } from '../../../src/components/workouts/WorkoutCard'
 import { WorkoutsSkeleton } from '../../../src/components/workouts/WorkoutsSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
-import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { client, flushOutbox, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { usePendingUploads } from '../../../src/lib/pendingUploads'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -79,6 +81,19 @@ export default function Workouts() {
     items: workouts, loadMore, hasMore, loading, initialLoading, refreshing, reload,
     error: listError, retry: retryList,
   } = useServerInfiniteList<Workout>({ fetcher, deps: [debouncedSearch] })
+  // An upload that lands (from Upload now, a trigger, or Finish's own late answer) takes its
+  // card away; the new workout belongs in the list without a pull.
+  const pendingCount = usePendingUploads().length
+  const lastPending = useRef(pendingCount)
+  useEffect(() => {
+    if (pendingCount < lastPending.current) reload()
+    lastPending.current = pendingCount
+  }, [pendingCount, reload])
+  useEffect(() => {
+    if (outcome?.kind === 'queued' && Platform.OS !== 'web') {
+      AccessibilityInfo.announceForAccessibility(`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`)
+    }
+  }, [outcome, t])
   const openWorkout = useStableCallback((id: number) => router.push(`/workouts/${id}`))
   const onDeleted = useStableCallback(() => { reload() })
   const cellStyle = grid.cellStyle
@@ -120,7 +135,7 @@ export default function Workouts() {
   const [pulling, setPulling] = useState(false)
   const onPullRefresh = useCallback(async () => {
     setPulling(true)
-    await reload()
+    await Promise.all([reload(), flushOutbox(true)])
     setPulling(false)
   }, [reload])
 
@@ -132,7 +147,15 @@ export default function Workouts() {
   // (restores the exact session snapshot and drops you back into it). Built before the
   // early return so a list that fails to load does not swallow the outcome of a session.
   const outcomeToast = outcome ? (
-    outcome.kind === 'saved' ? (
+    outcome.kind === 'queued' ? (
+      <Toast
+        variant="default"
+        icon={Smartphone}
+        title={t('outbox.queuedTitle')}
+        description={t('outbox.queuedDescription')}
+        onDismiss={clearOutcome}
+      />
+    ) : outcome.kind === 'saved' ? (
       outcome.progression ? (
         <Toast
           variant={outcome.progression.is_pr ? 'warning' : 'success'}
@@ -186,6 +209,7 @@ export default function Workouts() {
       <Screen>
         <View className="flex-1 gap-5 py-4">
           <PageHeader title={t('workouts.list.title')} subtitle={t('workouts.list.subtitle')} />
+          <PendingWorkouts />
           <ErrorState size="page" title={t('workouts.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
         </View>
         {outcomeToast}
@@ -304,6 +328,8 @@ export default function Workouts() {
                 />
               }
             />
+
+            <PendingWorkouts />
 
             {/* A labelled row, not a header icon: the exercise library is a place to go, and an
                 unlabelled glyph beside the plus did not say where. On a wide screen it takes the
