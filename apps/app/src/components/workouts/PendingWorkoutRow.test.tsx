@@ -53,6 +53,13 @@ describe('PendingWorkouts', () => {
     expect(screen.getByText('Delete from this phone')).toBeTruthy()
   })
 
+  it('its menu button opens the same actions', async () => {
+    useWorkoutOutbox.setState({ entries: [entry()] })
+    await render(<PendingWorkouts />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Leg day options' }))
+    expect(await screen.findByText('Upload now')).toBeTruthy()
+  })
+
   it('shows nothing for another account\'s workout; a rejected one says why and offers Open to fix', async () => {
     useWorkoutOutbox.setState({
       entries: [
