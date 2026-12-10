@@ -260,6 +260,7 @@ func alterMigrations() {
 	trackingTypeMigration()
 	workoutImportKeyMigration()
 	workoutClientIDMigration()
+	deletedWorkoutClientIDsMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1307,4 +1308,18 @@ func workoutImportKeyMigration() {
 func workoutClientIDMigration() {
 	ensureColumn("workouts", "client_id", `ALTER TABLE workouts ADD COLUMN client_id TEXT`)
 	ensureIndex("idx_workouts_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_workouts_client_id ON workouts(user_id, client_id) WHERE client_id IS NOT NULL`)
+}
+
+// deletedWorkoutClientIDsMigration remembers the client_id of every workout a user deletes, so
+// a phone that never heard the first save answered (and still holds the workout) cannot
+// re-create it by retrying after the delete. Only the id is kept, nothing about the workout.
+func deletedWorkoutClientIDsMigration() {
+	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS deleted_workout_client_ids (
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		client_id  TEXT NOT NULL,
+		deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		PRIMARY KEY (user_id, client_id)
+	)`); err != nil {
+		log.Fatalf("deleted_workout_client_ids: %v", err)
+	}
 }
