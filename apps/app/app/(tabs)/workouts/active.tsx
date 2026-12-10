@@ -19,6 +19,7 @@ import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/ly
 import { muscleLabel } from '../../../src/utils/exerciseUtils'
 import { pairLive } from '../../../src/lib/pairLiveSession'
 import { finishConfirmCopy } from '../../../src/lib/finishConfirm'
+import { newSessionExercise } from '../../../src/lib/sessionExercise'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 
@@ -194,12 +195,7 @@ export default function ActiveWorkout() {
   // Mid-session add: web routes to a picker page, but the gym overlay would cover a
   // routed page — so both modes open the ExercisePicker modal (1 blank set, web parity).
   const addExerciseFromPicker = (exercise: Exercise) => {
-    addExercise({
-      exercise_id: exercise.id,
-      exercise,
-      notes: '',
-      sets: [{ set_number: 1, target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }],
-    })
+    addExercise(newSessionExercise(exercise))
     setShowPicker(false)
   }
 

@@ -87,3 +87,8 @@ export function touchTarget(width: number, height: number, { disabled = false, i
     inner: web && !disabled ? `${GROUP_RING} ${inset ? 'group-focus-visible/hit:-outline-offset-2' : 'group-focus-visible/hit:outline-offset-2'}` : '',
   }
 }
+
+// The largest system font scale a label in a fixed-width cell follows (a segment, a chip, a
+// tile, a date badge). Past it a word no longer fits its cell and Android breaks it mid-word
+// ("3 mont / hs"); text that can wrap freely keeps scaling.
+export const COMPACT_MAX_FONT_SCALE = 1.3

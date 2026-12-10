@@ -77,6 +77,12 @@ export function customExercises(info: ServerInfo | null | undefined): boolean {
   return info?.custom_exercises === true
 }
 
+// Whether this server has the summary/progress/workouts endpoints. Only an explicit true: an
+// older server answers 404, and the app falls back to the old PR and history cards.
+export function exerciseHistory(info: ServerInfo | null | undefined): boolean {
+  return info?.exercise_history === true
+}
+
 // Whether the server serves the year-in-review rollup. Only an explicit true, like customExercises().
 export function yearReview(info: ServerInfo | null | undefined): boolean {
   return info?.year_review === true

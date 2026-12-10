@@ -15,7 +15,7 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
 // web build routes only onPress/onPressIn/onPressOut through RN's responder
 // (src/web/utils/prepare.ts), so hover has no documented path there. The values are also listed
 // for screen readers, which read a list in browse mode where arrow keys never reach the chart.
-export function ChartTooltip({ label, points, width, height, hitTest, describe, selected, onSelect, tooltip = true }: ChartTooltipProps) {
+export function ChartTooltip({ label, points, width, height, hitTest, describe, selected, onSelect, onPick, tooltip = true }: ChartTooltipProps) {
   const { t } = useTranslation()
   const tipId = useId()
   const hintId = useId()
@@ -59,6 +59,13 @@ export function ChartTooltip({ label, points, width, height, hitTest, describe, 
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const last = n - 1
+    if ((e.key === 'Enter' || e.key === ' ') && onPick) {
+      e.preventDefault()
+      const i = selected ?? last
+      show(i)
+      onPick(i)
+      return
+    }
     const next =
       e.key === 'Home' ? 0
       : e.key === 'End' ? last
@@ -89,7 +96,12 @@ export function ChartTooltip({ label, points, width, height, hitTest, describe, 
         onBlur={() => show(null)}
         onKeyDown={onKeyDown}
         // A chart inside a pressable card (the dashboard's "Log weight") is read, not pressed.
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!onPick) return
+          const i = pick(e as unknown as PointerEvent<HTMLDivElement>)
+          if (i != null) onPick(i)
+        }}
       >
         <div ref={setAnchor} style={{ position: 'absolute', left: sel?.x ?? 0, top: sel?.y ?? 0 }} />
       </div>

@@ -9,7 +9,7 @@ import {
 } from '../ui/icons'
 import {
   useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  blankSessionSet, formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
+  formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
@@ -29,6 +29,7 @@ import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { swallowEscapeKeyup } from '../ui/overlay'
 import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
+import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
 import { groupOf, nextIncompleteSet, nextSupersetTarget, numericRange } from '@lyftr/shared'
@@ -410,12 +411,7 @@ export function GymModeWorkout() {
   }
 
   const addExerciseFromPicker = (exercise: Exercise) => {
-    addExercise({
-      exercise_id: exercise.id,
-      exercise,
-      notes: '',
-      sets: [blankSessionSet(1)],
-    })
+    addExercise(newSessionExercise(exercise))
     setShowPicker(false)
   }
 
