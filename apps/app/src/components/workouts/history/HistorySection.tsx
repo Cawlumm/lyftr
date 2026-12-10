@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { apiErrorCode, exerciseHistory, formatNumber, isNotFound, formatSets, uiMessage, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
-import { AppText, Card, ErrorState, Skeleton, SkeletonStatRow, StatTile, interactive, linkProps } from '../../ui'
+import { AppText, Card, ErrorState, Skeleton, SkeletonStatRow, HistoryStatTile, interactive, linkProps } from '../../ui'
 import { Calendar, ChevronRight, Gauge, Trophy } from '../../ui/icons'
 import { useServerInfo } from '../../../lib/lyftr'
 import { useTheme } from '../../../theme/useTheme'
@@ -23,9 +23,9 @@ function Tiles({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
     : { label: t('exercises.history.tiles.estMax'), value: summary.est_1rm ? weightText(summary.est_1rm, unit) : '—' }
   return (
     <View className="flex-row gap-2.5">
-      <StatTile icon={Trophy} tone="gold" label={t('exercises.history.tiles.bestSet')} value={bestSet} />
-      <StatTile icon={Gauge} tone="brand" label={second.label} value={second.value} />
-      <StatTile icon={Calendar} label={t('exercises.history.tiles.workouts')} value={formatNumber(summary.workouts, { decimals: 0 })} />
+      <HistoryStatTile icon={Trophy} tone="gold" label={t('exercises.history.tiles.bestSet')} value={bestSet} />
+      <HistoryStatTile icon={Gauge} tone="brand" label={second.label} value={second.value} />
+      <HistoryStatTile icon={Calendar} label={t('exercises.history.tiles.workouts')} value={formatNumber(summary.workouts, { decimals: 0 })} />
     </View>
   )
 }

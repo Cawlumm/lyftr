@@ -7,7 +7,7 @@ import { offenders } from '../testing/sourceScan'
 // Components are covered by the screen that renders them, so only screens are checked.
 
 const READS_UNIT = [/weight_unit/, /weightShort\(/]
-const FETCHES = [/useSettingsStore\(\(s\) => s\.fetch\)/]
+const FETCHES = [/useSettingsStore\(\(s\) => s\.fetch\)/, /useSettingsReady\(\)/]
 const isScreen = (p: string) => p.startsWith('app/') || /Screen\.tsx$/.test(p)
 
 it('every screen that shows a weight unit loads settings itself', () => {

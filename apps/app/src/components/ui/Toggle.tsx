@@ -15,7 +15,7 @@ interface Props {
 
 // The app's boolean control — a themed platform Switch (brand-tinted track) with a
 // selection tick on flip, so every on/off setting reads and feels the same. Booleans use
-// this instead of a two-segment control (iOS/Hevy/Strong convention).
+// this instead of a two-segment control (common iOS and workout-tracker convention).
 export function Toggle({ value, onValueChange, disabled = false, accessibilityLabel }: Props) {
   const { colors, accent } = useTheme()
   return (

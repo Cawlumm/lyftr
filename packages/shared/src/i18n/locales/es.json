@@ -137,6 +137,241 @@
       "saved": "Objetivos guardados",
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
+    "data": {
+      "group": "Datos",
+      "title": "Importar y exportar",
+      "subtitle": "Tus datos son tuyos",
+      "row": {
+        "label": "Importar y exportar",
+        "description": "Descarga tus entrenos, peso y comidas"
+      },
+      "export": {
+        "title": "Exportar",
+        "footnote": "El JSON es la copia exacta de tus datos. El CSV solo incluye entrenos, y Lyftr puede volver a importarlo. Las fotos de ejercicios no se incluyen.",
+        "json": {
+          "label": "Exportar todo (JSON)",
+          "description": "Entrenos, rutinas, peso, comidas y ajustes"
+        },
+        "csv": {
+          "label": "Exportar entrenos (CSV)",
+          "description": "CSV, una fila por serie"
+        },
+        "busy": "Preparando tu exportación",
+        "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",
+        "shareTitle": "Tu exportación de Lyftr",
+        "saved": "Guardado {{name}}"
+      },
+      "import": {
+        "section": {
+          "title": "Importar",
+          "footnote": "Un CSV con una fila por serie. Los entrenos que ya están en Lyftr se omiten.",
+          "label": "Importar entrenos (CSV)",
+          "description": "Trae tu historial desde un CSV"
+        },
+        "busy": "Leyendo tu archivo",
+        "previewFailed": "No se pudo leer ese archivo. Inténtalo de nuevo.",
+        "failed": "No se pudo importar ese archivo. Inténtalo de nuevo.",
+        "timeout": "Está tardando más de lo esperado. Puede que termine: revisa tus entrenos antes de reintentar. Importar el mismo archivo dos veces nunca duplica entrenos.",
+        "previewTimeout": "No se pudo leer el archivo a tiempo. Revisa tu conexión e inténtalo de nuevo.",
+        "running": "Con un archivo grande puede tardar un minuto.",
+        "page": {
+          "title": "Importar entrenos"
+        },
+        "summary": {
+          "file": "Archivo",
+          "line": "{{workouts}}, {{sets}}",
+          "range": "{{from}} a {{to}}",
+          "workouts_one": "{{n}} entreno",
+          "workouts_other": "{{n}} entrenos",
+          "workouts_many": "{{n}} entrenos",
+          "sets_one": "{{n}} serie",
+          "sets_other": "{{n}} series",
+          "sets_many": "{{n}} series",
+          "alreadyImported_one": "{{n}} ya está en Lyftr y se omitirá",
+          "alreadyImported_other": "{{n}} ya están en Lyftr y se omitirán",
+          "alreadyImported_many": "{{n}} ya están en Lyftr y se omitirán",
+          "nothingNew": {
+            "title": "Nada nuevo en este archivo",
+            "body_one": "Su {{n}} entreno ya está en Lyftr.",
+            "body_other": "Los {{n}} entrenos que contiene ya están en Lyftr.",
+            "body_many": "Los {{n}} entrenos que contiene ya están en Lyftr."
+          },
+          "stats": {
+            "workouts": "Entrenos",
+            "sets": "Series",
+            "exercises": "Ejercicios"
+          },
+          "perMonth": "Entrenos por mes",
+          "monthsAlt_one": "{{n}} entreno de {{from}} a {{to}}",
+          "monthsAlt_other": "{{n}} entrenos de {{from}} a {{to}}",
+          "monthsAlt_many": "{{n}} entrenos de {{from}} a {{to}}",
+          "monthsFile_one": "{{n}} entreno en este archivo, de {{from}} a {{to}}",
+          "monthsFile_other": "{{n}} entrenos en este archivo, de {{from}} a {{to}}",
+          "monthsFile_many": "{{n}} entrenos en este archivo, de {{from}} a {{to}}",
+          "willImport_one": "Se importará {{n}}.",
+          "willImport_other": "Se importarán {{n}}.",
+          "willImport_many": "Se importarán {{n}}.",
+          "datePending": "Elige abajo el orden de las fechas para verlas"
+        },
+        "unit": {
+          "label": "Unidad de peso",
+          "help": "El archivo no indica en qué unidad están sus pesos.",
+          "kg": "kg",
+          "lb": "lb"
+        },
+        "dateOrder": {
+          "label": "Orden de las fechas",
+          "help": "Las fechas de este archivo se pueden leer de dos maneras.",
+          "dmy": "Día primero (31/12)",
+          "mdy": "Mes primero (12/31)",
+          "busy": "Revisando fechas",
+          "failed": "No se pudieron revisar las fechas. Inténtalo de nuevo.",
+          "range": "Leído así, el archivo va de {{from}} a {{to}}."
+        },
+        "exercises": {
+          "title": "Ejercicios",
+          "needsChoice": "Requieren tu elección ({{n}})",
+          "willCreate": "Se crearán ({{n}})",
+          "matched": "Coinciden ({{n}})",
+          "row": {
+            "usage": "{{sets}} en {{workouts}}",
+            "matchedTo": "→ {{name}}",
+            "sets_one": "{{n}} serie",
+            "sets_other": "{{n}} series",
+            "sets_many": "{{n}} series",
+            "workouts_one": "{{n}} entreno",
+            "workouts_other": "{{n}} entrenos",
+            "workouts_many": "{{n}} entrenos",
+            "findInLyftr": "Buscar en Lyftr",
+            "createNew": "Crear nuevo",
+            "other": "Otro…",
+            "actionFor": "{{action}}: {{name}}"
+          },
+          "names_one": "{{n}} nombre en este archivo",
+          "names_other": "{{n}} nombres en este archivo",
+          "names_many": "{{n}} nombres en este archivo",
+          "useSuggestions": "Usar sugerencias ({{n}})",
+          "counts": {
+            "matched": "Coinciden",
+            "created": "Se crearán",
+            "needs": "Requieren elegir"
+          }
+        },
+        "choice": {
+          "suggestions": "Sugerencias",
+          "another": "Elegir otro ejercicio…",
+          "createNew": "Crear como ejercicio nuevo",
+          "match": "Coincidencia de Lyftr: {{name}}",
+          "prompt": "Elige una opción para {{name}}"
+        },
+        "newExercise": {
+          "title": "Ejercicio nuevo",
+          "name": "Nombre",
+          "muscle": "Grupo muscular",
+          "muscleRequired": "Elige un grupo muscular.",
+          "equipment": "Equipo",
+          "category": "Categoría",
+          "save": "Usar esto"
+        },
+        "notes": {
+          "title": "Notas del archivo"
+        },
+        "warnings": {
+          "dropset_one": "{{n}} serie descendente se importó como serie normal",
+          "dropset_other": "{{n}} series descendentes se importaron como series normales",
+          "dropset_many": "{{n}} series descendentes se importaron como series normales",
+          "failure_one": "{{n}} serie al fallo se importó como serie normal",
+          "failure_other": "{{n}} series al fallo se importaron como series normales",
+          "failure_many": "{{n}} series al fallo se importaron como series normales",
+          "other_one": "{{n}} serie de otro tipo se importó como serie normal",
+          "other_other": "{{n}} series de otros tipos se importaron como series normales",
+          "other_many": "{{n}} series de otros tipos se importaron como series normales",
+          "unreadable_value_one": "{{n}} valor no se pudo leer y se dejó en blanco",
+          "unreadable_value_other": "{{n}} valores no se pudieron leer y se dejaron en blanco",
+          "unreadable_value_many": "{{n}} valores no se pudieron leer y se dejaron en blanco",
+          "row_skipped_one": "{{n}} fila no se pudo leer y se omitió",
+          "row_skipped_other": "{{n}} filas no se pudieron leer y se omitieron",
+          "row_skipped_many": "{{n}} filas no se pudieron leer y se omitieron",
+          "workout_too_large_one": "{{n}} entreno tiene demasiadas series y se omitió",
+          "workout_too_large_other": "{{n}} entrenos tienen demasiadas series y se omitieron",
+          "workout_too_large_many": "{{n}} entrenos tienen demasiadas series y se omitieron",
+          "workout_unreadable_date_one": "{{n}} entreno tiene una fecha ilegible y se omitió",
+          "workout_unreadable_date_other": "{{n}} entrenos tienen fechas ilegibles y se omitieron",
+          "workout_unreadable_date_many": "{{n}} entrenos tienen fechas ilegibles y se omitieron",
+          "workout_date_out_of_range_one": "{{n}} entreno tiene una fecha anterior a 1970 o futura y se omitió",
+          "workout_date_out_of_range_other": "{{n}} entrenos tienen una fecha anterior a 1970 o futura y se omitieron",
+          "workout_date_out_of_range_many": "{{n}} entrenos tienen una fecha anterior a 1970 o futura y se omitieron",
+          "unknown_one": "{{n}} otra nota sobre el archivo",
+          "unknown_other": "{{n}} otras notas sobre el archivo",
+          "unknown_many": "{{n}} otras notas sobre el archivo",
+          "fields": {
+            "weight": "peso",
+            "reps": "repeticiones",
+            "distance": "distancia",
+            "seconds": "segundos",
+            "rpe": "RPE"
+          },
+          "first": {
+            "field": "Primero: {{field}} en la línea {{n}}.",
+            "line": "Primero: línea {{n}}.",
+            "duration": "Primero: duración «{{text}}».",
+            "date": "Primero: «{{text}}».",
+            "workout": "Primero: {{title}}, {{date}}."
+          }
+        },
+        "blockers": {
+          "unit": "Elige la unidad de peso para continuar.",
+          "dateOrder": "Elige el orden de las fechas para continuar.",
+          "exercises": "Elige una opción para cada ejercicio que requiere tu elección para continuar."
+        },
+        "submit_one": "Importar {{n}} entreno",
+        "submit_other": "Importar {{n}} entrenos",
+        "submit_many": "Importar {{n}} entrenos",
+        "submitPlain": "Importar entrenos",
+        "result": {
+          "title": "Importación terminada",
+          "view": "Ver entrenos",
+          "done": "Listo",
+          "heading_one": "{{n}} entreno está en Lyftr",
+          "heading_other": "{{n}} entrenos están en Lyftr",
+          "heading_many": "{{n}} entrenos están en Lyftr",
+          "stat": {
+            "imported_one": "Entreno importado",
+            "imported_other": "Entrenos importados",
+            "imported_many": "Entrenos importados",
+            "created_one": "Ejercicio creado",
+            "created_other": "Ejercicios creados",
+            "created_many": "Ejercicios creados",
+            "skipped_one": "Ya estaba, omitido",
+            "skipped_other": "Ya estaban, omitidos",
+            "skipped_many": "Ya estaban, omitidos"
+          },
+          "top": {
+            "title": "Lo más registrado en este archivo",
+            "sets_one": "{{n}} serie",
+            "sets_other": "{{n}} series",
+            "sets_many": "{{n}} series"
+          }
+        },
+        "ask": {
+          "title": "Lo que el archivo no dice"
+        },
+        "match": {
+          "normalised": "Nombre parecido",
+          "custom": "Tu ejercicio"
+        },
+        "importing": {
+          "title_one": "Importando {{n}} entreno",
+          "title_other": "Importando {{n}} entrenos",
+          "title_many": "Importando {{n}} entrenos",
+          "body": "Un archivo grande puede tardar hasta 3 minutos. Mantén esta página abierta: la pantalla sigue encendida y nada se guarda dos veces si lo repites.",
+          "elapsed": "{{time}} hasta ahora",
+          "elapsedAnnounce": "Sigue importando, van {{minutes}} min",
+          "leaveNote": "La importación sigue en curso. Quédate en esta página hasta que termine.",
+          "busy": "Importando…"
+        }
+      }
+    },
     "server": {
       "title": "Servidor",
       "webTitle": "Instancia autoalojada",
@@ -203,6 +438,10 @@
       "label": "Cerrar sesión",
       "description": "Cierra la sesión en este dispositivo",
       "button": "Cerrar sesión"
+    },
+    "privacy": {
+      "label": "Política de privacidad",
+      "description": "Qué hace Lyftr con tus datos"
     },
     "deleteAccount": {
       "label": "Eliminar cuenta",
@@ -395,6 +634,16 @@
         "PROGRAM_NOT_FOUND": "Ese programa ya no existe.",
         "WORKOUT_NOT_FOUND": "Ese entrenamiento ya no existe.",
         "UNKNOWN_EXERCISES": "Uno o más de esos ejercicios ya no existen.",
+        "IMPORT_FILE_MISSING": "Elige un archivo para importar.",
+        "IMPORT_FORMAT_UNKNOWN": "Lyftr no puede leer ese archivo. Usa un CSV de historial de entrenamientos con una fila por serie, como una exportación de Lyftr.",
+        "IMPORT_FILE_TOO_LARGE": "Ese archivo es demasiado grande. Usa uno de menos de 20 MB.",
+        "IMPORT_FILE_TOO_COMPLEX": "Ese archivo tiene más columnas, entrenamientos o ejercicios de los que Lyftr puede importar.",
+        "IMPORT_DATE_ORDER_REQUIRED": "Indica si las fechas de ese archivo van con el día primero o el mes primero.",
+        "IMPORT_DATE_ORDER_CONFLICT": "Las fechas de ese archivo mezclan día primero y mes primero, así que Lyftr no puede saber cuál es la correcta.",
+        "IMPORT_FILE_EMPTY": "Ese archivo no contiene entrenamientos.",
+        "IMPORT_UNIT_REQUIRED": "Indica si los pesos de ese archivo están en kg o en lb.",
+        "IMPORT_OPTIONS_INVALID": "Las opciones de importación no son válidas.",
+        "IMPORT_EXERCISES_UNMAPPED": "Algunos ejercicios de ese archivo aún necesitan una elección.",
         "EXERCISE_NAME_TAKEN": "Ya tienes un ejercicio llamado {{name}}.",
         "EXERCISE_NOT_CUSTOM": "Solo se pueden modificar los ejercicios que creaste.",
         "PHOTO_INVALID": "Ese archivo no es una foto que Lyftr pueda leer. Usa un JPEG, PNG o WebP.",
@@ -402,6 +651,7 @@
         "INVALID_TAXONOMY": "{{field}} no es uno de los valores conocidos.",
         "CUSTOM_EXERCISE_LIMIT": "Puedes tener hasta {{limit}} ejercicios personalizados. Archiva uno para hacer sitio.",
         "INVALID_MERGE_TARGET": "Elige un ejercicio distinto para combinar.",
+        "INVALID_EXPORT_FORMAT": "El formato debe ser json o csv.",
         "INVALID_DATE": "La fecha debe tener el formato AAAA-MM-DD.",
         "INVALID_LOGGED_ON": "La fecha del registro debe tener el formato AAAA-MM-DD.",
         "INVALID_FROM_DATE": "La fecha inicial debe tener el formato AAAA-MM-DD.",
@@ -499,9 +749,12 @@
         "sets": "Series",
         "started_at": "Inicio",
         "superset_group": "Grupo de superserie",
+        "target_distance": "Distancia objetivo",
+        "target_duration": "Duración objetivo",
         "target_reps": "Repeticiones objetivo",
         "target_weight": "Peso objetivo",
         "timezone": "Zona horaria",
+        "tracking_type": "Tipo de seguimiento",
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
         "weight_unit": "Unidad de peso",
@@ -617,6 +870,7 @@
       "demo": "Probar cuenta demo",
       "demoHint": "sin registro",
       "newHere": "¿Primera vez por aquí?",
+      "privacyLink": "Política de privacidad",
       "createAccountLink": "Crear cuenta"
     },
     "register": {
@@ -1092,13 +1346,13 @@
       "loadFailed": "No se pudo cargar este entrenamiento",
       "gone": "Ese entrenamiento ya no existe.",
       "backToWorkouts": "Volver a entrenamientos",
-      "back": "Entrenamientos",
       "editLabel": "Editar entrenamiento",
       "deleteLabel": "Eliminar entrenamiento",
       "duration": "Duración",
       "minutesUnit": "min",
       "sets": "Series",
       "volume": "Volumen",
+      "distance": "Distancia",
       "best": "mejor"
     },
     "start": {
@@ -1181,7 +1435,14 @@
         "createFirst": "Primero crea un programa",
         "close": "Cerrar selector de programas",
         "noMatches": "No hay programas que coincidan"
-      }
+      },
+      "time": "Tiempo",
+      "distanceWithUnit": "Distancia ({{unit}})",
+      "distanceShort": "Dist. ({{unit}})",
+      "weightShort": "Peso ({{unit}})",
+      "setTimeLabel": "Tiempo de la serie",
+      "setDistanceLabel": "Distancia de la serie",
+      "timeHint": "Los dígitos se rellenan desde la derecha: 130 = 1:30. También puedes pegar un reloj como 1:30 o 1:05:00."
     },
     "active": {
       "noWorkout": {
@@ -1213,10 +1474,10 @@
         "weight": "Peso",
         "done": "Listo"
       },
-      "completeSet": "Completar serie {{number}}, {{name}}",
-      "completedSet": "Serie {{number}} completada, {{name}}",
-      "repsLabel": "Reps, serie {{number}}, {{name}}",
-      "weightLabel": "Peso, serie {{number}}, {{name}}",
+      "completeSet": "Completar {{set}}, {{name}}",
+      "completedSet": "Completada: {{set}}, {{name}}",
+      "repsLabel": "Reps, {{set}}, {{name}}",
+      "weightLabel": "Peso, {{set}}, {{name}}",
       "removeSet": "Quitar serie",
       "previous": "Ejercicio anterior",
       "addSet": "Agregar serie",
@@ -1226,6 +1487,7 @@
       "saveFailed": "No se pudo guardar el entrenamiento",
       "keepGoing": "Seguir entrenando",
       "finishConfirm": {
+        "warmupsOnly": "Solo se hicieron series de calentamiento. Se guardarán con el entrenamiento.",
         "title": "¿Terminar el entrenamiento?",
         "message_one": "{{done}} de {{count}} serie completada. Se guardará el entrenamiento.",
         "message_other": "{{done}} de {{count}} series completadas. Se guardará el entrenamiento.",
@@ -1242,7 +1504,9 @@
         "title": "¿Cancelar el entrenamiento?",
         "message": "Se perderá todo el progreso."
       },
-      "markSetDone": "Serie {{number}}, marcar como hecha"
+      "markSetDone": "Serie {{number}}, marcar como hecha",
+      "timeLabel": "Tiempo, {{set}}, {{name}}",
+      "distanceLabel": "Distancia, {{set}}, {{name}}"
     },
     "reorder": {
       "title": "Reordenar ejercicios",
@@ -1303,19 +1567,34 @@
         "paused": "En pausa",
         "resting": "Descanso",
         "over": "Descanso terminado",
-        "upNext": "Sigue la serie {{next}}",
-        "setDone": "Serie {{done}} hecha",
-        "setDonePaused": "Serie {{done}} hecha · en pausa",
-        "setDoneNext": "Serie {{done}} hecha · sigue la serie {{next}}",
-        "setDoneNextExercise": "Serie {{done}} hecha · sigue {{name}}",
-        "setDoneResting": "Serie {{done}} hecha · descansando",
-        "overNext": "Descanso terminado · sigue la serie {{next}}"
+        "upNext": "Sigue {{next}}",
+        "setDone": "{{done}} hecha",
+        "setDonePaused": "{{done}} hecha · en pausa",
+        "setDoneNext": "{{done}} hecha · sigue {{next}}",
+        "setDoneNextExercise": "{{done}} hecha · sigue {{name}}",
+        "setDoneResting": "{{done}} hecha · descansando",
+        "overNext": "Descanso terminado · sigue {{next}}"
       },
       "pause": "Pausar temporizador de descanso",
       "resume": "Reanudar temporizador de descanso",
       "shorten": "Acortar el descanso 15 segundos",
       "extend": "Alargar el descanso 15 segundos",
       "skip": "Saltar"
+    },
+    "set": {
+      "warmup": "Serie de calentamiento",
+      "warmupShort": "C",
+      "options": "Opciones de la serie",
+      "optionsFor": "{{set}}: opciones, {{name}}",
+      "numbered": "Serie {{number}}",
+      "warmupNumbered": "Calentamiento {{number}}",
+      "numberedInline": "serie {{number}}",
+      "warmupNumberedInline": "calentamiento {{number}}",
+      "warmupToggle": "Serie de calentamiento",
+      "rpe": "RPE",
+      "rpeValue": "RPE {{value}}",
+      "rpeHint": "Qué tan dura se sintió, 10 = máximo",
+      "rpeClear": "Quitar"
     }
   },
   "gym": {
@@ -1348,7 +1627,12 @@
       "sets": "Series",
       "reps": "Reps",
       "weight": "Peso",
-      "repsName": "repeticiones"
+      "repsName": "repeticiones",
+      "time": "Tiempo",
+      "timeName": "tiempo",
+      "distance": "Distancia",
+      "distanceName": "distancia",
+      "timeFormat": "130 = 1:30"
     },
     "overview": {
       "exercises": "Ejercicios",
@@ -1364,10 +1648,10 @@
       "begin": "Empezar ejercicio"
     },
     "set": {
-      "chip": "Serie {{number}}",
-      "chipDone": "Serie {{number}}, hecha",
-      "chipResting": "Serie {{number}}, en descanso",
-      "chipDoneResting": "Serie {{number}}, hecha, en descanso"
+      "chip": "{{set}}",
+      "chipDone": "{{set}}, hecha",
+      "chipResting": "{{set}}, en descanso",
+      "chipDoneResting": "{{set}}, hecha, en descanso"
     },
     "target": {
       "label": "Objetivo",
@@ -1376,7 +1660,6 @@
     "supersetNext": "Siguiente: {{name}}, serie {{number}}",
     "completeSet": "Completar serie",
     "completed": "Completada",
-    "removeSet": "Quitar esta serie",
     "removeExercise": "Quitar este ejercicio",
     "removeConfirm": {
       "title": "¿Quitar ejercicio?",
@@ -1395,17 +1678,24 @@
     "superset": {
       "pill": "Superserie {{letter}} · Ronda {{n}} de {{total}}",
       "then": "Después",
-      "thenRest": "Descanso de {{rest}}, luego {{name}} · serie {{number}}",
-      "thenStraight": "Directo a {{name}} · serie {{number}}, sin descanso",
+      "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
+      "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
       "roundDone": "Ronda {{n}} de {{total}} completada",
       "thisRound": "Esta ronda",
       "upNext": "Sigue",
       "upNextFinal": "Sigue · última ronda",
       "finalRound": "Última ronda",
-      "next": "Siguiente: {{name}}, serie {{number}}",
-      "upNextTitle": "{{name}} · serie {{number}}",
+      "next": "Siguiente: {{name}}, {{set}}",
+      "upNextTitle": "{{name}} · {{set}}",
       "upNextThen": "{{detail}}, luego directo a {{name}}",
       "effort": "{{weight}} × {{reps}}"
+    },
+    "timer": {
+      "start": "Iniciar temporizador",
+      "stop": "Detener temporizador",
+      "overBy": "+{{time}}",
+      "started": "Cronómetro iniciado",
+      "stopped": "Cronómetro detenido en {{time}}"
     }
   },
   "exercises": {
@@ -1721,7 +2011,9 @@
           "back": "Espalda",
           "core": "Core",
           "legs": "Piernas"
-        }
+        },
+        "trackingHint": "Parte de la categoría que elijas. Cámbialo si este ejercicio se registra de otra forma.",
+        "trackingHintEdit": "Cómo se registran las series de este ejercicio. Cambiar la categoría no lo modifica."
       },
       "actions": {
         "menu": "Acciones del ejercicio",
@@ -1757,6 +2049,22 @@
       "addInstructions": "Añadir instrucciones",
       "unsupportedTitle": "Este servidor no puede guardar tus propios ejercicios",
       "unsupportedBody": "Actualiza tu servidor de Lyftr para crear ejercicios personalizados."
+    },
+    "tracking": {
+      "label": "Seguimiento",
+      "sheetTitle": "Registrar este ejercicio por",
+      "reset": "Restablecer valor predeterminado",
+      "failed": "No se pudo cambiar cómo se registra este ejercicio.",
+      "option": {
+        "weight_reps": "Peso y repeticiones",
+        "reps": "Solo repeticiones",
+        "time": "Tiempo",
+        "distance_time": "Distancia y tiempo",
+        "time_weight": "Peso y tiempo"
+      },
+      "scope": "Se aplica a las series que registres a partir de ahora, también en un entrenamiento en curso. Los entrenamientos pasados conservan los valores con los que se registraron.",
+      "changed": "Seguimiento actualizado.",
+      "changedInWorkout": "Seguimiento actualizado, también en tu entrenamiento en curso."
     }
   },
   "home": {
@@ -1822,6 +2130,9 @@
       "moreExercises_one": "+{{count}} ejercicio más",
       "moreExercises_many": "+{{count}} de ejercicios más",
       "moreExercises_other": "+{{count}} ejercicios más",
+      "setsBest_one": "{{count}} serie · mejor {{best}}",
+      "setsBest_many": "{{count}} de series · mejor {{best}}",
+      "setsBest_other": "{{count}} series · mejor {{best}}",
       "empty": "Aún no hay entrenamientos registrados",
       "startFirst": "Empieza tu primer entrenamiento →"
     },

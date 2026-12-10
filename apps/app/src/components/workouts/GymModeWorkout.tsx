@@ -5,14 +5,17 @@ import * as Haptics from 'expo-haptics'
 import { router, usePathname } from 'expo-router'
 import {
   ArrowDown, ArrowRight, ArrowUpDown, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Flag, Layers,
-  LayoutList, Link2, List, Play, Plus, Repeat, Timer, Trash2, Unlink2,
+  LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
+  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
+  exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { AppText, CollapsibleChips, ConfirmSheet, Menu, NumberField, KeyboardDoneAccessory, KEYBOARD_DONE_ID, StepperTile, type MenuItem } from '../ui'
+import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
+import { SetFields, type SetField } from './SetFields'
+import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { RestPicker } from './RestPicker'
 import { InstructionSteps } from './InstructionSteps'
 import { ExercisePicker } from './ExercisePicker'
@@ -29,9 +32,7 @@ import { finishConfirmCopy } from '../../lib/finishConfirm'
 import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
-import {
-  PLATE_STEP, REP_STEP, clampStep, clampValue, groupOf, nextIncompleteSet, nextSupersetTarget, numericRange,
-} from '@lyftr/shared'
+import { groupOf, nextIncompleteSet, nextSupersetTarget, numericRange } from '@lyftr/shared'
 import { muscleLabel, equipmentLabel, categoryLabel } from '../../utils/exerciseUtils'
 import { MuscleBadge } from './MuscleBadge'
 import { SupersetMarker } from './SupersetMarker'
@@ -43,6 +44,12 @@ const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => 
 }
 
 const web = Platform.OS === 'web'
+
+// The exercise gym mode opens on: the first one with a set still to do, else the first.
+export const firstOpenExercise = (rows: { sets: { completed?: boolean }[] }[]) => {
+  const i = rows.findIndex((r) => !exerciseDone(r.sets))
+  return i < 0 ? 0 : i
+}
 
 // react-native-web never fires onEndEditing, so on web the note saves on blur (Enter blurs a
 // single-line field). Escape puts back what was saved, as the Vite page did, and is kept from
@@ -71,7 +78,7 @@ function ExerciseNotes({ exIdx, notes, onSave }: { exIdx: number; notes: string;
       {...(web ? webNotes(exIdx, notes, onSave) : {})}
       placeholder={t('workouts.active.notes.placeholderMobile')}
       placeholderTextColor={colors.txMuted}
-      className="min-h-6 font-sans text-xs text-tx-secondary"
+      className="min-h-11 font-sans text-xs text-tx-secondary"
     />
   )
 }
@@ -82,11 +89,48 @@ const exerciseTag = (rows: { superset_group?: number | null }[], i: number) => {
 }
 
 // Weight is shown only when there is one: a bodyweight set reads as its reps.
+// A set of a rep-based exercise reads as before; any other type reads from what it holds.
 function useEffort(unit: string) {
   const { t } = useTranslation()
-  return (weightLbs: number, reps: number) => weightLbs > 0
-    ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
-    : t('common.count.reps', { count: reps })
+  return (weightLbs: number, reps: number, ex?: ActiveSessionExercise, set?: ActiveSessionSet) => {
+    if (ex && set && !setInputs(trackingTypeOf(ex.exercise)).reps) {
+      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, t })
+    }
+    return weightLbs > 0
+      ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
+      : t('common.count.reps', { count: reps })
+  }
+}
+
+// The set stopwatch's button. The live clock is the time tile's own value (SetFields.runningSince).
+// It is one control for start and stop, so it is the same node across the swap and keeps focus; on
+// web a re-render that did take focus away puts it back, and every start and stop is announced.
+function SetTimer({ running, disabled, onStart, onStop }: { running: boolean; disabled: boolean; onStart: () => void; onStop: () => void }) {
+  const { t } = useTranslation()
+  const { colors, accent } = useTheme()
+  const ref = useRef<PressableInstance>(null)
+  const focused = useRef(false)
+  useEffect(() => {
+    if (web && focused.current) ref.current?.focus()
+  }, [running])
+  if (disabled && !running) return null
+  return (
+    <Pressable
+      ref={ref}
+      onFocus={() => { focused.current = true }}
+      onBlur={() => { focused.current = false }}
+      onPress={running ? onStop : onStart}
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={running ? t('gym.timer.stop') : t('gym.timer.start')}
+      testID="gym-set-timer"
+      className={`min-h-11 flex-row items-center justify-center gap-1.5 rounded-lg px-3 active:scale-95 ${running ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(running ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}
+    >
+      {running ? <TimerOff size={16} color="#ffffff" /> : <Timer size={16} color={accent} />}
+      <Text className={`font-sans-bold text-sm ${running ? 'text-white' : ''}`} style={running ? undefined : { color: colors.txSecondary }}>
+        {running ? t('gym.timer.stop') : t('gym.timer.start')}
+      </Text>
+    </Pressable>
+  )
 }
 
 function SupersetPill({ letter, round, total, colorIndex }: { letter: string; round: number; total: number; colorIndex: number }) {
@@ -152,7 +196,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
   const targetSet = target ? rows[target.exIdx]?.sets[target.setIdx] : undefined
   const w = targetSet ? targetSet.actual_weight || targetSet.target_weight || 0 : 0
   const r = targetSet ? targetSet.actual_reps || targetSet.target_reps || 0 : 0
-  const effort = w > 0 || r > 0 ? effortText(w, r) : ''
+  const effort = targetSet && (w > 0 || r > 0 || targetSet.duration || targetSet.distance) ? effortText(w, r, rows[target!.exIdx], targetSet) : ''
   const thenName = after && target && after.exIdx !== target.exIdx ? rows[after.exIdx].exercise.name : ''
   return (
     <View testID="gym-round-complete" className="w-full gap-4">
@@ -164,7 +208,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
               {e.completed ? <Check size={14} color="#ffffff" strokeWidth={3} /> : null}
             </View>
             <AppText variant="bodySemibold" numberOfLines={1} className="min-w-0 flex-1">{rows[e.exIdx].exercise.name}</AppText>
-            <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>{effortText(e.weight ?? 0, e.reps ?? 0)}</AppText>
+            <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>{effortText(e.weight ?? 0, e.reps ?? 0, rows[e.exIdx], rows[e.exIdx].sets[restSetIdx])}</AppText>
           </View>
         ))}
       </View>
@@ -173,7 +217,7 @@ function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSes
           <ExerciseThumb url={rows[target.exIdx].exercise.image_url} photo={{ exerciseId: rows[target.exIdx].exercise_id, photoId: rows[target.exIdx].exercise.photo_id }} tag={exerciseTag(rows, target.exIdx)} colorIndex={groupColorIndex(rows, restExIdx)} />
           <View className="min-w-0 flex-1">
             <AppText variant="label" className="uppercase" style={{ color: c.ink }}>{t(final ? 'gym.superset.upNextFinal' : 'gym.superset.upNext')}</AppText>
-            <AppText variant="bodySemibold" numberOfLines={1}>{t('gym.superset.upNextTitle', { name: rows[target.exIdx].exercise.name, number: target.setIdx + 1 })}</AppText>
+            <AppText variant="bodySemibold" numberOfLines={1}>{t('gym.superset.upNextTitle', { name: rows[target.exIdx].exercise.name, set: setOrdinalInline(t, setOrdinals(rows[target.exIdx].sets)[target.setIdx]) })}</AppText>
             {effort || thenName ? (
               <AppText variant="caption" color="secondary">
                 {thenName ? t('gym.superset.upNextThen', { detail: effort, name: thenName }) : effort}
@@ -238,8 +282,12 @@ export function GymModeWorkout() {
   const activeSetIdx = useWorkoutSession((s) => s.gymSetIdx)
   const setGymState = useWorkoutSession((s) => s.setGymState)
   const updateSet = useWorkoutSession((s) => s.updateSet)
+  const startSetTimer = useWorkoutSession((s) => s.startSetTimer)
+  const stopSetTimer = useWorkoutSession((s) => s.stopSetTimer)
   const addSet = useWorkoutSession((s) => s.addSet)
   const removeSet = useWorkoutSession((s) => s.removeSet)
+  const setWarmup = useWorkoutSession((s) => s.setWarmup)
+  const setRpe = useWorkoutSession((s) => s.setRpe)
   const removeExercise = useWorkoutSession((s) => s.removeExercise)
   const addExercise = useWorkoutSession((s) => s.addExercise)
   const moveExercise = useWorkoutSession((s) => s.moveExercise)
@@ -344,10 +392,9 @@ export function GymModeWorkout() {
 
   if (!session) return null
 
-  const totalSets = session.exercises.reduce((s, ex) => s + ex.sets.length, 0)
-  const completedSets = session.exercises.reduce((s, ex) => s + ex.sets.filter((st) => st.completed).length, 0)
+  const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allDone = completedSets === totalSets && totalSets > 0
-  const finishCopy = finishConfirmCopy(t, completedSets, totalSets)
+  const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
 
 
   const handleMinimize = () => {
@@ -422,7 +469,7 @@ export function GymModeWorkout() {
       <GymExercisesSheet
         open={exercisesSheet}
         exercises={session.exercises.map((e, i) => ({
-          name: e.exercise.name, done: e.sets.filter((st) => st.completed).length, total: e.sets.length,
+          name: e.exercise.name, ...progressOf(e.sets), finished: exerciseDone(e.sets),
           superset: supersetInfo(session.exercises, i),
           imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id }, colorIndex: groupColorIndex(session.exercises, i),
         }))}
@@ -589,7 +636,7 @@ export function GymModeWorkout() {
             </View>
           ) : (
             session.exercises.map((ex, i) => {
-              const done = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
+              const done = exerciseDone(ex.sets)
               return (
                 <View key={i} className={`flex-row items-center gap-3 rounded-2xl border p-3 ${done ? 'border-brand-500/30 bg-brand-500/5' : 'border-surface-border bg-surface-base'}`}>
                   <View className="h-8 w-8 items-center justify-center rounded-full border border-surface-border bg-surface-muted">
@@ -607,7 +654,7 @@ export function GymModeWorkout() {
                     <View className="mt-0.5 flex-row items-center gap-2">
                       <MuscleBadge muscle={ex.exercise.muscle_group} border />
                       {supersetInfo(session.exercises, i) ? <SupersetMarker {...supersetInfo(session.exercises, i)!} /> : null}
-                      <AppText variant="caption" color="muted">{t('common.count.sets', { count: ex.sets.length })}</AppText>
+                      <AppText variant="caption" color="muted">{t('common.count.sets', { count: progressOf(ex.sets).total })}</AppText>
                     </View>
                   </View>
                   {done ? <CheckCircle2 size={16} color={accent} /> : null}
@@ -623,7 +670,7 @@ export function GymModeWorkout() {
             <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
           </Pressable>
           {session.exercises.length > 0 ? (
-            <Pressable onPress={() => openExercise(Math.min(activeIdx, session.exercises.length - 1))} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
+            <Pressable onPress={() => openExercise(firstOpenExercise(session.exercises))} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
               <Play size={20} color="#ffffff" />
               <Text className="font-sans-bold text-base text-white">{completedSets > 0 ? t('gym.overview.continueWorkout') : t('gym.overview.startWorkout')}</Text>
             </Pressable>
@@ -637,6 +684,8 @@ export function GymModeWorkout() {
   // above fixes activeIdx (no store writes during render).
   const ex = session.exercises[activeIdx]
   if (!ex) return null
+  const type = trackingTypeOf(ex.exercise)
+  const inputs = setInputs(type)
   const isLast = activeIdx === session.exercises.length - 1
 
   // ── Exercise info ─────────────────────────────────────────
@@ -652,9 +701,9 @@ export function GymModeWorkout() {
       ...(exercise.category ? [categoryLabel(exercise.category)] : []),
     ]
     const planStats = [
-      { icon: Layers, label: t('gym.labels.sets'), value: String(ex.sets.length) },
-      { icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) },
-      { icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` },
+      { icon: Layers, label: t('gym.labels.sets'), value: String(progressOf(ex.sets).total) },
+      ...(inputs.reps ? [{ icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) }] : []),
+      ...(inputs.weight ? [{ icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` }] : []),
     ]
     return overlay(
       <>
@@ -732,9 +781,12 @@ export function GymModeWorkout() {
   }
 
   // ── Exercise sets ─────────────────────────────────────────
-  const allSetsComplete = ex.sets.length > 0 && ex.sets.every((s) => s.completed)
+  const allSetsComplete = exerciseDone(ex.sets)
   const completedHere = ex.sets.filter((s) => s.completed).length
-  const setsDoneHere = t('workouts.active.setsDone', { done: completedHere, count: ex.sets.length })
+  const progressHere = progressOf(ex.sets)
+  const setsDoneHere = t('workouts.active.setsDone', { done: progressHere.done, count: progressHere.total })
+  const ords = setOrdinals(ex.sets)
+  const ordInline = (sets: { is_warmup?: boolean }[], idx: number) => setOrdinalInline(t, setOrdinals(sets)[idx])
   const clampedSetIdx = Math.min(activeSetIdx, ex.sets.length - 1)
   const set = ex.sets[clampedSetIdx]
 
@@ -750,9 +802,15 @@ export function GymModeWorkout() {
     if (!to) return
     if (to.exIdx === activeIdx) { setActiveSetIdx(to.setIdx); return }
     setGymState('exercise', to.exIdx, to.setIdx)
-    const message = t('gym.superset.next', { name: rows[to.exIdx].exercise.name, number: to.setIdx + 1 })
+    const message = t('gym.superset.next', { name: rows[to.exIdx].exercise.name, set: ordInline(rows[to.exIdx].sets, to.setIdx) })
     announce(message)
     setToast(message)
+  }
+
+  const updateSetField = (field: SetField, v: number) => {
+    if (field === 'reps') updateSet(activeIdx, clampedSetIdx, 'actual_reps', v)
+    else if (field === 'weight') updateSet(activeIdx, clampedSetIdx, 'actual_weight', displayToLbs(v, settings.weight_unit))
+    else updateSet(activeIdx, clampedSetIdx, field, v)
   }
 
   const handleRemoveSet = (setIdx: number) => {
@@ -776,7 +834,7 @@ export function GymModeWorkout() {
       const round = roundRest(sim, activeIdx, clampedSetIdx)
       const secs = sim[round.sourceExIdx]?.rest_seconds ?? settings.rest_seconds_default ?? 90
       const rests = round.rest && settings.rest_enabled !== false && secs > 0
-      const args = { name: sim[to.exIdx].exercise.name, number: to.setIdx + 1 }
+      const args = { name: sim[to.exIdx].exercise.name, set: ordInline(sim[to.exIdx].sets, to.setIdx) }
       then = {
         label: rests ? t('gym.superset.thenRest', { ...args, rest: restLabel(secs) }) : t('gym.superset.thenStraight', args),
         rest: rests ? restLabel(secs) : null,
@@ -831,14 +889,14 @@ export function GymModeWorkout() {
                     s.completed
                       ? (resting ? 'gym.set.chipDoneResting' : 'gym.set.chipDone')
                       : (resting ? 'gym.set.chipResting' : 'gym.set.chip'),
-                    { number: i + 1 },
+                    { set: setOrdinalLabel(t, ords[i]) },
                   )}
                   className={`h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3 active:scale-95 ${
                     i === clampedSetIdx ? 'bg-brand-500' : s.completed ? `bg-brand-500/15 ${resting ? 'border border-brand-500/60' : ''}` : 'bg-surface-muted'
                   } ${interactive(i === clampedSetIdx ? '' : 'hover:bg-surface-border')}`}
                 >
                   {s.completed ? <Check size={14} color={i === clampedSetIdx ? '#ffffff' : accent} /> : null}
-                  <Text className="font-sans-bold text-sm" style={{ color: i === clampedSetIdx ? '#ffffff' : s.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{i + 1}</Text>
+                  <Text className="font-sans-bold text-sm" style={{ color: i === clampedSetIdx ? '#ffffff' : s.completed ? accent : colors.txMuted, fontVariant: ['tabular-nums'] }}>{s.is_warmup ? t('workouts.set.warmupShort') : ords[i].ordinal}</Text>
                 </Pressable>
               )
             })}
@@ -852,19 +910,38 @@ export function GymModeWorkout() {
             </AppText>
           ) : null}
 
-          {/* reps + weight steppers */}
-          <View className="w-full flex-row gap-3">
-            <View className="flex-1">
-              <StepperTile icon={Repeat} label={t('gym.labels.reps')} name={t('gym.labels.repsName')} step={REP_STEP} disabled={set.completed} onStep={(d) => updateSet(activeIdx, clampedSetIdx, 'actual_reps', clampStep(set.actual_reps || 0, d, { min: 0 }))}>
-                <NumberField key={`reps-${activeIdx}-${clampedSetIdx}`} inputMode="numeric" value={set.actual_reps ? String(set.actual_reps) : ''} onChange={(v) => updateSet(activeIdx, clampedSetIdx, 'actual_reps', Math.round(clampValue(v)))} placeholder={set.target_reps > 0 ? String(set.target_reps) : '0'} disabled={set.completed} accessibilityLabel={t('gym.labels.reps')} inputAccessoryViewID={KEYBOARD_DONE_ID} />
-              </StepperTile>
-            </View>
-            <View className="flex-1">
-              <StepperTile icon={Dumbbell} label={t('common.weightWithUnit', { unit: wUnit })} name={t('common.weightName')} step={PLATE_STEP} disabled={set.completed} onStep={(d) => updateSet(activeIdx, clampedSetIdx, 'actual_weight', displayToLbs(clampStep(displayWeight(set.actual_weight, wUnit), d, { min: 0 }), settings.weight_unit))}>
-                <NumberField key={`wt-${activeIdx}-${clampedSetIdx}`} inputMode="decimal" value={set.actual_weight ? String(displayWeight(set.actual_weight, wUnit)) : ''} onChange={(v) => updateSet(activeIdx, clampedSetIdx, 'actual_weight', displayToLbs(clampValue(v), settings.weight_unit))} placeholder={set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : '0'} disabled={set.completed} accessibilityLabel={t('gym.labels.weight')} inputAccessoryViewID={KEYBOARD_DONE_ID} />
-              </StepperTile>
-            </View>
-          </View>
+          {/* the inputs this exercise's tracking type asks for */}
+          <SetFields
+            type={type}
+            variant="tiles"
+            unit={wUnit}
+            value={{
+              weight: displayWeight(set.actual_weight, wUnit),
+              reps: set.actual_reps,
+              duration: set.duration,
+              distance: set.distance,
+            }}
+            onChange={(field, v) => updateSetField(field, v)}
+            disabled={set.completed}
+            placeholders={{
+              reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
+              weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : undefined,
+            }}
+            inputAccessoryViewID={KEYBOARD_DONE_ID}
+            resetKey={`${activeIdx}-${clampedSetIdx}`}
+            runningSince={set.timer_started_at}
+            timer={(
+              <SetTimer
+                running={set.timer_started_at != null}
+                disabled={set.completed}
+                onStart={() => { startSetTimer(activeIdx, clampedSetIdx); announce(t('gym.timer.started')) }}
+                onStop={() => {
+                  stopSetTimer(activeIdx, clampedSetIdx)
+                  announce(t('gym.timer.stopped', { time: formatDuration(useWorkoutSession.getState().session?.exercises[activeIdx]?.sets[clampedSetIdx]?.duration ?? 0) }))
+                }}
+              />
+            )}
+          />
 
           <View className="w-full items-center gap-3">
             <Pressable onPress={() => handleCompleteSetGym(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`w-full flex-row items-center justify-center gap-3 rounded-2xl py-5 active:scale-95 ${set.completed ? 'border-2 border-brand-500/40 bg-brand-500/15' : 'bg-brand-500'} ${interactive(set.completed ? 'hover:bg-brand-500/25' : 'hover:bg-brand-600')}`}>
@@ -872,11 +949,16 @@ export function GymModeWorkout() {
               <Text className={`font-sans-bold text-base ${set.completed ? '' : 'text-white'}`} style={set.completed ? { color: accent } : undefined}>{set.completed ? t('gym.completed') : t('gym.completeSet')}</Text>
             </Pressable>
             {then ? <ThenCard label={then.label} rest={then.rest} target={then.target} colorIndex={groupColorIndex(session.exercises, activeIdx)} /> : null}
-            {ex.sets.length > 1 && !set.completed ? (
-              <Pressable onPress={() => handleRemoveSet(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`min-h-11 justify-center px-3 active:opacity-60 ${interactive('rounded hover:opacity-70')}`}>
-                <Text className="font-sans text-xs text-tx-muted">{t('gym.removeSet')}</Text>
-              </Pressable>
-            ) : null}
+            <SetOptionsButton
+              variant="text"
+              setLabel={setOrdinalLabel(t, ords[clampedSetIdx])}
+              exerciseName={ex.exercise.name}
+              isWarmup={!!set.is_warmup}
+              rpe={set.rpe}
+              onWarmupChange={(on) => setWarmup(activeIdx, clampedSetIdx, on)}
+              onRpeChange={(v) => setRpe(activeIdx, clampedSetIdx, v)}
+              onRemove={ex.sets.length > 1 && !set.completed ? () => handleRemoveSet(clampedSetIdx) : undefined}
+            />
           </View>
         </View>
         )}
@@ -893,29 +975,29 @@ export function GymModeWorkout() {
               which fires a dev-only printUpgradeWarning whose JSON.stringify walks into
               react-navigation's default context getter and throws. Keeping active: stable
               avoids the churn entirely. */}
-          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx - 1)} disabled={clampedSetIdx === 0} accessibilityRole={WEB_BUTTON} accessibilityLabel={web ? t('gym.previousSet') : undefined} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx === 0 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx === 0 })}`}>
+          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx - 1)} disabled={clampedSetIdx === 0} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('gym.previousSet')} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx === 0 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx === 0 })}`}>
             <ChevronLeft size={16} color={colors.txSecondary} />
           </Pressable>
-          <Pressable onPress={() => { addSet(activeIdx); setActiveSetIdx(ex.sets.length) }} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-border py-3 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}>
+          <Pressable onPress={() => { addSet(activeIdx); setActiveSetIdx(ex.sets.length) }} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-border py-3 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}>
             <Plus size={14} color={colors.txMuted} />
             <Text className="font-sans-semibold text-xs text-tx-muted">{t('workouts.active.addSet')}</Text>
           </Pressable>
-          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx + 1)} disabled={clampedSetIdx >= ex.sets.length - 1} accessibilityRole={WEB_BUTTON} accessibilityLabel={web ? t('gym.nextSet') : undefined} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx >= ex.sets.length - 1 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx >= ex.sets.length - 1 })}`}>
+          <Pressable onPress={() => setActiveSetIdx(clampedSetIdx + 1)} disabled={clampedSetIdx >= ex.sets.length - 1} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('gym.nextSet')} className={`h-11 w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted active:scale-95 ${clampedSetIdx >= ex.sets.length - 1 ? 'opacity-30' : ''} ${interactive('hover:bg-surface-border', { disabled: clampedSetIdx >= ex.sets.length - 1 })}`}>
             <ChevronRight size={16} color={colors.txSecondary} />
           </Pressable>
         </View>
         <View className="flex-row gap-2">
-          <Pressable onPress={() => setPhase('exercise-info')} accessibilityRole={WEB_BUTTON} className={`flex-row items-center gap-1.5 rounded-xl border border-surface-border bg-surface-muted px-4 py-3 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
+          <Pressable onPress={() => setPhase('exercise-info')} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center gap-1.5 rounded-xl border border-surface-border bg-surface-muted px-4 py-3 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
             <ChevronLeft size={16} color={colors.txSecondary} />
             <Text className="font-sans-semibold text-sm text-tx-secondary">{t('gym.nav.info')}</Text>
           </Pressable>
           {isLast ? (
-            <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}>
+            <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}>
               <Flag size={16} color={allSetsComplete ? '#ffffff' : accent} />
               <Text className={`font-sans-bold text-sm ${allSetsComplete ? 'text-white' : ''}`} style={allSetsComplete ? undefined : { color: accent }}>{t('gym.nav.finishWorkout')}</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => openExercise(activeIdx + 1)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={() => openExercise(activeIdx + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
               <Text className={`font-sans-bold text-sm ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('gym.nav.nextExercise')}</Text>
               <ChevronRight size={16} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
             </Pressable>

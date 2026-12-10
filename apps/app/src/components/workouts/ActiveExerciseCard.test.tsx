@@ -68,7 +68,7 @@ describe('ActiveExerciseCard copy', () => {
     const view = await render(
       <ActiveExerciseCard
         index={0} ex={exercise} isActive isLast wUnit="kg" weightUnit="kg"
-        onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop}
+        onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop} onSetWarmup={noop} onSetRpe={noop}
         onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop}
       />,
     )
@@ -90,7 +90,7 @@ describe('ActiveExerciseCard superset member', () => {
   const card = (extra: object) => (
     <ActiveExerciseCard
       index={0} ex={exercise} isActive isLast wUnit="kg" weightUnit="kg"
-      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop}
+      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop} onSetWarmup={noop} onSetRpe={noop}
       onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop}
       {...extra}
     />
@@ -143,5 +143,142 @@ describe('SupersetStatusToast', () => {
   it('renders nothing visible without one', async () => {
     await render(<SupersetStatusToast message={null} />)
     expect(screen.queryByText(/done/)).toBeNull()
+  })
+})
+
+const noopFn = () => {}
+const base = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }
+const mk = (trackingType: string, sets: object[]) => ({
+  exercise_id: 1,
+  exercise: { id: 1, name: 'Running', muscle_group: 'quadriceps', tracking_type: trackingType },
+  notes: '',
+  sets: sets.map((s, i) => ({ set_number: i + 1, ...base, ...s })),
+}) as unknown as ActiveSessionExercise
+
+const typedCard = (ex: ActiveSessionExercise, wUnit = 'kg') => (
+  <ActiveExerciseCard
+    index={0} ex={ex} isActive isLast wUnit={wUnit} weightUnit={wUnit as 'kg'}
+    onCardLayout={noopFn} onRemoveExercise={noopFn} onNotesChange={noopFn} onAddSet={noopFn} onRemoveSet={noopFn} onSetWarmup={noopFn} onSetRpe={noopFn}
+    onUpdateSet={noopFn} onCompleteSet={noopFn} onJumpToExercise={noopFn} onRequestFinish={noopFn}
+  />
+)
+
+describe('ActiveExerciseCard tracking types', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en') })
+
+
+  it('ActiveExerciseCard shows pace for a distance and time set', async () => {
+    await render(typedCard(mk('distance_time', [{ distance: 5000, duration: 1500 }, { distance: 0, duration: 600 }])))
+    expect(screen.getByText('5:00 /km')).toBeTruthy()
+    expect(screen.getAllByText(/\/km$/)).toHaveLength(1)
+    expect(screen.getByText('Distance (km)')).toBeTruthy()
+    expect(screen.getByText('Time')).toBeTruthy()
+    expect(screen.queryByText('Reps')).toBeNull()
+  })
+
+  it('ActiveExerciseCard shows only time for a plank and weight and reps without a type', async () => {
+    const view = await render(typedCard(mk('time', [{ duration: 60 }])))
+    expect(screen.getByLabelText('Time, set 1, Running').props.value).toBe('1:00')
+    expect(screen.queryByText('Reps')).toBeNull()
+    await view.unmount()
+    await render(typedCard(mk('', [{ actual_reps: 5 }])))
+    expect(screen.getByText('Reps')).toBeTruthy()
+    expect(screen.getByLabelText('Reps, set 1, Running').props.value).toBe('5')
+  })
+
+  it('ActiveExerciseCard marks a warm-up set', async () => {
+    await render(typedCard(mk('weight_reps', [{ is_warmup: true }, {}])))
+    expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
+    expect(screen.getByText('1')).toBeTruthy()
+  })
+
+  it('ActiveExerciseCard uses short one-line headers on a narrow phone', async () => {
+    const dims = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 640, scale: 1, fontScale: 1 })
+    await render(typedCard(mk('distance_time', [{ distance: 5000, duration: 1500 }]), 'lb'))
+    expect(screen.getByText('Dist (mi)')).toBeTruthy()
+    expect(screen.queryByText('Distance (mi)')).toBeNull()
+    dims.mockRestore()
+  })
+
+  it('ActiveExerciseCard keeps the weight header readable at 320 and lets a long title wrap to two lines', async () => {
+    const dims = jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 320, height: 640, scale: 1, fontScale: 1 })
+    const ex = mk('weight_reps', [{}])
+    ex.exercise.name = 'Incline Dumbbell Bench Press With A Very Long Name'
+    await render(typedCard(ex, 'lb'))
+    expect(screen.getByText('Wt (lb)')).toBeTruthy()
+    expect(screen.queryByText('lb')).toBeNull()
+    expect(screen.getByText(ex.exercise.name).props.numberOfLines).toBe(2)
+    dims.mockRestore()
+  })
+
+  it('ActiveExerciseCard shows the 0:00 format hint in an empty time cell', async () => {
+    await render(typedCard(mk('distance_time', [{}])))
+    expect(screen.getByLabelText('Time, set 1, Running').props.placeholder).toBe('0:00')
+    expect(screen.getByLabelText('Time, set 1, Running').props.accessibilityHint).toMatch(/1:30/)
+  })
+
+  it('ActiveExerciseCard shows a finished set at full contrast, still not editable', async () => {
+    await render(typedCard(mk('weight_reps', [{ actual_reps: 5, actual_weight: 50, completed: true }])))
+    const reps = screen.getByLabelText('Reps, set 1, Running')
+    expect(reps.props.editable).toBe(false)
+    expect(String(reps.props.className ?? '')).not.toMatch(/opacity/)
+  })
+})
+
+describe('ActiveExerciseCard set options', () => {
+  const noop = () => {}
+  const blank = { target_reps: 8, target_weight: 100, actual_reps: 0, actual_weight: 0 }
+  const ex = {
+    exercise_id: 1,
+    exercise: { id: 1, name: 'Bench Press', muscle_group: 'chest' },
+    notes: '',
+    sets: [
+      { set_number: 1, ...blank, completed: true, is_warmup: true },
+      { set_number: 2, ...blank, completed: true, rpe: 8.5 },
+      { set_number: 3, ...blank, completed: false },
+    ],
+  } as unknown as ActiveSessionExercise
+  const card = (extra: object = {}) => (
+    <ActiveExerciseCard
+      index={0} ex={ex} isActive isLast wUnit="kg" weightUnit="kg"
+      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop}
+      onSetWarmup={noop} onSetRpe={noop} onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop}
+      {...extra}
+    />
+  )
+
+  it('numbers working sets skipping the warm-up, and counts only working sets', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getByText('W')).toBeTruthy()
+    expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
+    expect(screen.getByLabelText('Set 1')).toBeTruthy()
+    expect(screen.getByLabelText('Set 2')).toBeTruthy()
+    expect(screen.getByText('1/2 sets')).toBeTruthy()
+  })
+
+  it('names a set in lower case inside a sentence, in English and Spanish', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getByRole('button', { name: /^Complete warm-up 1, Bench Press$|^Completed warm-up 1, Bench Press$/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Complete(d)? set 2, Bench Press$/ })).toBeTruthy()
+    await i18n.changeLanguage('es')
+    await render(card())
+    expect(screen.getByRole('button', { name: /^Completar serie 2, |^Completada: serie 2, / })).toBeTruthy()
+    await i18n.changeLanguage('en')
+  })
+
+  it('has one options button per set, named for the set and exercise, and no bare remove X', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getByRole('button', { name: 'Warm-up 1 options, Bench Press' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Set 2 options, Bench Press' })).toBeTruthy()
+    expect(screen.queryByLabelText('Remove set')).toBeNull()
+  })
+
+  it('shows the RPE under the row only when set', async () => {
+    await i18n.changeLanguage('en')
+    await render(card())
+    expect(screen.getAllByText('RPE 8.5')).toHaveLength(1)
   })
 })

@@ -113,6 +113,26 @@ export function exerciseNameFromQuery(query: string): string {
   ).join('')
 }
 
+// normalize() is missing or throws on some Hermes builds; plain lowercase still matches every
+// unaccented query (same fallback as LanguageSheet).
+const foldName = (s: string) => {
+  const t = s.trim()
+  let folded: string
+  try {
+    folded = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  } catch {
+    folded = t
+  }
+  return folded.toLocaleLowerCase().replace(/\s+/g, ' ')
+}
+
+// Whether a listed exercise already is what was typed, ignoring case and accents: the picker
+// then offers Create after the results instead of above the match.
+export function exerciseNameMatchesQuery(name: string, query: string): boolean {
+  const q = foldName(query)
+  return q !== '' && foldName(name) === q
+}
+
 export interface ExerciseBrowseFilters {
   query: string
   muscle: string | null

@@ -3,7 +3,7 @@ import { Image, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Archive, ArchiveRestore, ArrowLeft, Camera, Dumbbell, ImagePlus, Merge, MoreVertical, Trash2 } from '../ui/icons'
+import { Archive, ArchiveRestore, ArrowLeft, Camera, ChevronRight, Dumbbell, ImagePlus, Merge, MoreVertical, Trash2 } from '../ui/icons'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -18,6 +18,7 @@ import {
   customExercises,
   uiMessage,
   exerciseSteps,
+  trackingTypeOf,
   type Exercise,
   type UiMessage, useTranslation
 } from '@lyftr/shared'
@@ -38,6 +39,8 @@ import { CustomBadge } from './CustomBadge'
 import { ExerciseImage } from './ExerciseImage'
 import { InstructionSteps } from './InstructionSteps'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
+import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
+import { TrackingTypeSheet } from './TrackingTypeSheet'
 
 // An exercise's page: muscles worked (front/back diagram), image, tags, other muscles, history
 // (last time, records, progress, recent workouts) and instructions. On one of your own exercises it also edits, changes
@@ -107,6 +110,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const heroPhoto = useExercisePhoto(exercise?.id ?? 0, 'full', exercise?.photo_id)
   const [menuOpen, setMenuOpen] = useState(false)
   const [merging, setMerging] = useState(false)
+  const [trackingOpen, setTrackingOpen] = useState(false)
   const [archiving, setArchiving] = useState(false)
   const [toast, setToast] = useState<{ title: string; variant: 'success' | 'error'; action?: { label: string; onPress: () => void } } | null>(null)
   // Arriving from a merge: say it worked, once (the param is cleared so a re-render or back does not repeat it).
@@ -169,6 +173,14 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // to the one that replaced it, and offers nothing to change.
   const showActions = custom && canManage && !exercise.merged_into_id
   const detailPath = (id: number) => `${String(backFallback)}/exercise/${id}`
+  // The running workout reads the type from its own copy of the exercise, so it is told here; the
+  // toast says so only when this exercise is in it.
+  const trackingChanged = (updated: Exercise) => {
+    setExercise(updated)
+    const inSession = !!session?.exercises.some((e) => e.exercise_id === updated.id)
+    if (inSession) useWorkoutSession.getState().setExerciseTrackingType(updated.id, trackingTypeOf(updated))
+    setToast({ variant: 'success', title: t(inSession ? 'exercises.tracking.changedInWorkout' : 'exercises.tracking.changed') })
+  }
   // Archiving is one tap and easy to reverse, so it is undone from its toast rather than confirmed.
   const setArchived = async (archive: boolean) => {
     if (archiving) return
@@ -263,6 +275,28 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       </Pressable>
     )
   }
+  // A catalog exercise's tracking type is changed here (a custom one's is in its form). Not offered
+  // by a server that does not send it: it has no endpoint to save to.
+  const canTrack = !custom && exercise.tracking_type !== undefined
+  const trackingLabel = t(TRACKING_TYPE_OPTIONS.find((o) => o.value === trackingTypeOf(exercise))?.labelKey ?? 'exercises.tracking.option.weight_reps')
+  const trackingRow = canTrack ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t('exercises.tracking.label')}: ${trackingLabel}`}
+      onPress={() => setTrackingOpen(true)}
+      style={{ minHeight: TOUCH_MIN }}
+      className={`flex-row items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface-raised px-4 active:opacity-70 ${interactive('hover:bg-surface-muted')}`}
+    >
+      <AppText variant="label" color="muted" className="uppercase">{t('exercises.tracking.label')}</AppText>
+      <View className="flex-1 flex-row items-center justify-end gap-1.5">
+        <AppText variant="bodySemibold" numberOfLines={1} className="shrink">{trackingLabel}</AppText>
+        <ChevronRight size={16} color={colors.txMuted} />
+      </View>
+    </Pressable>
+  ) : null
+  const trackingSheet = canTrack ? (
+    <TrackingTypeSheet exercise={exercise} open={trackingOpen} onClose={() => setTrackingOpen(false)} onChanged={trackingChanged} />
+  ) : null
   const overlays = showActions ? (
     <>
       {Platform.OS !== 'web' ? (
@@ -288,9 +322,10 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
         onClose={() => setMerging(false)}
         onMerged={(result) => { setMerging(false); router.replace({ pathname: detailPath(result.into.id), params: { merged: exercise.name } } as unknown as Href) }}
       />
-      {toast ? <Toast variant={toast.variant} title={toast.title} action={toast.action} onDismiss={() => setToast(null)} /> : null}
     </>
   ) : null
+  // Outside the custom-only overlays: a catalog exercise's tracking change is confirmed here too.
+  const toastView = toast ? <Toast variant={toast.variant} title={toast.title} action={toast.action} onDismiss={() => setToast(null)} /> : null
 
   const equipLabel = equipmentLabel(exercise.equipment)
 
@@ -414,13 +449,14 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
                 {secondaryBlock}
               </View>
               <View className="gap-5" style={{ flexGrow: 7, flexShrink: 1, flexBasis: 0 }}>
+                {trackingRow}
                 {instructionsCard}
                 {historyBlock}
               </View>
             </View>
           </View>
         </ScrollView>
-        {overlays}
+        {overlays}{trackingSheet}{toastView}
       </SafeAreaView>
     )
   }
@@ -471,6 +507,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
           {titleBlock}
 
+          {trackingRow}
+
           {instructionsCard}
 
           {musclesCard}
@@ -480,7 +518,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
           {historyBlock}
         </View>
       </ScrollView>
-      {overlays}
+      {overlays}{trackingSheet}{toastView}
     </SafeAreaView>
   )
 }

@@ -35,7 +35,7 @@ Run it against the container holding your data volume:
 //
 // The password is prompted for, never taken as a flag. A --password argument is visible in
 // `ps`, in shell history, and in any process-listing the container exports, which is why
-// Immich, Nextcloud, wger and Paperless all prompt. Gitea's --password flag is the odd one
+// Immich, Nextcloud and Paperless all prompt. Gitea's --password flag is the odd one
 // out and carries exactly those problems.
 //
 // Returns the process exit code.

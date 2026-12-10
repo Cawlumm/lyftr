@@ -52,6 +52,11 @@ export interface Exercise {
   // Random id of the user's own picture; changes on replace, so it doubles as the cache key.
   // Absent when there is none (and on servers older than custom-exercise photos).
   photo_id?: string
+  // What a set of this exercise asks for, after the signed-in user's override. Read it with
+  // trackingTypeOf: servers older than tracking types omit it, which means weight_reps.
+  tracking_type?: string
+  // True when the user's own choice replaces the catalog default (catalog exercises only).
+  tracking_type_overridden?: boolean
 }
 
 // The body of POST /exercises and PUT /exercises/:id. muscle_group is required; the
@@ -61,6 +66,8 @@ export interface CustomExerciseInput {
   muscle_group: string
   equipment?: string
   category?: string
+  // Omitted on create: the server picks the category's default. Omitted on update: it keeps the stored one.
+  tracking_type?: string
   secondary_muscles?: string[]
   description?: string
   instructions?: string[]
@@ -241,6 +248,9 @@ export interface ProgramSet {
   set_number: number
   target_reps: number
   target_weight: number
+  // Seconds and meters; 0 = no target. Absent from servers older than tracking types.
+  target_duration?: number
+  target_distance?: number
   // Pending auto-progression suggestion (#40) — present when the last workout beat
   // this set's target. The user approves it on the routine (copies into target_*).
   suggested_reps?: number
@@ -292,6 +302,14 @@ export interface ActiveSessionSet {
   actual_reps: number
   actual_weight: number
   completed: boolean
+  // Edited from the set options menu; absent rpe is unset, never 0.
+  is_warmup?: boolean
+  rpe?: number
+  // Carried so a set keeps them into the saved workout.
+  duration?: number
+  distance?: number
+  // Gym-mode stopwatch: epoch ms it started. Elapsed is derived from it; never sent to the server.
+  timer_started_at?: number
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number
@@ -332,6 +350,11 @@ export interface PersonalRecord {
   estimated_1rm: number
   date: string
   workout_id: number
+  // Absent from servers older than tracking types. Seconds, meters, and seconds per km.
+  tracking_type?: string
+  longest_duration?: number | null
+  farthest_distance?: number | null
+  best_pace?: number | null
 }
 
 export interface ExerciseHistoryPoint {
@@ -498,4 +521,78 @@ export interface YearReview {
   top_exercises: YearReviewExercise[]
   muscles: YearReviewMuscle[]
   records: { count: number; top: YearReviewRecord[] }
+}
+
+// Workout CSV import. The server answers a preview for the file as parsed, then an import for
+// the same file with the person's choices.
+export interface ImportNewExercise {
+  muscle_group: string
+  category: string
+  equipment: string
+}
+
+/** What to do with one exercise name in the file: an existing exercise's id, or create one. */
+export type ImportMappingChoice = number | { new: ImportNewExercise }
+
+export interface ImportOptions {
+  unit?: 'kg' | 'lb'
+  date_order?: 'dmy' | 'mdy'
+  /** Keyed by the exercise name as written in the file (`source_name`). */
+  mapping?: Record<string, ImportMappingChoice>
+}
+
+export interface ImportWarning {
+  /** Stable code; the wording lives in the catalog (see `warningLine`). */
+  code: string
+  count: number
+  /**
+   * The first occurrence, by code: set_type_flattened is dropset, failure or other; unreadable_value
+   * is "<field>: line N" or "duration: <text>"; row_skipped is "line N"; workout_unreadable_date is
+   * the file's date text; workout_too_large is "<title> YYYY-MM-DD". See `warningDetail`.
+   */
+  detail?: string
+}
+
+export interface ImportPreviewExercise {
+  source_name: string
+  /** Sets of this exercise in the file. */
+  count: number
+  /** Workouts that contain it. */
+  workouts: number
+  /** Set when Lyftr resolved the name itself (how: custom, alias, exact or normalised). */
+  match: { id: number; name: string; how: string } | null
+  suggestions: { id: number; name: string }[]
+  /** Set only when there is no match. muscle_group is empty when nothing in the name says. */
+  new_guess: ImportNewExercise | null
+}
+
+export interface ImportMonth {
+  /** YYYY-MM. */
+  month: string
+  workouts: number
+}
+
+export interface ImportPreview {
+  format: string
+  /** The unit the server will use: the file's own, the one sent, or '' when still needed. */
+  unit: 'kg' | 'lb' | ''
+  needs_unit: boolean
+  needs_date_order: boolean
+  workouts: number
+  sets: number
+  /** YYYY-MM-DD, the file's own wall-clock days. */
+  first_date: string
+  last_date: string
+  already_imported: number
+  /** Workouts per month, first to last month of the file, gaps as 0. Absent from an older server. */
+  months?: ImportMonth[]
+  exercises: ImportPreviewExercise[]
+  warnings: ImportWarning[]
+}
+
+export interface ImportResult {
+  imported: number
+  skipped_duplicates: number
+  created_exercises: number
+  warnings: ImportWarning[]
 }

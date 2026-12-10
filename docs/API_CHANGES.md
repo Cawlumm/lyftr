@@ -14,6 +14,102 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Import: `POST /import/preview` and `POST /import` (additive)
+
+New, protected. Both take `multipart/form-data`: field `file` (a workout history CSV in the `set_rows` or `typed_set_rows` layout, up to 20 MB) and an
+optional field `options`, JSON: `{"unit": "kg"|"lb", "timezone": "<IANA zone>", "mapping": {"<source name>": <exercise id> | {"new": {"muscle_group", "category", "equipment"}}}}`.
+Nothing is stored between the two calls.
+Layouts, by header: `set_rows` is `Date, Workout Name, Duration, Exercise Name, Set Order, Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE`
+(comma or semicolon delimited; Lyftr's own CSV export is this layout); `typed_set_rows` is `title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km|distance_miles, duration_seconds, rpe`.
+
+- Preview answers `format`, `unit`, `needs_unit`, `workouts`, `sets`, `first_date`, `last_date`, `already_imported`,
+  `months` (`[{"month": "YYYY-MM", "workouts": n}]`, ascending, the file's own wall-clock months from the first to the last with empty ones as 0; additive, an older server omits it), `exercises` (`source_name`, `count`, `workouts`, `match` or null, up to 3 `suggestions`, `new_guess`) and `warnings`.
+- Import answers `imported`, `skipped_duplicates`, `created_exercises`, `warnings`. It is refused whole (nothing written)
+  when the file has no weight unit and none was sent (`400 IMPORT_UNIT_REQUIRED`), when a source name matches nothing and
+  has no mapping (`400 IMPORT_EXERCISES_UNMAPPED`), or when a mapped id is not an exercise the caller may log
+  (`400 UNKNOWN_EXERCISES`). Other codes: `IMPORT_FILE_MISSING`, `IMPORT_FORMAT_UNKNOWN` (422), `IMPORT_FILE_EMPTY` (422),
+  `IMPORT_FILE_TOO_LARGE` (413), `IMPORT_FILE_TOO_COMPLEX` (422: over 64 columns, a 64 KB line, 2,000 exercise names or
+  20,000 workouts), `IMPORT_OPTIONS_INVALID`.
+- Slash dates: the order is read from the file when a day or month over 12 settles it (`IMPORT_DATE_ORDER_CONFLICT` if
+  rows disagree). When every date fits both, preview answers `needs_date_order: true` and import needs
+  `options.date_order` (`"dmy"` or `"mdy"`), else `400 IMPORT_DATE_ORDER_REQUIRED`.
+- A workout is "already imported" when its import key matches, or one of the same name started in the same second, or
+  its local clock time by its own stored offset reads as the file's (so a Lyftr export re-imports as skipped).
+- Clock times in the file are read in `timezone`, else the account's zone. Weights are stored in lb. Importing the same
+  file again skips workouts already imported (`workouts.import_key`, new column).
+- `typed_set_rows` set types `failure`/`dropset` and unrecognised `Set Order` values import as normal sets, with one `set_type_flattened` warning per kind and its count; the warning's `detail` is always `dropset`, `failure` or `other`, whatever the file wrote. `W` is a warm-up.
+- A POST that is not `multipart/form-data` answers `400 IMPORT_FILE_MISSING`. `GET /info` gains `data_import: true`, which clients read to show the import row. Behind your own reverse proxy, imports need a 20 MB request body and a 3 minute read timeout (the bundled nginx configs already set both on `/api/v1/import`).
+  A workout over 500 sets is skipped with a `workout_too_large` warning.
+  A workout dated before 1970-01-01 or more than a day ahead of the server's clock is skipped with a
+  `workout_date_out_of_range` warning (`detail`: the first such date as the file wrote it). A set value over what a
+  logged set may hold (duration 86400 s, distance 1,000,000 m, RPE 10) is left blank with `unreadable_value`, and so
+  is a workout duration over 10 days.
+## Tracking types: cardio and timed sets (additive)
+
+Every exercise has a `tracking_type`, which says what a set of it asks for: `weight_reps` (default),
+`reps`, `time`, `distance_time` or `time_weight`. Nothing existing changes shape; old clients ignore the
+new fields and keep logging weight and reps.
+
+- `Exercise` (list, get, and the exercise inside a workout or program) gains `tracking_type`, as the caller
+  sees it, and `tracking_type_overridden` (present, `true`, only when the caller has overridden it).
+  Catalog rows are typed by the sync (`cardio` is `distance_time`, `stretching` and `plank` are `time`, the
+  rest `weight_reps`); the first boot after upgrading backfills the same rule.
+- `POST /exercises` and `PUT /exercises/:id` take an optional `tracking_type`. A create without it takes the
+  category's default; a PUT without it keeps the stored value. An unknown value is `422 INVALID_TAXONOMY`
+  with `field: "tracking_type"`.
+- New, protected: `PUT /exercises/:id/tracking-type` with `{ "tracking_type": "time" }` records the caller's
+  own type for a catalog exercise; `DELETE` on the same path removes it. Both return the exercise. The
+  choice is per account, never on the shared row. Your own custom exercise answers `400` (edit the exercise
+  instead); another user's custom exercise or a missing id answers `404`.
+- Program sets (`CreateProgramSetReq`, `ProgramSet`) gain `target_duration` (seconds) and `target_distance`
+  (meters), both defaulting to 0.
+- Logged sets: `duration` is now bounded to 0 to 86400 and `distance` to 0 to 1000000 (meters), and a value
+  outside is `422`. The server does not clear fields a type does not use.
+- The database gains `exercises.tracking_type`, `exercise_tracking_overrides` and
+  `program_sets.target_duration` / `target_distance`.
+## Data export: `GET /export` (additive)
+
+New, protected: `GET /api/v1/export?format=json|csv` (`json` when omitted), the caller's own data as a download
+(`Content-Disposition: attachment; filename="lyftr-export-YYYY-MM-DD.<ext>"`, the day being the account's today).
+It streams, so it is exempt from the server's write deadline. If it fails after the first byte the connection is dropped
+rather than ended cleanly, so a client sees a failed request, never a truncated file. Any other `format` is `400 INVALID_EXPORT_FORMAT`.
+
+- `json`: the whole account. `{schema_version: 1, exported_at, app_version, units: {weight: "lb", distance: "m",
+  duration: "s"}, settings, custom_exercises, workouts, programs, weight_logs, food_logs, saved_foods}`. Weights are
+  lbs whatever the account's display unit. Every exercise reference carries the server's `id`, its `name` and a key that
+  survives a move: `oedb_id` and `slug` for a catalog exercise, `custom_uuid` for one the user made. Exercise photos and
+  the live-workout draft are not included.
+- `csv`: workouts only, one row per set, in the `set_rows` layout (Lyftr imports it back unchanged), columns: `Date, Workout Name, Duration, Exercise Name, Set Order,
+  Weight (kg|lb), Reps, Distance (meters), Seconds, Notes, Workout Notes, RPE, Superset, Tracking Type, Duration (s), UTC Offset`. The weight is in the account's unit, named
+  in the header. `Date` is the wall clock where the workout happened (`YYYY-MM-DD HH:MM:SS`, from the workout's own
+  `tz_offset_minutes`). `Duration` is `1h 5m` or `45m`. A warm-up set's `Set Order` is `W`; working sets count from 1.
+  `Notes` is the exercise's note.
+  `Superset` is the exercise's group number within the workout, empty when none. `Tracking Type` is the exercise's type for
+  the account (`weight_reps`, `reps`, `time`, `distance_time`, `time_weight`); an import gives a new custom exercise that
+  type and leaves an existing one as it is. `Duration (s)` is the exact workout length, read in preference to the rounded
+  `Duration`. A workout with no exercises, or an exercise with no sets, is one row with the set fields empty. A text cell
+  opening with `=`, `+`, `-`, `@`, tab or CR is written with a leading `'` (formula injection) and the importer strips
+  exactly one. `UTC Offset` is the workout's `tz_offset_minutes` as `-05:00` (empty when unknown); with it the importer restores the exact instant and offset whatever the importing account's timezone. Files without the last four columns import as before.
+
+`lyftr-api export --email <address> [--format json|csv] [--out <file>]` writes the same files from the server's shell.
+
+## Exercise catalog: static snapshot only; `OEDB_BASE_URL` removed
+
+open-exercise-db retired its hosted API. The catalog is now read only from its static snapshot
+(`OEDB_CATALOG_URLS`, default GitHub Pages then the raw `catalog` branch); there is no API
+fallback, and the snapshot is no longer refused for an old `published_at`.
+
+- **Env:** `OEDB_BASE_URL` is gone. If it is still set, the backend logs once at startup that it
+  is ignored; it no longer redirects the catalog or switches the default snapshot off.
+  Self-hosted catalogs are served as a static mirror and named in `OEDB_CATALOG_URLS`.
+- `GET /exercises` and `GET /exercises/:id` answer from the server's own copy of the catalog
+  only, never by asking open-exercise-db.
+- Catalog exercises' `image_url` becomes an absolute GitHub Pages URL
+  (`https://cawlumm.github.io/open-exercise-db/v1/images/<id>.jpg`) after the first sync, which
+  re-imports once because the catalog's `source` changed. Until then a row may still hold the
+  old `…/api/v1/images/<id>` URL; `GET /media/exercise-thumbs/:id` accepts both.
+- `GET /admin/seed-status`: `catalog_source` is always `"snapshot:<base url>"` (never `"api"`).
+
 ## Year in review: `GET /stats/year` (additive)
 
 `GET /api/v1/info` gains `"year_review": true`, which clients read to know the endpoint exists.

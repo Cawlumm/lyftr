@@ -53,6 +53,7 @@ func NormalizeCustom(req models.CreateExerciseRequest) models.CreateExerciseRequ
 	req.MuscleGroup = strings.ToLower(strings.TrimSpace(req.MuscleGroup))
 	req.Equipment = strings.ToLower(strings.TrimSpace(req.Equipment))
 	req.Category = strings.ToLower(strings.TrimSpace(req.Category))
+	req.TrackingType = strings.ToLower(strings.TrimSpace(req.TrackingType))
 	// A custom exercise's instructions are kept as typed, one entry per line: numbers the user
 	// wrote stay, none are added (the catalog's steps are numbered on display instead).
 	if req.Instructions != nil {
@@ -96,6 +97,9 @@ func checkTaxonomy(req models.CreateExerciseRequest) error {
 			return &TaxonomyError{"secondary_muscles"}
 		}
 	}
+	if req.TrackingType != "" && !ValidTrackingType(req.TrackingType) {
+		return &TaxonomyError{"tracking_type"}
+	}
 	return nil
 }
 
@@ -111,7 +115,7 @@ func newUUID() (string, error) {
 
 func (s *ExerciseStore) getTx(tx *sql.Tx, id int64) (models.Exercise, error) {
 	var e models.Exercise
-	sel, args := exerciseSelect(defaultLocale)
+	sel, args := exerciseSelect(defaultLocale, 0)
 	err := scanExercise(tx.QueryRow(sel+` WHERE e.id = ?`, append(args, id)...), &e)
 	return e, err
 }
@@ -281,10 +285,14 @@ func (s *ExerciseStore) CreateCustomOnce(userID int64, req models.CreateExercise
 		if err := nameClash(tx, userID, 0, req.Name); err != nil {
 			return models.Exercise{}, err
 		}
+		tracking := req.TrackingType
+		if tracking == "" {
+			tracking = DefaultTrackingType(req.Category, "")
+		}
 		res, err := tx.Exec(`INSERT INTO exercises
-			(name, muscle_group, secondary_muscles, category, equipment, description, instructions, owner_user_id, custom_uuid, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-			req.Name, req.MuscleGroup, string(secondary), req.Category, req.Equipment, req.Description, string(steps), userID, uuid)
+			(name, muscle_group, secondary_muscles, category, equipment, description, instructions, tracking_type, owner_user_id, custom_uuid, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+			req.Name, req.MuscleGroup, string(secondary), req.Category, req.Equipment, req.Description, string(steps), tracking, userID, uuid)
 		if err != nil {
 			return models.Exercise{}, nameTaken(err)
 		}
@@ -318,8 +326,9 @@ func (s *ExerciseStore) UpdateCustom(userID, id int64, req models.CreateExercise
 			return models.Exercise{}, err
 		}
 		if _, err := tx.Exec(`UPDATE exercises SET name = ?, muscle_group = ?, secondary_muscles = ?,
-			category = ?, equipment = ?, description = ?, instructions = ? WHERE id = ?`,
-			req.Name, req.MuscleGroup, string(secondary), req.Category, req.Equipment, req.Description, string(steps), id); err != nil {
+			category = ?, equipment = ?, description = ?, instructions = ?,
+			tracking_type = COALESCE(NULLIF(?, ''), tracking_type) WHERE id = ?`,
+			req.Name, req.MuscleGroup, string(secondary), req.Category, req.Equipment, req.Description, string(steps), req.TrackingType, id); err != nil {
 			return models.Exercise{}, nameTaken(err)
 		}
 		return s.getTx(tx, id)

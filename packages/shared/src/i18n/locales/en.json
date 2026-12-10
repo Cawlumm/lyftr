@@ -137,6 +137,215 @@
       "saved": "Targets saved",
       "loadFailed": "Couldn't load your goals"
     },
+    "data": {
+      "group": "Data",
+      "title": "Import & export",
+      "subtitle": "Your data is yours to take",
+      "row": {
+        "label": "Import & export",
+        "description": "Download your workouts, weight and food"
+      },
+      "export": {
+        "title": "Export",
+        "footnote": "JSON is the exact copy of your data. CSV is workouts only, and Lyftr can import it again. Exercise photos are not included.",
+        "json": {
+          "label": "Export everything (JSON)",
+          "description": "Workouts, programs, weight, food and settings"
+        },
+        "csv": {
+          "label": "Export workouts (CSV)",
+          "description": "CSV, one row per set"
+        },
+        "busy": "Preparing your export",
+        "failed": "Couldn't export your data. Try again.",
+        "shareTitle": "Your Lyftr export",
+        "saved": "Saved {{name}}"
+      },
+      "import": {
+        "section": {
+          "title": "Import",
+          "footnote": "A CSV with one row per set. Workouts already in Lyftr are skipped.",
+          "label": "Import workouts (CSV)",
+          "description": "Bring in your history from a CSV"
+        },
+        "busy": "Reading your file",
+        "previewFailed": "Couldn't read that file. Try again.",
+        "failed": "Couldn't import that file. Try again.",
+        "timeout": "This is taking longer than expected. It may still finish: check your workouts before trying again. Importing the same file twice never duplicates workouts.",
+        "previewTimeout": "Couldn't read the file in time. Check your connection and try again.",
+        "running": "This can take a minute for a large file.",
+        "page": {
+          "title": "Import workouts"
+        },
+        "summary": {
+          "file": "File",
+          "line": "{{workouts}}, {{sets}}",
+          "range": "{{from}} to {{to}}",
+          "workouts_one": "{{n}} workout",
+          "workouts_other": "{{n}} workouts",
+          "sets_one": "{{n}} set",
+          "sets_other": "{{n}} sets",
+          "alreadyImported_one": "{{n}} is already in Lyftr and will be skipped",
+          "alreadyImported_other": "{{n}} are already in Lyftr and will be skipped",
+          "nothingNew": {
+            "title": "Nothing new in this file",
+            "body_one": "Its {{n}} workout is already in Lyftr.",
+            "body_other": "All {{n}} workouts in it are already in Lyftr."
+          },
+          "stats": {
+            "workouts": "Workouts",
+            "sets": "Sets",
+            "exercises": "Exercises"
+          },
+          "perMonth": "Workouts per month",
+          "monthsAlt_one": "{{n}} workout from {{from}} to {{to}}",
+          "monthsAlt_other": "{{n}} workouts from {{from}} to {{to}}",
+          "monthsFile_one": "{{n}} workout in this file, from {{from}} to {{to}}",
+          "monthsFile_other": "{{n}} workouts in this file, from {{from}} to {{to}}",
+          "willImport_one": "{{n}} will be imported.",
+          "willImport_other": "{{n}} will be imported.",
+          "datePending": "Choose the date order below to see the dates"
+        },
+        "unit": {
+          "label": "Weight unit",
+          "help": "The file does not say which unit its weights use.",
+          "kg": "kg",
+          "lb": "lb"
+        },
+        "dateOrder": {
+          "label": "Date order",
+          "help": "The dates in this file could be read either way.",
+          "dmy": "Day first (31/12)",
+          "mdy": "Month first (12/31)",
+          "busy": "Checking dates",
+          "failed": "Couldn't check the dates. Try again.",
+          "range": "Read this way, the file runs {{from}} to {{to}}."
+        },
+        "exercises": {
+          "title": "Exercises",
+          "needsChoice": "Need your choice ({{n}})",
+          "willCreate": "Will be created ({{n}})",
+          "matched": "Matched ({{n}})",
+          "row": {
+            "usage": "{{sets}} in {{workouts}}",
+            "matchedTo": "→ {{name}}",
+            "sets_one": "{{n}} set",
+            "sets_other": "{{n}} sets",
+            "workouts_one": "{{n}} workout",
+            "workouts_other": "{{n}} workouts",
+            "findInLyftr": "Find in Lyftr",
+            "createNew": "Create new",
+            "other": "Other…",
+            "actionFor": "{{action}}: {{name}}"
+          },
+          "names_one": "{{n}} name in this file",
+          "names_other": "{{n}} names in this file",
+          "useSuggestions": "Use suggestions ({{n}})",
+          "counts": {
+            "matched": "Matched",
+            "created": "Will be created",
+            "needs": "Need you"
+          }
+        },
+        "choice": {
+          "suggestions": "Suggestions",
+          "another": "Choose another exercise…",
+          "createNew": "Create as a new exercise",
+          "match": "Matched by Lyftr: {{name}}",
+          "prompt": "Choose an option for {{name}}"
+        },
+        "newExercise": {
+          "title": "New exercise",
+          "name": "Name",
+          "muscle": "Muscle group",
+          "muscleRequired": "Choose a muscle group.",
+          "equipment": "Equipment",
+          "category": "Category",
+          "save": "Use this"
+        },
+        "notes": {
+          "title": "Notes from the file"
+        },
+        "warnings": {
+          "dropset_one": "{{n}} drop set was imported as a normal set",
+          "dropset_other": "{{n}} drop sets were imported as normal sets",
+          "failure_one": "{{n}} failure set was imported as a normal set",
+          "failure_other": "{{n}} failure sets were imported as normal sets",
+          "other_one": "{{n}} set of another type was imported as a normal set",
+          "other_other": "{{n}} sets of other types were imported as normal sets",
+          "unreadable_value_one": "{{n}} value could not be read and was left blank",
+          "unreadable_value_other": "{{n}} values could not be read and were left blank",
+          "row_skipped_one": "{{n}} row could not be read and was skipped",
+          "row_skipped_other": "{{n}} rows could not be read and were skipped",
+          "workout_too_large_one": "{{n}} workout has too many sets and was skipped",
+          "workout_too_large_other": "{{n}} workouts have too many sets and were skipped",
+          "workout_unreadable_date_one": "{{n}} workout has a date that could not be read and was skipped",
+          "workout_unreadable_date_other": "{{n}} workouts have dates that could not be read and were skipped",
+          "workout_date_out_of_range_one": "{{n}} workout is dated before 1970 or in the future and was skipped",
+          "workout_date_out_of_range_other": "{{n}} workouts are dated before 1970 or in the future and were skipped",
+          "unknown_one": "{{n}} other note about the file",
+          "unknown_other": "{{n}} other notes about the file",
+          "fields": {
+            "weight": "weight",
+            "reps": "reps",
+            "distance": "distance",
+            "seconds": "seconds",
+            "rpe": "RPE"
+          },
+          "first": {
+            "field": "First: {{field}} on line {{n}}.",
+            "line": "First: line {{n}}.",
+            "duration": "First: duration “{{text}}”.",
+            "date": "First: “{{text}}”.",
+            "workout": "First: {{title}}, {{date}}."
+          }
+        },
+        "blockers": {
+          "unit": "Choose the weight unit to continue.",
+          "dateOrder": "Choose the date order to continue.",
+          "exercises": "Choose an option for each exercise that needs your choice to continue."
+        },
+        "submit_one": "Import {{n}} workout",
+        "submit_other": "Import {{n}} workouts",
+        "submitPlain": "Import workouts",
+        "result": {
+          "title": "Import finished",
+          "view": "View workouts",
+          "done": "Done",
+          "heading_one": "{{n}} workout is in Lyftr",
+          "heading_other": "{{n}} workouts are in Lyftr",
+          "stat": {
+            "imported_one": "Workout imported",
+            "imported_other": "Workouts imported",
+            "created_one": "Exercise created",
+            "created_other": "Exercises created",
+            "skipped_one": "Already here, skipped",
+            "skipped_other": "Already here, skipped"
+          },
+          "top": {
+            "title": "Most logged in this file",
+            "sets_one": "{{n}} set",
+            "sets_other": "{{n}} sets"
+          }
+        },
+        "ask": {
+          "title": "The file does not say"
+        },
+        "match": {
+          "normalised": "Similar name",
+          "custom": "Your exercise"
+        },
+        "importing": {
+          "title_one": "Importing {{n}} workout",
+          "title_other": "Importing {{n}} workouts",
+          "body": "A big file can take up to 3 minutes. Keep this page open: the screen stays on, and nothing is saved twice if you run it again.",
+          "elapsed": "{{time}} so far",
+          "elapsedAnnounce": "Still importing after {{minutes}} min",
+          "leaveNote": "The import is still running. Stay on this page until it finishes.",
+          "busy": "Importing…"
+        }
+      }
+    },
     "server": {
       "title": "Server",
       "webTitle": "Self-Hosted Instance",
@@ -201,6 +410,10 @@
       "label": "Sign out",
       "description": "Log out of this device",
       "button": "Sign out"
+    },
+    "privacy": {
+      "label": "Privacy policy",
+      "description": "What Lyftr does with your data"
     },
     "deleteAccount": {
       "label": "Delete account",
@@ -389,6 +602,16 @@
         "PROGRAM_NOT_FOUND": "That program no longer exists.",
         "WORKOUT_NOT_FOUND": "That workout no longer exists.",
         "UNKNOWN_EXERCISES": "One or more of those exercises no longer exist.",
+        "IMPORT_FILE_MISSING": "Choose a file to import.",
+        "IMPORT_FORMAT_UNKNOWN": "Lyftr can't read that file. Use a workout history CSV with one row per set, such as a Lyftr export.",
+        "IMPORT_FILE_TOO_LARGE": "That file is too large. Use one under 20 MB.",
+        "IMPORT_FILE_TOO_COMPLEX": "That file has more columns, workouts or exercises than Lyftr can import.",
+        "IMPORT_DATE_ORDER_REQUIRED": "Say whether the dates in that file are day first or month first.",
+        "IMPORT_DATE_ORDER_CONFLICT": "The dates in that file mix day-first and month-first, so Lyftr can't tell which is right.",
+        "IMPORT_FILE_EMPTY": "That file has no workouts in it.",
+        "IMPORT_UNIT_REQUIRED": "Say whether the weights in that file are in kg or lb.",
+        "IMPORT_OPTIONS_INVALID": "The import choices weren't valid.",
+        "IMPORT_EXERCISES_UNMAPPED": "Some exercises in that file still need a choice.",
         "EXERCISE_NAME_TAKEN": "You already have an exercise called {{name}}.",
         "EXERCISE_NOT_CUSTOM": "Only exercises you created can be changed.",
         "PHOTO_INVALID": "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.",
@@ -396,6 +619,7 @@
         "INVALID_TAXONOMY": "{{field}} isn't one of the known values.",
         "CUSTOM_EXERCISE_LIMIT": "You can have up to {{limit}} custom exercises. Archive one to make room.",
         "INVALID_MERGE_TARGET": "Choose a different exercise to merge into.",
+        "INVALID_EXPORT_FORMAT": "Format must be json or csv.",
         "INVALID_DATE": "Date must be in YYYY-MM-DD format.",
         "INVALID_LOGGED_ON": "Logged on must be in YYYY-MM-DD format.",
         "INVALID_FROM_DATE": "From must be in YYYY-MM-DD format.",
@@ -493,9 +717,12 @@
         "sets": "Sets",
         "started_at": "Started at",
         "superset_group": "Superset group",
+        "target_distance": "Target distance",
+        "target_duration": "Target duration",
         "target_reps": "Target reps",
         "target_weight": "Target weight",
         "timezone": "Timezone",
+        "tracking_type": "Tracking type",
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
         "weight_unit": "Weight unit",
@@ -609,6 +836,7 @@
       "demo": "Try demo account",
       "demoHint": "no sign-up",
       "newHere": "New here?",
+      "privacyLink": "Privacy policy",
       "createAccountLink": "Create account"
     },
     "register": {
@@ -1078,13 +1306,13 @@
       "loadFailed": "Couldn't load this workout",
       "gone": "That workout no longer exists.",
       "backToWorkouts": "Back to workouts",
-      "back": "Workouts",
       "editLabel": "Edit workout",
       "deleteLabel": "Delete workout",
       "duration": "Duration",
       "minutesUnit": "min",
       "sets": "Sets",
       "volume": "Volume",
+      "distance": "Distance",
       "best": "best"
     },
     "start": {
@@ -1127,7 +1355,7 @@
       "removeExercise": "Remove exercise",
       "removeNamed": "Remove {{name}}",
       "exerciseFallback": "exercise",
-      "exerciseNotesPlaceholder": "e.g., Felt strong",
+      "exerciseNotesPlaceholder": "e.g., Felt good",
       "restBetweenSets": "Rest between sets",
       "set": "Set",
       "reps": "Reps",
@@ -1166,7 +1394,14 @@
         "createFirst": "Create a program first",
         "close": "Close program picker",
         "noMatches": "No matching programs"
-      }
+      },
+      "time": "Time",
+      "distanceWithUnit": "Distance ({{unit}})",
+      "distanceShort": "Dist ({{unit}})",
+      "weightShort": "Wt ({{unit}})",
+      "setTimeLabel": "Set time",
+      "setDistanceLabel": "Set distance",
+      "timeHint": "Digits fill from the right: 130 = 1:30. You can also paste a clock like 1:30 or 1:05:00."
     },
     "active": {
       "noWorkout": {
@@ -1197,10 +1432,10 @@
         "weight": "Weight",
         "done": "Done"
       },
-      "completeSet": "Complete set {{number}}, {{name}}",
-      "completedSet": "Completed set {{number}}, {{name}}",
-      "repsLabel": "Reps, set {{number}}, {{name}}",
-      "weightLabel": "Weight, set {{number}}, {{name}}",
+      "completeSet": "Complete {{set}}, {{name}}",
+      "completedSet": "Completed {{set}}, {{name}}",
+      "repsLabel": "Reps, {{set}}, {{name}}",
+      "weightLabel": "Weight, {{set}}, {{name}}",
       "removeSet": "Remove set",
       "previous": "Previous exercise",
       "addSet": "Add Set",
@@ -1210,6 +1445,7 @@
       "saveFailed": "Failed to save workout",
       "keepGoing": "Keep Going",
       "finishConfirm": {
+        "warmupsOnly": "Only warm-up sets are done. They'll be saved with the workout.",
         "title": "Finish Workout?",
         "message_one": "{{done}} of {{count}} set completed. Workout will be saved.",
         "message_other": "{{done}} of {{count}} sets completed. Workout will be saved.",
@@ -1224,7 +1460,9 @@
         "title": "Cancel Workout?",
         "message": "All progress will be lost."
       },
-      "markSetDone": "Set {{number}}, mark done"
+      "markSetDone": "Set {{number}}, mark done",
+      "timeLabel": "Time, {{set}}, {{name}}",
+      "distanceLabel": "Distance, {{set}}, {{name}}"
     },
     "reorder": {
       "title": "Reorder exercises",
@@ -1284,19 +1522,34 @@
         "paused": "Paused",
         "resting": "Rest",
         "over": "Rest over",
-        "upNext": "Set {{next}} up next",
-        "setDone": "Set {{done}} done",
-        "setDonePaused": "Set {{done}} done · paused",
-        "setDoneNext": "Set {{done}} done · set {{next}} next",
-        "setDoneNextExercise": "Set {{done}} done · {{name}} next",
-        "setDoneResting": "Set {{done}} done · resting",
-        "overNext": "Rest over · set {{next}} next"
+        "upNext": "{{next}} up next",
+        "setDone": "{{done}} done",
+        "setDonePaused": "{{done}} done · paused",
+        "setDoneNext": "{{done}} done · {{next}} next",
+        "setDoneNextExercise": "{{done}} done · {{name}} next",
+        "setDoneResting": "{{done}} done · resting",
+        "overNext": "Rest over · {{next}} next"
       },
       "pause": "Pause rest timer",
       "resume": "Resume rest timer",
       "shorten": "Shorten rest by 15 seconds",
       "extend": "Extend rest by 15 seconds",
       "skip": "Skip"
+    },
+    "set": {
+      "warmup": "Warm-up set",
+      "warmupShort": "W",
+      "options": "Set options",
+      "optionsFor": "{{set}} options, {{name}}",
+      "numbered": "Set {{number}}",
+      "warmupNumbered": "Warm-up {{number}}",
+      "numberedInline": "set {{number}}",
+      "warmupNumberedInline": "warm-up {{number}}",
+      "warmupToggle": "Warm-up set",
+      "rpe": "RPE",
+      "rpeValue": "RPE {{value}}",
+      "rpeHint": "How hard it felt, 10 = max",
+      "rpeClear": "Clear"
     }
   },
   "gym": {
@@ -1329,7 +1582,12 @@
       "sets": "Sets",
       "reps": "Reps",
       "weight": "Weight",
-      "repsName": "reps"
+      "repsName": "reps",
+      "time": "Time",
+      "timeName": "time",
+      "distance": "Distance",
+      "distanceName": "distance",
+      "timeFormat": "130 = 1:30"
     },
     "overview": {
       "exercises": "Exercises",
@@ -1345,10 +1603,10 @@
       "begin": "Begin Exercise"
     },
     "set": {
-      "chip": "Set {{number}}",
-      "chipDone": "Set {{number}}, done",
-      "chipResting": "Set {{number}}, resting",
-      "chipDoneResting": "Set {{number}}, done, resting"
+      "chip": "{{set}}",
+      "chipDone": "{{set}}, done",
+      "chipResting": "{{set}}, resting",
+      "chipDoneResting": "{{set}}, done, resting"
     },
     "target": {
       "label": "Target",
@@ -1357,7 +1615,6 @@
     "supersetNext": "Next: {{name}}, set {{number}}",
     "completeSet": "Complete Set",
     "completed": "Completed",
-    "removeSet": "Remove this set",
     "removeExercise": "Remove this exercise",
     "removeConfirm": {
       "title": "Remove exercise?",
@@ -1375,17 +1632,24 @@
     "superset": {
       "pill": "Superset {{letter}} · Round {{n}} of {{total}}",
       "then": "Then",
-      "thenRest": "Rest {{rest}}, then {{name}} · set {{number}}",
-      "thenStraight": "Straight to {{name}} · set {{number}}, no rest",
+      "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
+      "thenStraight": "Straight to {{name}} · {{set}}, no rest",
       "roundDone": "Round {{n}} of {{total}} done",
       "thisRound": "This round",
       "upNext": "Up next",
       "upNextFinal": "Up next · final round",
       "finalRound": "Final round",
-      "next": "Next: {{name}}, set {{number}}",
-      "upNextTitle": "{{name}} · set {{number}}",
+      "next": "Next: {{name}}, {{set}}",
+      "upNextTitle": "{{name}} · {{set}}",
       "upNextThen": "{{detail}}, then straight to {{name}}",
       "effort": "{{weight}} × {{reps}}"
+    },
+    "timer": {
+      "start": "Start timer",
+      "stop": "Stop timer",
+      "overBy": "+{{time}}",
+      "started": "Timer started",
+      "stopped": "Timer stopped at {{time}}"
     }
   },
   "exercises": {
@@ -1691,7 +1955,9 @@
           "back": "Back",
           "core": "Core",
           "legs": "Legs"
-        }
+        },
+        "trackingHint": "Starts from the category you pick. Change it if this exercise is logged differently.",
+        "trackingHintEdit": "How sets of this exercise are logged. Changing the category does not change it."
       },
       "actions": {
         "menu": "Exercise actions",
@@ -1724,6 +1990,22 @@
       "addInstructions": "Add instructions",
       "unsupportedTitle": "This server can't save your own exercises",
       "unsupportedBody": "Update your Lyftr server to create custom exercises."
+    },
+    "tracking": {
+      "label": "Tracking",
+      "sheetTitle": "Track this exercise by",
+      "reset": "Reset to default",
+      "failed": "Couldn't change how this exercise is tracked.",
+      "option": {
+        "weight_reps": "Weight and reps",
+        "reps": "Reps only",
+        "time": "Time",
+        "distance_time": "Distance and time",
+        "time_weight": "Weight and time"
+      },
+      "scope": "Applies to sets you log from now on, including a workout in progress. Past workouts keep the values they were logged with.",
+      "changed": "Tracking updated.",
+      "changedInWorkout": "Tracking updated, including your workout in progress."
     }
   },
   "home": {
@@ -1786,6 +2068,8 @@
       "minutes": "{{mins}} min",
       "moreExercises_one": "+{{count}} more exercise",
       "moreExercises_other": "+{{count}} more exercises",
+      "setsBest_one": "{{count}} set · best {{best}}",
+      "setsBest_other": "{{count}} sets · best {{best}}",
       "empty": "No workouts logged yet",
       "startFirst": "Start your first workout →"
     },

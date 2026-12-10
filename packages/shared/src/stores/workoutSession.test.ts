@@ -246,6 +246,17 @@ describe('workoutSession buildPayload — only completed sets are saved', () => 
     expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, reps: 5, weight: 100, program_set_id: null }])
   })
 
+  it('forwards is_warmup, rpe, duration and distance when present, omits them when absent', () => {
+    const { store } = setup()
+    store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '',
+        sets: [set(1, true, { is_warmup: true, rpe: 8.5, duration: 90, distance: 400 }), set(2, true)] },
+    ] as any)
+    const [a, b] = store().buildPayload().exercises[0].sets
+    expect(a).toMatchObject({ is_warmup: true, rpe: 8.5, duration: 90, distance: 400 })
+    expect(Object.keys(b).sort()).toEqual(['program_set_id', 'reps', 'set_number', 'weight'])
+  })
+
   it('sends no exercises when nothing is ticked', () => {
     const { store } = setup()
     store().startSession('T', [
@@ -471,5 +482,266 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
     store().cancelSession()
     expect(await storage.get(WORKOUT_SESSION_KEY)).toBeNull()
     expect(await storage.get(GYM_UI_KEY)).toBeNull()
+  })
+})
+
+describe('workoutSession tracking types and the set stopwatch (cardio #165)', () => {
+  const blank = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0 }
+  const seed = (type?: string, sets: object[] = [{ set_number: 1, ...blank, completed: false }]) => {
+    const ctx = setup()
+    ctx.store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'X', ...(type && { tracking_type: type }) }, notes: '', sets },
+      { exercise_id: 2, exercise: { id: 2, name: 'Y' }, notes: '', sets: [{ set_number: 1, ...blank, completed: false }] },
+    ] as any)
+    return ctx
+  }
+
+  it('buildPayload omits reps for time types and keeps logged time sets', () => {
+    const { store } = seed('time', [{ set_number: 1, ...blank, completed: true, duration: 90 }])
+    expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, duration: 90, program_set_id: null }])
+    const run = seed('distance_time', [{ set_number: 1, ...blank, completed: true, duration: 1500, distance: 5000 }])
+    expect(run.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, duration: 1500, distance: 5000, program_set_id: null })
+    const tw = seed('time_weight', [{ set_number: 1, ...blank, actual_weight: 45, completed: true, duration: 30 }])
+    expect(tw.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, weight: 45, duration: 30, program_set_id: null })
+    const reps = seed('reps', [{ set_number: 1, ...blank, actual_reps: 12, actual_weight: 9, completed: true }])
+    expect(reps.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, reps: 12, program_set_id: null })
+  })
+
+  it('buildPayload: session exercise without tracking_type behaves as weight_reps', () => {
+    const { store } = seed(undefined, [{ set_number: 1, ...blank, actual_reps: 5, actual_weight: 100, completed: true }])
+    expect(store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, reps: 5, weight: 100, program_set_id: null }])
+  })
+
+  it('addSet leaves duration and distance empty, whatever the previous set held', () => {
+    const { store } = seed('distance_time', [{ set_number: 1, ...blank, completed: true, duration: 600, distance: 1609, rpe: 8 }])
+    store().addSet(0)
+    const added = store().session!.exercises[0].sets[1]
+    expect(added).toMatchObject({ set_number: 2, completed: false, is_warmup: false })
+    expect(added.duration).toBeUndefined()
+    expect(added.distance).toBeUndefined()
+    expect(added.rpe).toBeUndefined()
+  })
+
+  it('stopSetTimer writes elapsed seconds from the stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 62_400
+    store().stopSetTimer(0, 0)
+    const s = store().session!.exercises[0].sets[0]
+    expect(s.duration).toBe(62)
+    expect(s.timer_started_at).toBeUndefined()
+  })
+
+  it('stopSetTimer caps at a day', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 3 * 86_400_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(86_400)
+  })
+
+  it('start, stop, start again resumes: the first run is not discarded', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 30_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(30)
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(30)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 15_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(45)
+  })
+
+  it('starting a set that is already running keeps its stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    const stamp = Date.now() - 5_000
+    store().session!.exercises[0].sets[0].timer_started_at = stamp
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBe(stamp)
+  })
+
+  it('completing a running set adds to the time already on it', () => {
+    const { store } = seed('time', [{ set_number: 1, ...blank, completed: false, duration: 20 }])
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 10_000
+    store().completeSet(0, 0)
+    expect(store().session!.exercises[0].sets[0]).toMatchObject({ duration: 30, completed: true })
+  })
+
+  it('starting another set timer keeps the elapsed time of the one it stops', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 12_000
+    store().startSetTimer(1, 0)
+    expect(store().session!.exercises[0].sets[0]).toMatchObject({ duration: 12 })
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBeUndefined()
+  })
+
+  it('accumulating still stops at a day', () => {
+    const { store } = seed('time', [{ set_number: 1, ...blank, completed: false, duration: 86_000 }])
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 3_600_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(86_400)
+  })
+
+  it('setExerciseTrackingType: the running session takes the new type, logged values stay', () => {
+    const { store } = seed('weight_reps', [{ set_number: 1, ...blank, actual_reps: 5, actual_weight: 100, completed: true }])
+    store().setExerciseTrackingType(1, 'time')
+    const ex = store().session!.exercises
+    expect(ex[0].exercise.tracking_type).toBe('time')
+    expect(ex[0].sets[0]).toMatchObject({ actual_reps: 5, actual_weight: 100, completed: true })
+    expect(ex[1].exercise.tracking_type).toBeUndefined()
+  })
+
+  it('setExerciseTrackingType drops a stopwatch the new type has no field for, keeps one it has', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().setExerciseTrackingType(1, 'distance_time')
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
+    store().setExerciseTrackingType(1, 'reps')
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBeUndefined()
+  })
+
+  it('setExerciseTrackingType: another exercise, or no session, changes nothing', () => {
+    const { store } = seed('time')
+    const before = store().session
+    store().setExerciseTrackingType(99, 'reps')
+    expect(store().session).toBe(before)
+    store().cancelSession()
+    expect(() => store().setExerciseTrackingType(1, 'reps')).not.toThrow()
+  })
+
+  it('starting a set timer stops another and clears rest', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().startSetTimer(1, 0)
+    const [a, b] = [store().session!.exercises[0].sets[0], store().session!.exercises[1].sets[0]]
+    expect(a.timer_started_at).toBeUndefined()
+    expect(b.timer_started_at).toEqual(expect.any(Number))
+    store().cancelSession()
+    const r = seed('time')
+    r.store().startRest(60, 0, 0)
+    r.store().startSetTimer(0, 0)
+    expect(r.store().restEndsAt).toBeNull()
+  })
+
+  it('no rest starts while a set timer runs', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().startRest(60, 1, 0)
+    expect(store().restEndsAt).toBeNull()
+  })
+
+  it('completing a set with a running timer stops it first, and never sends the stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 30_000
+    store().completeSet(0, 0)
+    const s = store().session!.exercises[0].sets[0]
+    expect(s).toMatchObject({ completed: true, duration: 30 })
+    expect(s.timer_started_at).toBeUndefined()
+    expect(JSON.stringify(store().buildPayload())).not.toContain('timer_started_at')
+  })
+
+  it('timer on A, tick B: A\'s duration is written, A\'s stamp cleared, rest starts', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 45_000
+    store().completeSet(1, 0)
+    const [a, b] = [store().session!.exercises[0].sets[0], store().session!.exercises[1].sets[0]]
+    expect(a.timer_started_at).toBeUndefined()
+    expect(a.duration).toBe(45)
+    expect(a.completed).toBe(false)
+    expect(b.completed).toBe(true)
+    store().startRest(60, 1, 0)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('buildPayload drops a ticked time or distance set with nothing logged', () => {
+    const empty = seed('distance_time', [
+      { set_number: 1, ...blank, completed: true },
+      { set_number: 2, ...blank, completed: true, distance: 800 },
+    ])
+    expect(empty.store().buildPayload().exercises[0].sets).toEqual([{ set_number: 1, distance: 800, program_set_id: null }])
+    const none = seed('time', [{ set_number: 1, ...blank, completed: true, duration: 0 }])
+    expect(none.store().buildPayload().exercises).toEqual([])
+    const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true }])
+    expect(lift.store().buildPayload().exercises[0].sets).toHaveLength(1)
+  })
+})
+
+describe('workoutSession set options (warm-up and RPE)', () => {
+  const blank = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }
+  const seed = () => {
+    const ctx = setup()
+    ctx.store().startSession('T', [
+      { exercise_id: 1, exercise: { id: 1, name: 'X' }, notes: '', sets: [{ set_number: 1, ...blank }, { set_number: 2, ...blank }, { set_number: 3, ...blank }] },
+    ] as any)
+    return ctx
+  }
+  const sets = (store: () => { session: any }) => store().session!.exercises[0].sets as { set_number: number; is_warmup?: boolean; rpe?: number }[]
+
+  it('setWarmup flips the flag without renumbering or reordering', () => {
+    const { store } = seed()
+    store().setWarmup(0, 1, true)
+    expect(sets(store).map((s) => s.set_number)).toEqual([1, 2, 3])
+    expect(sets(store).map((s) => !!s.is_warmup)).toEqual([false, true, false])
+    store().setWarmup(0, 1, false)
+    expect(sets(store)[1].is_warmup).toBe(false)
+  })
+
+  it('setRpe rounds to a half step, clamps to 0..10 and deletes the key when cleared', () => {
+    const { store } = seed()
+    store().setRpe(0, 0, 8.3)
+    expect(sets(store)[0].rpe).toBe(8.5)
+    store().setRpe(0, 0, 14)
+    expect(sets(store)[0].rpe).toBe(10)
+    store().setRpe(0, 0, undefined)
+    expect('rpe' in sets(store)[0]).toBe(false)
+    store().setRpe(0, 2, 0)
+    expect('rpe' in sets(store)[2]).toBe(false)
+  })
+
+  it('persists the change', async () => {
+    const { store, storage } = seed()
+    store().setRpe(0, 0, 7)
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).exercises[0].sets[0].rpe).toBe(7)
+  })
+
+  it('buildPayload sends warm-up and RPE, and never a cleared RPE as 0', () => {
+    const { store } = seed()
+    store().completeSet(0, 0)
+    store().completeSet(0, 1)
+    store().setWarmup(0, 0, true)
+    store().setRpe(0, 1, 8.5)
+    store().setRpe(0, 0, 9)
+    store().setRpe(0, 0, undefined)
+    const out = store().buildPayload().exercises[0].sets
+    expect(out[0]).toMatchObject({ is_warmup: true })
+    expect('rpe' in out[0]).toBe(false)
+    expect(out[1].rpe).toBe(8.5)
+  })
+
+  it('addSet starts from the last working set, not a warm-up', () => {
+    const { store } = seed()
+    store().updateSet(0, 0, 'actual_weight', 100)
+    store().updateSet(0, 1, 'actual_weight', 100)
+    store().updateSet(0, 2, 'actual_weight', 40)
+    store().setWarmup(0, 2, true)
+    store().addSet(0)
+    expect(store().session!.exercises[0].sets[3].actual_weight).toBe(100)
+    expect(store().session!.exercises[0].sets[3].is_warmup).toBe(false)
+  })
+
+  it('addSet falls back to the last set when every set is a warm-up', () => {
+    const { store } = seed()
+    for (let i = 0; i < 3; i++) store().setWarmup(0, i, true)
+    store().updateSet(0, 2, 'actual_weight', 30)
+    store().addSet(0)
+    expect(store().session!.exercises[0].sets[3].actual_weight).toBe(30)
   })
 })

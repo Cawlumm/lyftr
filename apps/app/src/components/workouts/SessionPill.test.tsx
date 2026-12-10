@@ -1,9 +1,13 @@
-import { act, render } from '@testing-library/react-native'
+import { act, render, screen } from '@testing-library/react-native'
 import { Text } from 'react-native'
 import type { ActiveSession } from '@lyftr/shared'
 import { useWorkoutSession } from '../../lib/lyftr'
-import { useSessionPillInset } from './SessionPill'
+import { SessionPill, useSessionPillInset } from './SessionPill'
 
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn() },
+  usePathname: () => '/workouts',
+}))
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -44,4 +48,14 @@ it('re-renders its screen when a workout starts or ends, not on every set change
   await act(async () => { useWorkoutSession.getState().cancelSession() })
   expect(view.getByText('0')).toBeTruthy()
   await view.unmount()
+})
+
+it('counts working sets only: a ticked warm-up moves nothing', async () => {
+  const sets = [
+    { set_number: 1, target_reps: 8, target_weight: 40, actual_reps: 8, actual_weight: 40, completed: true, is_warmup: true },
+    { set_number: 2, target_reps: 8, target_weight: 100, actual_reps: 8, actual_weight: 100, completed: false },
+  ]
+  useWorkoutSession.setState({ session: { ...session, exercises: [{ ...session.exercises[0], sets }] } })
+  await render(<SessionPill />)
+  expect(screen.getByText(/^0\/1 sets/)).toBeTruthy()
 })

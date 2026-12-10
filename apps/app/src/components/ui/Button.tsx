@@ -1,4 +1,5 @@
-import { Pressable, Text, ActivityIndicator } from 'react-native'
+import { useEffect, useRef, type ComponentRef } from 'react'
+import { ActivityIndicator, Platform, Pressable, Text } from 'react-native'
 import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { interactive } from './interaction'
@@ -10,7 +11,13 @@ interface Props {
   onPress?: () => void
   variant?: ButtonVariant
   loading?: boolean
+  /** Shown beside the spinner while `loading`; without it the spinner stands alone. */
+  loadingTitle?: string
+  /** Cut the label to this many lines; unset lets it wrap. */
+  numberOfLines?: number
   disabled?: boolean
+  /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
+  onDisabledPress?: () => void
   className?: string
 }
 
@@ -28,31 +35,60 @@ export function Button({
   onPress,
   variant = 'primary',
   loading = false,
+  loadingTitle,
+  numberOfLines,
   disabled = false,
+  onDisabledPress,
   className = '',
 }: Props) {
   const { accent, isDark } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
+  const explains = disabled && !loading && !!onDisabledPress
+  const ref = useRef<ComponentRef<typeof Pressable>>(null)
+  // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
+  // pass, and a Pressable that is really disabled takes no tap. A button that still explains
+  // itself has to be both, so on web the attribute is set on the element: it is what a screen
+  // reader and Playwright's toBeDisabled read, and the button stays focusable (WAI-ARIA).
+  const wrote = useRef(false)
+  useEffect(() => {
+    if (Platform.OS !== 'web') return
+    const el = ref.current as unknown as HTMLElement | null
+    if (!el) return
+    if (explains) {
+      el.setAttribute('aria-disabled', 'true')
+      wrote.current = true
+    } else if (wrote.current) {
+      // Ours to clear only once nothing disables the button; a real disabled is React's own write.
+      wrote.current = false
+      if (!isDisabled) el.removeAttribute('aria-disabled')
+    }
+  }, [explains, isDisabled])
   return (
     <Pressable
-      onPress={onPress}
-      disabled={isDisabled}
+      ref={ref}
+      onPress={explains ? onDisabledPress : onPress}
+      // Left unset (not false) so Pressable does not overwrite the disabled state announced below.
+      disabled={explains ? undefined : isDisabled}
+      accessibilityState={explains ? { disabled: true } : undefined}
       accessibilityRole="button"
       // active:scale-95 is the standard press feedback for every tappable (see
       // CONVENTIONS.md "native feel") — it reads as native where hover states can't.
       // px-4 matters only when the button sizes to its own label. Nearly every caller
       // passes flex-1 or fills a column, so the padding is invisible there — but a
       // centred button with none had its text touching both edges.
-      className={`h-12 px-4 rounded-lg flex-row items-center justify-center gap-2 active:scale-95 ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`}
+      className={`min-h-12 px-4 py-2 rounded-lg flex-row items-center justify-center gap-2 active:scale-95 ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`}
     >
       {loading ? (
         // White only sits on the brand-filled primary; other variants keep the surface
         // background, where a white spinner would vanish on the light theme.
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
+        <>
+          <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
+          {loadingTitle ? <Text numberOfLines={numberOfLines} className={`shrink text-center font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+        </>
       ) : (
-        <Text className={`font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+        <Text numberOfLines={numberOfLines} className={`shrink text-center font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
       )}
     </Pressable>
   )

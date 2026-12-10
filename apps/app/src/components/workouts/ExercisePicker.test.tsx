@@ -199,6 +199,66 @@ describe('ExercisePicker (mobile)', () => {
       expect(screen.queryByText(/No exercises match/)).toBeNull()
     })
 
+    describe('Create row placement', () => {
+      const rowNames = () => screen.getAllByRole('button')
+        .map((b) => String(b.props.accessibilityLabel ?? ''))
+        .filter((l) => l.startsWith('Create a custom exercise') || /Bench|Exercise/.test(l))
+        .map((l) => (l.startsWith('Create') ? 'Create' : l.split(',')[0]))
+      const list = (rows: Exercise[]) => jest.spyOn(client.exerciseAPI, 'list').mockImplementation(((p?: { mine?: boolean }) =>
+        Promise.resolve(p?.mine ? [] : rows)) as never)
+      const close: Exercise = { ...bench, id: 2, name: 'Bench Press Close Grip' }
+      const incline: Exercise = { ...bench, id: 3, name: 'Incline Bench Press' }
+
+      it('follows the exact match, ahead of the rest', async () => {
+        mineState()
+        list([bench, close, incline])
+        await renderPicker()
+        await screen.findByText('Bench Press')
+        await type('bench press')
+        await waitFor(() => expect(rowNames()).toEqual(['Bench Press', 'Create', 'Bench Press Close Grip', 'Incline Bench Press']), { timeout: 2000 })
+      })
+
+      it('matches without regard to case or accents', async () => {
+        mineState()
+        list([{ ...bench, name: 'Flexión' }])
+        await renderPicker()
+        await screen.findByText('Flexión')
+        await type('FLEXION')
+        const labels = () => screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel ?? ''))
+        await waitFor(() => {
+          const create = labels().findIndex((l) => l.startsWith('Create a custom'))
+          expect(create).toBeGreaterThan(labels().findIndex((l) => l.startsWith('Flexión')))
+        }, { timeout: 2000 })
+      })
+
+      it('stays right after the exact row when more pages exist', async () => {
+        mineState()
+        list([bench, ...fullPage().slice(1)])
+        await renderPicker()
+        await screen.findByText('Bench Press')
+        await type('bench press')
+        await waitFor(() => expect(rowNames().slice(0, 3)).toEqual(['Bench Press', 'Create', 'Exercise 2']), { timeout: 2000 })
+      })
+
+      it('follows an exact match among your own exercises', async () => {
+        mineState([{ ...bench, id: 900, name: 'Bench Press', is_custom: true }])
+        list([close, incline])
+        await renderPicker()
+        await screen.findByText('Bench Press Close Grip')
+        await type('bench press')
+        await waitFor(() => expect(rowNames()).toEqual(['Bench Press', 'Create', 'Bench Press Close Grip', 'Incline Bench Press']), { timeout: 2000 })
+      })
+
+      it('heads the list when nothing matches exactly', async () => {
+        mineState()
+        list([close, incline])
+        await renderPicker()
+        await screen.findByText('Bench Press Close Grip')
+        await type('bench')
+        await waitFor(() => expect(rowNames()).toEqual(['Create', 'Bench Press Close Grip', 'Incline Bench Press']), { timeout: 2000 })
+      })
+    })
+
     it('Create closes the picker, then opens the create page with the name and a request', async () => {
       const onClose = jest.fn()
       await pressCreate(jest.fn(), onClose)

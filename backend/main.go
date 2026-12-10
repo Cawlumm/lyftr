@@ -54,6 +54,7 @@ func warnIfUnclaimed() {
 // server as usual.
 var subcommands = map[string]func(args []string) int{
 	"delete-account": runDeleteAccount,
+	"export":         runExport,
 	"reset-password": runResetPassword,
 }
 
@@ -129,13 +130,11 @@ func main() {
 	// daily, and reads record rows too, so a fresh instance is usable before that pass
 	// finishes.
 	s := stores.New(db.DB)
-	catalog := oedb.New(config.C.OEDBBaseURL, config.Version())
-	s.Exercise.UseCatalog(catalog)
 	if len(config.C.OEDBCatalogURLs) > 0 {
 		s.Exercise.UseSnapshot(oedb.NewSnapshot(config.C.OEDBCatalogURLs, config.Version()))
 	}
 	// Thumbnails live beside the database, so they share its volume and its backups.
-	s.Thumbs = stores.NewThumbStore(db.DB, filepath.Join(filepath.Dir(config.C.DBPath), "thumbs"), catalog.BaseURL())
+	s.Thumbs = stores.NewThumbStore(db.DB, filepath.Join(filepath.Dir(config.C.DBPath), "thumbs"), config.C.OEDBCatalogURLs)
 	s.Photos.SetDir(filepath.Join(filepath.Dir(config.C.DBPath), "exercise-photos"))
 
 	// The demo's exercises are primed first so the boot pass translates them too.

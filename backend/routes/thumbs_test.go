@@ -59,7 +59,7 @@ func TestExerciseThumbRoute(t *testing.T) {
 	t.Cleanup(oedb.Close)
 
 	s := stores.New(conn)
-	s.Thumbs = stores.NewThumbStore(conn, t.TempDir(), oedb.URL)
+	s.Thumbs = stores.NewThumbStore(conn, t.TempDir(), []string{oedb.URL + "/v1"})
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	Setup(r, controllers.NewHandler(s))

@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, displayToLbs, lbsToDisplay, weightShort, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/interaction'
@@ -13,6 +13,7 @@ import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/
 const LOAD_HIT = touchTarget(TOUCH_MIN, 38)
 const ADD_HIT = touchTarget(TOUCH_MIN, 36)
 import { ExerciseFormList } from '../../../src/components/workouts/ExerciseFormCard'
+import { useNarrow } from '../../../src/components/workouts/SetFields'
 import { DurationField } from '../../../src/components/workouts/DurationField'
 import { ExercisePicker } from '../../../src/components/workouts/ExercisePicker'
 import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
@@ -35,7 +36,7 @@ interface WorkoutFormData {
     notes: string
     rest_seconds: number
     superset_group?: number | null
-    sets: { set_number: number; reps: number; weight: number }[]
+    sets: FormSet[]
   }[]
 }
 
@@ -50,6 +51,8 @@ export default function AddWorkout() {
   const wUnit = weightShort(settings.weight_unit)
   const { colors, brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
+  // Below 360 the half-width duration stepper has no room for three digits and "min": stack Date and Duration.
+  const narrow = useNarrow()
   // Web from lg: the scalar facts share one row and the actions size to their labels.
   const wide = Platform.OS === 'web' && lg
   // The browser does not drop smooth scrolling for reduced motion on its own; native keeps
@@ -90,7 +93,7 @@ export default function AddWorkout() {
         notes: ex.notes || '',
         rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
         superset_group: ex.superset_group ?? null,
-        sets: (ex.sets || []).map((s) => ({ set_number: s.set_number, reps: s.target_reps, weight: lbsToDisplay(s.target_weight, settings.weight_unit) })),
+        sets: (ex.sets || []).map((s) => apiSetToForm({ set_number: s.set_number, reps: s.target_reps, weight: s.target_weight }, settings.weight_unit)),
       }
     })
     setPickerExercises(newMap)
@@ -110,7 +113,7 @@ export default function AddWorkout() {
           notes: '',
           rest_seconds: settings.rest_seconds_default ?? 90,
           superset_group: null,
-          sets: [{ set_number: 1, reps: 0, weight: 0 }],
+          sets: [newFormSet(1)],
         },
       ],
     }))
@@ -130,20 +133,33 @@ export default function AddWorkout() {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, { set_number: ex.sets.length + 1, reps: 0, weight: 0 }] }),
+        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, newFormSet(ex.sets.length + 1)] }),
     }))
   }, [])
 
-  // Web parity: removing a middle set does NOT renumber the rest.
   const removeSet = useCallback((exIdx: number, setIdx: number) => {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== setIdx) }),
+        i !== exIdx ? ex : { ...ex, sets: removeFormSet(ex.sets, setIdx) }),
     }))
   }, [])
 
-  const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight', value: string) => {
+  const setSetWarmup = useCallback((exIdx: number, setIdx: number, on: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetWarmup(ex.sets, setIdx, on) })),
+    }))
+  }, [])
+
+  const setSetRpe = useCallback((exIdx: number, setIdx: number, rpe: number | undefined) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetRpe(ex.sets, setIdx, rpe) })),
+    }))
+  }, [])
+
+  const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight' | 'duration' | 'distance', value: string) => {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
@@ -183,7 +199,7 @@ export default function AddWorkout() {
     started_at: dayToInstant(formData.date),
     exercises: formData.exercises.map((ex) => ({
     ...ex,
-    sets: ex.sets.map((s) => ({ ...s, weight: displayToLbs(s.weight, settings.weight_unit) })),
+    sets: ex.sets.map((s) => formSetToReq(s, settings.weight_unit)),
     })),
     }
     await client.workoutAPI.create(payload)
@@ -210,17 +226,13 @@ export default function AddWorkout() {
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
   const rowKeys = occurrenceKeys(selectedIds)
   const canReorder = formData.exercises.length > 1
-  const totalSets = formData.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
-  const totalWeight = formData.exercises.reduce(
-    (sum, ex) => sum + ex.sets.reduce((s, set) => s + (set.weight || 0), 0),
-    0
-  )
+  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, settings.weight_unit)
   const counts = {
-    exercises: t('common.count.exercises', { count: formData.exercises.length }),
-    sets: t('common.count.sets', { count: totalSets }),
+    exercises: t('common.count.exercises', { count: exerciseCount }),
+    sets: t('common.count.sets', { count: setCount }),
   }
-  const summary = totalWeight > 0
-    ? t('workouts.form.summaryWithWeight', { ...counts, weight: Math.round(totalWeight), unit: wUnit })
+  const summary = volume > 0
+    ? t('workouts.form.summaryWithWeight', { ...counts, weight: volume, unit: wUnit })
     : t('workouts.form.summary', counts)
 
   return (
@@ -272,8 +284,8 @@ export default function AddWorkout() {
                 duration stepper is a single overflow-hidden container, so it fits the
                 half column; DateInput opens its picker in a full-width Modal so the
                 half-width trigger doesn't crush the calendar. */}
-            <View className="flex-row gap-3">
-              <View className={wide ? 'w-44' : 'flex-[2]'}>
+            <View className={narrow ? 'gap-3' : 'flex-row gap-3'}>
+              <View className={wide ? 'w-44' : narrow ? '' : 'flex-[2]'}>
                 <FieldHeader icon={CalendarDays} label={t('workouts.form.date')} />
                 <DateInput
                   value={formData.date}
@@ -281,7 +293,7 @@ export default function AddWorkout() {
                   maximumDate={new Date()}
                 />
               </View>
-              <View className={wide ? 'w-36' : 'flex-1'}>
+              <View className={wide ? 'w-36' : narrow ? '' : 'flex-1'}>
                 {/* "min" already rides the value, so the label stays just "Duration". */}
                 <FieldHeader icon={Clock} label={t('workouts.form.duration')} />
                 <DurationField
@@ -365,9 +377,12 @@ export default function AddWorkout() {
                 onNotesChange={updateExNotes}
                 onAddSet={addSet}
                 onRemoveSet={removeSet}
+                onSetWarmup={setSetWarmup}
+                onSetRpe={setSetRpe}
                 onUpdateSet={updateSet}
                 onRestChange={setExRest}
                 inputAccessoryViewID={KEYPAD_DONE_ID}
+                typedSets
               />
               {/* Thumb-zone duplicate of Add Exercise: the header buttons scroll away
                   as cards stack up, so the "next exercise" tap lands where the thumb

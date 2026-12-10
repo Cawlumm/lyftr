@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, Pause, Play, Sparkles, SkipForward } from '../ui/icons'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { useRestTimer } from '../../hooks/useRestTimer'
-import { fmtClock, groupOf, nextSupersetTarget, roundRest, totalRounds, useTranslation } from '@lyftr/shared'
+import { setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
+import { fmtClock, groupOf, nextSupersetTarget, roundRest, setOrdinals, totalRounds, useTranslation } from '@lyftr/shared'
 import { AppText, IconButton } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 import { AMBIENT, EASING } from '../../theme/motion'
@@ -81,24 +82,26 @@ export function RestTimerBanner({ bottomInset = true }: { bottomInset?: boolean 
   // Hidden when no rest is running or paused (auto-dismiss lives in useRestTimer).
   if (!active) return null
 
-  // Set ↔ timer linkage (Hevy-style): label the panel with the just-completed set +
+  // Set ↔ timer linkage (common workout-tracker pattern): label the panel with the just-completed set +
   // the next incomplete one (mirrors gym-mode's auto-advance).
   const restEx = restExIdx != null ? session?.exercises[restExIdx] : undefined
   const target = restEx != null && restExIdx != null && restSetIdx != null && session ? nextSupersetTarget(session.exercises, restExIdx, restSetIdx) : null
   const otherExercise = target && target.exIdx !== restExIdx ? session?.exercises[target.exIdx] : undefined
   const nextIdx = target && !otherExercise ? target.setIdx : -1
-  const doneSetNum = restEx != null && restSetIdx != null ? restSetIdx + 1 : null
+  const ords = restEx ? setOrdinals(restEx.sets) : []
+  const doneSetNum = restEx != null && restSetIdx != null && ords[restSetIdx] ? setOrdinalLabel(t, ords[restSetIdx]) : null
+  const nextLabel = nextIdx !== -1 && ords[nextIdx] ? setOrdinalInline(t, ords[nextIdx]) : ''
   const label =
     doneSetNum == null
       ? done ? t('workouts.rest.label.over') : paused ? t('workouts.rest.label.paused') : t('workouts.rest.label.resting')
       : done
-        ? nextIdx !== -1 ? t('workouts.rest.label.overNext', { next: nextIdx + 1 }) : t('workouts.rest.label.over')
+        ? nextIdx !== -1 ? t('workouts.rest.label.overNext', { next: nextLabel }) : t('workouts.rest.label.over')
         : paused
           ? t('workouts.rest.label.setDonePaused', { done: doneSetNum })
           : otherExercise
             ? t('workouts.rest.label.setDoneNextExercise', { done: doneSetNum, name: otherExercise.exercise.name })
             : nextIdx !== -1
-            ? t('workouts.rest.label.setDoneNext', { done: doneSetNum, next: nextIdx + 1 })
+            ? t('workouts.rest.label.setDoneNext', { done: doneSetNum, next: nextLabel })
             : t('workouts.rest.label.setDoneResting', { done: doneSetNum })
 
   // Rest after a finished superset round: a chip in place of the caption. The recap and the

@@ -3,11 +3,7 @@ package stores
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -491,51 +487,12 @@ func TestWorkoutAndProgramReadsResolveLocale(t *testing.T) {
 	}
 }
 
-// fakeOEDB serves the catalog the way the real one does for this test's single
-// exercise, and records every request URL.
-type fakeOEDB struct {
-	mu   sync.Mutex
-	urls []string
-	srv  *httptest.Server
-}
-
-func newFakeOEDB(t *testing.T, handle func(w http.ResponseWriter, r *http.Request)) *fakeOEDB {
-	t.Helper()
-	f := &fakeOEDB{}
-	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.mu.Lock()
-		f.urls = append(f.urls, r.URL.RequestURI())
-		f.mu.Unlock()
-		handle(w, r)
-	}))
-	t.Cleanup(f.srv.Close)
-	return f
-}
-
-func (f *fakeOEDB) requests() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]string(nil), f.urls...)
-}
-
+// Search answers from the local table in the reader's language, and the shared row keeps its
+// English name for an English reader.
 func TestSearch_LocalizedCatalogQuery(t *testing.T) {
-	f := newFakeOEDB(t, func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		switch {
-		case q.Get("locale") == "es":
-			fmt.Fprint(w, `{"exercises":[{"id":"uuid-1","slug":"squat","muscle_group":"legs",
-				"translation":{"name":"Sentadilla","instructions":["Ponte recto."],"name_locale":"es","instructions_locale":"es"}}],"total":1}`)
-		case q.Get("ids") == "uuid-1":
-			fmt.Fprint(w, `{"exercises":[{"id":"uuid-1","slug":"squat","muscle_group":"legs",
-				"translation":{"name":"Squat","instructions":["Stand tall."],"name_locale":"en","instructions_locale":"en"}}],"total":1}`)
-		default:
-			fmt.Fprint(w, `{"exercises":[{"id":"uuid-1","slug":"squat","muscle_group":"legs",
-				"translation":{"name":"Squat","instructions":["Stand tall."],"name_locale":"en","instructions_locale":"en"}}],"total":1}`)
-		}
-	})
-	conn := testDB(t)
-	s := NewExerciseStore(conn)
-	s.UseCatalog(oedb.New(f.srv.URL, "test"))
+	s := NewExerciseStore(testDB(t))
+	materialize(t, s, "en", served("uuid-1", "Squat", "en", []string{"Stand tall."}, "en"))
+	materialize(t, s, "es", served("uuid-1", "Sentadilla", "es", []string{"Ponte recto."}, "es"))
 
 	es, err := s.Search(context.Background(), ExerciseFilter{Query: "sentadilla", Locale: "es", Limit: 10})
 	if err != nil {
@@ -544,89 +501,11 @@ func TestSearch_LocalizedCatalogQuery(t *testing.T) {
 	if len(es) != 1 || es[0].Name != "Sentadilla" {
 		t.Fatalf("es results = %+v, want the Spanish name", es)
 	}
-
-	var sawList, sawIDs bool
-	for _, u := range f.requests() {
-		if strings.Contains(u, "locale=es") && strings.Contains(u, "q=sentadilla") {
-			sawList = true
-		}
-		if strings.Contains(u, "ids=uuid-1") {
-			sawIDs = true
-			if strings.Contains(u, "locale=") {
-				t.Errorf("the base-row fetch carried a locale: %s", u)
-			}
-		}
-	}
-	if !sawList || !sawIDs {
-		t.Errorf("requests = %v, want a localized list and an ids fetch for the unseen exercise", f.requests())
-	}
-
 	en, err := s.Search(context.Background(), ExerciseFilter{Query: "squat", Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(en) != 1 || en[0].Name != "Squat" || en[0].ID != es[0].ID {
 		t.Fatalf("en results = %+v, want the same row in English: the shared row was never overwritten", en)
-	}
-	for _, u := range f.requests()[len(f.requests())-1:] {
-		if strings.Contains(u, "locale=") {
-			t.Errorf("an English search sent a locale: %s", u)
-		}
-	}
-}
-
-func TestSearch_FallsBackWhenEnglishBaseCannotBeFetched(t *testing.T) {
-	f := newFakeOEDB(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("ids") != "" {
-			http.Error(w, `{"error":"unknown filter"}`, http.StatusUnprocessableEntity)
-			return
-		}
-		fmt.Fprint(w, `{"exercises":[{"id":"uuid-1","slug":"squat",
-			"translation":{"name":"Sentadilla","instructions":[],"name_locale":"es","instructions_locale":"es"}}],"total":1}`)
-	})
-	conn := testDB(t)
-	s := NewExerciseStore(conn)
-	s.UseCatalog(oedb.New(f.srv.URL, "test"))
-
-	out, err := s.Search(context.Background(), ExerciseFilter{Query: "sentadilla", Locale: "es", Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(out) != 0 {
-		t.Errorf("results = %+v, want the (empty) local snapshot", out)
-	}
-	if n := countRows(t, conn, `SELECT COUNT(*) FROM exercises`); n != 0 {
-		t.Errorf("exercises = %d, a translated name was inserted as a base", n)
-	}
-}
-
-func TestSearch_NonEnglishBulkSkipsExport(t *testing.T) {
-	f := newFakeOEDB(t, func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"exercises":[],"total":0}`)
-	})
-	s := NewExerciseStore(testDB(t))
-	s.UseCatalog(oedb.New(f.srv.URL, "test"))
-
-	if _, err := s.Search(context.Background(), ExerciseFilter{Limit: 500, Locale: "es"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, u := range f.requests() {
-		if strings.Contains(u, "/exercises/export") {
-			t.Errorf("a Spanish bulk read used the export: %s", u)
-		}
-		if !strings.Contains(u, "locale=es") {
-			t.Errorf("list request without the locale: %s", u)
-		}
-	}
-	if len(f.requests()) == 0 {
-		t.Fatal("no request made")
-	}
-
-	if _, err := s.Search(context.Background(), ExerciseFilter{Limit: 500, Locale: "EN"}); err != nil {
-		t.Fatal(err)
-	}
-	last := f.requests()[len(f.requests())-1]
-	if !strings.Contains(last, "/exercises/export") {
-		t.Errorf("an English bulk read left the export: %s", last)
 	}
 }

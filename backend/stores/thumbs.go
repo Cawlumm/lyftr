@@ -13,9 +13,12 @@ import (
 	_ "image/png" // oedb serves JPEG today; the e2e stub serves PNG
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,9 +28,8 @@ import (
 
 // Exercise thumbnails, made once from oedb's full image and kept on disk next to the database.
 //
-// oedb serves one rendition per image (about 750x500, 55-100 KB). Every list row drew that at
-// 44-56 px, so a 50-row page cost about 3 MB from a third-party origin with a per-IP rate
-// limit and scale-to-zero cold starts. wger answers the same problem the same way: its server
+// oedb publishes one rendition per image (about 750x500, 55-100 KB) as a static file. Every
+// list row drew that at 44-56 px, so a 50-row page cost about 3 MB from a third-party origin. Other trackers answer the same problem the same way: the server
 // makes small/medium thumbnails and the app asks for those.
 const (
 	// ThumbEdge is the shorter side of a thumbnail in pixels: the 56 px hero tile at 3x is 168.
@@ -38,7 +40,7 @@ const (
 	maxSourceBytes  = 10 << 20
 	thumbQuality    = 80
 	// Concurrent oedb fetches. A first visit to a list asks for up to 50 at once; the Pi
-	// should not decode 50 JPEGs together, and oedb should not see a burst from one IP.
+	// should not decode 50 JPEGs together, and the image host should not see a burst from one IP.
 	maxThumbFetches = 4
 )
 
@@ -46,33 +48,41 @@ var (
 	// ErrThumbUnknown: the id is not an image of any exercise this server holds. The endpoint
 	// is public (an <img> cannot send a bearer token), so it must not proxy arbitrary ids.
 	ErrThumbUnknown = errors.New("unknown exercise image")
-	// ErrThumbUpstream: oedb could not be reached or sent something that is not an image.
+	// ErrThumbUpstream: no image host could be reached or sent something that is not an image.
 	ErrThumbUpstream = errors.New("could not fetch exercise image")
 
 	imageIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
 type ThumbStore struct {
-	db      *sql.DB
-	dir     string
-	baseURL string
-	http    *http.Client
-	sem     chan struct{}
+	db    *sql.DB
+	dir   string
+	bases []string
+	http  *http.Client
+	sem   chan struct{}
 
 	mu    sync.Mutex
 	locks map[string]*sync.Mutex
 }
 
-// NewThumbStore keeps thumbnails in dir and fetches originals from the oedb at baseURL. It
-// fetches from that origin rather than the stored image_url: the two differ wherever the
-// backend reaches oedb by another name than the browser does (the e2e stack's compose service).
-func NewThumbStore(db *sql.DB, dir, baseURL string) *ThumbStore {
+// NewThumbStore keeps thumbnails in dir and fetches originals from the stored image_url when
+// it is on a catalog base's host, then from each catalog base (the OEDB_CATALOG_URLS entries)
+// by file name. The second route is for a backend that reaches the image host by another name
+// than the browser does (the e2e stack's compose service), and for rows still holding a
+// retired API URL.
+func NewThumbStore(db *sql.DB, dir string, catalogBases []string) *ThumbStore {
+	bases := make([]string, 0, len(catalogBases))
+	for _, b := range catalogBases {
+		if b = strings.TrimRight(strings.TrimSpace(b), "/"); b != "" {
+			bases = append(bases, b)
+		}
+	}
 	return &ThumbStore{
-		db:      db,
-		dir:     dir,
-		baseURL: strings.TrimRight(baseURL, "/"),
-		// Never zero: a black-holed oedb must not pin a request goroutine forever. No redirects:
-		// the only host this ever talks to is the configured oedb.
+		db:    db,
+		dir:   dir,
+		bases: bases,
+		// Never zero: a black-holed host must not pin a request goroutine forever. No redirects:
+		// the only hosts this ever talks to are the stored catalog URL and the configured bases.
 		http: &http.Client{
 			Timeout:       15 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -91,7 +101,7 @@ func (s *ThumbStore) Path(ctx context.Context, id string) (string, error) {
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
-	known, err := s.known(id)
+	stored, known, err := s.known(id)
 	if err != nil {
 		return "", err
 	}
@@ -112,16 +122,67 @@ func (s *ThumbStore) Path(ctx context.Context, id string) (string, error) {
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
-	if err := s.make(ctx, id, path); err != nil {
+	if err := s.make(ctx, id, stored, path); err != nil {
 		return "", err
 	}
 	return path, nil
 }
 
-func (s *ThumbStore) known(id string) (bool, error) {
-	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM exercises WHERE image_url LIKE ?`, "%/api/v1/images/"+id).Scan(&n)
-	return n > 0, err
+// imageExts are the extensions a published image may carry; a legacy row has none.
+var imageExts = []string{"jpg", "jpeg", "png", "webp"}
+
+// known reports whether id is the image of a catalog exercise, and returns that row's stored
+// image_url. A catalog image_url ends in /images/<id>.<ext> (the static snapshot) or
+// /images/<id> (rows written from the retired API, until their next sync).
+func (s *ThumbStore) known(id string) (string, bool, error) {
+	clauses := []string{"image_url LIKE ?"}
+	args := []any{"%/images/" + id}
+	for _, ext := range imageExts {
+		clauses = append(clauses, "image_url LIKE ?")
+		args = append(args, "%/images/"+id+"."+ext)
+	}
+	var stored string
+	err := s.db.QueryRow(`SELECT image_url FROM exercises WHERE owner_user_id IS NULL AND (`+strings.Join(clauses, " OR ")+`) LIMIT 1`, args...).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return stored, err == nil, err
+}
+
+// isBaseHost reports whether host serves one of the configured catalog bases. The server
+// fetches nothing else, so a catalog that names some other host cannot point it elsewhere.
+func (s *ThumbStore) isBaseHost(host string) bool {
+	for _, b := range s.bases {
+		if u, err := url.Parse(b); err == nil && strings.EqualFold(u.Host, host) {
+			return true
+		}
+	}
+	return false
+}
+
+// candidates lists where the original may be fetched, in order: the stored URL when it is
+// absolute, on a configured base's host and not a retired API path, then each configured
+// base by the stored file name (a legacy URL has none, and published files are .jpg).
+func (s *ThumbStore) candidates(id, stored string) []string {
+	var out []string
+	if u, err := url.Parse(stored); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" &&
+		!strings.Contains(u.Path, "/api/v1/images/") && s.isBaseHost(u.Host) {
+		out = append(out, stored)
+	}
+	file := path.Base(stored)
+	if i := strings.IndexAny(file, "?#"); i >= 0 {
+		file = file[:i]
+	}
+	if file == id {
+		file = id + ".jpg"
+	}
+	for _, b := range s.bases {
+		c := b + "/images/" + file
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func (s *ThumbStore) lockFor(id string) *sync.Mutex {
@@ -135,29 +196,47 @@ func (s *ThumbStore) lockFor(id string) *sync.Mutex {
 	return l
 }
 
-func (s *ThumbStore) make(ctx context.Context, id, path string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL+"/api/v1/images/"+id, nil)
+// fetch downloads one candidate and renders its thumbnail.
+func (s *ThumbStore) fetch(ctx context.Context, u string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	res, err := s.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrThumbUpstream, err)
+		return nil, fmt.Errorf("%w: %v", ErrThumbUpstream, err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w: oedb answered %d", ErrThumbUpstream, res.StatusCode)
+		return nil, fmt.Errorf("%w: image host answered %d", ErrThumbUpstream, res.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxSourceBytes+1))
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrThumbUpstream, err)
+		return nil, fmt.Errorf("%w: %v", ErrThumbUpstream, err)
 	}
 	if len(body) > maxSourceBytes {
-		return fmt.Errorf("%w: image over %d bytes", ErrThumbUpstream, maxSourceBytes)
+		return nil, fmt.Errorf("%w: image over %d bytes", ErrThumbUpstream, maxSourceBytes)
 	}
 	out, err := Thumbnail(body)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrThumbUpstream, err)
+		return nil, fmt.Errorf("%w: %v", ErrThumbUpstream, err)
+	}
+	return out, nil
+}
+
+func (s *ThumbStore) make(ctx context.Context, id, stored, dest string) error {
+	var out []byte
+	err := fmt.Errorf("%w: no image URL to try", ErrThumbUpstream)
+	for _, u := range s.candidates(id, stored) {
+		if out, err = s.fetch(ctx, u); err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return err
+		}
+	}
+	if err != nil {
+		return err
 	}
 
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
@@ -176,7 +255,7 @@ func (s *ThumbStore) make(ctx context.Context, id, path string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	return os.Rename(tmp.Name(), dest)
 }
 
 // Thumbnail scales an encoded image so its shorter side is ThumbEdge (never up) and returns

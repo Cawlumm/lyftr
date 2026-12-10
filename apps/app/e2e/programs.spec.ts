@@ -68,7 +68,7 @@ test.describe('Programs', () => {
     const search = page.getByPlaceholder(/search exercises/i)
     await expect(search).toBeVisible()
     await search.fill('squat')
-    // The first row is "Create 'squat'"; pick the catalog exercise.
+    // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
     await page.getByRole('button', { name: /^(?!Create a custom exercise).*squat/i }).first().click()
 
     // A new set row starts empty: both inputs show the "0" placeholder.

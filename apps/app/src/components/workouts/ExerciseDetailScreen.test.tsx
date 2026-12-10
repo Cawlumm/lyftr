@@ -68,7 +68,7 @@ const load = async (ex: Exercise) => {
 }
 
 beforeEach(() => { mockSupported = true; mockPhotos = true; mockPick.mockReset() })
-afterEach(() => { jest.restoreAllMocks(); mockReplace.mockReset() })
+afterEach(() => { jest.restoreAllMocks(); mockReplace.mockReset(); useWorkoutSession.getState().cancelSession() })
 
 describe('ExerciseDetailScreen custom exercises', () => {
   it('leaves a catalog row exactly as before: no badge, no actions, Instructions', async () => {
@@ -322,5 +322,79 @@ describe('ExerciseDetailScreen photo', () => {
     const photo = jest.spyOn(client.exerciseAPI, 'photo')
     await load(customRow)
     expect(photo).not.toHaveBeenCalled()
+  })
+})
+
+describe('ExerciseDetailScreen tracking type', () => {
+  const catalog: Exercise = { ...base, tracking_type: 'weight_reps', tracking_type_overridden: false }
+
+  it('ExerciseDetailScreen: catalog exercise can change and reset its tracking type', async () => {
+    const set = jest.spyOn(client.exerciseAPI, 'setTrackingType').mockResolvedValue({ ...catalog, tracking_type: 'time', tracking_type_overridden: true })
+    const clear = jest.spyOn(client.exerciseAPI, 'clearTrackingType').mockResolvedValue(catalog)
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    expect(screen.queryByText('Reset to default')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(set).toHaveBeenCalledWith(5, 'time'))
+    expect(await screen.findByRole('button', { name: 'Tracking: Time' })).toBeTruthy()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Time' }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Reset to default' }))
+    await waitFor(() => expect(clear).toHaveBeenCalledWith(5))
+    expect(await screen.findByRole('button', { name: 'Tracking: Weight and reps' })).toBeTruthy()
+  })
+
+  it('ExerciseDetailScreen: the sheet says which sets change and that past workouts keep their values', async () => {
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    expect(await screen.findByText(/including a workout in progress\. Past workouts keep the values they were logged with/)).toBeTruthy()
+  })
+
+  it('ExerciseDetailScreen: a new type reaches the running workout and is confirmed', async () => {
+    jest.spyOn(client.exerciseAPI, 'setTrackingType').mockResolvedValue({ ...catalog, tracking_type: 'time', tracking_type_overridden: true })
+    useWorkoutSession.getState().startSession('Now', [
+      { exercise_id: 5, exercise: catalog, notes: '', sets: [{ set_number: 1, target_reps: 0, target_weight: 0, actual_reps: 5, actual_weight: 50, completed: true }] },
+    ] as never)
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Tracking updated, including your workout in progress.')).toBeTruthy()
+    expect(useWorkoutSession.getState().session!.exercises[0].exercise.tracking_type).toBe('time')
+    expect(useWorkoutSession.getState().session!.exercises[0].sets[0]).toMatchObject({ actual_reps: 5, actual_weight: 50 })
+    useWorkoutSession.getState().cancelSession()
+  })
+
+  it('ExerciseDetailScreen: outside a workout the confirmation does not mention one', async () => {
+    jest.spyOn(client.exerciseAPI, 'setTrackingType').mockResolvedValue({ ...catalog, tracking_type: 'time', tracking_type_overridden: true })
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Tracking updated.')).toBeTruthy()
+  })
+
+  it('ExerciseDetailScreen: override failure stays in the sheet', async () => {
+    const set = jest.spyOn(client.exerciseAPI, 'setTrackingType').mockRejectedValue(new Error('boom'))
+    await load(catalog)
+    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Distance and time' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(set).toHaveBeenCalled())
+    expect(await screen.findByText("Can't reach the server right now.")).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tracking: Weight and reps' })).toBeTruthy()
+  })
+
+  it('ExerciseDetailScreen: custom exercise has no override row', async () => {
+    await load({ ...customRow, tracking_type: 'weight_reps' })
+    expect(screen.queryByRole('button', { name: /^Tracking:/ })).toBeNull()
+  })
+
+  it('has no row on a server that does not send the type', async () => {
+    await load(base)
+    expect(screen.queryByRole('button', { name: /^Tracking:/ })).toBeNull()
   })
 })

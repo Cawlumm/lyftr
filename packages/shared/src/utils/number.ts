@@ -54,8 +54,8 @@ export function clampValue(raw: string | number, min = 0): number {
 // full stop at all - so stripping it as "not a digit" left those users unable to enter a
 // decimal weight by any route.
 //
-// The rule is wger's, who fixed the same report against their Flutter app
-// (wger-project/flutter#1147, lib/core/number_input.dart):
+// The rule is the one another open-source tracker settled on when it fixed the same
+// report in its Flutter app:
 //
 //     digits, plus ONE separator - the FIRST one. A "." and a "," both count, whatever
 //     the locale, because "a numeric keyboard cannot be pinned to a locale": the keypad
@@ -71,7 +71,7 @@ export function clampValue(raw: string | number, min = 0): number {
 // grouping by definition - which is what ICU-based parsers (react-aria's NumberParser,
 // Expensify's LocaleDigitUtils) do. No locale is injected here, so guessing would be a
 // heuristic no other app ships. The cost is that a *pasted* "1.234,5" reads 1.2345; typing
-// is unaffected, and wger accepts the same trade. If the locale ever is injected, replace
+// is unaffected, and that tracker accepts the same trade. If the locale ever is injected, replace
 // this with the ICU rule rather than a smarter guess.
 //
 // It also cannot be done mid-type in any case: "1," arrives with nothing after it, so a
@@ -81,8 +81,8 @@ export function clampValue(raw: string | number, min = 0): number {
 // Why this is hand-written rather than a dependency, so nobody has to re-derive it:
 // JavaScript has a number FORMATTER and no number PARSER. Intl.NumberFormat.prototype
 // exposes format, formatToParts, formatRange, formatRangeToParts and resolvedOptions -
-// nothing that reads a string back. (wger's version is shorter because Dart's intl ships
-// NumberFormat.tryParse, so their widget formats and parses from one object.)
+// nothing that reads a string back. (Dart's version is shorter because its intl ships
+// NumberFormat.tryParse, so one object formats and parses.)
 //
 // The one maintained library that does this properly is react-aria's
 // @internationalized/number, and its NumberParser calls formatToParts in four places -
@@ -95,7 +95,7 @@ export function clampValue(raw: string | number, min = 0): number {
 // REVISIT if @formatjs/intl-numberformat ever lands here for another reason. At that point
 // react-aria's parser works on both platforms and this function should be deleted for it.
 //
-// Localised digits, folded the way Dart's intl does it - the library wger's own
+// Localised digits, folded the way Dart's intl does it - the library Dart's
 // NumberFormat.parse runs on, so this is the reference implementation rather than our
 // invention:
 //
@@ -177,3 +177,7 @@ export function formatNumber(n: number, opts: { decimals?: number; grouped?: boo
   }
   return f.format(n)
 }
+
+// Interpolation for copy that says a count: `count` picks the plural form, `n` is what the reader
+// sees, grouped in their notation (1,000 / 1.000), so a line of copy agrees with the tiles around it.
+export const countParams = (count: number) => ({ count, n: formatNumber(count, { decimals: 0, grouped: true }) })

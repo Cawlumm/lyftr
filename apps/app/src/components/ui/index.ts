@@ -57,8 +57,19 @@ export { DateInput } from './DateInput'
 
 // Data display
 export { ListRow } from './ListRow'
+export { HistoryStatTile } from './HistoryStatTile'
+export type { HistoryTileTone } from './HistoryStatTile'
+export { IconTile } from './IconTile'
+export type { IconTileTone } from './IconTile'
+export { StatRow } from './StatRow'
+export type { StatItem } from './StatRow'
 export { StatTile } from './StatTile'
-export type { StatTileTone } from './StatTile'
+export { MonthBars } from './MonthBars'
+export type { MonthBar } from './MonthBars'
+export { ProportionBar } from './ProportionBar'
+export type { ProportionTone } from './ProportionBar'
+export { Tag } from './Tag'
+export { ActionChip } from './ActionChip'
 
 // Settings list — grouped iOS-style rows, reusable for any preferences screen
 export { SettingsGroup } from './SettingsGroup'

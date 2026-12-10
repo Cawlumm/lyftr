@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -34,15 +36,17 @@ func encodeJPEG(t *testing.T, w, h int) []byte {
 	return buf.Bytes()
 }
 
-// thumbFixture is an oedb serving body for thumbTestID and a database holding one exercise
-// whose image is that id. hits counts requests oedb saw.
+// thumbFixture is a catalog host serving body for thumbTestID at <base>/images/<id>.jpg, and
+// a database holding one exercise whose image is that id under the retired API's URL shape
+// (what a server holds before its first sync from the static catalog). hits counts requests
+// the host saw.
 func thumbFixture(t *testing.T, status int, body []byte) (*ThumbStore, *atomic.Int32) {
 	t.Helper()
 	conn := testDB(t)
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		if r.URL.Path != "/api/v1/images/"+thumbTestID {
+		if r.URL.Path != "/v1/images/"+thumbTestID+".jpg" {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
@@ -50,13 +54,13 @@ func thumbFixture(t *testing.T, status int, body []byte) (*ThumbStore, *atomic.I
 		w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	// The stored url names a different host on purpose: thumbnails fetch from the configured
-	// origin, which is how the e2e stack's backend reaches the stub by its compose name.
+	// The stored url is the retired API's: it is never fetched, and the catalog base serves the
+	// same id as <id>.jpg.
 	if _, err := conn.Exec(`INSERT INTO exercises (name, muscle_group, category, equipment, image_url) VALUES ('Row', 'back', 'strength', 'barbell', ?)`,
 		"http://browser-facing.example/api/v1/images/"+thumbTestID); err != nil {
 		t.Fatal(err)
 	}
-	return NewThumbStore(conn, t.TempDir(), srv.URL+"/"), &hits
+	return NewThumbStore(conn, t.TempDir(), []string{srv.URL + "/v1/"}), &hits
 }
 
 func TestThumbScalesShorterSideAndCaches(t *testing.T) {
@@ -193,11 +197,68 @@ func TestThumbDoesNotFollowRedirects(t *testing.T) {
 		"http://x/api/v1/images/"+thumbTestID); err != nil {
 		t.Fatal(err)
 	}
-	s := NewThumbStore(conn, t.TempDir(), srv.URL)
+	s := NewThumbStore(conn, t.TempDir(), []string{srv.URL})
 	if _, err := s.Path(context.Background(), thumbTestID); !errors.Is(err, ErrThumbUpstream) {
 		t.Errorf("Path = %v, want ErrThumbUpstream", err)
 	}
 	if n := elsewhere.Load(); n != 0 {
 		t.Errorf("followed a redirect to another host %d times", n)
+	}
+}
+
+// A row synced from the static catalog holds an absolute image URL, fetched as stored; a host
+// that fails falls through to the catalog bases by the stored file name, extension kept.
+func TestThumbFetchesStoredURLThenCatalogBases(t *testing.T) {
+	img := encodeJPEG(t, 400, 300)
+	var paths []string
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.Host+r.URL.Path)
+		mu.Unlock()
+		if r.URL.Path == "/pages/v1/images/"+thumbTestID+".png" || r.URL.Path == "/mirror/v1/images/"+thumbTestID+".png" {
+			w.Write(img)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+
+	for _, tc := range []struct {
+		name, stored string
+		bases        []string
+		want         []string
+	}{
+		{"stored absolute URL first", srv.URL + "/pages/v1/images/" + thumbTestID + ".png",
+			[]string{srv.URL + "/mirror/v1"}, []string{"/pages/v1/images/" + thumbTestID + ".png"}},
+		{"stored host down: a base by file name", srv.URL + "/gone/v1/images/" + thumbTestID + ".png",
+			[]string{srv.URL + "/mirror/v1"}, []string{"/gone/v1/images/" + thumbTestID + ".png", "/mirror/v1/images/" + thumbTestID + ".png"}},
+		{"a host that is no catalog base is never fetched", strings.Replace(srv.URL, "127.0.0.1", "localhost", 1) + "/pages/v1/images/" + thumbTestID + ".png",
+			[]string{srv.URL + "/mirror/v1"}, []string{"/mirror/v1/images/" + thumbTestID + ".png"}},
+		{"retired API URL is never fetched", srv.URL + "/api/v1/images/" + thumbTestID,
+			[]string{srv.URL + "/nope/v1", srv.URL + "/pages/v1"}, []string{"/nope/v1/images/" + thumbTestID + ".jpg", "/pages/v1/images/" + thumbTestID + ".jpg"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conn := testDB(t)
+			if _, err := conn.Exec(`INSERT INTO exercises (name, muscle_group, category, image_url) VALUES ('Row', 'back', 'strength', ?)`, tc.stored); err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			paths = nil
+			mu.Unlock()
+			_, err := NewThumbStore(conn, t.TempDir(), tc.bases).Path(context.Background(), thumbTestID)
+			mu.Lock()
+			defer mu.Unlock()
+			var got []string
+			for _, p := range paths {
+				got = append(got, p[strings.Index(p, "/"):])
+			}
+			if fmt.Sprint(got) != fmt.Sprint(tc.want) {
+				t.Errorf("fetched %v, want %v", got, tc.want)
+			}
+			if tc.name != "retired API URL is never fetched" && err != nil {
+				t.Errorf("Path: %v", err)
+			}
+		})
 	}
 }

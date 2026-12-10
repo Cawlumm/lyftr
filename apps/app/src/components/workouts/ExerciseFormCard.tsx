@@ -1,15 +1,17 @@
 import { Fragment, memo, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Platform, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native'
+import { AccessibilityInfo, Platform, Pressable, Text, TextInput, View } from 'react-native'
 import { FileText, Link2, Plus, Timer, Trash2, Unlink2, X } from '../ui/icons'
 import {
-  groupColorIndex, groupOf, isLinkedToNext, normaliseSupersets, pairWith, restLabel, totalRounds,
-  type Exercise,
+  formatRpe, groupColorIndex, groupOf, isLinkedToNext, normaliseSupersets, pairWith, restLabel, setOrdinals, totalRounds, trackingTypeOf,
+  type Exercise, type TrackingType,
 } from '@lyftr/shared'
 import { AppText, IconButton, Label, Menu, TOUCH_MIN, touchPad } from '../ui'
 import { SR_ONLY } from '../ui/interaction'
 import { ExerciseImage } from './ExerciseImage'
 import { RestPicker } from './RestPicker'
-import { equipmentLabel, muscleLabel, sanitizeNumericInput, useNumericText, useTranslation } from '@lyftr/shared'
+import { SetOptionsButton, setOrdinalLabel } from './SetOptionsSheet'
+import { SetFields, WarmupMark, setColumnLabel, setFieldColumns, type SetField, type SetFieldsHandle } from './SetFields'
+import { equipmentLabel, muscleLabel, useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import {
   AddSupersetPill, ExerciseThumb, SupersetBlock, SupersetConnector, SupersetRestFooter, SupersetSheet,
@@ -19,7 +21,14 @@ interface SetData {
   set_number: number
   reps: number
   weight: number
+  duration?: number
+  distance?: number
+  rpe?: number
+  is_warmup?: boolean
 }
+
+// Which field a SetFields change belongs to, as the owning screen's updater names it.
+type SetEdit = 'reps' | 'weight' | 'duration' | 'distance'
 
 interface Props {
   /** 0-based position in the workout — rendered as the 1-based order badge. Also passed
@@ -36,7 +45,11 @@ interface Props {
   onNotesChange: (index: number, text: string) => void
   onAddSet: (index: number) => void
   onRemoveSet: (index: number, setIdx: number) => void
-  onUpdateSet: (index: number, setIdx: number, field: 'reps' | 'weight', value: string) => void
+  /** Both together turn each row's X into the set options menu (warm-up, RPE, Remove). Absent, the row keeps a plain X: the program editors have neither. */
+  onSetWarmup?: (index: number, setIdx: number, on: boolean) => void
+  onSetRpe?: (index: number, setIdx: number, rpe: number | undefined) => void
+  /** Method syntax on purpose: an owner that only knows reps and weight (the program editor) still fits. */
+  onUpdateSet(index: number, setIdx: number, field: SetEdit, value: string): void
   onRestChange: (index: number, secs: number) => void
   /** Primitives, not an object, so the memo holds: set together when the card is in a superset. */
   supersetLetter?: string
@@ -49,70 +62,27 @@ interface Props {
   onSuperset?: (index: number) => void
   /** iOS: ties the numeric cells to the screen's keyboard "Done" accessory bar. */
   inputAccessoryViewID?: string
+  /** Show the inputs of the exercise's tracking type. Off, every exercise logs weight and reps (the program editor, until it has time and distance targets). */
+  typedSets?: boolean
 }
 
 // Add Set and Note are 36px tall rows beside each other, so only their height is padded out.
 const ROW_BUTTON = touchPad(TOUCH_MIN, 36)
-
-// Compact spreadsheet cell: static border, no focus glow — never re-renders on focus
-// (Fabric-safe by construction, same rationale as the screens' old COMPACT_INPUT).
-const CELL = 'h-9 w-full rounded-lg border border-surface-border/60 bg-surface-overlay px-2 py-0 text-center font-sans text-sm text-tx-primary'
 
 // Set-table column widths — header and rows must agree or the columns shear.
 // COL_DELETE fits the 32pt IconButton; the IconButton pads itself out to a 44pt target.
 const COL_SET = 'w-9'
 const COL_DELETE = 'w-9'
 
-// Weight gets its own component so each row can own a useNumericText buffer —
-// preserves a trailing "." / leading "0" while the parent re-derives value as a
-// number each keystroke (same contract as workouts/WeightInput, minus the inline
-// unit suffix: in a table the unit lives in the column header once).
-function WeightCell({ value, onChange, placeholderColor, inputRef, onNext, inputAccessoryViewID }: {
-  value: string
-  onChange: (next: string) => void
-  placeholderColor: string
-  /** Callback ref so the parent's focus chain can jump reps → weight. */
-  inputRef?: (r: TextInputInstance | null) => void
-  /** Present on all but the last set: Android's numeric "next" key hops to the next row's reps. */
-  onNext?: () => void
-  inputAccessoryViewID?: string
-}) {
-  const { t } = useTranslation()
-  const [text, setText] = useNumericText(value)
-  const emit = (raw: string) => {
-    const v = sanitizeNumericInput(raw, 'decimal')
-    setText(v)
-    onChange(v)
-  }
-  return (
-    <TextInput
-      ref={inputRef}
-      value={text}
-      onChangeText={emit}
-      keyboardType="decimal-pad"
-      returnKeyType={onNext ? 'next' : 'done'}
-      submitBehavior={onNext ? 'submit' : 'blurAndSubmit'}
-      onSubmitEditing={onNext}
-      selectTextOnFocus
-      inputAccessoryViewID={inputAccessoryViewID}
-      placeholder="0"
-      placeholderTextColor={placeholderColor}
-      accessibilityLabel={t('workouts.form.setWeightLabel')}
-      className={CELL}
-      style={{ fontVariant: ['tabular-nums'] }}
-    />
-  )
-}
-
 // One exercise inside the Log/Edit Workout form: header (order badge · name ·
 // muscle) + a compact set table (columns declared once, one slim row per set —
-// the Hevy/Strong spreadsheet pattern) + ghost Add Set. Notes are progressive
+// the common workout-tracker spreadsheet pattern) + ghost Add Set. Notes are progressive
 // disclosure: hidden behind a "Note" toggle until they exist. Purely
 // presentational — all state stays in the owning screen.
 function ExerciseFormCardBase({
   index, exercise, notes, sets, restSeconds, unit,
-  onRemove, onNotesChange, onAddSet, onRemoveSet, onUpdateSet, onRestChange,
-  inputAccessoryViewID, supersetLetter, supersetPosition, supersetTotal, supersetColor = 0, onSuperset,
+  onRemove, onNotesChange, onAddSet, onRemoveSet, onSetWarmup, onSetRpe, onUpdateSet, onRestChange,
+  inputAccessoryViewID, supersetLetter, supersetPosition, supersetTotal, supersetColor = 0, onSuperset, typedSets = false,
 }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
@@ -123,12 +93,17 @@ function ExerciseFormCardBase({
   // Once revealed the input stays mounted for the card's lifetime, so typed text
   // can never be hidden; cards with saved notes start revealed.
   const [showNotes, setShowNotes] = useState(notes.length > 0)
-  // Focus chain (reps → weight → next row's reps) so a whole exercise logs off the
-  // Android numeric keyboard's next key without re-tapping each cell. (iOS numeric
-  // pads have no return key — there the accessory Done bar is the exit instead.)
+  const type: TrackingType = typedSets ? trackingTypeOf(exercise) : 'weight_reps'
+  const columns = setFieldColumns(type)
+  const ordinals = setOrdinals(sets)
+  // One handle per row so the last field's "next" key lands on the next row's first input
+  // (iOS number pads have no return key; there the accessory Done bar is the exit).
   // Plain refs mutated in callback refs: never triggers a render (Fabric rule).
-  const repsRefs = useRef<(TextInputInstance | null)[]>([])
-  const weightRefs = useRef<(TextInputInstance | null)[]>([])
+  const rowRefs = useRef<(SetFieldsHandle | null)[]>([])
+  const labels = {
+    weight: t('workouts.form.setWeightLabel'), reps: t('workouts.form.setRepsLabel'),
+    duration: t('workouts.form.setTimeLabel'), distance: t('workouts.form.setDistanceLabel'),
+  }
 
   return (
     <View className={inSuperset ? 'p-4' : 'rounded-2xl border border-surface-border bg-surface-muted/30 p-4'}>
@@ -181,52 +156,58 @@ function ExerciseFormCardBase({
       <View className="gap-1.5">
         <View className="flex-row items-center gap-2">
           <View className={`${COL_SET} items-center`}><Label>{t('workouts.form.set')}</Label></View>
-          <View className="flex-1 items-center"><Label>{t('workouts.form.reps')}</Label></View>
-          <View className="flex-1 items-center"><Label>{t('common.weightWithUnit', { unit })}</Label></View>
+          {columns.map((f) => (
+            <View key={f} className="flex-1 items-center"><Label>{setColumnLabel(f, unit, t)}</Label></View>
+          ))}
           <View className={COL_DELETE} />
         </View>
-        {sets.map((set, setIdx) => (
-          <View key={setIdx} className="flex-row items-center gap-2">
+        {sets.map((set, setIdx) => {
+          const ord = ordinals[setIdx]
+          return (
+          <View key={setIdx}>
+          <View className="flex-row items-center gap-2">
             <View className={`${COL_SET} items-center`}>
-              <AppText variant="subheading" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>
-                {set.set_number}
-              </AppText>
+              {set.is_warmup ? <WarmupMark label={setOrdinalLabel(t, ord)} /> : (
+                <AppText variant="subheading" color="secondary" accessibilityLabel={setOrdinalLabel(t, ord)} style={{ fontVariant: ['tabular-nums'] }}>
+                  {ord.ordinal}
+                </AppText>
+              )}
             </View>
-            <View className="flex-1">
-              <TextInput
-                ref={(r) => { repsRefs.current[setIdx] = r }}
-                value={set.reps ? String(set.reps) : ''}
-                onChangeText={(text) => onUpdateSet(index, setIdx, 'reps', sanitizeNumericInput(text, 'numeric'))}
-                keyboardType="number-pad"
-                returnKeyType="next"
-                submitBehavior="submit"
-                onSubmitEditing={() => weightRefs.current[setIdx]?.focus()}
-                selectTextOnFocus
-                inputAccessoryViewID={inputAccessoryViewID}
-                placeholder="0"
-                placeholderTextColor={colors.txMuted}
-                accessibilityLabel={t('workouts.form.setRepsLabel')}
-                className={CELL}
-                style={{ fontVariant: ['tabular-nums'] }}
-              />
-            </View>
-            <View className="flex-1">
-              <WeightCell
-                value={set.weight ? String(set.weight) : ''}
-                onChange={(v) => onUpdateSet(index, setIdx, 'weight', v)}
-                placeholderColor={colors.txMuted}
-                inputRef={(r) => { weightRefs.current[setIdx] = r }}
-                onNext={setIdx < sets.length - 1
-                  ? () => repsRefs.current[setIdx + 1]?.focus()
-                  : undefined}
-                inputAccessoryViewID={inputAccessoryViewID}
-              />
-            </View>
+            <SetFields
+              ref={(r) => { rowRefs.current[setIdx] = r }}
+              type={type}
+              variant="row"
+              compact
+              unit={unit}
+              value={set}
+              onChange={(field: SetField, v: number) => onUpdateSet(index, setIdx, field, String(v))}
+              labels={labels}
+              inputAccessoryViewID={inputAccessoryViewID}
+              onNext={setIdx < sets.length - 1 ? () => rowRefs.current[setIdx + 1]?.focus() : undefined}
+            />
             <View className={`${COL_DELETE} items-center`}>
-              <IconButton icon={X} label={t('workouts.form.removeSet')} variant="ghost" size="sm" onPress={() => onRemoveSet(index, setIdx)} />
+              {onSetWarmup && onSetRpe ? (
+                <SetOptionsButton
+                  variant="icon"
+                  setLabel={setOrdinalLabel(t, ord)}
+                  exerciseName={exercise?.name ?? t('workouts.form.exerciseFallback')}
+                  isWarmup={!!set.is_warmup}
+                  rpe={set.rpe}
+                  onWarmupChange={(on) => onSetWarmup(index, setIdx, on)}
+                  onRpeChange={(v) => onSetRpe(index, setIdx, v)}
+                  onRemove={() => onRemoveSet(index, setIdx)}
+                />
+              ) : (
+                <IconButton icon={X} label={t('workouts.form.removeSet')} variant="ghost" size="sm" onPress={() => onRemoveSet(index, setIdx)} />
+              )}
             </View>
           </View>
-        ))}
+          {set.rpe ? (
+            <AppText variant="caption" color="muted" className="pl-1" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.set.rpeValue', { value: formatRpe(set.rpe) })}</AppText>
+          ) : null}
+          </View>
+          )
+        })}
       </View>
 
       {/* Add Set + tucked Note toggle share a row: default surface stays set/reps/weight. */}
@@ -307,7 +288,7 @@ function ExerciseFormCardBase({
 export const ExerciseFormCard = memo(ExerciseFormCardBase)
 
 type CardHandlers = Pick<Props,
-  'onRemove' | 'onNotesChange' | 'onAddSet' | 'onRemoveSet' | 'onUpdateSet' | 'onRestChange'>
+  'onRemove' | 'onNotesChange' | 'onAddSet' | 'onRemoveSet' | 'onSetWarmup' | 'onSetRpe' | 'onUpdateSet' | 'onRestChange'>
 
 export interface FormRow {
   exercise_id: number
@@ -325,13 +306,14 @@ interface ListProps<T extends FormRow> extends CardHandlers {
   /** Applies a pure rewrite of the row list (link, move, unlink) to the owner's state. */
   onRewrite: (fn: (rows: T[]) => T[]) => void
   inputAccessoryViewID?: string
+  typedSets?: boolean
 }
 
 // The editors' exercise list: standalone cards, and one SupersetBlock around each run of linked
 // members (connector between members, rest footer after the last). Linking lives in each card's
 // menu and in the "+ Superset" pill between unlinked neighbours; both open the same sheet.
 export function ExerciseFormList<T extends FormRow>({
-  exercises, rowKeys, pickerExercises, unit, onRewrite, inputAccessoryViewID, ...handlers
+  exercises, rowKeys, pickerExercises, unit, onRewrite, inputAccessoryViewID, typedSets, ...handlers
 }: ListProps<T>) {
   const { t } = useTranslation()
   const [sheet, setSheet] = useState<{ index: number; preselect?: number } | null>(null)
@@ -367,6 +349,7 @@ export function ExerciseFormList<T extends FormRow>({
       restSeconds={exercises[i].rest_seconds ?? 90}
       unit={unit}
       inputAccessoryViewID={inputAccessoryViewID}
+      typedSets={typedSets}
       supersetLetter={g?.letter}
       supersetPosition={g ? i - g.start + 1 : undefined}
       supersetTotal={g ? g.end - g.start + 1 : undefined}

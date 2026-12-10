@@ -30,12 +30,8 @@ type Config struct {
 	// Registration is who may create an account: RegistrationOpen, RegistrationClosed,
 	// or RegistrationFirstUser (open only while the users table is empty).
 	Registration string
-	// OEDBBaseURL is the open-exercise-db instance Lyftr queries for its exercise
-	// catalog. Empty selects the hosted one; point it at a self-hosted catalog, or
-	// at a test double, by setting OEDB_BASE_URL.
-	OEDBBaseURL string
-	// OEDBCatalogURLs are the static snapshot bases the catalog pass reads before it asks
-	// the API, in order; empty means no snapshot. See ResolveCatalogURLs.
+	// OEDBCatalogURLs are the static snapshot bases the catalog pass reads, in order; empty
+	// means no catalog. See ResolveCatalogURLs.
 	OEDBCatalogURLs []string
 
 	// TrustedProxies are the CIDRs whose X-Forwarded-For is believed, from TRUSTED_PROXIES
@@ -100,8 +96,6 @@ func Load() {
 		Env:        env,
 		Version:    buildVersion,
 
-		OEDBBaseURL: getEnv("OEDB_BASE_URL", ""),
-
 		Registration: getEnv("REGISTRATION", RegistrationOpen),
 		// Opt-in everywhere, including development. This used to default to
 		// `env == "development"`, and ENV itself defaults to "development" — so running
@@ -122,7 +116,10 @@ func Load() {
 		}
 	}
 
-	urls, err := ResolveCatalogURLs(os.Getenv("OEDB_CATALOG_URLS"), C.OEDBBaseURL)
+	if os.Getenv("OEDB_BASE_URL") != "" {
+		log.Print(IgnoredBaseURLNotice)
+	}
+	urls, err := ResolveCatalogURLs(os.Getenv("OEDB_CATALOG_URLS"))
 	if err != nil {
 		log.Fatalf("OEDB_CATALOG_URLS: %v", err)
 	}
@@ -149,22 +146,19 @@ func Load() {
 	}
 }
 
+// IgnoredBaseURLNotice is logged once at startup when OEDB_BASE_URL is still set.
+const IgnoredBaseURLNotice = "OEDB_BASE_URL is ignored: the hosted open-exercise-db API is retired and Lyftr reads only the static snapshot. Use OEDB_CATALOG_URLS to point at a mirror."
+
 // ResolveCatalogURLs decides where the catalog pass reads its snapshot. An explicit
-// comma-separated list wins and `off` disables. With none set, the hosted snapshots are the
-// default only while the API is the hosted one too (base URL unset or equal to
-// oedb.DefaultBaseURL, trailing slash ignored): a self-hosted or stubbed catalog must never
-// be mixed with the hosted snapshot. A malformed entry is an error, never a quiet fallback.
-func ResolveCatalogURLs(raw, baseURL string) ([]string, error) {
+// comma-separated list wins, `off` disables, and unset selects oedb.DefaultSnapshotURLs. A
+// malformed entry is an error, never a quiet fallback.
+func ResolveCatalogURLs(raw string) ([]string, error) {
 	raw = strings.TrimSpace(raw)
 	if strings.EqualFold(raw, "off") {
 		return nil, nil
 	}
 	if raw == "" {
-		base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-		if base == "" || base == strings.TrimRight(oedb.DefaultBaseURL, "/") {
-			return slices.Clone(oedb.DefaultSnapshotURLs), nil
-		}
-		return nil, nil
+		return slices.Clone(oedb.DefaultSnapshotURLs), nil
 	}
 	var urls []string
 	for _, u := range strings.Split(raw, ",") {

@@ -3,11 +3,26 @@ import * as types from '../types'
 import { StorageAdapter } from '../storage'
 import { moveItem, remapIndex } from '../utils/reorder'
 import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/supersets'
+import { isSetLogged, setInputs, trackingTypeOf } from '../utils/trackingType'
+import { MAX_DURATION_SECONDS } from '../utils/duration'
+import { normaliseRpe } from '../utils/workoutSets'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
 // is a drop-in. Exported so tests (and hydration seeding) can reference them.
 export const WORKOUT_SESSION_KEY = 'lyftr_active_session'
 export const GYM_UI_KEY = 'lyftr_gym_ui'
+
+// A fresh, unlogged set: the one place that spells the fields out.
+export const blankSessionSet = (setNumber: number): types.ActiveSessionSet => ({
+  set_number: setNumber, target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false,
+})
+
+export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'distance'
+
+// A stopwatch resumes: the time already on the set is the base, so start, stop, start counts
+// both runs and never discards the first.
+const elapsedSeconds = (startedAt: number, base = 0, now = Date.now()) =>
+  Math.min(MAX_DURATION_SECONDS, Math.max(0, base) + Math.max(0, Math.round((now - startedAt) / 1000)))
 
 export type GymPhase = 'overview' | 'exercise-info' | 'exercise'
 
@@ -77,9 +92,21 @@ export interface WorkoutSessionStore {
   hydrate: () => Promise<void>
   startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number) => void
   restoreSession: (session: types.ActiveSession) => void
-  updateSet: (exIdx: number, setIdx: number, field: 'actual_reps' | 'actual_weight', val: number) => void
+  updateSet: (exIdx: number, setIdx: number, field: SetUpdateField, val: number) => void
   completeSet: (exIdx: number, setIdx: number) => void
+  // The set options menu. Neither renumbers or reorders: set_number stays positional.
+  setWarmup: (exIdx: number, setIdx: number, on: boolean) => void
+  // undefined clears; the value is clamped to 0..10 and rounded to a half step.
+  setRpe: (exIdx: number, setIdx: number, rpe: number | undefined) => void
+  // Set stopwatch (gym mode): one set at a time carries timer_started_at; elapsed is
+  // always derived from that stamp, so it survives minimize and relaunch.
+  startSetTimer: (exIdx: number, setIdx: number) => void
+  stopSetTimer: (exIdx: number, setIdx: number) => void
   updateExerciseNotes: (exIdx: number, notes: string) => void
+  // A tracking type changed on the exercise's page: every row of that exercise in the running
+  // session takes it, so the inputs follow. Logged values stay; a stopwatch on a set that no
+  // longer has a time field is dropped, since nothing could stop it.
+  setExerciseTrackingType: (exerciseId: number, trackingType: string) => void
   addSet: (exIdx: number) => void
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
@@ -154,8 +181,11 @@ export function createWorkoutSession(storage: StorageAdapter) {
       set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
     },
 
-    startRest: (durationSec, exIdx, setIdx) =>
-      set({ restEndsAt: Date.now() + durationSec * 1000, restDurationSec: durationSec, restExIdx: exIdx, restSetIdx: setIdx, restPausedRemainingMs: null }),
+    // No rest while a set stopwatch runs: the person is mid-set.
+    startRest: (durationSec, exIdx, setIdx) => {
+      if (get().session?.exercises.some(ex => ex.sets.some(s => s.timer_started_at != null))) return
+      set({ restEndsAt: Date.now() + durationSec * 1000, restDurationSec: durationSec, restExIdx: exIdx, restSetIdx: setIdx, restPausedRemainingMs: null })
+    },
     adjustRest: (deltaSec) => set(state => {
       const nextDuration = Math.max(1, (state.restDurationSec ?? 0) + deltaSec)
       // Adjusting while paused shifts the parked remaining time, not a live end stamp.
@@ -225,15 +255,109 @@ export function createWorkoutSession(storage: StorageAdapter) {
       set({ session: updated })
     },
 
+    setWarmup: (exIdx, setIdx, on) => {
+      const session = get().session
+      if (!session) return
+      const exercises = session.exercises.map((ex, i) =>
+        i !== exIdx ? ex : { ...ex, sets: ex.sets.map((s, j) => (j === setIdx ? { ...s, is_warmup: on } : s)) },
+      )
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    setRpe: (exIdx, setIdx, rpe) => {
+      const session = get().session
+      if (!session) return
+      const value = normaliseRpe(rpe)
+      const exercises = session.exercises.map((ex, i) =>
+        i !== exIdx ? ex : {
+          ...ex,
+          sets: ex.sets.map((s, j) => {
+            if (j !== setIdx) return s
+            const { rpe: _drop, ...rest } = s
+            return value ? { ...rest, rpe: value } : rest
+          }),
+        },
+      )
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
     completeSet: (exIdx, setIdx) => {
+      const session = get().session
+      if (!session) return
+      const now = Date.now()
+      const ticking = !session.exercises[exIdx]?.sets[setIdx]?.completed
+      const exercises = session.exercises.map((ex, i) => ({
+        ...ex,
+        sets: ex.sets.map((s, j) => {
+          const target = i === exIdx && j === setIdx
+          // Ticking a set stops every running stopwatch, each writing its own elapsed time: a stale
+          // one on another set must not leave rest disabled. The ticked set is also completed.
+          if (ticking && s.timer_started_at != null) {
+            const { timer_started_at, ...rest } = s
+            return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration, now), ...(target && { completed: true }) }
+          }
+          return target ? { ...s, completed: !s.completed } : s
+        }),
+      }))
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    startSetTimer: (exIdx, setIdx) => {
+      const session = get().session
+      if (!session) return
+      // Already running: a second start (a double tap) must not move the stamp.
+      if (session.exercises[exIdx]?.sets[setIdx]?.timer_started_at != null) return
+      const now = Date.now()
+      const exercises = session.exercises.map((ex, i) => ({
+        ...ex,
+        sets: ex.sets.map((s, j) => {
+          if (i === exIdx && j === setIdx) return { ...s, timer_started_at: now }
+          if (s.timer_started_at == null) return s
+          const { timer_started_at, ...rest } = s
+          return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration, now) }
+        }),
+      }))
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated, ...CLEARED_REST })
+    },
+
+    stopSetTimer: (exIdx, setIdx) => {
       const session = get().session
       if (!session) return
       const exercises = session.exercises.map((ex, i) =>
         i !== exIdx ? ex : {
           ...ex,
-          sets: ex.sets.map((s, j) => j === setIdx ? { ...s, completed: !s.completed } : s),
+          sets: ex.sets.map((s, j) => {
+            if (j !== setIdx || s.timer_started_at == null) return s
+            const { timer_started_at, ...rest } = s
+            return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration) }
+          }),
         }
       )
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    setExerciseTrackingType: (exerciseId, trackingType) => {
+      const session = get().session
+      if (!session || !session.exercises.some((ex) => ex.exercise_id === exerciseId)) return
+      const timed = setInputs(trackingTypeOf({ tracking_type: trackingType })).duration
+      const exercises = session.exercises.map((ex) => {
+        if (ex.exercise_id !== exerciseId) return ex
+        return {
+          ...ex,
+          exercise: { ...ex.exercise, tracking_type: trackingType },
+          sets: timed ? ex.sets : ex.sets.map(({ timer_started_at: _drop, ...rest }) => rest),
+        }
+      })
       const updated = { ...session, exercises }
       saveLocal(updated)
       set({ session: updated })
@@ -262,16 +386,17 @@ export function createWorkoutSession(storage: StorageAdapter) {
       if (!session) return
       const exercises = session.exercises.map((ex, i) => {
         if (i !== exIdx) return ex
-        const last = ex.sets[ex.sets.length - 1]
+        // The next set starts from the last working set: a warm-up's lighter load is not the target.
+        const last = [...ex.sets].reverse().find((s) => !s.is_warmup) ?? ex.sets[ex.sets.length - 1]
         return {
           ...ex,
           sets: [...ex.sets, {
-            set_number: ex.sets.length + 1,
+            ...blankSessionSet(ex.sets.length + 1),
             target_reps: last?.target_reps ?? 0,
             target_weight: last?.target_weight ?? 0,
             actual_reps: last?.actual_reps ?? 0,
             actual_weight: last?.actual_weight ?? 0,
-            completed: false,
+            is_warmup: false,
           }],
         }
       })
@@ -370,22 +495,34 @@ export function createWorkoutSession(storage: StorageAdapter) {
         // A partner with no ticked sets is dropped, so groups are re-normalised afterwards.
         exercises: normaliseSupersets(
           session.exercises
-            .map(ex => ({ ex, done: (ex.sets ?? []).filter(s => s.completed) }))
+            .map(ex => {
+              const type = trackingTypeOf(ex.exercise)
+              // A ticked time or distance set with nothing logged says nothing, so it is not sent.
+              const sent = (s: types.ActiveSessionSet) => s.completed && (setInputs(type).reps || isSetLogged({ duration: s.duration, distance: s.distance }, type))
+              return { ex, done: (ex.sets ?? []).filter(sent) }
+            })
             .filter(({ done }) => done.length > 0)
             .map(({ ex, done }) => ({ ex, done, superset_group: ex.superset_group ?? null })),
         )
-          .map(({ ex, done, superset_group }) => ({
+          .map(({ ex, done, superset_group }) => {
+            const inputs = setInputs(trackingTypeOf(ex.exercise))
+            return {
             exercise_id: ex.exercise_id,
             notes: ex.notes,
             rest_seconds: ex.rest_seconds,
             superset_group,
             sets: done.map((s, i) => ({
               set_number: i + 1,
-              reps: s.actual_reps || s.target_reps,
-              weight: s.actual_weight || s.target_weight,
+              ...(inputs.reps && { reps: s.actual_reps || s.target_reps }),
+              ...(inputs.weight && { weight: s.actual_weight || s.target_weight }),
+              ...(s.is_warmup != null && { is_warmup: s.is_warmup }),
+              ...(s.rpe && { rpe: s.rpe }),
+              ...(s.duration != null && { duration: s.duration }),
+              ...(s.distance != null && { distance: s.distance }),
               program_set_id: s.program_set_id ?? null, // which routine target this set can progress (#40)
             })),
-          })),
+            }
+          }),
       }
     },
 

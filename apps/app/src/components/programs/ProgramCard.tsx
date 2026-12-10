@@ -122,7 +122,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
     </>
   )
   // Start is the card's primary action → a filled Play button on the row
-  // (Hevy/Strong pattern: 1-tap start from the list), kept out of the ⋮ menu.
+  // (common workout-tracker pattern: 1-tap start from the list), kept out of the ⋮ menu.
   const startButton = (
     <IconButton
       icon={Play}

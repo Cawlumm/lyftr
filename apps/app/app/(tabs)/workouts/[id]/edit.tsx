@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   AlertCircle, ArrowLeft, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, displayToLbs, lbsToDisplay, weightShort, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, ErrorState, Field, IconButton, Loading, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { TOUCH_MIN, interactive, touchTarget } from '../../../../src/components/ui/interaction'
@@ -12,11 +12,14 @@ import { TOUCH_MIN, interactive, touchTarget } from '../../../../src/components/
 // Wider than 44 and 32 tall, so only the height is padded.
 const ADD_HIT = touchTarget(TOUCH_MIN, 32)
 import { ExerciseFormList } from '../../../../src/components/workouts/ExerciseFormCard'
+import { useNarrow } from '../../../../src/components/workouts/SetFields'
 import { DurationField } from '../../../../src/components/workouts/DurationField'
 import { ExercisePicker } from '../../../../src/components/workouts/ExercisePicker'
 import { ReorderButton, ReorderExercisesSheet } from '../../../../src/components/workouts/ReorderExercisesSheet'
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
+import { KeyboardAvoid } from '../../../../src/components/ui/KeyboardAvoid'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
+import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
@@ -34,7 +37,7 @@ interface WorkoutFormData {
     notes: string
     rest_seconds: number
     superset_group?: number | null
-    sets: { set_number: number; reps: number; weight: number }[]
+    sets: FormSet[]
   }[]
 }
 
@@ -50,10 +53,12 @@ export default function EditWorkout() {
   const { t } = useTranslation()
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
-  const fetchSettings = useSettingsStore((s) => s.fetch)
+  const settingsGate = useSettingsReady()
   const wUnit = weightShort(settings.weight_unit)
   const { brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
+  // Below 360 the half-width duration stepper has no room for three digits and "min": stack Date and Duration.
+  const narrow = useNarrow()
   // Web from lg: the scalar facts share one row and the actions size to their labels.
   const wide = Platform.OS === 'web' && lg
   // The browser does not drop smooth scrolling for reduced motion on its own; native keeps
@@ -77,10 +82,6 @@ export default function EditWorkout() {
   const [originalStartedAt, setOriginalStartedAt] = useState('')
   const scrollRef = useRef<ScrollViewInstance>(null)
 
-  useEffect(() => {
-    fetchSettings()
-  }, [fetchSettings])
-
 
   useEffect(() => {
     const workoutId = Number(id)
@@ -88,6 +89,9 @@ export default function EditWorkout() {
       router.replace('/workouts')
       return
     }
+    // A cold load reaches here before settings do, and seeding with the lb default shows lbs as
+    // kg (and saving multiplies them). Wait for the real unit; a failed read is a load error.
+    if (!settingsGate.ready) return
     client.workoutAPI.get(workoutId)
       .then((workout) => {
         const map: Record<number, Exercise> = {}
@@ -110,20 +114,15 @@ export default function EditWorkout() {
             notes: ex.notes || '',
             rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
             superset_group: ex.superset_group ?? null,
-            // Web parity: unrounded lbsToDisplay prefill (kg users see long decimals).
-            sets: (ex.sets || []).map((s) => ({
-              set_number: s.set_number,
-              reps: s.reps,
-              weight: lbsToDisplay(s.weight, settings.weight_unit),
-            })),
+            sets: (ex.sets || []).map((s) => apiSetToForm(s, settings.weight_unit)),
           })),
         })
       })
       .catch((err) => setLoadError({ key: 'errors.unknown', cause: err }))
       .finally(() => setInitialLoading(false))
-    // Web effect deps: [id] only — settings are fetched before a user can navigate here.
+    // The unit is read once to seed; a later change must not re-seed over the user's edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retryKey])
+  }, [id, retryKey, settingsGate.ready])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
 
@@ -138,7 +137,7 @@ export default function EditWorkout() {
           notes: '',
           rest_seconds: settings.rest_seconds_default ?? 90,
           superset_group: null,
-          sets: [{ set_number: 1, reps: 0, weight: 0 }],
+          sets: [newFormSet(1)],
         },
       ],
     }))
@@ -155,7 +154,7 @@ export default function EditWorkout() {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, { set_number: ex.sets.length + 1, reps: 0, weight: 0 }] }),
+        i !== exIdx ? ex : { ...ex, sets: [...ex.sets, newFormSet(ex.sets.length + 1)] }),
     }))
   }, [])
 
@@ -163,11 +162,25 @@ export default function EditWorkout() {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
-        i !== exIdx ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== setIdx) }),
+        i !== exIdx ? ex : { ...ex, sets: removeFormSet(ex.sets, setIdx) }),
     }))
   }, [])
 
-  const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight', value: string) => {
+  const setSetWarmup = useCallback((exIdx: number, setIdx: number, on: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetWarmup(ex.sets, setIdx, on) })),
+    }))
+  }, [])
+
+  const setSetRpe = useCallback((exIdx: number, setIdx: number, rpe: number | undefined) => {
+    setFormData((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: setFormSetRpe(ex.sets, setIdx, rpe) })),
+    }))
+  }, [])
+
+  const updateSet = useCallback((exIdx: number, setIdx: number, field: 'reps' | 'weight' | 'duration' | 'distance', value: string) => {
     setFormData((prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex, i) =>
@@ -209,7 +222,7 @@ export default function EditWorkout() {
     : originalStartedAt || new Date().toISOString(),
     exercises: formData.exercises.map((ex) => ({
     ...ex,
-    sets: ex.sets.map((s) => ({ ...s, weight: displayToLbs(s.weight, settings.weight_unit) })),
+    sets: ex.sets.map((s) => formSetToReq(s, settings.weight_unit)),
     })),
     }
     await client.workoutAPI.update(Number(id), payload)
@@ -233,14 +246,17 @@ export default function EditWorkout() {
     void save.run()
   }
 
-  if (loadError) {
+  if (settingsGate.retrying) return <Loading />
+  const settingsError: UiMessage | null = settingsGate.failed ? { key: 'errors.unknown' } : null
+  const shownLoadError = loadError ?? settingsError
+  if (shownLoadError) {
     return (
       <Screen maxWidth="medium">
         <ErrorState
           size="page"
           title={t('workouts.detail.loadFailed')}
-          message={uiMessage(loadError)}
-          onRetry={() => { setLoadError(null); setRetryKey((k) => k + 1) }}
+          message={uiMessage(shownLoadError)}
+          onRetry={settingsError ? settingsGate.retry : () => { setLoadError(null); setInitialLoading(true); setRetryKey((k) => k + 1) }}
           secondary={<Button title={t('workouts.detail.backToWorkouts')} variant="secondary" onPress={goBack} />}
         />
       </Screen>
@@ -252,21 +268,18 @@ export default function EditWorkout() {
 
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
   const rowKeys = occurrenceKeys(selectedIds)
-  const totalSets = formData.exercises.reduce((sum, ex) => sum + ex.sets.length, 0)
-  const totalWeight = formData.exercises.reduce(
-    (sum, ex) => sum + ex.sets.reduce((s, set) => s + (set.weight || 0), 0),
-    0
-  )
+  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, settings.weight_unit)
   const counts = {
-    exercises: t('common.count.exercises', { count: formData.exercises.length }),
-    sets: t('common.count.sets', { count: totalSets }),
+    exercises: t('common.count.exercises', { count: exerciseCount }),
+    sets: t('common.count.sets', { count: setCount }),
   }
-  const summary = totalWeight > 0
-    ? t('workouts.form.summaryWithWeight', { ...counts, weight: Math.round(totalWeight), unit: wUnit })
+  const summary = volume > 0
+    ? t('workouts.form.summaryWithWeight', { ...counts, weight: volume, unit: wUnit })
     : t('workouts.form.summary', counts)
 
   return (
     <Screen maxWidth="medium">
+      <KeyboardAvoid androidOnly>
       <ScrollView
         ref={scrollRef}
         style={scrollBleed} showsVerticalScrollIndicator={false}
@@ -309,8 +322,8 @@ export default function EditWorkout() {
 
             {/* Date + duration share a row (matches the Log form). Editing the date only
                 shifts the day; the original time-of-day is preserved on submit. */}
-            <View className="flex-row gap-3">
-              <View className={wide ? 'w-44' : 'flex-[2]'}>
+            <View className={narrow ? 'gap-3' : 'flex-row gap-3'}>
+              <View className={wide ? 'w-44' : narrow ? '' : 'flex-[2]'}>
                 <FieldHeader icon={CalendarDays} label={t('workouts.form.date')} />
                 <DateInput
                   value={formData.date}
@@ -318,7 +331,7 @@ export default function EditWorkout() {
                   maximumDate={new Date()}
                 />
               </View>
-              <View className={wide ? 'w-36' : 'flex-1'}>
+              <View className={wide ? 'w-36' : narrow ? '' : 'flex-1'}>
                 {/* "min" already rides the value, so the label stays just "Duration". */}
                 <FieldHeader icon={Clock} label={t('workouts.form.duration')} />
                 <DurationField
@@ -386,9 +399,12 @@ export default function EditWorkout() {
                 onNotesChange={updateExNotes}
                 onAddSet={addSet}
                 onRemoveSet={removeSet}
+                onSetWarmup={setSetWarmup}
+                onSetRpe={setSetRpe}
                 onUpdateSet={updateSet}
                 onRestChange={setExRest}
                 inputAccessoryViewID={KEYPAD_DONE_ID}
+                typedSets
               />
               {/* Thumb-zone duplicate of Add Exercise: the header button scrolls away
                   as cards stack up, so the "next exercise" tap lands where the thumb
@@ -416,6 +432,7 @@ export default function EditWorkout() {
         <Button title={t('common.cancel')} variant="secondary" className={wide ? 'min-w-32' : 'flex-1'} onPress={goBack} />
         <Button title={t('common.saveChanges')} className={wide ? 'min-w-40' : 'flex-1'} onPress={handleSubmit} loading={save.busy} />
       </View>
+      </KeyboardAvoid>
 
       {/* iOS-only Done bar docked above the numeric keypads (they have no return key). */}
       <KeyboardDoneAccessory nativeID={KEYPAD_DONE_ID} />

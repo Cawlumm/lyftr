@@ -16,7 +16,7 @@ export default defineConfig({
     starlight({
       title: 'Lyftr',
       description:
-        'Self-hosted, open-source workout & nutrition tracker — a free, no-subscription alternative to Hevy and Strong.',
+        'Self-hosted, open-source workout & nutrition tracker — a free, self-hosted alternative to subscription workout apps.',
       logo: { src: './src/assets/logo.svg', replacesTitle: true },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Cawlumm/lyftr' },
@@ -63,6 +63,8 @@ export default defineConfig({
           items: [
             { label: 'FAQ', slug: 'faq' },
             { label: 'Support Lyftr', slug: 'support' },
+            { label: 'Privacy policy', slug: 'privacy' },
+            { label: 'Delete your account', slug: 'delete-account' },
           ],
         },
       ],

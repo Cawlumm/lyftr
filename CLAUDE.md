@@ -13,6 +13,7 @@ Every rule below was paid for by a bug. Where one names a file, that file is the
 **Backend**
 - Handlers use `utils.OK(c, data)` / `utils.BadRequest(c, msg)`. Routes: public under `/api/v1/auth/`, protected under `/api/v1/` (JWT). `admin/...` routes need auth but have no role check yet.
 - Weight is stored in **lbs**; the unit is a frontend convention. Convert via `lbsToDisplay`/`displayToLbs` in `packages/shared/src/utils/weight.ts` using `user_settings.weight_unit` — never store display values.
+- The exercise catalog is open-exercise-db's **static snapshot only** (`OEDB_CATALOG_URLS`; its hosted API is retired): import, browse, search and get all read the local `exercises` table, and thumbnails are fetched from the stored `image_url`. Never add a live call to an oedb API.
 - `exercise_id` FKs reference `exercises(id)` with **no ON DELETE CASCADE** — never wipe/DELETE from `exercises` while workout/program data exists. A row oedb stops listing is hidden (`exercises.upstream_missing_at`, hidden from `List` only), never deleted; `markUpstreamMissing` is the one place that decides, and it refuses an export under half of what is held (`ErrCatalogShrank`) unless an operator confirms with `?confirm_removals=true`.
 - Migrations go in `db/migrations.go` — append only, never modify existing.
 
@@ -63,7 +64,7 @@ Many locales write `12,5`, and on Android `decimal-pad` there is often no full s
 
 In `packages/shared/src/utils/number.ts`, imported from `@lyftr/shared`: **`sanitizeNumericInput(raw, mode)`** — typed text → canonical. Every numeric `TextInput` on mobile goes through it; there is no second copy.
 
-The display half (stored number → reader's notation) is **not merged yet**, so there is no shared formatter. A screen that needs one is writing the first: put it in this module, not the screen. Do not document it here before it lands.
+**`formatNumber(n, { decimals, grouped })`** — the display half, stored number → the app language's notation (`12.5` / `12,5`), in the same module. A screen that needs a number for a reader calls it; a screen that writes its own is a second copy.
 
 ### Gotchas
 
@@ -114,6 +115,17 @@ Silence is not a verdict: signing out on it ends a live workout whenever someone
 
 ---
 
+## Tracking types — read before showing or counting a set
+
+**The rule: the exercise says what to ask for; the set says what it is.** Inputs come from the exercise's resolved tracking type (`weight_reps`, `reps`, `time`, `distance_time`, `time_weight`). How a logged set reads, and whether it counts in a stat, comes from the fields the set holds, never from the type. A type can change (override, import, merge) and old sets must still read correctly; nothing rewrites logged sets when a type changes. Distance is stored in **meters**, duration in seconds; the display unit follows the weight unit (kg → km, lb → mi).
+
+### Single points of truth
+
+- **Go** `backend/stores/tracking_type.go`: `TrackingTypes`, `ValidTrackingType`, `DefaultTrackingType` (catalog rows get theirs from the sync, every sync), `ResolvedTrackingTypeSQL` (the per-user override join, in one place). A test holds the Go list to `trackingTypes.json`.
+- **`packages/shared/src/utils/trackingType.ts`** (list in `trackingTypes.json`): `trackingTypeOf(exercise)` is the only reader of `exercise.tracking_type` (missing or unknown is `weight_reps`); `setInputs(type)` says which inputs to render; `countsForWeightStats(set)` is `!is_warmup && reps >= 1` (SQL twin `s.is_warmup = 0 AND s.reps >= 1`, no join on type); `isSetLogged(set, type)`; `formatSet(set, { unit, t })` and `paceLabel`. No screen branches on the type string or writes its own set label.
+- **`utils/distance.ts`**: `metersToDisplay` / `displayToMeters` / `distanceUnitLabel`. **`utils/duration.ts`**: the digit mask (`sanitizeDurationInput`, `durationDigitsToSeconds`, `secondsToDurationDigits`) — digits fill from the right as `h mm ss`, because Android `decimal-pad` has no colon. Both fold digits through `number.ts`.
+- The catalog default is a pure function of what the snapshot provides, so a sync cannot lose it; a user's choice for a catalog exercise lives in `exercise_tracking_overrides`, never on the shared row. **The server never zeroes fields a type "should not" have.**
+
 ## Form pages — read before adding a screen
 
 **The rule: a new form page is a route file that wires data to a form built from the shared pieces; it does not re-implement the page around it.**
@@ -134,6 +146,19 @@ Silence is not a verdict: signing out on it ends a live workout whenever someone
 - **Create and edit are one form:** they share one component with a `mode` prop and one pure validator (`CustomExerciseForm` + `validateCustomExercise`). The edit route only loads the record and renders the form.
 
 `settings/name.tsx` is the second page on the scaffold. Other forms predate it; move them when you touch them.
+
+## Tabs and cross-tab links — read before linking into another tab
+
+**The rule: a link into another tab opens its target as that tab's whole stack, so Back returns to the tab the link came from, and no tab is ever left stranded on the stack such a link opened.**
+
+Each tab is a Stack. Left alone, expo-router resolves a link into an unvisited tab to `[target]` and into a visited one to `[index, target]`, so the same card's Back went to Home or to the list depending on history, and `[target]` stuck: the tab showed the detail on every later visit and re-tapping could not pop it (#301).
+
+- **Single point of truth: `apps/app/src/lib/tabStacks.ts`**, wired as `UNSTABLE_router` + `screenListeners` on `<Tabs>` in `app/(tabs)/_layout.tsx`. Call sites do nothing special: a plain `router.navigate(href)` (or a `linkProps`/`Link` href) into another tab gets the rule.
+  - A link into a tab at rest (no stack, only its root, or a stack a link left) makes it `[target]`, tagged as opened by a link, and the origin tab goes into the tab history just before it, so Back (in-app, Android hardware, browser) returns there. A tab-bar switch keeps the platform `backBehavior` (native `firstRoute`: Back goes Home).
+  - A tab mid-task (its root plus more screens: an edit form, the active workout) keeps its stack and the link pushes on top: clearing it would drop unsaved work.
+  - Switching to, or re-tapping, a tab still on a stack a link opened resets it to the root. Every other stack is kept on switch (HIG) and a re-tap pops it as usual, including a cold deep link's `[target]` (a URL or refresh on `/workouts/new` is the user's own place; tab stacks have no `anchor`).
+- Use `router.navigate` for cross-tab links, not `push`: push puts a second copy on a tab mid-task.
+- `UNSTABLE_router` is expo-router's (vendored React Navigation) router override; `tabStacks.test.ts` drives the real vendored `TabRouter`, so an upgrade that changes the action shapes fails there first. `e2e/tab-stacks.spec.ts` holds the web behaviour.
 
 ## Demo mode and registration
 
@@ -236,7 +261,7 @@ Then push and **watch the run** (`gh pr checks <n>` or a Monitor). Pushing is no
   ```
 
 - **App jobs:** Playwright runs against the compose stack (nginx + Expo web export + backend) as three `e2e-shard` jobs (`--shard=N/3`) in the official `mcr.microsoft.com/playwright` image tagged to the lockfile's `@playwright/test`; `e2e-app` only aggregates them and carries the required check name. Never put `playwright install-deps` back — apt against the runner's mirror trickled at ~80 KB/s and timed the job out. `perf.spec.ts` holds LCP/CLS tripwires; `polish.spec.ts` walks every route at four widths in both themes. `web-export` builds the export and enforces the bundle budget in `apps/app/perf-budget.json`.
-- **The e2e stack never calls the hosted open-exercise-db** (metered free tier; an empty `OEDB_BASE_URL` means production). `apps/app/e2e/oedb-stub/` is overlaid on the compose stack, and a CI step fails the shard if the stub never served the backend's snapshot manifest. Run e2e locally with that overlay too (docs/TESTING.md).
+- **The e2e stack never reads the published open-exercise-db catalog** (an empty `OEDB_CATALOG_URLS` means GitHub Pages). `apps/app/e2e/oedb-stub/` is overlaid on the compose stack, and a CI step fails the shard if the stub never served the backend's snapshot manifest, or was asked for the retired API's `/api/v1/`. Run e2e locally with that overlay too (docs/TESTING.md).
 - **e2e is path-filtered** to `backend/**` or `apps/app/**` (and `packages/shared/**` via the mobile filter). A native-only change still runs it; jest and type-check stand behind native code.
 - **Markdown-only *pushes* run nothing** (`paths-ignore`), but pull requests always run, deliberately: `main` requires these checks, and a workflow skipped at the trigger leaves them Pending forever, so a docs-only PR could never merge. The per-job `changes` filter keeps that run near-free.
 

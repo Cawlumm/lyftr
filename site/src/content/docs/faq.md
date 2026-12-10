@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Common questions about self-hosting Lyftr, the open-source Hevy / Strong alternative.
+description: Common questions about self-hosting Lyftr, the open-source, self-hosted workout tracker.
 ---
 
 ## Is Lyftr really free?
@@ -8,13 +8,12 @@ description: Common questions about self-hosting Lyftr, the open-source Hevy / S
 Yes. Lyftr is open source under the **MIT license**. No subscription, no paywalled features, no
 "your export is a Pro feature." You run it yourself.
 
-## How is it different from Hevy, Strong, Wger, or FitNotes?
+## How is it different from other workout trackers?
 
-- **Hevy / Strong** — polished, but cloud-only, increasingly paywalled, and your data lives on
-  someone else's server.
-- **Wger** — a solid self-hosted option; Lyftr's focus is a more modern, mobile-first UI and a
-  simpler one-command deploy.
-- **FitNotes** — local-only, with no sync or server deployment story.
+- **Cloud subscription apps** — often polished, but your data lives on someone else's server and
+  features tend to drift behind a paywall.
+- **Other open-source or self-hosted trackers** — you own your data there too. Lyftr's focus is a
+  modern, mobile-first UI and a simple one-command deploy.
 
 Lyftr is for people who want a modern, mobile-first workout tracker they **fully own** and can run
 on a $5 VPS or a Raspberry Pi.
@@ -47,10 +46,16 @@ are the same app, so features match. iOS is planned via TestFlight / the App Sto
 images are built for amd64, arm64 and armv7, so it runs on a Raspberry Pi, a VPS, a Synology NAS,
 Proxmox, and local Mac/Linux/Windows.
 
-## Can I import my data from Strong or Hevy?
+## Can I export my data? Can I import from another app?
 
-Not yet. Importing Strong's CSV export, and a full export and import of your own data, are
-planned. Until then your data is the SQLite file itself, which you can open with any SQLite tool.
+You can export. In the app, **Settings > Import & export** gives you everything as JSON (workouts,
+programs, weight, food, settings) or your workouts as a CSV with one row per set. The JSON
+is the exact copy of your data; the CSV is lossy (workouts only, durations rounded to the minute).
+Exercise photos are not included. On the server,
+`lyftr-api export --email you@example.com` writes the same files. Your data is also the SQLite file
+itself, which you can open with any SQLite tool.
+
+Importing is not there yet. Importing workout history from a CSV, and your own JSON back in, are planned.
 
 ## How do I get help?
 

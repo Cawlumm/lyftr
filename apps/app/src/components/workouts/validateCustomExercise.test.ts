@@ -1,6 +1,18 @@
-import { cleanName, cleanStep, validateCustomExercise } from './validateCustomExercise'
+import { TRACKING_TYPES } from '@lyftr/shared'
+import { categoryTrackingType, cleanName, cleanStep, validateCustomExercise } from './validateCustomExercise'
 
 describe('validateCustomExercise', () => {
+  it('validateCustomExercise accepts every tracking type and rejects an unknown one', () => {
+    for (const trackingType of TRACKING_TYPES) expect(validateCustomExercise({ name: 'X', muscle: 'calves', trackingType })).toEqual({})
+    expect(validateCustomExercise({ name: 'X', muscle: 'calves', trackingType: 'laps' })).toEqual({ trackingType: 'unknown' })
+  })
+
+  it('starts a category from the type the server gives it', () => {
+    expect(categoryTrackingType('cardio')).toBe('distance_time')
+    expect(categoryTrackingType('stretching')).toBe('time')
+    expect(categoryTrackingType('strength')).toBe('weight_reps')
+  })
+
   it('needs a name that is not only spaces, and a muscle', () => {
     expect(validateCustomExercise({ name: '   ', muscle: null })).toEqual({ name: 'required', muscle: 'required' })
     expect(validateCustomExercise({ name: 'Soleus Slouch', muscle: null })).toEqual({ muscle: 'required' })

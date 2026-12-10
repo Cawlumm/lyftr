@@ -35,6 +35,8 @@ export interface ServerInfo {
   exercise_history?: boolean
   // Optional: read through yearReview(); an older server has no /stats/year endpoint.
   year_review?: boolean
+  // Optional: read through dataImport(); an older server has no /import endpoints.
+  data_import?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -126,7 +128,7 @@ export const apiErrorMessage = (err: any, fallback: string, detail: MessageDetai
     }
     // A reverse proxy answers with its own HTML page when the app behind it is down,
     // restarting, or was never there — the body is a document, not our {"error"} envelope.
-    // wger's client models this case explicitly (ErrorType.html) because self-hosted setups
+    // Other self-hosted clients model this case explicitly because self-hosted setups
     // meet it every time the stack is updated. Falling through to the caller's fallback
     // would report "Couldn't save your workout", hiding an infrastructure problem behind
     // what reads as an app bug.
@@ -197,9 +199,9 @@ const LOGOUT_TIMEOUT = 5000
 // a dead spot in their gym's wifi. Verified: before this, restoring connectivity after a
 // hung refresh dropped a live workout straight to the login screen.
 //
-// wger's Flutter client draws the same line and says so in the same terms — "pure network
-// errors keep the session intact so offline use continues to work" — but puts 5xx on the
-// revoked side, clearing on any non-200. We deliberately keep 5xx here, because both these
+// Other self-hosted clients draw the same line for pure network errors (the session stays intact
+// so offline use continues to work) but put 5xx on the revoked side, clearing on any non-200.
+// We deliberately keep 5xx here, because both these
 // apps talk to a box the user owns: `docker compose up -d` to update the backend means a
 // reverse proxy answering 502 for a few seconds, and that must not sign someone out
 // mid-workout. A genuinely dead refresh token still 401s, so nothing is left hanging.
@@ -269,8 +271,8 @@ export function createClient(
   // without this each one opens its own refresh: five round-trips where one would do, five
   // rotations of a token the server invalidates as it reissues it, and last-writer-wins
   // over the storage key. On the network this bug is actually about, it is also five
-  // separate REQUEST_TIMEOUT waits. wger's Flutter client shares one future the same way
-  // (`_refreshInFlight ??= _runRefresh().whenComplete(...)`), and it is what the axios
+  // separate REQUEST_TIMEOUT waits. Sharing one in-flight promise is the usual fix
+  // (`refreshInFlight ??= run().finally(...)`), and it is what the axios
   // ecosystem's isRefreshing-flag-plus-queue recipe reduces to once the queue is a promise.
   let refreshInFlight: Promise<string> | null = null
 
@@ -370,6 +372,48 @@ export function createClient(
     logout:   (refreshToken: string) => api.post('/auth/logout', { refresh_token: refreshToken }, { timeout: LOGOUT_TIMEOUT }),
   }
 
+  const exportAPI = {
+    // The body as text, exactly as the server wrote it: axios would otherwise parse the JSON
+    // export and hand back an object that would have to be written out again. A failure is
+    // still parsed, so apiErrorMessage can read its code.
+    download: (format: 'json' | 'csv') =>
+      api.get<string>('/export', {
+        params: { format },
+        timeout: EXPORT_TIMEOUT,
+        responseType: 'text',
+        transformResponse: [(body: unknown, _headers: unknown, status?: number) => {
+          if (status === undefined || (status >= 200 && status < 300) || typeof body !== 'string') return body
+          try { return JSON.parse(body) } catch { return body }
+        }],
+      }).then((r) => r.data),
+  }
+
+  // An import parses, matches and writes years of history in one request: ~9 s alone and ~40 s
+  // beside other traffic for a large file. A timed-out import may still finish on the server;
+  // running it again is safe because workouts already imported are skipped.
+  const IMPORT_TIMEOUT = 180000
+  // A preview only parses and matches (the server answers in seconds) and writes nothing, so a
+  // dead connection should say so within a minute, not three.
+  const PREVIEW_TIMEOUT = 60000
+
+  // `part` is the FormData file part: a File on web, a { uri, name, type } descriptor on React
+  // Native. Options ride as one JSON field, and only when there are any. No Content-Type is
+  // set by hand beyond multipart/form-data, for the reason given at uploadPhoto.
+  const importForm = (part: unknown, options?: types.ImportOptions) => {
+    const form = new FormData()
+    form.append('file', part as Blob)
+    if (options && Object.keys(options).length > 0) form.append('options', JSON.stringify(options))
+    return form
+  }
+  const importConfig = (timeout: number) => ({ timeout, headers: { 'Content-Type': 'multipart/form-data' } })
+
+  const importAPI = {
+    preview: (part: unknown, options?: types.ImportOptions) =>
+      api.post<{ data: types.ImportPreview }>('/import/preview', importForm(part, options), importConfig(PREVIEW_TIMEOUT)).then(unwrap),
+    run: (part: unknown, options: types.ImportOptions) =>
+      api.post<{ data: types.ImportResult }>('/import', importForm(part, options), importConfig(IMPORT_TIMEOUT)).then(unwrap),
+  }
+
   const userAPI = {
     me:             () => api.get<{ data: types.User }>('/me').then(unwrap),
     getSettings:    () => api.get<{ data: types.UserSettings }>('/settings').then(unwrap),
@@ -443,6 +487,11 @@ export function createClient(
   // upstream that outlasts the global 20s without anything being wrong.
   const UPLOAD_TIMEOUT = 60000
 
+  // An export reads the whole account and streams it back: tens of MB for years of history,
+  // which a phone on a slow link needs longer for than the global 20s. Still bounded, so a
+  // dropped connection settles and the button comes back.
+  const EXPORT_TIMEOUT = 120000
+
   // A request that asks for many rows gets the bulk bound instead of the global 20s.
   // The dashboard pulls 84 workouts with their exercises and sets, and the weight page
   // pulls up to 1000 logs — both are megabyte-scale on a full account and neither is a
@@ -453,11 +502,11 @@ export function createClient(
 
   // One screenful and change. Small enough that the first page of the picker arrives
   // in one round trip, large enough that scrolling does not fetch constantly. The
-  // server caps a page at 100, which is open-exercise-db's own per_page ceiling.
+  // server caps a page at 100.
   const DEFAULT_EXERCISE_PAGE_SIZE = 50
 
   const exerciseAPI = {
-    // Every call goes to the server, which queries open-exercise-db and returns one
+    // Every call goes to the server, which searches its copy of the catalog and returns one
     // page. There is deliberately no client-side catalog here: the previous version
     // fetched all ~873 rows once and filtered them in memory, which made every app
     // instance a copy of a database it does not own and put the whole catalog behind
@@ -510,6 +559,11 @@ export function createClient(
         headers: { 'Content-Type': 'multipart/form-data' },
       }).then(unwrap)
     },
+    // The signed-in user's own tracking type for a catalog exercise; a custom one is changed
+    // through its form and the server answers 400.
+    setTrackingType: (id: number, trackingType: string) =>
+      api.put<{ data: types.Exercise }>(`/exercises/${id}/tracking-type`, { tracking_type: trackingType }).then(unwrap),
+    clearTrackingType: (id: number) => api.delete<{ data: types.Exercise }>(`/exercises/${id}/tracking-type`).then(unwrap),
     deletePhoto: (id: number) => api.delete<{ data: types.Exercise }>(`/exercises/${id}/photo`).then(unwrap),
     // The route needs the bearer token, so an <Image uri> cannot fetch it; the caller turns the Blob
     // into a data URI. photoId is the cache buster: it changes whenever the picture does.
@@ -582,6 +636,8 @@ export function createClient(
     api,
     authAPI,
     userAPI,
+    exportAPI,
+    importAPI,
     workoutAPI,
     exerciseAPI,
     programAPI,

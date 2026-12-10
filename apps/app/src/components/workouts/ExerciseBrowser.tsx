@@ -66,7 +66,7 @@ const BrowseRow = memo(function BrowseRow({ exercise, card = false }: { exercise
     >
       <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
       <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={1}>{exercise.name}</AppText>
+        <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
         <View className="mt-0.5 flex-row flex-wrap items-center gap-1.5">
           {exercise.is_custom ? <CustomBadge /> : null}
           <View className="rounded border border-surface-border bg-surface-muted px-1.5 py-0.5">

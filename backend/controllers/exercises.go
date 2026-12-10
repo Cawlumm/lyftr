@@ -267,6 +267,9 @@ func customExerciseFailure(c *gin.Context, err error, name string) bool {
 		utils.Fail(c, utils.CodeExerciseNotFound, nil)
 	case errors.Is(err, stores.ErrNotCustom):
 		utils.Fail(c, utils.CodeExerciseNotCustom, nil)
+	case errors.Is(err, stores.ErrTrackingNotOverridable):
+		// An own custom exercise is not a valid target here: its type is edited with it.
+		utils.Fail(c, utils.CodeInvalidExerciseID, nil)
 	case errors.Is(err, stores.ErrNameTaken):
 		utils.Fail(c, utils.CodeExerciseNameTaken, map[string]any{"name": name})
 	case errors.Is(err, stores.ErrCustomLimit):
@@ -361,6 +364,37 @@ func (h *Handler) UpdateExercise(c *gin.Context) {
 	}
 	e, err := h.s.Exercise.UpdateCustom(middleware.UserID(c), id, req)
 	if customExerciseFailure(c, err, req.Name) {
+		return
+	}
+	utils.OK(c, e)
+}
+
+// SetExerciseTrackingType records the caller's own tracking type for a catalog exercise.
+func (h *Handler) SetExerciseTrackingType(c *gin.Context) {
+	id, ok := exerciseIDParam(c)
+	if !ok {
+		return
+	}
+	var req models.SetTrackingTypeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BindError(c, err)
+		return
+	}
+	e, err := h.s.Exercise.SetTrackingOverride(middleware.UserID(c), id, strings.ToLower(strings.TrimSpace(req.TrackingType)), requestLocale(c))
+	if customExerciseFailure(c, err, "") {
+		return
+	}
+	utils.OK(c, e)
+}
+
+// ClearExerciseTrackingType removes the caller's override, so the exercise reads as its own type.
+func (h *Handler) ClearExerciseTrackingType(c *gin.Context) {
+	id, ok := exerciseIDParam(c)
+	if !ok {
+		return
+	}
+	e, err := h.s.Exercise.ClearTrackingOverride(middleware.UserID(c), id, requestLocale(c))
+	if customExerciseFailure(c, err, "") {
 		return
 	}
 	utils.OK(c, e)

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import {
   ArrowLeft,
   CalendarDays,
   Clock,
+  Database,
   AlertTriangle,
   Dumbbell,
   KeyRound,
@@ -16,6 +17,7 @@ import {
   Plus,
   Scale,
   Server,
+  ShieldCheck,
   Star,
   Timer,
   Trash2,
@@ -59,6 +61,7 @@ import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCac
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
+import { PRIVACY_URL } from '../../../src/lib/siteLinks'
 
 const BACK_HIT = touchTarget(66, 19)
 const REST_PRESETS = [60, 90, 120, 180]
@@ -502,9 +505,31 @@ export default function SettingsScreen() {
 
           {user?.is_admin ? <ExerciseCacheAdmin /> : null}
 
+          {/* Data */}
+          <SettingsGroup title={t('settings.data.group')}>
+            <SettingsRow
+              icon={Database}
+              label={t('settings.data.row.label')}
+              description={t('settings.data.row.description')}
+              chevron
+              href="/settings/data"
+              onPress={() => router.push('/settings/data')}
+            />
+          </SettingsGroup>
+
           {/* Account actions */}
           <SettingsGroup title={t('settings.danger.actionsTitle')}>
             <SettingsRow icon={LogOut} tint="muted" label={t('settings.signOut.label')} onPress={() => logout()} chevron />
+            <SettingsRow
+              icon={ShieldCheck}
+              tint="muted"
+              label={t('settings.privacy.label')}
+              description={t('settings.privacy.description')}
+              href={PRIVACY_URL}
+              onPress={() => { Linking.openURL(PRIVACY_URL).catch(() => {}) }}
+              chevron
+              divider
+            />
             <SettingsRow
               icon={Trash2}
               label={t('settings.deleteAccount.label')}

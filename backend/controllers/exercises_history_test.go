@@ -47,7 +47,7 @@ func callHistory(t *testing.T, h gin.HandlerFunc, uid int64, id, query string) *
 	return w
 }
 
-func dataOf(t *testing.T, w *httptest.ResponseRecorder) any {
+func historyDataOf(t *testing.T, w *httptest.ResponseRecorder) any {
 	t.Helper()
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
@@ -63,7 +63,7 @@ func TestGetExerciseSummary_happyPath(t *testing.T) {
 	seedHistoryWorkout(t, uid, ex, now.AddDate(0, 0, -40), 0, histSet{100, 5})
 	seedHistoryWorkout(t, uid, ex, now.AddDate(0, 0, -2), 0, histSet{110, 5}, histSet{60, 10})
 
-	data := dataOf(t, callHistory(t, th.GetExerciseSummary, uid, fmt.Sprint(ex), "")).(map[string]any)
+	data := historyDataOf(t, callHistory(t, th.GetExerciseSummary, uid, fmt.Sprint(ex), "")).(map[string]any)
 	if data["workouts"] != float64(2) || data["bodyweight"] != false {
 		t.Errorf("data = %v", data)
 	}
@@ -87,7 +87,7 @@ func TestGetExerciseSummary_emptyAndUnknown(t *testing.T) {
 	uid := createTestUser(t)
 	ex := createTestExercise(t)
 	for _, id := range []string{fmt.Sprint(ex), "424242"} {
-		data := dataOf(t, callHistory(t, th.GetExerciseSummary, uid, id, "")).(map[string]any)
+		data := historyDataOf(t, callHistory(t, th.GetExerciseSummary, uid, id, "")).(map[string]any)
 		recs := data["records"].([]any)
 		if data["workouts"] != float64(0) || data["last"] != nil || len(recs) != 6 || recs[0].(map[string]any)["weight"] != nil {
 			t.Errorf("empty summary = %v", data)
@@ -141,7 +141,7 @@ func TestGetExerciseProgress_windowAndEmpty(t *testing.T) {
 	seedHistoryWorkout(t, uid, ex, now.AddDate(0, 0, -100), 0, histSet{100, 5})
 	seedHistoryWorkout(t, uid, ex, now.AddDate(0, 0, -3), 0, histSet{110, 5})
 
-	all := dataOf(t, callHistory(t, th.GetExerciseProgress, uid, fmt.Sprint(ex), "")).(map[string]any)
+	all := historyDataOf(t, callHistory(t, th.GetExerciseProgress, uid, fmt.Sprint(ex), "")).(map[string]any)
 	if all["bucket"] != "workout" || len(all["points"].([]any)) != 2 {
 		t.Fatalf("all = %v", all)
 	}
@@ -151,18 +151,18 @@ func TestGetExerciseProgress_windowAndEmpty(t *testing.T) {
 	if pt["count"] != float64(1) || pt["est_1rm"] == nil || pt["is_record"] != true {
 		t.Errorf("point = %v", pt)
 	}
-	month := dataOf(t, callHistory(t, th.GetExerciseProgress, uid, fmt.Sprint(ex), "?days=30")).(map[string]any)
+	month := historyDataOf(t, callHistory(t, th.GetExerciseProgress, uid, fmt.Sprint(ex), "?days=30")).(map[string]any)
 	if len(month["points"].([]any)) != 1 || month["last_started_at"] == nil {
 		t.Errorf("30 days = %v", month)
 	}
 	for _, q := range []string{"?days=0", "?days=abc", "?days=99999", "?days=-5"} {
-		d := dataOf(t, callHistory(t, th.GetExerciseProgress, uid, fmt.Sprint(ex), q)).(map[string]any)
+		d := historyDataOf(t, callHistory(t, th.GetExerciseProgress, uid, fmt.Sprint(ex), q)).(map[string]any)
 		if len(d["points"].([]any)) != 2 {
 			t.Errorf("%s should fall back to all, got %v", q, d)
 		}
 	}
 
-	empty := dataOf(t, callHistory(t, th.GetExerciseProgress, uid, "424242", "")).(map[string]any)
+	empty := historyDataOf(t, callHistory(t, th.GetExerciseProgress, uid, "424242", "")).(map[string]any)
 	if empty["bucket"] != "workout" || len(empty["points"].([]any)) != 0 || empty["last_started_at"] != nil {
 		t.Errorf("empty = %v", empty)
 	}
@@ -178,7 +178,7 @@ func TestGetExerciseWorkouts_pagingAndFallbacks(t *testing.T) {
 		ids = append(ids, seedHistoryWorkout(t, uid, ex, now.AddDate(0, 0, -(30-i)), 0, histSet{100, 5}))
 	}
 	list := func(q string) []any {
-		return dataOf(t, callHistory(t, th.GetExerciseWorkouts, uid, fmt.Sprint(ex), q)).([]any)
+		return historyDataOf(t, callHistory(t, th.GetExerciseWorkouts, uid, fmt.Sprint(ex), q)).([]any)
 	}
 	if got := list(""); len(got) != 20 || got[0].(map[string]any)["workout_id"] != float64(ids[24]) {
 		t.Errorf("default page = %d", len(got))
@@ -205,7 +205,7 @@ func TestGetExerciseWorkouts_pagingAndFallbacks(t *testing.T) {
 			t.Errorf("%s is past the end, got %d items", q, len(got))
 		}
 	}
-	if got := dataOf(t, callHistory(t, th.GetExerciseWorkouts, uid, "424242", "")).([]any); got == nil || len(got) != 0 {
+	if got := historyDataOf(t, callHistory(t, th.GetExerciseWorkouts, uid, "424242", "")).([]any); got == nil || len(got) != 0 {
 		t.Errorf("unknown = %#v", got)
 	}
 }

@@ -88,6 +88,45 @@ describe('FormPage', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
   })
 
+  describe('footer width', () => {
+    const order = async (width: number) => {
+      jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 })
+      await render(<Page secondary={{ label: 'Cancel', onPress: jest.fn() }} />)
+      const all = screen.getAllByRole('button')
+      return { save: all.indexOf(screen.getByRole('button', { name: 'Save' })), cancel: all.indexOf(screen.getByRole('button', { name: 'Cancel' })) }
+    }
+    afterEach(() => jest.restoreAllMocks())
+    it('stacks the primary above Cancel on a 320 screen', async () => {
+      const o = await order(320)
+      expect(o.save).toBeLessThan(o.cancel)
+    })
+    it('keeps Cancel beside the primary, before it, at 390', async () => {
+      const o = await order(390)
+      expect(o.cancel).toBeLessThan(o.save)
+    })
+    it('keeps the pair on one row at 360 and stacks at 359', async () => {
+      const row = await order(360)
+      expect(row.cancel).toBeLessThan(row.save)
+      await screen.unmount()
+      const stacked = await order(359)
+      expect(stacked.save).toBeLessThan(stacked.cancel)
+    })
+    it('does the same for the retry button beside an error', async () => {
+      const retryOrder = async (width: number) => {
+        jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 })
+        const r = await render(<Page error="Nope" onRetry={jest.fn()} />)
+        const all = screen.getAllByRole('button')
+        const o = { save: all.indexOf(screen.getByRole('button', { name: 'Save' })), retry: all.indexOf(screen.getByRole('button', { name: 'Try again' })) }
+        await r.unmount()
+        return o
+      }
+      const row = await retryOrder(360)
+      expect(row.retry).toBeLessThan(row.save)
+      const stacked = await retryOrder(359)
+      expect(stacked.save).toBeLessThan(stacked.retry)
+    })
+  })
+
   it('Back goes back', async () => {
     await render(<Page />)
     await fireEvent.press(screen.getByRole('button', { name: 'Go back' }))
