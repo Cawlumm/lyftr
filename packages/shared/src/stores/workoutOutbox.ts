@@ -114,11 +114,13 @@ export function createWorkoutOutbox(storage: StorageAdapter, deps: WorkoutOutbox
   let chain: Promise<unknown> = Promise.resolve()
 
   return create<WorkoutOutboxStore>((set, get) => {
-    const mutate = (change: (entries: types.OutboxEntry[]) => types.OutboxEntry[]): Promise<void> => {
+    // `readOnly` (hydrate) writes only to drop unreadable entries.
+    const mutate = (change: (entries: types.OutboxEntry[]) => types.OutboxEntry[], readOnly = false): Promise<void> => {
       const run = chain.then(async () => {
-        const { entries } = parseEntries(await storage.get(WORKOUT_OUTBOX_KEY))
+        const { entries, dropped } = parseEntries(await storage.get(WORKOUT_OUTBOX_KEY))
         const next = change(entries)
-        if (next.length) await storage.set(WORKOUT_OUTBOX_KEY, JSON.stringify(next))
+        if (readOnly && !dropped) { /* nothing to clean */ }
+        else if (next.length) await storage.set(WORKOUT_OUTBOX_KEY, JSON.stringify(next))
         else await storage.remove(WORKOUT_OUTBOX_KEY)
         set({ entries: next })
       })
@@ -139,15 +141,21 @@ export function createWorkoutOutbox(storage: StorageAdapter, deps: WorkoutOutbox
       try {
         await mutate(all => all.map(e => {
           if (e.client_id !== clientId) return e
+          // Who is signed in and which server is current can change between a flush's check and
+          // this send (sign-out, server switch); the entry only ever goes to its own account and server.
+          const { userId, serverUrl } = deps.identity()
+          if (userId !== e.user_id || serverUrl !== e.server_url) return e
           entry = { ...e, attempts: e.attempts + 1 }
           return entry
         }))
       } catch (error) {
         return { outcome: 'retry', error }
       }
-      if (!entry) return { outcome: 'retry', error: new Error('not in the outbox') }
+      if (!entry) return { outcome: 'retry', error: new Error('not in the outbox, or not for this account and server') }
       try {
         const workout = await deps.send(entry.payload)
+        // A 200 that is not our workout (a captive portal's page, an empty body) is not an upload.
+        if (!isRecord(workout) || typeof workout.id !== 'number') return { outcome: 'retry', error: new Error('unexpected reply') }
         await get().remove(clientId).catch(() => undefined)
         return { outcome: 'sent', workout }
       } catch (error) {
@@ -162,19 +170,21 @@ export function createWorkoutOutbox(storage: StorageAdapter, deps: WorkoutOutbox
       entries: [],
       isHydrated: false,
 
+      // Through the same chain as every change, so the read and the cleanup rewrite cannot
+      // overwrite an enqueue or remove that lands meanwhile.
       hydrate: async () => {
-        await chain
-        const { entries, dropped } = parseEntries(await storage.get(WORKOUT_OUTBOX_KEY))
-        // Rewrite without the unreadable ones so the next boot is clean.
-        if (dropped) {
-          if (entries.length) await storage.set(WORKOUT_OUTBOX_KEY, JSON.stringify(entries))
-          else await storage.remove(WORKOUT_OUTBOX_KEY)
-        }
-        set({ entries, isHydrated: true })
+        await mutate(all => all, true)
+        set({ isHydrated: true })
       },
 
       enqueue: (entry) =>
-        mutate(all => [...all.filter(e => e.client_id !== entry.client_id), entry]),
+        // A second Finish tap re-enqueues the same id: the tries already spent stay spent, so an
+        // old server is not earned another automatic send.
+        mutate(all => {
+          const prior = all.find(e => e.client_id === entry.client_id)
+          const next = prior ? { ...entry, attempts: Math.max(prior.attempts, entry.attempts) } : entry
+          return [...all.filter(e => e.client_id !== entry.client_id), next]
+        }),
 
       remove: (clientId) => mutate(all => all.filter(e => e.client_id !== clientId)),
 
@@ -188,6 +198,8 @@ export function createWorkoutOutbox(storage: StorageAdapter, deps: WorkoutOutbox
         return p
       },
 
+      // Not single-flight across web tabs: two tabs may send the same entry, and an idempotent
+      // server collapses them (an old one is held to one automatic send by the attempts count).
       flush: (opts) => {
         flushing ??= (async (): Promise<FlushResult> => {
           const result: FlushResult = { sent: 0, rejected: 0, stopped: null }
