@@ -40,11 +40,17 @@ const DEFAULT_GYM_UI: GymUiState = { phase: 'overview', exIdx: 0, setIdx: 0 }
 // A user cannot clear their own localStorage; a session written by an older build, or a
 // half-finished write, is enough to reach this. Shape-check, and treat a value we cannot
 // read as no session at all -- losing an unreadable session beats losing the app.
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // Only what the consumers actually walk: every screen maps exercises, then maps sets.
 // Field-by-field validation would be a second copy of the type to keep in step.
+export const isActiveSession = (val: unknown): val is types.ActiveSession =>
+  isRecord(val)
+  && typeof val.name === 'string'
+  && Array.isArray(val.exercises)
+  && val.exercises.every(ex => isRecord(ex) && Array.isArray(ex.sets))
+
 function parseSession(raw: string | null): types.ActiveSession | null {
   if (!raw) return null
   let val: unknown
@@ -53,13 +59,10 @@ function parseSession(raw: string | null): types.ActiveSession | null {
   } catch {
     return null
   }
-  if (!isRecord(val)) return null
-  if (!Array.isArray(val.exercises)) return null
-  if (!val.exercises.every(ex => isRecord(ex) && Array.isArray(ex.sets))) return null
-  if (typeof val.name !== 'string') return null
+  if (!isActiveSession(val)) return null
   // A session saved before ids existed gets one now, so finishing it is as retry-safe as any other.
   if (typeof val.client_id !== 'string' || !val.client_id) val.client_id = uuidV4()
-  return val as unknown as types.ActiveSession
+  return val
 }
 
 function parseGymUi(raw: string | null): GymUiState {
