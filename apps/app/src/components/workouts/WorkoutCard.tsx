@@ -244,7 +244,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
 }
 
 // Icon only, one shape per state so they read apart without colour: a crossed cloud waits to
-// upload, an alert mark was refused, a server belongs to another server.
+// upload, an alert mark was refused, a plain cloud waits for another server.
 function StatusIcon({ kind }: { kind: 'pending' | 'rejected' | 'elsewhere' }) {
   const { colors, isDark } = useTheme()
   const Glyph = kind === 'rejected' ? AlertCircle : kind === 'elsewhere' ? Cloud : CloudOff
