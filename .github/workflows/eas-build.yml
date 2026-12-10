@@ -47,7 +47,7 @@ on:
         description: 'EAS build profile (tester builds only — ignored by dry_run_release)'
         type: choice
         default: preview
-        options: [preview, production]
+        options: [development, preview, production]
       dry_run_release:
         description: >-
           Rehearse the release build instead: build the Android preview APK on the runner

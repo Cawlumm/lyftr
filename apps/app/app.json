@@ -30,7 +30,9 @@
         "backgroundColor": "#0d1629"
       },
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.READ_WEIGHT"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -71,6 +73,7 @@
         }
       ],
       "expo-font",
+      "react-native-health-connect",
       "@react-native-community/datetimepicker",
       [
         "expo-localization",

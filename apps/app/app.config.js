@@ -28,19 +28,30 @@
 //               emulator we test on. x86 is dropped — 32-bit emulator-only, and it was
 //               47% of the download.
 //
+//   development  the dev client is side-loaded on a phone or the x86_64 emulator, so only
+//               those two; it skips the 32-bit and x86 compiles to keep the build short.
 //
 // Default when unset is all four: armeabi-v7a, arm64-v8a, x86, x86_64.
 const BUILD_ARCHS = {
+  development: ['arm64-v8a', 'x86_64'],
   preview: ['armeabi-v7a', 'arm64-v8a', 'x86_64'],
 }
+
+// Health Connect's client library needs API 26; one expo-build-properties entry carries it
+// for every profile, because a second entry would overwrite the first rather than merge.
+const MIN_SDK_VERSION = 26
 
 module.exports = ({ config }) => {
   const archs = BUILD_ARCHS[process.env.EAS_BUILD_PROFILE]
   return {
     ...config,
     version: process.env.LYFTR_VERSION || config.version,
-    plugins: archs
-      ? [...(config.plugins ?? []), ['expo-build-properties', { android: { buildArchs: archs } }]]
-      : config.plugins,
+    plugins: [
+      ...(config.plugins ?? []),
+      [
+        'expo-build-properties',
+        { android: { minSdkVersion: MIN_SDK_VERSION, ...(archs ? { buildArchs: archs } : {}) } },
+      ],
+    ],
   }
 }

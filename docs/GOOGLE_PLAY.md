@@ -37,6 +37,14 @@ AndroidX and Play-services libraries can still merge normal permissions (for exa
 `ACCESS_NETWORK_STATE`): check the list Play shows under App bundle explorer after the
 first upload.
 
+Health Connect (Android only, opt-in) adds exactly two more, declared in `app.json`:
+`android.permission.health.WRITE_EXERCISE` and `android.permission.health.READ_WEIGHT`.
+No READ_EXERCISE, no WRITE_WEIGHT, no background or history permission. A test
+(`apps/app/src/lib/appConfig.test.ts`) pins the list. **minSdkVersion is 26** (Android 8),
+raised from 24 for the Health Connect client library; it is merged into the single
+`expo-build-properties` entry in `app.config.js` for every profile. Do not upload a build
+carrying these permissions until the declaration below is filed.
+
 ## Data safety
 
 Google counts data as *collected* when it leaves the device, including to a server that
@@ -79,6 +87,28 @@ user's own server or user-initiated.
   ([help](https://support.google.com/googleplay/android-developer/answer/14738291)):
   Health and fitness → *Activity and Fitness*, *Nutrition and Weight Management*. Nothing
   under Medical, not a medical device, no health research.
+- **Health Connect permissions declaration** (Policy → App content → Health apps, plus the
+  permissions form for each Health Connect data type). Declare two data types:
+  - *Exercise (write)*, `WRITE_EXERCISE`: "When the user switches it on in Settings, Lyftr
+    writes each workout they finish (title, start and end time, strength-training type) to
+    Health Connect so it appears alongside their other fitness data. Lyftr never reads
+    exercise data back."
+  - *Weight (read)*, `READ_WEIGHT`: "When the user switches it on in Settings, Lyftr reads
+    body-weight measurements from Health Connect and adds them to the user's weight log
+    in Lyftr, so weigh-ins from a smart scale or another app need not be typed again.
+    Lyftr never writes weight to Health Connect."
+  Both are opt-in and nothing is requested until the user turns the switch on. Data goes
+  only to the Lyftr server the user entered, never to the project or a third party, is not
+  used for advertising and is not sold. The permission rationale screen is the Health
+  Connect page in Settings.
+- **Privacy policy paragraph (draft, add to `/privacy/`):** "Health Connect (Android). If
+  you turn it on in Settings, Lyftr writes the workouts you finish to Health Connect and
+  reads your body-weight entries from it. Each switch is separate and off by default, and
+  Lyftr asks Android for only the permission that switch needs. Health Connect data stays
+  on your device and on the Lyftr server you chose; we do not receive it, share it, sell
+  it or use it for advertising. You can turn either switch off in Settings and revoke the
+  permission in Health Connect at any time. Deleting a workout or your account in Lyftr
+  removes what Lyftr wrote."
 - **Content rating (IARC):** a utility/fitness app. No violence, sexual content, profanity,
   drugs or gambling; users cannot talk to or share content with other users; no location
   sharing; no purchases. Expect the lowest rating in every region.
