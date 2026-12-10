@@ -408,7 +408,7 @@ export default function AddWorkout() {
           -mx-5 lets the divider span edge-to-edge past Screen's px-5. */}
       <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`}>
         <Button title={t('common.cancel')} variant="secondary" className={wide ? 'min-w-32' : 'flex-1'} onPress={goBack} />
-        <Button title={t('workouts.form.saveWorkout')} className={wide ? 'min-w-40' : 'flex-[2]'} onPress={handleSubmit} loading={save.busy} />
+        <Button title={t('workouts.form.saveWorkout')} className={wide ? 'min-w-40' : 'flex-1'} onPress={handleSubmit} loading={save.busy} />
       </View>
 
       {/* iOS-only Done bar docked above the numeric keypads (they have no return key). */}
