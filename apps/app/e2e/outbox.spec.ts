@@ -13,7 +13,6 @@ import { blackhole, gateway, revoked, lostResponse } from './faults'
 // reload also ends the request the fault is still holding, as closing the app would.
 const NAME = 'E2E Outbox Workout'
 const SESSION_KEY = 'lyftr_active_session'
-const OUTBOX_KEY = 'lyftr_workout_outbox'
 
 let token: string
 let email: string
@@ -130,7 +129,8 @@ test.describe('Finish without signal', () => {
     await revoked(page, '**/api/v1/auth/refresh**')
     await page.reload()
     await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
-    expect(await page.evaluate((k) => window.localStorage.getItem(k), OUTBOX_KEY)).toBeTruthy()
+    const kept = await page.evaluate(() => ({ keys: Object.keys(window.localStorage), outbox: window.localStorage.getItem('lyftr_workout_outbox') }))
+    expect(kept.outbox, `storage keys: ${kept.keys.join(',')}; on the server: ${(await saved(request)).length}`).toBeTruthy()
     expect(await saved(request)).toHaveLength(0)
 
     await page.unroute('**/api/v1/workouts**')
