@@ -83,6 +83,15 @@ func (s *WorkoutStore) Get(uid, id int64, locale string) (models.Workout, error)
 	return w, nil
 }
 
+// ByClientID returns the workout this user saved under clientID, or sql.ErrNoRows.
+func (s *WorkoutStore) ByClientID(uid int64, clientID, locale string) (models.Workout, error) {
+	var id int64
+	if err := s.db.QueryRow(`SELECT id FROM workouts WHERE user_id = ? AND client_id = ?`, uid, clientID).Scan(&id); err != nil {
+		return models.Workout{}, err
+	}
+	return s.get(id, locale)
+}
+
 // get re-reads by id (no user scope) — used after a user-scoped write.
 func (s *WorkoutStore) get(id int64, locale string) (models.Workout, error) {
 	var w models.Workout
@@ -138,9 +147,14 @@ func createWorkoutTx(tx *sql.Tx, uid int64, req models.CreateWorkoutRequest) (in
 			}
 		}
 	}
+	// NULL, never '': the unique index would otherwise treat every unnamed workout as one.
+	var clientID any
+	if req.ClientID != "" {
+		clientID = req.ClientID
+	}
 	res, err := tx.Exec(
-		`INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes, program_id, program_day_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		uid, req.Name, req.Notes, req.Duration, req.StartedAt, req.TZOffsetMinutes, req.ProgramID, dayID,
+		`INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes, program_id, program_day_id, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		uid, req.Name, req.Notes, req.Duration, req.StartedAt, req.TZOffsetMinutes, req.ProgramID, dayID, clientID,
 	)
 	if err != nil {
 		return 0, err

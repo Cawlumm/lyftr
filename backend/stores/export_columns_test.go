@@ -36,6 +36,7 @@ func TestExportCoversEveryColumnOfTheStructTables(t *testing.T) {
 			"user_id":             "the caller's own id",
 			"program_day_dropped": "bookkeeping for a program day that was deleted",
 			"import_key":          "server-side duplicate detection for the importer",
+			"client_id":           "server-side duplicate detection for a retried save",
 		}},
 		{"workout_exercises", ExportWorkoutExercise{}, map[string]string{"id": "server row id", "workout_id": parentKey, "exercise_id": "written as the exercise ref"}},
 		{"sets", ExportSet{}, map[string]string{"id": "server row id", "workout_exercise_id": parentKey}},
