@@ -34,6 +34,8 @@ export interface ServerInfo {
   year_review?: boolean
   // Optional: read through dataImport(); an older server has no /import endpoints.
   data_import?: boolean
+  // Optional: read through idempotentWorkouts(); an older server stores a replayed create twice.
+  workout_client_id?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -187,6 +189,7 @@ const unwrap = <T>(res: { data: { data: T } }) => res.data.data
 // requires a full app restart".
 const REQUEST_TIMEOUT = 20000
 const LOGOUT_TIMEOUT = 5000
+const REACHABLE_DEBOUNCE_MS = 5000
 
 // Was the session actually revoked, or did we just not hear back? Only the server can
 // answer that, and only 400/401/403 are it answering: the refresh token is missing,
@@ -207,6 +210,23 @@ const sessionWasRevoked = (err: any): boolean => {
   return status === 400 || status === 401 || status === 403
 }
 
+export type OutboxVerdict = 'retry' | 'auth' | 'rejected'
+
+// What a failed upload of a queued workout means for the entry. Only our own server's
+// `{error, code}` envelope is a refusal of THIS workout; anything else, a proxy's 404, a
+// gateway's 4xx page, silence, is the path to the server failing, and the entry stays
+// pending. 401 is its own answer: the interceptor already tried the refresh, so the entry
+// is kept and flushing stops, but nothing here signs anyone out. A success never gets here.
+export const outboxVerdict = (err: any): OutboxVerdict => {
+  const status = err?.response?.status
+  if (typeof status !== 'number') return 'retry'
+  if (status === 401) return 'auth'
+  if (status === 408 || status === 429 || status >= 500) return 'retry'
+  const body = err.response.data
+  const ours = status >= 400 && typeof body?.error === 'string' && typeof body?.code === 'string'
+  return ours ? 'rejected' : 'retry'
+}
+
 // Build a fully-wired API client bound to a platform storage adapter. All token
 // reads/writes and the base-URL resolution go through `storage`, so the same code
 // runs on web (localStorage) and mobile (SecureStore/AsyncStorage).
@@ -225,6 +245,9 @@ export function createClient(
     // Optional hard override of the base URL (web passes import.meta.env.VITE_API_URL).
     // When set, the stored server_url is ignored.
     baseUrlOverride?: string
+    // Called after a request the server answered with success, at most once per
+    // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
+    onReachable?: () => void
     // The language exercise names should come back in. Resolved per request, like the
     // server URL, so a language switch applies to the next call. Nothing is sent when it
     // yields nothing, and the backend answers in English then.
@@ -306,8 +329,16 @@ export function createClient(
     return stored && sent !== `Bearer ${stored}` ? stored : null
   }
 
+  let lastReachable = 0
   api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+      const now = Date.now()
+      if (opts.onReachable && now - lastReachable >= REACHABLE_DEBOUNCE_MS) {
+        lastReachable = now
+        try { opts.onReachable() } catch { /* a listener's failure is not the request's */ }
+      }
+      return response
+    },
     async (error) => {
       const original = error.config
       // A 401 from an endpoint that checks a password in its body is a credential
@@ -444,11 +475,15 @@ export function createClient(
     get:    (id: number) => api.get<{ data: types.Workout }>(`/workouts/${id}`).then(unwrap),
     // A workout keeps its instant and records the offset it happened at, rather than
     // flattening to a day like the diary does — duration and ordering need the moment.
+    // Same rule as update: a caller that names the offset (a queued workout replaying the
+    // one captured at the gym) is taken at its word.
     create: (data: any) =>
-      api.post<{ data: types.Workout }>('/workouts', {
-        ...data,
-        tz_offset_minutes: utcOffsetMinutes(data?.started_at),
-      }).then(unwrap),
+      api.post<{ data: types.Workout }>(
+        '/workouts',
+        'tz_offset_minutes' in (data ?? {})
+          ? data
+          : { ...data, tz_offset_minutes: utcOffsetMinutes(data?.started_at) },
+      ).then(unwrap),
     // The offset must describe the instant being sent, so it is stamped only when the
     // caller derived that instant here and now. Keyed on whether the caller mentioned the
     // field at all, not on its value: the mobile edit screen re-picks the date through
