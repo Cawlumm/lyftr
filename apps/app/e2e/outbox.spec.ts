@@ -2,15 +2,15 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
-import { blackhole, gateway, revoked, lostResponse } from './faults'
+import { blackholeUntilSignal, gateway, revoked, lostResponse } from './faults'
 
 // The offline outbox, end to end: a workout finished with no answer from the server is kept
 // on the phone, shown with the not-uploaded icon, survives a reload, and uploads exactly once.
 //
 // Faults are a black hole and a swallowed response, never a stopped server: that answers
 // ECONNREFUSED at once and hides this whole class (CLAUDE.md, "Failing Requests"). Where a
-// test needs the upload to run, it reloads: the app start is itself an upload trigger, and a
-// reload also ends the request the fault is still holding, as closing the app would.
+// test needs the upload to run, it ends the black hole and reloads: the app start is itself an
+// upload trigger. The request the black hole held stays held, as on a phone that lost it.
 const NAME = 'E2E Outbox Workout'
 const SESSION_KEY = 'lyftr_active_session'
 
@@ -66,7 +66,7 @@ test.describe('Finish without signal', () => {
   })
 
   test('a black hole lands on the list with the workout queued, it survives a reload and uploads once', async ({ page, request }) => {
-    await blackhole(page, '**/api/v1/**')
+    const signal = await blackholeUntilSignal(page, '**/api/v1/**')
     await seedSession(page)
     await finish(page)
 
@@ -80,7 +80,7 @@ test.describe('Finish without signal', () => {
     expect(await saved(request)).toHaveLength(0)
 
     // Signal returns; the app start uploads it by itself.
-    await page.unroute('**/api/v1/**')
+    signal()
     await page.reload()
     await expect(page.getByTestId('workout-status-pending')).toHaveCount(0, { timeout: 20000 })
     await expect.poll(async () => (await saved(request)).length).toBe(1)
@@ -135,20 +135,19 @@ test.describe('Finish without signal', () => {
   })
 
   test('a revoked session signs out, keeps the workout, and uploads it after the next sign-in', async ({ page, request }) => {
-    await blackhole(page, '**/api/v1/**')
+    const signal = await blackholeUntilSignal(page, '**/api/v1/**')
     await seedSession(page)
     await finish(page)
     await page.waitForURL('**/workouts', { timeout: 15000 })
     await expect(page.getByTestId('workout-status-pending')).toBeVisible()
 
-    // Reload first, still silent: unrouting would release the request the black hole is holding
-    // and let it through. Then the signal returns, but the server has revoked the session: the
-    // one answer that ends it.
+    // The signal returns, but the server has revoked the session: the one answer that ends it.
+    // The finish the black hole held stays held, so only the outbox can bring it to the server.
     await page.reload()
     await expect(page.getByTestId('workout-status-pending')).toBeVisible()
-    await page.unroute('**/api/v1/**')
     await revoked(page, '**/api/v1/workouts**')
     await revoked(page, '**/api/v1/auth/refresh**')
+    signal()
     await page.reload()
     await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
     const kept = await page.evaluate(() => ({ keys: Object.keys(window.localStorage), outbox: window.localStorage.getItem('lyftr_workout_outbox') }))
