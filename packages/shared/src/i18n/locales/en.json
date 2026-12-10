@@ -1230,7 +1230,8 @@
       "servingsOf_other": "{{count}} servings of {{serving}}",
       "when": "When",
       "lookupFailedHint": "Couldn't look up that barcode.",
-      "lookupFailed": "Couldn't look up this barcode"
+      "lookupFailed": "Couldn't look up this barcode",
+      "pendingGone": "This entry was already uploaded or removed from this phone."
     },
     "scan": {
       "title": "Scan barcode",

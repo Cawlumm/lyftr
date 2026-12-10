@@ -1268,7 +1268,8 @@
       "servingsOf_other": "{{count}} porciones de {{serving}}",
       "when": "Cuándo",
       "lookupFailedHint": "No se pudo buscar ese código de barras.",
-      "lookupFailed": "No se pudo buscar este código de barras"
+      "lookupFailed": "No se pudo buscar este código de barras",
+      "pendingGone": "Esta comida ya se subió o se eliminó de este teléfono."
     },
     "scan": {
       "title": "Escanear código de barras",

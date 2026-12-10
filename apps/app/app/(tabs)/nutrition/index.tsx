@@ -258,11 +258,13 @@ export default function Nutrition() {
   const pendingFood = merged.pending
 
   // An upload landing (or a delete) changes what the server holds for this day: read it again.
-  const lastPending = useRef(pendingFood.length)
+  // Compared per day: paging to a day with fewer pending entries is not an upload.
+  const lastPending = useRef({ date: selectedDate, length: pendingFood.length })
   useEffect(() => {
-    if (pendingFood.length < lastPending.current) void loadDay(selectedDateRef.current)
-    lastPending.current = pendingFood.length
-  }, [pendingFood.length, loadDay])
+    const last = lastPending.current
+    if (last.date === selectedDate && pendingFood.length < last.length) void loadDay(selectedDate)
+    lastPending.current = { date: selectedDate, length: pendingFood.length }
+  }, [pendingFood.length, selectedDate, loadDay])
 
   if (!hasLoadedRef.current) return <NutritionSkeleton />
 

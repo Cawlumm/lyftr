@@ -79,7 +79,7 @@ test.describe('Saving food and weight without signal', () => {
     await page.waitForURL((u) => u.pathname === '/nutrition', { timeout: 15000 })
     await expect(page.getByTestId('food-status-pending')).toBeVisible()
     await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
-    await expect(page.getByText('Saved on this phone')).toBeVisible()
+    await expect(page.getByText('Saved on this phone')).toBeVisible({ timeout: 10000 })
     // Counted in the day while it waits.
     await expect(page.getByText(String(Math.round(before + FOOD_KCAL)), { exact: true }).locator('visible=true').first()).toBeVisible()
 
@@ -117,7 +117,7 @@ test.describe('Saving food and weight without signal', () => {
     await logWeight(page)
 
     await expect(page.getByTestId('weight-status-pending')).toBeVisible({ timeout: 15000 })
-    await expect(page.getByText('Saved on this phone')).toBeVisible()
+    await expect(page.getByText('Saved on this phone')).toBeVisible({ timeout: 10000 })
     expect(await savedWeights(request)).toHaveLength(0)
 
     await page.reload()

@@ -191,6 +191,8 @@ export default function Weight() {
   // Edit and retry: the refused weigh-in this form was filled from. Saving replaces it.
   const replacesRef = useRef<string | null>(null)
   const [queuedToast, setQueuedToast] = useState(false)
+  // Leaving the screen abandons an Edit and retry: a later save must not delete the refused entry.
+  useFocusEffect(useCallback(() => () => { replacesRef.current = null }, []))
   const listRef = useRef<FlatList<HistoryRow>>(null)
   const scrollRef = useRef<ScrollViewInstance>(null)
 
@@ -437,7 +439,7 @@ export default function Weight() {
           <View className="gap-2 rounded-xl border border-surface-border bg-surface-overlay p-3">
             <View className="mb-1 flex-row items-center justify-between">
               <AppText variant="caption" color="secondary">{t('weight.log.dateAndNote')}</AppText>
-              <Pressable onPress={() => setShowNotes(false)} hitSlop={8} className="p-1 active:opacity-60" accessibilityLabel={t('weight.log.collapse')}>
+              <Pressable onPress={() => { setShowNotes(false); replacesRef.current = null }} hitSlop={8} className="p-1 active:opacity-60" accessibilityLabel={t('weight.log.collapse')}>
                 <X size={14} color={colors.txMuted} />
               </Pressable>
             </View>

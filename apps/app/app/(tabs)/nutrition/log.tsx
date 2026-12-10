@@ -88,6 +88,8 @@ export default function LogFood() {
     else if (done === 'removed') Haptics.selectionAsync().catch(() => {})
   }
 
+  // ?pending= named an entry the outbox no longer holds: it uploaded or was removed meanwhile.
+  const [pendingGone, setPendingGone] = useState(false)
   const [editError, setEditError] = useState<UiMessage | null>(null)
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -109,7 +111,7 @@ export default function LogFood() {
   useEffect(() => {
     if (!pendingId) return
     const held = useLogOutbox.getState().entries.find((e) => e.client_id === pendingId)
-    if (!held || held.kind !== 'food.log') return
+    if (!held || held.kind !== 'food.log') { setPendingGone(true); return }
     const result = entryToResult(pendingAsFoodLog(held))
     setSelected(result)
     openOnEntry(result, Number(held.payload.servings) || 1)
@@ -309,6 +311,9 @@ export default function LogFood() {
       {/* An entry we were asked to edit but could not load. This used to replace the
           route with /nutrition, so a dropped connection silently threw away the edit
           the user opened. */}
+      {pendingGone ? (
+        <View className="pb-3"><Alert variant="warning">{t('food.log.pendingGone')}</Alert></View>
+      ) : null}
       {editError ? (
         <View className="pb-3">
           <Alert variant="error">{uiMessage(editError)}</Alert>
