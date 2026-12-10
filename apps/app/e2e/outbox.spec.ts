@@ -123,7 +123,11 @@ test.describe('Finish without signal', () => {
     await page.waitForURL('**/workouts', { timeout: 15000 })
     await expect(page.getByText('Not uploaded yet')).toBeVisible()
 
-    // Signal returns, but the server has revoked the session: the one answer that ends it.
+    // Reload first, still silent: unrouting would release the request the black hole is holding
+    // and let it through. Then the signal returns, but the server has revoked the session: the
+    // one answer that ends it.
+    await page.reload()
+    await expect(page.getByText('Not uploaded yet')).toBeVisible()
     await page.unroute('**/api/v1/**')
     await revoked(page, '**/api/v1/workouts**')
     await revoked(page, '**/api/v1/auth/refresh**')
