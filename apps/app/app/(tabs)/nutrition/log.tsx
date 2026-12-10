@@ -22,7 +22,9 @@ import { FavoriteStar, FoodResultRow } from '../../../src/components/nutrition/F
 import {
   MACRO_COLORS, MACRO_INK, MEALS, MEAL_COLORS, MEAL_ICONS, mealLabel, type Meal,
 } from '../../../src/components/nutrition/nutritionMeta'
-import { client } from '../../../src/lib/lyftr'
+import { client, useLogOutbox } from '../../../src/lib/lyftr'
+import { pendingAsFoodLog } from '../../../src/lib/pendingUploads'
+import { saveFoodLog } from '../../../src/lib/saveLog'
 import { useTheme } from '../../../src/theme/useTheme'
 import { entryToResult, foodResultKey, isNotFound, savedToResult, scaleServing, storedServingSize, scaledFigures, useFavorites, useFoodAmount } from '@lyftr/shared'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -37,8 +39,11 @@ export default function LogFood() {
   const pillInset = useSessionPillInset()
   const { t } = useTranslation()
   const { colors, brand, accent, isDark, mode } = useTheme()
-  const params = useLocalSearchParams<{ meal?: string; date?: string; edit?: string }>()
+  const params = useLocalSearchParams<{ meal?: string; date?: string; edit?: string; pending?: string }>()
   const editId = params.edit ? Number(params.edit) : null
+  // "Edit and retry": the refused entry this form was opened from. Saving makes a new entry (a new
+  // client_id) and removes this one.
+  const pendingId = params.pending ?? null
   const initMeal = (params.meal ?? 'breakfast') as Meal
   const initDate = params.date ?? todayStr()
 
@@ -99,6 +104,19 @@ export default function LogFood() {
       setPhase('detail')
     }).catch((err) => setEditError({ key: 'food.log.editLoadFailed', cause: err }))
   }, [editId, openOnEntry])
+
+  // Edit and retry: the refused entry's own fields, as the person left them. Read once.
+  useEffect(() => {
+    if (!pendingId) return
+    const held = useLogOutbox.getState().entries.find((e) => e.client_id === pendingId)
+    if (!held || held.kind !== 'food.log') return
+    const result = entryToResult(pendingAsFoodLog(held))
+    setSelected(result)
+    openOnEntry(result, Number(held.payload.servings) || 1)
+    setMeal(held.payload.meal as Meal)
+    setDate(held.payload.logged_on)
+    setPhase('detail')
+  }, [pendingId, openOnEntry])
 
   // Recent (today, deduped ≤10) + favourites.
   const loadLists = useCallback(async () => {
@@ -209,19 +227,18 @@ export default function LogFood() {
   }
 
   const save = useAsyncAction(async (item: FoodSearchResult) => {
-        const payload = {
-          ...scaleServing(item, servings),
-          meal,
-          logged_at: dayToInstant(date),
-        }
+        const food = scaleServing(item, servings)
+        let logged: string = editId ? 'Updated' : meal
         if (editId) {
-          await client.foodAPI.update(editId, payload)
+          await client.foodAPI.update(editId, { ...food, meal, logged_at: dayToInstant(date) })
         } else {
-          await client.foodAPI.log(payload)
+          // Through the outbox: no answer in 4 s keeps it on the phone and the diary shows it there.
+          const saved = await saveFoodLog({ food, meal, day: date, replaces: pendingId ?? undefined })
+          if (saved.status === 'queued') logged = 'queued'
         }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-        // Courier the confirmation to the dashboard toast: which meal (new) or 'Updated'.
-        router.replace(`/nutrition?logged=${editId ? 'Updated' : meal}`)
+        // Courier the confirmation to the dashboard toast: which meal (new), 'Updated' or 'queued'.
+        router.replace(`/nutrition?logged=${logged}`)
   }, t('common.saveFailed'))
 
   const handleLog = async () => {

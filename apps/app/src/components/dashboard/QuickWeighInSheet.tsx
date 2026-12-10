@@ -2,12 +2,13 @@ import { useEffect, useId, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { Scale, X } from '../ui/icons'
-import { useAsyncAction, dayToInstant, displayToLbs, maxWeight, todayStr, weightError, weightShort, type WeightLog, entryDay, BODYWEIGHT_STEP, clampStep, useTranslation } from '@lyftr/shared'
+import { useAsyncAction, displayToLbs, maxWeight, todayStr, weightError, weightShort, type WeightLog, entryDay, BODYWEIGHT_STEP, clampStep, useTranslation } from '@lyftr/shared'
 import {
   Alert, AppText, Button, DateInput, Field, NumberField, KeyboardDoneAccessory, KEYBOARD_DONE_ID,
   RequiredLegend, Sheet, StepperTile,
 } from '../ui'
-import { client, useSettingsStore } from '../../lib/lyftr'
+import { useSettingsStore } from '../../lib/lyftr'
+import { saveWeightLog } from '../../lib/saveLog'
 import { useTheme } from '../../theme/useTheme'
 
 interface Props {
@@ -18,12 +19,14 @@ interface Props {
   lastLog?: WeightLog | null
   onClose: () => void
   onSuccess: (log: WeightLog) => void
+  /** The server gave no answer in time: the weigh-in is on this phone and uploads itself. */
+  onQueued: () => void
 }
 
 // Mobile port of web QuickWeighInSheet: a bottom-sheet weight logger reused by the
 // Dashboard. Same logic as the Weight page's log form (prefill, same-day duplicate
 // guard, collapsible date/note, validation) but self-contained in a Sheet.
-export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess }: Props) {
+export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess, onQueued }: Props) {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const unit = settings.weight_unit
@@ -54,13 +57,11 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess
   }, [open, lastValue])
 
   const save = useAsyncAction(async (w: number) => {
-    const log = await client.weightAPI.log({
-      weight: displayToLbs(w, unit),
-      notes: notes.trim(),
-      logged_at: dayToInstant(date),
-    })
+    // Through the outbox: no answer in 4 s keeps it on the phone, uploads it later.
+    const saved = await saveWeightLog({ weight: displayToLbs(w, unit), notes, day: date })
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-    onSuccess(log)
+    if (saved.status === 'saved') onSuccess(saved.sent.result)
+    else onQueued()
     onClose()
   }, t('common.saveFailed'))
 

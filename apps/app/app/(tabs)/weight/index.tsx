@@ -1,21 +1,24 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native'
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent, type ViewStyle } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import {
-  Activity, ArrowDown, ArrowUp, Calendar, Minus, Scale, Sunrise,
+  Activity, ArrowDown, ArrowUp, Calendar, CloudOff, Minus, Scale, Sunrise,
   TrendingDown, TrendingUp, X,
 } from '../../../src/components/ui/icons'
-import { uiMessage, useAsyncAction, dayToInstant, daysAgoStr, displayToLbs, displayWeight, maxWeight, todayStr, weightError, weightShort, type WeightLog, type WeightStats, entryDay, dayToLocalDate, BODYWEIGHT_STEP, clampStep, formatDay, formatDate, useTranslation, type UiMessage } from '@lyftr/shared'
+import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayToLbs, displayWeight, maxWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, BODYWEIGHT_STEP, clampStep, formatDay, formatDate, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
   AppText, BarbellBroken, Button, Card, DateInput, ErrorState, Field, Label, NumberField, KeyboardDoneAccessory, RequiredLegend,
-  KEYBOARD_DONE_ID, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile,
+  KEYBOARD_DONE_ID, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile, Toast,
 } from '../../../src/components/ui'
 import { ExerciseHistoryChart, type ChartPoint } from '../../../src/components/workouts/ExerciseHistoryChart'
 import { WeightEntryRow } from '../../../src/components/weight/WeightEntryRow'
+import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
 import { WeightSkeleton } from '../../../src/components/weight/WeightSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
-import { client, useSettingsStore } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
+import { useLogUploads } from '../../../src/lib/pendingUploads'
+import { saveWeightLog } from '../../../src/lib/saveLog'
 import { semanticInk, trendInk } from '../../../src/theme/theme'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
@@ -29,6 +32,11 @@ const PERIOD_DAYS: Record<Period, number | null> = { '7d': 7, '30d': 30, '90d': 
 const SIDE_COLUMN = 360
 // 'sticky' is not in RN's position type, but react-native-web passes it to the DOM.
 const STICKY = { position: 'sticky', top: 16 } as unknown as ViewStyle
+
+// One row of the history: what the server holds, or a weigh-in saved on this phone that has not reached it.
+type HistoryRow =
+  | { kind: 'saved'; key: string; log: WeightLog }
+  | { kind: 'pending'; key: string; entry: WeightOutboxEntry }
 
 export default function Weight() {
   const pillInset = useSessionPillInset()
@@ -62,6 +70,23 @@ export default function Weight() {
     items, loadMore, hasMore, loading, initialLoading, reload,
     error: listError, retry: retryList,
   } = useServerInfiniteList<WeightLog>({ fetcher })
+
+  // Weigh-ins saved on this phone: first in the history, and a server row for the same day is
+  // hidden while one waits to replace it. Charts and figures stay the server's.
+  const userId = useAuthStore((s) => s.user?.id)
+  const serverUrl = useServerStore((s) => s.serverUrl)
+  const logEntries = useLogUploads()
+  const merged = useMemo(
+    () => (userId == null ? { pending: [] as WeightOutboxEntry[], logs: items } : mergePendingWeights(items, logEntries, serverUrl, userId)),
+    [items, logEntries, serverUrl, userId],
+  )
+  const rows: HistoryRow[] = useMemo(
+    () => [
+      ...merged.pending.map((entry): HistoryRow => ({ kind: 'pending', key: entry.client_id, entry })),
+      ...merged.logs.map((log): HistoryRow => ({ kind: 'saved', key: String(log.id), log })),
+    ],
+    [merged],
+  )
 
   // Chart data — a separate period-scoped fetch (uncapped at 1000), re-fetched when the
   // period changes and after every successful log.
@@ -141,6 +166,13 @@ export default function Weight() {
     })
   }
 
+  // An upload landing (or a delete) changes what the server holds: read it again.
+  const lastPending = useRef(merged.pending.length)
+  useEffect(() => {
+    if (merged.pending.length < lastPending.current) void refreshAll()
+    lastPending.current = merged.pending.length
+  }, [merged.pending.length, refreshAll])
+
   // Pull-to-refresh: drive the native RefreshControl spinner off a full refresh.
   const [pulling, setPulling] = useState(false)
   const onPullRefresh = useCallback(async () => {
@@ -156,6 +188,11 @@ export default function Weight() {
   const [showNotes, setShowNotes] = useState(false)
   const [showDuplicateWarning, setShowDuplicateWarning] = useState(false)
   const duplicateWarningDismissedRef = useRef(false)
+  // Edit and retry: the refused weigh-in this form was filled from. Saving replaces it.
+  const replacesRef = useRef<string | null>(null)
+  const [queuedToast, setQueuedToast] = useState(false)
+  const listRef = useRef<FlatList<HistoryRow>>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
 
   // Prefill the input once with the latest entry's weight (so re-logging a similar value
   // is a one-tap edit). Fires only after the first page lands.
@@ -195,19 +232,35 @@ export default function Weight() {
   const [chartWidth, setChartWidth] = useState(0)
 
   const log = useAsyncAction(async (w: number) => {
-        const real = await client.weightAPI.log({
+        // Through the outbox: no answer in 4 s keeps it on the phone and the history shows it there.
+        const saved = await saveWeightLog({
           weight: displayToLbs(w, unit),
-          notes: newNotes.trim(),
-          logged_at: dayToInstant(newDate),
+          notes: newNotes,
+          day: newDate,
+          replaces: replacesRef.current ?? undefined,
         })
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-        setNewWeight(String(displayWeight(real.weight, unit)))
+        if (saved.status === 'saved') setNewWeight(String(displayWeight(saved.sent.result.weight, unit)))
+        else setQueuedToast(true)
+        replacesRef.current = null
         setNewNotes('')
         setNewDate(todayStr())
         setShowNotes(false)
         duplicateWarningDismissedRef.current = false
         refreshAll()
   }, t('weight.log.failed'))
+
+  const editPending = (e: WeightOutboxEntry) => {
+    replacesRef.current = e.client_id
+    duplicateWarningDismissedRef.current = true
+    setNewWeight(String(displayWeight(e.payload.weight, unit)))
+    setNewDate(e.payload.logged_on)
+    setNewNotes(typeof e.payload.notes === 'string' ? e.payload.notes : '')
+    setShowNotes(true)
+    setShowDuplicateWarning(false)
+    listRef.current?.scrollToOffset({ offset: 0, animated: true })
+    scrollRef.current?.scrollTo({ y: 0, animated: true })
+  }
 
   const handleLog = async () => {
     if (log.busy) return
@@ -558,16 +611,24 @@ export default function Weight() {
     </Card>
   )
 
-  const historyLabel = items.length > 0 ? <Label className="px-1">{t('weight.history.title')}</Label> : null
+  const historyLabel = rows.length > 0 ? <Label className="px-1">{t('weight.history.title')}</Label> : null
 
-  const renderRow = (item: WeightLog, index: number) => (
-    <WeightEntryRow
-      item={item}
-      next={items[index + 1]}
-      unit={unit}
-      onDeleted={refreshAll}
-    />
-  )
+  const renderRow = (row: HistoryRow, index: number) => {
+    if (row.kind === 'pending') return <PendingLogRow entry={row.entry} onEdit={(e) => editPending(e as WeightOutboxEntry)} />
+    const after = rows[index + 1]
+    return (
+      <WeightEntryRow
+        item={row.log}
+        next={after?.kind === 'saved' ? after.log : undefined}
+        unit={unit}
+        onDeleted={refreshAll}
+      />
+    )
+  }
+
+  const queuedToastView = queuedToast ? (
+    <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+  ) : null
 
   const footer =
     // Only under rows that arrived: with none, the hero above already carries the
@@ -589,6 +650,7 @@ export default function Weight() {
     return (
       <Screen maxWidth="wide">
         <ScrollView
+          ref={scrollRef}
           style={scrollBleed} showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 32 + pillInset }}
           onScroll={onScroll}
@@ -620,11 +682,11 @@ export default function Weight() {
               </View>
               <View style={{ width: SIDE_COLUMN }} className="gap-5">
                 {logCard}
-                {items.length > 0 ? (
+                {rows.length > 0 ? (
                   <View className="gap-4">
                     {historyLabel}
                     <View>
-                      {items.map((item, index) => <Fragment key={item.id}>{renderRow(item, index)}</Fragment>)}
+                      {rows.map((row, index) => <Fragment key={row.key}>{renderRow(row, index)}</Fragment>)}
                       {footer}
                     </View>
                   </View>
@@ -633,6 +695,7 @@ export default function Weight() {
             </View>
           </View>
         </ScrollView>
+        {queuedToastView}
       </Screen>
     )
   }
@@ -640,8 +703,9 @@ export default function Weight() {
   return (
     <Screen>
       <FlatList
-        data={items}
-        keyExtractor={(l) => String(l.id)}
+        ref={listRef}
+        data={rows}
+        keyExtractor={(r) => r.key}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 + pillInset }}
         keyboardShouldPersistTaps="handled"
@@ -667,6 +731,7 @@ export default function Weight() {
       />
       {/* iOS Done bar above the numeric keyboard (the weight NumberField links it). */}
       <KeyboardDoneAccessory />
+      {queuedToastView}
     </Screen>
   )
 }

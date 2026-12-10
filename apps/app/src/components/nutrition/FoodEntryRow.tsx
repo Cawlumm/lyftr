@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { ChevronRight, Flame, MoreVertical } from '../ui/icons'
 import type { FoodLog } from '@lyftr/shared'
-import { ActionSheet, AppText, ConfirmSheet, IconButton, deleteAction, deleteConfirmProps, editAction, interactive } from '../ui'
+import { ActionSheet, AppText, ConfirmSheet, IconButton, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, interactive, type UploadStatus } from '../ui'
 import { linkProps } from '../ui/link'
 import { useTheme } from '../../theme/useTheme'
 import { client } from '../../lib/lyftr'
@@ -38,13 +38,16 @@ interface Props {
   onEdit: () => void
   /** Called after a successful server delete — the screen drops the row + refetches stats. */
   onDeleted: (id: number) => void
+  /** An entry that is only on this phone: the same row with a status icon after its name. A tap
+   *  or its menu opens its own actions (PendingLogRow), so the server's view/edit/delete are not offered. */
+  status?: UploadStatus
 }
 
 // A logged food entry row, mirroring WorkoutCard / ProgramCard: the row taps through to a
 // view screen (which also has Edit/Delete top-right), AND a kebab (⋮) opens a native
 // ActionSheet (Edit / Delete) with a thumbnail+macros preview header. Delete routes through
 // the shared ConfirmSheet.
-export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted }: Props) {
+export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -92,7 +95,14 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted }: Props
       <Thumb />
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center gap-2">
-          <AppText variant="bodySemibold" numberOfLines={1} className="flex-1">{entry.name}</AppText>
+          {status ? (
+            <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+              <AppText variant="bodySemibold" numberOfLines={1} className="shrink">{entry.name}</AppText>
+              <UploadStatusIcon kind={status.kind} testIdPrefix="food" />
+            </View>
+          ) : (
+            <AppText variant="bodySemibold" numberOfLines={1} className="flex-1">{entry.name}</AppText>
+          )}
           <MealChip meal={entry.meal} />
         </View>
         {macroLine}
@@ -142,6 +152,35 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted }: Props
       />
     </>
   )
+
+  if (status) {
+    // The row's tap is laid over it and the menu sits above as a sibling, as the workout card
+    // does: a button inside a button is invalid on the web.
+    return (
+      <View className={`flex-row items-center gap-3 px-4 py-3 ${first ? '' : 'border-t border-surface-border'}`}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${entry.name}, ${status.label}`}
+          onPress={status.onPress}
+          style={StyleSheet.absoluteFill}
+          className={interactive('active:bg-surface-muted/50', { inset: true })}
+        />
+        <View style={{ pointerEvents: 'none' }} className="min-w-0 flex-1 flex-row items-center gap-3">
+          {info}
+        </View>
+        <IconButton
+          icon={MoreVertical}
+          label={t('food.entry.optionsNamed', { name: entry.name })}
+          variant="ghost"
+          size="sm"
+          onPress={status.onPress}
+        />
+        <View style={{ pointerEvents: 'none' }}>
+          <ChevronRight size={16} color={colors.txMuted} />
+        </View>
+      </View>
+    )
+  }
 
   // Web: the row is a real link to the entry (middle-click, open in new tab), laid over the
   // row with the options button above it as a sibling, as LinkCard does: a button inside a
