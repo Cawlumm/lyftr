@@ -9,7 +9,7 @@ import { useServerInfo, useSettingsStore, useWorkoutOutbox, useWorkoutSession } 
 import { outboxReason, pendingAsWorkout, serverHost, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
 
 // A workout finished on this phone that the server does not have yet, drawn by the list's own
-// row (WorkoutCard) with a status tag. Not counted in stats, history or PRs until it uploads.
+// row (WorkoutCard) with a status icon. Not counted in stats, history or PRs until it uploads.
 // Tapping it opens what can be done with it.
 export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: string }) {
   const { t } = useTranslation()
@@ -59,8 +59,8 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
   ]
 
   const status: ComponentProps<typeof WorkoutCard>['status'] = {
+    kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending',
     label: rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : t('outbox.notUploaded'),
-    tone: rejected ? 'danger' : 'neutral',
     onPress: () => setMenuOpen(true),
   }
 

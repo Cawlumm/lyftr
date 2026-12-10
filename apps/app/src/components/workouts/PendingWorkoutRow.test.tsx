@@ -35,11 +35,13 @@ beforeEach(() => {
 const openRow = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })) }
 
 describe('PendingWorkouts', () => {
-  it('draws a queued workout as a list row tagged "Not uploaded"', async () => {
+  it('draws a queued workout as a list row with the not-uploaded icon, named for assistive tech', async () => {
     useWorkoutOutbox.setState({ entries: [entry()] })
     await render(<PendingWorkouts />)
     expect(screen.getByText('Leg day')).toBeTruthy()
-    expect(screen.getByText('Not uploaded')).toBeTruthy()
+    expect(screen.getByTestId('workout-status-pending', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.queryByText('Not uploaded')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Leg day, Not uploaded' })).toBeTruthy()
     expect(screen.getByText(/Dec 9, 2026/)).toBeTruthy()
   })
 
@@ -60,7 +62,7 @@ describe('PendingWorkouts', () => {
     })
     await render(<PendingWorkouts />)
     expect(screen.getAllByText('Leg day')).toHaveLength(1)
-    expect(screen.getByText('Not accepted')).toBeTruthy()
+    expect(screen.getByTestId('workout-status-rejected', { includeHiddenElements: true })).toBeTruthy()
     await openRow('Leg day, Not accepted')
     expect(await screen.findByText('The server said: Name is required')).toBeTruthy()
     expect(screen.getByText('Open to fix')).toBeTruthy()
@@ -69,7 +71,7 @@ describe('PendingWorkouts', () => {
   it('an entry bound for another server says why and offers no upload', async () => {
     useWorkoutOutbox.setState({ entries: [entry({ server_url: 'https://other.example' })] })
     await render(<PendingWorkouts />)
-    expect(screen.getByText('Other server')).toBeTruthy()
+    expect(screen.getByTestId('workout-status-elsewhere', { includeHiddenElements: true })).toBeTruthy()
     await openRow('Leg day, Other server')
     expect(await screen.findByText('Waiting for other.example. Switch back to that server to upload it.')).toBeTruthy()
     expect(screen.queryByText('Upload now')).toBeNull()
