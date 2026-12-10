@@ -2286,10 +2286,8 @@
   "outbox": {
     "queuedTitle": "Saved on this phone",
     "queuedDescription": "It will upload when your server is reachable.",
-    "notUploaded": "Not uploaded yet",
+    "notUploaded": "Not uploaded",
     "needsFix": "Not accepted",
-    "sets_one": "{{count}} set",
-    "sets_other": "{{count}} sets",
     "uploadNow": "Upload now",
     "uploading": "Uploading",
     "stillOffline": "Your server isn't answering yet. It will keep trying.",
@@ -2299,14 +2297,10 @@
     "deleteConfirm": "Delete",
     "openToFix": "Open to fix",
     "openToFixBlocked": "Finish or discard your current workout first.",
-    "optionsNamed": "Options for {{name}}",
     "willUploadTo": "Waiting for {{host}}. Switch back to that server to upload it.",
     "defaultServer": "your default server",
     "oldServer": "Update your server to upload automatically.",
     "rejectedFallback": "The server did not accept this workout.",
-    "notice_one": "{{count}} workout waiting to upload",
-    "notice_other": "{{count}} workouts waiting to upload",
-    "noticeHint": "Saved on this phone",
     "signOutTitle": "Sign out?",
     "signOutMessage_one": "{{count}} workout hasn't uploaded yet. It stays on this phone and uploads after you sign back in.",
     "signOutMessage_other": "{{count}} workouts haven't uploaded yet. They stay on this phone and upload after you sign back in.",
@@ -2314,9 +2308,8 @@
     "signOutCancel": "Stay signed in",
     "openToFixFailed": "Couldn't open this workout. Try again.",
     "rejectedReason": "The server said: {{reason}}",
-    "noticeFix_one": "{{count}} workout needs attention",
-    "noticeFix_other": "{{count}} workouts need attention",
     "signOutFixMessage_one": "{{count}} workout needs fixing. It stays on this phone.",
-    "signOutFixMessage_other": "{{count}} workouts need fixing. They stay on this phone."
+    "signOutFixMessage_other": "{{count}} workouts need fixing. They stay on this phone.",
+    "otherServer": "Other server"
   }
 }

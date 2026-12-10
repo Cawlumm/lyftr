@@ -1,11 +1,11 @@
-import { memo, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
+import { memo, useCallback, useMemo, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
 import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
 import { format } from 'date-fns'
-import { weightShort, workoutDay, useTranslation, type Workout } from '@lyftr/shared'
+import { weightShort, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
 import { AppText, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
-import { PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutCard'
+import { PendingWorkoutRow, PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutRow'
 import { WorkoutCard } from '../../../src/components/workouts/WorkoutCard'
 import { WorkoutsSkeleton } from '../../../src/components/workouts/WorkoutsSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
@@ -15,6 +15,8 @@ import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
+
+type ListItem = { kind: 'workout'; workout: Workout } | { kind: 'pending'; entry: OutboxEntry }
 
 // Cross-tab jump (workouts → programs): router.navigate, not push (push stacks a second copy on a
 // tab mid-task); lib/tabStacks decides what the target tab's stack becomes.
@@ -83,7 +85,8 @@ export default function Workouts() {
   } = useServerInfiniteList<Workout>({ fetcher, deps: [debouncedSearch] })
   // An upload that lands (from Upload now, a trigger, or Finish's own late answer) takes its
   // card away; the new workout belongs in the list without a pull.
-  const pendingCount = usePendingUploads().length
+  const pendingEntries = usePendingUploads()
+  const pendingCount = pendingEntries.length
   const lastPending = useRef(pendingCount)
   useEffect(() => {
     if (pendingCount < lastPending.current) reload()
@@ -97,9 +100,19 @@ export default function Workouts() {
   const openWorkout = useStableCallback((id: number) => router.push(`/workouts/${id}`))
   const onDeleted = useStableCallback(() => { reload() })
   const cellStyle = grid.cellStyle
+  // Workouts not on the server yet sit in the list at their own date, drawn by the same row.
+  // A search is about the server's workouts, so it leaves them out.
+  const rows = useMemo<ListItem[]>(() => {
+    const queued: ListItem[] = debouncedSearch ? [] : pendingEntries.map((entry) => ({ kind: 'pending', entry }))
+    const saved: ListItem[] = workouts.map((workout) => ({ kind: 'workout', workout }))
+    const at = (i: ListItem) => Date.parse(i.kind === 'pending' ? String(i.entry.payload.started_at ?? i.entry.queued_at) : i.workout.started_at) || 0
+    return [...queued, ...saved].sort((a, b) => at(b) - at(a))
+  }, [pendingEntries, workouts, debouncedSearch])
   const renderRow = useCallback(
-    ({ item }: { item: Workout }) => (
-      <WorkoutRow workout={item} unit={unit} dim={refreshing} cellStyle={cellStyle} onOpen={openWorkout} onDeleted={onDeleted} />
+    ({ item }: { item: ListItem }) => item.kind === 'pending' ? (
+      <View style={cellStyle}><PendingWorkoutRow entry={item.entry} unit={unit} /></View>
+    ) : (
+      <WorkoutRow workout={item.workout} unit={unit} dim={refreshing} cellStyle={cellStyle} onOpen={openWorkout} onDeleted={onDeleted} />
     ),
     [unit, refreshing, cellStyle, openWorkout, onDeleted],
   )
@@ -302,8 +315,8 @@ export default function Workouts() {
         key={grid.key}
         numColumns={grid.numColumns}
         columnWrapperStyle={grid.columnWrapperStyle}
-        data={queryAnswered ? workouts : []}
-        keyExtractor={(w) => String(w.id)}
+        data={queryAnswered ? rows : []}
+        keyExtractor={(i) => (i.kind === 'pending' ? i.entry.client_id : String(i.workout.id))}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 + pillInset }}
         keyboardShouldPersistTaps="handled"
@@ -331,8 +344,6 @@ export default function Workouts() {
                 />
               }
             />
-
-            <PendingWorkouts />
 
             {/* A labelled row, not a header icon: the exercise library is a place to go, and an
                 unlabelled glyph beside the plus did not say where. On a wide screen it takes the

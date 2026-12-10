@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import type { OutboxEntry } from '@lyftr/shared'
-import { PendingWorkouts } from './PendingWorkoutCard'
+import { PendingWorkouts } from './PendingWorkoutRow'
 import { useAuthStore, useServerStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { countUploads, usePendingUploads, useUploadCounts } from '../../lib/pendingUploads'
 
@@ -32,17 +32,26 @@ beforeEach(() => {
   useWorkoutOutbox.setState({ entries: [] })
 })
 
+const openRow = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })) }
+
 describe('PendingWorkouts', () => {
-  it('shows a queued workout as "Not uploaded yet" with its set count', async () => {
+  it('draws a queued workout as a list row tagged "Not uploaded"', async () => {
     useWorkoutOutbox.setState({ entries: [entry()] })
     await render(<PendingWorkouts />)
     expect(screen.getByText('Leg day')).toBeTruthy()
-    expect(screen.getByText('Not uploaded yet')).toBeTruthy()
-    expect(screen.getByText(/3 sets/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Upload now' })).toBeTruthy()
+    expect(screen.getByText('Not uploaded')).toBeTruthy()
+    expect(screen.getByText(/Dec 9, 2026/)).toBeTruthy()
   })
 
-  it('shows nothing for another account\'s workout, and a rejected one with its reason', async () => {
+  it('tapping it offers Upload now and Delete from this phone', async () => {
+    useWorkoutOutbox.setState({ entries: [entry()] })
+    await render(<PendingWorkouts />)
+    await openRow('Leg day, Not uploaded')
+    expect(await screen.findByText('Upload now')).toBeTruthy()
+    expect(screen.getByText('Delete from this phone')).toBeTruthy()
+  })
+
+  it('shows nothing for another account\'s workout; a rejected one says why and offers Open to fix', async () => {
     useWorkoutOutbox.setState({
       entries: [
         entry({ client_id: 'other', user_id: 8 }),
@@ -51,30 +60,37 @@ describe('PendingWorkouts', () => {
     })
     await render(<PendingWorkouts />)
     expect(screen.getAllByText('Leg day')).toHaveLength(1)
-    expect(screen.getByText('The server said: Name is required')).toBeTruthy()
     expect(screen.getByText('Not accepted')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Open to fix' })).toBeTruthy()
+    await openRow('Leg day, Not accepted')
+    expect(await screen.findByText('The server said: Name is required')).toBeTruthy()
+    expect(screen.getByText('Open to fix')).toBeTruthy()
   })
 
-  it('greys an entry bound for another server and offers no upload', async () => {
+  it('an entry bound for another server says why and offers no upload', async () => {
     useWorkoutOutbox.setState({ entries: [entry({ server_url: 'https://other.example' })] })
     await render(<PendingWorkouts />)
-    expect(screen.getByText('Waiting for other.example. Switch back to that server to upload it.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Upload now' })).toBeNull()
+    expect(screen.getByText('Other server')).toBeTruthy()
+    await openRow('Leg day, Other server')
+    expect(await screen.findByText('Waiting for other.example. Switch back to that server to upload it.')).toBeTruthy()
+    expect(screen.queryByText('Upload now')).toBeNull()
   })
+})
 
+describe('PendingWorkoutRow', () => {
   it('Open to fix leaves everything as it was when the entry cannot be removed', async () => {
     useWorkoutOutbox.setState({ entries: [entry({ state: 'rejected', last_error: 'name is required' })] })
     const restore = jest.spyOn(useWorkoutSession.getState(), 'restoreSession')
     jest.spyOn(useWorkoutOutbox.getState(), 'remove').mockRejectedValueOnce(Object.assign(new Error('disk full'), { response: { status: 400 } }))
     await render(<PendingWorkouts />)
-    await fireEvent.press(screen.getByRole('button', { name: 'Open to fix' }))
-    await act(async () => {})
-    expect(restore).not.toHaveBeenCalled()
+    await openRow('Leg day, Not accepted')
+    await fireEvent.press(await screen.findByText('Open to fix'))
     expect(await screen.findByText("Couldn't open this workout. Try again.")).toBeTruthy()
+    expect(restore).not.toHaveBeenCalled()
     expect(useWorkoutOutbox.getState().entries).toHaveLength(1)
   })
+})
 
+describe('usePendingUploads', () => {
   it('lists the newest workout first', async () => {
     const at = (day: number) => ({ name: `Day ${day}`, started_at: `2026-12-0${day}T10:00:00.000Z`, exercises: [] })
     useWorkoutOutbox.setState({ entries: [entry({ client_id: 'a', payload: at(1) }), entry({ client_id: 'b', payload: at(3) }), entry({ client_id: 'c', payload: at(2) })] })

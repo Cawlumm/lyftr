@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
+import { ChevronRight, Clock, CloudOff, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
 import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
-import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
+import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, Tag, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 import { client } from '../../lib/lyftr'
 import { ExerciseImage } from './ExerciseImage'
@@ -15,12 +15,14 @@ interface Props {
   onPress: () => void
   /** Called after a successful server delete — the screen reloads the list (web parity). */
   onDeleted: (id: number) => void
+  /** A workout that is only on this phone: the same row, tagged, and a tap opens its own actions. */
+  status?: { label: string; tone?: 'neutral' | 'danger'; onPress: () => void }
 }
 
 // Purpose-built card (richer than ListRow): thumbnail, name/date/meta lines, chevron
 // AND a kebab (⋮) menu. Mirrors the web card's mobile kebab → options (Edit / Delete);
 // the menu is a native ActionSheet and Delete routes through the shared ConfirmSheet.
-export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
+export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [confirming, setConfirming] = useState(false)
@@ -106,6 +108,12 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
           )}
         </View>
         {distanceM > 0 && totalVolume > 0 && <View className="flex-row items-center mt-0.5">{distanceMeta}</View>}
+        {status ? (
+          <View className="mt-1.5 flex-row items-center gap-1.5">
+            <CloudOff size={12} color={colors.txMuted} />
+            <Tag label={status.label} tone={status.tone} />
+          </View>
+        ) : null}
       </View>
     </>
   )
@@ -119,6 +127,17 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
       onCancel={() => { setConfirming(false); remove.reset() }}
     />
   )
+
+  if (status) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`${workout.name}, ${status.label}`} onPress={status.onPress} className="active:scale-[0.99]">
+        <Card className="flex-row items-center gap-3 rounded-2xl">
+          {body}
+          <ChevronRight size={16} color={colors.txMuted} />
+        </Card>
+      </Pressable>
+    )
+  }
 
   if (Platform.OS === 'web') {
     return (

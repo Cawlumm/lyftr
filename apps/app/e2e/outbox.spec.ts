@@ -5,7 +5,7 @@ import { cleanupSeed } from './seedHelpers'
 import { blackhole, gateway, revoked, lostResponse } from './faults'
 
 // The offline outbox, end to end: a workout finished with no answer from the server is kept
-// on the phone, shown as "Not uploaded yet", survives a reload, and uploads exactly once.
+// on the phone, shown as "Not uploaded", survives a reload, and uploads exactly once.
 //
 // Faults are a black hole and a swallowed response, never a stopped server: that answers
 // ECONNREFUSED at once and hides this whole class (CLAUDE.md, "Failing Requests"). Where a
@@ -71,18 +71,18 @@ test.describe('Finish without signal', () => {
     await finish(page)
 
     await page.waitForURL('**/workouts', { timeout: 15000 })
-    await expect(page.getByText('Not uploaded yet')).toBeVisible()
+    await expect(page.getByText('Not uploaded', { exact: true })).toBeVisible()
     await expect(page.getByText('Saved on this phone')).toBeVisible()
 
     // Still silent after a reload: the card is there while the list itself cannot load.
     await page.reload()
-    await expect(page.getByText('Not uploaded yet')).toBeVisible()
+    await expect(page.getByText('Not uploaded', { exact: true })).toBeVisible()
     expect(await saved(request)).toHaveLength(0)
 
     // Signal returns; the app start uploads it by itself.
     await page.unroute('**/api/v1/**')
     await page.reload()
-    await expect(page.getByText('Not uploaded yet')).toHaveCount(0, { timeout: 20000 })
+    await expect(page.getByText('Not uploaded', { exact: true })).toHaveCount(0, { timeout: 20000 })
     await expect.poll(async () => (await saved(request)).length).toBe(1)
     await expect(page.getByText(NAME).first()).toBeVisible()
   })
@@ -93,13 +93,13 @@ test.describe('Finish without signal', () => {
     await finish(page)
 
     await page.waitForURL('**/workouts', { timeout: 15000 })
-    await expect(page.getByText('Not uploaded yet')).toBeVisible()
+    await expect(page.getByText('Not uploaded', { exact: true })).toBeVisible()
     // The server did commit it: only the answer was lost.
     await expect.poll(async () => (await saved(request)).length).toBe(1)
 
     await page.unroute('**/api/v1/workouts**')
     await page.reload()
-    await expect(page.getByText('Not uploaded yet')).toHaveCount(0, { timeout: 20000 })
+    await expect(page.getByText('Not uploaded', { exact: true })).toHaveCount(0, { timeout: 20000 })
     expect(await saved(request)).toHaveLength(1)
   })
 
@@ -109,7 +109,7 @@ test.describe('Finish without signal', () => {
     await finish(page)
 
     await page.waitForURL('**/workouts', { timeout: 15000 })
-    await expect(page.getByText('Not uploaded yet')).toBeVisible()
+    await expect(page.getByText('Not uploaded', { exact: true })).toBeVisible()
     await expect(page.getByRole('navigation')).toBeVisible()
     expect(page.url()).not.toContain('/login')
     expect(await page.evaluate(() => window.localStorage.getItem('access_token'))).toBeTruthy()
@@ -121,13 +121,13 @@ test.describe('Finish without signal', () => {
     await seedSession(page)
     await finish(page)
     await page.waitForURL('**/workouts', { timeout: 15000 })
-    await expect(page.getByText('Not uploaded yet')).toBeVisible()
+    await expect(page.getByText('Not uploaded', { exact: true })).toBeVisible()
 
     // Reload first, still silent: unrouting would release the request the black hole is holding
     // and let it through. Then the signal returns, but the server has revoked the session: the
     // one answer that ends it.
     await page.reload()
-    await expect(page.getByText('Not uploaded yet')).toBeVisible()
+    await expect(page.getByText('Not uploaded', { exact: true })).toBeVisible()
     await page.unroute('**/api/v1/**')
     await revoked(page, '**/api/v1/workouts**')
     await revoked(page, '**/api/v1/auth/refresh**')

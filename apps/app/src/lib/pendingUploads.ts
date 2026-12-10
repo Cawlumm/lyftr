@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { apiErrorMessage, i18n, workoutDay, type OutboxEntry } from '@lyftr/shared'
+import { apiErrorMessage, i18n, type OutboxEntry, type Workout } from '@lyftr/shared'
 import { useAuthStore, useServerStore, useWorkoutOutbox } from './lyftr'
 
 // The signed-in person's queued workouts, newest start first. Another account's entries stay
@@ -33,15 +33,6 @@ export function useUploadCounts() {
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)
 
-export const pendingSummary = (e: OutboxEntry) => {
-  const exercises: { sets?: unknown[] }[] = Array.isArray(e.payload.exercises) ? e.payload.exercises : []
-  return {
-    name: String(e.payload.name ?? e.session.name ?? ''),
-    day: workoutDay({ started_at: String(e.payload.started_at ?? e.queued_at), tz_offset_minutes: e.payload.tz_offset_minutes }),
-    sets: exercises.reduce((n, ex) => n + (Array.isArray(ex.sets) ? ex.sets.length : 0), 0),
-  }
-}
-
 export const serverHost = (url: string): string => {
   if (!url) return i18n.t('outbox.defaultServer')
   try { return new URL(url).host || url } catch { return url }
@@ -55,4 +46,19 @@ export const outboxReason = (e: OutboxEntry): string => {
   const err = status ? { response: { status: Number(status[1]) } } : { response: { status: 400, data: raw ? { error: raw } : undefined } }
   const reason = apiErrorMessage(err, i18n.t('outbox.rejectedFallback'))
   return i18n.t('outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
+}
+
+// The queued workout shaped as a list row: the same WorkoutCard draws it. Negative id, so it
+// can never be taken for a server workout; exercise details come from the session snapshot.
+export const pendingAsWorkout = (e: OutboxEntry): Workout => {
+  const sent: any[] = Array.isArray(e.payload.exercises) ? e.payload.exercises : []
+  return {
+    id: -1,
+    name: String(e.payload.name ?? e.session.name ?? ''),
+    notes: '',
+    duration: Number(e.payload.duration) || 0,
+    started_at: String(e.payload.started_at ?? e.queued_at),
+    tz_offset_minutes: e.payload.tz_offset_minutes,
+    exercises: sent.map((x) => ({ ...x, exercise: e.session.exercises?.find((se) => se.exercise_id === x.exercise_id)?.exercise })),
+  } as unknown as Workout
 }

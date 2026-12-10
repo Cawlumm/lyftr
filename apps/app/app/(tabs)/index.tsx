@@ -26,7 +26,6 @@ import { trendInk } from '../../src/theme/theme'
 import { useBreakpoint } from '../../src/lib/useBreakpoint'
 import { ONE_THIRD, TWO_THIRDS } from '../../src/components/dashboard/layout'
 import { useSessionPillInset } from '../../src/components/workouts/SessionPill'
-import { PendingUploadsNotice } from '../../src/components/workouts/PendingUploadsNotice'
 import { YearReviewBanner, useYearReviewBanner } from '../../src/components/yearReview/YearReviewBanner'
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
@@ -819,7 +818,6 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
-            <PendingUploadsNotice />
             {yearReviewBanner}
             {upNextCard}
             <View className="flex-row gap-5">
@@ -862,7 +860,6 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {banner}
-            <PendingUploadsNotice />
             {yearReviewBanner}
             {upNextCard}
             {thisWeekCard}
