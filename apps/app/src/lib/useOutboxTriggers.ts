@@ -1,0 +1,48 @@
+import { useEffect } from 'react'
+import { outboxBackoffMs, reconcileSessionWithOutbox } from '@lyftr/shared'
+import { flushOutbox, useAuthStore, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { useUploadCounts } from './pendingUploads'
+import { isForeground, onForeground } from './outboxTriggers'
+
+// Mounted once from the root layout. Decides WHEN the outbox tries; the store decides what
+// to send. Triggers: app start and becoming signed in, the app returning to the front, and a
+// backoff timer while it stays in front with something waiting. Finish, any successful API
+// response (client onReachable) and Upload now / pull-to-refresh call flushOutbox themselves.
+export function useOutboxTriggers() {
+  const authed = useAuthStore((s) => s.isAuthenticated)
+  const outboxReady = useWorkoutOutbox((s) => s.isHydrated)
+  const sessionReady = useWorkoutSession((s) => s.isHydrated)
+  // Only this account's entries for this server: another account's must not run the loop.
+  const waiting = useUploadCounts().waiting > 0
+
+  // A session still live whose id is already queued was finished and queued, then the app
+  // died before the session cleared. Drop it so it cannot be finished twice.
+  useEffect(() => {
+    if (outboxReady && sessionReady) reconcileSessionWithOutbox(useWorkoutSession, useWorkoutOutbox)
+  }, [outboxReady, sessionReady])
+
+  useEffect(() => {
+    if (!authed || !outboxReady) return
+    void flushOutbox()
+    return onForeground(() => { void flushOutbox() })
+  }, [authed, outboxReady])
+
+  useEffect(() => {
+    if (!authed || !outboxReady || !waiting) return
+    let failures = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let stopped = false
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        if (stopped) return
+        if (isForeground()) {
+          const r = await flushOutbox()
+          failures = r && (r.sent > 0 || !r.stopped) ? 0 : failures + 1
+        }
+        if (!stopped) schedule()
+      }, outboxBackoffMs(failures))
+    }
+    schedule()
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [authed, outboxReady, waiting])
+}

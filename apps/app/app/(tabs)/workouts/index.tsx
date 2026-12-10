@@ -1,18 +1,22 @@
-import { memo, useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native'
+import { memo, useCallback, useMemo, useEffect, useRef, useState, type ComponentProps } from 'react'
+import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
-import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, TrendingUp } from '../../../src/components/ui/icons'
+import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
 import { format } from 'date-fns'
-import { weightShort, workoutDay, useTranslation, type Workout } from '@lyftr/shared'
+import { weightShort, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
 import { AppText, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
+import { PendingWorkoutRow, PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutRow'
 import { WorkoutCard } from '../../../src/components/workouts/WorkoutCard'
 import { WorkoutsSkeleton } from '../../../src/components/workouts/WorkoutsSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
-import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { client, flushOutbox, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { usePendingUploads } from '../../../src/lib/pendingUploads'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
+
+type ListItem = { kind: 'workout'; workout: Workout } | { kind: 'pending'; entry: OutboxEntry }
 
 // Cross-tab jump (workouts → programs): router.navigate, not push (push stacks a second copy on a
 // tab mid-task); lib/tabStacks decides what the target tab's stack becomes.
@@ -79,12 +83,36 @@ export default function Workouts() {
     items: workouts, loadMore, hasMore, loading, initialLoading, refreshing, reload,
     error: listError, retry: retryList,
   } = useServerInfiniteList<Workout>({ fetcher, deps: [debouncedSearch] })
+  // An upload that lands (from Upload now, a trigger, or Finish's own late answer) takes its
+  // card away; the new workout belongs in the list without a pull.
+  const pendingEntries = usePendingUploads()
+  const pendingCount = pendingEntries.length
+  const lastPending = useRef(pendingCount)
+  useEffect(() => {
+    if (pendingCount < lastPending.current) reload()
+    lastPending.current = pendingCount
+  }, [pendingCount, reload])
+  useEffect(() => {
+    if (outcome?.kind === 'queued' && Platform.OS !== 'web') {
+      AccessibilityInfo.announceForAccessibility(`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`)
+    }
+  }, [outcome, t])
   const openWorkout = useStableCallback((id: number) => router.push(`/workouts/${id}`))
   const onDeleted = useStableCallback(() => { reload() })
   const cellStyle = grid.cellStyle
+  // Workouts not on the server yet sit in the list at their own date, drawn by the same row.
+  // A search is about the server's workouts, so it leaves them out.
+  const rows = useMemo<ListItem[]>(() => {
+    const queued: ListItem[] = debouncedSearch ? [] : pendingEntries.map((entry) => ({ kind: 'pending', entry }))
+    const saved: ListItem[] = workouts.map((workout) => ({ kind: 'workout', workout }))
+    const at = (i: ListItem) => Date.parse(i.kind === 'pending' ? String(i.entry.payload.started_at ?? i.entry.queued_at) : i.workout.started_at) || 0
+    return [...queued, ...saved].sort((a, b) => at(b) - at(a))
+  }, [pendingEntries, workouts, debouncedSearch])
   const renderRow = useCallback(
-    ({ item }: { item: Workout }) => (
-      <WorkoutRow workout={item} unit={unit} dim={refreshing} cellStyle={cellStyle} onOpen={openWorkout} onDeleted={onDeleted} />
+    ({ item }: { item: ListItem }) => item.kind === 'pending' ? (
+      <View style={cellStyle}><PendingWorkoutRow entry={item.entry} unit={unit} /></View>
+    ) : (
+      <WorkoutRow workout={item.workout} unit={unit} dim={refreshing} cellStyle={cellStyle} onOpen={openWorkout} onDeleted={onDeleted} />
     ),
     [unit, refreshing, cellStyle, openWorkout, onDeleted],
   )
@@ -120,19 +148,26 @@ export default function Workouts() {
   const [pulling, setPulling] = useState(false)
   const onPullRefresh = useCallback(async () => {
     setPulling(true)
-    await reload()
+    await Promise.all([reload(), flushOutbox(true)])
     setPulling(false)
   }, [reload])
 
   // Skeleton (not the barbell loader) for the list's first load: content-shaped
   // placeholders read as faster and match where the real cards will land.
-  if (initialLoading) return <WorkoutsSkeleton />
 
   // Post-session confirmation. Saved = quiet success; discarded = tap-to-undo
   // (restores the exact session snapshot and drops you back into it). Built before the
   // early return so a list that fails to load does not swallow the outcome of a session.
   const outcomeToast = outcome ? (
-    outcome.kind === 'saved' ? (
+    outcome.kind === 'queued' ? (
+      <Toast
+        variant="default"
+        icon={Smartphone}
+        title={t('outbox.queuedTitle')}
+        description={t('outbox.queuedDescription')}
+        onDismiss={clearOutcome}
+      />
+    ) : outcome.kind === 'saved' ? (
       outcome.progression ? (
         <Toast
           variant={outcome.progression.is_pr ? 'warning' : 'success'}
@@ -175,6 +210,10 @@ export default function Workouts() {
     )
   ) : null
 
+  // Held back to here so a queued workout's toast shows even while the list is still loading
+  // (a dead network keeps it loading for as long as the request timeout).
+  if (initialLoading) return <WorkoutsSkeleton>{outcomeToast}</WorkoutsSkeleton>
+
   // Nothing arrived, so there is no screen to draw around the failure. One error for the
   // page, under the same title; a later page failing under loaded rows is the footer's.
   //
@@ -186,6 +225,7 @@ export default function Workouts() {
       <Screen>
         <View className="flex-1 gap-5 py-4">
           <PageHeader title={t('workouts.list.title')} subtitle={t('workouts.list.subtitle')} />
+          <PendingWorkouts />
           <ErrorState size="page" title={t('workouts.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
         </View>
         {outcomeToast}
@@ -275,8 +315,8 @@ export default function Workouts() {
         key={grid.key}
         numColumns={grid.numColumns}
         columnWrapperStyle={grid.columnWrapperStyle}
-        data={queryAnswered ? workouts : []}
-        keyExtractor={(w) => String(w.id)}
+        data={queryAnswered ? rows : []}
+        keyExtractor={(i) => (i.kind === 'pending' ? i.entry.client_id : String(i.workout.id))}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 + pillInset }}
         keyboardShouldPersistTaps="handled"

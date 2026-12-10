@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
+import { AlertCircle, ChevronRight, Clock, Cloud, CloudOff, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
 import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { useTheme } from '../../theme/useTheme'
+import { semanticInk } from '../../theme/theme'
 import { client } from '../../lib/lyftr'
 import { ExerciseImage } from './ExerciseImage'
 
@@ -15,12 +16,15 @@ interface Props {
   onPress: () => void
   /** Called after a successful server delete — the screen reloads the list (web parity). */
   onDeleted: (id: number) => void
+  /** A workout that is only on this phone: the same row with a status icon after its name; a tap
+   *  or its menu opens its own actions. `label` is what assistive tech reads; the icon alone is drawn. */
+  status?: { kind: 'pending' | 'rejected' | 'elsewhere'; label: string; onPress: () => void }
 }
 
 // Purpose-built card (richer than ListRow): thumbnail, name/date/meta lines, chevron
 // AND a kebab (⋮) menu. Mirrors the web card's mobile kebab → options (Edit / Delete);
 // the menu is a native ActionSheet and Delete routes through the shared ConfirmSheet.
-export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
+export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [confirming, setConfirming] = useState(false)
@@ -62,7 +66,14 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
     <>
       <ExerciseImage url={workout.exercises?.[0]?.exercise?.image_url} photo={firstPhoto} />
       <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={1}>{workout.name}</AppText>
+        {status ? (
+          <View className="flex-row items-center gap-1.5">
+            <AppText variant="subheading" numberOfLines={1} className="shrink">{workout.name}</AppText>
+            <StatusIcon kind={status.kind} />
+          </View>
+        ) : (
+          <AppText variant="subheading" numberOfLines={1}>{workout.name}</AppText>
+        )}
         {/* Two balanced meta lines instead of one overloaded row: date + duration,
             then exercises + volume — three items on one line truncated at 390pt. */}
         <View className="flex-row items-center gap-x-2 mt-0.5">
@@ -119,6 +130,35 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
       onCancel={() => { setConfirming(false); remove.reset() }}
     />
   )
+
+  if (status) {
+    // The row's tap is laid over the card and its menu sits above as a sibling, as LinkCard
+    // does: a button inside a button is invalid on the web.
+    return (
+      <Card className="flex-row items-center gap-3 rounded-2xl">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${workout.name}, ${status.label}`}
+          onPress={status.onPress}
+          style={StyleSheet.absoluteFill}
+          className="rounded-2xl active:bg-surface-muted/40"
+        />
+        <View style={{ pointerEvents: 'none' }} className="flex-1 flex-row items-center gap-3">
+          {body}
+        </View>
+        <IconButton
+          icon={MoreVertical}
+          label={t('workouts.card.optionsNamed', { name: workout.name })}
+          variant="ghost"
+          size="sm"
+          onPress={status.onPress}
+        />
+        <View style={{ pointerEvents: 'none' }}>
+          <ChevronRight size={16} color={colors.txMuted} />
+        </View>
+      </Card>
+    )
+  }
 
   if (Platform.OS === 'web') {
     return (
@@ -200,5 +240,17 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
 
       {confirmSheet}
     </Pressable>
+  )
+}
+
+// Icon only, one shape per state so they read apart without colour: a crossed cloud waits to
+// upload, an alert mark was refused, a plain cloud waits for another server.
+function StatusIcon({ kind }: { kind: 'pending' | 'rejected' | 'elsewhere' }) {
+  const { colors, isDark } = useTheme()
+  const Glyph = kind === 'rejected' ? AlertCircle : kind === 'elsewhere' ? Cloud : CloudOff
+  return (
+    <View testID={`workout-status-${kind}`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Glyph size={15} color={kind === 'rejected' ? semanticInk[isDark ? 'dark' : 'light'].error : colors.txMuted} />
+    </View>
   )
 }

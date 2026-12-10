@@ -6,9 +6,11 @@ import type { ActiveSession, ProgressionResult } from '@lyftr/shared'
 // navigate, so a tiny store is the courier. 'discarded' carries the session snapshot so the
 // toast's "Tap to undo" can restore it verbatim. 'saved' carries an optional `progression`
 // (#40) when finishing beat a routine target — the list shows the PR/targets toast instead
-// of the generic save confirmation. Mobile-only (UI feedback, never persisted).
+// of the generic save confirmation. 'queued' means no answer came in time: the workout is
+// kept on the phone and uploads itself. Mobile-only (UI feedback, never persisted).
 export type WorkoutOutcome =
   | { kind: 'saved'; workoutId: number; progression?: ProgressionResult }
+  | { kind: 'queued'; clientId: string }
   | { kind: 'discarded'; session: ActiveSession }
   | null
 

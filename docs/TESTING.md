@@ -170,6 +170,24 @@ Run the walk against a local export (`npm run export:web -w @lyftr/mobile`, then
 server with an `/api` proxy) rather than `expo start`: the dev server's overlay and HMR
 client log to the console and fail row 2 for reasons that never reach production.
 
+## Reproducing a failing network (workoutOutbox)
+
+Never a stopped server: it answers ECONNREFUSED at once and hides this class (#145). Use a
+black hole (accepts, never answers) and a lost response (the server commits, the answer is
+swallowed). The offline outbox (`workoutOutbox`, `finishWorkout`) is held by these.
+
+- **Playwright** (`apps/app/e2e/faults.ts`, spec `outbox.spec.ts`): `blackhole(page, '**/api/v1/**')`
+  then `page.unroute(...)`; `lostResponse(page, '**/api/v1/workouts')` calls `r.fetch()` and never
+  fulfils. Assert one workout through the API, not the list. Reload to restart the app: the start
+  is an upload trigger and it ends the request the fault still holds.
+- **Android emulator** (commands untested, verify first; the app points at `http://10.0.2.2:3100`):
+  - signal: `socat TCP-LISTEN:3100,fork,reuseaddr TCP:127.0.0.1:3000`
+  - dead spot: `socat TCP-LISTEN:3100,fork,reuseaddr EXEC:'sleep 3600'`
+  - lost response: `socat -u TCP-LISTEN:3100,fork,reuseaddr TCP:127.0.0.1:3000`
+  - walk: start a workout, tick sets, go dead, Finish: the list shows the card in about 4 s;
+    force-stop and relaunch, the card stays; restore signal and foreground the app: one server row
+    on the right local day. Also kill the app mid-workout: the session resumes.
+
 ## Running everything
 
 | Layer | Command | Where |
