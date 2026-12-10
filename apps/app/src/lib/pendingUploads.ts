@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { apiErrorMessage, i18n, type OutboxEntry, type Workout } from '@lyftr/shared'
-import { useAuthStore, useServerStore, useWorkoutOutbox } from './lyftr'
+import { apiErrorMessage, i18n, type AnyOutboxEntry, type FoodLog, type FoodOutboxEntry, type LogOutboxEntry, type OutboxEntry, type Workout, type WeightLog, type WeightOutboxEntry } from '@lyftr/shared'
+import { useAuthStore, useLogOutbox, useServerStore, useWorkoutOutbox } from './lyftr'
 
 // The signed-in person's queued workouts, newest start first. Another account's entries stay
 // on the device but are never shown here.
@@ -17,7 +17,7 @@ export function usePendingUploads(): OutboxEntry[] {
 
 // What "waiting to upload" and "needs attention" mean on this server: only this account's
 // entries bound for the server the app points at. Another server's entry is not uploading here.
-export const countUploads = (entries: OutboxEntry[], serverUrl: string) => {
+export const countUploads = (entries: AnyOutboxEntry[], serverUrl: string) => {
   const here = entries.filter((e) => e.server_url === serverUrl)
   return {
     waiting: here.filter((e) => e.state === 'pending').length,
@@ -25,10 +25,20 @@ export const countUploads = (entries: OutboxEntry[], serverUrl: string) => {
   }
 }
 
+// The signed-in person's queued weigh-ins and food logs (everything in the log queue is
+// theirs to see; another account's stay on the device).
+export function useLogUploads(): LogOutboxEntry[] {
+  const userId = useAuthStore((s) => s.user?.id)
+  const entries = useLogOutbox((s) => s.entries)
+  return useMemo(() => entries.filter((e) => e.user_id === userId), [entries, userId])
+}
+
+// Both queues: what the backoff timer waits on and what signing out warns about.
 export function useUploadCounts() {
-  const entries = usePendingUploads()
+  const workouts = usePendingUploads()
+  const logs = useLogUploads()
   const serverUrl = useServerStore((s) => s.serverUrl)
-  return useMemo(() => countUploads(entries, serverUrl), [entries, serverUrl])
+  return useMemo(() => countUploads([...workouts, ...logs], serverUrl), [workouts, logs, serverUrl])
 }
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)
@@ -40,11 +50,11 @@ export const serverHost = (url: string): string => {
 
 // last_error is the raw string the server sent, or "HTTP <status>". It is turned back into
 // words here, at display time, by the same function every other failure goes through.
-export const outboxReason = (e: OutboxEntry): string => {
+export const outboxReason = (e: AnyOutboxEntry): string => {
   const raw = e.last_error ?? ''
   const status = /^HTTP (\d+)$/.exec(raw)
   const err = status ? { response: { status: Number(status[1]) } } : { response: { status: 400, data: raw ? { error: raw } : undefined } }
-  const reason = apiErrorMessage(err, i18n.t('outbox.rejectedFallback'))
+  const reason = apiErrorMessage(err, i18n.t(e.kind === 'workout.create' ? 'outbox.rejectedFallback' : e.kind === 'food.log' ? 'outbox.rejectedFallbackFood' : 'outbox.rejectedFallbackWeight'))
   return i18n.t('outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
 }
 
@@ -62,3 +72,30 @@ export const pendingAsWorkout = (e: OutboxEntry): Workout => {
     exercises: sent.map((x) => ({ ...x, exercise: e.session.exercises?.find((se) => se.exercise_id === x.exercise_id)?.exercise })),
   } as unknown as Workout
 }
+
+const num = (v: unknown) => Number(v) || 0
+
+// A queued food log shaped as a diary row: the same FoodEntryRow draws it. Negative id, so it
+// can never be taken for a server entry.
+export const pendingAsFoodLog = (e: FoodOutboxEntry): FoodLog => {
+  const p = e.payload
+  return {
+    ...p,
+    id: -1,
+    calories: num(p.calories),
+    protein: num(p.protein),
+    carbs: num(p.carbs),
+    fat: num(p.fat),
+    servings: p.servings == null ? 1 : num(p.servings),
+    client_id: e.client_id,
+  } as FoodLog
+}
+
+export const pendingAsWeightLog = (e: WeightOutboxEntry): WeightLog => ({
+  id: -1,
+  weight: e.payload.weight,
+  notes: typeof e.payload.notes === 'string' ? e.payload.notes : '',
+  logged_at: e.payload.logged_at,
+  logged_on: e.payload.logged_on,
+  client_id: e.client_id,
+} as unknown as WeightLog)

@@ -15,7 +15,7 @@ const NON_COPY_PROPS = [
   // eslint-plugin-i18next defaults
   'className', 'styleName', 'style', 'type', 'key', 'id', 'width', 'height',
   // test hooks and routing
-  'testID', 'data-testid', 'path', 'to', 'href', 'src', 'source', 'target', 'rel',
+  'testID', 'testIdPrefix', 'data-testid', 'path', 'to', 'href', 'src', 'source', 'target', 'rel',
   'htmlFor', 'name', 'accept', 'capture', 'pattern',
   // values, not labels
   'value', 'defaultValue', 'min', 'max', 'step', 'tabIndex',

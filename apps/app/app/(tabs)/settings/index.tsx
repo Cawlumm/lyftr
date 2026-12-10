@@ -55,7 +55,7 @@ import {
   type ToastVariant,
 } from '../../../src/components/ui'
 import { WEB_BUTTON, touchTarget } from '../../../src/components/ui/interaction'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useServerInfo, useSettingsStore, useWorkoutOutbox } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox } from '../../../src/lib/lyftr'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
@@ -193,8 +193,11 @@ export default function SettingsScreen() {
 
   const deleteAccount = useAsyncAction(async () => {
     await client.userAPI.deleteAccount(deletePassword)
-    // Their queued workouts go with the account; they could never upload again.
-    if (user) await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
+    // Their queued workouts, weigh-ins and food go with the account; they could never upload again.
+    if (user) {
+      await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
+      await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
+    }
     // logout flips isAuthenticated; the root layout's Stack.Protected guard then makes
     // (tabs) unreachable and expo-router moves the user to sign-in. Nothing routes by hand.
     await logout()

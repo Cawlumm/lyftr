@@ -17,7 +17,7 @@ import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { useFontFallback } from '../src/lib/useFontFallback'
-import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
+import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { Loading } from '../src/components/ui'
 import { WorkoutSessionLayer } from '../src/components/workouts/WorkoutSessionLayer'
@@ -71,6 +71,7 @@ export default function RootLayout() {
   const hydrateLanguage = useLanguageStore((s) => s.hydrate)
   const hydrateWorkout = useWorkoutSession((s) => s.hydrate)
   const hydrateOutbox = useWorkoutOutbox((s) => s.hydrate)
+  const hydrateLogOutbox = useLogOutbox((s) => s.hydrate)
   const hydratePrefs = useSettingsStore((s) => s.hydratePrefs)
   const isHydrated = useAuthStore((s) => s.isHydrated)
   const themeHydrated = useThemeStore((s) => s.isHydrated)
@@ -101,12 +102,13 @@ export default function RootLayout() {
     hydrateLanguage()
     hydrateWorkout()
     hydrateOutbox()
+    hydrateLogOutbox()
     // Device-only prefs (workout_layout, rest_enabled, rest_seconds_default). Without
     // this they stay at the store defaults until the settings fetch returns, so a
     // gym-mode user can land on the workout screen in the list layout — the same gap
     // web closes in its own hydrate step.
     hydratePrefs()
-  }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydratePrefs])
+  }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydrateLogOutbox, hydratePrefs])
 
   // React has mounted → the barbell loader (or the app, if already ready) is on screen.
   // Drop the native splash now so it flows straight into the animated loader.

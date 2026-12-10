@@ -2304,14 +2304,21 @@
     "oldServer": "Update your server to upload automatically.",
     "rejectedFallback": "The server did not accept this workout.",
     "signOutTitle": "Sign out?",
-    "signOutMessage_one": "{{count}} workout hasn't uploaded yet. It stays on this phone and uploads after you sign back in.",
-    "signOutMessage_other": "{{count}} workouts haven't uploaded yet. They stay on this phone and upload after you sign back in.",
+    "signOutMessage_one": "{{count}} item hasn't uploaded yet. It stays on this phone and uploads after you sign back in.",
+    "signOutMessage_other": "{{count}} items haven't uploaded yet. They stay on this phone and upload after you sign back in.",
     "signOutConfirm": "Sign out",
     "signOutCancel": "Stay signed in",
     "openToFixFailed": "Couldn't open this workout. Try again.",
     "rejectedReason": "The server said: {{reason}}",
-    "signOutFixMessage_one": "{{count}} workout needs fixing. It stays on this phone.",
-    "signOutFixMessage_other": "{{count}} workouts need fixing. They stay on this phone.",
-    "otherServer": "Other server"
+    "signOutFixMessage_one": "{{count}} item needs fixing. It stays on this phone.",
+    "signOutFixMessage_other": "{{count}} items need fixing. They stay on this phone.",
+    "otherServer": "Other server",
+    "deleteTitleFood": "Delete this food entry?",
+    "deleteTitleWeight": "Delete this weigh-in?",
+    "rejectedFallbackFood": "The server did not accept this food entry.",
+    "rejectedFallbackWeight": "The server did not accept this weigh-in.",
+    "editAndRetry": "Edit and retry",
+    "weighInName": "{{weight}} {{unit}} on {{date}}",
+    "deleteFailed": "Couldn't delete this. Try again."
   }
 }

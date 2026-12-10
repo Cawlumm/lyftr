@@ -1,10 +1,10 @@
 import type { ActiveSession, AttemptResult, OutboxEntry } from '@lyftr/shared'
 import { useAuthStore, useServerStore, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { runQueuedSave, SAVE_WAIT_MS } from './queuedSave'
 import { useWorkoutOutcome, type WorkoutOutcome } from './workoutOutcome'
 
-// How long Finish waits for the server before it keeps the workout on the phone and moves on.
-// The request is not aborted at that point: it carries on and its result feeds the outbox.
-export const FINISH_WAIT_MS = 4000
+// How long Finish waits for the server: the same wait every queued save gets.
+export const FINISH_WAIT_MS = SAVE_WAIT_MS
 
 export type FinishResult = 'saved' | 'queued'
 
@@ -35,7 +35,7 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   const clientId = String(payload.client_id ?? session.client_id ?? '')
   if (!clientId) throw new Error('workout has no client_id')
 
-  await deps.outbox.enqueue({
+  const entry: OutboxEntry = {
     kind: 'workout.create',
     client_id: clientId,
     user_id: userId,
@@ -45,23 +45,14 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
     queued_at: (deps.now?.() ?? new Date()).toISOString(),
     attempts: 0,
     state: 'pending',
-  })
+  }
 
-  const attempt = deps.outbox.attempt(clientId)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const waited = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), deps.waitMs ?? FINISH_WAIT_MS) })
-  const result = await Promise.race([attempt, waited]).finally(() => clearTimeout(timer))
-
-  if (result !== 'late' && result.outcome === 'sent') {
-    deps.setOutcome({ kind: 'saved', workoutId: result.workout.id, progression: result.workout.progression })
+  const saved = await runQueuedSave(deps.outbox, entry, deps.waitMs ?? FINISH_WAIT_MS)
+  if (saved.status === 'saved') {
+    const { workout } = saved.sent
+    deps.setOutcome({ kind: 'saved', workoutId: workout.id, progression: workout.progression })
     cancelSession()
     return 'saved'
-  }
-  // 'gone': this session's workout was saved before and deleted since (the app died between the
-  // save and clearing the session). Saying so beats a "saved on this phone" that saves nothing.
-  if (result !== 'late' && (result.outcome === 'rejected' || result.outcome === 'gone')) {
-    await deps.outbox.remove(clientId)
-    throw result.error
   }
   deps.setOutcome({ kind: 'queued', clientId })
   cancelSession()
