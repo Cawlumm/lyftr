@@ -99,3 +99,63 @@ function formatSetFields(set: SetValues, opts: { unit: string; t: Translate }): 
   if (reps >= 1) return weight > 0 ? `${w()} × ${reps}` : `${reps} × ${t('weight.bodyweightShort')}`
   return '—'
 }
+
+// Same precedence as formatSetFields: distance, then duration, then reps, so a set is grouped
+// under the field its text leads with.
+const hasDistance = (s: SetValues) => (s.distance ?? 0) > 0
+const hasTime = (s: SetValues) => (s.duration ?? 0) > 0 && (s.reps ?? 0) < 1 && !hasDistance(s)
+const hasStrength = (s: SetValues) => !hasDistance(s) && !hasTime(s)
+
+type SetKind = 'distance' | 'time' | 'strength'
+const KIND_OF: Record<TrackingType, SetKind> = {
+  weight_reps: 'strength', reps: 'strength', time: 'time', time_weight: 'time', distance_time: 'distance',
+}
+const KIND_TEST: Record<SetKind, (s: SetValues) => boolean> = { distance: hasDistance, time: hasTime, strength: hasStrength }
+
+// The sets a summary or best set speaks about: the working sets of the exercise's own kind. A type
+// changed after logging leaves sets of another kind behind; they show only when none match, so a
+// cardio row is never drawn as "1× BW".
+function summarySets<T extends SetValues>(sets: T[], type: TrackingType): { kind: SetKind; sets: T[] } | null {
+  const working = sets.filter((s) => !s.is_warmup)
+  const own = KIND_OF[type]
+  for (const kind of [own, 'distance', 'time', 'strength'] as SetKind[]) {
+    const match = working.filter(KIND_TEST[kind])
+    if (match.length > 0) return { kind, sets: match }
+  }
+  return null
+}
+
+const pickMax = <T extends SetValues>(sets: T[], score: (s: SetValues) => number[]): T =>
+  sets.reduce((best, s) => {
+    const a = score(s)
+    const b = score(best)
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? s : best
+    return best
+  }, sets[0])
+
+// The set to show for an exercise by what it logs: heaviest (then most reps) for strength, longest
+// distance for cardio, longest time for timed. Null with no working set.
+export function bestSet<T extends SetValues>(sets: T[] | null | undefined, type: TrackingType): T | null {
+  const group = summarySets(sets ?? [], type)
+  if (!group) return null
+  switch (group.kind) {
+    case 'distance': return pickMax(group.sets, (s) => [s.distance ?? 0, s.duration ?? 0])
+    case 'time': return pickMax(group.sets, (s) => [s.duration ?? 0, s.weight ?? 0])
+    case 'strength': return pickMax(group.sets, (s) => [s.weight ?? 0, s.reps ?? 0])
+  }
+}
+
+// One line for an exercise's row on Home. Cardio is the totals (distance and time add up across
+// intervals); everything else is the set count and the best set. Empty with no working set.
+export function summarizeSets(sets: SetValues[] | null | undefined, type: TrackingType, opts: { unit: string; t: Translate }): string {
+  const group = summarySets(sets ?? [], type)
+  if (!group) return ''
+  if (group.kind === 'distance') {
+    const distance = group.sets.reduce((n, s) => n + (s.distance ?? 0), 0)
+    const duration = group.sets.reduce((n, s) => n + (s.duration ?? 0), 0)
+    return formatSet({ distance, duration }, opts)
+  }
+  const best = bestSet(group.sets, type)!
+  const text = formatSet(best, opts)
+  return group.sets.length > 1 ? opts.t('home.lastWorkout.setsBest', { count: group.sets.length, best: text }) as string : text
+}

@@ -32,4 +32,14 @@ describe('WorkoutCard', () => {
     expect(screen.getByText('5 km')).toBeTruthy()
     expect(screen.queryByText(/ kg$/)).toBeNull()
   })
+
+  it('WorkoutCard writes volume in the reader\'s notation (es)', async () => {
+    await i18n.changeLanguage('es')
+    const w = workout([ex([{ reps: 10, weight: 278.5 }])])
+    await render(<WorkoutCard workout={w} unit="lb" onPress={() => {}} onDeleted={() => {}} />)
+    expect(screen.getByText('2.785 lb')).toBeTruthy()
+    const big = workout([ex([{ reps: 10, weight: 1875 }])])
+    await render(<WorkoutCard workout={big} unit="lb" onPress={() => {}} onDeleted={() => {}} />)
+    expect(screen.getByText('18,8k lb')).toBeTruthy()
+  })
 })

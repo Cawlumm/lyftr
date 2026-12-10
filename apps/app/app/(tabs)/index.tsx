@@ -9,7 +9,7 @@ import {
 import {
   Activity, ArrowRight, BookOpen, ChevronRight, Dumbbell, Flame, Play, Plus, Scale, Timer, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
-import { trackingTypeOf, formatSet, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
@@ -599,7 +599,7 @@ export default function Dashboard() {
                   formatDay(workoutDay(lastWorkout), 'monthDay'),
                   mins > 0 && t('home.lastWorkout.minutes', { mins }),
                   totalSets > 0 && t('common.count.sets', { count: totalSets }),
-                  totalVolume > 0 && `${totalVolume.toLocaleString()} ${wUnit}`,
+                  totalVolume > 0 && `${formatNumber(totalVolume, { decimals: 0, grouped: true })} ${wUnit}`,
                 ].filter(Boolean).join(' · ')}
               </AppText>
             </View>
@@ -608,9 +608,7 @@ export default function Dashboard() {
           <View className="gap-2.5">
             {exs.slice(0, 4).map((ex, i) => {
               const sets = ex.sets ?? []
-              const timed = trackingTypeOf(ex.exercise) !== 'weight_reps' && trackingTypeOf(ex.exercise) !== 'reps'
-              const working = sets.filter((s) => !s.is_warmup)
-              const best = working.length > 0 ? working.reduce((b, s) => (s.weight > b.weight ? s : b), working[0]) : null
+              const summary = summarizeSets(sets, trackingTypeOf(ex.exercise), { unit: wUnit, t })
               return (
                 <View key={ex.id ?? i} className="flex-row items-center gap-2.5">
                   <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} size="row" />
@@ -618,12 +616,8 @@ export default function Dashboard() {
                     <Text className="text-sm text-tx-secondary" numberOfLines={1}>{ex.exercise.name}</Text>
                     <MuscleBadge muscle={ex.exercise.muscle_group} selfStart />
                   </View>
-                  {best ? (
-                    <Text className="text-xs text-tx-muted" style={{ fontVariant: ['tabular-nums'] }}>
-                      {timed
-                        ? (working.length > 1 ? `${working.length}× ` : '') + formatSet(best, { unit: wUnit, t })
-                        : `${working.length}×${best.weight > 0 ? ` ${displayWeight(best.weight, unit)}${wUnit}` : ` ${t('weight.bodyweightShort')}`}`}
-                    </Text>
+                  {summary ? (
+                    <Text className="text-xs text-tx-muted" style={{ fontVariant: ['tabular-nums'] }}>{summary}</Text>
                   ) : null}
                 </View>
               )

@@ -1305,7 +1305,6 @@
       "loadFailed": "Couldn't load this workout",
       "gone": "That workout no longer exists.",
       "backToWorkouts": "Back to workouts",
-      "back": "Workouts",
       "editLabel": "Edit workout",
       "deleteLabel": "Delete workout",
       "duration": "Duration",
@@ -1945,6 +1944,8 @@
       "minutes": "{{mins}} min",
       "moreExercises_one": "+{{count}} more exercise",
       "moreExercises_other": "+{{count}} more exercises",
+      "setsBest_one": "{{count}} set · best {{best}}",
+      "setsBest_other": "{{count}} sets · best {{best}}",
       "empty": "No workouts logged yet",
       "startFirst": "Start your first workout →"
     },

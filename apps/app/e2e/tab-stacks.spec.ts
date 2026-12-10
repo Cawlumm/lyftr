@@ -19,8 +19,8 @@ const path = (page: Page) => new URL(page.url()).pathname
 const atPath = (p: string | RegExp) => (u: URL | string) =>
   typeof p === 'string' ? new URL(u).pathname === p : p.test(new URL(u).pathname)
 
-// The detail's own Back button is labelled with the tab it returns to.
-const detailBack = (page: Page) => main(page).getByRole('button', { name: 'Workouts', exact: true })
+// The detail's own Back button. It says "Back": it can be reached from Home, the list or a link.
+const detailBack = (page: Page) => main(page).getByRole('button', { name: 'Back', exact: true })
 const listCard = (page: Page) => main(page).getByRole('link', { name: new RegExp(WORKOUT) })
 
 async function openHomeCard(page: Page) {
