@@ -180,6 +180,12 @@ describe('instantToDay — an unreadable instant has no day', () => {
     expect(workoutDay({ started_at: '', tz_offset_minutes: -240 })).toBe('')
   })
 
+  it('withLoggedOn keeps a named day', () => {
+    const sent = withLoggedOn({ logged_at: '2026-12-01T12:00:00Z', logged_on: '2026-11-28' })
+    expect(sent.logged_on).toBe('2026-11-28')
+    expect(withLoggedOn({ logged_at: '2026-12-01T12:00:00Z' }).logged_on).not.toBe('')
+  })
+
   it('withLoggedOn sends no day rather than a NaN one, so the server falls back', () => {
     const sent = withLoggedOn({ logged_at: 'not-a-date' })
     expect(sent.logged_on).toBe('')
