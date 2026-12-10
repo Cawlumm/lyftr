@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { AlertCircle, ChevronRight, Clock, CloudOff, Dumbbell, Edit2, MoreVertical, Route, Server, Trash2, TrendingUp } from '../ui/icons'
+import { AlertCircle, ChevronRight, Clock, Cloud, CloudOff, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
 import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { useTheme } from '../../theme/useTheme'
@@ -247,7 +247,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
 // upload, an alert mark was refused, a server belongs to another server.
 function StatusIcon({ kind }: { kind: 'pending' | 'rejected' | 'elsewhere' }) {
   const { colors, isDark } = useTheme()
-  const Glyph = kind === 'rejected' ? AlertCircle : kind === 'elsewhere' ? Server : CloudOff
+  const Glyph = kind === 'rejected' ? AlertCircle : kind === 'elsewhere' ? Cloud : CloudOff
   return (
     <View testID={`workout-status-${kind}`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Glyph size={15} color={kind === 'rejected' ? semanticInk[isDark ? 'dark' : 'light'].error : colors.txMuted} />
