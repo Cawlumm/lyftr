@@ -15,6 +15,8 @@ interface Props {
   statCount?: number
   /** Show a search-bar placeholder under the stats. */
   search?: boolean
+  /** Real content that must not wait for the load (Workouts: workouts queued on the phone). */
+  above?: ReactNode
   /** Placeholder card rows. */
   rows?: number
 }
@@ -24,13 +26,14 @@ interface Props {
 // data-shaped regions — stat row, search bar, card list — are placeholders, laid out
 // 1:1 with the real screen so content fills in rather than popping after a blank
 // spinner. Per-screen skeletons are thin wrappers that pass their own title/stats.
-export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, search = true, rows = 6 }: Props) {
+export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, search = true, rows = 6, above }: Props) {
   // The same column and search width as the loaded list on a wide screen, so it does not jump.
   const { wide } = useCardGrid({ lg: 2 })
   return (
     <Screen maxWidth={wide ? 'wide' : undefined}>
       <View className="gap-5 py-4">
         <PageHeader title={title} subtitle={subtitle} action={action} />
+        {above}
         {statCount > 0 ? <SkeletonStatRow count={statCount} /> : null}
         {search ? <Skeleton height={48} radius={8} /> : null}
       </View>

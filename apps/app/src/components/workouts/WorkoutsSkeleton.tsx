@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { Plus } from '../ui/icons'
 import { IconButton, ListScreenSkeleton } from '../ui'
+import { PendingWorkouts } from './PendingWorkoutCard'
 
 // Initial-load skeleton for the Workouts list — a thin wrapper over the shared
 // ListScreenSkeleton (header · 3 stats · search · card rows). The PageHeader + its
@@ -14,6 +15,7 @@ export function WorkoutsSkeleton() {
       title={t('workouts.list.title')}
       subtitle={t('workouts.list.subtitle')}
       statCount={3}
+      above={<PendingWorkouts />}
       action={
         <IconButton
           icon={Plus}
