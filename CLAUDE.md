@@ -208,7 +208,7 @@ docker compose up -d                    # prod, needs .env with JWT_SECRET
 cd apps/app && eas build --platform android --profile preview
 ```
 
-`apps/app/eas.json` defines **`preview` and `production` only** — no `development` profile, so nothing produces a `developmentClient` build; add one if you need native modules on device. For JS-only work, **Expo Go plus `npx expo start` loads the working tree directly**.
+`apps/app/eas.json` defines `development`, `preview` and `production`. `development` is a `developmentClient` APK (cloud build, `eas build --platform android --profile development`) for native modules Expo Go does not carry: Health Connect needs it. For JS-only work, **Expo Go plus `npx expo start` loads the working tree directly**.
 
 Emulator: the backend is at `http://10.0.2.2:3000`, or over an `adb reverse` tunnel — check `adb reverse --list` first. Maestro flows are not in the repo (`apps/app/.maestro/` is gitignored).
 
