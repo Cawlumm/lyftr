@@ -28,3 +28,21 @@ func TestWorkoutClientIDMigration_Idempotent(t *testing.T) {
 		t.Errorf("another user's workout with the same client_id: %v", err)
 	}
 }
+
+func TestDeletedWorkoutClientIDsMigration_IdempotentAndCascades(t *testing.T) {
+	setupMigrationTestDB(t)
+	deletedWorkoutClientIDsMigration() // a second boot changes nothing
+	if _, err := DB.Exec(`INSERT INTO users (id, email, password_hash) VALUES (1, 'a@x.com', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO deleted_workout_client_ids (user_id, client_id) VALUES (1, 'k')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`DELETE FROM users WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := DB.QueryRow(`SELECT COUNT(*) FROM deleted_workout_client_ids`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("rows after the user was deleted = %d (%v), want 0", n, err)
+	}
+}

@@ -1121,6 +1121,12 @@ describe('outboxVerdict', () => {
     expect(outboxVerdict(answered(401, ''))).toBe('auth')
   })
 
+  it('410 WORKOUT_DELETED is gone; any other coded 410 is still a refusal', () => {
+    expect(outboxVerdict(answered(410, { error: 'That workout was deleted.', code: 'WORKOUT_DELETED' }))).toBe('gone')
+    expect(outboxVerdict(answered(410, envelope))).toBe('rejected')
+    expect(outboxVerdict(answered(410, '<html>gone</html>'))).toBe('retry')
+  })
+
   it('a coded 422 is rejected', () => {
     expect(outboxVerdict(answered(422, envelope))).toBe('rejected')
     expect(outboxVerdict(answered(400, envelope))).toBe('rejected')

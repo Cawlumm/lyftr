@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"database/sql"
+	"errors"
 	"strconv"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
@@ -120,6 +121,10 @@ func (h *Handler) CreateWorkout(c *gin.Context) {
 	// same stale prior best. Staging is still best-effort internally: a failure there
 	// never fails the already-saved workout.
 	w, progression, created, err := h.s.CreateWorkoutWithProgression(uid, req, requestLocale(c))
+	if errors.Is(err, stores.ErrWorkoutDeleted) {
+		utils.Fail(c, utils.CodeWorkoutDeleted, nil)
+		return
+	}
 	if utils.IsForeignKeyViolation(err) {
 		utils.Fail(c, utils.CodeUnknownExercises, nil)
 		return

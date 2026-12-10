@@ -213,12 +213,13 @@ const sessionWasRevoked = (err: any): boolean => {
   return status === 400 || status === 401 || status === 403
 }
 
-export type OutboxVerdict = 'retry' | 'auth' | 'rejected'
+export type OutboxVerdict = 'retry' | 'auth' | 'rejected' | 'gone'
 
 // What a failed upload of a queued workout means for the entry. Only our own server's
 // `{error, code}` envelope is a refusal of THIS workout; anything else, a proxy's 404, a
 // gateway's 4xx page, silence, is the path to the server failing, and the entry stays
-// pending. 401 is its own answer: the interceptor already tried the refresh, so the entry
+// pending. 410 WORKOUT_DELETED is the one coded answer that is not a refusal: the workout
+// was saved and then deleted, so the entry is done. 401 is its own answer: the interceptor already tried the refresh, so the entry
 // is kept and flushing stops, but nothing here signs anyone out. A success never gets here.
 export const outboxVerdict = (err: any): OutboxVerdict => {
   const status = err?.response?.status
@@ -227,7 +228,9 @@ export const outboxVerdict = (err: any): OutboxVerdict => {
   if (status === 408 || status === 429 || status >= 500) return 'retry'
   const body = err.response.data
   const ours = status >= 400 && typeof body?.error === 'string' && typeof body?.code === 'string'
-  return ours ? 'rejected' : 'retry'
+  if (!ours) return 'retry'
+  // The server saved this workout before and it has since been deleted: done, not refused.
+  return status === 410 && body.code === 'WORKOUT_DELETED' ? 'gone' : 'rejected'
 }
 
 // Build a fully-wired API client bound to a platform storage adapter. All token

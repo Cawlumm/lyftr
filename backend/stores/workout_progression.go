@@ -2,11 +2,16 @@ package stores
 
 import (
 	"database/sql"
+	"errors"
 	"log"
 
 	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/utils"
 )
+
+// ErrWorkoutDeleted: the client_id names a workout this user saved and then deleted. The save
+// it repeats already happened; answering with a new workout would undo the delete.
+var ErrWorkoutDeleted = errors.New("workout was deleted")
 
 // CreateWorkoutWithProgression creates a workout and, if it came from a routine,
 // stages auto-progression suggestions (issue #40) for the sets the user beat — all in
@@ -59,6 +64,13 @@ func (s *Stores) CreateWorkoutWithProgression(uid int64, req models.CreateWorkou
 			}
 			if err != sql.ErrNoRows {
 				return err
+			}
+			var gone int
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM deleted_workout_client_ids WHERE user_id = ? AND client_id = ?`, uid, req.ClientID).Scan(&gone); err != nil {
+				return err
+			}
+			if gone > 0 {
+				return ErrWorkoutDeleted
 			}
 		}
 		priors := snapshotPRsTx(tx, uid, req)

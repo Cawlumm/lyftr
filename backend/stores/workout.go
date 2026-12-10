@@ -2,6 +2,7 @@ package stores
 
 import (
 	"database/sql"
+	"fmt"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -218,13 +219,22 @@ func (s *WorkoutStore) Update(uid, id int64, req models.CreateWorkoutRequest, lo
 	return s.get(id, locale)
 }
 
-func (s *WorkoutStore) Delete(uid, id int64) (int64, error) {
-	res, err := s.db.Exec(`DELETE FROM workouts WHERE id = ? AND user_id = ?`, id, uid)
-	if err != nil {
-		return 0, err
-	}
-	n, _ := res.RowsAffected()
-	return n, nil
+// Delete removes a workout and, if a client named it, remembers that name in the same
+// transaction: a retry of the original save must not bring it back (ErrWorkoutDeleted).
+func (s *WorkoutStore) Delete(uid, id int64) (n int64, err error) {
+	err = inTxDo(s.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO deleted_workout_client_ids (user_id, client_id)
+			SELECT user_id, client_id FROM workouts WHERE id = ? AND user_id = ? AND client_id IS NOT NULL`, id, uid); err != nil {
+			return fmt.Errorf("remember deleted client_id: %w", err)
+		}
+		res, err := tx.Exec(`DELETE FROM workouts WHERE id = ? AND user_id = ?`, id, uid)
+		if err != nil {
+			return err
+		}
+		n, _ = res.RowsAffected()
+		return nil
+	})
+	return n, err
 }
 
 // carryWorkoutSupersets returns a copy of exercises labelled as the stored rows were, for an

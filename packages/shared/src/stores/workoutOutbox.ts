@@ -13,7 +13,7 @@ export interface FlushResult { sent: number; rejected: number; stopped: FlushSto
 
 export type AttemptResult =
   | { outcome: 'sent'; workout: any }
-  | { outcome: 'retry' | 'auth' | 'rejected'; error: any }
+  | { outcome: 'retry' | 'auth' | 'rejected' | 'gone'; error: any }
 
 export interface WorkoutOutboxDeps {
   // POST /workouts with the frozen body (workoutAPI.create). Never signs anyone out: the
@@ -160,6 +160,12 @@ export function createWorkoutOutbox(storage: StorageAdapter, deps: WorkoutOutbox
         return { outcome: 'sent', workout }
       } catch (error) {
         const outcome = outboxVerdict(error)
+        // Deleted on the server after a save whose answer we lost: keeping it would offer to
+        // upload, and so bring back, a workout the person already deleted.
+        if (outcome === 'gone') {
+          await get().remove(clientId).catch(() => undefined)
+          return { outcome, error }
+        }
         const last_error = reasonOf(error)
         await patch(clientId, outcome === 'rejected' ? { state: 'rejected', last_error } : { last_error }).catch(() => undefined)
         return { outcome, error }
@@ -221,6 +227,7 @@ export function createWorkoutOutbox(storage: StorageAdapter, deps: WorkoutOutbox
             const r = await get().attempt(current.client_id)
             if (r.outcome === 'sent') result.sent += 1
             else if (r.outcome === 'rejected') result.rejected += 1
+            else if (r.outcome === 'gone') continue
             else return { ...result, stopped: r.outcome }
           }
           return result

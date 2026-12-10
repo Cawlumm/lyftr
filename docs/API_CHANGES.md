@@ -16,7 +16,7 @@ add the entry in that PR.
 
 ## Workouts: `client_id` on `POST /workouts` (additive)
 
-`POST /workouts` takes an optional `client_id`, a lowercase UUID (`^[0-9a-f]{8}-...$`; anything else is `422 INVALID_CLIENT_ID`). Saving a workout with a `client_id` this user already used answers `200` with the workout saved the first time (not `201`), creates nothing and stages no routine progression, so a client that lost the response can retry safely. Without one nothing changes. `PUT /workouts/:id` ignores it. `GET /info` advertises `"workout_client_id": true` so a client can tell an older server, which would save a second copy.
+`POST /workouts` takes an optional `client_id`, a lowercase UUID (`^[0-9a-f]{8}-...$`; anything else is `422 INVALID_CLIENT_ID`). Saving a workout with a `client_id` this user already used answers `200` with the workout saved the first time (not `201`), creates nothing and stages no routine progression, so a client that lost the response can retry safely. Without one nothing changes. `PUT /workouts/:id` ignores it. `GET /info` advertises `"workout_client_id": true` so a client can tell an older server, which would save a second copy. Deleting a workout that was saved with a `client_id` remembers that id for the account: a later `POST /workouts` with it answers `410 WORKOUT_DELETED` and creates nothing, so a client still holding the save (its first answer lost) drops it instead of bringing the workout back.
 
 ## Import: `POST /import/preview` and `POST /import` (additive)
 

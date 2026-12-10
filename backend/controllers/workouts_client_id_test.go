@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -166,5 +167,54 @@ func TestCreateWorkout_ReplayAfterExerciseDeleted(t *testing.T) {
 	code, again := saveWorkout(t, uid, clientIDBody(exID, testWorkoutClientID))
 	if code != http.StatusOK || again["data"].(map[string]any)["id"] != first["data"].(map[string]any)["id"] {
 		t.Errorf("replay = %d %v, want the saved workout", code, again)
+	}
+}
+
+func deleteWorkout(t *testing.T, uid int64, id any) int {
+	t.Helper()
+	c, w := newContext(uid, http.MethodDelete, "/api/v1/workouts/"+fmt.Sprint(id), nil)
+	setParam(c, "id", fmt.Sprint(id))
+	th.DeleteWorkout(c)
+	return w.Code
+}
+
+// A phone that lost the first save's answer retries after the workout was deleted (on the web,
+// say). The retry must not bring it back, and the phone is told it is gone, not refused.
+func TestCreateWorkout_RetryAfterDeleteIsGone(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	exID := createTestExercise(t)
+
+	code, first := saveWorkout(t, uid, clientIDBody(exID, testWorkoutClientID))
+	if code != http.StatusCreated {
+		t.Fatalf("first save = %d %v", code, first)
+	}
+	if code := deleteWorkout(t, uid, first["data"].(map[string]any)["id"]); code != http.StatusOK {
+		t.Fatalf("delete = %d", code)
+	}
+	code, again := saveWorkout(t, uid, clientIDBody(exID, testWorkoutClientID))
+	if code != http.StatusGone || again["code"] != "WORKOUT_DELETED" {
+		t.Fatalf("retry after delete = %d %v, want 410 WORKOUT_DELETED", code, again)
+	}
+	if n := count(t, `SELECT COUNT(*) FROM workouts`); n != 0 {
+		t.Errorf("workouts = %d, want 0: the retry re-created a deleted workout", n)
+	}
+}
+
+func TestDeleteWorkout_RemembersOnlyItsOwnUsersClientID(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	other := insertUser(t, "other@example.com")
+	exID := createTestExercise(t)
+
+	_, first := saveWorkout(t, uid, clientIDBody(exID, testWorkoutClientID))
+	deleteWorkout(t, uid, first["data"].(map[string]any)["id"])
+	if code, body := saveWorkout(t, other, clientIDBody(exID, testWorkoutClientID)); code != http.StatusCreated {
+		t.Errorf("another user's save with the same client_id = %d %v, want 201", code, body)
+	}
+	_, plain := saveWorkout(t, uid, clientIDBody(exID, ""))
+	deleteWorkout(t, uid, plain["data"].(map[string]any)["id"])
+	if n := count(t, `SELECT COUNT(*) FROM deleted_workout_client_ids`); n != 1 {
+		t.Errorf("remembered ids = %d, want 1: a workout saved without a client_id leaves nothing", n)
 	}
 }
