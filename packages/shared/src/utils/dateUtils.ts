@@ -156,9 +156,11 @@ export const utcOffsetMinutes = (iso?: string): number =>
  * this once in the API layer rather than at each call site means no screen can forget
  * it: a missing `logged_on` silently falls back to the server's guess.
  */
-export const withLoggedOn = <T extends { logged_at?: string }>(data: T): T & { logged_on: string } => ({
+export const withLoggedOn = <T extends { logged_at?: string; logged_on?: string }>(data: T): T & { logged_on: string } => ({
   ...data,
-  logged_on: instantToDay(data.logged_at ?? new Date().toISOString()),
+  // A caller that names the day (a queued log replaying the one picked at save) is taken at
+  // its word, like workoutAPI.create does for tz_offset_minutes.
+  logged_on: data.logged_on || instantToDay(data.logged_at ?? new Date().toISOString()),
 })
 
 /**

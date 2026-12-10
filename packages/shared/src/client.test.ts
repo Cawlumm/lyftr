@@ -1121,15 +1121,43 @@ describe('outboxVerdict', () => {
     expect(outboxVerdict(answered(401, ''))).toBe('auth')
   })
 
-  it('410 WORKOUT_DELETED is gone; any other coded 410 is still a refusal', () => {
+  it('410 WORKOUT_DELETED is gone', () => {
     expect(outboxVerdict(answered(410, { error: 'That workout was deleted.', code: 'WORKOUT_DELETED' }))).toBe('gone')
-    expect(outboxVerdict(answered(410, envelope))).toBe('rejected')
+  })
+
+  it('outboxVerdict: a coded 410 ENTRY_DELETED is gone; a 410 that is not our envelope is retry', () => {
+    expect(outboxVerdict(answered(410, { error: 'That entry was deleted.', code: 'ENTRY_DELETED' }))).toBe('gone')
+    expect(outboxVerdict(answered(410, envelope))).toBe('gone')
     expect(outboxVerdict(answered(410, '<html>gone</html>'))).toBe('retry')
   })
 
   it('a coded 422 is rejected', () => {
     expect(outboxVerdict(answered(422, envelope))).toBe('rejected')
     expect(outboxVerdict(answered(400, envelope))).toBe('rejected')
+  })
+})
+
+describe('log writes', () => {
+  const capture = () => {
+    const posted: any[] = []
+    const client = createClient(memStorage())
+    client.api.defaults.adapter = async (config: any) => {
+      posted.push({ url: config.url, data: JSON.parse(config.data) })
+      return { data: { data: { id: 1 } }, status: 201, statusText: '', headers: {}, config }
+    }
+    return { client, posted }
+  }
+
+  it('foodAPI.log keeps a logged_on the caller named', async () => {
+    const { client, posted } = capture()
+    await client.foodAPI.log({ name: 'Oats', logged_at: '2026-12-01T03:00:00Z', logged_on: '2026-11-30', client_id: 'abc' })
+    expect(posted[0].data).toMatchObject({ logged_on: '2026-11-30', client_id: 'abc' })
+  })
+
+  it('weightAPI.log keeps a named logged_on and client_id', async () => {
+    const { client, posted } = capture()
+    await client.weightAPI.log({ weight: 180, logged_at: '2026-12-01T03:00:00Z', logged_on: '2026-11-30', client_id: 'abc' })
+    expect(posted[0].data).toMatchObject({ weight: 180, logged_on: '2026-11-30', client_id: 'abc' })
   })
 })
 
