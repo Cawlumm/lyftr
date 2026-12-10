@@ -1398,9 +1398,10 @@
       "time": "Time",
       "distanceWithUnit": "Distance ({{unit}})",
       "distanceShort": "Dist ({{unit}})",
-      "weightShort": "{{unit}}",
+      "weightShort": "Wt ({{unit}})",
       "setTimeLabel": "Set time",
-      "setDistanceLabel": "Set distance"
+      "setDistanceLabel": "Set distance",
+      "timeHint": "Digits fill from the right: 130 = 1:30. You can also paste a clock like 1:30 or 1:05:00."
     },
     "active": {
       "noWorkout": {
@@ -1585,7 +1586,8 @@
       "time": "Time",
       "timeName": "time",
       "distance": "Distance",
-      "distanceName": "distance"
+      "distanceName": "distance",
+      "timeFormat": "130 = 1:30"
     },
     "overview": {
       "exercises": "Exercises",
@@ -1645,7 +1647,9 @@
     "timer": {
       "start": "Start timer",
       "stop": "Stop timer",
-      "overBy": "+{{time}}"
+      "overBy": "+{{time}}",
+      "started": "Timer started",
+      "stopped": "Timer stopped at {{time}}"
     }
   },
   "exercises": {
@@ -1828,7 +1832,9 @@
           "back": "Back",
           "core": "Core",
           "legs": "Legs"
-        }
+        },
+        "trackingHint": "Starts from the category you pick. Change it if this exercise is logged differently.",
+        "trackingHintEdit": "How sets of this exercise are logged. Changing the category does not change it."
       },
       "actions": {
         "menu": "Exercise actions",
@@ -1873,7 +1879,10 @@
         "time": "Time",
         "distance_time": "Distance and time",
         "time_weight": "Weight and time"
-      }
+      },
+      "scope": "Applies to sets you log from now on, including a workout in progress. Past workouts keep the values they were logged with.",
+      "changed": "Tracking updated.",
+      "changedInWorkout": "Tracking updated, including your workout in progress."
     }
   },
   "home": {

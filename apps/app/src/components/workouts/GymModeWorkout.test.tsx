@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
-import { GymModeWorkout } from './GymModeWorkout'
+import { GymModeWorkout, firstOpenExercise } from './GymModeWorkout'
 import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
 
 jest.mock('expo-router', () => ({
@@ -450,6 +450,55 @@ describe('tracking types in gym mode', () => {
     expect(set.duration).toBe(65)
     expect(set.timer_started_at).toBeUndefined()
     expect(screen.getByLabelText('Time').props.value).toBe('1:05')
+    await view.unmount()
+  })
+
+  it('GymModeWorkout timer: start and stop are announced, and a second run adds to the first', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})
+    useWorkoutSession.setState({ session: typed('time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByTestId('gym-set-timer'))
+    expect(announce).toHaveBeenLastCalledWith('Timer started')
+    await act(async () => { jest.advanceTimersByTime(20_000) })
+    await fireEvent.press(screen.getByTestId('gym-set-timer'))
+    expect(announce).toHaveBeenLastCalledWith('Timer stopped at 0:20')
+    await fireEvent.press(screen.getByTestId('gym-set-timer'))
+    await act(async () => { jest.advanceTimersByTime(10_000) })
+    expect(screen.getByTestId('gym-running-clock').props.children).toBe('0:30')
+    await fireEvent.press(screen.getByTestId('gym-set-timer'))
+    expect(useWorkoutSession.getState().session!.exercises[0].sets[0].duration).toBe(30)
+    announce.mockRestore()
+    await view.unmount()
+  })
+
+  it('GymModeWorkout labels the previous and next set buttons on every platform', async () => {
+    useWorkoutSession.setState({ session: typed('time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+    const view = await render(<GymModeWorkout />)
+    expect(screen.getByLabelText('Previous set')).toBeTruthy()
+    expect(screen.getByLabelText('Next set')).toBeTruthy()
+    await view.unmount()
+  })
+})
+
+describe('opening the gym screen', () => {
+  const three = (): ActiveSession => {
+    const base = session().exercises[0]
+    const ex = (id: number, completed: boolean) => ({ ...base, exercise_id: id, exercise: { ...base.exercise, id, name: `Move ${id}` }, sets: base.sets.map((s) => ({ ...s, completed })) })
+    return { ...session(), exercises: [ex(1, true), ex(2, false), ex(3, false)] }
+  }
+
+  it('firstOpenExercise: the first exercise with a set to do, else the first', () => {
+    expect(firstOpenExercise(three().exercises)).toBe(1)
+    expect(firstOpenExercise(three().exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, completed: true })) })))).toBe(0)
+    expect(firstOpenExercise([])).toBe(0)
+  })
+
+  it('Continue workout opens the first exercise still to do, not the last one added', async () => {
+    useWorkoutSession.getState().clearRest()
+    useWorkoutSession.setState({ session: three(), gymPhase: 'overview', gymExIdx: 2, gymSetIdx: 0 })
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByText('Continue Workout'))
+    expect(useWorkoutSession.getState()).toMatchObject({ gymPhase: 'exercise-info', gymExIdx: 1, gymSetIdx: 0 })
     await view.unmount()
   })
 })

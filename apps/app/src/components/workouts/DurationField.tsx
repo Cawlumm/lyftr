@@ -30,7 +30,7 @@ export function DurationField({ value, onChange, inputAccessoryViewID }: {
   const plusHit = touchTarget(32, 48, { inset: true })
 
   return (
-    <View className="h-12 flex-row items-stretch rounded-xl border border-surface-border bg-surface-overlay">
+    <View className="min-h-12 flex-row items-stretch rounded-xl border border-surface-border bg-surface-overlay">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('workouts.form.durationField.decrease')}
@@ -52,8 +52,8 @@ export function DurationField({ value, onChange, inputAccessoryViewID }: {
           of "min" drifting relative to the number. Height is left to h-12 (stretched from
           the row) — an inline `height` here doesn't merge cleanly with NativeWind on native
           and let the box grow past 48 on iOS. */}
-      <View className={`h-12 flex-1 items-center justify-center ${Platform.OS === 'web' ? 'rounded-lg focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-focus' : ''}`}>
-        <View className="flex-row items-baseline">
+      <View className={`min-h-12 min-w-0 flex-1 items-center justify-center px-1 ${Platform.OS === 'web' ? 'rounded-lg focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-focus' : ''}`}>
+        <View className="max-w-full flex-row flex-wrap items-baseline justify-center">
           <TextInput
             value={value ? String(value) : ''}
             onChangeText={(text) => onChange(Number(sanitizeNumericInput(text, 'numeric')) || 0)}
@@ -73,7 +73,7 @@ export function DurationField({ value, onChange, inputAccessoryViewID }: {
             // A web <input> does not size to its text: it took maxWidth, which pushed "min"
             // into the + segment on a narrow field. One ch per digit is its width.
             style={[
-              { fontFamily: 'PlusJakartaSans_700Bold', fontVariant: ['tabular-nums'], minWidth: 14, maxWidth: 40, lineHeight: 20, includeFontPadding: false },
+              { fontFamily: 'PlusJakartaSans_700Bold', fontVariant: ['tabular-nums'], flexShrink: 1, minWidth: 14, maxWidth: 40, lineHeight: 20, includeFontPadding: false },
               Platform.OS === 'web' ? ({ width: `${Math.max(String(value || '').length, 1)}ch` } as unknown as TextStyle) : null,
               NO_INPUT_OUTLINE,
             ]}

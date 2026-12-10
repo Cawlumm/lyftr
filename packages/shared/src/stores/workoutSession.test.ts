@@ -541,6 +541,80 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
     expect(store().session!.exercises[0].sets[0].duration).toBe(86_400)
   })
 
+  it('start, stop, start again resumes: the first run is not discarded', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 30_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(30)
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(30)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 15_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(45)
+  })
+
+  it('starting a set that is already running keeps its stamp', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    const stamp = Date.now() - 5_000
+    store().session!.exercises[0].sets[0].timer_started_at = stamp
+    store().startSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBe(stamp)
+  })
+
+  it('completing a running set adds to the time already on it', () => {
+    const { store } = seed('time', [{ set_number: 1, ...blank, completed: false, duration: 20 }])
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 10_000
+    store().completeSet(0, 0)
+    expect(store().session!.exercises[0].sets[0]).toMatchObject({ duration: 30, completed: true })
+  })
+
+  it('starting another set timer keeps the elapsed time of the one it stops', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 12_000
+    store().startSetTimer(1, 0)
+    expect(store().session!.exercises[0].sets[0]).toMatchObject({ duration: 12 })
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBeUndefined()
+  })
+
+  it('accumulating still stops at a day', () => {
+    const { store } = seed('time', [{ set_number: 1, ...blank, completed: false, duration: 86_000 }])
+    store().startSetTimer(0, 0)
+    store().session!.exercises[0].sets[0].timer_started_at = Date.now() - 3_600_000
+    store().stopSetTimer(0, 0)
+    expect(store().session!.exercises[0].sets[0].duration).toBe(86_400)
+  })
+
+  it('setExerciseTrackingType: the running session takes the new type, logged values stay', () => {
+    const { store } = seed('weight_reps', [{ set_number: 1, ...blank, actual_reps: 5, actual_weight: 100, completed: true }])
+    store().setExerciseTrackingType(1, 'time')
+    const ex = store().session!.exercises
+    expect(ex[0].exercise.tracking_type).toBe('time')
+    expect(ex[0].sets[0]).toMatchObject({ actual_reps: 5, actual_weight: 100, completed: true })
+    expect(ex[1].exercise.tracking_type).toBeUndefined()
+  })
+
+  it('setExerciseTrackingType drops a stopwatch the new type has no field for, keeps one it has', () => {
+    const { store } = seed('time')
+    store().startSetTimer(0, 0)
+    store().setExerciseTrackingType(1, 'distance_time')
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
+    store().setExerciseTrackingType(1, 'reps')
+    expect(store().session!.exercises[0].sets[0].timer_started_at).toBeUndefined()
+  })
+
+  it('setExerciseTrackingType: another exercise, or no session, changes nothing', () => {
+    const { store } = seed('time')
+    const before = store().session
+    store().setExerciseTrackingType(99, 'reps')
+    expect(store().session).toBe(before)
+    store().cancelSession()
+    expect(() => store().setExerciseTrackingType(1, 'reps')).not.toThrow()
+  })
+
   it('starting a set timer stops another and clears rest', () => {
     const { store } = seed('time')
     store().startSetTimer(0, 0)

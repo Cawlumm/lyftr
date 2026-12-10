@@ -56,6 +56,7 @@ export function TrackingTypeSheet({ exercise, open, onClose, onChanged }: Props)
       onCancel={onClose}
     >
       <View className="gap-2">
+        <AppText variant="caption" color="muted">{t('exercises.tracking.scope')}</AppText>
         <IconTileGroup
           label={t('exercises.tracking.label')}
           options={TRACKING_TYPE_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: t(o.labelKey) }))}

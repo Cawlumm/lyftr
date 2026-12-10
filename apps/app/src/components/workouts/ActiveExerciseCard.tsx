@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, U
 import { displayToLbs, displayWeight, exerciseDone, formatRpe, paceLabel, setOrdinals, setProgress, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID } from '../ui'
 import { Icon } from '../ui/Icon'
-import { WEB_BUTTON, interactive } from '../ui/interaction'
+import { WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { ExerciseImage } from './ExerciseImage'
 import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, useNarrow, type SetField, type SetFieldsHandle } from './SetFields'
@@ -92,6 +92,7 @@ function ActiveExerciseCardBase({
   const type = trackingTypeOf(ex.exercise)
   const columns = setFieldColumns(type)
   const narrow = useNarrow()
+  const removeHit = touchTarget(36, 36)
   // The last field's "next" key lands on the next row's first input.
   const rowRefs = useRef<(SetFieldsHandle | null)[]>([])
   const allSetsComplete = exerciseDone(ex.sets)
@@ -117,7 +118,7 @@ function ActiveExerciseCardBase({
           ? <ExerciseThumb url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} tag={`${supersetLetter}${supersetPosition}`} colorIndex={supersetColorIndex} />
           : <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />}
         <Pressable className={`min-w-0 flex-1 ${interactive('rounded-lg hover:opacity-80')}`} {...(Platform.OS === 'web' ? linkProps(`/workouts/exercise/${ex.exercise_id}`, () => router.push(exerciseHref(ex.exercise_id))) : { onPress: () => router.push(exerciseHref(ex.exercise_id)) })}>
-          <AppText variant="bodySemibold" numberOfLines={1}>{ex.exercise.name}</AppText>
+          <AppText variant="bodySemibold" numberOfLines={2}>{ex.exercise.name}</AppText>
           <View className={narrow ? 'mt-1 items-start gap-1' : 'mt-1 flex-row items-center gap-2'}>
             <MuscleBadge muscle={ex.exercise.muscle_group} />
             <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{t('workouts.active.setProgress', { done: progress.done, total: progress.total })}</AppText>
@@ -134,8 +135,10 @@ function ActiveExerciseCardBase({
             <CheckCircle2 size={18} color="#ffffff" />
           </View>
         ) : (
-          <Pressable onPress={() => onRemoveExercise(index)} hitSlop={6} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeExercise')} className={`h-9 w-9 items-center justify-center rounded-xl active:bg-error-500/10 ${interactive('hover:bg-error-500/10')}`}>
-            <X size={16} color={colors.txMuted} />
+          <Pressable onPress={() => onRemoveExercise(index)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeExercise')} style={removeHit.style} className={removeHit.outer}>
+            <View className={`h-9 w-9 items-center justify-center rounded-xl group-active/hit:bg-error-500/10 group-hover/hit:bg-error-500/10 ${removeHit.inner}`}>
+              <X size={16} color={colors.txMuted} />
+            </View>
           </Pressable>
         )}
       </View>
@@ -147,7 +150,7 @@ function ActiveExerciseCardBase({
           onEndEditing={(e) => onNotesChange(index, e.nativeEvent.text)}
           placeholder={t('workouts.active.notes.placeholderMobile')}
           placeholderTextColor={colors.txMuted}
-          className="font-sans text-xs text-tx-secondary"
+          className="min-h-11 font-sans text-xs text-tx-secondary"
           accessibilityLabel={t('workouts.active.notes.label', { name: ex.exercise.name })}
         />
       </View>
@@ -202,7 +205,6 @@ function ActiveExerciseCardBase({
                   reps: set.target_reps > 0 ? String(set.target_reps) : '—',
                   weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : '—',
                   distance: '—',
-                  duration: '—',
                 }}
                 labels={{
                   reps: t('workouts.active.repsLabel', labelArgs),
@@ -234,8 +236,10 @@ function ActiveExerciseCardBase({
               />
               </View>
             </View>
-            {caption ? (
-              <AppText variant="caption" color="muted" className="px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{caption}</AppText>
+            {caption || type === 'distance_time' ? (
+              // Pace appears as soon as distance and time are both typed; its line is held from the
+              // start so the row does not grow under the finger mid-entry.
+              <AppText variant="caption" color="muted" className="min-h-6 px-3 pb-2" style={{ fontVariant: ['tabular-nums'] }}>{caption}</AppText>
             ) : null}
             </View>
           )
@@ -244,22 +248,22 @@ function ActiveExerciseCardBase({
         {/* Add Set / Prev / Next / Finish */}
         <View className="mt-1 flex-row gap-2">
           {isActive && index > 0 ? (
-            <Pressable onPress={() => onJumpToExercise(index - 1)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.previous')} className={`items-center justify-center rounded-xl border border-surface-border bg-surface-muted px-3 py-2.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
+            <Pressable onPress={() => onJumpToExercise(index - 1)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.previous')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted px-3 py-2.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
               <ChevronLeft size={16} color={colors.txSecondary} />
             </Pressable>
           ) : null}
-          <Pressable onPress={() => onAddSet(index)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-border py-2.5 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}>
+          <Pressable onPress={() => onAddSet(index)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-dashed border-surface-border py-2.5 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}>
             <Plus size={14} color={colors.txMuted} />
             <Text className="font-sans-semibold text-xs text-tx-muted">{t('workouts.active.addSet')}</Text>
           </Pressable>
           {isActive && !isLast ? (
-            <Pressable onPress={() => onJumpToExercise(index + 1)} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={() => onJumpToExercise(index + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
               <Text className={`font-sans-semibold text-xs ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('workouts.active.next')}</Text>
               <ChevronRight size={14} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
             </Pressable>
           ) : null}
           {isActive && isLast ? (
-            <Pressable onPress={onRequestFinish} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={onRequestFinish} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
               <Flag size={14} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
               <Text className={`font-sans-semibold text-xs ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('workouts.active.finish')}</Text>
             </Pressable>

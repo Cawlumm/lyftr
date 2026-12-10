@@ -5,7 +5,7 @@ import { router } from 'expo-router'
 import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
 import { currentRound, exerciseDone, sessionProgress, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
-import { WEB_BUTTON, currentStep, interactive } from '../../../src/components/ui/interaction'
+import { WEB_BUTTON, currentStep, interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { KeyboardAvoid, useKeyboardUp } from '../../../src/components/ui/KeyboardAvoid'
 import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
 import { applyRestOnToggle } from '../../../src/lib/restOnSetToggle'
@@ -38,6 +38,8 @@ function ElapsedClock({ startedAt, color }: { startedAt: string | undefined; col
   const elapsed = useElapsedSeconds(startedAt)
   return <Text className="font-sans text-sm" style={{ color, fontVariant: ['tabular-nums'] }}>{formatElapsed(elapsed)}</Text>
 }
+
+const chipHit = touchTarget(44, 26)
 
 export default function ActiveWorkout() {
   const { t } = useTranslation()
@@ -240,7 +242,7 @@ export default function ActiveWorkout() {
         <View className="flex-row items-center justify-between gap-3 pb-2.5">
           <View className="min-w-0 flex-1">
             <AppText variant="heading" headingLevel={1} numberOfLines={1}>{session.name}</AppText>
-            <View className="mt-0.5 flex-row items-center gap-3">
+            <View className="mt-0.5 flex-row flex-wrap items-center gap-x-3 gap-y-0.5">
               <View className="flex-row items-center gap-1">
                 <Timer size={14} color={accent} />
                 <ElapsedClock startedAt={session.started_at} color={accent} />
@@ -251,7 +253,7 @@ export default function ActiveWorkout() {
           <Pressable
             onPress={() => setConfirmFinish(true)}
             accessibilityRole={WEB_BUTTON}
-            className={`flex-row items-center gap-2 rounded-xl px-5 py-2.5 active:scale-95 ${allComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}
+            className={`min-h-11 flex-shrink-0 flex-row items-center gap-2 rounded-xl px-4 py-2.5 active:scale-95 ${allComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}
           >
             <Flag size={16} color={allComplete ? '#ffffff' : accent} />
             <Text className={`font-sans-bold text-sm ${allComplete ? 'text-white' : ''}`} style={allComplete ? undefined : { color: accent }}>{t('workouts.active.finish')}</Text>
@@ -263,7 +265,7 @@ export default function ActiveWorkout() {
         </View>
         {/* Exercise pills */}
         {session.exercises.length > 1 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="py-2" contentContainerStyle={{ gap: 6 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="py-3" contentContainerStyle={{ gap: 6 }}>
             {session.exercises.map((ex, i) => {
               const done = exerciseDone(ex.sets)
               const active = i === activeExIdx
@@ -273,10 +275,12 @@ export default function ActiveWorkout() {
                   onPress={() => jumpToExercise(i)}
                   accessibilityRole={WEB_BUTTON}
                   {...currentStep(active)}
-                  className={`flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${
-                    done ? 'border-brand-500/30 bg-brand-500/15' : active ? 'border-brand-500/40 bg-brand-500/10' : 'border-surface-border bg-surface-muted'
-                  } ${interactive('hover:border-brand-500/40')}`}
+                  style={chipHit.style}
+                  className={chipHit.outer}
                 >
+                  <View className={`flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+                    done ? 'border-brand-500/30 bg-brand-500/15' : active ? 'border-brand-500/40 bg-brand-500/10' : 'border-surface-border bg-surface-muted'
+                  } ${chipHit.inner}`}>
                   {done ? (
                     <CheckCircle2 size={12} color={accent} />
                   ) : (
@@ -285,6 +289,7 @@ export default function ActiveWorkout() {
                     </View>
                   )}
                   <AppText variant="caption" color={done || active ? 'brand' : 'muted'} numberOfLines={1} className="max-w-[88px]">{ex.exercise.name}</AppText>
+                  </View>
                 </Pressable>
               )
             })}
@@ -411,13 +416,13 @@ export default function ActiveWorkout() {
         {/* Footer */}
         <View className="mt-2 gap-2">
           <View className="flex-row gap-2">
-            <Pressable onPress={() => setShowPicker(true)} accessibilityRole={WEB_BUTTON} className={`flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-surface-border bg-surface-muted py-3.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
+            <Pressable onPress={() => setShowPicker(true)} accessibilityRole={WEB_BUTTON} className={`min-w-0 flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-surface-border bg-surface-muted px-3 py-3.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
               <Plus size={16} color={colors.txSecondary} />
-              <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
+              <Text className="flex-shrink text-center font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
             </Pressable>
             {session.exercises.length > 1 ? <ReorderButton onPress={openReorder} size="footer" /> : null}
           </View>
-          <Pressable onPress={() => setConfirmCancel(true)} accessibilityRole={WEB_BUTTON} className={`items-center py-2.5 active:opacity-60 ${interactive('rounded-lg hover:bg-surface-muted')}`}>
+          <Pressable onPress={() => setConfirmCancel(true)} accessibilityRole={WEB_BUTTON} className={`min-h-11 items-center justify-center py-2.5 active:opacity-60 ${interactive('rounded-lg hover:bg-surface-muted')}`}>
             <Text className="font-sans text-xs text-tx-muted">{t('workouts.active.cancelWorkout')}</Text>
           </Pressable>
         </View>

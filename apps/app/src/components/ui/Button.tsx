@@ -78,17 +78,17 @@ export function Button({
       // px-4 matters only when the button sizes to its own label. Nearly every caller
       // passes flex-1 or fills a column, so the padding is invisible there — but a
       // centred button with none had its text touching both edges.
-      className={`h-12 px-4 rounded-lg flex-row items-center justify-center gap-2 active:scale-95 ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`}
+      className={`min-h-12 px-4 py-2 rounded-lg flex-row items-center justify-center gap-2 active:scale-95 ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`}
     >
       {loading ? (
         // White only sits on the brand-filled primary; other variants keep the surface
         // background, where a white spinner would vanish on the light theme.
         <>
           <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
-          {loadingTitle ? <Text numberOfLines={numberOfLines} className={`shrink font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+          {loadingTitle ? <Text numberOfLines={numberOfLines} className={`shrink text-center font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
         </>
       ) : (
-        <Text numberOfLines={numberOfLines} className={`shrink font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+        <Text numberOfLines={numberOfLines} className={`shrink text-center font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
       )}
     </Pressable>
   )

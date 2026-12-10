@@ -446,6 +446,16 @@ describe('CustomExerciseForm tracking', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
   })
 
+  it('CustomExerciseForm: Tracking sits right after Category and says it follows the category', async () => {
+    await renderCreate()
+    expect(screen.getByText('Starts from the category you pick. Change it if this exercise is logged differently.')).toBeTruthy()
+    const tree = JSON.stringify(screen.toJSON())
+    const at = (needle: string) => tree.indexOf(needle)
+    expect(at('"accessibilityLabel":"Category"')).toBeGreaterThan(-1)
+    expect(at('"accessibilityLabel":"Category"')).toBeLessThan(at('Starts from the category you pick'))
+    expect(at('Starts from the category you pick')).toBeLessThan(at('"accessibilityLabel":"Tracking"'))
+  })
+
   it('is not starred: it always holds a value', async () => {
     await renderCreate()
     expect(screen.getAllByText('Tracking').length).toBe(1)
@@ -485,6 +495,11 @@ describe('CustomExerciseForm edit', () => {
     await pressCreate('Save')
     await waitFor(() => expect(update).toHaveBeenCalled())
     expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
+  })
+
+  it('CustomExerciseForm edit: the hint says changing the category leaves the type alone', async () => {
+    await renderEdit({ ...existing, tracking_type: 'reps' })
+    expect(await screen.findByText('How sets of this exercise are logged. Changing the category does not change it.')).toBeTruthy()
   })
 
   it('a row holding slugs the form no longer offers starts from what it offers, and asks for the main muscle again', async () => {

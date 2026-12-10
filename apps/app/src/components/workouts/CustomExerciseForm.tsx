@@ -371,6 +371,7 @@ function FormBody({ mode, base, exercise, initialName, request }: BodyProps) {
 
       <View>
         <FieldHeader icon={Timer} label={t('exercises.tracking.label')} />
+        <AppText variant="caption" color="muted" className="mb-2">{t(mode === 'edit' ? 'exercises.custom.form.trackingHintEdit' : 'exercises.custom.form.trackingHint')}</AppText>
         <IconTileGroup
           label={t('exercises.tracking.label')}
           options={TRACKING_TYPE_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: t(o.labelKey) }))}
