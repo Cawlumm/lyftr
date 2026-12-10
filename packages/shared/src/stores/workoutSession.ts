@@ -6,6 +6,8 @@ import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/super
 import { isSetLogged, setInputs, trackingTypeOf } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
 import { normaliseRpe } from '../utils/workoutSets'
+import { uuidV4 } from '../utils/uuid'
+import { utcOffsetMinutes } from '../utils/dateUtils'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
 // is a drop-in. Exported so tests (and hydration seeding) can reference them.
@@ -55,6 +57,8 @@ function parseSession(raw: string | null): types.ActiveSession | null {
   if (!Array.isArray(val.exercises)) return null
   if (!val.exercises.every(ex => isRecord(ex) && Array.isArray(ex.sets))) return null
   if (typeof val.name !== 'string') return null
+  // A session saved before ids existed gets one now, so finishing it is as retry-safe as any other.
+  if (typeof val.client_id !== 'string' || !val.client_id) val.client_id = uuidV4()
   return val as unknown as types.ActiveSession
 }
 
@@ -176,6 +180,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
       // An unreadable session is dropped from storage too, so the next boot is clean
       // rather than re-parsing the same corrupt value forever.
       if (sessionRaw && !session) void storage.remove(WORKOUT_SESSION_KEY)
+      // Persist the id parseSession just made, or the next boot would make another.
+      else if (session && !sessionRaw?.includes('"client_id"')) saveLocal(session)
       // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
       // user decides per-launch whether the gym sheet is expanded).
       set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
@@ -226,6 +232,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
       const session: types.ActiveSession = {
         name,
         started_at: new Date().toISOString(),
+        tz_offset_minutes: utcOffsetMinutes(),
+        client_id: uuidV4(),
         exercises,
         program_id: programId,
         program_day_id: programDayId,
@@ -489,6 +497,9 @@ export function createWorkoutSession(storage: StorageAdapter) {
         notes: '',
         duration: durationSec,
         started_at: session.started_at,
+        client_id: session.client_id,
+        // Where the workout happened, captured at the start: a replay from another zone must not re-derive it.
+        tz_offset_minutes: session.tz_offset_minutes ?? utcOffsetMinutes(session.started_at),
         program_id: session.program_id ?? null, // lets the backend auto-progress the routine (#40)
         program_day_id: session.program_day_id ?? null, // which cycle day this was — drives the due-day tracker
         // Only ticked sets are saved (a ticked set with empty fields means "did the target").
