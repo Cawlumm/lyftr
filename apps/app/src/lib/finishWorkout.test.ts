@@ -1,0 +1,69 @@
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
+
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+
+// A fake of what runFinish talks to. `attempt` is the lever: resolve it, reject it, or leave it
+// hanging, which is gym wifi that accepts the connection and never answers.
+const make = (attempt: () => Promise<any>, enqueue: () => Promise<void> = async () => {}) => {
+  const session = { name: 'Push', client_id: 'cid-1', started_at: '2026-12-10T10:00:00.000Z', exercises: [] }
+  const cancelSession = jest.fn()
+  const setOutcome = jest.fn()
+  const remove = jest.fn(async () => {})
+  const enqueueFn = jest.fn(enqueue)
+  const deps: FinishDeps = {
+    session: () => ({ session: session as any, buildPayload: () => ({ name: 'Push', client_id: 'cid-1', duration: 60 }), cancelSession }),
+    outbox: { enqueue: enqueueFn, attempt: jest.fn(attempt), remove },
+    identity: () => ({ userId: 7, serverUrl: 'https://s.example' }),
+    setOutcome,
+    now: () => new Date('2026-12-10T11:00:00.000Z'),
+  }
+  return { deps, cancelSession, setOutcome, remove, enqueue: enqueueFn }
+}
+
+beforeEach(() => { jest.useFakeTimers() })
+afterEach(() => { jest.useRealTimers() })
+
+describe('runFinish', () => {
+  it('an answer in time is today\'s save', async () => {
+    const t = make(async () => ({ outcome: 'sent', workout: { id: 42, progression: undefined } }))
+    await expect(runFinish(t.deps)).resolves.toBe('saved')
+    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'saved', workoutId: 42, progression: undefined })
+    expect(t.cancelSession).toHaveBeenCalled()
+    expect(t.enqueue).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'cid-1', user_id: 7, state: 'pending', attempts: 0 }))
+  })
+
+  it('no answer in 4 s queues the workout and clears the session', async () => {
+    const t = make(() => new Promise(() => {}))
+    const done = runFinish(t.deps)
+    await jest.advanceTimersByTimeAsync(FINISH_WAIT_MS - 1)
+    expect(t.cancelSession).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(1)
+    await expect(done).resolves.toBe('queued')
+    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'queued', clientId: 'cid-1' })
+    expect(t.cancelSession).toHaveBeenCalled()
+    expect(t.remove).not.toHaveBeenCalled()
+  })
+
+  it('a refusal from our server keeps the session, removes the entry and throws', async () => {
+    const refusal = { response: { status: 422, data: { error: 'bad', code: 'X' } } }
+    const t = make(async () => ({ outcome: 'rejected', error: refusal }))
+    await expect(runFinish(t.deps)).rejects.toBe(refusal)
+    expect(t.remove).toHaveBeenCalledWith('cid-1')
+    expect(t.cancelSession).not.toHaveBeenCalled()
+    expect(t.setOutcome).not.toHaveBeenCalled()
+  })
+
+  it('a failed write to the outbox keeps the session and never sends', async () => {
+    const t = make(async () => ({ outcome: 'sent', workout: { id: 1 } }), async () => { throw new Error('disk full') })
+    await expect(runFinish(t.deps)).rejects.toThrow('disk full')
+    expect(t.deps.outbox.attempt).not.toHaveBeenCalled()
+    expect(t.cancelSession).not.toHaveBeenCalled()
+  })
+
+  it('an answer that is not a verdict (502, 401) queues without waiting out the clock', async () => {
+    const t = make(async () => ({ outcome: 'retry', error: { response: { status: 502 } } }))
+    await expect(runFinish(t.deps)).resolves.toBe('queued')
+    expect(t.cancelSession).toHaveBeenCalled()
+  })
+})

@@ -6,6 +6,7 @@ import { AppText, Icon, Menu } from '../ui'
 import { ChevronsUpDown, LogOut, Moon, Sun, User } from '../ui/icons'
 import { useAuthStore, useDisplayName } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
+import { useSignOut } from './useSignOut'
 
 // The sidebar's footer: who is signed in, and the account actions the Vite shell's avatar menu
 // held (Settings, theme, sign out). The trigger shows the name and email, so its accessible name
@@ -14,16 +15,17 @@ export function UserMenu() {
   const { t } = useTranslation()
   const { colors, isDark, toggle } = useTheme()
   const email = useAuthStore((s) => s.user?.email)
-  const logout = useAuthStore((s) => s.logout)
+  const signOut = useSignOut()
   const name = useDisplayName()
 
   const items = [
     { label: t('nav.settings'), icon: User, onSelect: () => router.navigate('/settings') },
     { label: t(isDark ? 'nav.lightMode' : 'nav.darkMode'), icon: isDark ? Sun : Moon, onSelect: () => { void toggle() } },
-    { label: t('nav.signOut'), icon: LogOut, destructive: true, onSelect: () => { void logout() } },
+    { label: t('nav.signOut'), icon: LogOut, destructive: true, onSelect: signOut.request },
   ]
 
   return (
+    <>
     <Menu
       label={t('nav.userMenuNamed', { name })}
       items={items}
@@ -44,5 +46,7 @@ export function UserMenu() {
       </View>
       <Icon icon={ChevronsUpDown} size="md" color={colors.txMuted} />
     </Menu>
+    {signOut.sheet}
+    </>
   )
 }
