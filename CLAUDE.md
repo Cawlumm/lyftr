@@ -105,6 +105,7 @@ Silence is not a verdict: signing out on it ends a live workout whenever someone
 
 - **`packages/shared/src/client.ts`** — one axios instance, `REQUEST_TIMEOUT` on every call *including the refresh*, `sessionWasRevoked` for the table above, `refreshOnce` so a burst of 401s shares one round-trip instead of racing to rotate the same token. Native and web share it.
 - **`apiErrorMessage(err, fallback)`** — the only way to turn an error into words. Never read `err.response.data.error` at a call site: the failures that matter most have no response. It routes those to `networkFailureMessage`, which names cleartext blocks, bad certificates and timeouts from the native detail RN hides on the XHR.
+- **`packages/shared/src/stores/workoutOutbox.ts`** (`workoutOutbox`) and **`apps/app/src/lib/finishWorkout.ts`** — a finished workout is written to the outbox before any request leaves, then the server gets `FINISH_WAIT_MS` (4 s) to answer; no answer means it stays on the phone as "Not uploaded yet" and uploads itself, once, under its `client_id`. Both layouts finish through `finishWorkout` (`finishWorkout.guard.test.ts` holds it); nothing else calls `workoutAPI.create` for a session. The outbox never signs anyone out and sends through the client only; `outboxVerdict` (beside `sessionWasRevoked`) decides retry, auth or rejected. `flushOutbox` in `lyftr.ts` is the one way to ask it to try, `useOutboxTriggers` decides when.
 - **Say it where the tap was.** `ConfirmSheet` takes an `error` and stays open, so a failed confirm shows why with the retry under the same finger; a banner at the top of a scrolled list is saying nothing.
 
 ### Gotchas
@@ -112,6 +113,7 @@ Silence is not a verdict: signing out on it ends a live workout whenever someone
 - **A bare `axios.*` call is not the client:** it skips the timeout, auth header and interceptor. `client.ts` has exactly two on purpose — the `/info` probe (8s, fails fast) and the refresh (cannot use `api` without recursing into its own interceptor). Both pass an explicit `timeout`; a third without one re-opens #145.
 - **RN does not report timeouts like the web:** no `ECONNABORTED`, no `request._timedOut` — just the literal string `timeout` on the XHR's `_response`. `classifyNetworkError` matches it.
 - **Reproduce network failure with a black hole, not a stopped server.** A stopped server gives an instant ECONNREFUSED and hides every bug of this class; a proxy that accepts and never replies is the faithful model.
+- **A workout deleted on the server while its outbox entry is still pending can come back.** If a response was lost, the server holds the workout; deleting it and then letting the retry run re-creates it. And a replay ignores a changed body by design: never reuse a `client_id` after editing the workout (Open to fix restores a rejected entry, which the server never stored).
 
 ---
 
