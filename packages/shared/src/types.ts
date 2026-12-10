@@ -336,6 +336,23 @@ export interface ActiveSession {
   tz_offset_minutes?: number
   exercises: ActiveSessionExercise[]
   device_id?: string
+  /** Lower-case v4 uuid made at start: the server files the finished workout under it, so a retry is the same request. Sessions saved by an older build get one when read back. */
+  client_id?: string
+}
+
+// A finished workout waiting on the phone until the server has it. `payload` is the frozen
+// request body (duration and offset included), `session` the snapshot "Open to fix" restores.
+export interface OutboxEntry {
+  kind: 'workout.create'
+  client_id: string
+  user_id: number
+  server_url: string
+  payload: Record<string, any>
+  session: ActiveSession
+  queued_at: string
+  attempts: number
+  state: 'pending' | 'rejected'
+  last_error?: string
 }
 
 export interface AuthResponse {

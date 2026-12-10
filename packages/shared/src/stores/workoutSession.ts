@@ -6,6 +6,8 @@ import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/super
 import { isSetLogged, setInputs, trackingTypeOf } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
 import { normaliseRpe } from '../utils/workoutSets'
+import { uuidV4 } from '../utils/uuid'
+import { utcOffsetMinutes } from '../utils/dateUtils'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
 // is a drop-in. Exported so tests (and hydration seeding) can reference them.
@@ -38,12 +40,18 @@ const DEFAULT_GYM_UI: GymUiState = { phase: 'overview', exIdx: 0, setIdx: 0 }
 // A user cannot clear their own localStorage; a session written by an older build, or a
 // half-finished write, is enough to reach this. Shape-check, and treat a value we cannot
 // read as no session at all -- losing an unreadable session beats losing the app.
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // Only what the consumers actually walk: every screen maps exercises, then maps sets.
 // Field-by-field validation would be a second copy of the type to keep in step.
-function parseSession(raw: string | null): types.ActiveSession | null {
+export const isActiveSession = (val: unknown): val is types.ActiveSession =>
+  isRecord(val)
+  && typeof val.name === 'string'
+  && Array.isArray(val.exercises)
+  && val.exercises.every(ex => isRecord(ex) && Array.isArray(ex.sets))
+
+function parseSession(raw: string | null): { session: types.ActiveSession; minted: boolean } | null {
   if (!raw) return null
   let val: unknown
   try {
@@ -51,11 +59,11 @@ function parseSession(raw: string | null): types.ActiveSession | null {
   } catch {
     return null
   }
-  if (!isRecord(val)) return null
-  if (!Array.isArray(val.exercises)) return null
-  if (!val.exercises.every(ex => isRecord(ex) && Array.isArray(ex.sets))) return null
-  if (typeof val.name !== 'string') return null
-  return val as unknown as types.ActiveSession
+  if (!isActiveSession(val)) return null
+  // A session saved before ids existed gets one now, so finishing it is as retry-safe as any other.
+  const minted = typeof val.client_id !== 'string' || !val.client_id
+  if (minted) val.client_id = uuidV4()
+  return { session: val, minted }
 }
 
 function parseGymUi(raw: string | null): GymUiState {
@@ -171,11 +179,14 @@ export function createWorkoutSession(storage: StorageAdapter) {
         storage.get(WORKOUT_SESSION_KEY),
         storage.get(GYM_UI_KEY),
       ])
-      const session = parseSession(sessionRaw)
+      const parsed = parseSession(sessionRaw)
+      const session = parsed?.session ?? null
       const gym = parseGymUi(gymRaw)
       // An unreadable session is dropped from storage too, so the next boot is clean
       // rather than re-parsing the same corrupt value forever.
       if (sessionRaw && !session) void storage.remove(WORKOUT_SESSION_KEY)
+      // Persist the id parseSession just made, or the next boot would make another.
+      else if (session && parsed?.minted) saveLocal(session)
       // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
       // user decides per-launch whether the gym sheet is expanded).
       set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
@@ -226,6 +237,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
       const session: types.ActiveSession = {
         name,
         started_at: new Date().toISOString(),
+        tz_offset_minutes: utcOffsetMinutes(),
+        client_id: uuidV4(),
         exercises,
         program_id: programId,
         program_day_id: programDayId,
@@ -489,6 +502,9 @@ export function createWorkoutSession(storage: StorageAdapter) {
         notes: '',
         duration: durationSec,
         started_at: session.started_at,
+        client_id: session.client_id,
+        // Where the workout happened, captured at the start: a replay from another zone must not re-derive it.
+        tz_offset_minutes: session.tz_offset_minutes ?? utcOffsetMinutes(session.started_at),
         program_id: session.program_id ?? null, // lets the backend auto-progress the routine (#40)
         program_day_id: session.program_day_id ?? null, // which cycle day this was — drives the due-day tracker
         // Only ticked sets are saved (a ticked set with empty fields means "did the target").

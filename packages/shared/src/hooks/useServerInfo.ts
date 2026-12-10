@@ -67,6 +67,13 @@ export function demoMode(info: ServerInfo | null | undefined): boolean {
   return info?.demo_mode === true
 }
 
+// Whether a replayed POST /workouts with the same client_id returns the first workout instead
+// of storing a second. Only an explicit true: an older server duplicates, so a queued workout
+// gets one automatic send there rather than a retry loop.
+export function idempotentWorkouts(info: ServerInfo | null | undefined): boolean {
+  return info?.workout_client_id === true
+}
+
 // Whether this server can create custom exercises. Only an explicit true: an older server
 // has no create endpoint, and offering a Create row that 404s reads as the app being broken.
 export function customExercisePhotos(info: ServerInfo | null | undefined): boolean {

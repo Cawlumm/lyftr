@@ -4,7 +4,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   customExercises, CUSTOM_EXERCISE_MUSCLES, customExercisePhotos, EXERCISE_SEARCH_DEBOUNCE_MS, exerciseSteps, linesToText, textLines, uiMessage, useAsyncAction, useTranslation,
-  trackingTypeOf, type Exercise, type TrackingType, type UiMessage,
+  trackingTypeOf, uuidV4, type Exercise, type TrackingType, type UiMessage,
 } from '@lyftr/shared'
 import { Dumbbell, FileText, Layers, Lock, Pencil, Target, Timer } from '../ui/icons'
 import {
@@ -12,7 +12,6 @@ import {
 } from '../ui'
 import { interactive, TOUCH_MIN } from '../ui/interaction'
 import { client, useServerInfo } from '../../lib/lyftr'
-import { uuidV4 } from '../../lib/uuid'
 import { uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
 import { cancelExerciseCreate, hasExerciseCreate, resolveExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'

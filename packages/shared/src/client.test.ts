@@ -1,6 +1,6 @@
 import http from 'http'
 import axios from 'axios'
-import { apiErrorCode, apiErrorMessage, createClient, uiMessage } from './client'
+import { apiErrorCode, apiErrorMessage, createClient, outboxVerdict, uiMessage } from './client'
 import { i18n } from './i18n'
 import en from './i18n/locales/en.json'
 import es from './i18n/locales/es.json'
@@ -80,6 +80,21 @@ describe('workoutAPI tz_offset_minutes', () => {
     const { client, calls } = captureBody()
     const startedAt = '2026-07-01T23:00:00Z'
     await client.workoutAPI.update(1, { name: 'Re-dated', started_at: startedAt })
+    expect(calls[0].body.tz_offset_minutes).toBe(-new Date(startedAt).getTimezoneOffset())
+  })
+
+  it('workoutAPI.create keeps an offset the caller named', async () => {
+    const { client, calls } = captureBody()
+    await client.workoutAPI.create({ name: 'Queued', started_at: '2026-07-01T23:00:00Z', tz_offset_minutes: -240 })
+    expect(calls[0].body.tz_offset_minutes).toBe(-240)
+    await client.workoutAPI.create({ name: 'Zero', started_at: '2026-07-01T23:00:00Z', tz_offset_minutes: 0 })
+    expect(calls[1].body.tz_offset_minutes).toBe(0)
+  })
+
+  it('create stamps this zone only when the caller sends no offset', async () => {
+    const { client, calls } = captureBody()
+    const startedAt = '2026-07-01T23:00:00Z'
+    await client.workoutAPI.create({ name: 'Fresh', started_at: startedAt })
     expect(calls[0].body.tz_offset_minutes).toBe(-new Date(startedAt).getTimezoneOffset())
   })
 
@@ -1083,5 +1098,67 @@ describe('importAPI', () => {
     const { client } = importClient({ status: 400, data: { error: 'Say the unit.', code: 'IMPORT_UNIT_REQUIRED' } })
     const err = await client.importAPI.preview(file()).catch((e) => e)
     expect(apiErrorCode(err)).toBe('IMPORT_UNIT_REQUIRED')
+  })
+})
+
+describe('outboxVerdict', () => {
+  const answered = (status: number, data: unknown) => ({ response: { status, data } })
+  const envelope = { error: 'Invalid workout', code: 'INVALID_WORKOUT' }
+
+  it('silence, 5xx and a proxy\'s 404 are retry', () => {
+    expect(outboxVerdict({ code: 'ECONNABORTED', message: 'timeout of 20000ms exceeded' })).toBe('retry')
+    expect(outboxVerdict(new Error('Network Error'))).toBe('retry')
+    expect(outboxVerdict(answered(502, '<html>Bad Gateway</html>'))).toBe('retry')
+    expect(outboxVerdict(answered(500, envelope))).toBe('retry')
+    expect(outboxVerdict(answered(404, '<html>not found</html>'))).toBe('retry')
+    expect(outboxVerdict(answered(400, '<html>bad</html>'))).toBe('retry')
+    expect(outboxVerdict(answered(408, null))).toBe('retry')
+    expect(outboxVerdict(answered(429, envelope))).toBe('retry')
+  })
+
+  it('401 is auth', () => {
+    expect(outboxVerdict(answered(401, { error: 'expired', code: 'TOKEN_EXPIRED' }))).toBe('auth')
+    expect(outboxVerdict(answered(401, ''))).toBe('auth')
+  })
+
+  it('410 WORKOUT_DELETED is gone; any other coded 410 is still a refusal', () => {
+    expect(outboxVerdict(answered(410, { error: 'That workout was deleted.', code: 'WORKOUT_DELETED' }))).toBe('gone')
+    expect(outboxVerdict(answered(410, envelope))).toBe('rejected')
+    expect(outboxVerdict(answered(410, '<html>gone</html>'))).toBe('retry')
+  })
+
+  it('a coded 422 is rejected', () => {
+    expect(outboxVerdict(answered(422, envelope))).toBe('rejected')
+    expect(outboxVerdict(answered(400, envelope))).toBe('rejected')
+  })
+})
+
+describe('onReachable', () => {
+  const clientWith = (onReachable: () => void, status = 200) => {
+    const client = createClient(memStorage(), { onReachable })
+    client.api.defaults.adapter = async (config: any) => {
+      const res = { data: { data: [] }, status, statusText: '', headers: {}, config }
+      if (status >= 400) throw Object.assign(new Error('x'), { config, response: res })
+      return res
+    }
+    return client
+  }
+
+  afterEach(() => jest.restoreAllMocks())
+
+  it('fires on a success, debounced, never on a failure', async () => {
+    let now = 1_000_000
+    jest.spyOn(Date, 'now').mockImplementation(() => now)
+    const heard = jest.fn()
+    const client = clientWith(heard)
+    await client.workoutAPI.list()
+    await client.workoutAPI.list()
+    expect(heard).toHaveBeenCalledTimes(1)
+    now += 6000
+    await client.workoutAPI.list()
+    expect(heard).toHaveBeenCalledTimes(2)
+    const failing = jest.fn()
+    await clientWith(failing, 500).workoutAPI.list().catch(() => {})
+    expect(failing).not.toHaveBeenCalled()
   })
 })

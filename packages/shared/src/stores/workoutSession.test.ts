@@ -1,4 +1,5 @@
 import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY } from './workoutSession'
+import { utcOffsetMinutes } from '../utils/dateUtils'
 import { createMemoryStorage } from '../testing/memoryStorage'
 
 // Fresh store + storage per test — replaces the web test's localStorage.clear() +
@@ -743,5 +744,60 @@ describe('workoutSession set options (warm-up and RPE)', () => {
     store().updateSet(0, 2, 'actual_weight', 30)
     store().addSet(0)
     expect(store().session!.exercises[0].sets[3].actual_weight).toBe(30)
+  })
+})
+
+describe('workoutSession client id and offset', () => {
+  const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  const done = [{
+    exercise_id: 1, exercise: { id: 1, name: 'Bench' }, notes: '',
+    sets: [{ set_number: 1, target_reps: 5, target_weight: 100, actual_reps: 5, actual_weight: 100, completed: true }],
+  }] as any
+
+  it('startSession assigns a client_id and the offset', () => {
+    const { store } = setup()
+    store().startSession('A', done)
+    const first = store().session!
+    expect(first.client_id).toMatch(ID)
+    expect(first.tz_offset_minutes).toBe(utcOffsetMinutes())
+    store().cancelSession()
+    store().startSession('B', done)
+    expect(store().session!.client_id).not.toBe(first.client_id)
+  })
+
+  it('buildPayload carries client_id and the offset captured at the start', () => {
+    const { store } = setup()
+    store().startSession('A', done)
+    store().restoreSession({ ...store().session!, tz_offset_minutes: -240 })
+    const p = store().buildPayload()
+    expect(p.client_id).toBe(store().session!.client_id)
+    expect(p.tz_offset_minutes).toBe(-240)
+  })
+
+  it('buildPayload falls back to the offset of the start instant for a session without one', () => {
+    const { store } = setup()
+    store().restoreSession({ name: 'Old', started_at: '2026-07-01T10:00:00Z', exercises: done, client_id: 'x' })
+    expect(store().buildPayload().tz_offset_minutes).toBe(utcOffsetMinutes('2026-07-01T10:00:00Z'))
+  })
+
+  it('hydrate gives a legacy session a client_id and keeps it across boots', async () => {
+    const legacy = { name: 'Push A', started_at: '2026-07-01T10:00:00Z', exercises: [] }
+    const { store, storage } = setup({ [WORKOUT_SESSION_KEY]: JSON.stringify(legacy) })
+    await store().hydrate()
+    const id = store().session!.client_id
+    expect(id).toMatch(ID)
+    await Promise.resolve()
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).client_id).toBe(id)
+    const again = createWorkoutSession(storage)
+    await again.getState().hydrate()
+    expect(again.getState().session!.client_id).toBe(id)
+  })
+
+  it('does not mistake text mentioning client_id for an id', async () => {
+    const legacy = { name: 'Push A', started_at: '2026-07-01T10:00:00Z', exercises: [{ sets: [], notes: 'the "client_id" thing' }] }
+    const { store, storage } = setup({ [WORKOUT_SESSION_KEY]: JSON.stringify(legacy) })
+    await store().hydrate()
+    await Promise.resolve()
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).client_id).toBe(store().session!.client_id)
   })
 })
