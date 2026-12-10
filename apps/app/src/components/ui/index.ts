@@ -83,6 +83,8 @@ export { ListScreenSkeleton } from './ListScreenSkeleton'
 
 // Feedback
 export { Toast } from './Toast'
+export { UploadStatusIcon } from './UploadStatusIcon'
+export type { UploadStatus, UploadStatusKind } from './UploadStatusIcon'
 export type { ToastVariant } from './Toast'
 export { Sheet, SHEET_ANIM_MS } from './Sheet'
 export { SheetButton } from './SheetButton'

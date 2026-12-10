@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import { View } from 'react-native'
+import { displayWeight, formatDay, idempotentLogs, useAsyncAction, useTranslation, weightShort, type LogOutboxEntry } from '@lyftr/shared'
+import { ActionSheet, AppText, Alert, ConfirmSheet, type UploadStatus } from '../ui'
+import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
+import { FoodEntryRow } from '../nutrition/FoodEntryRow'
+import { WeightEntryRow } from '../weight/WeightEntryRow'
+import { useServerInfo, useLogOutbox, useSettingsStore } from '../../lib/lyftr'
+import { outboxReason, pendingAsFoodLog, pendingAsWeightLog, serverHost, useCurrentServerUrl } from '../../lib/pendingUploads'
+
+interface Props {
+  entry: LogOutboxEntry
+  /** First row of a food list has no top divider. */
+  first?: boolean
+  /** Reopens the log form prefilled from the entry; saving it there replaces this one. */
+  onEdit: (entry: LogOutboxEntry) => void
+}
+
+// A weigh-in or food log saved on this phone that the server does not have yet, drawn by the
+// list's own row with a status icon. Not counted in charts, history or stats until it uploads.
+// Tapping it opens what can be done with it: upload now or delete while it waits, edit and
+// retry once the server has refused it.
+export function PendingLogRow({ entry, first = true, onEdit }: Props) {
+  const { t } = useTranslation()
+  const serverUrl = useCurrentServerUrl()
+  const info = useServerInfo()
+  const unit = useSettingsStore((s) => s.settings.weight_unit)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+
+  const rejected = entry.state === 'rejected'
+  const elsewhere = entry.server_url !== serverUrl
+  // Weigh-ins are one row per day, so a resend is always safe; food on an old server is not.
+  const waitsForUpdate = entry.kind === 'food.log' && !rejected && !elsewhere && entry.attempts > 0 && info != null && !idempotentLogs(info)
+
+  const name = entry.kind === 'food.log'
+    ? entry.payload.name
+    : t('outbox.weighInName', { weight: Math.round(displayWeight(entry.payload.weight, unit)), unit: weightShort(unit), date: formatDay(entry.payload.logged_on, 'monthDayYear') })
+
+  // A retry that gets no answer is not a failure of the row: the entry stays, and this says so.
+  const upload = useAsyncAction(async () => {
+    const r = await useLogOutbox.getState().attempt(entry.client_id)
+    if (r.outcome === 'retry' || r.outcome === 'auth') throw r.error
+  }, t('outbox.stillOffline'))
+
+  const remove = useAsyncAction(async () => {
+    await useLogOutbox.getState().remove(entry.client_id)
+  }, t('outbox.deleteFailed'))
+
+  const explanation = rejected
+    ? outboxReason(entry)
+    : elsewhere
+      ? t('outbox.willUploadTo', { host: serverHost(entry.server_url) })
+      : waitsForUpdate
+        ? t('outbox.oldServer')
+        : null
+
+  const actions = [
+    ...(!rejected && !elsewhere ? [{ label: t('outbox.uploadNow'), icon: CloudUpload, onPress: () => { void upload.run() } }] : []),
+    ...(rejected ? [{ label: t('outbox.editAndRetry'), icon: RotateCcw, onPress: () => onEdit(entry) }] : []),
+    { label: t('outbox.deleteFromPhone'), icon: Trash2, destructive: true, onPress: () => { remove.reset(); setConfirming(true) } },
+  ]
+
+  const status: UploadStatus = {
+    kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending',
+    label: rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : t('outbox.notUploaded'),
+    onPress: () => setMenuOpen(true),
+  }
+
+  const row = entry.kind === 'food.log'
+    ? <FoodEntryRow entry={pendingAsFoodLog(entry)} first={first} onPress={status.onPress} onEdit={status.onPress} onDeleted={() => {}} status={status} />
+    : <WeightEntryRow item={pendingAsWeightLog(entry)} unit={unit} onDeleted={() => {}} status={status} />
+
+  return (
+    <View>
+      {row}
+      {upload.error ? <Alert variant="warning" size="compact">{upload.error}</Alert> : null}
+
+      <ActionSheet
+        open={menuOpen}
+        header={
+          <View className="gap-1">
+            <AppText variant="subheading" numberOfLines={2}>{name}</AppText>
+            {explanation ? <AppText variant="caption" color="secondary">{explanation}</AppText> : null}
+          </View>
+        }
+        actions={actions}
+        onClose={() => setMenuOpen(false)}
+      />
+      <ConfirmSheet
+        open={confirming}
+        icon={Trash2}
+        destructive
+        title={entry.kind === 'food.log' ? t('outbox.deleteTitleFood') : t('outbox.deleteTitleWeight')}
+        message={t('outbox.deleteMessage', { name })}
+        confirmLabel={t('outbox.deleteConfirm')}
+        busy={remove.busy}
+        error={remove.error}
+        onConfirm={() => { void remove.run().then(() => setConfirming(false)) }}
+        onCancel={() => { setConfirming(false); remove.reset() }}
+      />
+    </View>
+  )
+}

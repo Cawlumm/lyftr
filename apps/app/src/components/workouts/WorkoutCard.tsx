@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { AlertCircle, ChevronRight, Clock, Cloud, CloudOff, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
+import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
 import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
-import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
+import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, type UploadStatus } from '../ui'
 import { useTheme } from '../../theme/useTheme'
-import { semanticInk } from '../../theme/theme'
 import { client } from '../../lib/lyftr'
 import { ExerciseImage } from './ExerciseImage'
 
@@ -18,7 +17,7 @@ interface Props {
   onDeleted: (id: number) => void
   /** A workout that is only on this phone: the same row with a status icon after its name; a tap
    *  or its menu opens its own actions. `label` is what assistive tech reads; the icon alone is drawn. */
-  status?: { kind: 'pending' | 'rejected' | 'elsewhere'; label: string; onPress: () => void }
+  status?: UploadStatus
 }
 
 // Purpose-built card (richer than ListRow): thumbnail, name/date/meta lines, chevron
@@ -69,7 +68,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
         {status ? (
           <View className="flex-row items-center gap-1.5">
             <AppText variant="subheading" numberOfLines={1} className="shrink">{workout.name}</AppText>
-            <StatusIcon kind={status.kind} />
+            <UploadStatusIcon kind={status.kind} />
           </View>
         ) : (
           <AppText variant="subheading" numberOfLines={1}>{workout.name}</AppText>
@@ -240,17 +239,5 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
 
       {confirmSheet}
     </Pressable>
-  )
-}
-
-// Icon only, one shape per state so they read apart without colour: a crossed cloud waits to
-// upload, an alert mark was refused, a plain cloud waits for another server.
-function StatusIcon({ kind }: { kind: 'pending' | 'rejected' | 'elsewhere' }) {
-  const { colors, isDark } = useTheme()
-  const Glyph = kind === 'rejected' ? AlertCircle : kind === 'elsewhere' ? Cloud : CloudOff
-  return (
-    <View testID={`workout-status-${kind}`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Glyph size={15} color={kind === 'rejected' ? semanticInk[isDark ? 'dark' : 'light'].error : colors.txMuted} />
-    </View>
   )
 }

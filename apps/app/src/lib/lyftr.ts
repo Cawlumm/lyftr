@@ -13,6 +13,7 @@ import {
   createLanguageStore,
   createWorkoutSession,
   createWorkoutOutbox,
+  createLogOutbox,
   i18n,
   testServerConnection,
   useServerInfoFor,
@@ -89,12 +90,29 @@ export const useWorkoutOutbox = createWorkoutOutbox(storage, {
   identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
 })
 
-// The one way the app asks the outbox to try now (triggers, pull-to-refresh, Upload now).
+// Weigh-ins and food logs saved with no answer from the server: a queue of their own (see
+// createLogOutbox). One send per kind; the payload was frozen at save, day included.
+// This binding is the only caller of weightAPI.log / foodAPI.log (logSave.guard.test.ts).
+export const useLogOutbox = createLogOutbox(storage, {
+  send: (entry) => (entry.kind === 'weight.log' ? client.weightAPI.log(entry.payload) : client.foodAPI.log(entry.payload)),
+  probe: (serverUrl) => testServerConnection(serverUrl),
+  identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
+})
+
+// The one way the app asks the outboxes to try now (triggers, pull-to-refresh, Upload now).
 // Safe to call at any time: signed out or empty it returns without a request, and a flush
-// already running is shared.
-export const flushOutbox = (manual = false) => {
-  if (!useAuthStore.getState().isAuthenticated) return Promise.resolve(null)
-  return useWorkoutOutbox.getState().flush({ manual }).catch(() => null)
+// already running is shared. Workouts go first, then logs; the result is the workouts' unless
+// they had nothing to say, so the backoff reads whichever queue is still failing.
+export const flushOutbox = async (manual = false) => {
+  if (!useAuthStore.getState().isAuthenticated) return null
+  const workouts = await useWorkoutOutbox.getState().flush({ manual }).catch(() => null)
+  const logs = await useLogOutbox.getState().flush({ manual }).catch(() => null)
+  if (!workouts || !logs) return workouts ?? logs
+  return {
+    sent: workouts.sent + logs.sent,
+    rejected: workouts.rejected + logs.rejected,
+    stopped: workouts.stopped ?? logs.stopped,
+  }
 }
 
 // Becoming signed in (login, or the stored session restored) is a trigger of its own.

@@ -7,10 +7,10 @@ import {
   eachDayOfInterval, endOfWeek, format, isSameDay, startOfWeek, subWeeks,
 } from 'date-fns'
 import {
-  Activity, ArrowRight, BookOpen, ChevronRight, Dumbbell, Flame, Play, Plus, Scale, Timer, TrendingUp, Utensils,
+  Activity, ArrowRight, BookOpen, ChevronRight, CloudOff, Dumbbell, Flame, Play, Plus, Scale, Timer, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
 import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, touchPad, touchTarget } from '../../src/components/ui'
+import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, Toast, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
 import {
@@ -147,6 +147,8 @@ export default function Dashboard() {
   const programsMissing = 'your programs' in missing
 
   const [sheetOpen, setSheetOpen] = useState(false)
+  // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
+  const [queuedToast, setQueuedToast] = useState(false)
   const [volumePeriod, setVolumePeriod] = useState<'7' | '14' | '30'>('7')
   const [chartWidth, setChartWidth] = useState(0)
   const [sparkWidth, setSparkWidth] = useState(0)
@@ -878,6 +880,7 @@ export default function Dashboard() {
         lastValue={weightLogs[0] ? displayWeight(weightLogs[0].weight, unit) : null}
         lastLog={weightLogs[0] ?? null}
         onClose={() => setSheetOpen(false)}
+        onQueued={() => setQueuedToast(true)}
         onSuccess={(log) => {
           // Same order the server returns (logged_on DESC, logged_at DESC), so the
           // optimistic row sits where the next refetch will put it. Sorting by the
@@ -895,6 +898,9 @@ export default function Dashboard() {
           client.weightAPI.stats().then(setWeightStats).catch(() => setWeightStats(null))
         }}
       />
+      {queuedToast ? (
+        <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+      ) : null}
     </Screen>
   )
 }

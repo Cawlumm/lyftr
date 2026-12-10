@@ -1,12 +1,12 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { format, subDays, addDays } from 'date-fns'
 import {
-  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Flame, Plus, Utensils,
+  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, Flame, Plus, Utensils,
 } from '../../../src/components/ui/icons'
-import { isDailyStats, todayStr, type DailyStats, type FoodLog, dayToLocalDate, formatDate, relativeDayLabel, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { isDailyStats, mergePendingFood, todayStr, type DailyStats, type FoodLog, type FoodOutboxEntry, dayToLocalDate, formatDate, relativeDayLabel, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import {
   AppText, Card, ErrorState, IconButton, interactive, Label, PageHeader, Screen, scrollBleed, SearchField, SectionHeader, SegmentedControl, Skeleton, SkeletonList, StatFailure, Toast,
 } from '../../../src/components/ui'
@@ -15,7 +15,9 @@ import { FoodEntryRow } from '../../../src/components/nutrition/FoodEntryRow'
 import { NutritionSkeleton } from '../../../src/components/nutrition/NutritionSkeleton'
 import { DayPill } from '../../../src/components/nutrition/DayPill'
 import { MACRO_COLORS, MEALS, mealMessage, type Meal } from '../../../src/components/nutrition/nutritionMeta'
-import { client, useSettingsStore } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
+import { useLogUploads } from '../../../src/lib/pendingUploads'
+import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
 import { useTheme } from '../../../src/theme/useTheme'
 import { semanticInk } from '../../../src/theme/theme'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
@@ -41,6 +43,11 @@ const webOff = Platform.OS === 'web' ? 'off' : undefined
 // Top-level split: "Diary" is the per-day summary + food log; "Trends" is the multi-day
 // macro history. Keeps the per-day view a food-log-first surface (summary → list) while
 // the analytical chart lives one tap away instead of pushing the list down the page.
+// One row of the day: what the server holds, or what was saved on this phone and has not reached it.
+type DiaryItem =
+  | { kind: 'saved'; key: string; name: string; log: FoodLog }
+  | { kind: 'pending'; key: string; name: string; entry: FoodOutboxEntry }
+
 const VIEW_VALUES = ['diary', 'trends'] as const
 type NutritionView = typeof VIEW_VALUES[number]
 
@@ -72,6 +79,8 @@ export default function Nutrition() {
   // One-shot courier from the log flow: ?logged=<meal slug> | 'Updated' → success toast.
   const params = useLocalSearchParams<{ logged?: string }>()
   const [toast, setToast] = useState<UiMessage | null>(null)
+  // The last save got no answer in time: the entry is on this phone and uploads itself.
+  const [queuedToast, setQueuedToast] = useState(false)
 
   const [selectedDate, setSelectedDate] = useState(todayStr())
   const [logs, setLogs] = useState<FoodLog[]>([])
@@ -204,7 +213,10 @@ export default function Nutrition() {
 
   // Show the arrival toast once, then strip the param so it doesn't re-fire on re-render.
   useEffect(() => {
-    if (params.logged) {
+    if (params.logged === 'queued') {
+      setQueuedToast(true)
+      router.setParams({ logged: undefined })
+    } else if (params.logged) {
       setToast(params.logged === 'Updated' ? { key: 'food.diary.entryUpdated' } : { key: 'food.diary.addedTo', params: { meal: params.logged } })
       router.setParams({ logged: undefined })
     }
@@ -234,11 +246,35 @@ export default function Nutrition() {
       })
   }, [selectedDate])
 
+  // Food saved on this phone and not on the server yet: shown in its meal, counted in the day's
+  // totals unless the server refused it. Gone from here once the server's own list has it.
+  const userId = useAuthStore((s) => s.user?.id)
+  const serverUrl = useServerStore((s) => s.serverUrl)
+  const logEntries = useLogUploads()
+  const merged = useMemo(
+    () => (userId == null ? { pending: [] as FoodOutboxEntry[], stats } : mergePendingFood(logs, stats, logEntries, selectedDate, serverUrl, userId)),
+    [logs, stats, logEntries, selectedDate, serverUrl, userId],
+  )
+  const pendingFood = merged.pending
+
+  // An upload landing (or a delete) changes what the server holds for this day: read it again.
+  // Compared per day: paging to a day with fewer pending entries is not an upload.
+  const lastPending = useRef({ date: selectedDate, length: pendingFood.length })
+  useEffect(() => {
+    const last = lastPending.current
+    if (last.date === selectedDate && pendingFood.length < last.length) void loadDay(selectedDate)
+    lastPending.current = { date: selectedDate, length: pendingFood.length }
+  }, [pendingFood.length, selectedDate, loadDay])
+
   if (!hasLoadedRef.current) return <NutritionSkeleton />
 
-  const toastView = toast ? (
+  const toastView = queuedToast ? (
+    <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+  ) : toast ? (
     <Toast variant="success" icon={CheckCircle2} title={mealMessage(toast)} onDismiss={() => setToast(null)} />
   ) : null
+
+  const editPending = (e: { client_id: string }) => router.push(`/nutrition/log?pending=${e.client_id}`)
 
   // Rings at 0 kcal and four empty meal sections say "you have eaten nothing today",
   // which is a different sentence from "we could not ask" — and only one of them is
@@ -249,6 +285,12 @@ export default function Nutrition() {
       <Screen>
         <View className="flex-1 gap-4 pt-4">
           <PageHeader title={t('food.page.title')} subtitle={t('food.page.subtitle')} />
+          {/* Local, so they never wait for the server: what was saved here shows even when the list cannot load. */}
+          {pendingFood.length ? (
+            <View className="overflow-hidden rounded-xl border border-surface-border bg-surface-raised">
+              {pendingFood.map((e, i) => <PendingLogRow key={e.client_id} entry={e} first={i === 0} onEdit={editPending} />)}
+            </View>
+          ) : null}
           <ErrorState
             size="page"
             title={t('food.diary.loadFailed')}
@@ -263,7 +305,8 @@ export default function Nutrition() {
 
   // The selected day has not been answered yet: not empty, not zero, pending.
   const dayPending = loadedDate !== selectedDate
-  const totalCals = stats?.total_calories ?? 0
+  const shownStats = merged.stats
+  const totalCals = shownStats?.total_calories ?? 0
   const calTarget = settings.calorie_target || 2000
   const remaining = calTarget - totalCals
   const isOver = remaining < 0
@@ -274,7 +317,11 @@ export default function Nutrition() {
   const calPct = Math.min(100, (totalCals / calTarget) * 100) || 0
 
   // One flat list, ordered by meal (breakfast → snacks) so same-meal items group.
-  const dayEntries = MEALS.flatMap((m) => logs.filter((l) => l.meal === m))
+  // Saved-on-this-phone entries lead their meal: they are the newest thing in it.
+  const dayEntries: DiaryItem[] = MEALS.flatMap((m): DiaryItem[] => [
+    ...pendingFood.filter((e) => e.payload.meal === m).map((entry) => ({ kind: 'pending' as const, key: entry.client_id, name: String(entry.payload.name), entry })),
+    ...logs.filter((l) => l.meal === m).map((log) => ({ kind: 'saved' as const, key: String(log.id), name: log.name, log })),
+  ])
 
   // Name search (client-side over the loaded day) + page reveal.
   const q = foodQuery.trim().toLowerCase()
@@ -317,17 +364,21 @@ export default function Nutrition() {
   // single <Card>, so we rebuild that frame per row: continuous left/right borders,
   // rounded + bordered top on the first row and bottom on the last. overflow-hidden
   // clips each row's active-press tint to those rounded corners.
-  const renderEntry = (item: FoodLog, index: number, lastIdx: number) => (
+  const renderEntry = (item: DiaryItem, index: number, lastIdx: number) => (
     <View
       className={`overflow-hidden border-l border-r border-surface-border bg-surface-raised ${index === 0 ? 'rounded-t-xl border-t' : ''} ${index === lastIdx ? 'rounded-b-xl border-b' : ''}`}
     >
-      <FoodEntryRow
-        entry={item}
-        first={index === 0}
-        onPress={() => { hSelect(); router.push(`/nutrition/${item.id}`) }}
-        onEdit={() => router.push(`/nutrition/log?edit=${item.id}`)}
-        onDeleted={onEntryDeleted}
-      />
+      {item.kind === 'pending' ? (
+        <PendingLogRow entry={item.entry} first={index === 0} onEdit={editPending} />
+      ) : (
+        <FoodEntryRow
+          entry={item.log}
+          first={index === 0}
+          onPress={() => { hSelect(); router.push(`/nutrition/${item.log.id}`) }}
+          onEdit={() => router.push(`/nutrition/log?edit=${item.log.id}`)}
+          onDeleted={onEntryDeleted}
+        />
+      )}
     </View>
   )
 
@@ -433,13 +484,13 @@ export default function Nutrition() {
           uneven.) */}
       <View className="flex-row">
         <View className="flex-1 items-center">
-          <MacroRing value={stats?.total_protein ?? 0} target={settings.protein_target} color={MACRO_COLORS.protein} label={t('food.macro.protein')} />
+          <MacroRing value={shownStats?.total_protein ?? 0} target={settings.protein_target} color={MACRO_COLORS.protein} label={t('food.macro.protein')} />
         </View>
         <View className="flex-1 items-center">
-          <MacroRing value={stats?.total_carbs ?? 0} target={settings.carb_target} color={MACRO_COLORS.carbs} label={t('food.macro.carbs')} />
+          <MacroRing value={shownStats?.total_carbs ?? 0} target={settings.carb_target} color={MACRO_COLORS.carbs} label={t('food.macro.carbs')} />
         </View>
         <View className="flex-1 items-center">
-          <MacroRing value={stats?.total_fat ?? 0} target={settings.fat_target} color={MACRO_COLORS.fat} label={t('food.macro.fat')} />
+          <MacroRing value={shownStats?.total_fat ?? 0} target={settings.fat_target} color={MACRO_COLORS.fat} label={t('food.macro.fat')} />
         </View>
       </View>
     </Card>
@@ -572,7 +623,7 @@ export default function Nutrition() {
                   {listHeading('')}
                   {dayPending || filteredEntries.length === 0
                     ? listEmpty
-                    : filteredEntries.map((item, index) => <Fragment key={item.id}>{renderEntry(item, index, lastMatchIdx)}</Fragment>)}
+                    : filteredEntries.map((item, index) => <Fragment key={item.key}>{renderEntry(item, index, lastMatchIdx)}</Fragment>)}
                 </View>
                 <View style={STICKY_SIDE}>{summary}</View>
               </View>
@@ -595,7 +646,7 @@ export default function Nutrition() {
         // A day still on the wire owns none of these rows: they belong to the day
         // before it, and rendering them under this date is the same lie as the totals.
         data={isDiary && !dayPending ? visibleEntries : []}
-        keyExtractor={(e) => String(e.id)}
+        keyExtractor={(e) => e.key}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 + pillInset }}
         keyboardShouldPersistTaps="handled"
