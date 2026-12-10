@@ -2228,5 +2228,38 @@
   "app": {
     "documentTitle": "Lyftr — Registro de entrenamiento y nutrición",
     "pageTitle": "{{page}} · Lyftr"
+  },
+  "outbox": {
+    "queuedTitle": "Guardado en este teléfono",
+    "queuedDescription": "Se subirá cuando tu servidor esté disponible.",
+    "notUploaded": "Aún sin subir",
+    "needsFix": "No aceptado",
+    "sets_one": "{{count}} serie",
+    "sets_many": "{{count}} de series",
+    "sets_other": "{{count}} series",
+    "uploadNow": "Subir ahora",
+    "uploading": "Subiendo",
+    "stillOffline": "Tu servidor aún no responde. Seguirá intentándolo.",
+    "deleteFromPhone": "Eliminar de este teléfono",
+    "deleteTitle": "¿Eliminar este entreno?",
+    "deleteMessage": "{{name}} nunca se subió. Se eliminará para siempre.",
+    "deleteConfirm": "Eliminar",
+    "openToFix": "Abrir para corregir",
+    "openToFixBlocked": "Termina o descarta primero tu entreno actual.",
+    "optionsNamed": "Opciones de {{name}}",
+    "willUploadTo": "Se subirá a {{host}}",
+    "defaultServer": "tu servidor predeterminado",
+    "oldServer": "Actualiza tu servidor para subir automáticamente.",
+    "rejectedFallback": "El servidor no aceptó este entreno.",
+    "notice_one": "{{count}} entreno esperando para subir",
+    "notice_many": "{{count}} de entrenos esperando para subir",
+    "notice_other": "{{count}} entrenos esperando para subir",
+    "noticeHint": "Guardado en este teléfono",
+    "signOutTitle": "¿Cerrar sesión?",
+    "signOutMessage_one": "{{count}} entreno aún no se ha subido. Se queda en este teléfono y se sube cuando vuelvas a iniciar sesión.",
+    "signOutMessage_many": "{{count}} de entrenos aún no se han subido. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión.",
+    "signOutMessage_other": "{{count}} entrenos aún no se han subido. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión.",
+    "signOutConfirm": "Cerrar sesión",
+    "signOutCancel": "Seguir con la sesión"
   }
 }

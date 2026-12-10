@@ -2158,5 +2158,35 @@
   "app": {
     "documentTitle": "Lyftr — Workout & Nutrition Tracker",
     "pageTitle": "{{page}} · Lyftr"
+  },
+  "outbox": {
+    "queuedTitle": "Saved on this phone",
+    "queuedDescription": "It will upload when your server is reachable.",
+    "notUploaded": "Not uploaded yet",
+    "needsFix": "Not accepted",
+    "sets_one": "{{count}} set",
+    "sets_other": "{{count}} sets",
+    "uploadNow": "Upload now",
+    "uploading": "Uploading",
+    "stillOffline": "Your server isn't answering yet. It will keep trying.",
+    "deleteFromPhone": "Delete from this phone",
+    "deleteTitle": "Delete this workout?",
+    "deleteMessage": "{{name}} was never uploaded. It will be gone for good.",
+    "deleteConfirm": "Delete",
+    "openToFix": "Open to fix",
+    "openToFixBlocked": "Finish or discard your current workout first.",
+    "optionsNamed": "Options for {{name}}",
+    "willUploadTo": "Will upload to {{host}}",
+    "defaultServer": "your default server",
+    "oldServer": "Update your server to upload automatically.",
+    "rejectedFallback": "The server did not accept this workout.",
+    "notice_one": "{{count}} workout waiting to upload",
+    "notice_other": "{{count}} workouts waiting to upload",
+    "noticeHint": "Saved on this phone",
+    "signOutTitle": "Sign out?",
+    "signOutMessage_one": "{{count}} workout hasn't uploaded yet. It stays on this phone and uploads after you sign back in.",
+    "signOutMessage_other": "{{count}} workouts haven't uploaded yet. They stay on this phone and upload after you sign back in.",
+    "signOutConfirm": "Sign out",
+    "signOutCancel": "Stay signed in"
   }
 }
