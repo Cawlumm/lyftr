@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router } from 'expo-router'
 import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
-import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, useTranslation } from '@lyftr/shared'
+import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 import { client } from '../../lib/lyftr'
@@ -32,7 +32,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted }: Props) {
   // The meta line has ~3 items competing for one row next to the trash/chevron
   // gutter — compact big volumes ("18.7k") so nothing truncates or wraps.
   const compact = (n: number) =>
-    n >= 10000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : n.toLocaleString()
+    n >= 10000 ? `${formatNumber(n / 1000, { decimals: 1 })}k` : formatNumber(n, { decimals: 0, grouped: true })
   const totalVolume = displayVolume(calcVolume(workout), unit)
   const distanceM = workoutDistance(workout)
 

@@ -93,17 +93,14 @@ describe('YearReviewBanner (en-US)', () => {
     expect(mockYear).not.toHaveBeenCalled()
   })
 
-  it('hides the banner when the count is slower than the wait', async () => {
-    jest.useFakeTimers()
-    try {
-      mockYear.mockImplementationOnce(() => new Promise(() => {}))
-      const { findByText, queryByText } = await render(<Host />)
-      await act(async () => { jest.advanceTimersByTime(BANNER_WAIT_MS + 10) })
-      expect(await findByText('content')).toBeTruthy()
-      expect(queryByText(/is ready/)).toBeNull()
-    } finally {
-      jest.useRealTimers()
-    }
+  it('asks once per mount, before the server info arrives', async () => {
+    mockInfo = null
+    const { rerender, findByText } = await render(<Host />)
+    await waitFor(() => expect(mockYear).toHaveBeenCalledTimes(1))
+    mockInfo = { year_review: true }
+    await rerender(<Host />)
+    expect(await findByText('Your 2026 in Lyftr is ready')).toBeTruthy()
+    expect(mockYear).toHaveBeenCalledTimes(1)
   })
 
   it('stays away when the count cannot be read', async () => {
@@ -162,5 +159,55 @@ describe('YearReviewBanner (en-US)', () => {
     mockInfo = null
     const { getByText } = await render(<Host />)
     expect(getByText('content')).toBeTruthy()
+  })
+
+  it('hides the banner when the count is slower than the wait', async () => {
+    jest.useFakeTimers()
+    try {
+      mockYear.mockImplementationOnce(() => new Promise(() => {}))
+      const { findByText, queryByText } = await render(<Host />)
+      await act(async () => { jest.advanceTimersByTime(BANNER_WAIT_MS + 10) })
+      expect(await findByText('content')).toBeTruthy()
+      expect(queryByText(/is ready/)).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('shows the banner when a slow count above zero arrives after the wait', async () => {
+    jest.useFakeTimers()
+    try {
+      let resolve: (v: { workouts: number }) => void = () => {}
+      mockYear.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      const { findByText, queryByText } = await render(<Host />)
+      await act(async () => { jest.advanceTimersByTime(BANNER_WAIT_MS + 10) })
+      expect(await findByText('content')).toBeTruthy()
+      expect(queryByText(/is ready/)).toBeNull()
+      await act(async () => { resolve({ workouts: 7 }) })
+      expect(await findByText('Your 2026 in Lyftr is ready')).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('keeps it hidden when a slow count is zero or fails', async () => {
+    jest.useFakeTimers()
+    try {
+      let resolve: (v: { workouts: number }) => void = () => {}
+      mockYear.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      const a = await render(<Host />)
+      await act(async () => { jest.advanceTimersByTime(BANNER_WAIT_MS + 10) })
+      await act(async () => { resolve({ workouts: 0 }) })
+      expect(a.queryByText(/is ready/)).toBeNull()
+      a.unmount()
+      let reject: (e: Error) => void = () => {}
+      mockYear.mockImplementationOnce(() => new Promise((_, r) => { reject = r }))
+      const b = await render(<Host />)
+      await act(async () => { jest.advanceTimersByTime(BANNER_WAIT_MS + 10) })
+      await act(async () => { reject(new Error('boom')) })
+      expect(b.queryByText(/is ready/)).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })

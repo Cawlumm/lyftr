@@ -49,30 +49,35 @@ export function useYearReviewBanner(): YearReviewBannerState {
     return () => { live = false; clearTimeout(timer) }
   }, [year, showBanner])
 
-  // Asked only when the banner could show: the server offers it and it was not dismissed.
+  // canShow: the server offers it and it was not dismissed. The count is asked for as soon as
+  // that is not ruled out, so an /info still in flight does not delay it (on a slow link the
+  // two used to go out seconds apart); a server that says no is never asked.
   const canShow = yearReview(info) && dismissed === false
+  const mayShow = (info === null || yearReview(info)) && dismissed === false
   useEffect(() => {
-    if (!canShow) return
+    if (!mayShow) return
     let live = true
     client.statsAPI.year(year).then((r) => live && setWorkouts(r.workouts ?? 0), () => live && setWorkouts(0))
     return () => { live = false }
-  }, [canShow, year])
+  }, [mayShow, year])
 
   const dismiss = useCallback(() => {
     setDismissed(true)
     Promise.resolve().then(() => storage.set(yearReviewDismissedKey(year), '1')).catch(() => {})
   }, [year])
 
-  // Decided once the dismissal is read and the flag is known (or the wait is over). A banner
-  // that missed the wait stays away for this visit; the info is cached for the next one.
+  // Decided once the dismissal is read and the flag is known (or the wait is over). A server
+  // answer that missed the wait stays away for this visit; the info is cached for the next one.
+  // A count that misses the wait does not: the wait only caps the skeleton, and the banner
+  // appears when a count above zero arrives.
   // Fixed in the very render it becomes known, so it can never flip to "show" a frame after the
   // content appeared.
   const decided = useRef<boolean | null>(showBanner ? null : false)
   if (decided.current === null && dismissed !== null && ((info !== null && (!canShow || workouts !== null)) || waited)) {
-    decided.current = canShow && (workouts ?? 0) > 0
+    decided.current = canShow
   }
 
-  return { pending: decided.current === null, show: !!decided.current && dismissed === false, year, dismiss }
+  return { pending: decided.current === null, show: !!decided.current && dismissed === false && (workouts ?? 0) > 0, year, dismiss }
 }
 
 export function YearReviewBanner({ state }: { state: YearReviewBannerState }) {
