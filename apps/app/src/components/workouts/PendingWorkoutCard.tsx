@@ -36,10 +36,14 @@ export function PendingWorkoutCard({ entry }: { entry: OutboxEntry }) {
     await useWorkoutOutbox.getState().remove(entry.client_id)
   }, t('workouts.deleteFailed'))
 
-  const openToFix = () => {
+  // Out of the outbox first: a failed remove leaves the entry exactly as it was, and the
+  // session is only restored once nothing else holds the workout.
+  const fix = useAsyncAction(async () => {
+    await useWorkoutOutbox.getState().remove(entry.client_id)
     restoreSession(entry.session)
-    void useWorkoutOutbox.getState().remove(entry.client_id).then(() => router.push('/workouts/active'))
-  }
+    router.push('/workouts/active')
+  }, t('outbox.openToFixFailed'))
+  const openToFix = () => { void fix.run() }
 
   const actions = [
     ...(!rejected && !elsewhere ? [{ label: t('outbox.uploadNow'), icon: CloudUpload, onPress: () => { void upload.run() } }] : []),
@@ -48,13 +52,13 @@ export function PendingWorkoutCard({ entry }: { entry: OutboxEntry }) {
   ]
 
   return (
-    <Card className="gap-3 rounded-2xl" style={{ opacity: elsewhere ? 0.6 : 1 }}>
+    <Card className="gap-3 rounded-2xl">
       <View className="flex-row items-center gap-3">
-        <View className="h-10 w-10 items-center justify-center rounded-xl border border-surface-border bg-surface-muted">
+        <View className="h-10 w-10 items-center justify-center rounded-xl border border-surface-border bg-surface-muted" style={{ opacity: elsewhere ? 0.5 : 1 }}>
           <Smartphone size={20} color={colors.txMuted} />
         </View>
         <View className="min-w-0 flex-1 gap-1">
-          <AppText variant="subheading" numberOfLines={1}>{name}</AppText>
+          <AppText variant="subheading" numberOfLines={rejected ? 2 : 1} style={{ opacity: elsewhere ? 0.6 : 1 }}>{name}</AppText>
           <AppText variant="caption" color="muted" numberOfLines={1}>
             {formatDay(day, 'monthDayYear')} · {t('outbox.sets', { count: sets })}
           </AppText>
@@ -64,14 +68,15 @@ export function PendingWorkoutCard({ entry }: { entry: OutboxEntry }) {
           icon={MoreVertical}
           label={t('outbox.optionsNamed', { name })}
           variant="ghost"
-          size="sm"
+          size="md"
           onPress={() => setMenuOpen(true)}
         />
       </View>
 
-      {elsewhere ? <AppText variant="caption" color="muted">{t('outbox.willUploadTo', { host: serverHost(entry.server_url) })}</AppText> : null}
+      {elsewhere ? <AppText variant="caption" color="secondary">{t('outbox.willUploadTo', { host: serverHost(entry.server_url) })}</AppText> : null}
       {waitsForUpdate ? <AppText variant="caption" color="muted">{t('outbox.oldServer')}</AppText> : null}
       {rejected ? <Alert variant="error" size="compact">{outboxReason(entry)}</Alert> : null}
+      {fix.error ? <Alert variant="error" size="compact">{fix.error}</Alert> : null}
       {upload.error ? <Alert variant="warning" size="compact">{upload.error}</Alert> : null}
 
       {rejected && canFix ? <Button title={t('outbox.openToFix')} variant="secondary" onPress={openToFix} /> : null}

@@ -2300,7 +2300,7 @@
     "openToFix": "Open to fix",
     "openToFixBlocked": "Finish or discard your current workout first.",
     "optionsNamed": "Options for {{name}}",
-    "willUploadTo": "Will upload to {{host}}",
+    "willUploadTo": "Waiting for {{host}}. Switch back to that server to upload it.",
     "defaultServer": "your default server",
     "oldServer": "Update your server to upload automatically.",
     "rejectedFallback": "The server did not accept this workout.",
@@ -2311,6 +2311,12 @@
     "signOutMessage_one": "{{count}} workout hasn't uploaded yet. It stays on this phone and uploads after you sign back in.",
     "signOutMessage_other": "{{count}} workouts haven't uploaded yet. They stay on this phone and upload after you sign back in.",
     "signOutConfirm": "Sign out",
-    "signOutCancel": "Stay signed in"
+    "signOutCancel": "Stay signed in",
+    "openToFixFailed": "Couldn't open this workout. Try again.",
+    "rejectedReason": "The server said: {{reason}}",
+    "noticeFix_one": "{{count}} workout needs attention",
+    "noticeFix_other": "{{count}} workouts need attention",
+    "signOutFixMessage_one": "{{count}} workout needs fixing. It stays on this phone.",
+    "signOutFixMessage_other": "{{count}} workouts need fixing. They stay on this phone."
   }
 }

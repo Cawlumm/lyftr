@@ -33,6 +33,8 @@ export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, sea
   const { wide } = useCardGrid({ lg: 2 })
   return (
     <Screen maxWidth={wide ? 'wide' : undefined}>
+      {/* Clipped to the screen so an overlay docks at the viewport's bottom, not the placeholders'. */}
+      <View className="flex-1 overflow-hidden">
       <View className="gap-5 py-4">
         <PageHeader title={title} subtitle={subtitle} action={action} />
         {above}
@@ -40,6 +42,7 @@ export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, sea
         {search ? <Skeleton height={48} radius={8} /> : null}
       </View>
       <SkeletonList count={rows} />
+      </View>
       {overlay}
     </Screen>
   )

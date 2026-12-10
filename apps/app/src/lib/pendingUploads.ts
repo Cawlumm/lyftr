@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { apiErrorMessage, i18n, workoutDay, type OutboxEntry } from '@lyftr/shared'
 import { useAuthStore, useServerStore, useWorkoutOutbox } from './lyftr'
 
-// The signed-in person's queued workouts, oldest start first. Another account's entries stay
+// The signed-in person's queued workouts, newest start first. Another account's entries stay
 // on the device but are never shown here.
 export function usePendingUploads(): OutboxEntry[] {
   const userId = useAuthStore((s) => s.user?.id)
@@ -10,9 +10,25 @@ export function usePendingUploads(): OutboxEntry[] {
   return useMemo(
     () => entries
       .filter((e) => e.user_id === userId)
-      .sort((a, b) => String(a.payload.started_at ?? '').localeCompare(String(b.payload.started_at ?? ''))),
+      .sort((a, b) => String(b.payload.started_at ?? '').localeCompare(String(a.payload.started_at ?? ''))),
     [entries, userId],
   )
+}
+
+// What "waiting to upload" and "needs attention" mean on this server: only this account's
+// entries bound for the server the app points at. Another server's entry is not uploading here.
+export const countUploads = (entries: OutboxEntry[], serverUrl: string) => {
+  const here = entries.filter((e) => e.server_url === serverUrl)
+  return {
+    waiting: here.filter((e) => e.state === 'pending').length,
+    needsFix: here.filter((e) => e.state === 'rejected').length,
+  }
+}
+
+export function useUploadCounts() {
+  const entries = usePendingUploads()
+  const serverUrl = useServerStore((s) => s.serverUrl)
+  return useMemo(() => countUploads(entries, serverUrl), [entries, serverUrl])
 }
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)
@@ -37,5 +53,6 @@ export const outboxReason = (e: OutboxEntry): string => {
   const raw = e.last_error ?? ''
   const status = /^HTTP (\d+)$/.exec(raw)
   const err = status ? { response: { status: Number(status[1]) } } : { response: { status: 400, data: raw ? { error: raw } : undefined } }
-  return apiErrorMessage(err, i18n.t('outbox.rejectedFallback'))
+  const reason = apiErrorMessage(err, i18n.t('outbox.rejectedFallback'))
+  return i18n.t('outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
 }

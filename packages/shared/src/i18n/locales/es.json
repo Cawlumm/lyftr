@@ -2380,7 +2380,7 @@
     "openToFix": "Abrir para corregir",
     "openToFixBlocked": "Termina o descarta primero tu entreno actual.",
     "optionsNamed": "Opciones de {{name}}",
-    "willUploadTo": "Se subirá a {{host}}",
+    "willUploadTo": "Esperando a {{host}}. Vuelve a ese servidor para subirlo.",
     "defaultServer": "tu servidor predeterminado",
     "oldServer": "Actualiza tu servidor para subir automáticamente.",
     "rejectedFallback": "El servidor no aceptó este entreno.",
@@ -2393,6 +2393,14 @@
     "signOutMessage_many": "{{count}} de entrenos aún no se han subido. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión.",
     "signOutMessage_other": "{{count}} entrenos aún no se han subido. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión.",
     "signOutConfirm": "Cerrar sesión",
-    "signOutCancel": "Seguir con la sesión"
+    "signOutCancel": "Seguir con la sesión",
+    "openToFixFailed": "No se pudo abrir este entreno. Inténtalo de nuevo.",
+    "rejectedReason": "El servidor dijo: {{reason}}",
+    "noticeFix_one": "{{count}} entreno necesita atención",
+    "noticeFix_many": "{{count}} de entrenos necesitan atención",
+    "noticeFix_other": "{{count}} entrenos necesitan atención",
+    "signOutFixMessage_one": "{{count}} entreno necesita corrección. Se queda en este teléfono.",
+    "signOutFixMessage_many": "{{count}} de entrenos necesitan corrección. Se quedan en este teléfono.",
+    "signOutFixMessage_other": "{{count}} entrenos necesitan corrección. Se quedan en este teléfono."
   }
 }

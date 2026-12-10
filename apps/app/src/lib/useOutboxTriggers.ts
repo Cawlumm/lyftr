@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { outboxBackoffMs, reconcileSessionWithOutbox } from '@lyftr/shared'
 import { flushOutbox, useAuthStore, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { useUploadCounts } from './pendingUploads'
 import { isForeground, onForeground } from './outboxTriggers'
 
 // Mounted once from the root layout. Decides WHEN the outbox tries; the store decides what
@@ -11,7 +12,8 @@ export function useOutboxTriggers() {
   const authed = useAuthStore((s) => s.isAuthenticated)
   const outboxReady = useWorkoutOutbox((s) => s.isHydrated)
   const sessionReady = useWorkoutSession((s) => s.isHydrated)
-  const waiting = useWorkoutOutbox((s) => s.entries.some((e) => e.state === 'pending'))
+  // Only this account's entries for this server: another account's must not run the loop.
+  const waiting = useUploadCounts().waiting > 0
 
   // A session still live whose id is already queued was finished and queued, then the app
   // died before the session cleared. Drop it so it cannot be finished twice.
