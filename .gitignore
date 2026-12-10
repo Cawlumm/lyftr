@@ -34,6 +34,9 @@ npm-debug.log*
 
 # Data
 data/
+# Also as a file or symlink: `data/` only matches a directory, so a worktree's
+# symlink to the main checkout's data was committed once (#319).
+/backend/data
 *.db
 *.sqlite
 
