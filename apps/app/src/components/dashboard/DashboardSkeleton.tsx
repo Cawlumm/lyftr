@@ -18,7 +18,7 @@ function CardHeaderSkel({ right }: { right?: boolean }) {
 
 // Initial-load skeleton for the Home/Dashboard — content-shaped placeholders laid out
 // like the real screen (greeting + Start · KPI strip · volume trend · consistency ·
-// last workout · nutrition · muscle balance · weight) so each section fills into its
+// last workout · nutrition · muscle balance · weight; the phone runs this week · nutrition · weight · last workout · volume · consistency · muscle) so each section fills into its
 // own shape instead of popping after a blank spinner. Mirrors WorkoutsSkeleton etc.
 export function DashboardSkeleton() {
   // Same switch as the dashboard itself, so the placeholders stand where the cards will.
@@ -160,12 +160,12 @@ export function DashboardSkeleton() {
           <View className="gap-4 py-4">
             {header}
             {thisWeek}
-            {volume}
-            {heatmap}
-            {lastWorkout}
-            {muscle}
             {nutrition}
             {weight}
+            {lastWorkout}
+            {volume}
+            {heatmap}
+            {muscle}
           </View>
         )}
       </ScrollView>
