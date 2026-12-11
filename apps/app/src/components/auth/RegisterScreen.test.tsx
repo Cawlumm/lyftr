@@ -13,6 +13,10 @@ jest.mock('../AuthScaffold', () => {
   const { View } = require('react-native')
   return { AuthScaffold: ({ children }: any) => <View>{children}</View> }
 })
+jest.mock('./ServerChoice', () => {
+  const { Pressable } = require('react-native')
+  return { ServerChoice: ({ onChange }: any) => <Pressable testID="server-choice" onPress={onChange} /> }
+})
 jest.mock('../authui', () => {
   const { Pressable, Text, TextInput, View } = require('react-native')
   return {
@@ -116,6 +120,16 @@ describe('RegisterScreen (en-US)', () => {
     expect(mockRegister.mock.calls[0][2]).toEqual({ inviteCode: undefined, consent: true })
   })
 
+  it('changing the choice empties both password fields', async () => {
+    await render(<RegisterScreen />)
+    await fillAccount()
+    expect(screen.getByLabelText('Password').props.value).toBe('password123')
+    await fireEvent.press(screen.getByTestId('server-choice'))
+    expect(screen.getByLabelText('Password').props.value).toBe('')
+    expect(screen.getByLabelText('Confirm password').props.value).toBe('')
+    expect(screen.getByLabelText('Email').props.value).toBe('a@example.com')
+  })
+
   it('a server switch unticks the box and empties the invite code', async () => {
     mockInfo = { ...base, invite_required: true, terms_url: TERMS, privacy_url: PRIVACY }
     await render(<RegisterScreen />)
@@ -201,5 +215,19 @@ describe('RegisterScreen (en-US)', () => {
     expect(await screen.findByLabelText('Invite code')).toBeTruthy()
     expect(screen.getByLabelText('Email').props.value).toBe('a@example.com')
   })
-})
 
+  it('no credentials are rendered in the URL step', async () => {
+    mockInfo = { ...base, invite_required: true, terms_url: TERMS, privacy_url: PRIVACY }
+    await act(async () => {
+      useServerStore.setState({ cloudOffered: true, defaultServerUrl: 'https://cloud.example.com', serverUrl: 'https://cloud.example.com', choice: 'self' })
+    })
+    await render(<RegisterScreen />)
+    expect(screen.queryByLabelText('Email')).toBeNull()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(screen.queryByLabelText('Invite code')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull()
+    expect(screen.getByText('Sign in')).toBeTruthy()
+    await act(async () => { useServerStore.setState({ cloudOffered: false, defaultServerUrl: '', serverUrl: '', choice: 'self' }) })
+  })
+})
