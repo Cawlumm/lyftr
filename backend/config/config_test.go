@@ -185,6 +185,8 @@ func TestValidateAccessOptions(t *testing.T) {
 		{"privacy alone", "", "", "https://a.example/privacy", "together"},
 		{"not http", "", "ftp://a.example/t", "https://a.example/p", "TERMS_URL"},
 		{"no host", "", "https://a.example/t", "https://", "PRIVACY_URL"},
+		{"space in the URL", "", "https://a.example/my terms", "https://a.example/p", "spaces"},
+		{"tab in the URL", "", "https://a.example/t", "https://a.example/p\tx", "spaces"},
 		{"plain text", "", "terms", "privacy", "http(s)"},
 	}
 	for _, tc := range cases {

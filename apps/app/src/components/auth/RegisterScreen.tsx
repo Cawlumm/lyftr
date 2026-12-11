@@ -8,7 +8,7 @@ import {
   apiErrorCode, inviteRequired, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
-import { useAuthStore, useServerInfo } from '../../lib/lyftr'
+import { refreshServerInfo, useAuthStore, useServerInfo } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
@@ -27,6 +27,9 @@ function openOutside(url: string) {
   else Linking.openURL(url).catch(() => {})
 }
 
+// Sentence links, so WCAG 2.5.8's inline exemption applies: no touchPad, which would overlap the
+// neighbouring words. e2e/touch-targets.spec.ts would need an exemption if /register with terms
+// is ever scanned.
 function ExternalLink({ url, children }: { url: string; children: ReactNode }) {
   const { accent } = useTheme()
   const press = linkProps(url, () => openOutside(url))
@@ -54,9 +57,9 @@ export function RegisterScreen() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [inviteCode, setInviteCode] = useState('')
   const [consent, setConsent] = useState(false)
-  // /info is cached per server URL and can be older than the server's settings. A refusal for
-  // a code the form never asked for puts the field on screen instead of leaving a sentence
-  // nobody can act on.
+  // /info is cached per server URL and can be older than the server's settings. Refused for an
+  // invite the form never asked for, the field is shown at once, without waiting on the re-probe
+  // that follows, which may fail.
   const [inviteRefused, setInviteRefused] = useState(false)
   // Only the email check lands here now — the password rules render under their own
   // fields as the user types (see below), so this holds the one error that has nowhere
@@ -95,7 +98,13 @@ export function RegisterScreen() {
         consent: terms ? consent : undefined,
       })
     } catch (err) {
-      if (apiErrorCode(err) === 'INVITE_CODE_INVALID') setInviteRefused(true)
+      const code = apiErrorCode(err)
+      if (code === 'INVITE_CODE_INVALID' && !inviteRequired(info)) setInviteRefused(true)
+      // The refusal is the truth and /info was out of date: ask again so the control, with its
+      // real links, appears under the error. If the probe fails the sentence still stands.
+      if ((code === 'CONSENT_REQUIRED' && !terms) || (code === 'INVITE_CODE_INVALID' && !inviteRequired(info))) {
+        void refreshServerInfo()
+      }
     }
   }
 

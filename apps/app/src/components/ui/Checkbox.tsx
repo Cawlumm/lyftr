@@ -46,11 +46,13 @@ export function Checkbox({ checked, onChange, accessibilityLabel, children, disa
             borderWidth: 1.5,
             alignItems: 'center',
             justifyContent: 'center',
-            borderColor: checked ? accent : colors.border,
+            // Both states hold 3:1 (WCAG 1.4.11) against the page in either theme: the empty box
+            // is outlined in the secondary text colour, the filled one in the accent.
+            borderColor: checked ? accent : colors.txSecondary,
             backgroundColor: checked ? accent : colors.overlay,
           }}
         >
-          {checked ? <Check size={15} color="#ffffff" strokeWidth={3.5} /> : null}
+          {checked ? <Check size={15} color={colors.txInverse} strokeWidth={3.5} /> : null}
         </View>
       </Pressable>
       <Text

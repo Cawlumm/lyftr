@@ -17,6 +17,7 @@ import {
   i18n,
   testServerConnection,
   useServerInfoFor,
+  refreshServerInfoFor,
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -76,6 +77,10 @@ export const useDisplayName = createUseDisplayName(useSettingsStore, useAuthStor
 // hook and same cache the web uses; only the store binding differs.
 export const useServerInfo = () =>
   useServerInfoFor(useServerStore((s) => s.serverUrl), testServerConnection)
+
+// Asks the selected server for /info again; mounted useServerInfo hooks pick the answer up.
+export const refreshServerInfo = () =>
+  refreshServerInfoFor(useServerStore.getState().serverUrl, testServerConnection)
 
 // Finished workouts that have not reached the server yet. The store never signs anyone out
 // and sends through `client` only; this binding names who is signed in and which server the

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/joho/godotenv"
@@ -68,6 +69,9 @@ func ValidateAccessOptions(invite, terms, privacy string) error {
 	for name, v := range map[string]string{"TERMS_URL": terms, "PRIVACY_URL": privacy} {
 		if v == "" {
 			continue
+		}
+		if strings.IndexFunc(v, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+			return fmt.Errorf("%s must not contain spaces or control characters, got %q", name, v)
 		}
 		u, err := url.Parse(v)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

@@ -1,4 +1,4 @@
-import { registrationOpen, demoMode, customExercises, customExercisePhotos, exerciseHistory, yearReview, dataImport, inviteRequired, termsLinks } from './useServerInfo'
+import { registrationOpen, demoMode, customExercises, customExercisePhotos, exerciseHistory, yearReview, dataImport, inviteRequired, termsLinks, refreshServerInfoFor } from './useServerInfo'
 
 // The one rule worth pinning: which values hide the "Create account" affordance.
 // Getting the absent case backwards would hide signup on every server older than the
@@ -138,5 +138,12 @@ describe('termsLinks', () => {
     expect(termsLinks({ ...base, terms_url: 'https://a.example/t' })).toBeNull()
     expect(termsLinks({ ...base, terms_url: 'https://a.example/t', privacy_url: '' })).toBeNull()
     expect(termsLinks({ ...base, terms_url: 'javascript:alert(1)', privacy_url: 'https://a.example/p' })).toBeNull()
+  })
+})
+
+describe('refreshServerInfoFor', () => {
+  it('never throws when the probe fails or rejects', async () => {
+    await expect(refreshServerInfoFor('https://down.example', async () => ({ ok: false }))).resolves.toBeUndefined()
+    await expect(refreshServerInfoFor('https://down.example', async () => { throw new Error('boom') })).resolves.toBeUndefined()
   })
 })

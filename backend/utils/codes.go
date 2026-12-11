@@ -62,7 +62,7 @@ var (
 	CodeEmailTaken               = define("EMAIL_TAKEN", 409, "That email is already registered.")
 	CodeRegistrationClosed       = define("REGISTRATION_CLOSED", 403, "Registration is closed on this server.")
 	CodeInviteCodeInvalid        = define("INVITE_CODE_INVALID", 403, "That invite code isn't valid.")
-	CodeConsentRequired          = define("CONSENT_REQUIRED", 422, "You need to agree to the Terms and Privacy Policy to create an account.")
+	CodeConsentRequired          = define("CONSENT_REQUIRED", 422, "You need to agree to the Terms and privacy policy to create an account.")
 	CodePasswordTooLong          = define("PASSWORD_TOO_LONG", 400, "Password must be 72 bytes or fewer — accented letters and emoji count for more than one.")
 	CodePasswordUnchanged        = define("PASSWORD_UNCHANGED", 400, "Your new password must be different from your current one.")
 	CodeWrongCurrentPassword     = define("WRONG_CURRENT_PASSWORD", 401, "Your current password is incorrect.")

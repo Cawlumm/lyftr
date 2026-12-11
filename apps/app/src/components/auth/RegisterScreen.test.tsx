@@ -28,11 +28,18 @@ jest.mock('../authui', () => {
 })
 
 let mockInfo: Record<string, unknown> | null = null
+const mockSubs = new Set<() => void>()
+const setInfo = (next: Record<string, unknown> | null) => { mockInfo = next; mockSubs.forEach((f) => f()) }
+const mockRefresh = jest.fn()
 const mockRegister = jest.fn()
 let mockError: unknown = null
 jest.mock('../../lib/lyftr', () => ({
   ...jest.requireActual('../../lib/lyftr'),
-  useServerInfo: () => mockInfo,
+  useServerInfo: () => {
+    const { useSyncExternalStore } = require('react')
+    return useSyncExternalStore((cb: () => void) => { mockSubs.add(cb); return () => { mockSubs.delete(cb) } }, () => mockInfo)
+  },
+  refreshServerInfo: () => mockRefresh(),
   useAuthStore: (sel: (s: unknown) => unknown) =>
     sel({ register: mockRegister, isLoading: false, error: mockError, clearError: jest.fn() }),
   useThemeStore: (sel: (s: unknown) => unknown) => sel({ mode: 'light', toggle: jest.fn(), setMode: jest.fn() }),
@@ -44,6 +51,7 @@ const base = { name: 'lyftr', version: '1.0.0' }
 
 beforeEach(() => {
   mockInfo = null
+  mockRefresh.mockReset().mockResolvedValue(undefined)
   mockError = null
   mockRegister.mockReset().mockResolvedValue(undefined)
 })
@@ -106,7 +114,7 @@ describe('RegisterScreen (en-US)', () => {
     await render(<RegisterScreen />)
     await fireEvent.press(screen.getByText('Terms'), { stopPropagation: jest.fn() })
     expect(open).toHaveBeenCalledWith(TERMS)
-    await fireEvent.press(screen.getByText('Privacy Policy'), { stopPropagation: jest.fn() })
+    await fireEvent.press(screen.getByText('Privacy policy'), { stopPropagation: jest.fn() })
     expect(open).toHaveBeenCalledWith(PRIVACY)
     expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(false)
     open.mockRestore()
@@ -116,6 +124,43 @@ describe('RegisterScreen (en-US)', () => {
     mockInfo = { ...base, terms_url: TERMS }
     await render(<RegisterScreen />)
     expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('a consent refusal on a stale cache shows the checkbox', async () => {
+    mockInfo = { ...base }
+    mockRegister.mockRejectedValueOnce({ response: { data: { code: 'CONSENT_REQUIRED', error: 'x' } } })
+    mockRefresh.mockImplementation(async () => { setInfo({ ...base, terms_url: TERMS, privacy_url: PRIVACY }) })
+    await render(<RegisterScreen />)
+    await fillAccount()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    await fireEvent.press(submit())
+    expect(await screen.findByRole('checkbox')).toBeTruthy()
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Terms')).toBeTruthy()
+    expect(screen.getByLabelText('Email').props.value).toBe('a@example.com')
+  })
+
+  it('an invite refusal on a stale cache re-probes and keeps the typed fields', async () => {
+    mockInfo = { ...base }
+    mockRegister.mockRejectedValueOnce({ response: { data: { code: 'INVITE_CODE_INVALID', error: 'x' } } })
+    mockRefresh.mockImplementation(async () => { setInfo({ ...base, invite_required: true }) })
+    await render(<RegisterScreen />)
+    await fillAccount()
+    await fireEvent.press(submit())
+    expect(await screen.findByLabelText('Invite code')).toBeTruthy()
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Email').props.value).toBe('a@example.com')
+  })
+
+  it('does not re-probe when the control was already shown', async () => {
+    mockInfo = { ...base, terms_url: TERMS, privacy_url: PRIVACY }
+    mockRegister.mockRejectedValueOnce({ response: { data: { code: 'CONSENT_REQUIRED', error: 'x' } } })
+    await render(<RegisterScreen />)
+    await fillAccount()
+    await fireEvent.press(screen.getByRole('checkbox'))
+    await fireEvent.press(submit())
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled())
+    expect(mockRefresh).not.toHaveBeenCalled()
   })
 
   it('puts the invite field on screen when a stale /info never asked for one', async () => {
