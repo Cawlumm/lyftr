@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router } from 'expo-router'
-import { AlertCircle, ArrowLeft, BookOpen, CalendarDays, FileText } from '../../../src/components/ui/icons'
+import { AlertCircle, BookOpen, CalendarDays, FileText } from '../../../src/components/ui/icons'
 import { useAsyncAction, displayToLbs, hasWorkoutExercises, weightShort, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
+import { AppText, Button, Field, PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { KeyboardDoneAccessory } from '../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramDaysEditor } from '../../../src/components/programs/ProgramDaysEditor'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
@@ -111,15 +111,11 @@ export default function AddProgram() {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <View className="gap-6 py-4">
-          <View className="flex-row items-center gap-3">
-            <IconButton icon={ArrowLeft} label={t('common.goBack')} variant="ghost" size="md" onPress={goBack} />
-            <View>
-              <AppText variant="title">{t('programs.form.newTitle')}</AppText>
-              <AppText variant="caption" color="muted">
-                {t('programs.form.summary', { days: t('common.count.days', { count: formData.days.length }), exercises: t('common.count.exercises', { count: totalExercises }), sets: t('common.count.sets', { count: totalSets }) })}
-              </AppText>
-            </View>
-          </View>
+          <PageHeader
+            back={{ onPress: goBack, label: t('common.goBack') }}
+            title={t('programs.form.newTitle')}
+            subtitle={t('programs.form.summary', { days: t('common.count.days', { count: formData.days.length }), exercises: t('common.count.exercises', { count: totalExercises }), sets: t('common.count.sets', { count: totalSets }) })}
+          />
 
           <RequiredLegend />
 
