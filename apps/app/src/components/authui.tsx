@@ -17,7 +17,8 @@ import { AlertCircle, AlertTriangle, KeyRound, Mail, Lock, Eye, EyeOff, Server, 
 import { useServerStore } from '../lib/lyftr'
 import { useServerUrlForm } from '../lib/useServerUrlForm'
 import { useTheme } from '../theme/useTheme'
-import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, WEB_REQUIRED } from './ui/interaction'
+import { Link, type Href } from 'expo-router'
+import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, PRESS, WEB_REQUIRED, touchPad, touchTarget } from './ui/interaction'
 import { needsOwnServerUrl, useTranslation, uiMessage } from '@lyftr/shared'
 
 const FONT = {
@@ -46,13 +47,14 @@ export function IconInput({
     borderColor: interpolateColor(focus.value, [0, 1], [colors.border, brand.cyan]),
     shadowOpacity: focus.value * 0.25,
   }))
+  const eye = touchTarget(19, 19)
   const Icon = icon === 'mail' ? Mail : icon === 'key' ? KeyRound : Lock
   return (
     <View style={{ marginTop: 19 }}>
-      <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: Platform.OS === 'web' ? colors.txMuted : LABEL_COLOR, marginBottom: 8 }}>
+      <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: colors.txMuted, marginBottom: 8 }}>
         {label.toUpperCase()}
       </Text>
-      <View className={FIELD_FOCUS_RING} style={{ borderRadius: 15 }}>
+      <View className={FIELD_FOCUS_RING} style={{ borderRadius: 12 }}>
       <Reanimated.View
         style={[
           {
@@ -61,7 +63,7 @@ export function IconInput({
             gap: 11,
             height: 55,
             paddingHorizontal: 16,
-            borderRadius: 15,
+            borderRadius: 12,
             backgroundColor: colors.overlay,
             borderWidth: 1.5,
             shadowColor: brand.cyan,
@@ -87,8 +89,10 @@ export function IconInput({
           {...rest}
         />
         {password ? (
-          <Pressable onPress={() => setHide((h) => !h)} hitSlop={10}>
-            {hide ? <Eye size={19} color={LABEL_COLOR} strokeWidth={2} /> : <EyeOff size={19} color={LABEL_COLOR} strokeWidth={2} />}
+          <Pressable onPress={() => setHide((h) => !h)} className={`${eye.outer} ${PRESS.control}`} style={eye.style}>
+            <View className={eye.inner}>
+              {hide ? <Eye size={19} color={LABEL_COLOR} strokeWidth={2} /> : <EyeOff size={19} color={LABEL_COLOR} strokeWidth={2} />}
+            </View>
           </Pressable>
         ) : null}
       </Reanimated.View>
@@ -155,6 +159,7 @@ export function GradientButton({
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
+      className={PRESS.control}
       style={{
         marginTop: 26,
         borderRadius: 16,
@@ -200,6 +205,7 @@ export function SecondaryButton({ title, hint, onPress, disabled }: { title: str
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled }}
       accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
+      className={PRESS.control}
       style={{
         height: 55,
         borderRadius: 16,
@@ -253,14 +259,14 @@ export function ServerRow() {
           onPress={() => setOpen((o) => !o)}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
+          className={`bg-surface-raised ${PRESS.row}`}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             gap: 10,
-            backgroundColor: colors.raised,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 13,
+            borderRadius: 12,
             paddingVertical: 12,
             paddingHorizontal: 15,
           }}
@@ -288,7 +294,7 @@ export function ServerRow() {
             keyboardType="url"
             style={{
               height: 48,
-              borderRadius: 13,
+              borderRadius: 12,
               paddingHorizontal: 15,
               backgroundColor: colors.overlay,
               borderWidth: 1.5,
@@ -323,6 +329,7 @@ export function ServerRow() {
             <Pressable
               onPress={save}
               accessibilityRole="button"
+              className={PRESS.control}
               style={{
                 height: 44,
                 borderRadius: 12,
@@ -343,6 +350,19 @@ export function ServerRow() {
         </View>
       ) : null}
     </View>
+  )
+}
+
+// A text link in the auth footers: a pressable box padded out to the touch minimum, so the
+// words keep their place and the tap does not have to land on them.
+export function AuthLink({ href, children }: { href: Href; children: string }) {
+  const { accent } = useTheme()
+  return (
+    <Link href={href} asChild>
+      <Pressable className={PRESS.control} style={touchPad(44, 20)}>
+        <Text style={{ color: accent, fontFamily: FONT.btn, fontSize: 14 }}>{children}</Text>
+      </Pressable>
+    </Link>
   )
 }
 

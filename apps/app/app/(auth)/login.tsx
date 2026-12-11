@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Linking, Platform, Pressable, Text, View } from 'react-native'
-import { Link } from 'expo-router'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
-import { IconInput, GradientButton, AuthDivider, AuthError, Footer } from '../../src/components/authui'
+import { IconInput, GradientButton, AuthDivider, AuthError, AuthLink, Footer } from '../../src/components/authui'
 import { ServerChoice } from '../../src/components/auth/ServerChoice'
 import { DemoButton } from '../../src/components/auth/DemoButton'
 import { demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
@@ -10,7 +9,7 @@ import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr
 import { useTheme } from '../../src/theme/useTheme'
 import { PRIVACY_URL } from '../../src/lib/siteLinks'
 import { linkProps } from '../../src/components/ui/link'
-import { TOUCH_MIN } from '../../src/components/ui/interaction'
+import { PRESS, TOUCH_MIN } from '../../src/components/ui/interaction'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
 // not RFC validation — the server has the final say.
@@ -25,7 +24,7 @@ export default function Login() {
   const loading = useAuthStore((s) => s.isLoading)
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
-  const { accent, colors } = useTheme()
+  const { colors } = useTheme()
   const serverInfo = useServerInfo()
   const isOpen = registrationOpen(serverInfo)
   const urlStep = useServerStore(needsOwnServerUrl)
@@ -90,9 +89,7 @@ export default function Login() {
         {isOpen || urlStep ? (
           <View style={{ flexDirection: 'row', gap: 5 }}>
             <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.login.newHere')}</Text>
-            <Link href="/register" style={{ color: accent, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 14 }}>
-              {t('auth.login.createAccountLink')}
-            </Link>
+            <AuthLink href="/register">{t('auth.login.createAccountLink')}</AuthLink>
           </View>
         ) : (
           <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>
@@ -101,6 +98,7 @@ export default function Login() {
         )}
         <Pressable
           {...linkProps(PRIVACY_URL, () => { Linking.openURL(PRIVACY_URL).catch(() => {}) })}
+          className={PRESS.control}
           style={{ marginTop: 4, minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, textDecorationLine: 'underline' }}>

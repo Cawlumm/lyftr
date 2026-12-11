@@ -791,7 +791,7 @@
     "blankPlaceholder": "Leave blank to use this site",
     "fullUrlHint": "Full URL, e.g. <url>https://lyftr.example.com</url>",
     "testing": "Testing…",
-    "testAndSave": "Test & Save",
+    "testAndSave": "Test & save",
     "current": "Current: {{url}}",
     "usingSite": "Using this site’s address (reverse proxy)",
     "defaultShort": "default",

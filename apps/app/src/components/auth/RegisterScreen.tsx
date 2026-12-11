@@ -1,9 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Linking, Platform, Text, View } from 'react-native'
-import { Link } from 'expo-router'
 import { AuthScaffold } from '../AuthScaffold'
 import { Checkbox, PasswordRule, linkProps } from '../ui'
-import { IconInput, GradientButton, AuthError, Footer } from '../authui'
+import { IconInput, GradientButton, AuthError, AuthLink, Footer } from '../authui'
 import {
   apiErrorCode, inviteRequired, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
@@ -70,7 +69,7 @@ export function RegisterScreen() {
   const loading = useAuthStore((s) => s.isLoading)
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
-  const { accent, colors } = useTheme()
+  const { colors } = useTheme()
   const info = useServerInfo()
 
   const askInvite = inviteRequired(info) || inviteRefused
@@ -140,9 +139,7 @@ export function RegisterScreen() {
     <Footer>
       <View style={{ flexDirection: 'row', gap: 5 }}>
         <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.register.haveAccountShort')}</Text>
-        <Link href="/login" style={{ color: accent, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 14 }}>
-          {t('auth.register.signInLink')}
-        </Link>
+        <AuthLink href="/login">{t('auth.register.signInLink')}</AuthLink>
       </View>
     </Footer>
   )
@@ -172,9 +169,7 @@ export function RegisterScreen() {
           {t('auth.register.closedBody')}
         </Text>
         <Footer>
-          <Link href="/login" style={{ color: accent, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 14 }}>
-            {t('auth.register.backToSignIn')}
-          </Link>
+          <AuthLink href="/login">{t('auth.register.backToSignIn')}</AuthLink>
         </Footer>
       </AuthScaffold>
     )
