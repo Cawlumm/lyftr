@@ -178,6 +178,12 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	// Once the first signal has started the shutdown, hand signals back to the default
+	// handler: a second Ctrl-C during the drain must still kill the process.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 
 	// The demo's exercises are primed first so the boot pass translates them too.
 	syncDone := make(chan struct{})

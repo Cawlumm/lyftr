@@ -2,22 +2,26 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
-// healthTimeout bounds the probe so a wedged database answers 503 instead of hanging the
-// orchestrator's check.
+// healthTimeout bounds the probe so it never hangs the orchestrator's check.
 const healthTimeout = 2 * time.Second
 
-// Health reports 200 only when the database answers. The body on success is the one
+// Health reports 503 when the database refuses the probe. The body on success is the one
 // self-hosters' existing checks already match; the failure carries no error text.
+//
+// Running out of time is not a refusal. SQLite has one connection here, so the probe queues
+// behind a long import or export, and a check that called that "down" would have the
+// orchestrator restart a healthy server in the middle of someone's import.
 func (h *Handler) Health(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), healthTimeout)
 	defer cancel()
-	if err := h.s.Ping(ctx); err != nil {
+	if err := h.s.Ping(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 		// Not a user-facing error, so not a registry code: probes read the status line.
 		c.Data(http.StatusServiceUnavailable, "application/json; charset=utf-8", []byte(`{"status":"unavailable"}`))
 		return
