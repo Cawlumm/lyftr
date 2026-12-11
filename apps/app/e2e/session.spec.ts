@@ -132,15 +132,27 @@ test.describe('A grouped session', () => {
 })
 
 test.describe('A workout in progress belongs to the account that started it', () => {
-  test('is not shown to another account and returns to its owner', async ({ page, request, workerAuth }) => {
-    const name = `E2E Owned Session ${Date.now()}`
-    const password = 'password123'
-    const other = `e2e-owner-${Date.now()}@lyftr.local`
-    const created = await request.post(`${API_BASE}/auth/register`, { data: { email: other, password } })
-    expect(created.ok()).toBeTruthy()
-    recordCreatedUser((await created.json()).data.token)
+  // Two throwaway accounts and a signed-out start: signing the worker's account out would
+  // revoke the refresh token every later spec on this worker restores.
+  test.use({ storageState: { cookies: [], origins: [] } })
 
-    const exercise = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })).json()).data[0].id
+  test('is not shown to another account and returns to its owner', async ({ page, request }) => {
+    const stamp = `${Date.now()}-${test.info().parallelIndex}`
+    const name = `E2E Owned Session ${stamp}`
+    const password = 'password123'
+    const register = async (email: string) => {
+      const created = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
+      expect(created.ok()).toBeTruthy()
+      const token: string = (await created.json()).data.token
+      recordCreatedUser(token)
+      return token
+    }
+    const owner = `e2e-owner-${stamp}@lyftr.local`
+    const other = `e2e-other-${stamp}@lyftr.local`
+    const ownerToken = await register(owner)
+    await register(other)
+
+    const exercise = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers: { Authorization: `Bearer ${ownerToken}` } })).json()).data[0].id
     const session = {
       name,
       client_id: crypto.randomUUID(),
@@ -152,6 +164,7 @@ test.describe('A workout in progress belongs to the account that started it', ()
         sets: [{ set_number: 1, target_reps: 8, target_weight: 100, actual_reps: 8, actual_weight: 100, completed: true }],
       }],
     }
+    // Seeded once, before the first sign-in: a session with no owner is claimed by whoever signs in.
     await page.addInitScript((s) => {
       if (localStorage.getItem('e2e_owner_seeded')) return
       localStorage.setItem('e2e_owner_seeded', '1')
@@ -160,32 +173,40 @@ test.describe('A workout in progress belongs to the account that started it', ()
     }, session)
 
     const signIn = async (email: string) => {
+      await page.goto('/login')
       await page.locator('#email').locator('visible=true').fill(email)
       await page.locator('#password').locator('visible=true').fill(password)
       await page.getByRole('button', { name: /sign in/i }).click()
-      await expect(page.getByRole('navigation')).toBeVisible({ timeout: 20000 })
+      await expect(page.getByRole('button', { name: /, user menu$/ })).toBeVisible({ timeout: 20000 })
+    }
+    const signOut = async (confirm: boolean) => {
+      await page.getByRole('button', { name: /, user menu$/ }).click()
+      await page.getByRole('menuitem', { name: 'Sign out' }).click()
+      if (confirm) {
+        const sheet = page.getByRole('dialog', { name: 'Sign out?' })
+        await expect(sheet).toContainText('stays on this phone')
+        await sheet.getByRole('button', { name: 'Sign out', exact: true }).click()
+      }
+      await expect(page).toHaveURL(/\/login$/, { timeout: 20000 })
     }
     const stored = (key: string) => page.evaluate((k) => window.localStorage.getItem(k), key)
 
-    await page.goto('/workouts/active')
-    await expect(page.getByText(name).first()).toBeVisible()
-
-    await page.getByRole('button', { name: /, user menu$/ }).click()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
-    await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out', exact: true }).click()
-    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
+    await signIn(owner)
+    await expect.poll(async () => JSON.parse((await stored('lyftr_active_session')) ?? '{}').owner?.user_id).toEqual(expect.any(Number))
+    await signOut(true)
+    expect(await stored('lyftr_active_session'), 'sign-out keeps the workout').toContain(name)
 
     await signIn(other)
-    await page.goto('/workouts/active')
-    await expect(page.getByText(name)).toHaveCount(0)
-    expect(await stored('lyftr_active_session')).toBeNull()
+    await expect.poll(() => stored('lyftr_active_session')).toBeNull()
     expect(await stored('lyftr_parked_sessions')).toContain(name)
+    await page.goto('/workouts')
+    await expect(page.getByRole('button', { name: /, user menu$/ })).toBeVisible()
+    await expect(page.getByText(name)).toHaveCount(0)
+    await signOut(false)
 
-    await page.getByRole('button', { name: /, user menu$/ }).click()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
-    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
-
-    await signIn(workerAuth.email)
+    await signIn(owner)
+    await expect.poll(() => stored('lyftr_active_session')).toContain(name)
+    expect(await stored('lyftr_parked_sessions')).toBeNull()
     await page.goto('/workouts/active')
     await expect(page.getByText(name).first()).toBeVisible()
     const back = JSON.parse((await stored('lyftr_active_session'))!)
