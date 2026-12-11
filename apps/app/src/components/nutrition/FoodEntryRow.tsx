@@ -1,15 +1,17 @@
 import { formatLoggedAmount, useAsyncAction, useTranslation } from '@lyftr/shared'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { ChevronRight, Flame, MoreVertical } from '../ui/icons'
+import { ChevronRight, MoreVertical } from '../ui/icons'
 import type { FoodLog } from '@lyftr/shared'
 import { ActionSheet, AppText, ConfirmSheet, IconButton, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, interactive, type UploadStatus } from '../ui'
 import { linkProps } from '../ui/link'
+import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { client } from '../../lib/lyftr'
 import { FoodThumb } from './FoodImage'
-import { MACRO_TEXT, MEAL_COLORS, MEAL_ICONS, MEAL_INK, mealLabel, type Meal } from './nutritionMeta'
+import { MacroSummary } from './MacroSummary'
+import { MEAL_COLORS, MEAL_ICONS, MEAL_INK, mealLabel, type Meal } from './nutritionMeta'
 
 // Compact meal tag shown on each row now that meals share one list (icon + label in the
 // meal's tint), and large on the entry's own screen. 8-digit hex (#RRGGBBAA) for the
@@ -64,48 +66,25 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
 
   const Thumb = ({ size = 44 }: { size?: number }) => <FoodThumb src={entry.image_url} size={size} />
 
-  const macroLine = (
-    // Calories (flame) + each macro as a colored-dot chip (P/C/F), mirroring the dot
-    // legend used on the entry-detail macro split. The color lives on the dot so the
-    // grams read in plain text (the old all-colored "0g P 0g C 0g F" looked muddy), and
-    // the dots give the eye three clear groups. gap-x-3 spaces them; flex-wrap lets a
-    // huge value drop cleanly to a second line instead of clipping.
-    <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
-      <View className="flex-row items-center gap-1">
-        <Flame size={12} color={colors.txMuted} />
-        <AppText variant="caption" color="secondary" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>{Math.round(entry.calories)} kcal</AppText>
-      </View>
-      {([
-        [t('food.macro.proteinInitial'), entry.protein, MACRO_TEXT.protein],
-        [t('food.macro.carbsInitial'), entry.carbs, MACRO_TEXT.carbs],
-        [t('food.macro.fatInitial'), entry.fat, MACRO_TEXT.fat],
-      ] as const).map(([label, value, color]) => (
-        <View key={label} className="flex-row items-center gap-1">
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-          <AppText variant="caption" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>{value.toFixed(0)}g</AppText>
-          <AppText variant="caption" color="muted">{label}</AppText>
-        </View>
-      ))}
-      {entry.servings !== 1 ? <AppText variant="caption" color="muted">{formatLoggedAmount(entry)}</AppText> : null}
-    </View>
+  const amount = entry.servings !== 1 ? <AppText variant="caption" color="muted">{formatLoggedAmount(entry)}</AppText> : null
+  const summary = (lead?: ReactNode) => (
+    <MacroSummary calories={entry.calories} protein={entry.protein} carbs={entry.carbs} fat={entry.fat} lead={lead} trail={amount} />
   )
 
+  // The name has the full line to itself; the meal tag, calories and macros share the one under it.
   const info = (
     <>
       <Thumb />
       <View className="min-w-0 flex-1">
-        <View className="flex-row items-center gap-2">
-          {status ? (
-            <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-              <AppText variant="bodySemibold" numberOfLines={1} className="shrink">{entry.name}</AppText>
-              <UploadStatusIcon kind={status.kind} testIdPrefix="food" />
-            </View>
-          ) : (
-            <AppText variant="bodySemibold" numberOfLines={1} className="flex-1">{entry.name}</AppText>
-          )}
-          <MealChip meal={entry.meal} />
-        </View>
-        {macroLine}
+        {status ? (
+          <View className="flex-row items-center gap-1.5">
+            <AppText variant="bodySemibold" numberOfLines={2} className="shrink">{entry.name}</AppText>
+            <UploadStatusIcon kind={status.kind} testIdPrefix="food" />
+          </View>
+        ) : (
+          <AppText variant="bodySemibold" numberOfLines={2}>{entry.name}</AppText>
+        )}
+        {summary(<MealChip meal={entry.meal} />)}
       </View>
     </>
   )
@@ -132,7 +111,7 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
             <Thumb size={52} />
             <View className="flex-1">
               <AppText variant="subheading" numberOfLines={1}>{entry.name}</AppText>
-              {macroLine}
+              {summary()}
             </View>
           </View>
         }
@@ -163,7 +142,7 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
           accessibilityLabel={`${entry.name}, ${status.label}`}
           onPress={status.onPress}
           style={StyleSheet.absoluteFill}
-          className={interactive('active:bg-surface-muted/50', { inset: true })}
+          className={interactive(PRESS.row, { inset: true })}
         />
         <View style={{ pointerEvents: 'none' }} className="min-w-0 flex-1 flex-row items-center gap-3">
           {info}
@@ -209,7 +188,7 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
   return (
     <Pressable
       onPress={onPress}
-      className={`flex-row items-center gap-3 px-4 py-3 active:bg-surface-muted/50 ${first ? '' : 'border-t border-surface-border'}`}
+      className={`flex-row items-center gap-3 px-4 py-3 ${PRESS.row} ${first ? '' : 'border-t border-surface-border'}`}
     >
       {info}
       {options}
