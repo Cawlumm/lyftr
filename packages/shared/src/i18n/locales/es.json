@@ -998,11 +998,9 @@
       "loadMoreFailed": "No se pudieron cargar más registros"
     },
     "detail": {
-      "back": "Peso",
       "loadFailed": "No se pudo cargar este registro",
       "gone": "Ese registro ya no existe.",
       "backToWeight": "Volver a peso",
-      "editLabel": "Editar registro",
       "deleteLabel": "Eliminar registro",
       "entryLabel": "Registro de peso",
       "editing": "Editando…",
@@ -1200,8 +1198,6 @@
       "loadFailed": "No se pudo cargar este registro",
       "gone": "Ese registro ya no existe.",
       "backToNutrition": "Volver a nutrición",
-      "back": "Nutrición",
-      "editLabel": "Editar registro",
       "deleteLabel": "Eliminar registro",
       "servingSize": "Tamaño de la porción",
       "amount": "Cantidad",
@@ -1225,7 +1221,12 @@
       "fiber": "Fibra",
       "proteinInitial": "P",
       "carbsInitial": "C",
-      "fatInitial": "G"
+      "fatInitial": "G",
+      "compact": "{{initial}} {{n}}g",
+      "kcal": "{{n}} kcal",
+      "proteinSpoken": "{{n}} gramos de proteína",
+      "carbsSpoken": "{{n}} gramos de carbohidratos",
+      "fatSpoken": "{{n}} gramos de grasa"
     },
     "view": {
       "diary": "Diario",
