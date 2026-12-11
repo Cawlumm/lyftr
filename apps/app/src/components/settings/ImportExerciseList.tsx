@@ -6,7 +6,7 @@ import {
 } from '@lyftr/shared'
 import { ActionChip, AppText, Card, Tag, TOUCH_MIN } from '../ui'
 import { FoldToggle, OPTION_FOLD, useFold } from '../ui/fold'
-import { interactive } from '../ui/interaction'
+import { interactive, PRESS } from '../ui/interaction'
 import { Check, ChevronRight, Link2, Plus, Search, TriangleAlert, type LucideIcon } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
 import { equipmentLabel } from '../../utils/exerciseUtils'
@@ -82,7 +82,7 @@ function TapRow({ onPress, children }: { onPress: () => void; children: ReactNod
       accessibilityRole="button"
       onPress={onPress}
       style={{ minHeight: TOUCH_MIN }}
-      className={`flex-row items-center gap-3 py-3 active:opacity-70 ${interactive('hover:bg-surface-muted', { inset: true })}`}
+      className={`flex-row items-center gap-3 py-3 ${PRESS.row} ${interactive('hover:bg-surface-muted', { inset: true })}`}
     >
       {children}
     </Pressable>
@@ -187,7 +187,7 @@ export function ImportExerciseList(props: Props) {
                 accessibilityRole="button"
                 onPress={props.onAcceptSuggestions}
                 style={{ minHeight: TOUCH_MIN }}
-                className={`justify-center px-1 active:opacity-70 ${interactive('hover:opacity-80')}`}
+                className={`justify-center px-1 ${PRESS.control} ${interactive('hover:opacity-80')}`}
               >
                 <AppText variant="subheading" color="brand">{t('settings.data.import.exercises.useSuggestions', countParams(suggestable))}</AppText>
               </Pressable>

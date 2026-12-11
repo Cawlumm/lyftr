@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native'
 import { formatNumber, reviewCounts, useTranslation, type ReviewChoices } from '@lyftr/shared'
 import { AppText, Card, ProportionBar, TOUCH_MIN } from '../ui'
-import { interactive } from '../ui/interaction'
+import { interactive, PRESS } from '../ui/interaction'
 
 export type ExerciseGroup = 'needs' | 'created' | 'matched'
 
@@ -33,7 +33,7 @@ export function ImportExerciseSummary({ choices, onJump }: { choices: ReviewChoi
               onPress={() => onJump(i.group)}
               disabled={i.count === 0}
               style={{ minHeight: TOUCH_MIN }}
-              className={`min-w-0 flex-1 justify-center ${idx > 0 ? 'border-l border-surface-border pl-3' : ''} ${i.count === 0 ? '' : 'active:opacity-70'} ${interactive('hover:bg-surface-muted', { disabled: i.count === 0 })}`}
+              className={`min-w-0 flex-1 justify-center ${idx > 0 ? 'border-l border-surface-border pl-3' : ''} ${i.count === 0 ? '' : PRESS.row} ${interactive('hover:bg-surface-muted', { disabled: i.count === 0 })}`}
             >
               <View className="flex-row items-center gap-1.5">
                 <View className={`h-2 w-2 rounded-full ${DOT[i.group]}`} />

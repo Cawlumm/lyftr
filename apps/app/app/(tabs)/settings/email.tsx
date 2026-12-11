@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import { ArrowLeft, MailCheck } from '../../../src/components/ui/icons'
+import { MailCheck } from '../../../src/components/ui/icons'
 import { useAsyncAction, useTranslation, emailChanged, onlyLetterCaseChanged } from '@lyftr/shared'
 import {
   Alert,
@@ -13,7 +13,6 @@ import {
   PasswordField,
   Screen, scrollBleed,
 } from '../../../src/components/ui'
-import { WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
 import { useAuthStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 
@@ -23,7 +22,7 @@ import { useTheme } from '../../../src/theme/useTheme'
 // person has to be told about.
 export default function ChangeEmailScreen() {
   const { t } = useTranslation()
-  const { colors, brand } = useTheme()
+  const { brand } = useTheme()
   const user = useAuthStore((s) => s.user)
   const changeEmail = useAuthStore((s) => s.changeEmail)
 
@@ -49,24 +48,14 @@ export default function ChangeEmailScreen() {
     void save.run()
   }
 
-  const backLink = (
-    <Pressable
-      onPress={back}
-      hitSlop={8}
-      accessibilityRole={WEB_BUTTON}
-      className={`flex-row items-center gap-1.5 self-start active:opacity-60 ${interactive('hover:opacity-80')}`}
-    >
-      <ArrowLeft size={16} color={colors.txMuted} />
-      <AppText variant="body" color="muted">{t('settings.account.backLink')}</AppText>
-    </Pressable>
-  )
+  const backNav = { onPress: back, label: t('settings.account.backLink') }
 
   if (changedTo !== null) {
     return (
       <Screen maxWidth="narrow">
         <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false}>
           <View className="gap-5 py-4">
-            {backLink}
+            <PageHeader back={backNav} />
             <Card className="items-center gap-3 p-6">
               <View className="h-12 w-12 items-center justify-center rounded-full border border-success-500/20 bg-success-500/10">
                 <MailCheck size={24} color={brand.successSoft} strokeWidth={2.2} />
@@ -92,8 +81,8 @@ export default function ChangeEmailScreen() {
     <Screen maxWidth="narrow">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View className="gap-5 py-4">
-          {backLink}
           <PageHeader
+            back={backNav}
             title={t('settings.account.email.pageTitle')}
             subtitle={t('settings.account.email.pageSubtitle')}
           />
