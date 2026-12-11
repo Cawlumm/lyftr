@@ -13,18 +13,12 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { DURATION } from '../theme/motion'
 import { useMotion } from '../lib/useMotion'
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor } from 'react-native-reanimated'
-import { AlertCircle, AlertTriangle, Mail, Lock, Eye, EyeOff, Server, ChevronDown, LogIn, Play } from './ui/icons'
+import { AlertCircle, AlertTriangle, KeyRound, Mail, Lock, Eye, EyeOff, Server, ChevronDown, LogIn, Play } from './ui/icons'
 import { useServerStore } from '../lib/lyftr'
+import { useServerUrlForm } from '../lib/useServerUrlForm'
 import { useTheme } from '../theme/useTheme'
 import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, WEB_REQUIRED } from './ui/interaction'
-import {
-  testServerConnection,
-  normalizeServerUrl,
-  isInsecureServerUrl,
-  useTranslation,
-  uiMessage,
-  type UiMessage,
-} from '@lyftr/shared'
+import { needsOwnServerUrl, useTranslation, uiMessage } from '@lyftr/shared'
 
 const FONT = {
   label: 'PlusJakartaSans_800ExtraBold',
@@ -39,7 +33,7 @@ export function IconInput({
   icon,
   password,
   ...rest
-}: TextInputProps & { label: string; icon: 'mail' | 'lock'; password?: boolean }) {
+}: TextInputProps & { label: string; icon: 'mail' | 'lock' | 'key'; password?: boolean }) {
   const { colors, brand } = useTheme()
   const { duration } = useMotion()
   const [hide, setHide] = useState(!!password)
@@ -52,7 +46,7 @@ export function IconInput({
     borderColor: interpolateColor(focus.value, [0, 1], [colors.border, brand.cyan]),
     shadowOpacity: focus.value * 0.25,
   }))
-  const Icon = icon === 'mail' ? Mail : Lock
+  const Icon = icon === 'mail' ? Mail : icon === 'key' ? KeyRound : Lock
   return (
     <View style={{ marginTop: 19 }}>
       <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: Platform.OS === 'web' ? colors.txMuted : LABEL_COLOR, marginBottom: 8 }}>
@@ -237,78 +231,55 @@ export function AuthDivider() {
   )
 }
 
-// What the row last learned, kept as its inputs so the line follows a language switch.
-type ServerResult =
-  | { kind: 'invalid' }
-  | { kind: 'connected'; name: string; version: string }
-  | { kind: 'saved'; failure: UiMessage }
-
-// Server settings row that expands to a URL field (self-hosted users).
+// Server settings row that expands to a URL field (self-hosted users). With the cloud offered
+// and no own server saved it is the URL step instead: no header, the field and Connect.
 export function ServerRow() {
   const { t } = useTranslation()
   const { colors, brand, accent } = useTheme()
-  const serverUrl = useServerStore((s) => s.serverUrl)
-  const setServerUrl = useServerStore((s) => s.setServerUrl)
+  const urlStep = useServerStore(needsOwnServerUrl)
+  const { url, setUrl, result, testing, save, insecure, savedUrl } = useServerUrlForm()
   const [open, setOpen] = useState(false)
-  const [url, setUrl] = useState(serverUrl)
-  const [result, setResult] = useState<ServerResult | null>(null)
-  const [testing, setTesting] = useState(false)
-  const insecure = isInsecureServerUrl(serverUrl)
+  const shown = open || urlStep
 
-  const save = async () => {
-    setTesting(true)
-    setResult(null)
-    const base = normalizeServerUrl(url)
-    if (url.trim() && !base) {
-      setResult({ kind: 'invalid' })
-      setTesting(false)
-      return
-    }
-    // Warn-but-save, matching Settings: gating the save on a successful probe means a user
-    // whose server is unreachable for any reason can never store a URL from this screen —
-    // exactly the dead end hit when the device itself blocks the connection (issue #79).
-    await setServerUrl(base)
-    const probe = await testServerConnection(base)
-    setResult(
-      probe.ok
-        ? { kind: 'connected', name: probe.info.name, version: probe.info.version }
-        : { kind: 'saved', failure: probe.failure },
-    )
-    setTesting(false)
+  const saveAndShow = () => {
+    setOpen(true)
+    void save()
   }
 
   return (
     <View style={{ marginTop: 12 }}>
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          backgroundColor: colors.raised,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 13,
-          paddingVertical: 12,
-          paddingHorizontal: 15,
-        }}
-      >
-        <Server size={16} color={brand.violet} strokeWidth={2} />
-        <Text style={{ flex: 1, fontFamily: FONT.body, fontSize: 13, color: colors.txPrimary }}>{t('server.settingsTitle')}</Text>
-        {/* Stays visible while the row is collapsed — the risk outlives the moment of entry. */}
-        {insecure ? <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} /> : null}
-        <Text style={{ fontFamily: FONT.body, fontSize: 12, color: insecure ? brand.warning : colors.txSecondary }}>
-          {serverUrl ? serverUrl.replace(/^https?:\/\//, '') : t('server.defaultShort')}
-        </Text>
-        <ChevronDown size={14} color={colors.txMuted} strokeWidth={2.4} />
-      </Pressable>
-      {open ? (
-        <View style={{ marginTop: 8, gap: 8 }}>
+      {urlStep ? null : (
+        <Pressable
+          onPress={() => setOpen((o) => !o)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            backgroundColor: colors.raised,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 13,
+            paddingVertical: 12,
+            paddingHorizontal: 15,
+          }}
+        >
+          <Server size={16} color={brand.violet} strokeWidth={2} />
+          <Text style={{ flex: 1, fontFamily: FONT.body, fontSize: 13, color: colors.txPrimary }}>{t('server.settingsTitle')}</Text>
+          {/* Stays visible while the row is collapsed — the risk outlives the moment of entry. */}
+          {insecure ? <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} /> : null}
+          <Text style={{ fontFamily: FONT.body, fontSize: 12, color: insecure ? brand.warning : colors.txSecondary }}>
+            {savedUrl ? savedUrl.replace(/^https?:\/\//, '') : t('server.defaultShort')}
+          </Text>
+          <ChevronDown size={14} color={colors.txMuted} strokeWidth={2.4} />
+        </Pressable>
+      )}
+      {shown ? (
+        <View style={{ marginTop: urlStep ? 0 : 8, gap: 8 }}>
           <TextInput
             value={url}
-            onChangeText={(text) => { setResult(null); setUrl(text) }}
+            onChangeText={setUrl}
             placeholder={t('settings.server.url.placeholder')}
             accessibilityLabel={t('settings.server.url.label')}
             placeholderTextColor={colors.txMuted}
@@ -331,9 +302,11 @@ export function ServerRow() {
             <Text style={{ fontFamily: FONT.body, fontSize: 12, color: result.kind === 'connected' ? brand.success : brand.error }}>
               {result.kind === 'invalid'
                 ? t('server.status.invalidUrl')
-                : result.kind === 'connected'
-                  ? t('server.status.connectedTo', { name: result.name, version: result.version })
-                  : t('settings.server.savedWithWarning', { message: uiMessage(result.failure) })}
+                : result.kind === 'required'
+                  ? t('server.choice.urlRequired')
+                  : result.kind === 'connected'
+                    ? t('server.status.connectedTo', { name: result.name, version: result.version })
+                    : t('settings.server.savedWithWarning', { message: uiMessage(result.failure) })}
             </Text>
           ) : null}
           {insecure ? (
@@ -344,25 +317,29 @@ export function ServerRow() {
               </Text>
             </View>
           ) : null}
-          <Pressable
-            onPress={save}
-            accessibilityRole="button"
-            style={{
-              height: 44,
-              borderRadius: 12,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.raised,
-              borderWidth: 1.5,
-              borderColor: colors.border,
-            }}
-          >
-            {testing ? (
-              <ActivityIndicator color={accent} />
-            ) : (
-              <Text style={{ fontFamily: FONT.btn, fontSize: 14, color: colors.txSecondary }}>{t('settings.server.url.testAndSave')}</Text>
-            )}
-          </Pressable>
+          {urlStep ? (
+            <GradientButton title={t('server.choice.connect')} loading={testing} onPress={saveAndShow} />
+          ) : (
+            <Pressable
+              onPress={save}
+              accessibilityRole="button"
+              style={{
+                height: 44,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.raised,
+                borderWidth: 1.5,
+                borderColor: colors.border,
+              }}
+            >
+              {testing ? (
+                <ActivityIndicator color={accent} />
+              ) : (
+                <Text style={{ fontFamily: FONT.btn, fontSize: 14, color: colors.txSecondary }}>{t('settings.server.url.testAndSave')}</Text>
+              )}
+            </Pressable>
+          )}
         </View>
       ) : null}
     </View>

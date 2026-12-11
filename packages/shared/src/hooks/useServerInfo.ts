@@ -8,6 +8,22 @@ type Probe = (
 // Cache keyed by server URL, module-level so it survives remounts. Both apps share it
 // because both have exactly one server selected at a time.
 const cache = new Map<string, ServerInfo>()
+// Mounted hooks per server, so a refresh reaches the screens already showing it.
+const listeners = new Map<string, Set<(info: ServerInfo) => void>>()
+
+// Asks the server again and replaces the cached /info, updating every mounted hook for that
+// URL. For a screen whose server just refused something its cached copy never mentioned (a
+// setting changed since the first probe). A failed probe keeps what is cached and never throws.
+export async function refreshServerInfoFor(base: string, probe: Probe): Promise<void> {
+  try {
+    const result = await probe(base)
+    if (!result.ok) return
+    cache.set(base, result.info)
+    listeners.get(base)?.forEach((fn) => fn(result.info))
+  } catch {
+    // keep the cached copy
+  }
+}
 
 // Fetches a backend's /info once per server URL and caches it, so the footer, Settings
 // and the auth screens can show a live version and registration state. Returns null
@@ -26,6 +42,15 @@ const cache = new Map<string, ServerInfo>()
 // rejects a second signup regardless of what the UI offered.
 export function useServerInfoFor(base: string, probe: Probe): ServerInfo | null {
   const [info, setInfo] = useState<ServerInfo | null>(() => cache.get(base) ?? null)
+
+  useEffect(() => {
+    const set = listeners.get(base) ?? new Set()
+    set.add(setInfo)
+    listeners.set(base, set)
+    return () => {
+      set.delete(setInfo)
+    }
+  }, [base])
 
   useEffect(() => {
     const cached = cache.get(base)
@@ -56,6 +81,23 @@ export function useServerInfoFor(base: string, probe: Probe): ServerInfo | null 
 // new client must not hide a working signup link against an old server.
 export function registrationOpen(info: ServerInfo | null | undefined): boolean {
   return info?.registration_open !== false
+}
+
+// Whether registration asks for an invite code. Only an explicit true, like demoMode(): a
+// server that does not say is one that does not ask, and an old one ignores the field.
+export function inviteRequired(info: ServerInfo | null | undefined): boolean {
+  return info?.invite_required === true
+}
+
+const isHttpUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\/\S+$/i.test(v)
+
+// The terms and privacy links to agree to at registration, only when the server gives both
+// as http(s) URLs. One without the other, or anything else, means no consent step: the
+// server's refusal is the real gate, this only decides what to draw.
+export function termsLinks(info: ServerInfo | null | undefined): { terms: string; privacy: string } | null {
+  return isHttpUrl(info?.terms_url) && isHttpUrl(info?.privacy_url)
+    ? { terms: info.terms_url, privacy: info.privacy_url }
+    : null
 }
 
 // Whether to offer one-tap demo sign-in. Only an explicit true counts — the inverse of

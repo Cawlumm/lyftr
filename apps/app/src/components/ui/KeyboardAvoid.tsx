@@ -21,11 +21,13 @@ export function useKeyboardUp() {
 // Android 16). The one implementation: FormPage and the workout screens both use it.
 // `androidOnly`: for a long list whose ScrollView keeps iOS's automaticallyAdjustKeyboardInsets,
 // which also scrolls the focused row into view there (padding alone only shrinks the viewport).
-export function KeyboardAvoid({ children, androidOnly = false }: { children: ReactNode; androidOnly?: boolean }) {
+// `fullBleed`: for a screen that itself starts at the very top of the window, behind the status
+// bar (the auth hero), where that offset would leave a status-bar-high gap above the keyboard.
+export function KeyboardAvoid({ children, androidOnly = false, fullBleed = false }: { children: ReactNode; androidOnly?: boolean; fullBleed?: boolean }) {
   const insets = useSafeAreaInsets()
   const on = Platform.OS === 'android' || (!androidOnly && Platform.OS === 'ios')
   return (
-    <KeyboardAvoidingView className="flex-1" behavior={on ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'android' ? insets.top : 0}>
+    <KeyboardAvoidingView className="flex-1" behavior={on ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'android' && !fullBleed ? insets.top : 0}>
       {children}
     </KeyboardAvoidingView>
   )
