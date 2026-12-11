@@ -53,13 +53,13 @@ jobs:
 
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
 
-      # The last line is checked as well as the exit status: a drill that was never
-      # reached must not count as a drill that passed.
+      # The sentinel is checked as well as the exit status: a drill that was never reached
+      # must not count as one that passed. Only the success path prints it.
       - name: Run the drill on the machine
         run: |
           set -o pipefail
           flyctl ssh console --app "$CLOUD_APP" -C "/app/drill.sh" | tee drill.log
-          tail -n 1 drill.log | tr -d '\r' | grep -q '^DRILL OK'
+          tr -d '\r' < drill.log | grep -q '^DRILL OK'
 
       - name: Ping the dead-man check
         run: curl -fsS -m 10 --retry 3 -o /dev/null "$PING_URL"
