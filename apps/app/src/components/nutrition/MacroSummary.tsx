@@ -14,7 +14,7 @@ interface Props {
   trail?: React.ReactNode
 }
 
-// "520 kcal  38 P  62 C  12 F" on one line, the macros as one group carrying their coloured
+// "520 kcal  P 38g  C 62g  F 12g" on one line, the macros as one group carrying their coloured
 // dots. Wraps by whole items when the row is too narrow (a 320 phone), never mid-item.
 export function MacroSummary({ calories, protein, carbs, fat, lead, trail }: Props) {
   const { t } = useTranslation()
@@ -32,7 +32,7 @@ export function MacroSummary({ calories, protein, carbs, fat, lead, trail }: Pro
       </AppText>
       <View className="flex-row items-center gap-2">
         {macros.map(([initial, value, color, spoken]) => (
-          // The visible "38 P" is a letter; the screen reader gets the word and the unit.
+          // The visible "P 38g" is a letter; the screen reader gets the word and the unit.
           <View key={initial} accessible accessibilityLabel={t(spoken, { n: num(value) })} className="flex-row items-center gap-1">
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
             <AppText variant="caption" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>

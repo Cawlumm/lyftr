@@ -78,11 +78,11 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
       <View className="min-w-0 flex-1">
         {status ? (
           <View className="flex-row items-center gap-1.5">
-            <AppText variant="bodySemibold" numberOfLines={1} className="shrink">{entry.name}</AppText>
+            <AppText variant="bodySemibold" numberOfLines={2} className="shrink">{entry.name}</AppText>
             <UploadStatusIcon kind={status.kind} testIdPrefix="food" />
           </View>
         ) : (
-          <AppText variant="bodySemibold" numberOfLines={1}>{entry.name}</AppText>
+          <AppText variant="bodySemibold" numberOfLines={2}>{entry.name}</AppText>
         )}
         {summary(<MealChip meal={entry.meal} />)}
       </View>

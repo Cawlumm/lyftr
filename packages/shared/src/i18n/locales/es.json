@@ -1222,7 +1222,7 @@
       "proteinInitial": "P",
       "carbsInitial": "C",
       "fatInitial": "G",
-      "compact": "{{n}} {{initial}}",
+      "compact": "{{initial}} {{n}}g",
       "kcal": "{{n}} kcal",
       "proteinSpoken": "{{n}} gramos de proteína",
       "carbsSpoken": "{{n}} gramos de carbohidratos",
