@@ -32,6 +32,9 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   const payload = buildPayload()
   const { userId, serverUrl } = deps.identity()
   if (!session || !payload || userId == null) throw new Error('nothing to finish')
+  if (session.owner && (session.owner.user_id !== userId || session.owner.server_url !== serverUrl)) {
+    throw new Error('this workout belongs to another account')
+  }
   const clientId = String(payload.client_id ?? session.client_id ?? '')
   if (!clientId) throw new Error('workout has no client_id')
 

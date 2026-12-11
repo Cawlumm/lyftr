@@ -35,6 +35,17 @@ beforeEach(() => { jest.useFakeTimers() })
 afterEach(() => { jest.useRealTimers() })
 
 describe('runFinish', () => {
+  it('refuses to finish a session that belongs to another account', async () => {
+    const t = make(async () => ({ outcome: 'sent', workout: { id: 1 } }))
+    const base = t.deps.session()
+    t.deps.session = () => ({ ...base, session: { ...base.session!, owner: { user_id: 8, server_url: 'https://s.example' } } })
+    await expect(runFinish(t.deps)).rejects.toThrow()
+    t.deps.session = () => ({ ...base, session: { ...base.session!, owner: { user_id: 7, server_url: 'https://other.example' } } })
+    await expect(runFinish(t.deps)).rejects.toThrow()
+    expect(t.enqueue).not.toHaveBeenCalled()
+    expect(t.cancelSession).not.toHaveBeenCalled()
+  })
+
   it('an answer in time is today\'s save', async () => {
     const t = make(async () => ({ outcome: 'sent', workout: { id: 42, progression: undefined } }))
     await expect(runFinish(t.deps)).resolves.toBe('saved')

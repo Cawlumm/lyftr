@@ -2417,6 +2417,7 @@
     "signOutMessage_other": "{{count}} elementos aún no se han subido. Se quedan en este teléfono y se suben cuando vuelvas a iniciar sesión.",
     "signOutConfirm": "Cerrar sesión",
     "signOutCancel": "Seguir con la sesión",
+    "signOutSessionMessage": "Tu entreno en curso se queda en este teléfono. Lo encontrarás al volver a iniciar sesión con esta cuenta.",
     "openToFixFailed": "No se pudo abrir este entreno. Inténtalo de nuevo.",
     "rejectedReason": "El servidor dijo: {{reason}}",
     "signOutFixMessage_one": "{{count}} elemento necesita corrección. Se queda en este teléfono.",

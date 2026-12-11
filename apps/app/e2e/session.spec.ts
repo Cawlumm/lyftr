@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures'
 import { gateway, revoked, countRequests, corruptStorage } from './faults'
 import { API_BASE } from './config'
+import { recordCreatedUser } from './userRegistry'
 
 // The #145 doctrine, end to end: silence is not a verdict.
 //
@@ -127,5 +128,67 @@ test.describe('A grouped session', () => {
     await expect(block.getByRole('img', { name: 'Straight to Barbell Row, no rest' })).toBeVisible()
     const groups = await page.evaluate(() => JSON.parse(localStorage.getItem('lyftr_active_session')!).exercises.map((e: { superset_group: number | null }) => e.superset_group))
     expect(groups).toEqual([1, 1])
+  })
+})
+
+test.describe('A workout in progress belongs to the account that started it', () => {
+  test('is not shown to another account and returns to its owner', async ({ page, request, workerAuth }) => {
+    const name = `E2E Owned Session ${Date.now()}`
+    const password = 'password123'
+    const other = `e2e-owner-${Date.now()}@lyftr.local`
+    const created = await request.post(`${API_BASE}/auth/register`, { data: { email: other, password } })
+    expect(created.ok()).toBeTruthy()
+    recordCreatedUser((await created.json()).data.token)
+
+    const exercise = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })).json()).data[0].id
+    const session = {
+      name,
+      client_id: crypto.randomUUID(),
+      started_at: new Date(Date.now() - 600000).toISOString(),
+      exercises: [{
+        exercise_id: exercise,
+        exercise: { id: exercise, name: 'Bench Press', muscle_group: 'Chest', equipment: 'barbell', category: 'strength', secondary_muscles: [], description: '', image_url: null },
+        notes: '', rest_seconds: 90,
+        sets: [{ set_number: 1, target_reps: 8, target_weight: 100, actual_reps: 8, actual_weight: 100, completed: true }],
+      }],
+    }
+    await page.addInitScript((s) => {
+      if (localStorage.getItem('e2e_owner_seeded')) return
+      localStorage.setItem('e2e_owner_seeded', '1')
+      localStorage.setItem('lyftr_workout_layout', 'list')
+      localStorage.setItem('lyftr_active_session', JSON.stringify(s))
+    }, session)
+
+    const signIn = async (email: string) => {
+      await page.locator('#email').locator('visible=true').fill(email)
+      await page.locator('#password').locator('visible=true').fill(password)
+      await page.getByRole('button', { name: /sign in/i }).click()
+      await expect(page.getByRole('navigation')).toBeVisible({ timeout: 20000 })
+    }
+    const stored = (key: string) => page.evaluate((k) => window.localStorage.getItem(k), key)
+
+    await page.goto('/workouts/active')
+    await expect(page.getByText(name).first()).toBeVisible()
+
+    await page.getByRole('button', { name: /, user menu$/ }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out', exact: true }).click()
+    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
+
+    await signIn(other)
+    await page.goto('/workouts/active')
+    await expect(page.getByText(name)).toHaveCount(0)
+    expect(await stored('lyftr_active_session')).toBeNull()
+    expect(await stored('lyftr_parked_sessions')).toContain(name)
+
+    await page.getByRole('button', { name: /, user menu$/ }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible({ timeout: 20000 })
+
+    await signIn(workerAuth.email)
+    await page.goto('/workouts/active')
+    await expect(page.getByText(name).first()).toBeVisible()
+    const back = JSON.parse((await stored('lyftr_active_session'))!)
+    expect(back.exercises[0].sets[0].completed).toBe(true)
   })
 })

@@ -14,6 +14,8 @@ export function useOutboxTriggers() {
   const logsReady = useLogOutbox((s) => s.isHydrated)
   const outboxReady = workoutsReady && logsReady
   const sessionReady = useWorkoutSession((s) => s.isHydrated)
+  // A parked session restored after sign-in may already be queued, so its id is a trigger too.
+  const sessionId = useWorkoutSession((s) => s.session?.client_id)
   // Only this account's entries for this server: another account's must not run the loop.
   const waiting = useUploadCounts().waiting > 0
 
@@ -21,7 +23,7 @@ export function useOutboxTriggers() {
   // died before the session cleared. Drop it so it cannot be finished twice.
   useEffect(() => {
     if (workoutsReady && sessionReady) reconcileSessionWithOutbox(useWorkoutSession, useWorkoutOutbox)
-  }, [workoutsReady, sessionReady])
+  }, [workoutsReady, sessionReady, sessionId])
 
   useEffect(() => {
     if (!authed || !outboxReady) return

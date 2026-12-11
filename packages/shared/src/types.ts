@@ -341,6 +341,13 @@ export interface ActiveSession {
   device_id?: string
   /** Lower-case v4 uuid made at start: the server files the finished workout under it, so a retry is the same request. Sessions saved by an older build get one when read back. */
   client_id?: string
+  /** Who started it: the same pair the outboxes key on. Absent on sessions saved by an older build; the first signed-in account claims those. */
+  owner?: SessionOwner
+}
+
+export interface SessionOwner {
+  user_id: number
+  server_url: string
 }
 
 // A finished workout waiting on the phone until the server has it. `payload` is the frozen
