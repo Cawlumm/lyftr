@@ -70,7 +70,7 @@ for (const widths of WIDTH_GROUPS) {
 
 test('at 1280 the cards sit in rows: stat tiles, workout beside nutrition, a full-width heatmap', async ({ page }) => {
   await openDashboard(page, 1280)
-  const week = await box(page, 'This Week')
+  const week = await box(page, 'This week')
   const calories = await box(page, 'Calories')
   const protein = await box(page, 'Protein')
   expect(Math.abs(calories.y - week.y)).toBeLessThanOrEqual(2)
@@ -78,12 +78,12 @@ test('at 1280 the cards sit in rows: stat tiles, workout beside nutrition, a ful
   expect(calories.x).toBeGreaterThan(week.x)
 
   const last = await box(page, 'Last workout')
-  const nutrition = await box(page, "Today's Nutrition")
+  const nutrition = await box(page, "Today's nutrition")
   expect(Math.abs(nutrition.y - last.y)).toBeLessThan(12)
   expect(nutrition.x).toBeGreaterThan(last.x + 300)
 
-  const muscle = await box(page, 'Muscle Balance')
-  const volume = await box(page, 'Volume Trend')
+  const muscle = await box(page, 'Muscle balance')
+  const volume = await box(page, 'Volume trend')
   expect(Math.abs(volume.y - muscle.y)).toBeLessThan(12)
   // The muscle column is exactly one tile wide: the volume card beside it starts where the
   // second tile does. Both titles carry the same icon, so their offsets cancel.
@@ -101,7 +101,7 @@ test('at 1280 the cards sit in rows: stat tiles, workout beside nutrition, a ful
 test('at 390 the dashboard is one column with no stat tiles @mobile', async ({ page }) => {
   await openDashboard(page, 390, 844)
   await expect(page.getByText('Calories', { exact: true })).toHaveCount(0)
-  const volume = await box(page, 'Volume Trend')
+  const volume = await box(page, 'Volume trend')
   const heat = await box(page, 'Consistency')
   expect(heat.y).toBeGreaterThan(volume.y + 50)
   expect(Math.abs(heat.x - volume.x)).toBeLessThanOrEqual(2)

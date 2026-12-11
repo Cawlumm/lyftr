@@ -55,7 +55,7 @@ export function SessionPill() {
       <Pressable
         accessibilityRole="button"
         onPress={handlePress}
-        className={`flex-row items-center gap-2.5 rounded-full bg-brand-500 px-4 py-2.5 shadow-lg active:scale-95 ${interactive('hover:bg-brand-600')}`}
+        className={`flex-row items-center gap-2.5 rounded-full bg-primary px-4 py-2.5 shadow-lg active:scale-95 ${interactive('hover:bg-primary-hover')}`}
       >
         <View className="h-6 w-6 items-center justify-center rounded-full bg-white/20">
           <Timer size={12} color="#ffffff" />

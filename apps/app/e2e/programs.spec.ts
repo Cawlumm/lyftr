@@ -57,7 +57,7 @@ test.describe('Programs', () => {
 
   test('create program via add page', async ({ page }) => {
     await page.goto('/programs/new')
-    await expect(page.getByText('New Program', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('New program', { exact: true }).first()).toBeVisible()
 
     await page.getByPlaceholder('e.g., Push Pull Legs', { exact: true }).fill(E2E_PROGRAM_NAME)
     await page.getByPlaceholder(/description or goals/i).fill('Test description')
@@ -161,14 +161,14 @@ test.describe('Programs', () => {
     expect(await groups()).toEqual([null, null])
 
     await page.goto(`/programs/${id}/edit`)
-    await expect(page.getByRole('heading', { name: 'Edit Program' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Edit program' })).toBeVisible()
     await page.getByRole('button', { name: /^Superset .+ with .+/ }).click()
     const sheet = page.getByRole('dialog', { name: 'Make a superset' })
     await expect(sheet).toBeVisible()
     await sheet.getByRole('button', { name: 'Create superset', exact: true }).click()
     await expect(sheet).toBeHidden()
     await expect(page.getByRole('group', { name: /^Superset A, 2 exercises/ })).toBeVisible()
-    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect.poll(async () => (await groups()).every((g: number | null) => g !== null)).toBe(true)
     const saved = await groups()
     expect(saved[0]).toBe(saved[1])
@@ -190,7 +190,7 @@ test.describe('Programs', () => {
     await expect(page.getByText(SEED_PROGRAM_NAME)).toBeVisible({ timeout: 5000 })
     await page.getByRole('link', { name: SEED_PROGRAM_NAME, exact: true }).hover()
     await page.getByRole('button', { name: `Delete ${SEED_PROGRAM_NAME}` }).click()
-    const dialog = page.getByRole('dialog', { name: 'Delete Program?' })
+    const dialog = page.getByRole('dialog', { name: 'Delete program?' })
     await expect(dialog).toBeVisible({ timeout: 5000 })
     await dialog.getByRole('button', { name: /cancel/i }).click()
     await expect(dialog).toHaveCount(0)
@@ -199,7 +199,7 @@ test.describe('Programs', () => {
 
   test('edit program preserves existing data', async ({ page }) => {
     await page.goto(`/programs/${programId}/edit`)
-    await expect(page.getByRole('heading', { name: 'Edit Program' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Edit program' })).toBeVisible()
     await expect(page.getByRole('textbox').first()).toHaveValue(SEED_PROGRAM_NAME)
   })
 })

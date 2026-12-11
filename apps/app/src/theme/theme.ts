@@ -1,4 +1,3 @@
-import { Platform } from 'react-native'
 import { accents, semanticInk, palette, surfaces, type SurfaceTokens } from '@lyftr/shared'
 
 // Light + dark palettes and brand tokens, imported from @lyftr/shared so the two apps
@@ -7,23 +6,23 @@ import { accents, semanticInk, palette, surfaces, type SurfaceTokens } from '@ly
 
 export type ThemeColors = SurfaceTokens
 
-// Web lifts muted text to WCAG AA (4.5:1) on every surface it sits on, light and dark. The
-// shared slate-400/600 measure 2.1 to 2.6:1 there; native keeps them, so phones do not change.
-// useDocumentChrome feeds the same values to the --tx-muted CSS variable on web.
-const WEB_MUTED = { light: '#5f6b7f', dark: '#8391a7' } as const
+// Muted text is lifted to WCAG AA (4.5:1) on base, raised and overlay in both themes, on every
+// platform. The shared slate-400/600 measure 2.1 to 2.6:1 there; packages/shared stays as is
+// (the old web app reads it). global.css holds the same channels for the NativeWind classes,
+// and theme/mutedContrast.test.ts holds both copies to AA and to each other.
+const MUTED = { light: '#5f6b7f', dark: '#8391a7' } as const
 
-export const palettes: Record<'light' | 'dark', ThemeColors> =
-  Platform.OS === 'web'
-    ? {
-        light: { ...surfaces.light, txMuted: WEB_MUTED.light },
-        dark: { ...surfaces.dark, txMuted: WEB_MUTED.dark },
-      }
-    : surfaces
+export const palettes: Record<'light' | 'dark', ThemeColors> = {
+  light: { ...surfaces.light, txMuted: MUTED.light },
+  dark: { ...surfaces.dark, txMuted: MUTED.dark },
+}
 
 // Brand tokens (same in both themes). `cyanEdge` is the darker cyan used for accents
 // on light surfaces (matches the web login's link color).
 export const brand = {
   cyan: palette.brand[500],
+  // Solid fills that carry a white label or icon; white on cyan is 2.4:1, on this 5.0:1.
+  primary: palette.brand[700],
   cyanLight: palette.brand[300],
   cyanEdge: accents.cyanEdge,
   violet: palette.violet[500],

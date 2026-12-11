@@ -131,7 +131,7 @@ function ActiveExerciseCardBase({
           <Menu label={t('gym.menu.more')} items={menuItems} title={ex.exercise.name} />
         ) : null}
         {allSetsComplete ? (
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-brand-500">
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-primary">
             <CheckCircle2 size={18} color="#ffffff" />
           </View>
         ) : (
@@ -217,7 +217,7 @@ function ActiveExerciseCardBase({
               />
               <Pressable
                 onPress={() => onCompleteSet(index, setIdx)}
-                className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${set.completed ? 'bg-brand-500' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-brand-600' : 'hover:bg-brand-500/30', { inset: true })}`}
+                className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${set.completed ? 'bg-primary' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-primary-hover' : 'hover:bg-brand-500/30', { inset: true })}`}
                 accessibilityRole="button"
                 accessibilityLabel={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', labelArgs)}
               >
@@ -257,13 +257,13 @@ function ActiveExerciseCardBase({
             <Text className="font-sans-semibold text-xs text-tx-muted">{t('workouts.active.addSet')}</Text>
           </Pressable>
           {isActive && !isLast ? (
-            <Pressable onPress={() => onJumpToExercise(index + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={() => onJumpToExercise(index + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-primary' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-primary-hover' : 'hover:bg-surface-border')}`}>
               <Text className={`font-sans-semibold text-xs ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('workouts.active.next')}</Text>
               <ChevronRight size={14} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
             </Pressable>
           ) : null}
           {isActive && isLast ? (
-            <Pressable onPress={onRequestFinish} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={onRequestFinish} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-row items-center justify-center gap-1 rounded-xl px-3 py-2.5 active:scale-95 ${allSetsComplete ? 'bg-primary' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-primary-hover' : 'hover:bg-surface-border')}`}>
               <Flag size={14} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
               <Text className={`font-sans-semibold text-xs ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('workouts.active.finish')}</Text>
             </Pressable>

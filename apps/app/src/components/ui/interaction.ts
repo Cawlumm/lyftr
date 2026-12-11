@@ -13,6 +13,16 @@ export function interactive(hover: string, { disabled = false, inset = false } =
   return `cursor-pointer ${RING} ${offset} ${hover}`
 }
 
+// Native press feedback, one kind per role (spec: polish-app 2.7). Written out in full so
+// Tailwind sees the classes; pick by what is pressed, never invent a fourth.
+//   control: a button, icon button, chip or tile.  row: a row inside a card or list.
+//   card: a whole-card link.
+export const PRESS = {
+  control: 'active:scale-95',
+  row: 'active:bg-surface-muted',
+  card: 'active:scale-[0.99] active:opacity-90',
+} as const
+
 // On screen for assistive tech only: a live region, or words a glyph stands in for.
 export const SR_ONLY = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const
 

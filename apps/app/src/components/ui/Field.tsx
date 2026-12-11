@@ -50,12 +50,12 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
   return (
     <View className={`gap-1.5 ${className}`}>
       {label ? <Label>{label}</Label> : null}
-      <View className={error ? '' : FIELD_FOCUS_RING} style={{ borderRadius: 8 }}>
+      <View className={error ? '' : FIELD_FOCUS_RING} style={{ borderRadius: 12 }}>
       <Reanimated.View
         style={[
           {
             minHeight: multiline ? 80 : 48,
-            borderRadius: 8,
+            borderRadius: 12,
             borderWidth: 1,
             paddingHorizontal: 14,
             paddingVertical: multiline ? 10 : 0,

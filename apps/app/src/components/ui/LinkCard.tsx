@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { ChevronRight } from './icons'
 import { useTheme } from '../../theme/useTheme'
 import { Card } from './Card'
-import { interactive } from './interaction'
+import { interactive, PRESS } from './interaction'
 import { linkProps } from './link'
 
 interface Props {
@@ -23,12 +23,14 @@ interface Props {
 export function LinkCard({ href, onPress, label, children, actions }: Props) {
   const { colors } = useTheme()
   return (
-    <Card className="group flex-row items-center gap-3 rounded-2xl motion-safe:transition-colors motion-safe:duration-[120ms] hover:border-brand-500/40">
+    <Card className="group flex-row items-center gap-3 motion-safe:transition-colors motion-safe:duration-[120ms] hover:border-brand-500/40">
       <Pressable
         {...linkProps(href, onPress)}
         accessibilityLabel={label}
         style={StyleSheet.absoluteFill}
-        className={`rounded-2xl ${interactive('')}`}
+        // The overlay is the only pressable, so a scale (PRESS.card) would move an invisible
+        // layer; the pressed state is a tint on it, under the content, instead.
+        className={`rounded-2xl ${PRESS.row} ${interactive('')}`}
       />
       <View style={{ pointerEvents: 'none' }} className="flex-1 flex-row items-center gap-3">
         {children}

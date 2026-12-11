@@ -107,7 +107,7 @@ export function ImportReview() {
     clearTimeout(flashTimer.current)
     flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS)
   }
-  const ring = (b: ImportBlocker) => `-mx-2 rounded-xl border-2 px-2 py-1 ${flash === b ? 'border-brand-500 bg-brand-500/10' : 'border-transparent'}`
+  const ring = (b: ImportBlocker) => `-mx-2 rounded-xl border-2 px-2 py-1 ${flash === b ? 'border-accent bg-brand-500/10' : 'border-transparent'}`
   const place = (k: 'ask' | 'unit' | 'dateOrder' | 'exercises' | 'list') => (ev: LayoutChangeEvent) => { pos.current[k] = ev.nativeEvent.layout.y }
   const placeAsk = place('ask')
   const placeUnit = place('unit')

@@ -3,7 +3,7 @@ import { Platform, View } from 'react-native'
 export type ProportionTone = 'success' | 'info' | 'warning'
 
 // Literal class strings so Tailwind sees them.
-const FILL: Record<ProportionTone, string> = { success: 'bg-success-500', info: 'bg-brand-500', warning: 'bg-warning-500' }
+const FILL: Record<ProportionTone, string> = { success: 'bg-success-500', info: 'bg-accent', warning: 'bg-warning-500' }
 
 const HIDDEN =
   Platform.OS === 'web'

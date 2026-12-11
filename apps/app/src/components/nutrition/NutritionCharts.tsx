@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Platform, View } from 'react-native'
-import * as Haptics from 'expo-haptics'
+import { haptic } from '../../lib/haptics'
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg'
 import { formatDay, formatNumber, useTranslation } from '@lyftr/shared'
 import { AppText, ChartTooltip } from '../ui'
@@ -17,7 +17,6 @@ import { MACRO_COLORS } from './nutritionMeta'
 
 const fin = (n: number) => (Number.isFinite(n) ? n : 0)
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
-const tap = (fn: () => void) => { Haptics.selectionAsync().catch(() => {}); fn() }
 
 // ── MacroRing ───────────────────────────────────────────────────────────────
 // Direct port of web Food.tsx <MacroRing/>: a 72×72 ring, r=30, stroke 5, rotated so
@@ -148,7 +147,7 @@ export function MacroHistoryChart({ data, width, height = 200 }: {
           const slot = n === 1 ? plotW : plotW / (n - 1)
           const x = n === 1 ? yAxisW : clamp(xAt(i) - slot / 2, yAxisW, width)
           const w = n === 1 ? plotW : slot
-          return <Rect key={`hit-${i}`} x={x} y={0} width={w} height={padTop + plotH} fill="transparent" onPress={Platform.OS === 'web' ? undefined : () => tap(() => setSel((c) => (c === i ? null : i)))} />
+          return <Rect key={`hit-${i}`} x={x} y={0} width={w} height={padTop + plotH} fill="transparent" onPress={Platform.OS === 'web' ? undefined : () => { haptic.select(); setSel((c) => (c === i ? null : i)) }} />
         })}
 
         {/* x labels */}

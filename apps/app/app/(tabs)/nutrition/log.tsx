@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import * as Haptics from 'expo-haptics'
+import { haptic } from '../../../src/lib/haptics'
 import {
   AlertCircle, ArrowLeft, ChevronRight, Minus, Plus, Scan, Star, Utensils, Zap,
 } from '../../../src/components/ui/icons'
@@ -32,7 +32,6 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 type Phase = 'search' | 'detail' | 'scan'
 type SearchTab = 'recent' | 'myfoods' | 'all'
 
-const hSelect = () => Haptics.selectionAsync().catch(() => {})
 
 // Port of web/pages/LogFood.tsx — the search / detail / scan food-logging flow.
 export default function LogFood() {
@@ -84,8 +83,8 @@ export default function LogFood() {
   // drift (#138). The haptic is the only part that belongs to this screen.
   const toggleFavorite = async (item: FoodSearchResult) => {
     const done = await favorites.toggle(item)
-    if (done === 'added') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-    else if (done === 'removed') Haptics.selectionAsync().catch(() => {})
+    if (done === 'added') haptic.success()
+    else if (done === 'removed') haptic.select()
   }
 
   // ?pending= named an entry the outbox no longer holds: it uploaded or was removed meanwhile.
@@ -178,7 +177,7 @@ export default function LogFood() {
   }, [query, tab])
 
   const selectResult = (result: FoodSearchResult, note: UiMessage | null = null) => {
-    hSelect()
+    haptic.select()
     setSelected(result)
     amount.openOn(result)
     setStaleServing(note)
@@ -224,7 +223,7 @@ export default function LogFood() {
   }
 
   const stepAmount = (dir: 1 | -1) => {
-    hSelect()
+    haptic.select()
     amount.step(dir)
   }
 
@@ -238,7 +237,7 @@ export default function LogFood() {
           const saved = await saveFoodLog({ food, meal, day: date, replaces: pendingId ?? undefined })
           if (saved.status === 'queued') logged = 'queued'
         }
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+        haptic.success()
         // Courier the confirmation to the dashboard toast: which meal (new), 'Updated' or 'queued'.
         router.replace(`/nutrition?logged=${logged}`)
   }, t('common.saveFailed'))
@@ -344,7 +343,7 @@ export default function LogFood() {
               </View>
               {cameraAvailable ? (
                 <Pressable
-                  onPress={() => { hSelect(); setPhase('scan') }}
+                  onPress={() => { haptic.select(); setPhase('scan') }}
                   disabled={lookingUp}
                   accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
                   accessibilityLabel={t('food.log.scanLabel')}
@@ -615,7 +614,7 @@ export default function LogFood() {
                           key={m}
                           accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
                           aria-pressed={Platform.OS === 'web' ? active : undefined}
-                          onPress={() => { hSelect(); setMeal(m) }}
+                          onPress={() => { haptic.select(); setMeal(m) }}
                           style={{ width: '48%' }}
                           className={`flex-row items-center gap-2.5 rounded-xl border px-3.5 py-3 ${active ? 'border-brand-500/40 bg-brand-500/10' : 'border-surface-border bg-surface-muted'}`}
                         >

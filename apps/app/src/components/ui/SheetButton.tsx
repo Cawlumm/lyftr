@@ -32,7 +32,7 @@ const FILL: Record<Variant, string> = {
   muted: 'bg-surface-muted active:opacity-70',
   neutral: 'bg-surface-muted active:opacity-80',
   brandOutline: 'bg-brand-500/10 border border-brand-500/20 active:opacity-70',
-  primary: 'bg-brand-500 active:opacity-90',
+  primary: 'bg-primary active:opacity-90',
   destructive: 'bg-error-600 active:opacity-90',
 }
 
@@ -57,7 +57,7 @@ export function SheetButton({
   const filled = variant === 'primary' || variant === 'destructive'
   const shadow = filled
     ? {
-        shadowColor: variant === 'destructive' ? brand.error : brand.cyan,
+        shadowColor: variant === 'destructive' ? brand.error : brand.primary,
         shadowOpacity: 0.3,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 5 },

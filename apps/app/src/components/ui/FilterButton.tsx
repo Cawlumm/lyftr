@@ -28,7 +28,7 @@ export function FilterButton({ active, onPress }: Props) {
     >
       <SlidersHorizontal size={16} color={on ? accent : colors.txMuted} strokeWidth={2.2} />
       {on ? (
-        <View className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-500 px-1">
+        <View className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1">
           <AppText variant="caption" className="text-[11px] font-semibold" style={{ color: '#ffffff' }}>
             {active}
           </AppText>

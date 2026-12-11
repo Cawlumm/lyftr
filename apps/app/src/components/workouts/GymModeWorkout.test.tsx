@@ -49,7 +49,7 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   const view = await render(<GymModeWorkout />)
   await act(async () => { jest.advanceTimersByTime(15_000) })
 
-  await fireEvent.press(screen.getByText('Complete Set'))
+  await fireEvent.press(screen.getByText('Complete set'))
 
   const state = useWorkoutSession.getState()
   expect(state.session!.exercises[0].sets.map((set) => set.completed)).toEqual([true, true, false])
@@ -57,7 +57,7 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   expect(state.restSetIdx).toBe(1)
   expect(state.restEndsAt).toBe(Date.now() + 90_000)
   expect(state.restPausedRemainingMs).toBeNull()
-  expect(screen.getByText('Complete Set')).toBeTruthy()
+  expect(screen.getByText('Complete set')).toBeTruthy()
 
   // Undoing the set that owns the new timer still clears that timer.
   await act(async () => { state.setGymState('exercise', 0, 1) })
@@ -154,7 +154,7 @@ describe('top bar', () => {
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(useWorkoutSession.getState().gymPhase).toBe('overview')
     // Sets are logged, so it continues where the workout is rather than restarting at 1.
-    await fireEvent.press(screen.getByText('Continue Workout'))
+    await fireEvent.press(screen.getByText('Continue workout'))
     const state = useWorkoutSession.getState()
     expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise-info', 0, 1])
     await view.unmount()
@@ -243,7 +243,7 @@ describe('Finish sheet', () => {
   const openFinish = async () => {
     useWorkoutSession.getState().clearRest()
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Finish Workout'))
+    await fireEvent.press(screen.getByText('Finish workout'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     return view
   }
@@ -291,11 +291,11 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     const pos = () => { const s = useWorkoutSession.getState(); return [s.gymPhase, s.gymExIdx, s.gymSetIdx, s.restEndsAt != null] }
 
-    await fireEvent.press(screen.getByText('Complete Set'))
+    await fireEvent.press(screen.getByText('Complete set'))
     expect(pos()).toEqual(['exercise', 1, 0, false])
     expect(announce).toHaveBeenLastCalledWith('Next: Row, set 1')
 
-    await fireEvent.press(screen.getByText('Complete Set'))
+    await fireEvent.press(screen.getByText('Complete set'))
     expect(pos()).toEqual(['exercise', 0, 1, true])
     expect(useWorkoutSession.getState().restDurationSec).toBe(75)
     expect(announce).toHaveBeenLastCalledWith('Next: Bench Press, set 2')
@@ -325,7 +325,7 @@ describe('supersets', () => {
 
   it('shows a toast when a set hands over to the partner', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Complete Set'))
+    await fireEvent.press(screen.getByText('Complete set'))
     const hidden = { includeHiddenElements: true }
     expect(screen.getByTestId('gym-superset-toast', hidden)).toBeTruthy()
     expect(screen.getByText('Next: Row, set 1', hidden)).toBeTruthy()
@@ -347,7 +347,7 @@ describe('supersets', () => {
     expect(screen.getByText('Bench Press · set 2')).toBeTruthy()
     expect(screen.getByText('Up next · final round')).toBeTruthy()
     expect(screen.getByText('100 lb × 8, then straight to Row')).toBeTruthy()
-    expect(screen.queryByText('Complete Set')).toBeNull()
+    expect(screen.queryByText('Complete set')).toBeNull()
     await view.unmount()
   })
 
@@ -497,7 +497,7 @@ describe('opening the gym screen', () => {
     useWorkoutSession.getState().clearRest()
     useWorkoutSession.setState({ session: three(), gymPhase: 'overview', gymExIdx: 2, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Continue Workout'))
+    await fireEvent.press(screen.getByText('Continue workout'))
     expect(useWorkoutSession.getState()).toMatchObject({ gymPhase: 'exercise-info', gymExIdx: 1, gymSetIdx: 0 })
     await view.unmount()
   })

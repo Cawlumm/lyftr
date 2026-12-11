@@ -118,7 +118,7 @@ function ExerciseFormCardBase({
           <ExerciseImage url={exercise?.image_url} photo={exercise ? { exerciseId: exercise.id, photoId: exercise.photo_id } : undefined} />
           {/* Order number rides the thumbnail's corner so the image stays the anchor
               and we don't spend a second leading chip on it. */}
-          <View className="absolute -left-1.5 -top-1.5 h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-surface-base bg-brand-500 px-1">
+          <View className="absolute -left-1.5 -top-1.5 h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-surface-base bg-primary px-1">
             {/* Nudge the digit up to optically center it in the circle (iOS renders the
                 glyph a hair low within its line box). */}
             <AppText variant="caption" color="white" style={{ fontVariant: ['tabular-nums'], transform: [{ translateY: -1 }] }}>

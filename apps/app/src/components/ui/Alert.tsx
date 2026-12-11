@@ -31,7 +31,7 @@ const FILLS: Record<SemanticTone, string> = {
   error: 'bg-error-500',
   success: 'bg-success-500',
   warning: 'bg-warning-500',
-  info: 'bg-brand-500',
+  info: 'bg-primary',
 }
 
 interface Props {

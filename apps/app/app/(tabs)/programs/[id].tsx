@@ -296,7 +296,7 @@ export default function ProgramDetail() {
                 style={startHit.style}
                 className={`active:scale-95 ${!selectedDay || selectedDay.is_rest_day ? 'opacity-40' : ''} ${startHit.outer}`}
               >
-                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg bg-brand-500 px-3 ${!selectedDay || selectedDay.is_rest_day ? '' : 'group-hover/hit:bg-brand-600'} ${startHit.inner}`}>
+                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg bg-primary px-3 ${!selectedDay || selectedDay.is_rest_day ? '' : 'group-hover/hit:bg-primary-hover'} ${startHit.inner}`}>
                   <Play size={14} color="#ffffff" strokeWidth={2.2} />
                   <AppText variant="label" color="white">{t('programs.detail.start')}</AppText>
                 </View>
@@ -500,7 +500,7 @@ export default function ProgramDetail() {
                       // grow: the pills stretch to the tallest (today's carries a chip), and the box must fill.
                       className={`grow flex-row items-center gap-1.5 rounded-xl border px-3 py-2 ${dayHit.inner} ${isSelected ? '' : 'group-hover/hit:border-brand-500/40'} ${
                         isSelected
-                          ? 'bg-brand-500 border-brand-500'
+                          ? 'bg-primary border-primary'
                           : day.is_rest_day
                             ? 'bg-surface-muted/40 border-surface-border'
                             : 'bg-surface-raised border-surface-border'
