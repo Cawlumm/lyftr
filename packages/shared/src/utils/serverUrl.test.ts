@@ -1,4 +1,4 @@
-import { normalizeServerUrl, isInsecureServerUrl } from './serverUrl'
+import { normalizeServerUrl, isInsecureServerUrl, cloudServerUrl } from './serverUrl'
 
 describe('normalizeServerUrl', () => {
   it('empty input -> empty (default backend)', () => {
@@ -46,5 +46,28 @@ describe('isInsecureServerUrl', () => {
   it('empty (default backend) and garbage are not flagged', () => {
     expect(isInsecureServerUrl('')).toBe(false)
     expect(isInsecureServerUrl('not a url')).toBe(false)
+  })
+})
+
+describe('cloudServerUrl', () => {
+  it('unset or empty -> empty (no cloud offered)', () => {
+    expect(cloudServerUrl(undefined)).toBe('')
+    expect(cloudServerUrl(null)).toBe('')
+    expect(cloudServerUrl('')).toBe('')
+  })
+
+  it('keeps https and strips the path', () => {
+    expect(cloudServerUrl('https://cloud.lyftr.app/api/v1')).toBe('https://cloud.lyftr.app')
+  })
+
+  it('rejects http to a LAN host, keeps http loopback', () => {
+    expect(cloudServerUrl('http://192.168.1.10:3000')).toBe('')
+    expect(cloudServerUrl('http://localhost:3000')).toBe('http://localhost:3000')
+  })
+
+  it('garbage -> empty', () => {
+    expect(cloudServerUrl('cloud.lyftr.app')).toBe('')
+    expect(cloudServerUrl('ftp://x')).toBe('')
+    expect(cloudServerUrl('has space')).toBe('')
   })
 })

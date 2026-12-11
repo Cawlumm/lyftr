@@ -494,6 +494,8 @@ export interface LoginRequest {
 export interface RegisterRequest {
   email: string
   password: string
+  invite_code?: string
+  consent?: boolean
 }
 
 /** What /auth/refresh and /me/password return: credentials without a user body. */

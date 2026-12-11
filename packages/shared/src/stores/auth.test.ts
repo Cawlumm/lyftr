@@ -221,3 +221,23 @@ describe('auth store logout and the server', () => {
     expect(offline.getState().isAuthenticated).toBe(true)
   })
 })
+
+describe('auth store register body', () => {
+  const sent = async (extra?: { inviteCode?: string; consent?: boolean }) => {
+    const register = jest.fn(async () => fakeAuthResponse)
+    const client = { authAPI: { login: jest.fn(), register } } as unknown as LyftrClient
+    await createAuthStore(client, createMemoryStorage()).getState().register('a@b.co', 'password123', extra)
+    return (register.mock.calls[0] as unknown[])[0]
+  }
+
+  it('sends only email and password when nothing extra is asked for', async () => {
+    expect(await sent()).toEqual({ email: 'a@b.co', password: 'password123' })
+    expect(await sent({ inviteCode: '', consent: false })).toEqual({ email: 'a@b.co', password: 'password123' })
+  })
+
+  it('sends the invite code and consent when they have a value', async () => {
+    expect(await sent({ inviteCode: 'abc', consent: true })).toEqual({
+      email: 'a@b.co', password: 'password123', invite_code: 'abc', consent: true,
+    })
+  })
+})

@@ -28,7 +28,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 	if err != nil {
 		log.Printf("server info: could not determine registration state, reporting closed: %v", err)
 	}
-	utils.OK(c, gin.H{
+	info := gin.H{
 		"name":                   "lyftr",
 		"version":                config.C.Version,
 		"registration_open":      open,
@@ -40,5 +40,14 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"data_import":            true,
 		"workout_client_id":      true,
 		"log_client_id":          true,
-	})
+	}
+	// Absent, not false, on a server that sets none of them: today's response is unchanged.
+	if config.C.InviteCode != "" {
+		info["invite_required"] = true
+	}
+	if config.C.ConsentRequired() {
+		info["terms_url"] = config.C.TermsURL
+		info["privacy_url"] = config.C.PrivacyURL
+	}
+	utils.OK(c, info)
 }

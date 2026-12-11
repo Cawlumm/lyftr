@@ -25,6 +25,11 @@ export interface ServerInfo {
   // "absent" means no demo account. Guessing wrong here shows a sign-in button that 401s,
   // whereas guessing wrong on registration only hides a link that would have worked.
   demo_mode?: boolean
+  // Optional: absent on a server with no invite code. Read through inviteRequired().
+  invite_required?: boolean
+  // Optional: both present or both absent, read through termsLinks().
+  terms_url?: string
+  privacy_url?: string
   // Optional: a backend older than custom exercises omits it and has no create endpoint.
   // Read it through customExercises().
   custom_exercises?: boolean
@@ -259,6 +264,10 @@ export function createClient(
     // Optional hard override of the base URL (web passes import.meta.env.VITE_API_URL).
     // When set, the stored server_url is ignored.
     baseUrlOverride?: string
+    // Where requests go when the user has saved no server of their own. It must be the
+    // same value the server store was given, or the store and the client would name
+    // different backends.
+    defaultServerUrl?: string
     // Called after a request the server answered with success, at most once per
     // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
     onReachable?: () => void
@@ -274,7 +283,7 @@ export function createClient(
   const resolveAPIBase = async (): Promise<string> => {
     if (opts.baseUrlOverride) return opts.baseUrlOverride
     const stored = await storage.get(STORAGE_KEYS.serverUrl)
-    const base = stored ? normalizeServerUrl(stored) : ''
+    const base = (stored ? normalizeServerUrl(stored) : '') || opts.defaultServerUrl || ''
     return apiUrl(base)
   }
 
@@ -293,7 +302,7 @@ export function createClient(
   })
 
   api.interceptors.request.use(async (config) => {
-    config.baseURL = await resolveAPIBase()
+    config.baseURL = config.baseURL ?? (await resolveAPIBase())
     const token = await storage.get(STORAGE_KEYS.access)
     if (token) config.headers.Authorization = `Bearer ${token}`
     const locale = await opts.getLocale?.()
@@ -411,7 +420,13 @@ export function createClient(
     // Tells the server to retire this device's refresh token. Its own short timeout: it is
     // best-effort, and the caller must not wait on a dead network to finish signing out.
     // It sits under /auth/, so a failure here never goes through the refresh interceptor.
-    logout:   (refreshToken: string) => api.post('/auth/logout', { refresh_token: refreshToken }, { timeout: LOGOUT_TIMEOUT }),
+    // The server is read as the call is made, not when the request leaves: sign-out is fired
+    // and not awaited, and the app may point at another server a moment later (the Settings
+    // switch). A refresh token must only ever be shown to the server that issued it.
+    logout: async (refreshToken: string) => {
+      const baseURL = await resolveAPIBase()
+      return api.post('/auth/logout', { refresh_token: refreshToken }, { baseURL, timeout: LOGOUT_TIMEOUT })
+    },
   }
 
   const exportAPI = {

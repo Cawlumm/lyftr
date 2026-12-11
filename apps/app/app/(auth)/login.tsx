@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Linking, Platform, Pressable, Text, View } from 'react-native'
 import { Link } from 'expo-router'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
-import { IconInput, GradientButton, AuthDivider, AuthError, ServerRow, Footer } from '../../src/components/authui'
+import { IconInput, GradientButton, AuthDivider, AuthError, Footer } from '../../src/components/authui'
+import { ServerChoice } from '../../src/components/auth/ServerChoice'
 import { DemoButton } from '../../src/components/auth/DemoButton'
-import { demoMode, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { useAuthStore, useServerInfo } from '../../src/lib/lyftr'
+import { demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
 import { useTheme } from '../../src/theme/useTheme'
 import { PRIVACY_URL } from '../../src/lib/siteLinks'
 import { linkProps } from '../../src/components/ui/link'
@@ -27,6 +28,7 @@ export default function Login() {
   const { accent, colors } = useTheme()
   const serverInfo = useServerInfo()
   const isOpen = registrationOpen(serverInfo)
+  const urlStep = useServerStore(needsOwnServerUrl)
 
   // Clear both the client-side and the server error when a field is edited.
   const onChange = (setter: (t: string) => void) => (t: string) => {
@@ -49,38 +51,43 @@ export default function Login() {
 
   return (
     <AuthScaffold heading={t('auth.login.heading')} subtitle={t('auth.login.subtitle')}>
-      <ServerRow />
-      <IconInput
-        id="email"
-        label={t('auth.field.email')}
-        icon="mail"
-        value={email}
-        onChangeText={onChange(setEmail)}
-        keyboardType="email-address"
-        // Browser autofill tokens, as the Vite page had; native keeps its defaults.
-        autoComplete={Platform.OS === 'web' ? 'email' : undefined}
-        placeholder={t('auth.field.emailPlaceholder')}
-      />
-      <IconInput
-        id="password"
-        label={t('auth.field.password')}
-        icon="lock"
-        password
-        value={password}
-        onChangeText={onChange(setPassword)}
-        autoComplete={Platform.OS === 'web' ? 'current-password' : undefined}
-        placeholder="••••••••"
-        onSubmitEditing={submit}
-      />
-      {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
-      <GradientButton title={t('auth.login.submit')} onPress={submit} loading={loading} />
-      <AuthDivider />
-      <DemoButton demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />
+      {/* A password typed for one server is not carried to another. */}
+      <ServerChoice onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
+      {urlStep ? null : (
+        <>
+          <IconInput
+            id="email"
+            label={t('auth.field.email')}
+            icon="mail"
+            value={email}
+            onChangeText={onChange(setEmail)}
+            keyboardType="email-address"
+            // Browser autofill tokens, as the Vite page had; native keeps its defaults.
+            autoComplete={Platform.OS === 'web' ? 'email' : undefined}
+            placeholder={t('auth.field.emailPlaceholder')}
+          />
+          <IconInput
+            id="password"
+            label={t('auth.field.password')}
+            icon="lock"
+            password
+            value={password}
+            onChangeText={onChange(setPassword)}
+            autoComplete={Platform.OS === 'web' ? 'current-password' : undefined}
+            placeholder="••••••••"
+            onSubmitEditing={submit}
+          />
+          {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
+          <GradientButton title={t('auth.login.submit')} onPress={submit} loading={loading} />
+          <AuthDivider />
+          <DemoButton demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />
+        </>
+      )}
       {/* A closed server says so instead of offering a link that 403s on submit — but it
           does still say so, rather than leaving someone who came to sign up hunting for a
           button that is not there (mastodon/mastodon#21556). */}
       <Footer>
-        {isOpen ? (
+        {isOpen || urlStep ? (
           <View style={{ flexDirection: 'row', gap: 5 }}>
             <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.login.newHere')}</Text>
             <Link href="/register" style={{ color: accent, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 14 }}>
