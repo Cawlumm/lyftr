@@ -966,11 +966,9 @@
       "loadMoreFailed": "Couldn't load more entries"
     },
     "detail": {
-      "back": "Weight",
       "loadFailed": "Couldn't load this entry",
       "gone": "That entry no longer exists.",
       "backToWeight": "Back to weight",
-      "editLabel": "Edit entry",
       "deleteLabel": "Delete entry",
       "entryLabel": "Weight entry",
       "editing": "Editing…",
@@ -1165,8 +1163,6 @@
       "loadFailed": "Couldn't load this entry",
       "gone": "That entry no longer exists.",
       "backToNutrition": "Back to nutrition",
-      "back": "Nutrition",
-      "editLabel": "Edit entry",
       "deleteLabel": "Delete entry",
       "servingSize": "Serving size",
       "amount": "Amount",
@@ -1190,7 +1186,12 @@
       "fiber": "Fiber",
       "proteinInitial": "P",
       "carbsInitial": "C",
-      "fatInitial": "F"
+      "fatInitial": "F",
+      "compact": "{{initial}} {{n}}g",
+      "kcal": "{{n}} kcal",
+      "proteinSpoken": "{{n}} grams of protein",
+      "carbsSpoken": "{{n}} grams of carbs",
+      "fatSpoken": "{{n}} grams of fat"
     },
     "view": {
       "diary": "Diary",
@@ -2062,10 +2063,6 @@
       "start": "Start",
       "resume": "Resume"
     },
-    "activeSession": {
-      "title": "Workout in progress",
-      "tapToResume": "{{name}} — tap to resume"
-    },
     "upNext": {
       "label": "Up next · {{name}}",
       "viewRoutine": "View {{name}} routine",
@@ -2180,6 +2177,22 @@
       "changeDateOrNote": "+ Change date or add a note",
       "date": "Date",
       "note": "Note"
+    },
+    "getStarted": {
+      "title": "Get started",
+      "subtitle": "Three quick ways to begin.",
+      "workout": {
+        "title": "Start your first workout",
+        "hint": "Blank, or from a program"
+      },
+      "program": {
+        "title": "Pick a program",
+        "hint": "Plan your week once, then just show up"
+      },
+      "weight": {
+        "title": "Log today's weight",
+        "hint": "One number, ten seconds"
+      }
     }
   },
   "yearReview": {

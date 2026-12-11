@@ -2,19 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { haptic } from '../../../src/lib/haptics'
+import { PRESS } from '../../../src/components/ui/interaction'
 import {
-  AlertCircle, ArrowLeft, ChevronRight, Minus, Plus, Scan, Star, Utensils, Zap,
+  AlertCircle, ChevronRight, Minus, Plus, Scan, Star, Utensils, Zap,
 } from '../../../src/components/ui/icons'
 import {
   useAsyncAction, useTranslation, uiMessage, dayToInstant, entryDay, todayStr,
   type FoodSearchResult, type UiMessage,
 } from '@lyftr/shared'
 import {
-  Alert, AppText, Button, Card, DateInput, ErrorState, IconButton, interactive, Label, NumberField, Toast,
-  KeyboardDoneAccessory, KEYBOARD_DONE_ID, Screen, scrollBleed, SearchField, SegmentedControl, touchTarget,
+  Alert, AppText, Button, Card, DateInput, EmptyState, ErrorState, IconButton, interactive, Label, NumberField, PageHeader, Toast,
+  KeyboardDoneAccessory, KEYBOARD_DONE_ID, Screen, scrollBleed, SearchField, SegmentedControl,
 } from '../../../src/components/ui'
 
-const BACK_HIT = touchTarget(40, 40)
 import { BarcodeScanner, cameraAvailable } from '../../../src/components/nutrition/BarcodeScannerLoader'
 import { BarcodeLookup } from '../../../src/components/nutrition/BarcodeLookup'
 import { FoodHero } from '../../../src/components/nutrition/FoodImage'
@@ -266,40 +266,31 @@ export default function LogFood() {
   return (
     // A form, not a dashboard: on web it keeps a readable column however wide the window.
     <Screen maxWidth="narrow">
-      {/* Header */}
-      <View className="flex-row items-center gap-3 py-4">
-        <Pressable onPress={goBack} style={BACK_HIT.style} className={`active:scale-95 ${BACK_HIT.outer}`} accessibilityRole="button" accessibilityLabel={t('common.goBack')}>
-          <View className={`h-10 w-10 items-center justify-center rounded-xl ${BACK_HIT.inner}`}>
-            <ArrowLeft size={20} color={colors.txMuted} />
+      <View className="py-4">
+        <PageHeader
+          back={{ onPress: goBack, label: t('common.goBack') }}
+          title={phase === 'detail' && selected ? selected.name || t('food.log.newEntry') : t('food.log.title')}
+          subtitle={phase === 'detail' && selected?.brand ? selected.brand : undefined}
+          // Favouriting is decoupled from logging, so the star lives beside the food
+          // rather than inside the form: you can star something without logging it,
+          // and unstar it the same way. Hidden in edit mode, where `selected` is a
+          // logged entry being amended rather than a food being picked.
+          action={phase === 'detail' && selected && !editId && selected.name ? (
+            <FavoriteStar
+              size="md"
+              favorited={favoriteOf(selected) !== undefined}
+              busy={isToggling(selected)}
+              name={selected.name}
+              onPress={() => toggleFavorite(selected)}
+            />
+          ) : undefined}
+        />
+        {phase === 'detail' && selected ? (
+          <View className="mt-2 flex-row items-center gap-1.5 px-1">
+            <AppText variant="caption" color="muted">{editId ? t('food.log.editTitle') : t('food.log.title')}</AppText>
+            <ChevronRight size={12} color={colors.txMuted} />
+            <AppText variant="caption" color="secondary">{t('food.log.details')}</AppText>
           </View>
-        </Pressable>
-        <View className="min-w-0 flex-1">
-          {phase === 'detail' && selected ? (
-            <>
-              <View className="flex-row items-center gap-1.5">
-                <AppText variant="caption" color="muted">{editId ? t('food.log.editTitle') : t('food.log.title')}</AppText>
-                <ChevronRight size={12} color={colors.txMuted} />
-                <AppText variant="caption" color="secondary">{t('food.log.details')}</AppText>
-              </View>
-              <AppText variant="title" numberOfLines={1}>{selected.name || t('food.log.newEntry')}</AppText>
-              {selected.brand ? <AppText variant="caption" color="muted">{selected.brand}</AppText> : null}
-            </>
-          ) : (
-            <AppText variant="title">{t('food.log.title')}</AppText>
-          )}
-        </View>
-        {/* Favouriting is decoupled from logging, so the star lives beside the food
-            rather than inside the form — you can star something without logging it,
-            and unstar it the same way. Hidden in edit mode, where `selected` is a
-            logged entry being amended rather than a food being picked. */}
-        {phase === 'detail' && selected && !editId && selected.name ? (
-          <FavoriteStar
-            size="md"
-            favorited={favoriteOf(selected) !== undefined}
-            busy={isToggling(selected)}
-            name={selected.name}
-            onPress={() => toggleFavorite(selected)}
-          />
         ) : null}
       </View>
 
@@ -397,11 +388,11 @@ export default function LogFood() {
                 />
               </Card>
             ) : (
-            <Card className="overflow-hidden p-0">
+            <View className="overflow-hidden rounded-2xl border border-surface-border bg-surface-raised">
               {tab === 'all' && quickAddCals !== null ? (
                 <Pressable
                   onPress={() => selectResult({ name: `${quickAddCals} kcal`, calories: quickAddCals, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: storedServingSize(), source: 'off' })}
-                  className="w-full flex-row items-center gap-3 border-b border-surface-border px-4 py-3.5 active:bg-surface-muted"
+                  className={`w-full flex-row items-center gap-3 px-4 py-3 ${PRESS.row}`}
                 >
                   <View className="h-11 w-11 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
                     <Zap size={20} color={accent} />
@@ -416,11 +407,12 @@ export default function LogFood() {
 
               {tab === 'recent' ? (
                 recentItems.length === 0 ? (
-                  <EmptyBlock icon={Utensils} title={t('food.log.recent.empty.title')} subtitle={t('food.log.recent.empty.hint')} />
+                  <EmptyState compact icon={Utensils} title={t('food.log.recent.empty.title')} subtitle={t('food.log.recent.empty.hint')} />
                 ) : (
                   recentItems.map((item, i) => (
                     <FoodResultRow
                       key={foodResultKey(item, i)}
+                      first={i === 0}
                       item={item}
                       onPress={() => selectResult(item)}
                           favorited={favoriteOf(item) !== undefined}
@@ -433,12 +425,13 @@ export default function LogFood() {
 
               {tab === 'myfoods' ? (
                 savedFoods.length === 0 ? (
-                  <EmptyBlock icon={Star} title={t('food.favorites.empty.title')} subtitle={t('food.favorites.empty.hint')} />
+                  <EmptyState compact icon={Star} title={t('food.favorites.empty.title')} subtitle={t('food.favorites.empty.hint')} />
                 ) : (
                   <>
-                    {savedFoods.map((sf) => (
+                    {savedFoods.map((sf, i) => (
                       <FoodResultRow
                         key={sf.id}
+                        first={i === 0}
                         item={savedToResult(sf)}
                         onPress={() => selectResult(savedToResult(sf))}
                         favorited
@@ -451,7 +444,7 @@ export default function LogFood() {
               ) : null}
 
               {tab === 'all' && !query.trim() ? (
-                <EmptyBlock icon={Utensils} title={t('food.log.search.emptyTitle')} subtitle={t('food.log.search.emptyHint')} />
+                <EmptyState compact icon={Utensils} title={t('food.log.search.emptyTitle')} subtitle={t('food.log.search.emptyHint')} />
               ) : null}
               {tab === 'all' && query.trim() && searching ? (
                 <View className="px-4 py-14"><AppText variant="body" color="muted" className="text-center">{t('food.log.search.searching')}</AppText></View>
@@ -470,6 +463,7 @@ export default function LogFood() {
               {tab === 'all' && !searching ? searchResults.map((item, i) => (
                 <FoodResultRow
                   key={foodResultKey(item, i)}
+                  first={i === 0 && quickAddCals === null}
                   item={item}
                   loading={upgrading !== null && upgrading === item.barcode}
                   onPress={() => void selectSearchResult(item)}
@@ -478,7 +472,7 @@ export default function LogFood() {
                   togglingFavorite={isToggling(item)}
                 />
               )) : null}
-            </Card>
+            </View>
             )}
           </View>
         </ScrollView>
@@ -656,16 +650,5 @@ export default function LogFood() {
         />
       ) : null}
     </Screen>
-  )
-}
-
-function EmptyBlock({ icon: Icon, title, subtitle }: { icon: typeof Utensils; title: string; subtitle: string }) {
-  const { colors } = useTheme()
-  return (
-    <View className="items-center px-4 py-14">
-      <Icon size={32} color={colors.txMuted} style={{ opacity: 0.3, marginBottom: 8 }} />
-      <AppText variant="body" color="muted">{title}</AppText>
-      <AppText variant="caption" color="muted" className="mt-1" style={{ opacity: 0.6 }}>{subtitle}</AppText>
-    </View>
   )
 }
