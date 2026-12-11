@@ -789,7 +789,7 @@
     "blankPlaceholder": "Leave blank to use this site",
     "fullUrlHint": "Full URL, e.g. <url>https://lyftr.example.com</url>",
     "testing": "Testing…",
-    "testAndSave": "Test & Save",
+    "testAndSave": "Test & save",
     "current": "Current: {{url}}",
     "usingSite": "Using this site’s address (reverse proxy)",
     "defaultShort": "default",
@@ -830,7 +830,9 @@
       "password": "Password",
       "confirmPassword": "Confirm password",
       "inviteCode": "Invite code",
-      "emailPlaceholder": "you@example.com"
+      "emailPlaceholder": "you@example.com",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     },
     "validation": {
       "emailInvalid": "Enter a valid email address",

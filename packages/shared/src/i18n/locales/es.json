@@ -864,7 +864,9 @@
       "password": "Contraseña",
       "confirmPassword": "Confirmar contraseña",
       "inviteCode": "Código de invitación",
-      "emailPlaceholder": "tu@ejemplo.com"
+      "emailPlaceholder": "tu@ejemplo.com",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña"
     },
     "validation": {
       "emailInvalid": "Ingresa un correo válido",
