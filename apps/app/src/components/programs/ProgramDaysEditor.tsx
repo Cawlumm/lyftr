@@ -145,8 +145,8 @@ export function ProgramDaysEditor({
       })}
 
       <View className="flex-row flex-wrap gap-2">
-        <Button size="sm" variant="secondary" icon={Plus} title={t('programs.form.daysEditor.addWorkoutDay')} onPress={() => addDay(false)} />
-        <Button size="sm" variant="secondary" icon={Moon} title={t('programs.form.daysEditor.addRestDay')} onPress={() => addDay(true)} />
+        <Button variant="secondary" icon={Plus} title={t('programs.form.daysEditor.addWorkoutDay')} onPress={() => addDay(false)} className="grow basis-[150px]" />
+        <Button variant="secondary" icon={Moon} title={t('programs.form.daysEditor.addRestDay')} onPress={() => addDay(true)} className="grow basis-[150px]" />
       </View>
     </View>
   )
