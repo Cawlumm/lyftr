@@ -958,8 +958,16 @@ describe('a session belongs to the account that started it', () => {
   it('restoreSession files the session under the account signed in', async () => {
     const t = owned()
     await t.store().hydrate()
-    t.store().restoreSession({ name: 'Undo', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex, owner: B })
+    t.store().restoreSession({ name: 'Undo', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex })
     expect(t.store().session?.owner).toEqual(A)
+  })
+
+  it('restoreSession refuses a snapshot another account made', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().restoreSession({ name: 'Undo', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex, owner: B })
+    expect(t.store().session).toBeNull()
+    expect(t.storage.dump()[WORKOUT_SESSION_KEY]).toBeUndefined()
   })
 
   it('the finish payload never carries the owner', async () => {

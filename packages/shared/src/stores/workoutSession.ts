@@ -342,8 +342,11 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
 
     // Put a previously-captured session back verbatim (preserves started_at + logged
     // sets) — powers "Undo" after a discard. Unlike startSession it starts nothing new.
+    // A snapshot another account made (an Undo toast left over from before a sign-out) is
+    // refused: restoring it would hand that account's workout to whoever is signed in now.
     restoreSession: (snapshot) => {
       const owner = deps.owner?.()
+      if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
       const session = owner ? { ...snapshot, owner } : snapshot
       saveLocal(session)
       set({ session })

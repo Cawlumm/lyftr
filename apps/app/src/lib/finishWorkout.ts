@@ -50,15 +50,22 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
     state: 'pending',
   }
 
+  // The wait can outlive the sign-in: clear only the session that was finished, never one
+  // an account switch put in the slot meanwhile.
+  const clearFinished = () => {
+    const now = deps.session().session
+    if (!now || (now.client_id ?? clientId) === clientId) cancelSession()
+  }
+
   const saved = await runQueuedSave(deps.outbox, entry, deps.waitMs ?? FINISH_WAIT_MS)
   if (saved.status === 'saved') {
     const { workout } = saved.sent
     deps.setOutcome({ kind: 'saved', workoutId: workout.id, progression: workout.progression })
-    cancelSession()
+    clearFinished()
     return 'saved'
   }
   deps.setOutcome({ kind: 'queued', clientId })
-  cancelSession()
+  clearFinished()
   return 'queued'
 }
 

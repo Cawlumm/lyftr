@@ -3,6 +3,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
 import { useAuthStore, useServerStore, useWorkoutSession } from './lyftr'
+import { useWorkoutOutcome } from './workoutOutcome'
 
 const user = (id: number) => ({ id, email: `u${id}@local.test` }) as never
 const settle = () => new Promise<void>((r) => setTimeout(r, 0))
@@ -73,5 +74,18 @@ describe('a workout in progress follows the account that started it', () => {
     useServerStore.setState({ isHydrated: false })
     await useWorkoutSession.getState().syncOwner()
     expect(useWorkoutSession.getState().session?.name).toBe('Push')
+  })
+
+  it('an undo toast left by one account cannot restore its workout for the next', async () => {
+    await signIn(1)
+    useWorkoutSession.getState().startSession('Push', ex)
+    const discarded = useWorkoutSession.getState().session!
+    useWorkoutSession.getState().cancelSession()
+    useWorkoutOutcome.getState().setOutcome({ kind: 'discarded', session: discarded })
+    useAuthStore.setState({ isAuthenticated: false, user: null })
+    await signIn(2)
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
+    useWorkoutSession.getState().restoreSession(discarded)
+    expect(useWorkoutSession.getState().session).toBeNull()
   })
 })

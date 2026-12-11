@@ -82,15 +82,16 @@ export const useWorkoutSession = createWorkoutSession(storage, {
     return { user_id: auth.user.id, server_url: server.serverUrl }
   },
 })
+// The pending toast goes too: its "Tap to undo" holds the last account's discarded workout.
+const followAccount = () => {
+  useWorkoutOutcome.getState().clear()
+  void useWorkoutSession.getState().syncOwner()
+}
 useAuthStore.subscribe((now, before) => {
-  if (now.isHydrated !== before.isHydrated || now.isAuthenticated !== before.isAuthenticated || now.user?.id !== before.user?.id) {
-    void useWorkoutSession.getState().syncOwner()
-  }
+  if (now.isHydrated !== before.isHydrated || now.isAuthenticated !== before.isAuthenticated || now.user?.id !== before.user?.id) followAccount()
 })
 useServerStore.subscribe((now, before) => {
-  if (now.isHydrated !== before.isHydrated || now.serverUrl !== before.serverUrl) {
-    void useWorkoutSession.getState().syncOwner()
-  }
+  if (now.isHydrated !== before.isHydrated || now.serverUrl !== before.serverUrl) followAccount()
 })
 
 // Rest-timer state derived from the session store above. Logic in @lyftr/shared.

@@ -46,6 +46,15 @@ describe('runFinish', () => {
     expect(t.cancelSession).not.toHaveBeenCalled()
   })
 
+  it('leaves alone a session another account brought in during the wait', async () => {
+    const t = make(async () => ({ outcome: 'sent', workout: { id: 1 } }))
+    const base = t.deps.session()
+    let calls = 0
+    t.deps.session = () => (calls++ === 0 ? base : { ...base, session: { ...base.session!, client_id: 'cid-other' } })
+    await expect(runFinish(t.deps)).resolves.toBe('saved')
+    expect(t.cancelSession).not.toHaveBeenCalled()
+  })
+
   it('an answer in time is today\'s save', async () => {
     const t = make(async () => ({ outcome: 'sent', workout: { id: 42, progression: undefined } }))
     await expect(runFinish(t.deps)).resolves.toBe('saved')
