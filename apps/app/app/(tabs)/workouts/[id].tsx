@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import {
-  ArrowLeft, ChevronRight, Clock, Edit2, Layers, Route, TimerOff, Trash2, TrendingUp,
+  ChevronRight, Clock, Layers, Pencil, Route, TimerOff, Trash2, TrendingUp,
 } from '../../../src/components/ui/icons'
 import { useAsyncAction, displayVolume, displayWeight, weightShort, type Workout, workoutDay, calcVolume, countWorkingSets, countsForWeightStats, exerciseDistance, exerciseVolume, formatDay, formatDistance, formatNumber, workoutDistance, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, ConfirmSheet, ErrorState, Loading, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
-import { interactive, touchTarget } from '../../../src/components/ui/interaction'
+import { AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
+import { PRESS, interactive } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { ExerciseImage } from '../../../src/components/workouts/ExerciseImage'
 import { ExerciseThumb } from '../../../src/components/workouts/superset'
@@ -22,9 +22,6 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 const exercisePath = (exerciseId: number) => `/workouts/exercise/${exerciseId}`
 
 
-// Edit and Delete are 36px tall; only their height needs padding out (Edit is wider than 44).
-const editHit = touchTarget(75, 36)
-
 export default function WorkoutDetail() {
   const pillInset = useSessionPillInset()
   const bp = useBreakpoint()
@@ -35,7 +32,7 @@ export default function WorkoutDetail() {
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const wUnit = weightShort(settings.weight_unit)
   const restOn = settings.rest_enabled ?? true
-  const { colors, accent } = useTheme()
+  const { colors } = useTheme()
 
   const [workout, setWorkout] = useState<Workout | null>(null)
   const [loading, setLoading] = useState(true)
@@ -103,8 +100,6 @@ export default function WorkoutDetail() {
   const totalSets = countWorkingSets(workout)
   const distanceM = workoutDistance(workout)
   const durationMin = Math.round(workout.duration / 60)
-  const backHit = touchTarget(92, 19)
-  const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
   const stats: { key: string; Icon: typeof Clock; label: string; value: string; unit?: string }[] = [
     { key: 'duration', Icon: Clock, label: t('workouts.detail.duration'), value: formatNumber(durationMin, { decimals: 0, grouped: true }), unit: t('workouts.detail.minutesUnit') },
     { key: 'sets', Icon: Layers, label: t('workouts.detail.sets'), value: formatNumber(totalSets, { decimals: 0, grouped: true }) },
@@ -122,50 +117,28 @@ export default function WorkoutDetail() {
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         <View className="gap-5 py-4">
-          {/* Back nav + actions (web's top row) */}
-          <View className="flex-row items-center justify-between">
-            <Pressable
-              onPress={goBack}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              style={backHit.style}
-              className={`active:opacity-60 ${backHit.outer}`}
-            >
-              <View className={`flex-row items-center gap-1.5 rounded-md group-hover/hit:opacity-80 ${backHit.inner}`}>
-                <ArrowLeft size={16} color={colors.txMuted} />
-                <AppText variant="body" color="muted">{t('common.back')}</AppText>
+          <PageHeader
+            back={{ onPress: goBack, label: t('common.back') }}
+            action={
+              <View className="flex-row items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Pencil}
+                  title={t('common.edit')}
+                  accessibilityLabel={t('workouts.detail.editLabel')}
+                  link={linkProps(`/workouts/${workout.id}/edit`, () => router.push(`/workouts/${workout.id}/edit`))}
+                />
+                <IconButton
+                  icon={Trash2}
+                  label={t('workouts.detail.deleteLabel')}
+                  variant="danger"
+                  onPress={() => setConfirming(true)}
+                  disabled={remove.busy}
+                />
               </View>
-            </Pressable>
-            <View className="flex-row items-center gap-2">
-              {/* Clear hierarchy over two competing colored squares: Edit is the
-                  primary action, so it gets a labeled brand pill; Delete stays a
-                  quiet ghost glyph and only turns red at the confirm step (ConfirmSheet).
-                  Both are h-9 so they read as a matched pair. */}
-              <Pressable
-                {...linkProps(`/workouts/${workout.id}/edit`, () => router.push(`/workouts/${workout.id}/edit`))}
-                accessibilityLabel={t('workouts.detail.editLabel')}
-                style={editHit.style}
-                className={`active:scale-95 ${editHit.outer}`}
-              >
-                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 group-hover/hit:bg-brand-500/20 ${editHit.inner}`}>
-                  <Edit2 size={15} color={accent} strokeWidth={2.2} />
-                  <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
-                </View>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('workouts.detail.deleteLabel')}
-                onPress={() => setConfirming(true)}
-                disabled={remove.busy}
-                style={deleteHit.style}
-                className={`${remove.busy ? 'opacity-40' : ''} ${deleteHit.outer}`}
-              >
-                <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-error-500/10 ${remove.busy ? '' : 'group-hover/hit:bg-error-500/10'} ${deleteHit.inner}`}>
-                  <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
-                </View>
-              </Pressable>
-            </View>
-          </View>
+            }
+          />
 
           {/* Delete confirm — slide-up bottom sheet (mirrors web's portal sheet). */}
           <ConfirmSheet
@@ -249,7 +222,7 @@ export default function WorkoutDetail() {
                   // Card surface inlined (not <Card>): its baked-in p-4 can't be
                   // overridden safely (two padding classes = stylesheet-order
                   // roulette) and this card needs edge-to-edge inner sections.
-                  className={`relative overflow-hidden active:scale-[0.99] ${slot.grouped ? '' : `bg-surface-raised border border-surface-border rounded-2xl ${interactive('hover:border-brand-500/40')}`}`}
+                  className={`relative overflow-hidden ${PRESS.card} ${slot.grouped ? '' : `bg-surface-raised border border-surface-border rounded-2xl ${interactive('hover:border-brand-500/40')}`}`}
                 >
                   <View className="flex-row items-center gap-3 p-4">
                     {slot.grouped ? <ExerciseThumb url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} tag={slot.tag} colorIndex={slot.colorIndex} /> : <ExerciseImage url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} />}

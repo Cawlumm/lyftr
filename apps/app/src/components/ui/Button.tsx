@@ -5,6 +5,7 @@ import { useTheme } from '../../theme/useTheme'
 import type { LucideIcon } from './icons'
 import { Icon } from './Icon'
 import { interactive, PRESS, touchTarget } from './interaction'
+import type { linkProps } from './link'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type ButtonSize = 'md' | 'sm'
@@ -25,6 +26,10 @@ interface Props {
   size?: ButtonSize
   /** A 16px glyph left of the label, in the label's colour. */
   icon?: LucideIcon
+  /** A button that opens a page: spread `linkProps(href, go)` so web renders a real <a>. Replaces `onPress`. */
+  link?: ReturnType<typeof linkProps>
+  /** The accessible name when it should say more than the visible title. */
+  accessibilityLabel?: string
   className?: string
 }
 
@@ -57,6 +62,8 @@ export function Button({
   onDisabledPress,
   size = 'md',
   icon,
+  link,
+  accessibilityLabel,
   className = '',
 }: Props) {
   const { accent, isDark, colors } = useTheme()
@@ -108,6 +115,8 @@ export function Button({
       disabled={explains ? undefined : isDisabled}
       accessibilityState={explains ? { disabled: true } : undefined}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      {...link}
       // PRESS.control is the standard press feedback for every tappable (see
       // CONVENTIONS.md "native feel") — it reads as native where hover states can't.
       // px-4 matters only when the button sizes to its own label. Nearly every caller

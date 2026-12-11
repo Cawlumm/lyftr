@@ -5,6 +5,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 import { Text } from 'react-native'
 import { Button } from './Button'
+import { linkProps } from './link'
 import type { LucideIcon } from './icons'
 
 const Glyph = (() => <Text>glyph</Text>) as unknown as LucideIcon
@@ -49,5 +50,17 @@ describe('Button', () => {
     await render(<Button title="Start" size="sm" disabled onPress={onPress} />)
     await fireEvent.press(screen.getByRole('button', { name: 'Start' }))
     expect(onPress).not.toHaveBeenCalled()
+  })
+
+  it('accessibilityLabel names the button instead of its title', async () => {
+    await render(<Button title="Start" accessibilityLabel="Start workout" onPress={jest.fn()} />)
+    expect(screen.getByRole('button', { name: 'Start workout' })).toBeTruthy()
+  })
+
+  it('a link button goes through the link press handler', async () => {
+    const go = jest.fn()
+    await render(<Button title="Edit" link={linkProps('/x/edit', go)} />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit' }))
+    expect(go).toHaveBeenCalledTimes(1)
   })
 })

@@ -4,16 +4,13 @@ import { Dumbbell, Plus } from '../ui/icons'
 import {
   moveItem, normaliseSupersets, occurrenceKeys, useTranslation, type Exercise,
 } from '@lyftr/shared'
-import { EmptyState, TOUCH_MIN, touchTarget } from '../ui'
+import { Button, EmptyState } from '../ui'
 import { ExerciseFormList } from '../workouts/ExerciseFormCard'
 import { ExercisePicker } from '../workouts/ExercisePicker'
 import { ReorderButton, ReorderExercisesSheet } from '../workouts/ReorderExercisesSheet'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useTheme } from '../../theme/useTheme'
 import type { DayExerciseDraft } from './types'
-
-// Full width, so only the 36px height is padded out.
-const ADD_EXERCISE = touchTarget(TOUCH_MIN, 36)
 
 interface Props {
   exercises: DayExerciseDraft[]
@@ -93,17 +90,7 @@ export function DayExercisesEditor({
   return (
     <View>
       <View className="mb-3 flex-row items-center gap-2">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setShowPicker(true)}
-          style={ADD_EXERCISE.style}
-          className={`flex-1 active:scale-95 ${ADD_EXERCISE.outer}`}
-        >
-          <View className={`flex-row items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2.5 group-hover/hit:bg-primary-hover ${ADD_EXERCISE.inner}`}>
-            <Plus size={13} color="#ffffff" />
-            <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
-          </View>
-        </Pressable>
+        <Button size="sm" icon={Plus} title={t('common.addExercise')} onPress={() => setShowPicker(true)} className="flex-1" />
         {exercises.length > 1 ? <ReorderButton onPress={openReorder} /> : null}
       </View>
 

@@ -1316,7 +1316,7 @@
       "empty": {
         "titleNone": "Aún no hay entrenamientos",
         "title": "No se encontraron entrenamientos",
-        "startHint": "Registra un entrenamiento para empezar"
+        "startOrLogHint": "Empieza uno ahora o registra uno que ya hiciste."
       },
       "loadFailed": "No se pudieron cargar tus entrenamientos",
       "errorSubject": "tus entrenamientos"
