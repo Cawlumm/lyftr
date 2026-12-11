@@ -89,7 +89,7 @@ test.describe('Exercise Detail', () => {
 
   test('muscle diagram renders', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Muscles Worked')).toBeVisible()
+    await expect(page.getByText('Muscles worked')).toBeVisible()
   })
 })
 

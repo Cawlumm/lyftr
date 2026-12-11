@@ -46,7 +46,7 @@ test.beforeAll(async ({ request, workerAuth }) => {
   expect(res.ok()).toBeTruthy()
 })
 
-const weightChart = (page: Page) => page.getByRole('img', { name: 'Weight Progression' })
+const weightChart = (page: Page) => page.getByRole('img', { name: 'Weight progression' })
 const tip = (page: Page) => page.getByRole('tooltip')
 const isFocused = (l: Locator) => l.evaluate(el => el === document.activeElement)
 const enDay = (daysAgo: number) =>
@@ -116,13 +116,13 @@ test.describe('at 1280px', () => {
 
   test('screen readers get every value as a list', async ({ page }) => {
     await openWeight(page)
-    const list = page.getByRole('list', { name: 'Weight Progression' })
+    const list = page.getByRole('list', { name: 'Weight progression' })
     await expect(list.getByRole('listitem').filter({ hasText: `${OLDEST.lbs} lb` })).toHaveCount(1)
   })
 
   test('the dashboard volume chart reads its bars', async ({ page }, testInfo) => {
     await page.goto('/')
-    const chart = page.getByRole('img', { name: 'Volume Trend' })
+    const chart = page.getByRole('img', { name: 'Volume trend' })
     await expect(chart).toBeVisible()
     await tabTo(page, chart)
     await page.keyboard.press('End')
@@ -183,7 +183,7 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/nutrition')
     await page.getByRole('button', { name: 'Trends', exact: true }).click()
-    const chart = page.getByRole('img', { name: 'Macro History' })
+    const chart = page.getByRole('img', { name: 'Macro history' })
     await expect(chart).toBeVisible()
     await chart.focus()
     await page.keyboard.press('End')

@@ -94,7 +94,7 @@ describe('ProgramPicker (mobile)', () => {
     // The unnamed day sits at cycle position 2 -> "Day 3", NOT "Day 2" (the
     // rest-filtered loop index) - regression guard for the dayLabel(day, i) bug.
     expect(screen.getByText('Day 3')).toBeTruthy()
-    expect(screen.queryByText('Rest Day')).toBeNull()
+    expect(screen.queryByText('Rest day')).toBeNull()
   })
 
   it('marks the due day with a TODAY chip in the day step', async () => {
@@ -118,7 +118,7 @@ describe('ProgramPicker (mobile)', () => {
     await open([multiDay()])
     await fireEvent.press(await screen.findByText('PPL'))
     await fireEvent.press(screen.getByRole('button', { name: 'Close program picker' }))
-    expect(screen.getByText('Load from Program')).toBeTruthy()
+    expect(screen.getByText('Load from program')).toBeTruthy()
     expect(screen.queryByText('Pick a day to pre-fill exercises')).toBeNull()
   })
 
