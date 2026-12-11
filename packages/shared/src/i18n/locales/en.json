@@ -346,6 +346,16 @@
         }
       }
     },
+    "hosting": {
+      "title": "Hosting",
+      "cloudStatus": "Your account is on Lyftr Cloud.",
+      "toSelfTitle": "Switch to your own server?",
+      "toSelfMessage": "You'll be signed out of Lyftr Cloud. On the sign-in screen, enter your server's address and sign in there. Your Lyftr Cloud account and its data stay as they are.",
+      "toCloudTitle": "Switch to Lyftr Cloud?",
+      "toCloudMessage": "You'll be signed out of {{host}}. Lyftr Cloud is a separate account; your data stays on your server.",
+      "confirm": "Switch",
+      "failed": "Couldn't sign out. Try again."
+    },
     "server": {
       "title": "Server",
       "webTitle": "Self-Hosted Instance",
@@ -785,6 +795,15 @@
     "current": "Current: {{url}}",
     "usingSite": "Using this site’s address (reverse proxy)",
     "defaultShort": "default",
+    "choice": {
+      "label": "Where your account is hosted",
+      "cloud": "Lyftr Cloud",
+      "selfHosted": "Self-hosted",
+      "cloudCaption": "Hosted for you. Nothing to set up.",
+      "selfHostedCaption": "Enter the address of the Lyftr server you run.",
+      "connect": "Connect",
+      "urlRequired": "Enter your server's address, or choose Lyftr Cloud."
+    },
     "status": {
       "invalidUrlExample": "Include http:// or https:// — e.g. http://192.168.1.10:3000",
       "invalidUrl": "Include http:// or https://",

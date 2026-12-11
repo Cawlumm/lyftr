@@ -8,6 +8,7 @@ import {
   createUseDisplayName,
   createAuthStore,
   createServerStore,
+  cloudServerUrl,
   createSettingsStore,
   createThemeStore,
   createLanguageStore,
@@ -22,7 +23,12 @@ import {
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
 
+// Web's own origin is its server, so it never offers the cloud. Unset on every build until the
+// hosted service exists; then the app is exactly as before.
+const defaultServerUrl = Platform.OS === 'web' ? '' : cloudServerUrl(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL)
+
 export const client = createClient(storage, {
+  defaultServerUrl,
   // A failed refresh means the session is dead. Say that ONCE, in the one place that
   // owns it - the store - and let app/_layout.tsx's gate move the user. This used to
   // also call router.replace('/login') while leaving isAuthenticated true, so the gate
@@ -42,7 +48,7 @@ export const client = createClient(storage, {
 })
 
 export const useAuthStore = createAuthStore(client, storage)
-export const useServerStore = createServerStore(storage)
+export const useServerStore = createServerStore(storage, { defaultServerUrl })
 // Ask the OS, not Intl: Hermes doesn't expose the device zone to JavaScript, so a
 // polyfilled Intl.DateTimeFormat().resolvedOptions().timeZone reports "UTC" on
 // every phone — which would look like the feature worked while doing nothing.

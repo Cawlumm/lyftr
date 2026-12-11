@@ -3,12 +3,13 @@ import { Linking, Platform, Text, View } from 'react-native'
 import { Link } from 'expo-router'
 import { AuthScaffold } from '../AuthScaffold'
 import { Checkbox, PasswordRule, linkProps } from '../ui'
-import { IconInput, GradientButton, AuthError, ServerRow, Footer } from '../authui'
+import { IconInput, GradientButton, AuthError, Footer } from '../authui'
 import {
-  apiErrorCode, inviteRequired, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
+  apiErrorCode, inviteRequired, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
 import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
+import { ServerChoice } from './ServerChoice'
 import { useTheme } from '../../theme/useTheme'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
@@ -79,6 +80,7 @@ export function RegisterScreen() {
   // the server changes on this screen, or its terms do, neither carries over: a box ticked for
   // other terms would send consent nobody gave to these.
   const serverUrl = useServerStore((s) => s.serverUrl)
+  const urlStep = useServerStore(needsOwnServerUrl)
   const termsUrl = terms?.terms
   const privacyUrl = terms?.privacy
   useEffect(() => {
@@ -129,11 +131,35 @@ export function RegisterScreen() {
   const shownError = localError || error
 
   // A closed server explains itself instead of letting someone fill in three fields and
-  // meet a 403 on submit. ServerRow stays: they may just be pointed at the wrong server.
-  if (!registrationOpen(info)) {
+  // meet a 403 on submit. The server choice stays: they may just be pointed at the wrong server.
+  // Until a server is saved, what /info says is the cloud's, not theirs: the URL step comes first.
+  const closed = !urlStep && !registrationOpen(info)
+  // A password typed for one server is not carried to another.
+  const choice = <ServerChoice onChange={() => { clearError(); setLocalError(null); setPassword(''); setPasswordConfirm('') }} />
+  const signInFooter = (
+    <Footer>
+      <View style={{ flexDirection: 'row', gap: 5 }}>
+        <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.register.haveAccountShort')}</Text>
+        <Link href="/login" style={{ color: accent, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 14 }}>
+          {t('auth.register.signInLink')}
+        </Link>
+      </View>
+    </Footer>
+  )
+
+  if (urlStep) {
+    return (
+      <AuthScaffold heading={t('auth.register.heading')} subtitle={t('auth.register.subtitleNative')}>
+        {choice}
+        {signInFooter}
+      </AuthScaffold>
+    )
+  }
+
+  if (closed) {
     return (
       <AuthScaffold heading={t('auth.register.closedHeading')} subtitle={t('auth.closed.notice')}>
-        <ServerRow />
+        {choice}
         <Text
           style={{
             color: colors.txSecondary,
@@ -163,7 +189,7 @@ export function RegisterScreen() {
 
   return (
     <AuthScaffold heading={t('auth.register.heading')} subtitle={t('auth.register.subtitleNative')}>
-      <ServerRow />
+      {choice}
       <IconInput
         id="email"
         label={t('auth.field.email')}
@@ -228,14 +254,7 @@ export function RegisterScreen() {
       ) : null}
       {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
       <GradientButton title={t('auth.register.submit')} onPress={submit} loading={loading} disabled={!rules.ready} />
-      <Footer>
-        <View style={{ flexDirection: 'row', gap: 5 }}>
-          <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.register.haveAccountShort')}</Text>
-          <Link href="/login" style={{ color: accent, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 14 }}>
-            {t('auth.register.signInLink')}
-          </Link>
-        </View>
-      </Footer>
+      {signInFooter}
     </AuthScaffold>
   )
 }

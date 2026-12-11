@@ -372,6 +372,16 @@
         }
       }
     },
+    "hosting": {
+      "title": "Alojamiento",
+      "cloudStatus": "Tu cuenta está en Lyftr Cloud.",
+      "toSelfTitle": "¿Cambiar a tu propio servidor?",
+      "toSelfMessage": "Se cerrará tu sesión en Lyftr Cloud. En la pantalla de inicio de sesión, escribe la dirección de tu servidor e inicia sesión allí. Tu cuenta de Lyftr Cloud y sus datos se quedan como están.",
+      "toCloudTitle": "¿Cambiar a Lyftr Cloud?",
+      "toCloudMessage": "Se cerrará tu sesión en {{host}}. Lyftr Cloud es una cuenta aparte; tus datos se quedan en tu servidor.",
+      "confirm": "Cambiar",
+      "failed": "No se pudo cerrar la sesión. Inténtalo de nuevo."
+    },
     "server": {
       "title": "Servidor",
       "webTitle": "Instancia autoalojada",
@@ -817,6 +827,15 @@
     "current": "Actual: {{url}}",
     "usingSite": "Usando la dirección de este sitio (proxy inverso)",
     "defaultShort": "predeterminado",
+    "choice": {
+      "label": "Dónde se aloja tu cuenta",
+      "cloud": "Lyftr Cloud",
+      "selfHosted": "Autoalojado",
+      "cloudCaption": "Alojado por nosotros. Nada que configurar.",
+      "selfHostedCaption": "Escribe la dirección del servidor de Lyftr que administras.",
+      "connect": "Conectar",
+      "urlRequired": "Escribe la dirección de tu servidor o elige Lyftr Cloud."
+    },
     "status": {
       "invalidUrlExample": "Incluye http:// o https:// — p. ej. http://192.168.1.10:3000",
       "invalidUrl": "Incluye http:// o https://",

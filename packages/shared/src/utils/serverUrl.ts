@@ -67,3 +67,13 @@ export const isMixedContentBlocked = (serverUrl: string): boolean => {
     return false
   }
 }
+
+// The hosted-service address a build may offer. Anything that is not https (or loopback,
+// for local testing) reads as "no cloud": a plain-http cloud would carry every credential
+// in the clear. The caller passes the build-time value; this module never reads env.
+export const cloudServerUrl = (raw: string | undefined | null): string => {
+  const url = normalizeServerUrl(raw ?? '')
+  if (!url) return ''
+  if (url.startsWith('https://')) return url
+  return isInsecureServerUrl(url) ? '' : url
+}
