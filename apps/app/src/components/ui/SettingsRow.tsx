@@ -75,7 +75,7 @@ export function SettingsRow({
           <Glyph icon={Icon} size="md" color={iconColor} />
         </View>
       ) : null}
-      <View className="flex-1 pr-3">
+      <View className="min-w-[40%] flex-1 pr-3">
         <AppText variant="bodySemibold" color={destructive ? 'error' : undefined}>
           {label}
         </AppText>
@@ -86,7 +86,7 @@ export function SettingsRow({
         ) : null}
       </View>
       {right ? right : value ? (
-        <AppText variant="body" color="muted" numberOfLines={1} className="max-w-[56%]">
+        <AppText variant="body" color="muted" numberOfLines={1} className="max-w-[56%] shrink">
           {value}
         </AppText>
       ) : null}
