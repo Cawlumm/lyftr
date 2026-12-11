@@ -220,9 +220,13 @@ export type OutboxVerdict = 'retry' | 'auth' | 'rejected' | 'gone' | 'lapsed'
 // What a failed upload of a queued workout means for the entry. Only our own server's
 // `{error, code}` envelope is a refusal of THIS workout; anything else, a proxy's 404, a
 // gateway's 4xx page, silence, is the path to the server failing, and the entry stays
-// pending. A coded 410 (WORKOUT_DELETED, ENTRY_DELETED) is the one answer that is not a refusal: the
-// entry was saved and then deleted, so it is done. A coded 402 (the plan has ended) is `lapsed`: the entry is kept pending and the pass stops, like 401, because it will upload once the person renews; a proxy's 402 page is `retry`. 401 is its own answer: the interceptor already tried the refresh, so the entry
-// is kept and flushing stops, but nothing here signs anyone out. A success never gets here.
+// pending. Three coded answers are not refusals:
+//   410 (WORKOUT_DELETED, ENTRY_DELETED): the entry was saved and then deleted, so it is done.
+//   402 (the plan has ended): `lapsed`. The server will take the entry once the person
+//       renews, so it is kept pending and the pass stops; a proxy's 402 page is `retry`.
+//   401: the interceptor already tried the refresh, so the entry is kept and flushing
+//       stops, but nothing here signs anyone out.
+// A success never gets here.
 export const outboxVerdict = (err: any): OutboxVerdict => {
   const status = err?.response?.status
   if (typeof status !== 'number') return 'retry'
