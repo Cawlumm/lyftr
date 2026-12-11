@@ -2120,10 +2120,6 @@
       "start": "Empezar",
       "resume": "Continuar"
     },
-    "activeSession": {
-      "title": "Entrenamiento en curso",
-      "tapToResume": "{{name}} — toca para continuar"
-    },
     "upNext": {
       "label": "A continuación · {{name}}",
       "viewRoutine": "Ver {{name}}",
@@ -2243,6 +2239,22 @@
       "changeDateOrNote": "+ Cambiar la fecha o agregar una nota",
       "date": "Fecha",
       "note": "Nota"
+    },
+    "getStarted": {
+      "title": "Empieza aquí",
+      "subtitle": "Tres formas rápidas de empezar.",
+      "workout": {
+        "title": "Empieza tu primer entrenamiento",
+        "hint": "En blanco o desde un programa"
+      },
+      "program": {
+        "title": "Elige un programa",
+        "hint": "Planifica tu semana una vez y solo aparece"
+      },
+      "weight": {
+        "title": "Registra tu peso de hoy",
+        "hint": "Un número, diez segundos"
+      }
     }
   },
   "yearReview": {
