@@ -13,6 +13,8 @@ import { utcOffsetMinutes } from '../utils/dateUtils'
 // is a drop-in. Exported so tests (and hydration seeding) can reference them.
 export const WORKOUT_SESSION_KEY = 'lyftr_active_session'
 export const GYM_UI_KEY = 'lyftr_gym_ui'
+// Sessions of accounts other than the one signed in: kept for their owner, never shown to anyone else.
+export const PARKED_SESSIONS_KEY = 'lyftr_parked_sessions'
 
 // A fresh, unlogged set: the one place that spells the fields out.
 export const blankSessionSet = (setNumber: number): types.ActiveSessionSet => ({
@@ -51,6 +53,41 @@ export const isActiveSession = (val: unknown): val is types.ActiveSession =>
   && Array.isArray(val.exercises)
   && val.exercises.every(ex => isRecord(ex) && Array.isArray(ex.sets))
 
+const isSessionOwner = (v: unknown): v is types.SessionOwner =>
+  isRecord(v) && typeof v.user_id === 'number' && Number.isFinite(v.user_id) && typeof v.server_url === 'string'
+
+const sameOwner = (a?: types.SessionOwner | null, b?: types.SessionOwner | null) =>
+  !!a && !!b && a.user_id === b.user_id && a.server_url === b.server_url
+
+// A malformed owner makes the session unowned rather than unreadable: losing the claim beats losing the workout.
+function readableSession(val: unknown): types.ActiveSession | null {
+  if (!isActiveSession(val)) return null
+  if ('owner' in val && !isSessionOwner(val.owner)) delete val.owner
+  // A session saved before ids existed gets one now, so finishing it is as retry-safe as any other.
+  if (typeof val.client_id !== 'string' || !val.client_id) val.client_id = uuidV4()
+  return val
+}
+
+function parseParked(raw: string | null): types.ActiveSession[] {
+  if (!raw) return []
+  let val: unknown
+  try {
+    val = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(val)) return []
+  const byOwner: types.ActiveSession[] = []
+  for (const item of val) {
+    const session = readableSession(item)
+    if (!session?.owner) continue
+    const at = byOwner.findIndex(p => sameOwner(p.owner, session.owner))
+    if (at >= 0) byOwner[at] = session
+    else byOwner.push(session)
+  }
+  return byOwner
+}
+
 function parseSession(raw: string | null): { session: types.ActiveSession; minted: boolean } | null {
   if (!raw) return null
   let val: unknown
@@ -59,11 +96,10 @@ function parseSession(raw: string | null): { session: types.ActiveSession; minte
   } catch {
     return null
   }
-  if (!isActiveSession(val)) return null
-  // A session saved before ids existed gets one now, so finishing it is as retry-safe as any other.
-  const minted = typeof val.client_id !== 'string' || !val.client_id
-  if (minted) val.client_id = uuidV4()
-  return { session: val, minted }
+  const hadId = isRecord(val) && typeof val.client_id === 'string' && !!val.client_id
+  const session = readableSession(val)
+  if (!session) return null
+  return { session, minted: !hadId }
 }
 
 function parseGymUi(raw: string | null): GymUiState {
@@ -124,6 +160,9 @@ export interface WorkoutSessionStore {
   unlinkFromNext: (exIdx: number) => void
   buildPayload: () => any
   cancelSession: () => void
+  // The one place that decides whose session is in the slot: the signed-in account's, or none.
+  // Another account's goes to the parked list and comes back when its owner signs in again.
+  syncOwner: () => Promise<void>
   openGym: () => void
   minimizeGym: () => void
   setGymState: (phase: GymPhase, exIdx: number, setIdx: number) => void
@@ -154,7 +193,12 @@ const CLEARED_REST = {
 
 // Factory — bind the store to a platform storage adapter (no API client: the store
 // only builds the finish payload; the caller posts it). Mirrors createThemeStore.
-export function createWorkoutSession(storage: StorageAdapter) {
+export interface WorkoutSessionDeps {
+  // Who is signed in on which server; null while signed out or not yet known, which means "change nothing".
+  owner?: () => types.SessionOwner | null
+}
+
+export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessionDeps = {}) {
   // Fire-and-forget persistence: actions keep the web's synchronous signatures, and
   // Zustand state is the read model — storage is only the crash/relaunch backup.
   const saveLocal = (session: types.ActiveSession | null) => {
@@ -164,6 +208,8 @@ export function createWorkoutSession(storage: StorageAdapter) {
   const saveGymUi = (s: GymUiState) => {
     void storage.set(GYM_UI_KEY, JSON.stringify(s))
   }
+
+  let ownerChain: Promise<void> = Promise.resolve()
 
   return create<WorkoutSessionStore>((set, get) => ({
     session: null,
@@ -190,6 +236,51 @@ export function createWorkoutSession(storage: StorageAdapter) {
       // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
       // user decides per-launch whether the gym sheet is expanded).
       set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
+      await get().syncOwner()
+    },
+
+    syncOwner: () => {
+      const me = deps.owner?.() ?? null
+      const { isHydrated, session: current } = get()
+      if (!isHydrated || !me) return Promise.resolve()
+      if (current && !current.owner) {
+        const claimed = { ...current, owner: me }
+        saveLocal(claimed)
+        set({ session: claimed })
+        return Promise.resolve()
+      }
+      const mineInSlot = !!current && sameOwner(current.owner, me)
+      const outgoing = current && !mineInSlot ? current : null
+      // Before any await: no render may show the other account's workout.
+      if (outgoing) {
+        set({ session: null, gymOpen: false, gymPhase: 'overview', gymExIdx: 0, gymSetIdx: 0, ...CLEARED_REST })
+      }
+      const writeParked = (list: types.ActiveSession[]) =>
+        list.length ? storage.set(PARKED_SESSIONS_KEY, JSON.stringify(list)) : storage.remove(PARKED_SESSIONS_KEY)
+      const run = async () => {
+        let parked = parseParked(await storage.get(PARKED_SESSIONS_KEY))
+        if (mineInSlot) {
+          if (parked.some(p => sameOwner(p.owner, me))) await writeParked(parked.filter(p => !sameOwner(p.owner, me)))
+          return
+        }
+        if (outgoing) {
+          parked = [...parked.filter(p => !sameOwner(p.owner, outgoing.owner)), outgoing]
+          await writeParked(parked)
+        }
+        // Someone else signed in again while this was writing: their own sync runs next.
+        if (!sameOwner(deps.owner?.(), me) || get().session) return
+        const mine = parked.find(p => sameOwner(p.owner, me))
+        if (!mine) {
+          await Promise.all([storage.remove(WORKOUT_SESSION_KEY), storage.remove(GYM_UI_KEY)])
+          return
+        }
+        set({ session: mine })
+        await storage.set(WORKOUT_SESSION_KEY, JSON.stringify(mine))
+        await storage.remove(GYM_UI_KEY)
+        await writeParked(parked.filter(p => p !== mine))
+      }
+      ownerChain = ownerChain.then(run).catch(() => {})
+      return ownerChain
     },
 
     // No rest while a set stopwatch runs: the person is mid-set.
@@ -234,6 +325,7 @@ export function createWorkoutSession(storage: StorageAdapter) {
     },
 
     startSession: (name, exercises, programId, programDayId) => {
+      const owner = deps.owner?.()
       const session: types.ActiveSession = {
         name,
         started_at: new Date().toISOString(),
@@ -242,6 +334,7 @@ export function createWorkoutSession(storage: StorageAdapter) {
         exercises,
         program_id: programId,
         program_day_id: programDayId,
+        ...(owner && { owner }),
       }
       saveLocal(session)
       set({ session })
@@ -249,7 +342,12 @@ export function createWorkoutSession(storage: StorageAdapter) {
 
     // Put a previously-captured session back verbatim (preserves started_at + logged
     // sets) — powers "Undo" after a discard. Unlike startSession it starts nothing new.
-    restoreSession: (session) => {
+    // A snapshot another account made (an Undo toast left over from before a sign-out) is
+    // refused: restoring it would hand that account's workout to whoever is signed in now.
+    restoreSession: (snapshot) => {
+      const owner = deps.owner?.()
+      if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
+      const session = owner ? { ...snapshot, owner } : snapshot
       saveLocal(session)
       set({ session })
     },

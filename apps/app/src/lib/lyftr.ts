@@ -71,8 +71,28 @@ const detectLanguages = () => Localization.getLocales().map((l) => l.languageTag
 export const useLanguageStore = createLanguageStore(storage, detectLanguages)
 // Workout session state (active workout + gym UI position) — device-local via
 // AsyncStorage; rest-timer state is in-memory only (see the store).
-export const useWorkoutSession = createWorkoutSession(storage)
-
+//
+// A session belongs to the account that started it: the same user + server pair the outboxes key on.
+// Unknown (not hydrated yet) or signed out is null, which the store reads as "change nothing".
+export const useWorkoutSession = createWorkoutSession(storage, {
+  owner: () => {
+    const auth = useAuthStore.getState()
+    const server = useServerStore.getState()
+    if (!auth.isHydrated || !server.isHydrated || !auth.isAuthenticated || !auth.user) return null
+    return { user_id: auth.user.id, server_url: server.serverUrl }
+  },
+})
+// The pending toast goes too: its "Tap to undo" holds the last account's discarded workout.
+const followAccount = () => {
+  useWorkoutOutcome.getState().clear()
+  void useWorkoutSession.getState().syncOwner()
+}
+useAuthStore.subscribe((now, before) => {
+  if (now.isHydrated !== before.isHydrated || now.isAuthenticated !== before.isAuthenticated || now.user?.id !== before.user?.id) followAccount()
+})
+useServerStore.subscribe((now, before) => {
+  if (now.isHydrated !== before.isHydrated || now.serverUrl !== before.serverUrl) followAccount()
+})
 
 // Rest-timer state derived from the session store above. Logic in @lyftr/shared.
 export const useRestTimer = createUseRestTimer(useWorkoutSession)

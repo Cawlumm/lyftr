@@ -1,4 +1,5 @@
-import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY } from './workoutSession'
+import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY, PARKED_SESSIONS_KEY } from './workoutSession'
+import type { SessionOwner } from '../types'
 import { utcOffsetMinutes } from '../utils/dateUtils'
 import { createMemoryStorage } from '../testing/memoryStorage'
 
@@ -799,5 +800,190 @@ describe('workoutSession client id and offset', () => {
     await store().hydrate()
     await Promise.resolve()
     expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).client_id).toBe(store().session!.client_id)
+  })
+})
+
+describe('a session belongs to the account that started it', () => {
+  const A: SessionOwner = { user_id: 1, server_url: 'https://a.example' }
+  const B: SessionOwner = { user_id: 2, server_url: 'https://a.example' }
+  const ex = [{ exercise_id: 1, exercise: { id: 1, name: 'Bench' }, sets: [{ set_number: 1, target_reps: 5, target_weight: 100, actual_reps: 5, actual_weight: 100, completed: true }] }] as any
+
+  function owned(seed: Record<string, string> = {}) {
+    const storage = createMemoryStorage(seed)
+    let who: SessionOwner | null = A
+    const useStore = createWorkoutSession(storage, { owner: () => who })
+    return { storage, useStore, store: () => useStore.getState(), as: (o: SessionOwner | null) => { who = o } }
+  }
+  const parked = (storage: ReturnType<typeof createMemoryStorage>) => JSON.parse(storage.dump()[PARKED_SESSIONS_KEY] ?? '[]')
+  const settle = () => new Promise<void>(r => setTimeout(r, 0))
+
+  it('startSession records who is signed in and on which server', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    expect(t.store().session?.owner).toEqual(A)
+    expect(JSON.parse(t.storage.dump()[WORKOUT_SESSION_KEY]).owner).toEqual(A)
+  })
+
+  it('signing out keeps the session, and the same account finds it again', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    t.as(null)
+    await t.store().syncOwner()
+    expect(t.store().session?.name).toBe('Push')
+    t.as(A)
+    await t.store().syncOwner()
+    expect(t.store().session?.name).toBe('Push')
+    expect(parked(t.storage)).toEqual([])
+  })
+
+  it('another account does not see the session, and it is kept for its owner', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    t.as(B)
+    await t.store().syncOwner()
+    expect(t.store().session).toBeNull()
+    expect(t.storage.dump()[WORKOUT_SESSION_KEY]).toBeUndefined()
+    expect(parked(t.storage).map((s: any) => [s.name, s.owner])).toEqual([['Push', A]])
+  })
+
+  it('the owner signing back in gets the workout back, sets and start time intact', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    const before = t.store().session!
+    t.as(B)
+    await t.store().syncOwner()
+    t.as(A)
+    await t.store().syncOwner()
+    expect(t.store().session).toEqual(before)
+    expect(JSON.parse(t.storage.dump()[WORKOUT_SESSION_KEY])).toEqual(before)
+    expect(t.storage.dump()[PARKED_SESSIONS_KEY]).toBeUndefined()
+  })
+
+  it('the same user id on a different server is a different owner', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    t.as({ user_id: 1, server_url: 'https://b.example' })
+    await t.store().syncOwner()
+    expect(t.store().session).toBeNull()
+    expect(parked(t.storage)).toHaveLength(1)
+  })
+
+  it('each account keeps its own session across switches', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('A workout', ex)
+    t.as(B)
+    await t.store().syncOwner()
+    t.store().startSession('B workout', ex)
+    t.as(A)
+    await t.store().syncOwner()
+    expect(t.store().session?.name).toBe('A workout')
+    t.as(B)
+    await t.store().syncOwner()
+    expect(t.store().session?.name).toBe('B workout')
+    expect(parked(t.storage).map((s: any) => s.name)).toEqual(['A workout'])
+  })
+
+  it('a session from an older build is claimed by the account signed in', async () => {
+    const t = owned({ [WORKOUT_SESSION_KEY]: JSON.stringify({ name: 'Old', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex }) })
+    await t.store().hydrate()
+    expect(t.store().session?.owner).toEqual(A)
+    expect(JSON.parse(t.storage.dump()[WORKOUT_SESSION_KEY]).owner).toEqual(A)
+  })
+
+  it('nothing moves while the signed-in account is not known', async () => {
+    const t = owned({ [WORKOUT_SESSION_KEY]: JSON.stringify({ name: 'Old', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex }) })
+    t.as(null)
+    await t.store().hydrate()
+    expect(t.store().session?.owner).toBeUndefined()
+    expect(t.store().session?.name).toBe('Old')
+  })
+
+  it("the other account's session is gone from memory before any storage call settles", async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    t.store().openGym()
+    t.as(B)
+    const done = t.store().syncOwner()
+    expect(t.store().session).toBeNull()
+    expect(t.store().gymOpen).toBe(false)
+    await done
+  })
+
+  it('a session started while the switch is still writing is not overwritten', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('A workout', ex)
+    t.as(B)
+    const done = t.store().syncOwner()
+    t.store().startSession('B workout', ex)
+    await done
+    expect(t.store().session?.name).toBe('B workout')
+    expect(parked(t.storage).map((s: any) => s.name)).toEqual(['A workout'])
+  })
+
+  it('a parked copy of the session in the slot is dropped (crash between writes)', async () => {
+    const s = { name: 'Push', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex, owner: A }
+    const t = owned({ [WORKOUT_SESSION_KEY]: JSON.stringify(s), [PARKED_SESSIONS_KEY]: JSON.stringify([s]) })
+    await t.store().hydrate()
+    await settle()
+    expect(t.store().session?.name).toBe('Push')
+    expect(t.storage.dump()[PARKED_SESSIONS_KEY]).toBeUndefined()
+  })
+
+  it('an unreadable parked entry costs only itself', async () => {
+    const good = { name: 'Mine', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex, owner: A }
+    const t = owned({ [PARKED_SESSIONS_KEY]: JSON.stringify([{ name: 5 }, 'junk', { ...good, owner: 'x' }, good]) })
+    await t.store().hydrate()
+    expect(t.store().session?.name).toBe('Mine')
+    const bad = owned({ [PARKED_SESSIONS_KEY]: '{{{' })
+    await bad.store().hydrate()
+    expect(bad.store().session).toBeNull()
+  })
+
+  it('a malformed owner reads as no owner', async () => {
+    const t = owned({ [WORKOUT_SESSION_KEY]: JSON.stringify({ name: 'Old', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex, owner: { user_id: 'one' } }) })
+    t.as(null)
+    await t.store().hydrate()
+    expect(t.store().session?.name).toBe('Old')
+    expect(t.store().session?.owner).toBeUndefined()
+  })
+
+  it('restoreSession files the session under the account signed in', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().restoreSession({ name: 'Undo', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex })
+    expect(t.store().session?.owner).toEqual(A)
+  })
+
+  it('restoreSession refuses a snapshot another account made', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().restoreSession({ name: 'Undo', started_at: '2026-01-01T00:00:00.000Z', client_id: 'c1', exercises: ex, owner: B })
+    expect(t.store().session).toBeNull()
+    expect(t.storage.dump()[WORKOUT_SESSION_KEY]).toBeUndefined()
+  })
+
+  it('the finish payload never carries the owner', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    expect(JSON.stringify(t.store().buildPayload())).not.toContain('owner')
+  })
+
+  it('with no owner binding the store behaves as before', async () => {
+    const { store, storage } = setup()
+    await store().hydrate()
+    store().startSession('Push', ex)
+    expect(store().session?.owner).toBeUndefined()
+    await store().syncOwner()
+    expect(store().session?.name).toBe('Push')
+    expect(storage.dump()[PARKED_SESSIONS_KEY]).toBeUndefined()
   })
 })

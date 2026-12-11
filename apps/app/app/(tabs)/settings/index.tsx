@@ -46,7 +46,7 @@ import {
   Toggle,
   type ToastVariant,
 } from '../../../src/components/ui'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../../../src/lib/lyftr'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
@@ -154,6 +154,8 @@ export default function SettingsScreen() {
       await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
       await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
     }
+    // Their workout in progress is theirs alone and can never be finished now.
+    useWorkoutSession.getState().cancelSession()
     // logout flips isAuthenticated; the root layout's Stack.Protected guard then makes
     // (tabs) unreachable and expo-router moves the user to sign-in. Nothing routes by hand.
     await logout()
