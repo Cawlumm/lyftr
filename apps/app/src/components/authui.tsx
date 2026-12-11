@@ -26,7 +26,6 @@ const FONT = {
   body: 'PlusJakartaSans_600SemiBold',
   btn: 'PlusJakartaSans_800ExtraBold',
 }
-const LABEL_COLOR = '#94a3b8' // legible on both light + dark surfaces (native; web uses txMuted, which is AA there)
 
 // Dark/light labelled input with a leading icon (+ optional password eye).
 export function IconInput({
@@ -37,6 +36,7 @@ export function IconInput({
 }: TextInputProps & { label: string; icon: 'mail' | 'lock' | 'key'; password?: boolean }) {
   const { colors, brand } = useTheme()
   const { duration } = useMotion()
+  const { t } = useTranslation()
   const [hide, setHide] = useState(!!password)
   // Focus styling via Reanimated (UI thread) instead of React state. On the New
   // Architecture (Fabric), a React re-render fired from a TextInput's own onFocus
@@ -73,7 +73,7 @@ export function IconInput({
           boxStyle,
         ]}
       >
-        <Icon size={17} color={LABEL_COLOR} strokeWidth={2} />
+        <Icon size={17} color={colors.txMuted} strokeWidth={2} />
         <TextInput
           style={[{ flex: 1, fontFamily: FONT.body, fontSize: 15, color: colors.txPrimary }, NO_INPUT_OUTLINE]}
           placeholderTextColor={colors.txMuted}
@@ -89,9 +89,15 @@ export function IconInput({
           {...rest}
         />
         {password ? (
-          <Pressable onPress={() => setHide((h) => !h)} className={`${eye.outer} ${PRESS.control}`} style={eye.style}>
+          <Pressable
+            onPress={() => setHide((h) => !h)}
+            accessibilityRole="button"
+            accessibilityLabel={hide ? t('auth.field.showPassword') : t('auth.field.hidePassword')}
+            className={`${eye.outer} ${PRESS.control}`}
+            style={eye.style}
+          >
             <View className={eye.inner}>
-              {hide ? <Eye size={19} color={LABEL_COLOR} strokeWidth={2} /> : <EyeOff size={19} color={LABEL_COLOR} strokeWidth={2} />}
+              {hide ? <Eye size={19} color={colors.txMuted} strokeWidth={2} /> : <EyeOff size={19} color={colors.txMuted} strokeWidth={2} />}
             </View>
           </Pressable>
         ) : null}
@@ -267,6 +273,7 @@ export function ServerRow() {
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 12,
+            minHeight: 44,
             paddingVertical: 12,
             paddingHorizontal: 15,
           }}

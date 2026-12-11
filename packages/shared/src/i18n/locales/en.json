@@ -832,7 +832,9 @@
       "password": "Password",
       "confirmPassword": "Confirm password",
       "inviteCode": "Invite code",
-      "emailPlaceholder": "you@example.com"
+      "emailPlaceholder": "you@example.com",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     },
     "validation": {
       "emailInvalid": "Enter a valid email address",
