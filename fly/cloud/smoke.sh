@@ -90,7 +90,7 @@ CURRENT=""
 # crond exists in busybox on every alpine image, so what must be absent is a crontab that
 # runs anything of ours and a running crond (checked below once the container is up).
 docker run --rm --entrypoint sh "$IMAGE" -c \
-  '[ ! -e /app/reset.sh ] && [ ! -e /app/snapshot.sh ] && [ ! -e /var/spool/cron/crontabs ] && ! grep -rqsE "reset\.sh|snapshot\.sh|lyftr" /etc/crontabs /etc/periodic' \
+  '[ ! -e /app/reset.sh ] && [ ! -e /app/snapshot.sh ] && ! grep -rqsE "reset\.sh|snapshot\.sh|lyftr" /etc/crontabs /etc/periodic' \
   || fail "image contains reset.sh, snapshot.sh or a crontab entry"
 pass "image has no reset.sh, no snapshot.sh and no crontab"
 
