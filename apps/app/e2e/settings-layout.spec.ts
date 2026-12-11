@@ -88,7 +88,7 @@ test.describe('settings', () => {
   test('a non-admin account never sees the exercise-cache admin', async ({ page }) => {
     await open(page, '/settings', 1280)
     await expect(page.getByText('Language', { exact: true })).toBeVisible()
-    await expect(page.getByText('Exercise Library', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('Exercise library', { exact: true })).toHaveCount(0)
     await expect(refreshButton(page)).toHaveCount(0)
   })
 
@@ -97,7 +97,7 @@ test.describe('settings', () => {
 
     test('the exercise-cache admin shows the cache status on web', async ({ page }) => {
       await open(page, '/settings', 1280)
-      await expect(page.getByText('Exercise Library', { exact: true })).toBeVisible()
+      await expect(page.getByText('Exercise library', { exact: true })).toBeVisible()
       await expect(page.getByText('Exercise database', { exact: true })).toBeVisible()
       await expect(page.getByText(/^[\d,]+ cached$/)).toBeVisible()
       await expect(refreshButton(page)).toBeEnabled()
