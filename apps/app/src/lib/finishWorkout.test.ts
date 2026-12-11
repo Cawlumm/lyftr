@@ -45,6 +45,15 @@ describe('runFinish', () => {
     expect(t.remove).not.toHaveBeenCalled()
   })
 
+  it('a 402 leaves a Not uploaded row', async () => {
+    const lapsed = { response: { status: 402, data: { error: 'Your plan has ended.', code: 'SUBSCRIPTION_REQUIRED' } } }
+    const t = make(async () => ({ outcome: 'lapsed', error: lapsed }))
+    await expect(runFinish(t.deps)).resolves.toBe('queued')
+    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'queued', clientId: 'cid-1' })
+    expect(t.cancelSession).toHaveBeenCalled()
+    expect(t.remove).not.toHaveBeenCalled()
+  })
+
   it('a refusal from our server keeps the session, removes the entry and throws', async () => {
     const refusal = { response: { status: 422, data: { error: 'bad', code: 'X' } } }
     const t = make(async () => ({ outcome: 'rejected', error: refusal }))

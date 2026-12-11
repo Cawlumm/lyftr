@@ -40,7 +40,7 @@ export function PendingLogRow({ entry, first = true, onEdit }: Props) {
   // A retry that gets no answer is not a failure of the row: the entry stays, and this says so.
   const upload = useAsyncAction(async () => {
     const r = await useLogOutbox.getState().attempt(entry.client_id)
-    if (r.outcome === 'retry' || r.outcome === 'auth') throw r.error
+    if (r.outcome === 'retry' || r.outcome === 'auth' || r.outcome === 'lapsed') throw r.error
   }, t('outbox.stillOffline'))
 
   const remove = useAsyncAction(async () => {
