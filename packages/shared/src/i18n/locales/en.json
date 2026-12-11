@@ -2,7 +2,6 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Preferences and account configuration",
-    "back": "Home",
     "saved": "Settings saved successfully",
     "language": {
       "label": "Language",
@@ -57,7 +56,6 @@
         "changedBody": "You are still signed in here. Every other device has been signed out and will need the new password.",
         "changeFailed": "Couldn't change your password. Please try again."
       },
-      "backLink": "Settings",
       "backToSettings": "Back to settings",
       "saving": "Saving"
     },
@@ -791,7 +789,7 @@
     "blankPlaceholder": "Leave blank to use this site",
     "fullUrlHint": "Full URL, e.g. <url>https://lyftr.example.com</url>",
     "testing": "Testing…",
-    "testAndSave": "Test & Save",
+    "testAndSave": "Test & save",
     "current": "Current: {{url}}",
     "usingSite": "Using this site’s address (reverse proxy)",
     "defaultShort": "default",
@@ -832,7 +830,9 @@
       "password": "Password",
       "confirmPassword": "Confirm password",
       "inviteCode": "Invite code",
-      "emailPlaceholder": "you@example.com"
+      "emailPlaceholder": "you@example.com",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     },
     "validation": {
       "emailInvalid": "Enter a valid email address",
@@ -1306,7 +1306,7 @@
       "empty": {
         "titleNone": "No workouts yet",
         "title": "No workouts found",
-        "startHint": "Log a workout to get started"
+        "startOrLogHint": "Start one now, or log one you already did."
       },
       "loadFailed": "Couldn't load your workouts",
       "errorSubject": "your workouts"

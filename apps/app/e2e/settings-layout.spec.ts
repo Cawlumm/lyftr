@@ -66,10 +66,10 @@ test.describe('settings', () => {
 
   test('the back link is a phone affordance: beside the sidebar Settings opens from any page', async ({ page }) => {
     await open(page, '/settings', 390)
-    await expect(page.getByRole('button', { name: 'Home' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible()
     await open(page, '/settings', 1280)
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Home' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Go back' })).toHaveCount(0)
   })
 
   test('keyboard: Tab walks the account links in order, and Enter follows one', async ({ page }) => {

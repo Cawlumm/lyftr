@@ -1,8 +1,7 @@
 import { ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
-import { AppText, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
-import { ArrowLeft } from '../../../src/components/ui/icons'
+import { PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { ExportSection } from '../../../src/components/settings/ExportSection'
 import { ImportSection } from '../../../src/components/settings/ImportSection'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -20,13 +19,7 @@ export default function DataScreen() {
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pillInset }}>
         <View className="gap-6 py-4">
-          <View className="flex-row items-center gap-3">
-            <IconButton icon={ArrowLeft} label={t('common.goBack')} variant="ghost" size="md" onPress={back} />
-            <View className="flex-1">
-              <AppText variant="title" headingLevel={1}>{t('settings.data.title')}</AppText>
-              <AppText variant="caption" color="muted" className="mt-0.5">{t('settings.data.subtitle')}</AppText>
-            </View>
-          </View>
+          <PageHeader back={{ onPress: back, label: t('common.goBack') }} title={t('settings.data.title')} subtitle={t('settings.data.subtitle')} />
           <ExportSection />
           <ImportSection />
         </View>

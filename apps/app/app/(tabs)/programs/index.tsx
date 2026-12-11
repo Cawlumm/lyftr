@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router'
 import { BookOpen, Plus } from '../../../src/components/ui/icons'
 import type { Program } from '@lyftr/shared'
 import { programExerciseCount, useTranslation } from '@lyftr/shared'
-import { AppText, Card, EmptyState, ErrorState, IconButton, Label, PageHeader, Screen, scrollBleed, SearchField, StatFailure, useCardGrid } from '../../../src/components/ui'
+import { AppText, Button, Card, EmptyState, ErrorState, IconButton, Label, PageHeader, Screen, scrollBleed, SearchField, StatFailure, linkProps, useCardGrid } from '../../../src/components/ui'
 import { ProgramCard } from '../../../src/components/programs/ProgramCard'
 import { ProgramsSkeleton } from '../../../src/components/programs/ProgramsSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
@@ -219,6 +219,7 @@ export default function Programs() {
               icon={BookOpen}
               title={t(debouncedSearch ? 'programs.list.empty.title' : 'programs.list.empty.titleNone')}
               subtitle={debouncedSearch ? t('common.tryDifferentSearch') : t('programs.list.empty.startHint')}
+              action={debouncedSearch ? undefined : <Button title={t('programs.newProgram')} link={linkProps('/programs/new', () => router.push('/programs/new'))} />}
             />
           )
         }

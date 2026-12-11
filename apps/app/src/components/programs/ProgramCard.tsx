@@ -8,6 +8,7 @@ import { useAsyncAction,
   sessionNameForDay, todaysDay, formatDate, useTranslation
 } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
+import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { client, useWorkoutSession } from '../../lib/lyftr'
 import { ExerciseImage } from '../workouts/ExerciseImage'
@@ -177,7 +178,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   }
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} className="active:scale-[0.99]">
+    <Pressable accessibilityRole="button" onPress={onPress} className={PRESS.card}>
       <Card className="flex-row items-center gap-3 rounded-2xl">
         {body}
         {startButton}

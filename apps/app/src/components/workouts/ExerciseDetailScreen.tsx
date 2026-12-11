@@ -22,8 +22,8 @@ import {
   type Exercise,
   type UiMessage, useTranslation
 } from '@lyftr/shared'
-import { interactive, TOUCH_MIN, touchTarget } from '../ui/interaction'
-import { ActionSheet, AppText, Button, CollapsibleChips, ErrorState, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
+import { interactive, PRESS, TOUCH_MIN, touchTarget } from '../ui/interaction'
+import { ActionSheet, AppText, Button, CollapsibleChips, ErrorState, IconButton, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
 import { MuscleDiagram } from './MuscleDiagram'
 import { HistorySection } from './history/HistorySection'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
@@ -52,7 +52,24 @@ import { TrackingTypeSheet } from './TrackingTypeSheet'
 // — pushing a workouts-tab route from the programs tab jumps tabs and strands the back
 // stack. `backFallback` is where a deep-link with no history returns to (its own tab root).
 
-const BACK_HIT = touchTarget(36, 36)
+const PHOTO_BACK_HIT = touchTarget(40, 40)
+
+// Over the hero photo: a white arrow on a dark scrim, which reads on any picture.
+function PhotoBackButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={PHOTO_BACK_HIT.style}
+      className={`absolute left-4 top-3 ${PRESS.control} ${PHOTO_BACK_HIT.outer}`}
+    >
+      <View className={`h-10 w-10 items-center justify-center rounded-full bg-black/40 group-active/hit:bg-black/60 ${PHOTO_BACK_HIT.inner}`}>
+        <ArrowLeft size={20} color="#ffffff" />
+      </View>
+    </Pressable>
+  )
+}
 
 // Web's loading state: a centered pulsing Dumbbell (animate-pulse). Reanimated opacity
 // loop is the RN analog (CSS keyframes have no RN equivalent).
@@ -270,7 +287,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
         {kebab(hero)}
       </Menu>
     ) : (
-      <Pressable accessibilityRole="button" accessibilityLabel={t('exercises.custom.actions.menu')} disabled={busy} onPress={() => setMenuOpen(true)} className={`active:opacity-70 ${busy ? 'opacity-40' : ''}`}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('exercises.custom.actions.menu')} disabled={busy} onPress={() => setMenuOpen(true)} className={`${PRESS.control} ${busy ? 'opacity-40' : ''}`}>
         {kebab(hero)}
       </Pressable>
     )
@@ -285,7 +302,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       accessibilityLabel={`${t('exercises.tracking.label')}: ${trackingLabel}`}
       onPress={() => setTrackingOpen(true)}
       style={{ minHeight: TOUCH_MIN }}
-      className={`flex-row items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface-raised px-4 active:opacity-70 ${interactive('hover:bg-surface-muted')}`}
+      className={`flex-row items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface-raised px-4 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
     >
       <AppText variant="label" color="muted" className="uppercase">{t('exercises.tracking.label')}</AppText>
       <View className="flex-1 flex-row items-center justify-end gap-1.5">
@@ -335,20 +352,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const hasImage = hasOwnPhoto ? !heroPhoto.failed : !!exercise.image_url && !imgFailed
   const heroSource = hasOwnPhoto ? (heroPhoto.uri ? { uri: heroPhoto.uri } : undefined) : { uri: exercise.image_url }
 
-  const backButton = (
-    <Pressable
-      onPress={goBack}
-      accessibilityRole="button"
-      accessibilityLabel={t('common.back')}
-      // The old -ml-2 (8px) keeps the glyph on the screen's left edge once the 4px of padding is in.
-      style={{ ...BACK_HIT.style, marginLeft: -12 }}
-      className={BACK_HIT.outer}
-    >
-      <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-surface-muted group-hover/hit:bg-surface-muted ${BACK_HIT.inner}`}>
-        <ArrowLeft size={20} color={colors.txMuted} />
-      </View>
-    </Pressable>
-  )
+  const backButton = <IconButton icon={ArrowLeft} label={t('common.back')} variant="ghost" size="md" onPress={goBack} className="-ml-2.5" />
   // Title + identity badges (muscle group + equipment + category, grouped).
   const titleBlock = (
     <View>
@@ -378,7 +382,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
               disabled={archiving}
               accessibilityRole="button"
               style={{ minHeight: TOUCH_MIN }}
-              className={`self-start justify-center rounded-lg ${interactive('hover:opacity-80')}`}
+              className={`self-start justify-center rounded-lg ${PRESS.control} ${interactive('hover:opacity-80')}`}
             >
               <AppText variant="bodySemibold" style={{ color: accent }}>{t('exercises.custom.actions.unarchive')}</AppText>
             </Pressable>
@@ -386,7 +390,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
           {exercise.merged_into_id ? (
             <Pressable
               {...linkProps(detailPath(exercise.merged_into_id), () => router.replace(detailPath(exercise.merged_into_id!) as unknown as Href))}
-              className="min-h-[44px] justify-center"
+              className={`min-h-[44px] justify-center ${PRESS.control}`}
             >
               <AppText variant="bodySemibold" style={{ color: accent }}>{t('exercises.custom.viewMerged')}</AppText>
             </Pressable>
@@ -480,18 +484,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
               style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 96 }}
               pointerEvents="none"
             />
-            <Pressable
-              onPress={goBack}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              // The negative margin already offsets the 4px of padding, so left/top stay as they were.
-              style={BACK_HIT.style}
-              className={`absolute left-4 top-3 ${BACK_HIT.outer}`}
-            >
-              <View className={`h-9 w-9 items-center justify-center rounded-full bg-black/40 group-active/hit:bg-black/60 ${BACK_HIT.inner}`}>
-                <ArrowLeft size={20} color="#ffffff" />
-              </View>
-            </Pressable>
+            <PhotoBackButton label={t('common.back')} onPress={goBack} />
             {showActions ? <View className="absolute right-3 top-2">{actionsButton(true)}</View> : null}
           </View>
         ) : null}
