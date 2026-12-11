@@ -359,7 +359,7 @@ export function AuthLink({ href, children }: { href: Href; children: string }) {
   const { accent } = useTheme()
   return (
     <Link href={href} asChild>
-      <Pressable className={PRESS.control} style={touchPad(44, 20)}>
+      <Pressable className={PRESS.control} style={{ ...touchPad(44, 18), minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: accent, fontFamily: FONT.btn, fontSize: 14 }}>{children}</Text>
       </Pressable>
     </Link>
