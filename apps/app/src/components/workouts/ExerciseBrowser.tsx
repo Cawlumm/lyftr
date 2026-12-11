@@ -61,9 +61,9 @@ const BrowseRow = memo(function BrowseRow({ exercise, card = false }: { exercise
     <Pressable
       accessibilityLabel={label}
       {...linkProps(exercisePath(exercise.id), () => router.push(exerciseHref(exercise.id)))}
-      className={`flex-row items-center gap-3 px-3 py-3 ${PRESS.row} ${card
-        ? `rounded-xl border border-surface-border bg-surface-raised motion-safe:transition-colors motion-safe:duration-[120ms] ${interactive('hover:border-brand-500/40')}`
-        : interactive('hover:bg-surface-muted/60', { inset: true })}`}
+      className={`flex-row items-center gap-3 px-3 py-3 ${card
+        ? `${PRESS.card} rounded-xl border border-surface-border bg-surface-raised motion-safe:transition-colors motion-safe:duration-[120ms] ${interactive('hover:border-brand-500/40')}`
+        : `${PRESS.row} ${interactive('hover:bg-surface-muted/60', { inset: true })}`}`}
     >
       <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
       <View className="flex-1">

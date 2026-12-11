@@ -48,7 +48,7 @@ export default function ChangeEmailScreen() {
     void save.run()
   }
 
-  const backNav = { onPress: back, label: t('settings.account.backLink') }
+  const backNav = { onPress: back, label: t('settings.account.backToSettings') }
 
   if (changedTo !== null) {
     return (

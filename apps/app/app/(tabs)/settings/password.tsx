@@ -54,7 +54,7 @@ export default function ChangePasswordScreen() {
     void save.run()
   }
 
-  const backNav = { onPress: back, label: t('settings.account.backLink') }
+  const backNav = { onPress: back, label: t('settings.account.backToSettings') }
 
   // Success replaces the form rather than sitting above it. Three filled-looking boxes
   // under a success banner invite a second submit that could only fail — the current

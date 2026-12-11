@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { Platform, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { apiErrorMessage, useServerList, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
-import { AppText, Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
+import { Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
 import { History } from '../../ui/icons'
 import { client, useSettingsStore } from '../../../lib/lyftr'
 import { useSessionPillInset } from '../SessionPill'
@@ -62,7 +62,7 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         <View className="gap-4 py-4">
-          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('exercises.history.list.title', { name: exercise?.name ?? '' }).trim()} />
+          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('exercises.history.list.title', { name: exercise?.name ?? '' }).trim()} titleLines={2} />
           {initialLoading || (!summary && !summaryError) ? (
             <SkeletonList count={6} avatar={48} lines={2} />
           ) : summaryError ? (

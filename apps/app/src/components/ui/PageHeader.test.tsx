@@ -25,4 +25,9 @@ describe('PageHeader', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
     expect(screen.getByText('act')).toBeTruthy()
   })
+
+  it('titleLines clamps the title', async () => {
+    await render(<PageHeader title="A very long exercise name" titleLines={2} />)
+    expect(screen.getByText('A very long exercise name').props.numberOfLines).toBe(2)
+  })
 })

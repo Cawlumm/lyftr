@@ -182,7 +182,7 @@ export default function SettingsScreen() {
         <View className="gap-6 py-4">
           {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
           <PageHeader
-            back={showBack ? { onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('settings.back') } : undefined}
+            back={showBack ? { onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') } : undefined}
             title={t('settings.title')}
             subtitle={t('settings.subtitle')}
           />
