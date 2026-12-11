@@ -52,8 +52,8 @@ describe('dayLabel', () => {
     expect(dayLabel(day({ name: '  Push Day  ' }), 0)).toBe('Push Day')
   })
 
-  it('falls back to Rest Day / Day N+1 — idx must be order_index, not a filtered loop index', () => {
-    expect(dayLabel(day({ is_rest_day: true }), 3)).toBe('Rest Day')
+  it('falls back to Rest day / Day N+1 — idx must be order_index, not a filtered loop index', () => {
+    expect(dayLabel(day({ is_rest_day: true }), 3)).toBe('Rest day')
     // A workout day at cycle position 2 must label "Day 3" even when it's e.g. the
     // second entry of a rest-filtered list (the classic loop-index bug).
     expect(dayLabel(day({ order_index: 2 }), 2)).toBe('Day 3')

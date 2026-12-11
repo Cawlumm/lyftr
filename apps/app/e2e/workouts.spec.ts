@@ -71,7 +71,7 @@ test.describe('Workouts', () => {
 
   test('create workout via add page', async ({ page }) => {
     await page.goto('/workouts/new')
-    await expect(page.getByText('Log Workout', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Log workout', { exact: true }).first()).toBeVisible()
 
     await page.getByPlaceholder(/leg day|push day/i).fill(E2E_WORKOUT_NAME)
 
@@ -104,7 +104,7 @@ test.describe('Workouts', () => {
     await expect(page.getByText(SEED_WORKOUT_NAME)).toBeVisible({ timeout: 5000 })
     await page.getByRole('link', { name: new RegExp(SEED_WORKOUT_NAME) }).hover()
     await page.getByRole('button', { name: `Delete ${SEED_WORKOUT_NAME}` }).click()
-    const dialog = page.getByRole('dialog', { name: 'Delete Workout?' })
+    const dialog = page.getByRole('dialog', { name: 'Delete workout?' })
     await expect(dialog).toBeVisible({ timeout: 5000 })
     await expect(dialog.getByText(/permanently deleted/i)).toBeVisible()
     await dialog.getByRole('button', { name: /cancel/i }).click()
@@ -201,7 +201,7 @@ test.describe('Workouts', () => {
 
       await page.goto('/workouts/active')
       await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-      await page.getByRole('dialog', { name: 'Finish Workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+      await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
 
       await page.waitForURL('**/workouts')
       // Toast invites a review (PR wording when it's also an all-time best; either is fine).
@@ -258,7 +258,7 @@ test.describe('Workouts', () => {
 
       await page.goto('/workouts/active')
       await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-      const sheet = page.getByRole('dialog', { name: 'Finish Workout?' })
+      const sheet = page.getByRole('dialog', { name: 'Finish workout?' })
       await expect(sheet.getByText("1 of 3 sets completed. 2 unfinished sets won't be saved.")).toBeVisible()
       await sheet.getByRole('button', { name: 'Finish', exact: true }).click()
       await page.waitForURL('**/workouts')
@@ -353,13 +353,13 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   async function openGym(page: Page) {
     await page.goto('/workouts/active')
     await expect(dialog(page)).toBeVisible({ timeout: 5000 })
-    await expect(button(page, 'Start Workout')).toBeVisible()
+    await expect(button(page, 'Start workout')).toBeVisible()
   }
 
   async function toSets(page: Page) {
-    await button(page, 'Start Workout').click()
-    await button(page, 'Begin Exercise').click()
-    await expect(button(page, 'Complete Set')).toBeVisible()
+    await button(page, 'Start workout').click()
+    await button(page, 'Begin exercise').click()
+    await expect(button(page, 'Complete set')).toBeVisible()
   }
 
   test('settings toggle switches layout and persists', async ({ page }) => {
@@ -407,7 +407,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   test('gym mode overview shows exercise list and stats', async ({ page }) => {
     await seedGym(page, 'E2E Stats Test', [ex('Bench Press', 'Chest', [set(1), set(2)])])
     await openGym(page)
-    await expect(dialog(page).getByText('Total Sets')).toBeVisible()
+    await expect(dialog(page).getByText('Total sets')).toBeVisible()
     await expect(dialog(page).getByText('Bench Press').first()).toBeVisible()
   })
 
@@ -420,20 +420,20 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(confirm).toBeVisible({ timeout: 3000 })
     await confirm.getByRole('button', { name: /keep going/i }).click()
     await expect(confirm).toHaveCount(0)
-    await expect(button(page, 'Start Workout')).toBeVisible()
+    await expect(button(page, 'Start workout')).toBeVisible()
   })
 
   test('gym mode navigates overview → exercise info → sets', async ({ page }) => {
     await seedGym(page, 'E2E Navigation Test', [ex('Squat', 'Legs', [set(1)])])
     await openGym(page)
 
-    await button(page, 'Start Workout').click()
-    await expect(button(page, 'Begin Exercise')).toBeVisible()
+    await button(page, 'Start workout').click()
+    await expect(button(page, 'Begin exercise')).toBeVisible()
     await expect(dialog(page).getByText('Squat').first()).toBeVisible()
 
-    await button(page, 'Begin Exercise').click()
+    await button(page, 'Begin exercise').click()
     await expect(dialog(page).getByText('Reps').first()).toBeVisible()
-    await expect(button(page, 'Complete Set')).toBeVisible()
+    await expect(button(page, 'Complete set')).toBeVisible()
   })
 
   test('gym mode minimize shows active session pill', async ({ page }) => {
@@ -445,7 +445,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(pill(page, 'E2E Minimize Test')).toBeVisible()
 
     await pill(page, 'E2E Minimize Test').click()
-    await expect(button(page, 'Start Workout')).toBeVisible()
+    await expect(button(page, 'Start workout')).toBeVisible()
   })
 
   test('gym mode set stepper updates reps input', async ({ page }) => {
@@ -467,7 +467,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await openGym(page)
     await toSets(page)
 
-    await button(page, 'Complete Set').click()
+    await button(page, 'Complete set').click()
     await expect(button(page, /^completed$/i)).toBeVisible()
   })
 
@@ -478,8 +478,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
       localStorage.setItem('lyftr_rest_seconds', '90')
     })
     await openGym(page)
-    await button(page, 'Start Workout').click()
-    await button(page, 'Begin Exercise').click()
+    await button(page, 'Start workout').click()
+    await button(page, 'Begin exercise').click()
 
     const complete = button(page, /^complete set$/i)
     await complete.click()
@@ -503,14 +503,14 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     }, SESSION_KEY)).toBe(3)
   })
 
-  // #193: the rest panel used to float over Begin Exercise / Start Workout. It is docked
+  // #193: the rest panel used to float over Begin exercise / Start workout. It is docked
   // in-flow below each phase's CTA now, so it must sit under the button, not over it.
-  test('gym mode rest panel sits below Begin Exercise and Start Workout', async ({ page }) => {
+  test('gym mode rest panel sits below Begin exercise and Start workout', async ({ page }) => {
     await seedGym(page, 'E2E Rest Dock Test', [ex('Bench Press', 'Chest', [set(1), set(2)])])
     await page.addInitScript(() => localStorage.setItem('lyftr_rest_enabled', 'true'))
     await openGym(page)
     await toSets(page)
-    await button(page, 'Complete Set').click()
+    await button(page, 'Complete set').click()
 
     const skip = button(page, /^skip$/i)
     await expect(skip).toBeVisible({ timeout: 3000 })
@@ -526,21 +526,21 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     // Set screen -> exercise info
     await button(page, /^info$/i).click()
-    await expect(button(page, 'Begin Exercise')).toBeVisible()
+    await expect(button(page, 'Begin exercise')).toBeVisible()
     await expect(skip).toHaveCount(1)
-    await expectBelow('Begin Exercise')
+    await expectBelow('Begin exercise')
 
     // Exercise info -> overview, from the workout menu (Back is gone from the exercise screens).
     // A set is logged, so the overview's CTA continues the workout.
     await button(page, 'More options').click()
     await page.getByRole('menuitem', { name: 'Workout overview' }).click()
-    await expect(button(page, 'Continue Workout')).toBeVisible()
+    await expect(button(page, 'Continue workout')).toBeVisible()
     await expect(skip).toHaveCount(1)
-    await expectBelow('Continue Workout')
+    await expectBelow('Continue workout')
 
     // Both CTAs stay reachable while resting.
-    await button(page, 'Continue Workout').click()
-    await button(page, 'Begin Exercise').click()
+    await button(page, 'Continue workout').click()
+    await button(page, 'Begin exercise').click()
     await expect(skip).toBeVisible()
   })
 
@@ -551,9 +551,9 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     ])
     await openGym(page)
 
-    await button(page, 'Start Workout').click()
-    await button(page, 'Begin Exercise').click()
-    await button(page, 'Next Exercise').click()
+    await button(page, 'Start workout').click()
+    await button(page, 'Begin exercise').click()
+    await button(page, 'Next exercise').click()
     await expect(dialog(page).getByText('Exercise Two').first()).toBeVisible()
 
     await exitMenu(page, 'Minimize')
@@ -571,12 +571,12 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     ])
     await openGym(page)
 
-    await button(page, 'Start Workout').click()
-    await button(page, 'Begin Exercise').click()
-    await button(page, 'Next Exercise').click()
+    await button(page, 'Start workout').click()
+    await button(page, 'Begin exercise').click()
+    await button(page, 'Next exercise').click()
     await expect(dialog(page).getByText('Deadlift').first()).toBeVisible()
-    await button(page, 'Begin Exercise').click()
-    await expect(button(page, 'Complete Set')).toBeVisible()
+    await button(page, 'Begin exercise').click()
+    await expect(button(page, 'Complete set')).toBeVisible()
 
     await exitMenu(page, 'Minimize')
     // Minimizing replaces /workouts/active with /workouts; reloading before that lands would
@@ -589,7 +589,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(pill(page, 'E2E Refresh Test')).toBeVisible({ timeout: 5000 })
     await pill(page, 'E2E Refresh Test').click()
     await expect(dialog(page).getByText('Deadlift').first()).toBeVisible()
-    await expect(button(page, 'Complete Set')).toBeVisible()
+    await expect(button(page, 'Complete set')).toBeVisible()
   })
 })
 
@@ -619,7 +619,7 @@ test.describe('List layout rest timer', () => {
     }, { sk: SESSION_KEY, lk: LAYOUT_KEY, s: session, on: restEnabled })
   }
 
-  test('ticking a set starts the rest banner, un-ticking dismisses it, and the banner never covers Add Exercise', async ({ page }) => {
+  test('ticking a set starts the rest banner, un-ticking dismisses it, and the banner never covers Add exercise', async ({ page }) => {
     await seedList(page, true)
     await page.goto('/workouts/active')
     const pause = page.getByRole('button', { name: 'Pause rest timer' })
@@ -628,7 +628,7 @@ test.describe('List layout rest timer', () => {
     await page.getByRole('button', { name: /^Complete set 1/ }).click()
     await expect(pause).toBeVisible()
     await expect(page.getByText(/^0:(?:1[0-9]|20)$/)).toBeVisible()
-    const add = page.getByRole('button', { name: 'Add Exercise' })
+    const add = page.getByRole('button', { name: 'Add exercise' })
     await add.scrollIntoViewIfNeeded()
     await expect(add).toBeVisible()
     const addBox = await add.boundingBox()

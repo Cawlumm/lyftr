@@ -64,17 +64,17 @@ describe('DayExercisesEditor', () => {
     expect(screen.getByText('Bench Press')).toBeTruthy()
   })
 
-  it('Add Set appends a set copying the previous set\'s reps/weight', async () => {
+  it('Add set appends a set copying the previous set\'s reps/weight', async () => {
     const onChange = await renderEditor([draft()]) // draft's one set: { set_number: 1, reps: 5, weight: 135 }
-    await fireEvent.press(screen.getByText('Add Set'))
+    await fireEvent.press(screen.getByText('Add set'))
     const next: DayExerciseDraft[] = onChange.mock.calls[0][0]
     expect(next[0].sets).toHaveLength(2)
     expect(next[0].sets[1]).toEqual({ set_number: 2, reps: 5, weight: 135 })
   })
 
-  it('Add Set on the first set (no prior set) falls back to 0/0', async () => {
+  it('Add set on the first set (no prior set) falls back to 0/0', async () => {
     const onChange = await renderEditor([draft({ sets: [] })])
-    await fireEvent.press(screen.getByText('Add Set'))
+    await fireEvent.press(screen.getByText('Add set'))
     const next: DayExerciseDraft[] = onChange.mock.calls[0][0]
     expect(next[0].sets).toEqual([{ set_number: 1, reps: 0, weight: 0 }])
   })
@@ -155,7 +155,7 @@ describe('DayExercisesEditor', () => {
 
     it('keeps the group on every other edit', async () => {
       const onChange = await renderEditor([row(1), row(1)])
-      await fireEvent.press(screen.getAllByText('Add Set')[0])
+      await fireEvent.press(screen.getAllByText('Add set')[0])
       expect(onChange.mock.calls[0][0].map((e: DayExerciseDraft) => e.superset_group)).toEqual([1, 1])
     })
   })

@@ -385,7 +385,7 @@ describe('HistorySection', () => {
       jest.spyOn(client.exerciseAPI, 'getSummary').mockRejectedValue(err)
       await render(<HistorySection exercise={exercise} unit="lbs" listHref={LIST} />)
       expect(await screen.findByText("Couldn't load your history")).toBeTruthy()
-      expect(screen.queryByText('Personal Best')).toBeNull()
+      expect(screen.queryByText('Personal best')).toBeNull()
     })
 
     it('with unknown server info tries the new endpoints and uses them when they answer', async () => {
@@ -403,7 +403,7 @@ describe('HistorySection', () => {
       jest.spyOn(client.exerciseAPI, 'getPRs').mockResolvedValue({ weight: 135, reps: 5, estimated_1rm: 158, date: '2026-10-01T10:00:00Z' } as never)
       jest.spyOn(client.exerciseAPI, 'getHistory').mockResolvedValue([])
       await render(<HistorySection exercise={exercise} unit="lbs" listHref={LIST} />)
-      expect(await screen.findByText('Personal Best')).toBeTruthy()
+      expect(await screen.findByText('Personal best')).toBeTruthy()
     })
 
     it('with unknown server info and a network failure shows the error with retry, not a skeleton', async () => {
@@ -420,7 +420,7 @@ describe('HistorySection', () => {
       jest.spyOn(client.exerciseAPI, 'getPRs').mockResolvedValue({ weight: 135, reps: 5, estimated_1rm: 158, date: '2026-10-01T10:00:00Z' } as never)
       jest.spyOn(client.exerciseAPI, 'getHistory').mockResolvedValue([])
       await render(<HistorySection exercise={exercise} unit="lbs" listHref={LIST} />)
-      expect(await screen.findByText('Personal Best')).toBeTruthy()
+      expect(await screen.findByText('Personal best')).toBeTruthy()
       expect(getSummary).not.toHaveBeenCalled()
       expect(screen.queryByText('Your progress')).toBeNull()
     })
