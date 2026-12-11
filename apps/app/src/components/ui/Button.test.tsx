@@ -5,6 +5,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 import { Text } from 'react-native'
 import { Button } from './Button'
+import { linkProps } from './link'
 import type { LucideIcon } from './icons'
 
 const Glyph = (() => <Text>glyph</Text>) as unknown as LucideIcon
@@ -49,5 +50,25 @@ describe('Button', () => {
     await render(<Button title="Start" size="sm" disabled onPress={onPress} />)
     await fireEvent.press(screen.getByRole('button', { name: 'Start' }))
     expect(onPress).not.toHaveBeenCalled()
+  })
+
+  it('a small button given flex-1 lets its visible pill fill the width', async () => {
+    await render(<Button title="Add exercise" size="sm" className="flex-1" onPress={jest.fn()} />)
+    const button = screen.getByRole('button', { name: 'Add exercise' })
+    const outer = JSON.stringify(button.props.className ?? '')
+    expect(outer).toContain('flex-1')
+    expect(outer).not.toContain('items-center')
+  })
+
+  it('accessibilityLabel names the button instead of its title', async () => {
+    await render(<Button title="Start" accessibilityLabel="Start workout" onPress={jest.fn()} />)
+    expect(screen.getByRole('button', { name: 'Start workout' })).toBeTruthy()
+  })
+
+  it('a link button goes through the link press handler', async () => {
+    const go = jest.fn()
+    await render(<Button title="Edit" link={linkProps('/x/edit', go)} />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit' }))
+    expect(go).toHaveBeenCalledTimes(1)
   })
 })

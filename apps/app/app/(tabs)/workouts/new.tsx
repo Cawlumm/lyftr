@@ -2,16 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
 import { router } from 'expo-router'
 import {
-  AlertCircle, ArrowLeft, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
+  AlertCircle, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, DateInput, EmptyState, Field, IconButton, Screen, scrollBleed } from '../../../src/components/ui'
+import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { AppText, Button, DateInput, EmptyState, Field, PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
-import { TOUCH_MIN, interactive, touchTarget } from '../../../src/components/ui/interaction'
+import { interactive } from '../../../src/components/ui/interaction'
 
-// Both sit in a row with 8px between them and are wider than 44, so only their height is padded.
-const LOAD_HIT = touchTarget(TOUCH_MIN, 38)
-const ADD_HIT = touchTarget(TOUCH_MIN, 36)
 import { ExerciseFormList } from '../../../src/components/workouts/ExerciseFormCard'
 import { useNarrow } from '../../../src/components/workouts/SetFields'
 import { DurationField } from '../../../src/components/workouts/DurationField'
@@ -232,7 +229,7 @@ export default function AddWorkout() {
     sets: t('common.count.sets', { count: setCount }),
   }
   const summary = volume > 0
-    ? t('workouts.form.summaryWithWeight', { ...counts, weight: volume, unit: wUnit })
+    ? t('workouts.form.summaryWithWeight', { ...counts, weight: formatNumber(volume, { grouped: true }), unit: wUnit })
     : t('workouts.form.summary', counts)
 
   return (
@@ -249,13 +246,7 @@ export default function AddWorkout() {
       >
         <View className="gap-6 py-4">
           {/* Back + title */}
-          <View className="flex-row items-center gap-3">
-            <IconButton icon={ArrowLeft} label={t('common.goBack')} variant="ghost" size="md" onPress={goBack} />
-            <View>
-              <AppText variant="title">{t('workouts.form.logTitle')}</AppText>
-              <AppText variant="caption" color="muted">{summary}</AppText>
-            </View>
-          </View>
+          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.form.logTitle')} subtitle={summary} />
 
           <RequiredLegend />
 
@@ -330,28 +321,8 @@ export default function AddWorkout() {
               </View>
               <View className="flex-row items-center gap-2">
                 {wide && canReorder ? <ReorderButton onPress={openReorder} /> : null}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setShowProgramPicker(true)}
-                  style={LOAD_HIT.style}
-                  className={`${wide ? '' : 'flex-1 '}active:scale-95 ${LOAD_HIT.outer}`}
-                >
-                  <View className={`flex-row items-center justify-center gap-1.5 rounded-lg border border-surface-border bg-surface-muted px-3 py-2.5 group-hover/hit:bg-surface-border ${LOAD_HIT.inner}`}>
-                    <BookOpen size={13} color={colors.txSecondary} />
-                    <Text className="font-sans-semibold text-xs text-tx-secondary">{t('workouts.form.loadProgram')}</Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setShowPicker(true)}
-                  style={ADD_HIT.style}
-                  className={`${wide ? '' : 'flex-1 '}active:scale-95 ${ADD_HIT.outer}`}
-                >
-                  <View className={`flex-row items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2.5 group-hover/hit:bg-primary-hover ${ADD_HIT.inner}`}>
-                    <Plus size={13} color="#ffffff" />
-                    <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
-                  </View>
-                </Pressable>
+                <Button size="sm" variant="secondary" icon={BookOpen} title={t('workouts.form.loadProgram')} onPress={() => setShowProgramPicker(true)} className={wide ? undefined : 'flex-1'} />
+                <Button size="sm" icon={Plus} title={t('common.addExercise')} onPress={() => setShowPicker(true)} className={wide ? undefined : 'flex-1'} />
               </View>
             </View>
 

@@ -2,15 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import {
-  AlertCircle, ArrowLeft, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
+  AlertCircle, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, DateInput, EmptyState, ErrorState, Field, IconButton, Loading, Screen, scrollBleed } from '../../../../src/components/ui'
+import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { AppText, Button, DateInput, EmptyState, ErrorState, Field, Loading, PageHeader, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
-import { TOUCH_MIN, interactive, touchTarget } from '../../../../src/components/ui/interaction'
+import { interactive } from '../../../../src/components/ui/interaction'
 
 // Wider than 44 and 32 tall, so only the height is padded.
-const ADD_HIT = touchTarget(TOUCH_MIN, 32)
 import { ExerciseFormList } from '../../../../src/components/workouts/ExerciseFormCard'
 import { useNarrow } from '../../../../src/components/workouts/SetFields'
 import { DurationField } from '../../../../src/components/workouts/DurationField'
@@ -274,7 +273,7 @@ export default function EditWorkout() {
     sets: t('common.count.sets', { count: setCount }),
   }
   const summary = volume > 0
-    ? t('workouts.form.summaryWithWeight', { ...counts, weight: volume, unit: wUnit })
+    ? t('workouts.form.summaryWithWeight', { ...counts, weight: formatNumber(volume, { grouped: true }), unit: wUnit })
     : t('workouts.form.summary', counts)
 
   return (
@@ -291,13 +290,7 @@ export default function EditWorkout() {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <View className="gap-6 py-4">
-          <View className="flex-row items-center gap-3">
-            <IconButton icon={ArrowLeft} label={t('common.back')} variant="ghost" size="md" onPress={goBack} />
-            <View>
-              <AppText variant="title">{t('workouts.form.editTitle')}</AppText>
-              <AppText variant="caption" color="muted">{summary}</AppText>
-            </View>
-          </View>
+          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.form.editTitle')} subtitle={summary} />
 
           <RequiredLegend />
 
@@ -363,17 +356,7 @@ export default function EditWorkout() {
               </View>
               <View className="ml-auto flex-row items-center gap-2">
                 {formData.exercises.length > 1 ? <ReorderButton onPress={openReorder} size="compact" /> : null}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setShowPicker(true)}
-                  style={ADD_HIT.style}
-                  className={`active:scale-95 ${ADD_HIT.outer}`}
-                >
-                  <View className={`flex-row items-center gap-1.5 rounded-lg bg-primary px-3 py-2 group-hover/hit:bg-primary-hover ${ADD_HIT.inner}`}>
-                    <Plus size={13} color="#ffffff" />
-                    <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
-                  </View>
-                </Pressable>
+                <Button size="sm" icon={Plus} title={t('common.addExercise')} onPress={() => setShowPicker(true)} />
               </View>
             </View>
 

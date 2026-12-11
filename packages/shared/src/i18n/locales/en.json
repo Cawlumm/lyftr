@@ -1306,7 +1306,7 @@
       "empty": {
         "titleNone": "No workouts yet",
         "title": "No workouts found",
-        "startHint": "Log a workout to get started"
+        "startOrLogHint": "Start one now, or log one you already did."
       },
       "loadFailed": "Couldn't load your workouts",
       "errorSubject": "your workouts"

@@ -4,7 +4,8 @@ import { router, useFocusEffect, type Href } from 'expo-router'
 import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
 import { format } from 'date-fns'
 import { weightShort, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
-import { AppText, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
+import { AppText, Button, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
+import { PRESS } from '../../../src/components/ui/interaction'
 import { PendingWorkoutRow, PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutRow'
 import { WorkoutCard } from '../../../src/components/workouts/WorkoutCard'
 import { WorkoutsSkeleton } from '../../../src/components/workouts/WorkoutsSkeleton'
@@ -274,7 +275,7 @@ export default function Workouts() {
     <Pressable
       {...linkProps('/workouts/exercises', () => router.push('/workouts/exercises'))}
       accessibilityLabel={t('workouts.list.browseExercises')}
-      className={`flex-row items-center gap-3 rounded-xl border border-surface-border bg-surface-raised p-3.5 active:bg-surface-muted ${grid.wide ? 'flex-1' : ''} ${interactive('hover:border-brand-500/40')}`}
+      className={`flex-row items-center gap-3 rounded-xl border border-surface-border bg-surface-raised p-3.5 ${PRESS.card} ${grid.wide ? 'flex-1' : ''} ${interactive('hover:border-brand-500/40')}`}
     >
       <View className="h-10 w-10 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
         <Library size={20} color={accent} strokeWidth={2} />
@@ -387,7 +388,8 @@ export default function Workouts() {
             <EmptyState
               icon={Dumbbell}
               title={t(debouncedSearch ? 'workouts.list.empty.title' : 'workouts.list.empty.titleNone')}
-              subtitle={debouncedSearch ? t('common.tryDifferentSearch') : t('workouts.list.empty.startHint')}
+              subtitle={debouncedSearch ? t('common.tryDifferentSearch') : t('workouts.list.empty.startOrLogHint')}
+              action={debouncedSearch ? undefined : <Button title={t('workouts.start.title')} link={linkProps('/workouts/start', () => router.push('/workouts/start'))} />}
             />
           )
         }
