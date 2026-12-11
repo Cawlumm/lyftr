@@ -99,7 +99,8 @@ export default function Login() {
         <Pressable
           {...linkProps(PRIVACY_URL, () => { Linking.openURL(PRIVACY_URL).catch(() => {}) })}
           className={PRESS.control}
-          style={{ marginTop: 4, minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+          // 13 clears the box AuthLink pads out below the line above, so the two targets don't overlap.
+          style={{ marginTop: 13, minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, textDecorationLine: 'underline' }}>
             {t('auth.login.privacyLink')}
