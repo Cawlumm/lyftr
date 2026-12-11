@@ -2,14 +2,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
@@ -97,6 +101,41 @@ func newServer(addr string, h http.Handler) *http.Server {
 	}
 }
 
+// shutdownDrain is how long in-flight requests get to finish after SIGTERM. The compose
+// file's stop_grace_period (30s) must stay above it plus syncStopWait, or the runtime
+// SIGKILLs the process before the database is closed and the -wal is left behind.
+const shutdownDrain = 20 * time.Second
+
+// syncStopWait bounds the wait for the catalog sync to notice cancellation before the
+// database is closed under it.
+const syncStopWait = 5 * time.Second
+
+// serve runs srv on ln until ctx is cancelled, then stops accepting and gives in-flight
+// requests up to drain to finish. A clean stop returns nil; if the drain runs out the
+// remaining connections are cut and the error says so.
+func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain time.Duration) error {
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+
+	select {
+	case err := <-errc:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+	}
+
+	dctx, cancel := context.WithTimeout(context.Background(), drain)
+	defer cancel()
+	if err := srv.Shutdown(dctx); err != nil {
+		_ = srv.Close()
+		return fmt.Errorf("drain: %w", err)
+	}
+	<-errc
+	return nil
+}
+
 func main() {
 	if code := dispatchSubcommand(os.Args); code >= 0 {
 		os.Exit(code)
@@ -137,12 +176,17 @@ func main() {
 	s.Thumbs = stores.NewThumbStore(db.DB, filepath.Join(filepath.Dir(config.C.DBPath), "thumbs"), config.C.OEDBCatalogURLs)
 	s.Photos.SetDir(filepath.Join(filepath.Dir(config.C.DBPath), "exercise-photos"))
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+
 	// The demo's exercises are primed first so the boot pass translates them too.
+	syncDone := make(chan struct{})
 	go func() {
+		defer close(syncDone)
 		if config.C.DemoMode {
 			seed.DemoData(db.DB, s.Exercise)
 		}
-		s.Exercise.RunCatalogSync(context.Background(), stores.CatalogSyncInterval)
+		s.Exercise.RunCatalogSync(ctx, stores.CatalogSyncInterval)
 	}()
 
 	if config.C.Env == "production" {
@@ -154,8 +198,28 @@ func main() {
 	routes.Setup(r, h)
 
 	addr := ":" + config.C.Port
-	log.Printf("lyftr API listening on %s (env=%s)", addr, config.C.Env)
-	if err := newServer(addr, r).ListenAndServe(); err != nil {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
 		log.Fatalf("server error: %v", err)
+	}
+	log.Printf("lyftr API listening on %s (env=%s)", addr, config.C.Env)
+	serveErr := serve(ctx, newServer(addr, r), ln, shutdownDrain)
+	if serveErr != nil {
+		log.Printf("server error: %v", serveErr)
+	}
+
+	// Closing the last connection is what makes SQLite checkpoint and remove the -wal, so
+	// it happens after the drain and after the sync has stopped writing.
+	stop()
+	select {
+	case <-syncDone:
+	case <-time.After(syncStopWait):
+		log.Print("catalog sync did not stop in time, closing the database anyway")
+	}
+	if err := db.DB.Close(); err != nil {
+		log.Printf("closing the database: %v", err)
+	}
+	if serveErr != nil {
+		os.Exit(1)
 	}
 }

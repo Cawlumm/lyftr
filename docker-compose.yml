@@ -5,6 +5,8 @@ services:
     image: cwlumm/lyftr-backend:latest
     build: ./backend
     restart: unless-stopped
+    # The backend drains in-flight requests for up to 20s on SIGTERM; compose's default 10s would SIGKILL it first.
+    stop_grace_period: 30s
     volumes:
       - ./data:/app/data
     environment:

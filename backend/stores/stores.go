@@ -4,7 +4,10 @@
 // return models + raw errors and import neither gin nor the utils HTTP helpers.
 package stores
 
-import "database/sql"
+import (
+	"context"
+	"database/sql"
+)
 
 // Stores aggregates every per-entity store, constructed once from the DB handle
 // and injected into the HTTP handlers.
@@ -44,6 +47,13 @@ func New(db *sql.DB) *Stores {
 		Export:        NewExportStore(db),
 		db:            db,
 	}
+}
+
+// Ping is a real round trip to the database, for the health check: SELECT 1 fails on a
+// closed or unreachable handle where a bare process-is-up answer would not.
+func (s *Stores) Ping(ctx context.Context) error {
+	var one int
+	return s.db.QueryRowContext(ctx, `SELECT 1`).Scan(&one)
 }
 
 // inTx runs fn inside a transaction, committing on success and rolling back on

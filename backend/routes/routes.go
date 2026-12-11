@@ -46,9 +46,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	r.Use(middleware.MaxBody(middleware.DefaultMaxBody, bodyLimits))
 	r.Use(cors.New(corsConfig()))
 
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{"status": "ok"})
-	})
+	r.GET("/health", h.Health)
 
 	api := r.Group("/api/v1")
 

@@ -11,7 +11,7 @@ Every rule below was paid for by a bug. Where one names a file, that file is the
 ## Key Conventions
 
 **Backend**
-- Handlers use `utils.OK(c, data)` / `utils.BadRequest(c, msg)`. Routes: public under `/api/v1/auth/`, protected under `/api/v1/` (JWT). `admin/...` routes need auth but have no role check yet.
+- Handlers use `utils.OK(c, data)` / `utils.BadRequest(c, msg)`. Routes: public under `/api/v1/auth/`, protected under `/api/v1/` (JWT). `admin/...` routes need auth and an admin (`middleware.AdminOnly`, `users.is_admin`).
 - Weight is stored in **lbs**; the unit is a frontend convention. Convert via `lbsToDisplay`/`displayToLbs` in `packages/shared/src/utils/weight.ts` using `user_settings.weight_unit` — never store display values.
 - The exercise catalog is open-exercise-db's **static snapshot only** (`OEDB_CATALOG_URLS`; its hosted API is retired): import, browse, search and get all read the local `exercises` table, and thumbnails are fetched from the stored `image_url`. Never add a live call to an oedb API.
 - `exercise_id` FKs reference `exercises(id)` with **no ON DELETE CASCADE** — never wipe/DELETE from `exercises` while workout/program data exists. A row oedb stops listing is hidden (`exercises.upstream_missing_at`, hidden from `List` only), never deleted; `markUpstreamMissing` is the one place that decides, and it refuses an export under half of what is held (`ErrCatalogShrank`) unless an operator confirms with `?confirm_removals=true`.
