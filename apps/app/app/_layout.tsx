@@ -20,6 +20,7 @@ import { useFontFallback } from '../src/lib/useFontFallback'
 import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { Loading } from '../src/components/ui'
+import { KeyboardRoot } from '../src/components/ui/KeyboardAvoid'
 import { WorkoutSessionLayer } from '../src/components/workouts/WorkoutSessionLayer'
 
 // Hold the native splash (the static barbell icon) up until React has painted its
@@ -125,10 +126,12 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      {ready ? <RootStack isAuthed={isAuthed} /> : <Loading />}
-      {/* Always-mounted session UI (gym overlay + minimized pill), above the tabs so it
-          covers the tab bar — mirrors web's Layout. Self-hides when authed/no session. */}
-      {ready && isAuthed ? <WorkoutSessionLayer /> : null}
+      <KeyboardRoot>
+        {ready ? <RootStack isAuthed={isAuthed} /> : <Loading />}
+        {/* Always-mounted session UI (gym overlay + minimized pill), above the tabs so it
+            covers the tab bar — mirrors web's Layout. Self-hides when authed/no session. */}
+        {ready && isAuthed ? <WorkoutSessionLayer /> : null}
+      </KeyboardRoot>
     </SafeAreaProvider>
   )
 }

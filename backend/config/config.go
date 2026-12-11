@@ -3,10 +3,12 @@ package config
 import (
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/joho/godotenv"
@@ -42,6 +44,41 @@ type Config struct {
 	// development: the credentials are published in the README, so an instance that
 	// seeds them has a known-password account whatever Registration says.
 	DemoMode bool
+
+	// InviteCode, when set, is required at registration. Unset means no gate.
+	InviteCode string
+	// TermsURL and PrivacyURL, both set or both empty. Set means registration asks for
+	// consent and records when it was given.
+	TermsURL   string
+	PrivacyURL string
+}
+
+// MinInviteCodeLength is the shortest INVITE_CODE accepted: a guessable code is worse than none.
+const MinInviteCodeLength = 16
+
+// ValidateAccessOptions checks INVITE_CODE, TERMS_URL and PRIVACY_URL as a set. Unset is
+// always valid (no gate, no consent step); anything half-configured is an error, never a
+// quiet fallback to open.
+func ValidateAccessOptions(invite, terms, privacy string) error {
+	if invite != "" && len(invite) < MinInviteCodeLength {
+		return fmt.Errorf("INVITE_CODE must be at least %d characters (or unset it for no invite gate)", MinInviteCodeLength)
+	}
+	if (terms == "") != (privacy == "") {
+		return fmt.Errorf("TERMS_URL and PRIVACY_URL must be set together")
+	}
+	for name, v := range map[string]string{"TERMS_URL": terms, "PRIVACY_URL": privacy} {
+		if v == "" {
+			continue
+		}
+		if strings.IndexFunc(v, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+			return fmt.Errorf("%s must not contain spaces or control characters, got %q", name, v)
+		}
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("%s must be an http(s) URL, got %q", name, v)
+		}
+	}
+	return nil
 }
 
 const (
@@ -108,6 +145,10 @@ func Load() {
 		// It also decides the one-tap demo button on the login screen, via demo_mode on
 		// /api/v1/info: the button follows the account because it reads the same flag.
 		DemoMode: getEnvBool("DEMO_MODE", false),
+
+		InviteCode: strings.TrimSpace(os.Getenv("INVITE_CODE")),
+		TermsURL:   strings.TrimSpace(os.Getenv("TERMS_URL")),
+		PrivacyURL: strings.TrimSpace(os.Getenv("PRIVACY_URL")),
 	}
 
 	for _, p := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
@@ -137,6 +178,10 @@ func Load() {
 	// believing their instance is locked down when it is not.
 	if !ValidRegistration(C.Registration) {
 		log.Fatalf("REGISTRATION must be one of %v, got %q", registrationModes, C.Registration)
+	}
+
+	if err := ValidateAccessOptions(C.InviteCode, C.TermsURL, C.PrivacyURL); err != nil {
+		log.Fatal(err)
 	}
 
 	if C.Registration == RegistrationFirstUser && C.DemoMode {
@@ -209,6 +254,9 @@ func JWTSecretWarning(env, secret string) string {
 	}
 	return fmt.Sprintf("WARNING: JWT_SECRET is %d bytes; use at least %d random bytes (openssl rand -hex 32)", len(secret), MinJWTSecretBytes)
 }
+
+// ConsentRequired reports whether registration asks for consent to the terms.
+func (c *Config) ConsentRequired() bool { return c.TermsURL != "" && c.PrivacyURL != "" }
 
 func ValidRegistration(mode string) bool {
 	return slices.Contains(registrationModes, mode)

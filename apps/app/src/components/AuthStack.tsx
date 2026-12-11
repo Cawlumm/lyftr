@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from '@lyftr/shared'
 import { BarbellMark } from './Logo'
 import { useTheme } from '../theme/useTheme'
+import { KeyboardAvoid } from './ui/KeyboardAvoid'
 
 // Bold-branded auth layout in our dark palette: a cyan→violet gradient hero (brand
 // gradient) with the barbell mark + wordmark + tagline, and a dark sheet that
@@ -52,13 +53,16 @@ export function AuthStack({
   ).current
 
   return (
-    // Plain container — no KeyboardAvoidingView. Its 'padding' behavior fights the
-    // ScrollView's own keyboard auto-scroll on iOS and can bounce the tapped input out
-    // from under the touch (keyboard flashes up, then dismisses). Instead we let the
-    // ScrollView inset itself for the keyboard natively via automaticallyAdjustKeyboardInsets.
+    // iOS: no KeyboardAvoidingView. Its 'padding' behavior fights the ScrollView's own keyboard
+    // auto-scroll there and can bounce the tapped input out from under the touch (keyboard
+    // flashes up, then dismisses), so the ScrollView insets itself natively via
+    // automaticallyAdjustKeyboardInsets. That prop does nothing on Android, where the
+    // edge-to-edge window does not resize either: without KeyboardAvoid the lower half of the
+    // form sat under the keyboard and could not be scrolled to.
     <View style={{ flex: 1, backgroundColor: colors.base }}>
       {/* Hero is always the brand gradient (dark), so the status bar stays light. */}
       <StatusBar style="light" />
+      <KeyboardAvoid androidOnly fullBleed>
       <Animated.ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
@@ -190,6 +194,7 @@ export function AuthStack({
           {children}
         </View>
       </Animated.ScrollView>
+      </KeyboardAvoid>
     </View>
   )
 }
