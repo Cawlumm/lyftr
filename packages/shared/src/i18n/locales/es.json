@@ -595,6 +595,8 @@
         "INVALID_CREDENTIALS": "Correo o contraseña incorrectos.",
         "EMAIL_TAKEN": "Ese correo ya está registrado.",
         "REGISTRATION_CLOSED": "El registro está cerrado en este servidor.",
+        "INVITE_CODE_INVALID": "Ese código de invitación no es válido.",
+        "CONSENT_REQUIRED": "Debes aceptar los Términos y la Política de privacidad para crear una cuenta.",
         "PASSWORD_TOO_LONG": "La contraseña debe tener 72 bytes o menos: las letras con acento y los emojis cuentan más de uno.",
         "PASSWORD_UNCHANGED": "Tu nueva contraseña debe ser distinta de la actual.",
         "WRONG_CURRENT_PASSWORD": "Tu contraseña actual es incorrecta.",
@@ -696,6 +698,8 @@
       },
       "fields": {
         "accept": "Aceptadas",
+        "consent": "Consentimiento",
+        "invite_code": "Código de invitación",
         "barcode": "Código de barras",
         "brand": "Marca",
         "calorie_target": "Objetivo de calorías",
@@ -842,11 +846,13 @@
       "email": "Correo",
       "password": "Contraseña",
       "confirmPassword": "Confirmar contraseña",
+      "inviteCode": "Código de invitación",
       "emailPlaceholder": "tu@ejemplo.com"
     },
     "validation": {
       "emailInvalid": "Ingresa un correo válido",
-      "passwordRequired": "Ingresa tu contraseña"
+      "passwordRequired": "Ingresa tu contraseña",
+      "inviteRequired": "Escribe tu código de invitación"
     },
     "closed": {
       "notice": "Este servidor no acepta cuentas nuevas."
@@ -887,6 +893,9 @@
       "failed": "No se pudo completar el registro.",
       "haveAccount": "¿Ya tienes una cuenta?",
       "haveAccountShort": "¿Ya tienes cuenta?",
+      "termsLink": "Términos",
+      "privacyLink": "Política de privacidad",
+      "consent": "Acepto los {{terms}} y la {{privacy}}, y que Lyftr almacene los datos de entrenamiento, comida y peso corporal que registro.",
       "signInLink": "Inicia sesión"
     }
   },
