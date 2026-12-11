@@ -2,7 +2,6 @@
   "settings": {
     "title": "Ajustes",
     "subtitle": "Preferencias y configuración de la cuenta",
-    "back": "Inicio",
     "saved": "Ajustes guardados correctamente",
     "language": {
       "label": "Idioma",
@@ -57,7 +56,6 @@
         "changedBody": "Sigues con la sesión iniciada aquí. Se cerró la sesión en todos los demás dispositivos y necesitarán la contraseña nueva.",
         "changeFailed": "No se pudo cambiar tu contraseña. Inténtalo de nuevo."
       },
-      "backLink": "Ajustes",
       "backToSettings": "Volver a Ajustes",
       "saving": "Guardando"
     },

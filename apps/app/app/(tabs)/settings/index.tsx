@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  ArrowLeft,
   CalendarDays,
   Clock,
   Database,
@@ -47,7 +46,6 @@ import {
   Toggle,
   type ToastVariant,
 } from '../../../src/components/ui'
-import { WEB_BUTTON, touchTarget } from '../../../src/components/ui/interaction'
 import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox } from '../../../src/lib/lyftr'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
@@ -58,7 +56,6 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { PRIVACY_URL } from '../../../src/lib/siteLinks'
 
-const BACK_HIT = touchTarget(66, 19)
 const REST_PRESETS = [60, 90, 120, 180]
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
@@ -184,20 +181,11 @@ export default function SettingsScreen() {
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pillInset }}>
         <View className="gap-6 py-4">
           {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
-          <View className="gap-3">
-            {showBack ? <Pressable
-              onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
-              style={BACK_HIT.style}
-              accessibilityRole={WEB_BUTTON}
-              className={`self-start active:opacity-60 ${BACK_HIT.outer}`}
-            >
-              <View className={`flex-row items-center gap-1.5 rounded-md group-hover/hit:opacity-80 ${BACK_HIT.inner}`}>
-                <ArrowLeft size={16} color={colors.txMuted} />
-                <AppText variant="body" color="muted">{t('settings.back')}</AppText>
-              </View>
-            </Pressable> : null}
-            <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
-          </View>
+          <PageHeader
+            back={showBack ? { onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') } : undefined}
+            title={t('settings.title')}
+            subtitle={t('settings.subtitle')}
+          />
 
           {/* Account */}
           <SettingsGroup title={t('settings.account.title')}>

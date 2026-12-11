@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { countParams, formatDay, formatNumber, semanticInk, useTranslation, warningLine, type ImportResult, type ResultSummary } from '@lyftr/shared'
 import { AppText, Card, IconTile, MonthBars, StatTile, TOUCH_MIN } from '../ui'
 import { CheckCircle2, ChevronRight, CopyCheck, Dumbbell, Plus } from '../ui/icons'
-import { interactive } from '../ui/interaction'
+import { interactive, PRESS } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { monthsLabel } from './ImportSummaryCard'
 import { useTheme } from '../../theme/useTheme'
@@ -31,7 +31,7 @@ function TopRow({ item, peak, first }: { item: ResultSummary['top'][number]; pea
     <Pressable
       {...linkProps(href, () => router.push(href as never))}
       style={{ minHeight: TOUCH_MIN }}
-      className={`flex-row items-center gap-3 py-3 active:opacity-70 ${border} ${interactive('hover:bg-surface-muted', { inset: true })}`}
+      className={`flex-row items-center gap-3 py-3 ${PRESS.row} ${border} ${interactive('hover:bg-surface-muted', { inset: true })}`}
     >
       {body}
       <ChevronRight size={18} color={colors.txMuted} />
