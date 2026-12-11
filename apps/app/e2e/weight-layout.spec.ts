@@ -44,8 +44,8 @@ async function open(page: Page, path: string, width: number, height = 800) {
 
 const rows = (page: Page) => page.locator('a[href^="/weight/"]').locator('visible=true')
 const trend = (page: Page) => page.getByText('Trend', { exact: true }).locator('visible=true')
-const logButton = (page: Page) => page.getByRole('button', { name: 'Log Weight' })
-const hero = (page: Page) => page.getByText('Current Weight', { exact: true }).locator('visible=true')
+const logButton = (page: Page) => page.getByRole('button', { name: 'Log weight' })
+const hero = (page: Page) => page.getByText('Current weight', { exact: true }).locator('visible=true')
 const avg = (page: Page) => page.getByText('Avg', { exact: true }).locator('visible=true')
 const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!
 
@@ -136,7 +136,7 @@ test('at 390 it is one column: log, figures, trend, then history @mobile', async
 test('the detail is a centred column no wider than max-w-2xl at 1280', async ({ page }) => {
   const detail = await firstEntryPath(page)
   await open(page, detail, 1280)
-  const card = await box(page.getByText('Weight Entry', { exact: true }).locator('..').locator('..').locator('..'))
+  const card = await box(page.getByText('Weight entry', { exact: true }).locator('..').locator('..').locator('..'))
   expect(card.width).toBeLessThanOrEqual(672)
   const centre = SIDEBAR + (1280 - SIDEBAR) / 2
   expect(Math.abs(card.x + card.width / 2 - centre)).toBeLessThanOrEqual(2)
@@ -147,12 +147,12 @@ test('a row opens its entry, and Back returns to the list', async ({ page }) => 
   const href = (await rows(page).first().getAttribute('href'))!
   await rows(page).first().click()
   await expect(page).toHaveURL(new RegExp(`${href}$`))
-  await expect(page.getByText('Weight Entry', { exact: true })).toBeVisible()
+  await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(/\/weight$/)
 })
 
-test('keyboard: from Log Weight, Tab reaches the first entry, its actions, then the next entry', async ({ page }) => {
+test('keyboard: from Log weight, Tab reaches the first entry, its actions, then the next entry', async ({ page }) => {
   await open(page, '/weight', 1280)
   await logButton(page).focus()
   await page.keyboard.press('Tab')
@@ -183,7 +183,7 @@ test('detail: Delete opens the confirm as a dialog, and Escape closes it', async
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   // Wide web shows it as a dialog centred in the window, not a sheet pinned to the bottom edge.
-  const title = await box(dialog.getByText('Delete Entry?', { exact: true }))
+  const title = await box(dialog.getByText('Delete entry?', { exact: true }))
   expect(Math.abs(title.x + title.width / 2 - 640)).toBeLessThanOrEqual(4)
   expect(title.y).toBeLessThan(500)
   await page.keyboard.press('Escape')
@@ -197,7 +197,7 @@ test('rows open the edit form from their Edit action', async ({ page }) => {
   await rows(page).first().hover()
   await page.getByRole('button', { name: `Edit ${label}` }).click()
   await expect(page).toHaveURL(/\/weight\/\d+\?edit=1$/)
-  await expect(page.getByText('Edit Entry', { exact: true })).toBeVisible()
+  await expect(page.getByText('Edit entry', { exact: true })).toBeVisible()
 })
 
 for (const [name, width, dialog] of [

@@ -29,8 +29,8 @@ const item = (overrides: Partial<FoodSearchResult> = {}): FoodSearchResult => ({
   ...overrides,
 })
 
-const ADD = 'Add Chicken Breast to Favorites'
-const REMOVE = 'Remove Chicken Breast from Favorites'
+const ADD = 'Add Chicken Breast to favorites'
+const REMOVE = 'Remove Chicken Breast from favorites'
 
 describe('FoodResultRow copy', () => {
   it('reads its copy from the catalog in Spanish', async () => {

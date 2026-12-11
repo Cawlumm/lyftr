@@ -46,7 +46,7 @@ const seedSession = (page: Page) =>
 const finish = async (page: Page) => {
   await page.goto('/workouts/active')
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Finish Workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
 }
 
 test.describe('Finish without signal', () => {

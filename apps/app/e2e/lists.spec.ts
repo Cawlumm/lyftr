@@ -146,7 +146,7 @@ test('the exercise detail is two columns at 1280', async ({ page }) => {
   await open(page, '/workouts/exercises', 1280)
   await page.locator('a[href^="/workouts/exercise/"]').locator('visible=true').first().click()
   await expect(page).toHaveURL(/\/workouts\/exercise\/\d+/)
-  const label = page.getByText('Muscles Worked', { exact: true }).locator('visible=true')
+  const label = page.getByText('Muscles worked', { exact: true }).locator('visible=true')
   await expect(label).toBeVisible()
   // The muscles card is the left column, well under the content width a phone column would fill.
   const card = await label.locator('..').boundingBox()
