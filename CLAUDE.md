@@ -150,6 +150,19 @@ Silence is not a verdict: signing out on it ends a live workout whenever someone
 
 `settings/name.tsx` is the second page on the scaffold. Other forms predate it; move them when you touch them.
 
+## Keyboard — read before a screen with an input near the bottom
+
+**The rule: a screen gives way to the keyboard through `KeyboardAvoid`, and nothing else measures the keyboard.**
+
+- **Single point of truth: `apps/app/src/components/ui/KeyboardAvoid.tsx`** — `KeyboardAvoid` (FormPage, the workout screens and the auth stack all use it), `useKeyboardUp`, and `KeyboardRoot`, mounted once in `app/_layout.tsx`.
+- On Android it is `react-native-keyboard-controller`, which follows the IME frame by frame. The library is imported in exactly one file, `ui/keyboardController.android.tsx`; `ui/keyboardController.tsx` gives iOS and web React Native's own view, so the web export does not carry the library. A second import anywhere else puts it in the web bundle.
+- iOS is unchanged on purpose: nobody could check it on an iPhone when the library came in. Move it in that same file, after a device pass.
+
+### Gotchas
+
+- **The provider is told the app is edge to edge** (`preserveEdgeToEdge`, both bars translucent). Its own detection misses it in Expo Go and paints the status and navigation bars black.
+- **The status-bar offset stays.** The view measures itself from its parent, which on edge-to-edge Android starts under the status bar; without `keyboardVerticalOffset` the sticky action sits behind the keyboard. `automaticOffset` did not fix it (Android 16). A screen that starts at the very top of the window passes `fullBleed`.
+
 ## Tabs and cross-tab links — read before linking into another tab
 
 **The rule: a link into another tab opens its target as that tab's whole stack, so Back returns to the tab the link came from, and no tab is ever left stranded on the stack such a link opened.**
@@ -162,6 +175,18 @@ Each tab is a Stack. Left alone, expo-router resolves a link into an unvisited t
   - Switching to, or re-tapping, a tab still on a stack a link opened resets it to the root. Every other stack is kept on switch (HIG) and a re-tap pops it as usual, including a cold deep link's `[target]` (a URL or refresh on `/workouts/new` is the user's own place; tab stacks have no `anchor`).
 - Use `router.navigate` for cross-tab links, not `push`: push puts a second copy on a tab mid-task.
 - `UNSTABLE_router` is expo-router's (vendored React Navigation) router override; `tabStacks.test.ts` drives the real vendored `TabRouter`, so an upgrade that changes the action shapes fails there first. `e2e/tab-stacks.spec.ts` holds the web behaviour.
+
+## Server choice — read before touching the server URL or the sign-in sheet
+
+**The rule: the hosted service is a name, never an address; a server URL is shown and stored only for a server the user runs.**
+
+A build may carry one hosted address (`EXPO_PUBLIC_CLOUD_SERVER_URL`). It is unset on every build until the hosted service exists, and web never has one (its own origin is its server); with none, the app is today's: a "Server settings" row and nothing else.
+
+- **`apps/app/src/lib/lyftr.ts`** reads the variable once (app code, so Expo inlines it), through `cloudServerUrl()` (https or loopback only, anything else is "none"), and gives the result as `defaultServerUrl` to both `createServerStore` and `createClient`. Those two must get the same value or the store and the client name different backends.
+- **`packages/shared/src/stores/server.ts`**: `serverUrl` is always the effective URL, so its readers (outbox identity, `/info`, images) never change. Only a user's own URL is ever stored; a stored URL is never replaced. `ownServerUrl(s)` is what a URL field or host label shows, `needsOwnServerUrl(s)` is "Self-hosted chosen, nothing saved yet". No screen compares `serverUrl` to the default itself.
+- **`components/auth/ServerChoice.tsx`** is the control on sign-in and sign-up (two `IconTileGroup` radios, then the existing `ServerRow` under Self-hosted). **While `needsOwnServerUrl`, a screen renders no credential field**: a password typed under "Self-hosted" must have nowhere to go but that server.
+- **`components/settings/ServerSection.tsx`** shows the same choice. Crossing between hosted and self-hosted there signs out first (after a `ConfirmSheet`): one operator's session token is never sent to another's server. A blank URL is refused while a hosted address is offered, for the same reason.
+- **`lib/useServerUrlForm.ts`** is the one copy of "save the URL, then probe it" (warn-but-save, #79).
 
 ## Demo mode and registration
 

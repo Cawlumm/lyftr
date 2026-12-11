@@ -1,10 +1,13 @@
 package controllers
 
 import (
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,11 +126,11 @@ func TestCreateFirstRefusesOnceTheSlotIsTaken(t *testing.T) {
 	setupTestDB(t)
 
 	s := stores.New(db.DB)
-	if _, err := s.User.CreateFirst("owner@example.com", "hash"); err != nil {
+	if _, err := s.User.CreateFirst("owner@example.com", "hash", nil); err != nil {
 		t.Fatalf("first CreateFirst: %v", err)
 	}
 
-	_, err := s.User.CreateFirst("scraper@example.com", "hash")
+	_, err := s.User.CreateFirst("scraper@example.com", "hash", nil)
 	if !errors.Is(err, stores.ErrRegistrationClosed) {
 		t.Fatalf("second CreateFirst err = %v, want ErrRegistrationClosed", err)
 	}
@@ -142,10 +145,10 @@ func TestCreateFirstRollsBackCleanly(t *testing.T) {
 	setupTestDB(t)
 
 	s := stores.New(db.DB)
-	if _, err := s.User.CreateFirst("owner@example.com", "hash"); err != nil {
+	if _, err := s.User.CreateFirst("owner@example.com", "hash", nil); err != nil {
 		t.Fatalf("first CreateFirst: %v", err)
 	}
-	if _, err := s.User.CreateFirst("scraper@example.com", "hash"); err == nil {
+	if _, err := s.User.CreateFirst("scraper@example.com", "hash", nil); err == nil {
 		t.Fatal("expected the second CreateFirst to fail")
 	}
 
@@ -367,4 +370,175 @@ func TestRegisterOnACollidingInstallStillRefusesAVariant(t *testing.T) {
 	if n := userCount(t); n != 2 {
 		t.Errorf("users = %d, want 2", n)
 	}
+}
+
+const testInviteCode = "correct-horse-battery"
+
+func setAccessOptions(t *testing.T, invite string, terms bool) {
+	t.Helper()
+	config.C.InviteCode = invite
+	if terms {
+		config.C.TermsURL = "https://example.com/terms"
+		config.C.PrivacyURL = "https://example.com/privacy"
+	}
+}
+
+func registerWith(extra map[string]any) (int, map[string]any) {
+	body := map[string]any{"email": "new@example.com", "password": "password123"}
+	for k, v := range extra {
+		body[k] = v
+	}
+	c, w := newContext(0, "POST", "/api/v1/auth/register", body)
+	th.Register(c)
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out
+}
+
+func consentAt(t *testing.T, email string) sql.NullString {
+	t.Helper()
+	var v sql.NullString
+	if err := db.DB.QueryRow(`SELECT consent_at FROM users WHERE email = ?`, email).Scan(&v); err != nil {
+		t.Fatalf("read consent_at: %v", err)
+	}
+	return v
+}
+
+func TestRegisterNeedsInviteCodeWhenSet(t *testing.T) {
+	for _, mode := range []string{config.RegistrationOpen, config.RegistrationFirstUser} {
+		t.Run(mode, func(t *testing.T) {
+			setupTestDB(t)
+			setRegistration(t, mode)
+			setAccessOptions(t, testInviteCode, false)
+
+			code, body := registerWith(nil)
+			if code != http.StatusForbidden || body["code"] != "INVITE_CODE_INVALID" {
+				t.Fatalf("no code: status %d body %v, want 403 INVITE_CODE_INVALID", code, body)
+			}
+			if n := userCount(t); n != 0 {
+				t.Errorf("user count = %d, want 0", n)
+			}
+			code, _ = registerWith(map[string]any{"invite_code": "  " + testInviteCode + " "})
+			if code != http.StatusCreated {
+				t.Fatalf("right code (padded): status %d, want 201", code)
+			}
+		})
+	}
+}
+
+func TestRegisterRejectsWrongInviteCode(t *testing.T) {
+	setupTestDB(t)
+	setAccessOptions(t, testInviteCode, false)
+
+	code, wrong := registerWith(map[string]any{"invite_code": "not-the-code-at-all"})
+	_, missing := registerWith(nil)
+	if code != http.StatusForbidden || wrong["code"] != "INVITE_CODE_INVALID" {
+		t.Fatalf("status %d body %v, want 403 INVITE_CODE_INVALID", code, wrong)
+	}
+	if wrong["error"] != missing["error"] || wrong["code"] != missing["code"] {
+		t.Errorf("wrong and missing differ: %v vs %v", wrong, missing)
+	}
+	// Refused before the password is looked at, let alone hashed: a password bcrypt would
+	// refuse still gets the invite answer.
+	long := strings.Repeat("a", 80)
+	if _, body := registerWith(map[string]any{"password": long}); body["code"] != "INVITE_CODE_INVALID" {
+		t.Errorf("body = %v, want the invite check to run before the password checks", body)
+	}
+	if n := userCount(t); n != 0 {
+		t.Errorf("user count = %d, want 0", n)
+	}
+}
+
+func TestRegisterNeedsConsentWhenTermsAdvertised(t *testing.T) {
+	setupTestDB(t)
+	setAccessOptions(t, "", true)
+
+	for name, extra := range map[string]map[string]any{
+		"absent": nil,
+		"false":  {"consent": false},
+	} {
+		code, body := registerWith(extra)
+		if code != http.StatusUnprocessableEntity || body["code"] != "CONSENT_REQUIRED" {
+			t.Fatalf("%s: status %d body %v, want 422 CONSENT_REQUIRED", name, code, body)
+		}
+	}
+	if n := userCount(t); n != 0 {
+		t.Errorf("user count = %d, want 0", n)
+	}
+	if code, _ := registerWith(map[string]any{"consent": true}); code != http.StatusCreated {
+		t.Fatalf("with consent: status %d, want 201", code)
+	}
+}
+
+func TestRegisterStoresConsentTime(t *testing.T) {
+	for _, mode := range []string{config.RegistrationOpen, config.RegistrationFirstUser} {
+		t.Run(mode, func(t *testing.T) {
+			setupTestDB(t)
+			setRegistration(t, mode)
+			setAccessOptions(t, "", true)
+
+			before := time.Now().UTC().Add(-time.Minute)
+			if code, _ := registerWith(map[string]any{"consent": true}); code != http.StatusCreated {
+				t.Fatalf("status %d, want 201", code)
+			}
+			got := consentAt(t, "new@example.com")
+			if !got.Valid {
+				t.Fatal("consent_at is NULL after a consenting registration")
+			}
+			var at time.Time
+			if err := db.DB.QueryRow(`SELECT consent_at FROM users WHERE email = ?`, "new@example.com").Scan(&at); err != nil {
+				t.Fatalf("scan consent_at as time: %v", err)
+			}
+			if at.Before(before) || at.After(time.Now().Add(time.Minute)) {
+				t.Errorf("consent_at = %v, want about now", at)
+			}
+		})
+	}
+}
+
+func TestInfoOmitsInviteAndTermsByDefault(t *testing.T) {
+	setupTestDB(t)
+
+	c, w := newContext(0, "GET", "/api/v1/info", nil)
+	th.ServerInfo(c)
+	data := decodeResponse(t, w)["data"].(map[string]any)
+	for _, k := range []string{"invite_required", "terms_url", "privacy_url"} {
+		if _, ok := data[k]; ok {
+			t.Errorf("%s is present on a default server: %v", k, data[k])
+		}
+	}
+
+	// A client that sends the new fields to a server that asks for neither changes nothing.
+	for _, extra := range []map[string]any{nil, {"invite_code": "anything", "consent": true}} {
+		email := "a@example.com"
+		if extra != nil {
+			email = "b@example.com"
+		}
+		code, _ := registerWith(mergeMaps(extra, map[string]any{"email": email}))
+		if code != http.StatusCreated {
+			t.Fatalf("register with %v: status %d, want 201", extra, code)
+		}
+		if consentAt(t, email).Valid {
+			t.Errorf("consent_at stored for %s on a server with no terms", email)
+		}
+	}
+
+	setAccessOptions(t, testInviteCode, true)
+	c, w = newContext(0, "GET", "/api/v1/info", nil)
+	th.ServerInfo(c)
+	data = decodeResponse(t, w)["data"].(map[string]any)
+	if data["invite_required"] != true || data["terms_url"] != "https://example.com/terms" || data["privacy_url"] != "https://example.com/privacy" {
+		t.Errorf("configured info = %v", data)
+	}
+}
+
+func mergeMaps(a, b map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range a {
+		out[k] = v
+	}
+	for k, v := range b {
+		out[k] = v
+	}
+	return out
 }

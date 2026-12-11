@@ -14,6 +14,15 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## `POST /api/v1/auth/register`, `GET /api/v1/info` — optional invite code and consent (additive, off by default)
+
+Only on a server started with `INVITE_CODE` and/or `TERMS_URL` + `PRIVACY_URL`; with none of them
+set nothing changes, and the new request fields are ignored. With `INVITE_CODE` set, the body
+needs `invite_code` (`403 INVITE_CODE_INVALID` when missing or wrong). With the terms pair set,
+it needs `"consent": true` (`422 CONSENT_REQUIRED`) and the time is stored on the account.
+`/info` gains `invite_required: true`, `terms_url` and `privacy_url`, each present only when
+configured.
+
 ## Food and weight: `client_id` on `POST /food` and `POST /weight` (additive)
 
 Both take an optional `client_id`, a lowercase UUID (anything else is `422 INVALID_CLIENT_ID`). Saving with a `client_id` this user already used answers `200` with the entry saved the first time (not `201`) and changes nothing, so a client that lost the response can retry safely; a first save still answers `201`. Without one nothing changes. `PATCH /food/:id` and `PUT /weight/:id` ignore it. Entries now carry `client_id` in responses when they have one. The id is remembered when it stops naming a live entry: `DELETE /food/:id`, `DELETE /weight/:id`, `PUT /weight/:id` dropping another entry of the same day, and a `POST /weight` that overwrites the day's entry (which then holds the new id). A later `POST` with a remembered id answers `410 ENTRY_DELETED` and stores nothing. `GET /info` advertises `"log_client_id": true` so a client can tell an older server, which would save a second copy of a food entry.
@@ -360,10 +369,10 @@ ignores `code`. Every error body is now `{"error": "...", "code": "UPPER_SNAKE"}
 optional `params` object when the sentence has variables. The first-party clients key their
 own (localized) wording on `code` and fall back to `error`.
 
-Codes (73). Every error has its own code with a fixed status; there is no generic
+Codes (75). Every error has its own code with a fixed status; there is no generic
 `BAD_REQUEST`, `NOT_FOUND` or `SERVICE_UNAVAILABLE`.
 
-- Sign-in and session: `INVALID_CREDENTIALS`, `EMAIL_TAKEN`, `REGISTRATION_CLOSED`,
+- Sign-in and session: `INVALID_CREDENTIALS`, `EMAIL_TAKEN`, `REGISTRATION_CLOSED`, `INVITE_CODE_INVALID` (`403`), `CONSENT_REQUIRED` (`422`),
   `PASSWORD_TOO_LONG`, `PASSWORD_UNCHANGED`, `WRONG_CURRENT_PASSWORD`, `ACCOUNT_NOT_FOUND`,
   `PASSWORD_CHANGED_ELSEWHERE`, `PASSWORD_CHANGED_SIGN_IN_AGAIN`,
   `EMAIL_CHANGED_SIGN_IN_AGAIN`, `SIGN_IN_REQUIRED`, `SESSION_INVALID`, `SESSION_EXPIRED`,
