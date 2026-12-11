@@ -13,7 +13,7 @@ const FORM_WEIGHT_NOTE = 'E2E form weight test'
 let authToken: string
 let seedWeightIds: number[] = []
 
-const logButton = (page: Page) => page.getByRole('button', { name: 'Log Weight', exact: true })
+const logButton = (page: Page) => page.getByRole('button', { name: 'Log weight', exact: true })
 const history = (page: Page) => page.getByText('History', { exact: true }).locator('visible=true')
 const entryLinks = (page: Page) => page.locator('a[href^="/weight/"]').locator('visible=true')
 const weightHeading = (page: Page) => page.getByRole('heading', { name: 'Weight', exact: true })
@@ -116,7 +116,7 @@ test.describe('Weight', () => {
     await expect(firstEntry).toBeVisible({ timeout: 5000 })
     await firstEntry.click()
     await expect(page).toHaveURL(/\/weight\/\d+/)
-    await expect(page.getByText('Weight Entry', { exact: true })).toBeVisible()
+    await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
   })
 
   test('weight detail delete removes entry and returns to list', async ({ page }) => {
@@ -128,10 +128,10 @@ test.describe('Weight', () => {
     const { data } = await r.json()
 
     await page.goto(`/weight/${data.id}`)
-    await expect(page.getByText('Weight Entry', { exact: true })).toBeVisible()
+    await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: 'Delete entry' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Delete Entry?' })
+    const sheet = page.getByRole('dialog', { name: 'Delete entry?' })
     await expect(sheet.getByText(/permanently deleted/i)).toBeVisible({ timeout: 3000 })
     await sheet.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.waitForURL('/weight', { timeout: 5000 })
@@ -150,14 +150,14 @@ test.describe('Weight', () => {
     const { data } = await r.json()
 
     await page.goto(`/weight/${data.id}`)
-    await expect(page.getByText('Weight Entry', { exact: true })).toBeVisible()
+    await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
 
     // DELETE only, and only once the page is up: the detail loads from the URL it deletes.
     await page.route(`**/api/v1/weight/${data.id}`, (route) =>
       route.request().method() === 'DELETE' ? undefined : route.fallback())
 
     await page.getByRole('button', { name: 'Delete entry' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Delete Entry?' })
+    const sheet = page.getByRole('dialog', { name: 'Delete entry?' })
     await expect(sheet).toBeVisible()
     await sheet.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(sheet.getByRole('button', { name: 'Deleting…' })).toBeDisabled()

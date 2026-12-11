@@ -58,7 +58,7 @@ describe('ProgramDaysEditor', () => {
       expect(screen.getAllByLabelText('Quitar día')).toHaveLength(2)
       expect(screen.getByLabelText('Subir el día 1')).toBeTruthy()
       expect(screen.getByPlaceholderText('Día de descanso 2')).toBeTruthy()
-      expect(screen.queryByText('Add Workout Day')).toBeNull()
+      expect(screen.queryByText('Add workout day')).toBeNull()
     } finally {
       // Unmount first: restoring English under a mounted tree is a state update outside act.
       await view.unmount()
@@ -71,17 +71,17 @@ describe('ProgramDaysEditor', () => {
     expect(screen.getByText(/No days yet/)).toBeTruthy()
   })
 
-  it('Add Workout Day appends a workout day with a reindexed order_index', async () => {
+  it('Add workout day appends a workout day with a reindexed order_index', async () => {
     const onChange = await renderEditor([dayDraft({ name: 'Push' })])
-    await fireEvent.press(screen.getByText('Add Workout Day'))
+    await fireEvent.press(screen.getByText('Add workout day'))
     const next: DayDraft[] = onChange.mock.calls[0][0]
     expect(next).toHaveLength(2)
     expect(next[1]).toMatchObject({ order_index: 1, is_rest_day: false, exercises: [] })
   })
 
-  it('Add Rest Day appends a rest day', async () => {
+  it('Add rest day appends a rest day', async () => {
     const onChange = await renderEditor([])
-    await fireEvent.press(screen.getByText('Add Rest Day'))
+    await fireEvent.press(screen.getByText('Add rest day'))
     expect(onChange.mock.calls[0][0]).toEqual([dayDraft({ is_rest_day: true })])
   })
 
