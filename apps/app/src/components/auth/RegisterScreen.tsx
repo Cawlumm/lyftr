@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Linking, Platform, Text, View } from 'react-native'
 import { Link } from 'expo-router'
 import { AuthScaffold } from '../AuthScaffold'
@@ -8,7 +8,7 @@ import {
   apiErrorCode, inviteRequired, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
-import { refreshServerInfo, useAuthStore, useServerInfo } from '../../lib/lyftr'
+import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
@@ -75,6 +75,20 @@ export function RegisterScreen() {
   const askInvite = inviteRequired(info) || inviteRefused
   const terms = termsLinks(info)
 
+  // An invite code and an agreement belong to one server and to the documents it linked. When
+  // the server changes on this screen, or its terms do, neither carries over: a box ticked for
+  // other terms would send consent nobody gave to these.
+  const serverUrl = useServerStore((s) => s.serverUrl)
+  const termsUrl = terms?.terms
+  const privacyUrl = terms?.privacy
+  useEffect(() => {
+    setConsent(false)
+  }, [serverUrl, termsUrl, privacyUrl])
+  useEffect(() => {
+    setInviteCode('')
+    setInviteRefused(false)
+  }, [serverUrl])
+
   const onChange = (setter: (t: string) => void) => (t: string) => {
     clearError()
     setLocalError(null)
@@ -85,12 +99,16 @@ export function RegisterScreen() {
   // makes. They used to be two hand-written checks per app, which is how the wording
   // drifted apart; now neither app can accept a password the other refuses.
   const rules = newPasswordRules({ password, confirm: passwordConfirm })
-  const ready = rules.ready && (!askInvite || inviteCode.trim() !== '') && (!terms || consent)
-
   const submit = async () => {
     if (!EMAIL_RE.test(email.trim())) { setLocalError({ key: 'auth.validation.emailInvalid' }); return }
-    // Backstop — the button is disabled until the rules pass.
-    if (!ready) return
+    // Backstop — the button is disabled until the password rules pass; they show their own
+    // state under the fields, so that button explains itself.
+    if (!rules.ready) return
+    // A missing invite code or agreement has no such line, and a dead button with no reason is
+    // a dead end (and unreachable by a screen reader). The button stays live and says what is
+    // missing, right above itself.
+    if (askInvite && inviteCode.trim() === '') { setLocalError({ key: 'auth.validation.inviteRequired' }); return }
+    if (terms && !consent) { setLocalError({ key: 'errors.api.codes.CONSENT_REQUIRED' }); return }
     setLocalError(null)
     try {
       await register(email.trim(), password, {
@@ -192,12 +210,14 @@ export function RegisterScreen() {
           value={inviteCode}
           onChangeText={onChange(setInviteCode)}
           autoComplete="off"
+          // With an agreement still to tick, Done only puts the keyboard away, which uncovers it.
+          returnKeyType={terms ? 'done' : 'go'}
           onSubmitEditing={terms ? undefined : submit}
         />
       ) : null}
       {terms ? (
         <View style={{ marginTop: 16 }}>
-          <Checkbox checked={consent} onChange={(v) => { clearError(); setConsent(v) }} accessibilityLabel={consentPlain}>
+          <Checkbox checked={consent} onChange={(v) => { clearError(); setLocalError(null); setConsent(v) }} accessibilityLabel={consentPlain}>
             {consentParts.map((part, i) =>
               i % 2 === 0 ? part
                 : part === 'terms' ? <ExternalLink key={i} url={terms.terms}>{t('auth.register.termsLink')}</ExternalLink>
@@ -207,7 +227,7 @@ export function RegisterScreen() {
         </View>
       ) : null}
       {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
-      <GradientButton title={t('auth.register.submit')} onPress={submit} loading={loading} disabled={!ready} />
+      <GradientButton title={t('auth.register.submit')} onPress={submit} loading={loading} disabled={!rules.ready} />
       <Footer>
         <View style={{ flexDirection: 'row', gap: 5 }}>
           <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.register.haveAccountShort')}</Text>

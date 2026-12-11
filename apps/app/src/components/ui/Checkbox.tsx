@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Platform, Pressable, Text, View } from 'react-native'
 import { Check } from './icons'
 import { touchTarget, webToggle } from './interaction'
 import { useTheme } from '../../theme/useTheme'
 
 const BOX = 24
+const LINE = 20
 const hit = touchTarget(BOX, BOX)
 
 interface Props {
@@ -26,7 +27,7 @@ export function Checkbox({ checked, onChange, accessibilityLabel, children, disa
   const { accent, colors } = useTheme()
   const toggle = () => { if (!disabled) onChange(!checked) }
   return (
-    <View className="flex-row items-center gap-1">
+    <View className="flex-row items-start gap-1">
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={accessibilityLabel}
@@ -55,10 +56,15 @@ export function Checkbox({ checked, onChange, accessibilityLabel, children, disa
           {checked ? <Check size={15} color={colors.txInverse} strokeWidth={3.5} /> : null}
         </View>
       </Pressable>
+      {/* The box is the control and carries the whole sentence as its name. On web the sentence
+          toggles too, like a <label>. On native a pressable Text is a focusable element, and
+          Android then offers each run of plain words to TalkBack as a button of its own, so there
+          the words are only words and the links inside them are the only other stops.
+          paddingTop centres the first line on the box (whose tap area pads outwards, not into
+          the row), however many lines follow. */}
       <Text
-        onPress={toggle}
-        importantForAccessibility="no"
-        style={{ flex: 1, color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, lineHeight: 20 }}
+        onPress={Platform.OS === 'web' ? toggle : undefined}
+        style={{ flex: 1, paddingTop: (BOX - LINE) / 2, color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, lineHeight: LINE }}
       >
         {children}
       </Text>

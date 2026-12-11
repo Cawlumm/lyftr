@@ -851,7 +851,8 @@
     },
     "validation": {
       "emailInvalid": "Ingresa un correo válido",
-      "passwordRequired": "Ingresa tu contraseña"
+      "passwordRequired": "Ingresa tu contraseña",
+      "inviteRequired": "Escribe tu código de invitación"
     },
     "closed": {
       "notice": "Este servidor no acepta cuentas nuevas."

@@ -1,6 +1,7 @@
 import { Linking } from 'react-native'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { RegisterScreen } from './RegisterScreen'
+import { useServerStore } from '../../lib/lyftr'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
@@ -79,13 +80,16 @@ describe('RegisterScreen (en-US)', () => {
     expect(mockRegister).toHaveBeenCalledWith('a@example.com', 'password123', { inviteCode: undefined, consent: undefined })
   })
 
-  it('asks for an invite code, and holds submit until it is typed', async () => {
+  it('asks for an invite code, and says so instead of sending without one', async () => {
     mockInfo = { ...base, invite_required: true }
     await render(<RegisterScreen />)
     await fillAccount()
-    expect(submit().props.accessibilityState.disabled).toBe(true)
-    await fireEvent.changeText(screen.getByLabelText('Invite code'), '  my-invite-code-123  ')
     expect(submit().props.accessibilityState.disabled).toBe(false)
+    await fireEvent.press(submit())
+    expect(mockRegister).not.toHaveBeenCalled()
+    expect(screen.getByText('Enter your invite code')).toBeTruthy()
+    await fireEvent.changeText(screen.getByLabelText('Invite code'), '  my-invite-code-123  ')
+    expect(screen.queryByText('Enter your invite code')).toBeNull()
     await fireEvent.press(submit())
     await waitFor(() => expect(mockRegister).toHaveBeenCalled())
     expect(mockRegister.mock.calls[0][2]).toEqual({ inviteCode: 'my-invite-code-123', consent: undefined })
@@ -97,15 +101,40 @@ describe('RegisterScreen (en-US)', () => {
     await fillAccount()
     const box = screen.getByRole('checkbox')
     expect(box.props.accessibilityState.checked).toBe(false)
-    expect(submit().props.accessibilityState.disabled).toBe(true)
+    // Live, and it says why nothing was sent: a disabled button with no reason is a dead end.
+    expect(submit().props.accessibilityState.disabled).toBe(false)
     await fireEvent.press(submit())
     expect(mockRegister).not.toHaveBeenCalled()
+    const reason = 'You need to agree to the Terms and Privacy policy to create an account.'
+    expect(screen.getByText(reason)).toBeTruthy()
 
     await fireEvent.press(box)
     expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(true)
+    expect(screen.queryByText(reason)).toBeNull()
     await fireEvent.press(submit())
     await waitFor(() => expect(mockRegister).toHaveBeenCalled())
     expect(mockRegister.mock.calls[0][2]).toEqual({ inviteCode: undefined, consent: true })
+  })
+
+  it('a server switch unticks the box and empties the invite code', async () => {
+    mockInfo = { ...base, invite_required: true, terms_url: TERMS, privacy_url: PRIVACY }
+    await render(<RegisterScreen />)
+    await fireEvent.changeText(screen.getByLabelText('Invite code'), 'my-invite-code-123')
+    await fireEvent.press(screen.getByRole('checkbox'))
+    expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(true)
+
+    await act(async () => { useServerStore.setState({ serverUrl: 'https://other.example.com' }) })
+    expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(false)
+    expect(screen.getByLabelText('Invite code').props.value).toBe('')
+    await act(async () => { useServerStore.setState({ serverUrl: '' }) })
+  })
+
+  it('new terms from the same server untick the box', async () => {
+    mockInfo = { ...base, terms_url: TERMS, privacy_url: PRIVACY }
+    await render(<RegisterScreen />)
+    await fireEvent.press(screen.getByRole('checkbox'))
+    await act(async () => { setInfo({ ...base, terms_url: 'https://example.com/terms-v2', privacy_url: PRIVACY }) })
+    expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(false)
   })
 
   it('opens a terms link without toggling the box', async () => {
