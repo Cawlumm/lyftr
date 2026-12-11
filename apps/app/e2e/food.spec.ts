@@ -29,7 +29,7 @@ const diaryRow = (page: Page, name: string) => page.getByRole('link', { name, ex
 const stubSearch = (page: Page, data: unknown[] = []) =>
   page.route('**/api/v1/food/search**', (route) => route.fulfill({ json: { data } }))
 const manualEntry = (page: Page) => page.getByText(/manually/).locator('visible=true')
-const logButton = (page: Page) => page.getByRole('button', { name: 'Log Food', exact: true })
+const logButton = (page: Page) => page.getByRole('button', { name: 'Log food', exact: true })
 const isDiary = (u: URL) => u.pathname === '/nutrition'
 
 async function createLog(page: Page, name: string, meal: string, kcal = 100) {
@@ -121,9 +121,9 @@ test.describe('Food', () => {
     await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toHaveCount(0)
   })
 
-  test('Macro History renders with a period selector and a chart', async ({ page }) => {
+  test('Macro history renders with a period selector and a chart', async ({ page }) => {
     await page.getByRole('button', { name: 'Trends', exact: true }).locator('visible=true').click()
-    await expect(page.getByText('Macro History', { exact: true }).locator('visible=true')).toBeVisible()
+    await expect(page.getByText('Macro history', { exact: true }).locator('visible=true')).toBeVisible()
     for (const period of ['7d', '30d', '90d']) {
       const btn = page.getByRole('button', { name: period, exact: true }).locator('visible=true')
       await btn.click()
@@ -135,11 +135,11 @@ test.describe('Food', () => {
   test('the history chart renders for an account with data, not the empty state', async ({ page }) => {
     // Today's seed is in the window, so the chart (an img role with the card's title) shows.
     await page.getByRole('button', { name: 'Trends', exact: true }).locator('visible=true').click()
-    await expect(page.getByRole('img', { name: 'Macro History' })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible({ timeout: 10_000 })
     await expect(page.getByText(/No data yet/)).toHaveCount(0)
   })
 
-  test('the Log Food header button opens the log flow', async ({ page }) => {
+  test('the Log food header button opens the log flow', async ({ page }) => {
     await page.getByRole('button', { name: /log food/i }).locator('visible=true').first().click()
     await expect(page).toHaveURL(/\/nutrition\/log/)
   })
@@ -256,16 +256,16 @@ test.describe('Food', () => {
 
   // --- Edit ---------------------------------------------------------------------------
 
-  test('edit mode: ?edit= pre-fills the entry and offers Save Changes', async ({ page }) => {
+  test('edit mode: ?edit= pre-fills the entry and offers Save changes', async ({ page }) => {
     await page.goto(`/nutrition/log?edit=${seedFoodIds[0]}`)
-    await expect(page.getByRole('button', { name: 'Save Changes' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
     await expect(page.getByText(`${SEED_PREFIX}-breakfast`)).toBeVisible()
   })
 
   test('edit mode: saving returns to the diary', async ({ page }) => {
     const row = await createLog(page, `E2EEdit-${Date.now()}`, 'dinner', 200)
     await page.goto(`/nutrition/log?edit=${row.id}`)
-    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await page.waitForURL(isDiary)
     await expect(page.getByRole('heading', { name: 'Nutrition', exact: true })).toBeVisible()
   })
@@ -325,8 +325,8 @@ test.describe('Food', () => {
     await expect(page.getByText(`No results for "${savedName}"`)).toBeVisible()
     await manualEntry(page).click()
 
-    await page.getByRole('button', { name: `Add ${savedName} to Favorites` }).click()
-    await expect(page.getByRole('button', { name: `Remove ${savedName} from Favorites` })).toBeVisible()
+    await page.getByRole('button', { name: `Add ${savedName} to favorites` }).click()
+    await expect(page.getByRole('button', { name: `Remove ${savedName} from favorites` })).toBeVisible()
 
     await openFavorites(page)
     await expect(page.getByText(savedName)).toBeVisible()
@@ -350,7 +350,7 @@ test.describe('Food', () => {
     await openFavorites(page)
     await expect(page.getByText(name)).toBeVisible()
     // One click, no confirmation sheet in between.
-    await page.getByRole('button', { name: `Remove ${name} from Favorites` }).click()
+    await page.getByRole('button', { name: `Remove ${name} from favorites` }).click()
     await expect(page.getByText(name)).toHaveCount(0)
 
     // The row vanishing only proves local state; a reload proves the DELETE reached the server.

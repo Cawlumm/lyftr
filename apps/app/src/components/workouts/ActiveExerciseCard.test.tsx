@@ -76,7 +76,7 @@ describe('ActiveExerciseCard copy', () => {
       expect(screen.getByText('Peso (kg)')).toBeTruthy()
       expect(screen.getByText('Agregar serie')).toBeTruthy()
       expect(screen.getByText('0/1 series')).toBeTruthy()
-      expect(screen.queryByText('Add Set')).toBeNull()
+      expect(screen.queryByText('Add set')).toBeNull()
     } finally {
       // Unmount first: restoring English under a mounted tree is a state update outside act.
       await view.unmount()

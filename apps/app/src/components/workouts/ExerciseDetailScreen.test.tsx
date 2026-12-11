@@ -233,7 +233,7 @@ describe('ExerciseDetailScreen history', () => {
     expect(await screen.findByText('Your progress starts here')).toBeTruthy()
     const text = JSON.stringify(screen.toJSON())
     const instructions = text.indexOf('Instructions')
-    const muscles = text.indexOf('Muscles Worked')
+    const muscles = text.indexOf('Muscles worked')
     expect(instructions).toBeGreaterThan(-1)
     expect(instructions).toBeLessThan(muscles)
     expect(muscles).toBeLessThan(text.indexOf('Your progress starts here'))

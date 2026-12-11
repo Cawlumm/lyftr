@@ -12,7 +12,7 @@ test('create a custom exercise from the picker, find it under Mine, archive it',
   const name = `Zz Custom Lift ${Date.now().toString(36).toUpperCase()}`
 
   await page.goto('/workouts/new')
-  await page.getByRole('button', { name: 'Add Exercise' }).locator('visible=true').first().click()
+  await page.getByRole('button', { name: 'Add exercise' }).locator('visible=true').first().click()
 
   const picker = page.getByRole('dialog')
   await expect(picker).toBeVisible()
