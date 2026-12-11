@@ -122,10 +122,12 @@ export function Button({
       // px-4 matters only when the button sizes to its own label. Nearly every caller
       // passes flex-1 or fills a column, so the padding is invisible there — but a
       // centred button with none had its text touching both edges.
+      // The small pill stretches across its pressable (no items-center), so a button given flex-1
+      // or a width shows that width; one that sizes to its label is the pill's width anyway.
       style={small ? hit.style : undefined}
       className={
         small
-          ? `items-center justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
+          ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
           : `min-h-12 px-4 py-2 rounded-xl flex-row items-center justify-center gap-2 ${PRESS.control} ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`
       }
     >

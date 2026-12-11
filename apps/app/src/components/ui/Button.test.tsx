@@ -52,6 +52,14 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled()
   })
 
+  it('a small button given flex-1 lets its visible pill fill the width', async () => {
+    await render(<Button title="Add exercise" size="sm" className="flex-1" onPress={jest.fn()} />)
+    const button = screen.getByRole('button', { name: 'Add exercise' })
+    const outer = JSON.stringify(button.props.className ?? '')
+    expect(outer).toContain('flex-1')
+    expect(outer).not.toContain('items-center')
+  })
+
   it('accessibilityLabel names the button instead of its title', async () => {
     await render(<Button title="Start" accessibilityLabel="Start workout" onPress={jest.fn()} />)
     expect(screen.getByRole('button', { name: 'Start workout' })).toBeTruthy()
