@@ -207,7 +207,7 @@ export function BodyMapPicker(props: Props) {
     <View className="flex-row items-center gap-2">
       <AppText variant="caption" color="muted">{t('bodyMap.selected')}</AppText>
       {props.value ? (
-        <View className="flex-row items-center gap-1.5 rounded-full border border-brand-500 bg-brand-500/15 px-3 py-1.5">
+        <View className="flex-row items-center gap-1.5 rounded-full border border-accent bg-brand-500/15 px-3 py-1.5">
           <Check size={14} color={accent} strokeWidth={3} />
           <AppText variant="bodySemibold" className="text-[13px]">{muscleChipLabel(props.value)}</AppText>
         </View>

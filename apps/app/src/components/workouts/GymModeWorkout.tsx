@@ -124,7 +124,7 @@ function SetTimer({ running, disabled, onStart, onStop }: { running: boolean; di
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={running ? t('gym.timer.stop') : t('gym.timer.start')}
       testID="gym-set-timer"
-      className={`min-h-11 flex-row items-center justify-center gap-1.5 rounded-lg px-3 active:scale-95 ${running ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(running ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}
+      className={`min-h-11 flex-row items-center justify-center gap-1.5 rounded-lg px-3 active:scale-95 ${running ? 'bg-primary' : 'border border-surface-border bg-surface-muted'} ${interactive(running ? 'hover:bg-primary-hover' : 'hover:bg-surface-border')}`}
     >
       {running ? <TimerOff size={16} color="#ffffff" /> : <Timer size={16} color={accent} />}
       <Text className={`font-sans-bold text-sm ${running ? 'text-white' : ''}`} style={running ? undefined : { color: colors.txSecondary }}>
@@ -571,7 +571,7 @@ export function GymModeWorkout() {
       <View className="flex-row items-center gap-1 px-3 py-1.5">
         {minimizeButton}
         <ElapsedClock startedAt={session.started_at} done={completedSets} total={totalSets} />
-        <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`h-11 w-11 items-center justify-center rounded-xl active:scale-95 ${allDone ? 'bg-brand-500' : 'active:bg-surface-muted'} ${interactive(allDone ? 'hover:bg-brand-600' : 'hover:bg-surface-muted')}`}>
+        <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`h-11 w-11 items-center justify-center rounded-xl active:scale-95 ${allDone ? 'bg-primary' : 'active:bg-surface-muted'} ${interactive(allDone ? 'hover:bg-primary-hover' : 'hover:bg-surface-muted')}`}>
           <Check size={20} color={allDone ? '#ffffff' : colors.txMuted} />
         </Pressable>
         {moreMenu}
@@ -668,7 +668,7 @@ export function GymModeWorkout() {
             <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
           </Pressable>
           {session.exercises.length > 0 ? (
-            <Pressable onPress={() => openExercise(firstOpenExercise(session.exercises))} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
+            <Pressable onPress={() => openExercise(firstOpenExercise(session.exercises))} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-primary py-4 active:scale-95 ${interactive('hover:bg-primary-hover')}`}>
               <Play size={20} color="#ffffff" />
               <Text className="font-sans-bold text-base text-white">{completedSets > 0 ? t('gym.overview.continueWorkout') : t('gym.overview.startWorkout')}</Text>
             </Pressable>
@@ -769,7 +769,7 @@ export function GymModeWorkout() {
           </View>
         </ScrollView>
         <View className="border-t border-surface-border px-5 pt-4" style={{ paddingBottom: restShown ? 16 : insets.bottom + 16 }}>
-          <Pressable onPress={() => setPhase('exercise')} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
+          <Pressable onPress={() => setPhase('exercise')} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-primary py-4 active:scale-95 ${interactive('hover:bg-primary-hover')}`}>
             <Play size={20} color="#ffffff" />
             <Text className="font-sans-bold text-base text-white">{t('gym.info.begin')}</Text>
           </Pressable>
@@ -890,7 +890,7 @@ export function GymModeWorkout() {
                     { set: setOrdinalLabel(t, ords[i]) },
                   )}
                   className={`h-11 min-w-[44px] flex-row items-center justify-center gap-1 rounded-full px-3 active:scale-95 ${
-                    i === clampedSetIdx ? 'bg-brand-500' : s.completed ? `bg-brand-500/15 ${resting ? 'border border-brand-500/60' : ''}` : 'bg-surface-muted'
+                    i === clampedSetIdx ? 'bg-primary' : s.completed ? `bg-brand-500/15 ${resting ? 'border border-brand-500/60' : ''}` : 'bg-surface-muted'
                   } ${interactive(i === clampedSetIdx ? '' : 'hover:bg-surface-border')}`}
                 >
                   {s.completed ? <Check size={14} color={i === clampedSetIdx ? '#ffffff' : accent} /> : null}
@@ -942,7 +942,7 @@ export function GymModeWorkout() {
           />
 
           <View className="w-full items-center gap-3">
-            <Pressable onPress={() => handleCompleteSetGym(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`w-full flex-row items-center justify-center gap-3 rounded-2xl py-5 active:scale-95 ${set.completed ? 'border-2 border-brand-500/40 bg-brand-500/15' : 'bg-brand-500'} ${interactive(set.completed ? 'hover:bg-brand-500/25' : 'hover:bg-brand-600')}`}>
+            <Pressable onPress={() => handleCompleteSetGym(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`w-full flex-row items-center justify-center gap-3 rounded-2xl py-5 active:scale-95 ${set.completed ? 'border-2 border-brand-500/40 bg-brand-500/15' : 'bg-primary'} ${interactive(set.completed ? 'hover:bg-brand-500/25' : 'hover:bg-primary-hover')}`}>
               <CheckCircle2 size={24} color={set.completed ? accent : '#ffffff'} />
               <Text className={`font-sans-bold text-base ${set.completed ? '' : 'text-white'}`} style={set.completed ? { color: accent } : undefined}>{set.completed ? t('gym.completed') : t('gym.completeSet')}</Text>
             </Pressable>
@@ -990,12 +990,12 @@ export function GymModeWorkout() {
             <Text className="font-sans-semibold text-sm text-tx-secondary">{t('gym.nav.info')}</Text>
           </Pressable>
           {isLast ? (
-            <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-brand-500/20')}`}>
+            <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-primary' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allSetsComplete ? 'hover:bg-primary-hover' : 'hover:bg-brand-500/20')}`}>
               <Flag size={16} color={allSetsComplete ? '#ffffff' : accent} />
               <Text className={`font-sans-bold text-sm ${allSetsComplete ? 'text-white' : ''}`} style={allSetsComplete ? undefined : { color: accent }}>{t('gym.nav.finishWorkout')}</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => openExercise(activeIdx + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}>
+            <Pressable onPress={() => openExercise(activeIdx + 1)} accessibilityRole={WEB_BUTTON} className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl py-3 active:scale-95 ${allSetsComplete ? 'bg-primary' : 'border border-surface-border bg-surface-muted'} ${interactive(allSetsComplete ? 'hover:bg-primary-hover' : 'hover:bg-surface-border')}`}>
               <Text className={`font-sans-bold text-sm ${allSetsComplete ? 'text-white' : 'text-tx-secondary'}`}>{t('gym.nav.nextExercise')}</Text>
               <ChevronRight size={16} color={allSetsComplete ? '#ffffff' : colors.txSecondary} />
             </Pressable>

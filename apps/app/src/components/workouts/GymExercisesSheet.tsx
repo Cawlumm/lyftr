@@ -103,7 +103,7 @@ function Body({
             onPress={toggle}
             accessibilityRole="button"
             accessibilityLabel={reorder ? t('common.done') : t('workouts.reorder.title')}
-            className={`h-11 flex-row items-center gap-1.5 rounded-xl px-4 active:scale-95 ${reorder ? 'bg-brand-500' : 'border border-surface-border bg-surface-muted'} ${interactive(reorder ? 'hover:bg-brand-600' : 'hover:bg-surface-border')}`}
+            className={`h-11 flex-row items-center gap-1.5 rounded-xl px-4 active:scale-95 ${reorder ? 'bg-primary' : 'border border-surface-border bg-surface-muted'} ${interactive(reorder ? 'hover:bg-primary-hover' : 'hover:bg-surface-border')}`}
           >
             {reorder ? null : <ArrowUpDown size={14} color={colors.txSecondary} />}
             <Text className={`font-sans-semibold text-sm ${reorder ? 'text-white' : 'text-tx-secondary'}`} numberOfLines={1}>

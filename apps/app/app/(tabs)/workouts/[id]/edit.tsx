@@ -369,7 +369,7 @@ export default function EditWorkout() {
                   style={ADD_HIT.style}
                   className={`active:scale-95 ${ADD_HIT.outer}`}
                 >
-                  <View className={`flex-row items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 group-hover/hit:bg-brand-600 ${ADD_HIT.inner}`}>
+                  <View className={`flex-row items-center gap-1.5 rounded-lg bg-primary px-3 py-2 group-hover/hit:bg-primary-hover ${ADD_HIT.inner}`}>
                     <Plus size={13} color="#ffffff" />
                     <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
                   </View>

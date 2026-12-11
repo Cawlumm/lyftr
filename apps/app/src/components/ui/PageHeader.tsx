@@ -1,22 +1,28 @@
 import { ReactNode } from 'react'
 import { View } from 'react-native'
+import { ArrowLeft } from './icons'
+import { IconButton } from './IconButton'
 import { AppText } from './Typography'
 
 interface Props {
-  title: string
+  /** Left off on a detail page whose hero card holds the H1: the row is then back and action. */
+  title?: string
   subtitle?: string
   action?: ReactNode
+  /** The one back pattern; `label` is the accessibility label ("Back to Programs"). */
+  back?: { onPress: () => void; label: string }
 }
 
 // Mirrors web ui/PageHeader: display-font title, optional subtitle, right-aligned
 // action slot (typically an IconButton).
-export function PageHeader({ title, subtitle, action }: Props) {
+export function PageHeader({ title, subtitle, action, back }: Props) {
   return (
-    <View className="flex-row items-center justify-between gap-3">
+    <View className="flex-row items-center gap-3">
+      {back ? <IconButton icon={ArrowLeft} label={back.label} onPress={back.onPress} variant="ghost" size="md" /> : null}
       <View className="flex-1">
-        <AppText variant="title">{title}</AppText>
+        {title ? <AppText variant="title">{title}</AppText> : null}
         {subtitle ? (
-          <AppText variant="caption" color="muted" className="mt-0.5">
+          <AppText variant="caption" color="muted" className={title ? 'mt-0.5' : ''}>
             {subtitle}
           </AppText>
         ) : null}

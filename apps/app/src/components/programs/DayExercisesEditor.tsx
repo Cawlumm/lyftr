@@ -99,7 +99,7 @@ export function DayExercisesEditor({
           style={ADD_EXERCISE.style}
           className={`flex-1 active:scale-95 ${ADD_EXERCISE.outer}`}
         >
-          <View className={`flex-row items-center justify-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2.5 group-hover/hit:bg-brand-600 ${ADD_EXERCISE.inner}`}>
+          <View className={`flex-row items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2.5 group-hover/hit:bg-primary-hover ${ADD_EXERCISE.inner}`}>
             <Plus size={13} color="#ffffff" />
             <Text className="font-sans-semibold text-xs text-white">{t('common.addExercise')}</Text>
           </View>

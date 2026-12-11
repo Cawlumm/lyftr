@@ -33,7 +33,7 @@ export function MetricChips<T extends string>({ label, options, value, onChange 
             {...webToggle(on, () => onChange(o.value))}
             style={{ minHeight: TOUCH_MIN }}
             className={`min-w-0 flex-1 items-center justify-center rounded-2xl border px-1 py-1.5 active:opacity-70 ${
-              on ? 'border-brand-500 bg-brand-500/15' : 'border-surface-border bg-surface-muted'
+              on ? 'border-accent bg-brand-500/15' : 'border-surface-border bg-surface-muted'
             } ${interactive('hover:bg-surface-border')}`}
           >
             <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} numberOfLines={2} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center" style={CHIP_TEXT}>{o.label}</AppText>

@@ -50,7 +50,7 @@ export function RestPicker({ value, onChange }: Props) {
   // RN has no divide-x: every segment but the last carries a right border.
   const seg = (active: boolean, last = false) =>
     `flex-1 items-center justify-center gap-1 py-2 ${last ? '' : 'border-r border-surface-border'} ${
-      active ? 'bg-brand-500' : 'bg-surface-muted'
+      active ? 'bg-primary' : 'bg-surface-muted'
     } ${interactive(active ? '' : 'hover:bg-surface-border', { inset: true })}`
   const segText = (active: boolean) =>
     `font-sans-semibold text-[11px] ${active ? 'text-white' : 'text-tx-secondary'}`

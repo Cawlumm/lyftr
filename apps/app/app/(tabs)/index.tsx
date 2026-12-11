@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
-import * as Haptics from 'expo-haptics'
+import { haptic } from '../../src/lib/haptics'
 import {
   eachDayOfInterval, endOfWeek, format, isSameDay, startOfWeek, subWeeks,
 } from 'date-fns'
@@ -30,8 +30,6 @@ import { YearReviewBanner, useYearReviewBanner } from '../../src/components/year
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
 // sheet-opens, a firmer impact for the primary Start action.
-const hSelect = () => Haptics.selectionAsync().catch(() => {})
-const hImpact = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
 
 const DEFAULT_FOOD: DailyStats = {
   date: '', total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0, total_fiber: 0, workout_count: 0,
@@ -57,7 +55,7 @@ function ProgressBar({ pct, color, opacity = 1, className = '' }: { pct: number;
 function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
   const { accent } = useTheme()
   return (
-    <Pressable onPress={() => { hSelect(); onPress() }} style={touchPad(28, 16)} className="flex-row items-center gap-0.5 active:opacity-60">
+    <Pressable onPress={() => { haptic.select(); onPress() }} style={touchPad(28, 16)} className="flex-row items-center gap-0.5 active:opacity-60">
       <AppText variant="caption" color="brand">{label}</AppText>
       <ArrowRight size={12} color={accent} />
     </Pressable>
@@ -263,7 +261,7 @@ export default function Dashboard() {
 
   const startUpNext = () => {
     if (!upNext) return
-    hImpact()
+    haptic.commit()
     const { program, day } = upNext
     startSession(sessionNameForDay(program, day), activeSessionExercisesForDay(day), program.id, day.id)
     router.navigate('/workouts/active')
@@ -352,11 +350,11 @@ export default function Dashboard() {
         </View>
         <View className="flex-row items-center gap-2">
           <Pressable
-            onPress={() => { hImpact(); router.navigate('/workouts/start') }}
+            onPress={() => { haptic.commit(); router.navigate('/workouts/start') }}
             style={startHit.style}
             className={`active:scale-95 ${startHit.outer}`}
           >
-            <View className={`flex-row items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 ${startHit.inner}`}>
+            <View className={`flex-row items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 ${startHit.inner}`}>
               <Play size={15} color="#fff" />
               <Text className="font-sans-bold text-sm text-white">{t(sessionName !== null ? 'home.header.resume' : 'home.header.start')}</Text>
             </View>
@@ -366,7 +364,7 @@ export default function Dashboard() {
           {wide ? null : <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('nav.settings')}
-            onPress={() => { hSelect(); router.navigate('/settings') }}
+            onPress={() => { haptic.select(); router.navigate('/settings') }}
             style={avatarHit.style}
             className={`active:scale-95 ${avatarHit.outer}`}
           >
@@ -392,7 +390,7 @@ export default function Dashboard() {
   // ── Active-session banner ──
   const banner = sessionName !== null ? (
     <Pressable
-      onPress={() => { hSelect(); router.navigate('/workouts/active') }}
+      onPress={() => { haptic.select(); router.navigate('/workouts/active') }}
       className="flex-row items-center justify-between rounded-2xl border border-warning-500/30 bg-warning-500/10 p-3.5 active:scale-[0.99]"
     >
       <View className="flex-row items-center gap-3">
@@ -424,7 +422,7 @@ export default function Dashboard() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('home.upNext.viewRoutine', { name: upNext.program.name })}
-        onPress={() => { hSelect(); router.navigate(`/programs/${upNext.program.id}`) }}
+        onPress={() => { haptic.select(); router.navigate(`/programs/${upNext.program.id}`) }}
         className="min-w-0 flex-1 flex-row items-center gap-3 rounded-lg active:opacity-70"
       >
         <ExerciseImage url={upNext.day.exercises?.[0]?.exercise?.image_url} photo={upNext.day.exercises?.[0] ? { exerciseId: upNext.day.exercises[0].exercise_id, photoId: upNext.day.exercises[0].exercise?.photo_id } : undefined} fallbackIcon={BookOpen} />
@@ -480,7 +478,7 @@ export default function Dashboard() {
             <View key={i} className="items-center gap-1.5">
               <AppText variant="label" color={isToday ? 'brand' : 'muted'} className="text-[10px]">{formatDate(day, 'weekdayNarrow')}</AppText>
               <View className={`h-3.5 w-3.5 rounded-full ${
-                hasWorkout ? 'bg-brand-500' : isToday ? 'border-2 border-brand-500/60' : isFuture ? 'bg-surface-border/20' : 'bg-surface-border/60'
+                hasWorkout ? 'bg-accent' : isToday ? 'border-2 border-brand-500/60' : isFuture ? 'bg-surface-border/20' : 'bg-surface-border/60'
               }`} />
             </View>
           )
@@ -552,7 +550,7 @@ export default function Dashboard() {
                   return (
                     <Pressable
                       key={di}
-                      onPress={() => { hSelect(); setHeatSel((c) => (c && isSameDay(c.day, day) ? null : { day, count })) }}
+                      onPress={() => { haptic.select(); setHeatSel((c) => (c && isSameDay(c.day, day) ? null : { day, count })) }}
                       style={{
                         height: heatCell,
                         borderRadius: wide ? 4 : 2,
@@ -590,7 +588,7 @@ export default function Dashboard() {
     const totalVolume = displayVolume(calcVolume(lastWorkout), unit)
     const mins = Math.round(lastWorkout.duration / 60)
     return (
-      <Pressable onPress={() => { hSelect(); router.navigate(`/workouts/${lastWorkout.id}`) }} className={`rounded-xl active:scale-[0.99] ${cell}`}>
+      <Pressable onPress={() => { haptic.select(); router.navigate(`/workouts/${lastWorkout.id}`) }} className={`rounded-xl active:scale-[0.99] ${cell}`}>
         <Card className={cell}>
           <View className="mb-3 flex-row items-start justify-between gap-2">
             <View className="min-w-0 flex-1">
@@ -640,7 +638,7 @@ export default function Dashboard() {
           "start your first workout" link right under it is the exact
           redundant-buttons clutter this card exists to avoid. */}
       {!upNext ? (
-        <Pressable onPress={() => { hSelect(); router.navigate('/workouts/start') }} style={touchPad(120, 16)} className="active:opacity-60">
+        <Pressable onPress={() => { haptic.select(); router.navigate('/workouts/start') }} style={touchPad(120, 16)} className="active:opacity-60">
           <AppText variant="caption" color="brand">{t('home.lastWorkout.startFirst')}</AppText>
         </Pressable>
       ) : null}
@@ -747,7 +745,7 @@ export default function Dashboard() {
         <ErrorState title={t('home.weight.loadFailed')} message={uiMessage(missing['your weight'])} onRetry={onRefresh} />
       ) : weightLogs.length === 0 ? (
         <Pressable
-          onPress={() => { hSelect(); setSheetOpen(true) }}
+          onPress={() => { haptic.select(); setSheetOpen(true) }}
           className="flex-row items-center gap-3 rounded-2xl border border-dashed border-brand-500/30 bg-brand-500/5 p-3.5 active:scale-[0.99]"
         >
           <View className="h-10 w-10 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
@@ -759,7 +757,7 @@ export default function Dashboard() {
           </View>
         </Pressable>
       ) : (
-        <Pressable onPress={() => { hSelect(); setSheetOpen(true) }} className={`rounded-lg active:scale-[0.99] ${cell}`} accessibilityLabel={t('home.weight.logAria')}>
+        <Pressable onPress={() => { haptic.select(); setSheetOpen(true) }} className={`rounded-lg active:scale-[0.99] ${cell}`} accessibilityLabel={t('home.weight.logAria')}>
           <View className="mb-2 flex-row items-center justify-between">
             <View className="flex-row items-baseline gap-1.5">
               <AppText variant="display" style={{ fontSize: 30, lineHeight: 34, fontVariant: ['tabular-nums'] }}>{displayWeight(weightLogs[0].weight, unit)}</AppText>
@@ -778,7 +776,7 @@ export default function Dashboard() {
                   </Text>
                 )
               })()}
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-brand-500">
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary">
                 <Plus size={16} color="#fff" />
               </View>
             </View>

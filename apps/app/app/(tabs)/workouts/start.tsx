@@ -87,7 +87,7 @@ export default function StartWorkout() {
                 <Pressable
                   onPress={() => router.push('/workouts/active')}
                   accessibilityRole={WEB_BUTTON}
-                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-brand-500 py-2.5 active:scale-95 ${interactive('hover:bg-brand-600')}`}
+                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-primary py-2.5 active:scale-95 ${interactive('hover:bg-primary-hover')}`}
                 >
                   <Play size={16} color="#ffffff" />
                   <AppText variant="bodySemibold" color="white">{t('workouts.start.resume')}</AppText>
@@ -110,7 +110,7 @@ export default function StartWorkout() {
             accessibilityRole={WEB_BUTTON}
             className={`flex-row items-center gap-4 rounded-2xl border border-brand-500/20 bg-brand-500/10 p-5 active:scale-95 ${interactive('hover:border-brand-500/40 hover:bg-brand-500/15')}`}
           >
-            <View className="h-12 w-12 items-center justify-center rounded-xl bg-brand-500">
+            <View className="h-12 w-12 items-center justify-center rounded-xl bg-primary">
               <Zap size={24} color="#ffffff" />
             </View>
             <View className="flex-1">

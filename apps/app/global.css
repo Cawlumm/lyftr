@@ -17,7 +17,7 @@
 
     --tx-primary:   15 23 42;
     --tx-secondary: 71 85 105;
-    --tx-muted:     148 163 184;
+    --tx-muted:     95 107 127;
     --tx-inverse:   255 255 255;
 
     /* Keyboard focus ring (web only). brand-700: 4.0:1 or better against every light
@@ -34,7 +34,7 @@
 
     --tx-primary:   241 245 249;
     --tx-secondary: 148 163 184;
-    --tx-muted:     71 85 105;
+    --tx-muted:     131 145 167;
     --tx-inverse:   15 23 42;
 
     /* brand-400: 7.1:1 or better against every dark surface. */

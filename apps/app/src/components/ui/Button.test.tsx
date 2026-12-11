@@ -3,7 +3,11 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
 
+import { Text } from 'react-native'
 import { Button } from './Button'
+import type { LucideIcon } from './icons'
+
+const Glyph = (() => <Text>glyph</Text>) as unknown as LucideIcon
 
 describe('Button', () => {
   it('a disabled button with onDisabledPress is exposed as disabled and still takes the tap', async () => {
@@ -29,6 +33,21 @@ describe('Button', () => {
     const onPress = jest.fn()
     await render(<Button title="Import" disabled onPress={onPress} />)
     await fireEvent.press(screen.getByRole('button', { name: 'Import' }))
+    expect(onPress).not.toHaveBeenCalled()
+  })
+
+  it('a small button presses, keeps its name and shows the leading icon', async () => {
+    const onPress = jest.fn()
+    await render(<Button title="Start" size="sm" icon={Glyph} onPress={onPress} />)
+    expect(screen.getByText('glyph')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'glyph Start' }))
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('a small disabled button does not press', async () => {
+    const onPress = jest.fn()
+    await render(<Button title="Start" size="sm" disabled onPress={onPress} />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Start' }))
     expect(onPress).not.toHaveBeenCalled()
   })
 })

@@ -89,7 +89,7 @@ const CreateRow = memo(function CreateRow({ name, onPress }: { name: string; onP
       accessibilityLabel={t('exercises.custom.createRowLabel', { name })}
       onPress={onPress}
       style={{ minHeight: 64 }}
-      className={`mb-2 flex-row items-center gap-3 rounded-xl border-[1.5px] border-dashed border-brand-500 bg-brand-500/10 px-3 py-3 active:opacity-70 ${interactive('hover:bg-brand-500/15')}`}
+      className={`mb-2 flex-row items-center gap-3 rounded-xl border-[1.5px] border-dashed border-accent bg-brand-500/10 px-3 py-3 active:opacity-70 ${interactive('hover:bg-brand-500/15')}`}
     >
       <View className="h-10 w-10 items-center justify-center rounded-lg bg-brand-500/15">
         <Plus size={20} color={accent} strokeWidth={2.4} />

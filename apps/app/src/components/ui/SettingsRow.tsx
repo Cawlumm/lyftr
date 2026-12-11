@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native'
 import { ChevronRight } from './icons'
 import type { LucideIcon } from './icons'
 import { Icon as Glyph } from './Icon'
-import { interactive } from './interaction'
+import { interactive, PRESS } from './interaction'
 import { linkProps } from './link'
 import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
@@ -97,7 +97,7 @@ export function SettingsRow({
   return (
     <View className={divider ? 'border-t border-surface-border' : ''}>
       {onPress ? (
-        <Pressable accessibilityRole="button" {...press} className={`rounded-lg active:opacity-60 ${interactive('hover:bg-surface-muted', { inset: true })}`}>
+        <Pressable accessibilityRole="button" {...press} className={`rounded-lg ${PRESS.row} ${interactive('hover:bg-surface-muted', { inset: true })}`}>
           {line}
         </Pressable>
       ) : (

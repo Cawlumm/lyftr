@@ -28,7 +28,7 @@ function Header({ year }: { year: number }) {
   return (
     <View className="flex-row items-center justify-between">
       <View className="flex-row items-center gap-2">
-        <View className="h-7 w-7 items-center justify-center rounded-lg bg-brand-500">
+        <View className="h-7 w-7 items-center justify-center rounded-lg bg-primary">
           <Icon icon={Dumbbell} size={16} color="#ffffff" strokeWidth={2.5} />
         </View>
         <AppText variant="heading" headingLevel={1}>{t('yearReview.title')}</AppText>
@@ -65,7 +65,7 @@ function Segment({ pos }: { pos: number }) {
   const style = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }))
   return (
     <View className="h-1 flex-1 overflow-hidden rounded-sm bg-surface-border">
-      <Animated.View className="h-1 rounded-sm bg-brand-500" style={style} />
+      <Animated.View className="h-1 rounded-sm bg-accent" style={style} />
     </View>
   )
 }
