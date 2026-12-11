@@ -2,9 +2,10 @@ import { ActivityIndicator, Pressable, View } from 'react-native'
 import { ChevronRight, Star } from '../ui/icons'
 import { useTranslation, type FoodSearchResult } from '@lyftr/shared'
 import { AppText, touchTarget } from '../ui'
+import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { FoodThumb } from './FoodImage'
-import { MACRO_INK } from './nutritionMeta'
+import { MacroSummary } from './MacroSummary'
 
 interface Props {
   item: FoodSearchResult
@@ -18,6 +19,8 @@ interface Props {
   togglingFavorite?: boolean
   /** The product behind this row is being read in full before the detail opens. */
   loading?: boolean
+  /** First row of its list has no top divider. */
+  first?: boolean
 }
 
 // The search / Recent / Favorites result row.
@@ -31,32 +34,23 @@ interface Props {
 // No confirmation, deliberately. A favourite is a bookmark, not a record: the row is not
 // data being destroyed, and tapping again restores it. This is the common pattern in nutrition trackers.
 export function FoodResultRow({
-  item, onPress, favorited, onToggleFavorite, togglingFavorite = false, loading = false,
+  item, onPress, favorited, onToggleFavorite, togglingFavorite = false, loading = false, first = false,
 }: Props) {
-  const { colors, mode } = useTheme()
+  const { colors } = useTheme()
   const { t } = useTranslation()
-  const ink = MACRO_INK[mode]
+  const detail = [item.brand, item.serving_size].filter(Boolean).join(' · ')
 
   return (
     <Pressable
       onPress={onPress}
       disabled={loading}
-      className="w-full flex-row items-center gap-3 border-b border-surface-border px-4 py-3.5 active:bg-surface-muted"
+      className={`w-full flex-row items-center gap-3 px-4 py-3 ${first ? '' : 'border-t border-surface-border'} ${PRESS.row}`}
     >
       <FoodThumb src={item.image_url} />
       <View className="min-w-0 flex-1">
-        <AppText variant="bodySemibold" numberOfLines={1}>{item.name}</AppText>
-        {item.brand ? <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">{item.brand}</AppText> : null}
-        <View className="mt-1 flex-row flex-wrap items-center gap-x-1.5">
-          <AppText variant="caption" color="secondary" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>{Math.round(item.calories)} kcal</AppText>
-          <Dot />
-          <AppText variant="caption" style={{ color: ink.protein, fontVariant: ['tabular-nums'] }}>{item.protein.toFixed(0)}g {t('food.macro.proteinInitial')}</AppText>
-          <Dot />
-          <AppText variant="caption" style={{ color: ink.carbs, fontVariant: ['tabular-nums'] }}>{item.carbs.toFixed(0)}g {t('food.macro.carbsInitial')}</AppText>
-          <Dot />
-          <AppText variant="caption" style={{ color: ink.fat, fontVariant: ['tabular-nums'] }}>{item.fat.toFixed(0)}g {t('food.macro.fatInitial')}</AppText>
-          {item.serving_size ? (<><Dot /><AppText variant="caption" color="muted" style={{ fontSize: 10 }}>{item.serving_size}</AppText></>) : null}
-        </View>
+        <AppText variant="bodySemibold" numberOfLines={2}>{item.name}</AppText>
+        {detail ? <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">{detail}</AppText> : null}
+        <MacroSummary calories={item.calories} protein={item.protein} carbs={item.carbs} fat={item.fat} />
       </View>
 
       <FavoriteStar
@@ -109,8 +103,4 @@ export function FavoriteStar(
       </View>
     </Pressable>
   )
-}
-
-function Dot() {
-  return <AppText variant="caption" color="muted" style={{ fontSize: 10 }}>·</AppText>
 }

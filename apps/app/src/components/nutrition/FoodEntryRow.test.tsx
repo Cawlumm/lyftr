@@ -38,7 +38,7 @@ describe('FoodEntryRow copy', () => {
     const view = await row(entry({ meal: 'dinner' }))
     try {
       expect(screen.getByText('Cena')).toBeTruthy()
-      expect(screen.getByText('G')).toBeTruthy()
+      expect(screen.getByText('G 5g')).toBeTruthy()
       expect(screen.getByLabelText('Opciones de Extra Virgin Olive Oil')).toBeTruthy()
       expect(screen.queryByText('Dinner')).toBeNull()
     } finally {

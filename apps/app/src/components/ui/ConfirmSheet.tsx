@@ -13,6 +13,8 @@ export interface ConfirmSheetProps {
   title: string
   /** Body copy under the title (e.g. what will be deleted). */
   message: string
+  /** The headline fact under the title (e.g. "42 min · 12 sets"), read before the message. */
+  summary?: string
   /** Confirm button label; shows `busyLabel` while `busy`. */
   confirmLabel: string
   busyLabel?: string
@@ -38,7 +40,7 @@ export interface ConfirmSheetProps {
 // is centered under it, and a Cancel / confirm button pair sits below. The sheet
 // chrome (slide-up, scrim, insets, grabber) lives in the generic Sheet.
 export function ConfirmSheet({
-  open, title, message, confirmLabel, busyLabel, cancelLabel,
+  open, title, message, summary, confirmLabel, busyLabel, cancelLabel,
   destructive = false, icon: Icon, busy = false, confirmDisabled = false, children, error, onConfirm, onCancel,
 }: ConfirmSheetProps) {
   const { t } = useTranslation()
@@ -71,7 +73,15 @@ export function ConfirmSheet({
         ) : null}
 
         <AppText nativeID={titleId} variant="heading" className="mb-1.5 text-center">{title}</AppText>
-        <AppText nativeID={messageId} variant="body" color="muted" className="mb-6 text-center">{message}</AppText>
+        {summary ? (
+          // One described-by target holds both, so a screen reader reads summary then message.
+          <View nativeID={messageId} className="mb-6">
+            <AppText variant="bodySemibold" className="mt-1 text-center" style={{ fontVariant: ['tabular-nums'] }}>{summary}</AppText>
+            <AppText variant="body" color="muted" className="mt-1 text-center">{message}</AppText>
+          </View>
+        ) : (
+          <AppText nativeID={messageId} variant="body" color="muted" className="mb-6 text-center">{message}</AppText>
+        )}
 
         {children ? <View className="mb-5">{children}</View> : null}
 

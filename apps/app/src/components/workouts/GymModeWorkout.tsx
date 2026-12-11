@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { AccessibilityInfo, Image, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View, type PressableInstance } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import * as Haptics from 'expo-haptics'
+import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
 import {
   ArrowDown, ArrowRight, ArrowUpDown, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Ellipsis, Flag, Layers,
@@ -30,6 +30,7 @@ import { swallowEscapeKeyup } from '../ui/overlay'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
 import { finishWorkout } from '../../lib/finishWorkout'
+import { sessionFinishLine } from './finishSummaryLine'
 import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
@@ -383,7 +384,9 @@ export function GymModeWorkout() {
   // tapped Finish - the alternative, dismissing to a banner at the top of a scrolled
   // list, is what #145 felt like from the user's seat.
   const finish = useAsyncAction(async () => {
-    await finishWorkout()
+    const result = await finishWorkout()
+    if (result === 'saved') haptic.success()
+    else haptic.tap()
     minimizeGym()
     router.replace('/workouts')
   }, t('workouts.active.saveFailed'))
@@ -432,6 +435,7 @@ export function GymModeWorkout() {
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
         destructive={finishCopy.nothingToSave}
         title={finishCopy.title}
+        summary={confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, settings.weight_unit) || undefined : undefined}
         message={finishCopy.message}
         confirmLabel={finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy}
         error={finish.error}
@@ -794,7 +798,7 @@ export function GymModeWorkout() {
     Keyboard.dismiss()
     if (applyRestOnToggle(activeIdx, setIdx)) return
     // Satisfying "clunk" when a set lands (native-feel; web has none).
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
+    haptic.commit()
     const rows = useWorkoutSession.getState().session?.exercises ?? []
     const to = nextSupersetTarget(rows, activeIdx, setIdx)
     if (!to) return
