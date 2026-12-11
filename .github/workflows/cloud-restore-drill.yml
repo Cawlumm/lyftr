@@ -1,0 +1,65 @@
+# Weekly proof that the Lyftr Cloud backup can be restored.
+#
+# The drill runs ON the cloud machine (`/app/drill.sh`, fly/cloud/): it restores the
+# Litestream replica to a scratch file, runs `PRAGMA integrity_check`, checks that the
+# replica holds a recent write, and deletes the scratch file. Only then does this job ping
+# the dead-man check. Nothing is restored on the runner, so user data never leaves the
+# machine and the bucket.
+#
+# The alarm is the MISSING ping, not this job going red: a revoked bucket key, a stalled
+# replication, a stopped machine, an expired Fly token and GitHub pausing the schedule of
+# a quiet repository all end the same way, with no ping and a mail from the dead-man check.
+#
+# Nothing here runs until the service exists. The schedule is skipped while the repository
+# variable CLOUD_APP is unset; a manual run without it fails and says what is missing.
+#
+# Needs: variable CLOUD_APP (the Fly app name), secrets FLY_CLOUD_API_TOKEN and
+# CLOUD_DRILL_PING_URL (the dead-man check's ping URL, for example a weekly healthchecks.io
+# check with a one-day grace).
+name: Cloud restore drill
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cloud-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Restore the replica and check it
+    if: ${{ vars.CLOUD_APP != '' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUD_APP: ${{ vars.CLOUD_APP }}
+      FLY_API_TOKEN: ${{ secrets.FLY_CLOUD_API_TOKEN }}
+      PING_URL: ${{ secrets.CLOUD_DRILL_PING_URL }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=""
+          [ -n "$CLOUD_APP" ] || missing="$missing variable:CLOUD_APP"
+          [ -n "$FLY_API_TOKEN" ] || missing="$missing secret:FLY_CLOUD_API_TOKEN"
+          [ -n "$PING_URL" ] || missing="$missing secret:CLOUD_DRILL_PING_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::Not configured:$missing"
+            exit 1
+          fi
+
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+
+      # The last line is checked as well as the exit status: a drill that was never
+      # reached must not count as a drill that passed.
+      - name: Run the drill on the machine
+        run: |
+          set -o pipefail
+          flyctl ssh console --app "$CLOUD_APP" -C "/app/drill.sh" | tee drill.log
+          tail -n 1 drill.log | tr -d '\r' | grep -q '^DRILL OK'
+
+      - name: Ping the dead-man check
+        run: curl -fsS -m 10 --retry 3 -o /dev/null "$PING_URL"
