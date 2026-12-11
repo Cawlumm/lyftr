@@ -620,6 +620,13 @@ jobs:
     # clean run; the failure/cancel guard keeps a filtered skip from ever cascading here.
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    # One demo deploy at a time: several merges in a row started parallel deploys that
+    # blocked each other for hours. A newer waiting deploy replaces an older waiting one;
+    # one already running finishes. The timeout ends a hung deploy instead of holding the queue.
+    concurrency:
+      group: fly-demo-deploy
+      cancel-in-progress: false
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -238,9 +239,9 @@ func (s *UserStore) Count() (int, error) {
 // Create inserts a user and their default settings atomically (one transaction —
 // fixes the previous non-transactional gap). A duplicate email surfaces as a
 // UNIQUE violation for the controller to map to 409.
-func (s *UserStore) Create(email, hash string) (int64, error) {
+func (s *UserStore) Create(email, hash string, consentAt *time.Time) (int64, error) {
 	return inTx(s.db, func(tx *sql.Tx) (int64, error) {
-		return createUserTx(tx, email, hash)
+		return createUserTx(tx, email, hash, consentAt)
 	})
 }
 
@@ -248,7 +249,7 @@ func (s *UserStore) Create(email, hash string) (int64, error) {
 // refuses if anyone got there first. The controller's pre-check is only a fast reject —
 // on a fresh public instance a scraper and the owner can both observe an empty table
 // and both be allowed through, which is the exact race this mode exists to prevent.
-func (s *UserStore) CreateFirst(email, hash string) (int64, error) {
+func (s *UserStore) CreateFirst(email, hash string, consentAt *time.Time) (int64, error) {
 	return inTx(s.db, func(tx *sql.Tx) (int64, error) {
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&n); err != nil {
@@ -257,15 +258,15 @@ func (s *UserStore) CreateFirst(email, hash string) (int64, error) {
 		if n > 0 {
 			return 0, ErrRegistrationClosed
 		}
-		return createUserTx(tx, email, hash)
+		return createUserTx(tx, email, hash, consentAt)
 	})
 }
 
-func createUserTx(tx *sql.Tx, email, hash string) (int64, error) {
+func createUserTx(tx *sql.Tx, email, hash string, consentAt *time.Time) (int64, error) {
 	if err := emailTakenTx(tx, email, 0); err != nil {
 		return 0, err
 	}
-	res, err := tx.Exec(`INSERT INTO users (email, password_hash) VALUES (?, ?)`, email, hash)
+	res, err := tx.Exec(`INSERT INTO users (email, password_hash, consent_at) VALUES (?, ?, ?)`, email, hash, consentAt)
 	if err != nil {
 		return 0, err
 	}
