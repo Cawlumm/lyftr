@@ -21,8 +21,14 @@ mkdir -p /app/data
 # shellcheck source=replica-url.sh
 . /app/replica-url.sh
 
-if [ ! -e "$DB" ]; then
+# -s, not -e: SQLite creates a zero-byte file on open, so a boot that died before its first
+# write leaves one behind, and treating that as "database present" would start empty beside
+# a replica full of accounts.
+if [ ! -s "$DB" ]; then
   echo "[lyftr] no database at $DB, looking for a replica to restore"
+  # Leftovers of a database that is gone: Litestream refuses to restore beside a stray
+  # -wal or -shm, and its local bookkeeping describes a file that no longer exists.
+  rm -rf "$DB" "$DB-wal" "$DB-shm" "$DB-litestream" "$(dirname "$DB")/.$(basename "$DB")-litestream"
   # -if-replica-exists: an empty replica is a clean exit 0 (decided below); any other
   # failure (bad key, unreachable bucket, corrupt chain) is non-zero and must stop us.
   if ! litestream restore -config "$CONFIG" -if-db-not-exists -if-replica-exists "$DB"; then
@@ -41,7 +47,15 @@ else
   echo "[lyftr] database present at $DB, skipping restore"
 fi
 
-nginx
+# nginx is not Litestream's child, and a failing Fly health check only stops routing: it
+# restarts nothing. So when nginx exits, stop Litestream (this shell's pid after the exec
+# below), which drains the backend, flushes the replica and ends the container; the restart
+# policy in fly.toml brings the machine back with both.
+(
+  nginx -g 'daemon off;' || true
+  echo "[lyftr] nginx exited, stopping the container so it restarts whole" >&2
+  kill -TERM $$
+) &
 
 # Litestream runs the backend as its child and forwards SIGTERM to it. If the backend exits
 # so does the container, and Fly restarts the machine.

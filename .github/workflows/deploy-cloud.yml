@@ -56,19 +56,38 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0   # the ancestry check below needs main's history
 
-      - name: Require a green CI run for this commit
+      # A green run alone is not enough: a pull request run is green with its path-filtered
+      # jobs skipped, and a tag can sit on a branch that never merged. Only a commit on main
+      # with a green push run (main and tags run every test job) may be deployed.
+      - name: Require a commit on main with a green CI run
         run: |
           sha="$(git rev-parse HEAD)"
-          ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&status=completed&per_page=50" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$TAG ($sha) is not on main."
+            exit 1
+          fi
+          ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&status=completed&per_page=50" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" and (.head_branch == "main" or .head_branch == env.TAG))] | length')"
           if [ "$ok" -lt 1 ]; then
-            echo "::error::No successful CI run found for $TAG ($sha). Wait for CI to pass on the tag, or re-run it."
+            echo "::error::No successful CI run on main or on the tag found for $TAG ($sha). Wait for CI to pass, or re-run it."
             exit 1
           fi
           echo "CI is green for $TAG ($sha)"
 
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+
+      # Before anything changes: a second machine would restore the same replica onto its own
+      # disk and become a second writer to it. Zero is the first deploy.
+      - name: Require at most one machine before deploying
+        run: |
+          n="$(flyctl machines list --app "$CLOUD_APP" --json | jq 'length')"
+          if [ "$n" -gt 1 ]; then
+            echo "::error::$CLOUD_APP has $n machines; destroy the extra one before deploying (fly/cloud/RUNBOOK.md)."
+            exit 1
+          fi
 
       - name: Snapshot the volume
         run: |

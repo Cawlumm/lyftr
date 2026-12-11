@@ -12,7 +12,12 @@ primary_region = "iad"
 # The backend drains in-flight requests for up to 20 s after SIGTERM; Litestream then flushes
 # the replica (8 s cap, see litestream.yml). Litestream forwards the signal to the backend.
 kill_signal  = "SIGTERM"
-kill_timeout = 30
+kill_timeout = 35
+
+# Whatever ends the container (the backend crashing, nginx dying and the entrypoint stopping
+# the rest), start it again: a clean exit must not leave the service down.
+[[restart]]
+  policy = "always"
 
 [build]
   dockerfile = "fly/cloud/Dockerfile"
@@ -52,8 +57,8 @@ kill_timeout = 30
     hard_limit = 100
     soft_limit = 80
 
-  # nginx proxies /health to the backend (fly/nginx.fly.conf, `location /health`), which
-  # answers 200 {"status":"ok"} once the process is up.
+  # nginx proxies /health to the backend (fly/nginx.fly.conf, `location /health`). A failing
+  # check only takes the machine out of routing; it restarts nothing (see entrypoint.sh).
   [[http_service.checks]]
     grace_period = "30s"
     interval     = "15s"

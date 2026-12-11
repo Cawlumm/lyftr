@@ -403,7 +403,11 @@ jobs:
   cloud-image-smoke:
     name: Cloud image smoke test
     needs: changes
-    if: needs.changes.outputs.cloud == 'true'
+    # Always on main and tags, like the test jobs: deploy-cloud trusts a green run there.
+    if: >-
+      needs.changes.outputs.cloud == 'true' ||
+      github.ref == 'refs/heads/main' ||
+      startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

@@ -22,13 +22,13 @@ fly logs --app <app>                      # look for: restored /app/data/lyftr.d
 fly ssh console --app <app> -C "/app/drill.sh"
 ```
 
-Exercise photos are not in R2. They come back only from a Fly volume snapshot (`fly volumes snapshots list <volume-id>`, then `fly volumes create lyftr_data --snapshot-id <id> ...`, UNVERIFIED). A volume restored from a snapshot already has a database file, so the entrypoint will not restore from R2 and that database can be up to 24 h behind. Photos are low value and re-uploadable, so the default is the plain restore above.
+Exercise photos are not in R2. They come back only from a Fly volume snapshot (`fly volumes snapshots list <volume-id>`, then `fly volumes create lyftr_data --snapshot-id <id> ...`, UNVERIFIED). A volume restored from a snapshot already has a database file, so the entrypoint will not restore from R2 and that database can be up to 24 h behind. **Never boot a snapshot-restored volume against the same replica path:** it would write an older history under a path that holds a newer one. Set a new `LITESTREAM_PATH` first, as in the rollback below. Photos are low value and re-uploadable, so the default is the plain restore above.
 
 If the boot refuses to start with "the restore from the replica failed": do not set `ALLOW_FRESH_DB`. Read the log line above it (wrong key, wrong bucket, network). Fix the secrets, redeploy, retry. Setting the flag with a broken replica starts an empty service, and the next person to register becomes admin.
 
 ## Roll back after a bad migration
 
-Migrations only move forward. `deploy-cloud` prints the id of a volume snapshot it took just before deploying.
+Migrations only move forward. `deploy-cloud` takes a volume snapshot just before deploying and lists the newest ones (a snapshot still being written may not be listed yet; `fly volumes snapshots list <volume-id>`).
 
 Safest path: roll forward with a fixed tag. If the data itself is damaged:
 
@@ -98,6 +98,8 @@ fly ssh console --app <app> --pty -C "/app/lyftr-api delete-account person@examp
 `delete-account` shows what it will remove and asks you to type the address again. The address must match the stored one exactly. Paying accounts and cancelling their subscription are added with billing.
 
 ## The weekly drill is red
+
+A red drill with a healthy service is possible while there are very few users: freshness is judged by the newest sign-in session, and nobody signing in or refreshing for 72 h reads as stalled replication. Sign in once and run it again before assuming the worst.
 
 The drill (`/app/drill.sh`) restores the newest replica to a scratch file and checks integrity and that the newest refresh token is under 72 h old. Its failure line says which part failed.
 

@@ -160,4 +160,27 @@ pass "the same user logs in after the restore"
 docker exec "$CURRENT" /app/drill.sh || fail "/app/drill.sh exited non-zero"
 pass "/app/drill.sh exits 0"
 
+# g. nginx dying must end the container (a Fly health check restarts nothing by itself).
+docker exec "$CURRENT" nginx -s stop
+stopped=""
+for _ in $(seq 1 45); do
+  if [ "$(docker inspect -f '{{.State.Running}}' "$CURRENT")" != "true" ]; then
+    stopped=1
+    break
+  fi
+  sleep 1
+done
+[ -n "$stopped" ] || fail "the container kept running after nginx exited"
+pass "the container exits when nginx dies"
+docker rm "$CURRENT" >/dev/null
+CURRENT=""
+
+# h. a zero-byte database file (a boot that died before its first write) is not a database.
+docker run --rm --entrypoint sh -v "$DATA:/app/data" "$IMAGE" -c 'find /app/data -mindepth 1 -delete; : > /app/data/lyftr.db; : > /app/data/lyftr.db-wal'
+start_detached third "${VOLUMES[@]}" "${BASE_ENV[@]}"
+wait_healthy
+code="$(http_code POST /api/v1/auth/login "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")"
+[ "$code" = "200" ] || fail "an empty database file was taken for a database: the user cannot log in (HTTP $code)"
+pass "a zero-byte database file is restored over, not booted"
+
 echo "ALL PASS"
