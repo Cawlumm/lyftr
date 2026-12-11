@@ -74,7 +74,7 @@ describe('DayPickerSheet', () => {
 
   it('renders nothing when program is null', async () => {
     await render(<DayPickerSheet program={null} onSelect={() => {}} onClose={() => {}} />)
-    expect(screen.queryByText('Pick a Day')).toBeNull()
+    expect(screen.queryByText('Pick a day')).toBeNull()
   })
 
   it('lists only workout days, labeled by cycle position (not filtered index)', async () => {
@@ -83,7 +83,7 @@ describe('DayPickerSheet', () => {
     // The unnamed day sits at cycle position 2 → "Day 3", NOT "Day 2" (the
     // rest-filtered loop index) — regression guard for the dayLabel(day, i) bug.
     expect(screen.getByText('Day 3')).toBeTruthy()
-    expect(screen.queryByText('Rest Day')).toBeNull()
+    expect(screen.queryByText('Rest day')).toBeNull()
   })
 
   it('marks the due day with a TODAY chip', async () => {

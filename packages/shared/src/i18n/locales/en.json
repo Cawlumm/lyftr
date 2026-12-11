@@ -129,9 +129,9 @@
       "save": "Save targets",
       "saving": "Saving…",
       "saveFailed": "Could not save targets",
-      "titleWeb": "Goals & Units",
+      "titleWeb": "Goals & units",
       "loadFailedHintWeb": "These are your saved targets and units, so we won't guess at them. Everything else on this page still works.",
-      "title": "Units & Targets",
+      "title": "Units & targets",
       "footnote": "Weight unit applies instantly across the app. Nutrition targets power the dashboard rings.",
       "loadFailedHint": "These are your saved targets and units, so we won't guess at them. Everything else here still works.",
       "saved": "Targets saved",
@@ -358,7 +358,7 @@
     },
     "server": {
       "title": "Server",
-      "webTitle": "Self-Hosted Instance",
+      "webTitle": "Self-hosted instance",
       "footnote": "The self-hosted backend this app talks to. Leave the URL blank to use the default.",
       "api": {
         "label": "API server",
@@ -387,7 +387,7 @@
       }
     },
     "library": {
-      "title": "Exercise Library",
+      "title": "Exercise library",
       "database": {
         "label": "Exercise database",
         "description": "Exercises come from open-exercise-db. This server keeps a copy of the whole catalog and refreshes it daily."
@@ -413,7 +413,7 @@
       }
     },
     "danger": {
-      "title": "Danger Zone",
+      "title": "Danger zone",
       "actionsTitle": "Account actions"
     },
     "signOut": {
@@ -536,8 +536,8 @@
     },
     "anonymousName": "there",
     "notes": "Notes",
-    "saveChanges": "Save Changes",
-    "addExercise": "Add Exercise",
+    "saveChanges": "Save changes",
+    "addExercise": "Add exercise",
     "discardTitle": "Discard changes?",
     "discardMessage": "What you changed here hasn't been saved.",
     "discardConfirm": "Discard",
@@ -898,24 +898,24 @@
     "title": "Weight",
     "subtitle": "Track your body weight over time",
     "loadFailed": "Couldn't load your weight",
-    "deleteTitle": "Delete Entry?",
+    "deleteTitle": "Delete entry?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "Failed to delete entry",
     "log": {
-      "title": "Log Weight",
+      "title": "Log weight",
       "last": "last: {{weight}} {{unit}}",
       "weightField": "Weight",
       "dateAndNote": "Date & note",
       "collapse": "Collapse",
       "notePlaceholder": "Note — e.g. morning, post-run",
       "addDateAndNote": "Add date & note",
-      "submit": "Log Weight",
+      "submit": "Log weight",
       "submitting": "Logging…",
       "tip": "Best logged in the morning, after the bathroom",
       "failed": "Failed to log weight"
     },
     "hero": {
-      "current": "Current Weight",
+      "current": "Current weight",
       "empty": "The scale doesn't know you exist yet. Fix that.",
       "changeGained": "{{amount}} {{unit}} gained over {{period}}",
       "changeLost": "{{amount}} {{unit}} lost over {{period}}",
@@ -972,9 +972,9 @@
       "backToWeight": "Back to weight",
       "editLabel": "Edit entry",
       "deleteLabel": "Delete entry",
-      "entryLabel": "Weight Entry",
+      "entryLabel": "Weight entry",
       "editing": "Editing…",
-      "editTitle": "Edit Entry",
+      "editTitle": "Edit entry",
       "date": "Date"
     },
     "row": {
@@ -984,19 +984,19 @@
       "deleteNamed": "Delete {{weight}} {{unit}}, {{date}}"
     },
     "notePlaceholder": "e.g., morning, post-workout",
-    "logAnyway": "Log Anyway"
+    "logAnyway": "Log anyway"
   },
   "programs": {
     "day": {
-      "rest": "Rest Day",
+      "rest": "Rest day",
       "numbered": "Day {{number}}"
     },
     "createdOn": "Created {{date}}",
     "title": "Programs",
     "subtitle": "Reusable workout templates",
-    "newProgram": "New Program",
-    "startWorkout": "Start Workout",
-    "deleteConfirmTitle": "Delete Program?",
+    "newProgram": "New program",
+    "startWorkout": "Start workout",
+    "deleteConfirmTitle": "Delete program?",
     "deleteFailed": "Failed to delete program",
     "list": {
       "searchPlaceholder": "Search programs…",
@@ -1013,7 +1013,7 @@
       "totalUnit_one": "program",
       "totalUnit_other": "programs",
       "totalFailed": "Couldn't load total",
-      "avgExercises": "Avg Exercises",
+      "avgExercises": "Avg exercises",
       "avgExercisesFailed": "Couldn't load avg exercises",
       "perProgram": "per program"
     },
@@ -1026,9 +1026,9 @@
       "menuHeading": "Program",
       "startTitle": "Start workout",
       "restDayTitle": "Rest day today — open program",
-      "viewProgram": "View Program",
-      "editProgram": "Edit Program",
-      "deleteProgram": "Delete Program",
+      "viewProgram": "View program",
+      "editProgram": "Edit program",
+      "deleteProgram": "Delete program",
       "editNamed": "Edit {{name}}",
       "deleteNamed": "Delete {{name}}",
       "startNamed": "Start {{name}}"
@@ -1058,7 +1058,7 @@
       "stats": {
         "cycle": "Cycle",
         "exercises": "Exercises",
-        "totalSets": "Total Sets"
+        "totalSets": "Total sets"
       },
       "noDays": "No days yet",
       "addDay": "Add a day →",
@@ -1067,8 +1067,8 @@
       "target": "target {{weight}} {{unit}}"
     },
     "form": {
-      "newTitle": "New Program",
-      "editTitle": "Edit Program",
+      "newTitle": "New program",
+      "editTitle": "Edit program",
       "summary": "{{days}} • {{exercises}} • {{sets}}",
       "errors": {
         "nameRequired": "Program name required",
@@ -1077,20 +1077,20 @@
       },
       "createFailed": "Failed to create program",
       "updateFailed": "Failed to update program",
-      "name": "Program Name",
+      "name": "Program name",
       "namePlaceholder": "e.g., Push Pull Legs",
       "notesPlaceholder": "Program description or goals…",
       "days": "Days",
-      "targetSets": "Target Sets",
+      "targetSets": "Target sets",
       "daysHint": "Repeats in this order",
-      "saveProgram": "Save Program",
+      "saveProgram": "Save program",
       "dayEditor": {
         "emptyInline": "No exercises yet — add one above.",
         "emptyTitle": "No exercises yet",
         "emptySubtitle": "Add an exercise to this day",
         "notesPlaceholder": "e.g., Focus on controlled eccentric",
-        "targetReps": "Target Reps",
-        "targetWeight": "Target Weight"
+        "targetReps": "Target reps",
+        "targetWeight": "Target weight"
       },
       "daysEditor": {
         "empty": "No days yet — add a workout or rest day below.",
@@ -1098,17 +1098,17 @@
         "moveDown": "Move day down",
         "moveUpNumbered": "Move day {{number}} up",
         "moveDownNumbered": "Move day {{number}} down",
-        "restPlaceholder": "Rest Day {{number}}",
+        "restPlaceholder": "Rest day {{number}}",
         "workout": "Workout",
         "rest": "Rest",
         "collapse": "Collapse day",
         "expand": "Expand day",
         "remove": "Remove day",
-        "addWorkoutDay": "Add Workout Day",
-        "addRestDay": "Add Rest Day"
+        "addWorkoutDay": "Add workout day",
+        "addRestDay": "Add rest day"
       },
       "dayPicker": {
-        "title": "Pick a Day"
+        "title": "Pick a day"
       }
     }
   },
@@ -1118,10 +1118,10 @@
     "customEntry": "Custom entry",
     "limitHint": "One entry holds at most {{amount}}",
     "favorites": {
-      "addFailed": "Couldn't add {{name}} to Favorites.",
-      "removeFailed": "Couldn't remove {{name}} from Favorites.",
-      "add": "Add {{name}} to Favorites",
-      "remove": "Remove {{name}} from Favorites",
+      "addFailed": "Couldn't add {{name}} to favorites.",
+      "removeFailed": "Couldn't remove {{name}} from favorites.",
+      "add": "Add {{name}} to favorites",
+      "remove": "Remove {{name}} from favorites",
       "subject": "your favourites",
       "loadFailed": "Couldn't load your favourites.",
       "empty": {
@@ -1131,8 +1131,8 @@
     },
     "diary": {
       "title": "Food",
-      "titleToday": "Today's Food",
-      "logFood": "Log Food",
+      "titleToday": "Today's food",
+      "logFood": "Log food",
       "previousDay": "Previous day",
       "nextDay": "Next day",
       "loadFailed": "Couldn't load your food log",
@@ -1201,19 +1201,19 @@
       "averageFailed": "Couldn't load average {{macro}}"
     },
     "history": {
-      "title": "Macro History",
+      "title": "Macro history",
       "loading": "Loading…",
       "loadFailed": "Couldn't load your history",
       "empty": "No data yet — start logging meals"
     },
     "log": {
-      "title": "Log Food",
-      "editTitle": "Edit Food",
+      "title": "Log food",
+      "editTitle": "Edit food",
       "details": "Details",
-      "newEntry": "New Entry",
+      "newEntry": "New entry",
       "backToFood": "Back to food",
-      "submit": "Log Food",
-      "saveChanges": "Save Changes",
+      "submit": "Log food",
+      "saveChanges": "Save changes",
       "editLoadFailed": "Couldn't load that entry.",
       "searchPlaceholder": "Search food…",
       "scan": "Scan",
@@ -1289,10 +1289,10 @@
     "stats": {
       "total": "Total",
       "logged": "logged",
-      "thisMonth": "This Month",
+      "thisMonth": "This month",
       "sessions_one": "session",
       "sessions_other": "sessions",
-      "avgTime": "Avg Time",
+      "avgTime": "Avg time",
       "min": "min",
       "totalFailed": "Couldn't load total",
       "thisMonthFailed": "Couldn't load this month",
@@ -1301,7 +1301,7 @@
     "list": {
       "title": "Workouts",
       "subtitle": "Track and review your training sessions",
-      "logWorkout": "Log Workout",
+      "logWorkout": "Log workout",
       "browseExercises": "Browse exercises",
       "searchPlaceholder": "Search workouts…",
       "empty": {
@@ -1313,7 +1313,7 @@
       "errorSubject": "your workouts"
     },
     "deleteFailed": "Failed to delete workout",
-    "deleteConfirmTitle": "Delete Workout?",
+    "deleteConfirmTitle": "Delete workout?",
     "toast": {
       "newPr": "New PR in {{name}}",
       "newTargets": "New targets in {{name}}",
@@ -1329,8 +1329,8 @@
       "options": "Options",
       "optionsNamed": "{{name}} options",
       "menuHeading": "Workout",
-      "editWorkout": "Edit Workout",
-      "deleteWorkout": "Delete Workout",
+      "editWorkout": "Edit workout",
+      "deleteWorkout": "Delete workout",
       "editNamed": "Edit {{name}}",
       "deleteNamed": "Delete {{name}}",
       "totalVolume": "{{amount}} {{unit}} total volume"
@@ -1349,13 +1349,13 @@
       "best": "best"
     },
     "start": {
-      "title": "Start Workout",
+      "title": "Start workout",
       "inProgress": "Workout in progress",
       "resume": "Resume",
       "discard": "Discard",
-      "quick": "Quick Start",
+      "quick": "Quick start",
       "quickHint": "Start blank, add exercises as you go",
-      "fromProgram": "Start from Program",
+      "fromProgram": "Start from program",
       "fromProgramHint": "Load a saved routine's day",
       "loadingPrograms": "Loading programs…",
       "noPrograms": "No programs yet",
@@ -1363,8 +1363,8 @@
       "noDays": "No days yet"
     },
     "form": {
-      "logTitle": "Log Workout",
-      "editTitle": "Edit Workout",
+      "logTitle": "Log workout",
+      "editTitle": "Edit workout",
       "summary": "{{exercises}} • {{sets}}",
       "summaryWithWeight": "{{exercises}} • {{sets}} • {{weight}} {{unit}}",
       "errors": {
@@ -1373,7 +1373,7 @@
       },
       "createFailed": "Failed to create workout",
       "updateFailed": "Failed to update workout",
-      "name": "Workout Name",
+      "name": "Workout name",
       "namePlaceholder": "e.g., Leg Day, Push Day",
       "date": "Date",
       "durationMinutes": "Duration (minutes)",
@@ -1383,7 +1383,7 @@
       "totalUnit": "Total {{unit}}",
       "exercises": "Exercises",
       "sets": "Sets",
-      "loadProgram": "Load Program",
+      "loadProgram": "Load program",
       "addExerciseLabel": "Add exercise",
       "removeExercise": "Remove exercise",
       "removeNamed": "Remove {{name}}",
@@ -1395,13 +1395,13 @@
       "weight": "Weight",
       "setWeightLabel": "Set weight",
       "setRepsLabel": "Set reps",
-      "addSet": "Add Set",
+      "addSet": "Add set",
       "removeSet": "Remove set",
       "note": "Note",
       "addNoteLabel": "Add exercise note",
       "removeNoteLabel": "Remove note",
       "exerciseNotesLabel": "Exercise notes",
-      "saveWorkout": "Save Workout",
+      "saveWorkout": "Save workout",
       "empty": {
         "createTitle": "No exercises yet",
         "createHint": "Add an exercise or load a program to start",
@@ -1415,7 +1415,7 @@
         "unit": "min"
       },
       "programPicker": {
-        "title": "Load from Program",
+        "title": "Load from program",
         "pickProgram": "Pick a program to pre-fill exercises",
         "pickDay": "Pick a day to pre-fill exercises",
         "loadFailed": "Couldn't load your programs.",
@@ -1441,7 +1441,7 @@
         "title": "No active workout",
         "hintHome": "Start one from the home page",
         "hintTab": "Start one from the Workouts tab",
-        "goHome": "Go Home",
+        "goHome": "Go home",
         "goWorkouts": "Go to Workouts"
       },
       "setsDone_one": "{{done}}/{{count}} set done",
@@ -1471,15 +1471,15 @@
       "weightLabel": "Weight, {{set}}, {{name}}",
       "removeSet": "Remove set",
       "previous": "Previous exercise",
-      "addSet": "Add Set",
+      "addSet": "Add set",
       "next": "Next",
-      "addExercise": "Add Exercise",
-      "cancelWorkout": "Cancel Workout",
+      "addExercise": "Add exercise",
+      "cancelWorkout": "Cancel workout",
       "saveFailed": "Failed to save workout",
-      "keepGoing": "Keep Going",
+      "keepGoing": "Keep going",
       "finishConfirm": {
         "warmupsOnly": "Only warm-up sets are done. They'll be saved with the workout.",
-        "title": "Finish Workout?",
+        "title": "Finish workout?",
         "message_one": "{{done}} of {{count}} set completed. Workout will be saved.",
         "message_other": "{{done}} of {{count}} sets completed. Workout will be saved.",
         "unfinished_one": "{{done}} of {{total}} sets completed. {{count}} unfinished set won't be saved.",
@@ -1490,7 +1490,7 @@
         "message": "No sets are done yet. Mark a set done to save it, or discard this workout."
       },
       "cancelConfirm": {
-        "title": "Cancel Workout?",
+        "title": "Cancel workout?",
         "message": "All progress will be lost."
       },
       "markSetDone": "Set {{number}}, mark done",
@@ -1624,16 +1624,16 @@
     },
     "overview": {
       "exercises": "Exercises",
-      "totalSets": "Total Sets",
+      "totalSets": "Total sets",
       "muscles": "Muscles",
       "empty": "No exercises added yet",
-      "startWorkout": "Start Workout",
-      "continueWorkout": "Continue Workout"
+      "startWorkout": "Start workout",
+      "continueWorkout": "Continue workout"
     },
     "info": {
       "restTitle": "Rest between sets",
       "restHint": "Auto-starts when you complete a set",
-      "begin": "Begin Exercise"
+      "begin": "Begin exercise"
     },
     "set": {
       "chip": "{{set}}",
@@ -1646,7 +1646,7 @@
       "repsUnknown": "— reps"
     },
     "supersetNext": "Next: {{name}}, set {{number}}",
-    "completeSet": "Complete Set",
+    "completeSet": "Complete set",
     "completed": "Completed",
     "removeExercise": "Remove this exercise",
     "removeConfirm": {
@@ -1659,8 +1659,8 @@
     "nextSet": "Next set",
     "nav": {
       "info": "Info",
-      "finishWorkout": "Finish Workout",
-      "nextExercise": "Next Exercise"
+      "finishWorkout": "Finish workout",
+      "nextExercise": "Next exercise"
     },
     "superset": {
       "pill": "Superset {{letter}} · Round {{n}} of {{total}}",
@@ -1751,7 +1751,7 @@
         "title": "The exercise library is still loading",
         "body": "Try again in a moment."
       },
-      "title": "Add Exercise",
+      "title": "Add exercise",
       "search": "Search exercises…",
       "loading": "Loading exercises…",
       "loadingShort": "Loading…",
@@ -1766,13 +1766,13 @@
     },
     "detail": {
       "loadFailed": "Couldn't load this exercise",
-      "musclesWorked": "Muscles Worked",
+      "musclesWorked": "Muscles worked",
       "primary": "Primary",
       "secondary": "Secondary",
       "alsoWorks": "Also works",
-      "personalBest": "Personal Best",
+      "personalBest": "Personal best",
       "estimated1rm": "Estimated 1RM",
-      "weightProgression": "Weight Progression",
+      "weightProgression": "Weight progression",
       "noPeriodData": "No data for this period",
       "maxWeight": "Max weight",
       "instructions": "Instructions",
@@ -2081,12 +2081,12 @@
       "protein": "Protein"
     },
     "thisWeek": {
-      "title": "This Week",
+      "title": "This week",
       "unit_one": "session",
       "unit_other": "sessions"
     },
     "volume": {
-      "title": "Volume Trend",
+      "title": "Volume trend",
       "empty": "Log workouts to see trends",
       "tooltip": "Volume"
     },
@@ -2107,7 +2107,7 @@
       "startFirst": "Start your first workout →"
     },
     "nutrition": {
-      "title": "Today's Nutrition",
+      "title": "Today's nutrition",
       "log": "Log →",
       "loadFailed": "Couldn't load today's food"
     },
@@ -2115,7 +2115,7 @@
       "carbs": "Carbs"
     },
     "muscle": {
-      "title": "Muscle Balance",
+      "title": "Muscle balance",
       "workouts_one": "{{count}} workout",
       "workouts_other": "{{count}} workouts",
       "empty": "Log workouts to see which muscles you train most.",
@@ -2174,7 +2174,7 @@
       "rest": "Rest is part of the plan, not a gap in it."
     },
     "quickWeighIn": {
-      "title": "Log Weight",
+      "title": "Log weight",
       "duplicateToday": "Already logged today ({{weight}} {{unit}}). Log again anyway?",
       "weight": "Weight",
       "changeDateOrNote": "+ Change date or add a note",
