@@ -10,6 +10,7 @@ import { linkProps } from '../ui/link'
 import { ExerciseImage } from './ExerciseImage'
 import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, useNarrow, type SetField, type SetFieldsHandle } from './SetFields'
 import { useTheme } from '../../theme/useTheme'
+import { SetCheck } from './SetCheck'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
 import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
@@ -157,7 +158,8 @@ function ActiveExerciseCardBase({
 
       {/* Sets */}
       <View className="gap-2 px-3 pb-3">
-        <View className={`flex-row items-center px-1 ${narrow ? 'gap-1' : 'gap-2'}`}>
+        {/* px-px = the 1px border each set row draws, so every header cell sits over its column. */}
+        <View className={`flex-row items-center px-px ${narrow ? 'gap-1' : 'gap-2'}`}>
           <View className={`${narrow ? 'w-7' : 'w-8'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.set')}</AppText></View>
           {columns.map((f) => (
             <View key={f} className="min-w-0 items-center" style={{ flex: setColumnFlex(f) }}><AppText variant="caption" color="muted" numberOfLines={1}>{setColumnLabel(f, wUnit, t, narrow)}</AppText></View>
@@ -215,14 +217,13 @@ function ActiveExerciseCardBase({
                 inputAccessoryViewID={KEYBOARD_DONE_ID}
                 onNext={setIdx < ex.sets.length - 1 ? () => rowRefs.current[setIdx + 1]?.focus() : undefined}
               />
-              <Pressable
+              <SetCheck
+                completed={set.completed}
+                next={isNextSet}
+                narrow={narrow}
                 onPress={() => onCompleteSet(index, setIdx)}
-                className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${set.completed ? 'bg-primary' : isNextSet ? 'bg-brand-500/20' : ''} ${interactive(set.completed ? 'hover:bg-primary-hover' : 'hover:bg-brand-500/30', { inset: true })}`}
-                accessibilityRole="button"
-                accessibilityLabel={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', labelArgs)}
-              >
-                <CheckCircle2 size={24} color={set.completed ? '#ffffff' : isNextSet ? accent : colors.txMuted} />
-              </Pressable>
+                label={t(set.completed ? 'workouts.active.completedSet' : 'workouts.active.completeSet', labelArgs)}
+              />
               <View className="ml-1">
               <SetOptionsButton
                 variant="icon"
