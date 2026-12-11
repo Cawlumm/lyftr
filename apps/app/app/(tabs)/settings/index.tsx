@@ -5,7 +5,6 @@ import {
   CalendarDays,
   Clock,
   Database,
-  AlertTriangle,
   Dumbbell,
   KeyRound,
   Languages,
@@ -15,7 +14,6 @@ import {
   Moon,
   Plus,
   Scale,
-  Server,
   ShieldCheck,
   Star,
   Timer,
@@ -26,12 +24,7 @@ import { useAsyncAction,
   useTranslation,
   languageChoiceLabel,
   memberSince,
-  normalizeServerUrl,
-  testServerConnection,
-  uiMessage,
-  type UiMessage,
   yearReview,
-  isInsecureServerUrl,
   sanitizeNumericInput,
 } from '@lyftr/shared'
 import {
@@ -53,8 +46,9 @@ import {
   Toggle,
   type ToastVariant,
 } from '../../../src/components/ui'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox } from '../../../src/lib/lyftr'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
+import { ServerSection } from '../../../src/components/settings/ServerSection'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
@@ -82,9 +76,7 @@ export default function SettingsScreen() {
   const name = useDisplayName()
   const logout = useAuthStore((s) => s.logout)
   const signOut = useSignOut()
-  const serverUrl = useServerStore((s) => s.serverUrl)
   const serverInfo = useServerInfo()
-  const setServerUrl = useServerStore((s) => s.setServerUrl)
 
   const settings = useSettingsStore((s) => s.settings)
   const loaded = useSettingsStore((s) => s.loaded)
@@ -99,7 +91,7 @@ export default function SettingsScreen() {
   const setRestEnabled = useSettingsStore((s) => s.setRestEnabled)
   const setRestSeconds = useSettingsStore((s) => s.setRestSeconds)
 
-  const { mode, setMode, colors, brand, accent } = useTheme()
+  const { mode, setMode, colors, accent } = useTheme()
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
@@ -109,27 +101,12 @@ export default function SettingsScreen() {
 
   const [showCustomRest, setShowCustomRest] = useState(false)
 
-  // Server repoint (same warn-but-save flow as the sign-in screens / web ServerSettings).
-  const [urlInput, setUrlInput] = useState(serverUrl)
-  const insecureServer = isInsecureServerUrl(serverUrl)
-  const [serverResult, setServerResult] = useState<
-    | { kind: 'invalid' }
-    | { kind: 'connected'; name: string; version: string }
-    | { kind: 'saved'; failure: UiMessage }
-    | null
-  >(null)
-  const [testing, setTesting] = useState(false)
-
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
 
   useEffect(() => {
     fetchSettings()
   }, [fetchSettings])
-
-  useEffect(() => {
-    setUrlInput(serverUrl)
-  }, [serverUrl])
 
   // Seed the target inputs from the server-backed settings whenever they change (initial
   // load or a change synced from another device).
@@ -169,24 +146,6 @@ export default function SettingsScreen() {
   const changeUnit = useAsyncAction(async (unit: 'lbs' | 'kg') => {
     await updateSettings({ weight_unit: unit })
   }, t('settings.targets.weightUnit.changeFailedShort'))
-
-  const saveServer = async () => {
-    setTesting(true)
-    setServerResult(null)
-    const base = normalizeServerUrl(urlInput)
-    if (urlInput.trim() && !base) {
-      setServerResult({ kind: 'invalid' })
-      setTesting(false)
-      return
-    }
-    // Warn-but-save: the choice is authoritative right away; the probe is advisory.
-    await setServerUrl(base)
-    const result = await testServerConnection(base)
-    setServerResult(result.ok
-      ? { kind: 'connected', name: result.info.name, version: result.info.version }
-      : { kind: 'saved', failure: result.failure })
-    setTesting(false)
-  }
 
   const deleteAccount = useAsyncAction(async () => {
     await client.userAPI.deleteAccount(deletePassword)
@@ -450,53 +409,7 @@ export default function SettingsScreen() {
           </SettingsGroup>
           )}
 
-          {/* Server */}
-          <SettingsGroup title={t('settings.server.title')} footnote={t('settings.server.footnote')}>
-            <SettingsRow
-              icon={Server}
-              label={t('settings.server.backend.label')}
-              right={
-                <View className="max-w-[60%] flex-row items-center gap-2">
-                  {/* Amber, not green, whenever traffic leaves the device unencrypted (#79). */}
-                  {insecureServer
-                    ? <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} />
-                    : <View className="h-1.5 w-1.5 rounded-full bg-success-500" />}
-                  <AppText variant="body" color={insecureServer ? 'warning' : 'muted'} numberOfLines={1}>
-                    {serverUrl || t('settings.server.backend.default')}
-                  </AppText>
-                </View>
-              }
-            />
-            <View className="border-t border-surface-border py-4">
-              <Field
-                label={t('settings.server.url.label')}
-                value={urlInput}
-                onChangeText={setUrlInput}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                placeholder={t('settings.server.url.placeholder')}
-              />
-              {serverResult ? (
-                <AppText variant="caption" color="brand" className="mt-2">
-                  {serverResult.kind === 'invalid'
-                    ? t('settings.server.url.invalid')
-                    : serverResult.kind === 'connected'
-                      ? t('settings.server.connected', { name: serverResult.name, version: serverResult.version })
-                      : t('settings.server.savedWithWarning', { message: uiMessage(serverResult.failure) })}
-                </AppText>
-              ) : null}
-              {insecureServer ? (
-                <View className="mt-2 flex-row items-start gap-1.5">
-                  <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} style={{ marginTop: 1 }} />
-                  <AppText variant="caption" color="warning" className="flex-1">
-                    {t('server.insecureWarning')}
-                  </AppText>
-                </View>
-              ) : null}
-              <Button title={t('settings.server.url.testAndSave')} variant="secondary" onPress={saveServer} loading={testing} className="mt-3" />
-            </View>
-          </SettingsGroup>
+          <ServerSection />
 
           {user?.is_admin ? <ExerciseCacheAdmin /> : null}
 

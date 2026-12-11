@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"database/sql"
 	"errors"
 	"log"
@@ -36,6 +38,17 @@ func (h *Handler) registrationOpen() (bool, error) {
 	}
 }
 
+// inviteAccepted is true when no code is configured, or the given one matches. Digests are
+// compared so the answer's timing does not depend on how much of the code was right or how
+// long it is.
+func inviteAccepted(want, got string) bool {
+	if want == "" {
+		return true
+	}
+	a, b := sha256.Sum256([]byte(want)), sha256.Sum256([]byte(strings.TrimSpace(got)))
+	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
+}
+
 func (h *Handler) Register(c *gin.Context) {
 	// Before binding or hashing: bcrypt on an unauthenticated public endpoint is a free
 	// CPU-burn for anyone who finds a closed instance, and the answer does not depend on
@@ -60,6 +73,18 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
+	// Before hashing, for the same reason as the closed check: a wrong code must not be
+	// a free CPU-burn either. Both answers are the same sentence.
+	if !inviteAccepted(config.C.InviteCode, req.InviteCode) {
+		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
+		return
+	}
+	consent := config.C.ConsentRequired()
+	if consent && !req.Consent {
+		utils.Fail(c, utils.CodeConsentRequired, nil)
+		return
+	}
+
 	// Before hashing: bcrypt refuses anything over 72 bytes outright, and mapping that
 	// to a 500 told the user the server had broken on input their password manager
 	// generates by default.
@@ -79,7 +104,12 @@ func (h *Handler) Register(c *gin.Context) {
 		create = h.s.User.CreateFirst
 	}
 
-	userID, err := create(req.Email, hash)
+	var consentAt *time.Time
+	if consent {
+		now := time.Now().UTC()
+		consentAt = &now
+	}
+	userID, err := create(req.Email, hash, consentAt)
 	if errors.Is(err, stores.ErrRegistrationClosed) {
 		utils.Fail(c, utils.CodeRegistrationClosed, nil)
 		return

@@ -14,6 +14,8 @@ All configuration lives in a `.env` file at the project root.
 | `PORT` | `80` | Host port for the web interface. |
 | `BACKEND_ORIGIN` | `backend:3000` | Docker **service name**:port the frontend proxies `/api` to — not a host IP. Only change the port, to match a custom backend `PORT`. |
 | `REGISTRATION` | `first-user` | Who may create an account: `open`, `first-user`, or `closed`. See below. |
+| `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Unset means no code. Only set it on a server you run for other people. |
+| `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
 | `DEMO_MODE` | `false` | Seeds the demo account and sample data. Leave off — its password is public. |
 | `OEDB_CATALOG_URLS` | GitHub Pages, then the raw catalog branch | Comma-separated copies of the open-exercise-db catalog, tried in order. Point it at a mirror to host your own; `off` imports nothing. See [Exercise Library](../exercise-library/). |
 

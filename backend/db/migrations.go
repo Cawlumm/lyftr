@@ -262,6 +262,7 @@ func alterMigrations() {
 	workoutClientIDMigration()
 	deletedWorkoutClientIDsMigration()
 	logClientIDMigration()
+	userConsentMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1342,4 +1343,10 @@ func logClientIDMigration() {
 	)`); err != nil {
 		log.Fatalf("deleted_log_client_ids: %v", err)
 	}
+}
+
+// userConsentMigration records when an account agreed to the terms, set at registration on a
+// server that advertises them. NULL for every account made without that step.
+func userConsentMigration() {
+	ensureColumn("users", "consent_at", `ALTER TABLE users ADD COLUMN consent_at DATETIME`)
 }
