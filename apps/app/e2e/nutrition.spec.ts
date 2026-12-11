@@ -62,7 +62,7 @@ test('trends does not scroll horizontally at any width', async ({ page }) => {
   for (const width of WIDTHS) {
     await open(page, '/nutrition', width)
     await page.getByRole('button', { name: 'Trends', exact: true }).click()
-    await expect(page.getByRole('img', { name: 'Macro History' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible()
     expect(await noHorizontalScroll(page), `at ${width}`).toBe(true)
   }
 })
@@ -202,7 +202,7 @@ for (const [name, path, width, trends] of [
     await open(page, path, width)
     if (trends) {
       await page.getByRole('button', { name: 'Trends', exact: true }).click()
-      await expect(page.getByRole('img', { name: 'Macro History' })).toBeVisible()
+      await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible()
     }
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
