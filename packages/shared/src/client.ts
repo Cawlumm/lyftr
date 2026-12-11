@@ -25,6 +25,11 @@ export interface ServerInfo {
   // "absent" means no demo account. Guessing wrong here shows a sign-in button that 401s,
   // whereas guessing wrong on registration only hides a link that would have worked.
   demo_mode?: boolean
+  // Optional: absent on a server with no invite code. Read through inviteRequired().
+  invite_required?: boolean
+  // Optional: both present or both absent, read through termsLinks().
+  terms_url?: string
+  privacy_url?: string
   // Optional: a backend older than custom exercises omits it and has no create endpoint.
   // Read it through customExercises().
   custom_exercises?: boolean

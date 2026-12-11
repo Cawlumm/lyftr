@@ -1,4 +1,4 @@
-import { registrationOpen, demoMode, customExercises, customExercisePhotos, exerciseHistory, yearReview, dataImport } from './useServerInfo'
+import { registrationOpen, demoMode, customExercises, customExercisePhotos, exerciseHistory, yearReview, dataImport, inviteRequired, termsLinks } from './useServerInfo'
 
 // The one rule worth pinning: which values hide the "Create account" affordance.
 // Getting the absent case backwards would hide signup on every server older than the
@@ -108,5 +108,35 @@ describe('dataImport', () => {
     expect(dataImport({ ...base, data_import: false })).toBe(false)
     expect(dataImport(base)).toBe(false)
     expect(dataImport(null)).toBe(false)
+  })
+})
+
+describe('inviteRequired', () => {
+  it('is true only on an explicit true', () => {
+    expect(inviteRequired({ name: 'lyftr', version: '1.0.0', invite_required: true })).toBe(true)
+  })
+
+  it('is false on an old server', () => {
+    expect(inviteRequired({ name: 'lyftr', version: '0.1.0' })).toBe(false)
+    expect(inviteRequired({ name: 'lyftr', version: '1.0.0', invite_required: false })).toBe(false)
+    expect(inviteRequired(null)).toBe(false)
+    expect(inviteRequired(undefined)).toBe(false)
+  })
+})
+
+describe('termsLinks', () => {
+  const base = { name: 'lyftr', version: '1.0.0' }
+
+  it('returns the pair when both are http(s) URLs', () => {
+    expect(termsLinks({ ...base, terms_url: 'https://a.example/t', privacy_url: 'http://a.example/p' }))
+      .toEqual({ terms: 'https://a.example/t', privacy: 'http://a.example/p' })
+  })
+
+  it('is null unless both are present and http(s)', () => {
+    expect(termsLinks(null)).toBeNull()
+    expect(termsLinks(base)).toBeNull()
+    expect(termsLinks({ ...base, terms_url: 'https://a.example/t' })).toBeNull()
+    expect(termsLinks({ ...base, terms_url: 'https://a.example/t', privacy_url: '' })).toBeNull()
+    expect(termsLinks({ ...base, terms_url: 'javascript:alert(1)', privacy_url: 'https://a.example/p' })).toBeNull()
   })
 })

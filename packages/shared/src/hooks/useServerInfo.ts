@@ -58,6 +58,23 @@ export function registrationOpen(info: ServerInfo | null | undefined): boolean {
   return info?.registration_open !== false
 }
 
+// Whether registration asks for an invite code. Only an explicit true, like demoMode(): a
+// server that does not say is one that does not ask, and an old one ignores the field.
+export function inviteRequired(info: ServerInfo | null | undefined): boolean {
+  return info?.invite_required === true
+}
+
+const isHttpUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\/\S+$/i.test(v)
+
+// The terms and privacy links to agree to at registration, only when the server gives both
+// as http(s) URLs. One without the other, or anything else, means no consent step: the
+// server's refusal is the real gate, this only decides what to draw.
+export function termsLinks(info: ServerInfo | null | undefined): { terms: string; privacy: string } | null {
+  return isHttpUrl(info?.terms_url) && isHttpUrl(info?.privacy_url)
+    ? { terms: info.terms_url, privacy: info.privacy_url }
+    : null
+}
+
 // Whether to offer one-tap demo sign-in. Only an explicit true counts — the inverse of
 // registrationOpen() above, and deliberately so. A wrongly-shown "Create account" link
 // costs a 403 on submit; a wrongly-shown demo button asks someone to sign in as an account

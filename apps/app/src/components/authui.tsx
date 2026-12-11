@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { DURATION } from '../theme/motion'
 import { useMotion } from '../lib/useMotion'
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor } from 'react-native-reanimated'
-import { AlertCircle, AlertTriangle, Mail, Lock, Eye, EyeOff, Server, ChevronDown, LogIn, Play } from './ui/icons'
+import { AlertCircle, AlertTriangle, KeyRound, Mail, Lock, Eye, EyeOff, Server, ChevronDown, LogIn, Play } from './ui/icons'
 import { useServerStore } from '../lib/lyftr'
 import { useTheme } from '../theme/useTheme'
 import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, WEB_REQUIRED } from './ui/interaction'
@@ -39,7 +39,7 @@ export function IconInput({
   icon,
   password,
   ...rest
-}: TextInputProps & { label: string; icon: 'mail' | 'lock'; password?: boolean }) {
+}: TextInputProps & { label: string; icon: 'mail' | 'lock' | 'key'; password?: boolean }) {
   const { colors, brand } = useTheme()
   const { duration } = useMotion()
   const [hide, setHide] = useState(!!password)
@@ -52,7 +52,7 @@ export function IconInput({
     borderColor: interpolateColor(focus.value, [0, 1], [colors.border, brand.cyan]),
     shadowOpacity: focus.value * 0.25,
   }))
-  const Icon = icon === 'mail' ? Mail : Lock
+  const Icon = icon === 'mail' ? Mail : icon === 'key' ? KeyRound : Lock
   return (
     <View style={{ marginTop: 19 }}>
       <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: Platform.OS === 'web' ? colors.txMuted : LABEL_COLOR, marginBottom: 8 }}>

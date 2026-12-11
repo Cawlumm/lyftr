@@ -1,0 +1,131 @@
+import { Linking } from 'react-native'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { RegisterScreen } from './RegisterScreen'
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+jest.mock('expo-router', () => {
+  const { Text } = require('react-native')
+  return { Link: ({ children }: any) => <Text>{children}</Text> }
+})
+jest.mock('../AuthScaffold', () => {
+  const { View } = require('react-native')
+  return { AuthScaffold: ({ children }: any) => <View>{children}</View> }
+})
+jest.mock('../authui', () => {
+  const { Pressable, Text, TextInput, View } = require('react-native')
+  return {
+    ServerRow: () => null,
+    Footer: ({ children }: any) => <View>{children}</View>,
+    AuthError: ({ message }: any) => <Text>{message}</Text>,
+    IconInput: ({ label, icon, ...rest }: any) => <TextInput accessibilityLabel={label} {...rest} />,
+    GradientButton: ({ title, onPress, disabled }: any) => (
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} onPress={disabled ? undefined : onPress}>
+        <Text>{title}</Text>
+      </Pressable>
+    ),
+  }
+})
+
+let mockInfo: Record<string, unknown> | null = null
+const mockRegister = jest.fn()
+let mockError: unknown = null
+jest.mock('../../lib/lyftr', () => ({
+  ...jest.requireActual('../../lib/lyftr'),
+  useServerInfo: () => mockInfo,
+  useAuthStore: (sel: (s: unknown) => unknown) =>
+    sel({ register: mockRegister, isLoading: false, error: mockError, clearError: jest.fn() }),
+  useThemeStore: (sel: (s: unknown) => unknown) => sel({ mode: 'light', toggle: jest.fn(), setMode: jest.fn() }),
+}))
+
+const TERMS = 'https://example.com/terms'
+const PRIVACY = 'https://example.com/privacy'
+const base = { name: 'lyftr', version: '1.0.0' }
+
+beforeEach(() => {
+  mockInfo = null
+  mockError = null
+  mockRegister.mockReset().mockResolvedValue(undefined)
+})
+
+async function fillAccount() {
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'a@example.com')
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'password123')
+  await fireEvent.changeText(screen.getByLabelText('Confirm password'), 'password123')
+}
+const submit = () => screen.getByRole('button', { name: 'Create account' })
+
+describe('RegisterScreen (en-US)', () => {
+  it('shows no invite or consent on a self-hosted server', async () => {
+    mockInfo = { ...base, registration_open: true }
+    await render(<RegisterScreen />)
+    expect(screen.queryByLabelText('Invite code')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('sends nothing extra on a plain server', async () => {
+    await render(<RegisterScreen />)
+    await fillAccount()
+    await fireEvent.press(submit())
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled())
+    expect(mockRegister).toHaveBeenCalledWith('a@example.com', 'password123', { inviteCode: undefined, consent: undefined })
+  })
+
+  it('asks for an invite code, and holds submit until it is typed', async () => {
+    mockInfo = { ...base, invite_required: true }
+    await render(<RegisterScreen />)
+    await fillAccount()
+    expect(submit().props.accessibilityState.disabled).toBe(true)
+    await fireEvent.changeText(screen.getByLabelText('Invite code'), '  my-invite-code-123  ')
+    expect(submit().props.accessibilityState.disabled).toBe(false)
+    await fireEvent.press(submit())
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled())
+    expect(mockRegister.mock.calls[0][2]).toEqual({ inviteCode: 'my-invite-code-123', consent: undefined })
+  })
+
+  it('blocks submit until consent is ticked', async () => {
+    mockInfo = { ...base, terms_url: TERMS, privacy_url: PRIVACY }
+    await render(<RegisterScreen />)
+    await fillAccount()
+    const box = screen.getByRole('checkbox')
+    expect(box.props.accessibilityState.checked).toBe(false)
+    expect(submit().props.accessibilityState.disabled).toBe(true)
+    await fireEvent.press(submit())
+    expect(mockRegister).not.toHaveBeenCalled()
+
+    await fireEvent.press(box)
+    expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(true)
+    await fireEvent.press(submit())
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled())
+    expect(mockRegister.mock.calls[0][2]).toEqual({ inviteCode: undefined, consent: true })
+  })
+
+  it('opens a terms link without toggling the box', async () => {
+    mockInfo = { ...base, terms_url: TERMS, privacy_url: PRIVACY }
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never)
+    await render(<RegisterScreen />)
+    await fireEvent.press(screen.getByText('Terms'), { stopPropagation: jest.fn() })
+    expect(open).toHaveBeenCalledWith(TERMS)
+    await fireEvent.press(screen.getByText('Privacy Policy'), { stopPropagation: jest.fn() })
+    expect(open).toHaveBeenCalledWith(PRIVACY)
+    expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(false)
+    open.mockRestore()
+  })
+
+  it('shows neither control for half a terms pair', async () => {
+    mockInfo = { ...base, terms_url: TERMS }
+    await render(<RegisterScreen />)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('puts the invite field on screen when a stale /info never asked for one', async () => {
+    mockInfo = { ...base }
+    mockRegister.mockRejectedValue({ response: { data: { code: 'INVITE_CODE_INVALID', error: 'x' } } })
+    await render(<RegisterScreen />)
+    await fillAccount()
+    await fireEvent.press(submit())
+    expect(await screen.findByLabelText('Invite code')).toBeTruthy()
+    expect(screen.getByLabelText('Email').props.value).toBe('a@example.com')
+  })
+})
+
