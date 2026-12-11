@@ -72,11 +72,11 @@ export function IconTileGroup<T extends string>(props: Props<T>) {
               {...common}
               style={tileStyle}
               className={`items-center justify-center gap-1.5 rounded-xl px-0.5 py-2 active:opacity-70 ${
-                on ? 'border-2 border-brand-500 bg-brand-500/25' : 'border border-surface-border bg-surface-muted'
+                on ? 'border-2 border-accent bg-brand-500/25' : 'border border-surface-border bg-surface-muted'
               } ${locked ? 'border-dashed' : interactive('hover:bg-surface-border')} ${off && !locked ? 'opacity-40' : ''}`}
             >
               {on ? (
-                <View className="absolute right-1.5 top-1.5 h-4 w-4 items-center justify-center rounded-full bg-brand-500">
+                <View className="absolute right-1.5 top-1.5 h-4 w-4 items-center justify-center rounded-full bg-primary">
                   <Check size={10} color="#ffffff" strokeWidth={3.5} />
                 </View>
               ) : null}
@@ -115,7 +115,7 @@ export function OptionChip({ label, on, dim, locked, icon: Icon, lead, ...pressa
       {...pressable}
       style={{ minHeight: TOUCH_MIN }}
       className={`flex-row items-center justify-center gap-1.5 rounded-full border px-3.5 active:opacity-70 ${
-        on ? 'border-brand-500 bg-brand-500/15' : 'border-surface-border bg-surface-muted'
+        on ? 'border-accent bg-brand-500/15' : 'border-surface-border bg-surface-muted'
       } ${locked ? 'border-dashed' : interactive('hover:bg-surface-border')} ${dim ? 'opacity-40' : ''}`}
     >
       {lead ?? (Icon ? <Icon size={14} color={on ? accent : colors.txMuted} strokeWidth={2.2} /> : on ? <Check size={14} color={accent} strokeWidth={3} /> : null)}

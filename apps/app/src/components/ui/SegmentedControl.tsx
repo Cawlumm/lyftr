@@ -58,7 +58,7 @@ export function SegmentedControl<T extends string>({
               onChange(opt.value)
             }}
             style={hit.style}
-            className={`flex-1 ${hit.outer}`}
+            className={`flex-1 ${active ? '' : 'active:opacity-70'} ${hit.outer}`}
           >
             <View
               className={`items-center justify-center ${s.item} ${

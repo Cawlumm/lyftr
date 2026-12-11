@@ -60,6 +60,10 @@ module.exports = {
           900: '#003d4d',
           DEFAULT: '#00b8d9',
         },
+        // Solid fills under a white label (brand-700/800/900): white on it is 5.0:1. Tints and accents stay brand-500.
+        // Selected-state borders, dots and marks that carry no label: 3:1+ on every surface in both themes.
+        accent: 'rgb(var(--focus-ring) / <alpha-value>)',
+        primary: { DEFAULT: '#007a96', hover: '#005c72', pressed: '#003d4d' },
         violet: { 400: '#a78bfa', 500: '#8b5cf6', 600: '#7c3aed', DEFAULT: '#8b5cf6' },
         success: { 400: '#4ade80', 500: '#22c55e', DEFAULT: '#22c55e' },
         warning: { 400: '#facc15', 500: '#eab308', DEFAULT: '#eab308' },

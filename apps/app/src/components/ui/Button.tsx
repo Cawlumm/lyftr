@@ -1,10 +1,13 @@
 import { useEffect, useRef, type ComponentRef } from 'react'
-import { ActivityIndicator, Platform, Pressable, Text } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native'
 import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
-import { interactive } from './interaction'
+import type { LucideIcon } from './icons'
+import { Icon } from './Icon'
+import { interactive, PRESS, touchTarget } from './interaction'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type ButtonSize = 'md' | 'sm'
 
 interface Props {
   title: string
@@ -18,11 +21,24 @@ interface Props {
   disabled?: boolean
   /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
   onDisabledPress?: () => void
+  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. */
+  size?: ButtonSize
+  /** A 16px glyph left of the label, in the label's colour. */
+  icon?: LucideIcon
   className?: string
 }
 
+// The small button's look lives on an inner box (its pressable is padded out to the tap area),
+// so press and hover come from the pressable's `hit` group instead of the element itself.
+const SM_LOOK: Record<ButtonVariant, { bg: string; hover: string }> = {
+  primary: { bg: 'bg-primary group-active/hit:bg-primary-pressed', hover: 'group-hover/hit:bg-primary-hover' },
+  secondary: { bg: 'bg-surface-muted border border-surface-border', hover: 'group-hover/hit:bg-surface-border' },
+  ghost: { bg: '', hover: 'group-hover/hit:bg-surface-muted' },
+  danger: { bg: 'bg-error-500/10 border border-error-500/20', hover: 'group-hover/hit:bg-error-500/20' },
+}
+
 const VARIANT: Record<ButtonVariant, { bg: string; hover: string; text: string; tone?: SemanticTone }> = {
-  primary: { bg: 'bg-brand-500 active:bg-brand-700', hover: 'hover:bg-brand-600', text: 'text-white' },
+  primary: { bg: 'bg-primary active:bg-primary-pressed', hover: 'hover:bg-primary-hover', text: 'text-white' },
   secondary: { bg: 'bg-surface-muted border border-surface-border', hover: 'hover:bg-surface-border', text: 'text-tx-primary' },
   ghost: { bg: '', hover: 'hover:bg-surface-muted', text: 'text-tx-muted' },
   // Label colour comes from the theme: text-error-400 on this tint measures 2.4:1 on a
@@ -39,12 +55,18 @@ export function Button({
   numberOfLines,
   disabled = false,
   onDisabledPress,
+  size = 'md',
+  icon,
   className = '',
 }: Props) {
-  const { accent, isDark } = useTheme()
+  const { accent, isDark, colors } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
+  const small = size === 'sm'
+  const hit = touchTarget(44, 36, { disabled: isDisabled })
+  const labelColor = toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
+  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : 'text-sm'} ${v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
   // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
@@ -65,6 +87,19 @@ export function Button({
       if (!isDisabled) el.removeAttribute('aria-disabled')
     }
   }, [explains, isDisabled])
+  const content = loading ? (
+    // White only sits on the brand-filled primary; other variants keep the surface
+    // background, where a white spinner would vanish on the light theme.
+    <>
+      <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
+      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+    </>
+  ) : (
+    <>
+      {icon ? <Icon icon={icon} size={16} color={labelColor} /> : null}
+      <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+    </>
+  )
   return (
     <Pressable
       ref={ref}
@@ -73,22 +108,24 @@ export function Button({
       disabled={explains ? undefined : isDisabled}
       accessibilityState={explains ? { disabled: true } : undefined}
       accessibilityRole="button"
-      // active:scale-95 is the standard press feedback for every tappable (see
+      // PRESS.control is the standard press feedback for every tappable (see
       // CONVENTIONS.md "native feel") — it reads as native where hover states can't.
       // px-4 matters only when the button sizes to its own label. Nearly every caller
       // passes flex-1 or fills a column, so the padding is invisible there — but a
       // centred button with none had its text touching both edges.
-      className={`min-h-12 px-4 py-2 rounded-lg flex-row items-center justify-center gap-2 active:scale-95 ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`}
+      style={small ? hit.style : undefined}
+      className={
+        small
+          ? `items-center justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
+          : `min-h-12 px-4 py-2 rounded-xl flex-row items-center justify-center gap-2 ${PRESS.control} ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`
+      }
     >
-      {loading ? (
-        // White only sits on the brand-filled primary; other variants keep the surface
-        // background, where a white spinner would vanish on the light theme.
-        <>
-          <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
-          {loadingTitle ? <Text numberOfLines={numberOfLines} className={`shrink text-center font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
-        </>
+      {small ? (
+        <View className={`h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl px-3 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
+          {content}
+        </View>
       ) : (
-        <Text numberOfLines={numberOfLines} className={`shrink text-center font-sans-bold text-sm ${v.text}`} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+        content
       )}
     </Pressable>
   )

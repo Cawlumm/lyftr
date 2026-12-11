@@ -80,7 +80,7 @@ export function PhotoSlot({ uri, filled, pending, busy, error, errorAction, labe
           accessibilityLabel={labels.add}
           disabled={busy}
           onPress={choose}
-          className={`items-center justify-center gap-1 rounded-2xl border-[1.5px] border-dashed border-brand-500 bg-brand-500/10 px-4 py-5 active:opacity-70 ${interactive('hover:bg-brand-500/15')}`}
+          className={`items-center justify-center gap-1 rounded-2xl border-[1.5px] border-dashed border-accent bg-brand-500/10 px-4 py-5 active:opacity-70 ${interactive('hover:bg-brand-500/15')}`}
           style={{ minHeight: 132 }}
         >
           <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-500/20">

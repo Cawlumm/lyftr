@@ -176,7 +176,7 @@ export function ImportExerciseList(props: Props) {
       {needs.length > 0 ? (
         <View
           onLayout={atNeeds}
-          className={`rounded-xl border-[1.5px] px-4 py-2 ${flash ? 'border-brand-500 bg-brand-500/10' : 'border-warning-500 bg-surface-raised'}`}
+          className={`rounded-xl border-[1.5px] px-4 py-2 ${flash ? 'border-accent bg-brand-500/10' : 'border-warning-500 bg-surface-raised'}`}
         >
           <GroupHeader
             icon={TriangleAlert}

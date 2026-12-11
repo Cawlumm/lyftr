@@ -9,7 +9,7 @@ interface Props extends ViewProps {
 // Card — raised surface with border, mirrors the web `.card` primitive.
 export function Card({ children, className = '', ...rest }: Props) {
   return (
-    <View className={`bg-surface-raised border border-surface-border rounded-xl p-4 ${className}`} {...rest}>
+    <View className={`bg-surface-raised border border-surface-border rounded-2xl p-4 ${className}`} {...rest}>
       {children}
     </View>
   )

@@ -121,7 +121,7 @@ export function RestTimerBanner({ bottomInset = true }: { bottomInset?: boolean 
   const numColor = urgent ? brand.warning : colors.txPrimary
 
   const secBtn = `flex-1 items-center justify-center py-3.5 rounded-2xl bg-surface-muted border border-surface-border active:scale-95 ${interactive('hover:bg-surface-border')}`
-  const brandBtn = `flex-1 flex-row items-center justify-center gap-2 py-3.5 rounded-2xl bg-brand-500 active:scale-95 ${interactive('hover:bg-brand-600')}`
+  const brandBtn = `flex-1 flex-row items-center justify-center gap-2 py-3.5 rounded-2xl bg-primary active:scale-95 ${interactive('hover:bg-primary-hover')}`
 
   const panel = (
     <View className="overflow-hidden rounded-t-3xl border-t border-surface-border bg-surface-raised shadow-lg">
@@ -157,7 +157,7 @@ export function RestTimerBanner({ bottomInset = true }: { bottomInset?: boolean 
             <Animated.View testID="rest-done-pulse" style={[{ height: 48, width: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: 'rgba(34, 197, 94, 0.15)' }, pulseStyle]}>
               <Check size={26} color={brand.success} />
             </Animated.View>
-            <Pressable onPress={() => clearRest()} accessibilityRole={WEB_BUTTON} className={`w-full items-center justify-center rounded-2xl bg-brand-500 py-4 active:scale-95 ${interactive('hover:bg-brand-600')}`}>
+            <Pressable onPress={() => clearRest()} accessibilityRole={WEB_BUTTON} className={`w-full items-center justify-center rounded-2xl bg-primary py-4 active:scale-95 ${interactive('hover:bg-primary-hover')}`}>
               <Text className="font-sans-bold text-base text-white">{t('common.done')}</Text>
             </Pressable>
           </View>

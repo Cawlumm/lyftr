@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import * as Haptics from 'expo-haptics'
+import { haptic } from '../../../src/lib/haptics'
 import { format, subDays, addDays } from 'date-fns'
 import {
   CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, Flame, Plus, Utensils,
@@ -56,7 +56,6 @@ type NutritionView = typeof VIEW_VALUES[number]
 // delete routes through the native ConfirmSheet (not web's inline row), the macro-
 // history chart, and a success Toast on arrival back from a log. Calorie/macro targets
 // come from the settings store (the mobile equivalent of web's userAPI.getSettings).
-const hSelect = () => Haptics.selectionAsync().catch(() => {})
 
 // With per-meal add gone, the single Log Food button seeds the meal from the time of day
 // (still changeable in the log flow's meal picker).
@@ -222,8 +221,8 @@ export default function Nutrition() {
     }
   }, [params.logged])
 
-  const goDay = (date: string) => { hSelect(); setSelectedDate(date) }
-  const openLog = (meal: Meal) => { hSelect(); router.push(`/nutrition/log?meal=${meal}&date=${selectedDate}`) }
+  const goDay = (date: string) => { haptic.select(); setSelectedDate(date) }
+  const openLog = (meal: Meal) => { haptic.select(); router.push(`/nutrition/log?meal=${meal}&date=${selectedDate}`) }
 
   // Kebab-delete drops the row and refreshes the day's totals (rings + calorie hero).
   const onEntryDeleted = useCallback((entryId: number) => {
@@ -374,7 +373,7 @@ export default function Nutrition() {
         <FoodEntryRow
           entry={item.log}
           first={index === 0}
-          onPress={() => { hSelect(); router.push(`/nutrition/${item.log.id}`) }}
+          onPress={() => { haptic.select(); router.push(`/nutrition/${item.log.id}`) }}
           onEdit={() => router.push(`/nutrition/log?edit=${item.log.id}`)}
           onDeleted={onEntryDeleted}
         />

@@ -2,7 +2,7 @@ import { Pressable } from 'react-native'
 import type { LucideIcon } from './icons'
 import { Icon } from './Icon'
 import { AppText } from './Typography'
-import { interactive, TOUCH_MIN } from './interaction'
+import { interactive, PRESS, TOUCH_MIN } from './interaction'
 import { useTheme } from '../../theme/useTheme'
 
 interface Props {
@@ -25,7 +25,7 @@ export function ActionChip({ label, onPress, icon, tone = 'outline', accessibili
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       style={{ minHeight: TOUCH_MIN }}
-      className={`max-w-full flex-row items-center gap-2 self-start rounded-full border px-4 active:opacity-70 ${
+      className={`max-w-full flex-row items-center gap-2 self-start rounded-full border px-4 ${PRESS.control} ${
         tone === 'outline' ? 'border-surface-border bg-transparent' : 'border-surface-border bg-surface-muted'
       } ${interactive('hover:bg-surface-muted')}`}
     >

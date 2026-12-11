@@ -48,7 +48,7 @@ export function RpeChips({ value, onChange }: Props) {
             } } : {}) as object)}
             style={{ minWidth: TOUCH_MIN, minHeight: TOUCH_MIN }}
             className={`items-center justify-center rounded-xl px-2 active:opacity-70 ${
-              on ? 'border-2 border-brand-500 bg-brand-500/25' : 'border border-surface-border bg-surface-muted'
+              on ? 'border-2 border-accent bg-brand-500/25' : 'border border-surface-border bg-surface-muted'
             } ${interactive('hover:bg-surface-border')}`}
           >
             <AppText variant={on ? 'bodySemibold' : 'body'} style={{ fontVariant: ['tabular-nums'] }}>{formatRpe(v)}</AppText>
