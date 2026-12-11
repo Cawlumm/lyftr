@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Image, Pressable, ScrollView, View } from 'react-native'
+import { Image, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Haptics from 'expo-haptics'
-import { AlertCircle, ArrowLeft, Edit2, Flame, Trash2 } from '../../../src/components/ui/icons'
+import { AlertCircle, Flame, Pencil, Trash2 } from '../../../src/components/ui/icons'
 import { entryToResult, formatLoggedAmount, isNotFound, uiMessage, useAsyncAction, useFavorites, entryDay, type FoodLog, formatDay, useTranslation, type UiMessage } from '@lyftr/shared'
 import {
-  AppText, Button, Card, ConfirmSheet, ErrorState, Loading, Screen, scrollBleed, Toast, deleteConfirmProps,
+  AppText, Button, Card, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, scrollBleed, Toast, deleteConfirmProps,
 } from '../../../src/components/ui'
-import { touchPad, touchTarget } from '../../../src/components/ui/interaction'
 import {
   MACRO_COLORS, MACRO_INK, mealLabel, type Meal,
 } from '../../../src/components/nutrition/nutritionMeta'
@@ -21,14 +20,11 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 // back-nav on the left, Edit (pencil) + Delete (trash) icons top-right. Edit hands off to
 // the shared log flow in edit mode; Delete routes through the ConfirmSheet. The dashboard
 // refetches on focus, so a delete/edit here is reflected when we pop back.
-// Edit is wider than 44 and Delete is not; both are 36px tall.
-const editHit = touchTarget(75, 36)
-
 export default function NutritionDetail() {
   const pillInset = useSessionPillInset()
   const { t } = useTranslation()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { colors, accent, mode } = useTheme()
+  const { colors, mode } = useTheme()
 
   const [entry, setEntry] = useState<FoodLog | null>(null)
   const [loading, setLoading] = useState(true)
@@ -118,54 +114,28 @@ export default function NutritionDetail() {
     { label: t('food.entry.logged'), value: formatDay(entryDay(entry), 'weekdayMonthDayYear') },
   ]
 
-  const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
-
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         <View className="gap-5 py-4">
-          {/* Back nav + actions */}
-          <View className="flex-row items-center justify-between">
-            <Pressable onPress={goBack} style={touchPad(92, 19)} className="flex-row items-center gap-1.5 active:opacity-60">
-              <ArrowLeft size={16} color={colors.txMuted} />
-              <AppText variant="body" color="muted">{t('food.entry.back')}</AppText>
-            </Pressable>
-            <View className="flex-row items-center gap-2">
-              {favoritesLoaded ? (
-                <FavoriteStar
-                  size="header"
-                  favorited={favorites.favoriteOf(food) !== undefined}
-                  busy={favorites.isToggling(food)}
-                  name={entry.name}
-                  onPress={toggleFavorite}
-                />
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('food.entry.editLabel')}
-                onPress={() => router.push(`/nutrition/log?edit=${entry.id}`)}
-                style={editHit.style}
-                className={`active:scale-95 ${editHit.outer}`}
-              >
-                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 group-hover/hit:bg-brand-500/20 ${editHit.inner}`}>
-                  <Edit2 size={15} color={accent} strokeWidth={2.2} />
-                  <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
-                </View>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('food.entry.deleteLabel')}
-                onPress={() => setConfirming(true)}
-                disabled={remove.busy}
-                style={deleteHit.style}
-                className={`${remove.busy ? 'opacity-40' : ''} ${deleteHit.outer}`}
-              >
-                <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-error-500/10 ${remove.busy ? '' : 'group-hover/hit:bg-error-500/10'} ${deleteHit.inner}`}>
-                  <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
-                </View>
-              </Pressable>
-            </View>
-          </View>
+          <PageHeader
+            back={{ onPress: goBack, label: t('food.entry.backToNutrition') }}
+            action={
+              <View className="flex-row items-center gap-2">
+                {favoritesLoaded ? (
+                  <FavoriteStar
+                    size="header"
+                    favorited={favorites.favoriteOf(food) !== undefined}
+                    busy={favorites.isToggling(food)}
+                    name={entry.name}
+                    onPress={toggleFavorite}
+                  />
+                ) : null}
+                <Button size="sm" variant="secondary" icon={Pencil} title={t('common.edit')} onPress={() => router.push(`/nutrition/log?edit=${entry.id}`)} />
+                <IconButton icon={Trash2} variant="danger" size="sm" label={t('food.entry.deleteLabel')} onPress={() => setConfirming(true)} disabled={remove.busy} />
+              </View>
+            }
+          />
 
           {/* Hero card */}
           <Card className="overflow-hidden p-0">

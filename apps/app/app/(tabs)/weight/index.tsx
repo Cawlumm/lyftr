@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent, type ViewStyle } from 'react-native'
+import Animated, { LinearTransition } from 'react-native-reanimated'
 import { useFocusEffect } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import {
@@ -8,11 +9,13 @@ import {
 } from '../../../src/components/ui/icons'
 import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayToLbs, displayWeight, maxWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, BODYWEIGHT_STEP, clampStep, formatDay, formatDate, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
-  AppText, BarbellBroken, Button, Card, DateInput, ErrorState, Field, Label, NumberField, KeyboardDoneAccessory, RequiredLegend,
+  AppText, BarbellBroken, Button, Card, DateInput, EmptyState, ErrorState, Field, Label, NumberField, KeyboardDoneAccessory, RequiredLegend,
   KEYBOARD_DONE_ID, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile, Toast,
 } from '../../../src/components/ui'
 import { ExerciseHistoryChart, type ChartPoint } from '../../../src/components/workouts/ExerciseHistoryChart'
 import { WeightEntryRow } from '../../../src/components/weight/WeightEntryRow'
+import { RemovableRow, useRemoval } from '../../../src/components/ui/RemovableRow'
+import { useMotion } from '../../../src/lib/useMotion'
 import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
 import { WeightSkeleton } from '../../../src/components/weight/WeightSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
@@ -80,12 +83,14 @@ export default function Weight() {
     () => (userId == null ? { pending: [] as WeightOutboxEntry[], logs: items } : mergePendingWeights(items, logEntries, serverUrl, userId)),
     [items, logEntries, serverUrl, userId],
   )
+  // A deleted entry leaves the list at once; the reload that follows confirms it.
+  const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set())
   const rows: HistoryRow[] = useMemo(
     () => [
       ...merged.pending.map((entry): HistoryRow => ({ kind: 'pending', key: entry.client_id, entry })),
-      ...merged.logs.map((log): HistoryRow => ({ kind: 'saved', key: String(log.id), log })),
+      ...merged.logs.filter((log) => !removed.has(log.id)).map((log): HistoryRow => ({ kind: 'saved', key: String(log.id), log })),
     ],
-    [merged],
+    [merged, removed],
   )
 
   // Chart data — a separate period-scoped fetch (uncapped at 1000), re-fetched when the
@@ -147,6 +152,12 @@ export default function Weight() {
     () => Promise.all([reload(), refetchStats(), refetchChart()]),
     [reload, refetchStats, refetchChart]
   )
+
+  const removal = useRemoval(useCallback((id: number) => {
+    setRemoved((prev) => new Set(prev).add(id))
+    void refreshAll()
+  }, [refreshAll]))
+  const { reduced, base } = useMotion()
 
   // One control puts all three reads back, so nobody has to work out which failed.
   // retryList, not reload: a failed later page is resumed rather than re-fetched from 0.
@@ -513,9 +524,9 @@ export default function Weight() {
           retrying={retrying}
         />
       ) : items.length === 0 ? (
-        <View className="items-center py-2">
-          <Label className="mb-1">{t('weight.hero.current')}</Label>
-          <AppText variant="body" color="muted">{t('weight.hero.empty')}</AppText>
+        <View>
+          <Label>{t('weight.hero.current')}</Label>
+          <EmptyState compact icon={Scale} title={t('weight.hero.empty')} />
         </View>
       ) : (
         <>
@@ -615,16 +626,18 @@ export default function Weight() {
 
   const historyLabel = rows.length > 0 ? <Label className="px-1">{t('weight.history.title')}</Label> : null
 
-  const renderRow = (row: HistoryRow, index: number) => {
+  const renderRow = (row: HistoryRow, index: number, closeUp = false) => {
     if (row.kind === 'pending') return <PendingLogRow entry={row.entry} onEdit={(e) => editPending(e as WeightOutboxEntry)} />
     const after = rows[index + 1]
     return (
-      <WeightEntryRow
-        item={row.log}
-        next={after?.kind === 'saved' ? after.log : undefined}
-        unit={unit}
-        onDeleted={refreshAll}
-      />
+      <RemovableRow leaving={row.log.id === removal.leaving} closeUp={closeUp}>
+        <WeightEntryRow
+          item={row.log}
+          next={after?.kind === 'saved' ? after.log : undefined}
+          unit={unit}
+          onDeleted={removal.begin}
+        />
+      </RemovableRow>
     )
   }
 
@@ -688,7 +701,7 @@ export default function Weight() {
                   <View className="gap-4">
                     {historyLabel}
                     <View>
-                      {rows.map((row, index) => <Fragment key={row.key}>{renderRow(row, index)}</Fragment>)}
+                      {rows.map((row, index) => <Fragment key={row.key}>{renderRow(row, index, true)}</Fragment>)}
                       {footer}
                     </View>
                   </View>
@@ -704,10 +717,11 @@ export default function Weight() {
 
   return (
     <Screen>
-      <FlatList
+      <Animated.FlatList
         ref={listRef}
         data={rows}
         keyExtractor={(r) => r.key}
+        itemLayoutAnimation={reduced ? undefined : LinearTransition.duration(base)}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 + pillInset }}
         keyboardShouldPersistTaps="handled"

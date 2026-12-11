@@ -936,11 +936,9 @@
       "loadMoreFailed": "Couldn't load more entries"
     },
     "detail": {
-      "back": "Weight",
       "loadFailed": "Couldn't load this entry",
       "gone": "That entry no longer exists.",
       "backToWeight": "Back to weight",
-      "editLabel": "Edit entry",
       "deleteLabel": "Delete entry",
       "entryLabel": "Weight Entry",
       "editing": "Editing…",
@@ -1135,8 +1133,6 @@
       "loadFailed": "Couldn't load this entry",
       "gone": "That entry no longer exists.",
       "backToNutrition": "Back to nutrition",
-      "back": "Nutrition",
-      "editLabel": "Edit entry",
       "deleteLabel": "Delete entry",
       "servingSize": "Serving size",
       "amount": "Amount",
@@ -1160,7 +1156,9 @@
       "fiber": "Fiber",
       "proteinInitial": "P",
       "carbsInitial": "C",
-      "fatInitial": "F"
+      "fatInitial": "F",
+      "compact": "{{n}} {{initial}}",
+      "kcal": "{{n}} kcal"
     },
     "view": {
       "diary": "Diary",

@@ -38,8 +38,8 @@ describe('FoodResultRow copy', () => {
     const view = await render(<FoodResultRow item={item()} onPress={() => {}} favorited={false} onToggleFavorite={() => {}} />)
     try {
       expect(screen.getByLabelText('Agregar Chicken Breast a favoritos')).toBeTruthy()
-      expect(screen.getByText('31g P')).toBeTruthy()
-      expect(screen.getByText('4g G')).toBeTruthy()
+      expect(screen.getByText('31 P')).toBeTruthy()
+      expect(screen.getByText('4 G')).toBeTruthy()
       expect(screen.queryByLabelText(ADD)).toBeNull()
     } finally {
       // Unmount first: restoring English under a mounted tree is a state update outside act.
