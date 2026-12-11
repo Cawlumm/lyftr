@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import Animated, { LinearTransition } from 'react-native-reanimated'
 import { haptic } from '../../../src/lib/haptics'
 import { format, subDays, addDays } from 'date-fns'
 import {
@@ -8,10 +9,12 @@ import {
 } from '../../../src/components/ui/icons'
 import { isDailyStats, mergePendingFood, todayStr, type DailyStats, type FoodLog, type FoodOutboxEntry, dayToLocalDate, formatDate, relativeDayLabel, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import {
-  AppText, Card, ErrorState, IconButton, interactive, Label, PageHeader, Screen, scrollBleed, SearchField, SectionHeader, SegmentedControl, Skeleton, SkeletonList, StatFailure, Toast,
+  AppText, Button, Card, EmptyState, ErrorState, IconButton, interactive, Label, PageHeader, Screen, scrollBleed, SearchField, SectionHeader, SegmentedControl, Skeleton, SkeletonList, StatFailure, Toast,
 } from '../../../src/components/ui'
 import { MacroRing, MacroHistoryChart, type MacroHistoryPoint } from '../../../src/components/nutrition/NutritionCharts'
 import { FoodEntryRow } from '../../../src/components/nutrition/FoodEntryRow'
+import { RemovableRow, useRemoval } from '../../../src/components/ui/RemovableRow'
+import { useMotion } from '../../../src/lib/useMotion'
 import { NutritionSkeleton } from '../../../src/components/nutrition/NutritionSkeleton'
 import { DayPill } from '../../../src/components/nutrition/DayPill'
 import { MACRO_COLORS, MEALS, mealMessage, type Meal } from '../../../src/components/nutrition/nutritionMeta'
@@ -244,6 +247,8 @@ export default function Nutrition() {
         setStatsError({ key: 'errors.unknown', cause: err })
       })
   }, [selectedDate])
+  const removal = useRemoval(onEntryDeleted)
+  const { reduced, base } = useMotion()
 
   // Food saved on this phone and not on the server yet: shown in its meal, counted in the day's
   // totals unless the server refused it. Gone from here once the server's own list has it.
@@ -363,7 +368,8 @@ export default function Nutrition() {
   // single <Card>, so we rebuild that frame per row: continuous left/right borders,
   // rounded + bordered top on the first row and bottom on the last. overflow-hidden
   // clips each row's active-press tint to those rounded corners.
-  const renderEntry = (item: DiaryItem, index: number, lastIdx: number) => (
+  const renderEntry = (item: DiaryItem, index: number, lastIdx: number, closeUp = false) => (
+    <RemovableRow leaving={item.kind === 'saved' && item.log.id === removal.leaving} closeUp={closeUp}>
     <View
       className={`overflow-hidden border-l border-r border-surface-border bg-surface-raised ${index === 0 ? 'rounded-t-xl border-t' : ''} ${index === lastIdx ? 'rounded-b-xl border-b' : ''}`}
     >
@@ -375,10 +381,11 @@ export default function Nutrition() {
           first={index === 0}
           onPress={() => { haptic.select(); router.push(`/nutrition/${item.log.id}`) }}
           onEdit={() => router.push(`/nutrition/log?edit=${item.log.id}`)}
-          onDeleted={onEntryDeleted}
+          onDeleted={removal.begin}
         />
       )}
     </View>
+    </RemovableRow>
   )
 
   const header = (
@@ -590,16 +597,13 @@ export default function Nutrition() {
       <AppText variant="body" color="muted" className="mt-2">{t('food.diary.noMatches', { query: foodQuery.trim() })}</AppText>
     </View>
   ) : (
-    <Card className="overflow-hidden p-0">
-      <Pressable
-        accessibilityRole={webButton}
-        onPress={() => openLog(mealForNow())}
-        className={`items-center px-4 py-10 active:opacity-70 ${interactive('hover:bg-surface-muted', { inset: true })}`}
-      >
-        <Utensils size={32} color={colors.txMuted} style={{ opacity: 0.4 }} />
-        <AppText variant="body" color="muted" className="mt-2">{t('food.diary.empty.title')}</AppText>
-        <AppText variant="caption" color="muted" className="mt-1">{t('food.diary.empty.hint')}</AppText>
-      </Pressable>
+    <Card>
+      <EmptyState
+        icon={Utensils}
+        title={t('food.diary.empty.title')}
+        subtitle={t('food.diary.empty.hint')}
+        action={<Button title={t('food.diary.logFood')} icon={Plus} onPress={() => openLog(mealForNow())} />}
+      />
     </Card>
   )
 
@@ -622,7 +626,7 @@ export default function Nutrition() {
                   {listHeading('')}
                   {dayPending || filteredEntries.length === 0
                     ? listEmpty
-                    : filteredEntries.map((item, index) => <Fragment key={item.key}>{renderEntry(item, index, lastMatchIdx)}</Fragment>)}
+                    : filteredEntries.map((item, index) => <Fragment key={item.key}>{renderEntry(item, index, lastMatchIdx, true)}</Fragment>)}
                 </View>
                 <View style={STICKY_SIDE}>{summary}</View>
               </View>
@@ -641,11 +645,12 @@ export default function Nutrition() {
 
   return (
     <Screen>
-      <FlatList
+      <Animated.FlatList
         // A day still on the wire owns none of these rows: they belong to the day
         // before it, and rendering them under this date is the same lie as the totals.
         data={isDiary && !dayPending ? visibleEntries : []}
         keyExtractor={(e) => e.key}
+        itemLayoutAnimation={reduced ? undefined : LinearTransition.duration(base)}
         style={scrollBleed} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 + pillInset }}
         keyboardShouldPersistTaps="handled"

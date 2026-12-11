@@ -1,12 +1,12 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
-import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
 import { currentRound, exerciseDone, sessionProgress, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { KeyboardAvoid, useKeyboardUp } from '../../../src/components/ui/KeyboardAvoid'
+import { sessionFinishLine } from '../../../src/components/workouts/finishSummaryLine'
 import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
 import { applyRestOnToggle } from '../../../src/lib/restOnSetToggle'
 import { ActiveExerciseCard, SupersetStatusToast } from '../../../src/components/workouts/ActiveExerciseCard'
@@ -22,6 +22,7 @@ import { finishConfirmCopy } from '../../../src/lib/finishConfirm'
 import { finishWorkout } from '../../../src/lib/finishWorkout'
 import { newSessionExercise } from '../../../src/lib/sessionExercise'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
+import { haptic } from '../../../src/lib/haptics'
 import { useTheme } from '../../../src/theme/useTheme'
 
 // The list's top padding and the gap between cards; jumpToExercise adds up positions with it.
@@ -104,7 +105,9 @@ export default function ActiveWorkout() {
   // tapped Finish - the alternative, dismissing to a banner at the top of a scrolled
   // list, is what #145 felt like from the user's seat.
   const finish = useAsyncAction(async () => {
-    await finishWorkout()
+    const result = await finishWorkout()
+    if (result === 'saved') haptic.success()
+    else haptic.tap()
     router.replace('/workouts')
   }, t('workouts.active.saveFailed'))
 
@@ -151,7 +154,7 @@ export default function ActiveWorkout() {
     // Impact only when a set becomes completed (not on un-toggle).
     const wasCompleted = applyRestOnToggle(exIdx, setIdx)
     if (!wasCompleted) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
+      haptic.commit()
     }
     // After a tick in a superset the highlight moves to its partner; the list does not scroll,
     // so the card under the finger stays put.
@@ -226,6 +229,7 @@ export default function ActiveWorkout() {
   const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allComplete = totalSets > 0 && completedSets === totalSets
   const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
+  const summaryLine = confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, settings.weight_unit) : ''
   const rowKeys = occurrenceKeys(session.exercises.map((e) => e.exercise_id))
   keysRef.current = rowKeys
 
@@ -438,6 +442,7 @@ export default function ActiveWorkout() {
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
         destructive={finishCopy.nothingToSave}
         title={finishCopy.title}
+        summary={summaryLine || undefined}
         message={finishCopy.message}
         confirmLabel={finishCopy.confirmLabel}
         busyLabel={t('common.saving')}

@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics'
 import { ChevronRight, Edit2, MoreVertical, Scale, Trash2, TrendingDown, TrendingUp } from '../ui/icons'
 import { useAsyncAction, displayWeight, entryDay, weightShort, type WeightLog, formatDay, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, type UploadStatus } from '../ui'
+import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { trendInk } from '../../theme/theme'
 import { client } from '../../lib/lyftr'
@@ -105,7 +106,7 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
           accessibilityLabel={`${Math.round(displayW)} ${wUnit}, ${dateLabel}, ${status.label}`}
           onPress={status.onPress}
           style={StyleSheet.absoluteFill}
-          className="rounded-2xl active:bg-surface-muted/40"
+          className={`rounded-2xl ${PRESS.row}`}
         />
         <View style={{ pointerEvents: 'none' }} className="min-w-0 flex-1 flex-row items-center gap-3">
           {body}
@@ -146,7 +147,7 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
   }
 
   return (
-    <Pressable onPress={() => router.push(`/weight/${item.id}`)} className="mb-2 active:scale-[0.99]">
+    <Pressable onPress={() => router.push(`/weight/${item.id}`)} className={`mb-2 ${PRESS.card}`}>
       <Card className="flex-row items-center gap-3 rounded-2xl">
         {body}
         <IconButton

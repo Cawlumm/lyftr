@@ -37,9 +37,9 @@ export function MacroRing({ value, target, color, label }: {
     <View className="flex-col items-center gap-1.5">
       <View style={{ width: size, height: size, overflow: 'hidden' }}>
         <Svg width={size} height={size}>
-          {/* Rotate -90° so the arc starts at 12 o'clock. originX/originY as numbers +
-              string strokeDasharray keep react-native-svg happy on native. */}
-          <G rotation={-90} originX={cx} originY={cx}>
+          {/* Rotate -90° so the arc starts at 12 o'clock. A transform string, not originX/originY:
+              on web those become a `transform-origin` attribute React rejects as an invalid DOM property. */}
+          <G transform={`rotate(-90 ${cx} ${cx})`}>
             <Circle cx={cx} cy={cx} r={r} fill="none" stroke={color} strokeOpacity={0.15} strokeWidth={5} />
             <Circle
               cx={cx}
