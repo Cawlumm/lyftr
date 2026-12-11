@@ -1,0 +1,569 @@
+package routes
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/Cawlumm/lyftr-backend/controllers"
+	"github.com/Cawlumm/lyftr-backend/db"
+	"github.com/Cawlumm/lyftr-backend/stores"
+	"github.com/gin-gonic/gin"
+)
+
+// This test is the guard behind "one account never sees or changes another's rows". It is
+// driven by the router's own route table, so a route added without deciding how it treats a
+// second tenant fails here until someone classifies it.
+
+const (
+	tenantAMarker = "TENANT-A-SECRET"
+	tenantBMarker = "TENANT-B-OWN"
+	tenantAEmail  = "tenant-a@example.com"
+	tenantBEmail  = "tenant-b@example.com"
+	apiPrefix     = "/api/v1"
+)
+
+// publicRoutes are outside the protected group on purpose. A new public route must be added
+// here deliberately, which is the point.
+var publicRoutes = map[string]string{
+	"GET /health":                           "liveness probe",
+	"GET /api/v1/info":                      "server probe, no account data",
+	"GET /api/v1/media/exercise-thumbs/:id": "catalog thumbnails for <img>, which cannot send a token",
+	"POST /api/v1/auth/register":            "creates an account",
+	"POST /api/v1/auth/login":               "authenticates by credentials",
+	"POST /api/v1/auth/refresh":             "authenticates by refresh token",
+	"POST /api/v1/auth/logout":              "revokes the caller's own refresh token",
+}
+
+// tenantSeed is one account's rows, by the id each route addresses.
+type tenantSeed struct {
+	token, email, marker              string
+	workout, weight, food, saved      int64
+	exercise, exerciseB, program, day int64 // exercise: custom; exerciseB: a second custom one (merge target)
+}
+
+// tenantRoute is a route that addresses a row by id. res names which of A's ids fills the
+// path parameter; body builds a valid request so a refusal can only be about ownership.
+type tenantRoute struct {
+	res       string
+	body      func(s *tenantSeed, catalog int64) any
+	multipart bool
+	want      int // status a foreign caller must get; 404 unless the route documents another
+}
+
+// allowlisted routes have no per-user row addressed by id. A GET is still called as B and its
+// body scanned for A's data; a write with a body is still run as B and A's data compared.
+type allowlisted struct {
+	reason string
+	body   func(catalog int64) any
+	skip   bool // never called: needs the network, or only touches the caller's own login
+}
+
+func tenantRoutes() map[string]tenantRoute {
+	workout := func(s *tenantSeed, cat int64) any { return workoutBody("hijack", cat) }
+	program := func(s *tenantSeed, cat int64) any { return programBody("hijack", cat) }
+	food := func(s *tenantSeed, cat int64) any { return foodBody("hijack") }
+	return map[string]tenantRoute{
+		"GET /api/v1/workouts/:id":    {res: "workout", want: 404},
+		"PUT /api/v1/workouts/:id":    {res: "workout", body: workout, want: 404},
+		"DELETE /api/v1/workouts/:id": {res: "workout", want: 404},
+
+		"GET /api/v1/weight/:id":    {res: "weight", want: 404},
+		"PATCH /api/v1/weight/:id":  {res: "weight", body: func(*tenantSeed, int64) any { return map[string]any{"weight": 1.5, "notes": "hijack"} }, want: 404},
+		"DELETE /api/v1/weight/:id": {res: "weight", want: 404},
+
+		"GET /api/v1/food/:id":          {res: "food", want: 404},
+		"PATCH /api/v1/food/:id":        {res: "food", body: food, want: 404},
+		"DELETE /api/v1/food/:id":       {res: "food", want: 404},
+		"DELETE /api/v1/food/saved/:id": {res: "saved", want: 404},
+
+		"GET /api/v1/exercises/:id":                  {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/prs":              {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/history":          {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/summary":          {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/progress":         {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/workouts":         {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/usage":            {res: "exercise", want: 404},
+		"GET /api/v1/exercises/:id/photo":            {res: "exercise", want: 404},
+		"PUT /api/v1/exercises/:id":                  {res: "exercise", body: func(*tenantSeed, int64) any { return customExerciseBody("hijack") }, want: 404},
+		"PUT /api/v1/exercises/:id/tracking-type":    {res: "exercise", body: func(*tenantSeed, int64) any { return map[string]any{"tracking_type": "time"} }, want: 404},
+		"DELETE /api/v1/exercises/:id/tracking-type": {res: "exercise", want: 404},
+		"POST /api/v1/exercises/:id/archive":         {res: "exercise", want: 404},
+		"POST /api/v1/exercises/:id/unarchive":       {res: "exercise", want: 404},
+		"POST /api/v1/exercises/:id/merge":           {res: "exercise", body: func(s *tenantSeed, _ int64) any { return map[string]any{"into_id": s.exerciseB} }, want: 404},
+		"PUT /api/v1/exercises/:id/photo":            {res: "exercise", multipart: true, want: 404},
+		"DELETE /api/v1/exercises/:id/photo":         {res: "exercise", want: 404},
+
+		"GET /api/v1/programs/:id":                      {res: "program", want: 404},
+		"PUT /api/v1/programs/:id":                      {res: "program", body: program, want: 404},
+		"DELETE /api/v1/programs/:id":                   {res: "program", want: 404},
+		"POST /api/v1/programs/:id/suggestions/resolve": {res: "program", body: func(s *tenantSeed, _ int64) any { return map[string]any{"accept": []int64{}, "dismiss": []int64{}} }, want: 404},
+	}
+}
+
+func allowlist() map[string]allowlisted {
+	forCaller := "addresses no row by id: it returns or writes only the caller's own"
+	return map[string]allowlisted{
+		"GET /api/v1/me":                 {reason: forCaller},
+		"GET /api/v1/settings":           {reason: forCaller},
+		"PUT /api/v1/settings":           {reason: forCaller, body: func(int64) any { return map[string]any{"display_name": tenantBMarker + " renamed"} }},
+		"PUT /api/v1/me/password":        {reason: "changes the caller's own login; no id", skip: true},
+		"PUT /api/v1/me/email":           {reason: "changes the caller's own login; no id", skip: true},
+		"DELETE /api/v1/me":              {reason: "deletes only the caller; run as the last step of the test", skip: true},
+		"GET /api/v1/workouts":           {reason: forCaller},
+		"POST /api/v1/workouts":          {reason: forCaller, body: func(c int64) any { return workoutBody("B extra workout", c) }},
+		"GET /api/v1/weight":             {reason: forCaller},
+		"POST /api/v1/weight":            {reason: forCaller, body: func(int64) any { return map[string]any{"weight": 181, "notes": tenantBMarker + " extra"} }},
+		"GET /api/v1/weight/stats":       {reason: forCaller},
+		"GET /api/v1/stats/year":         {reason: forCaller},
+		"GET /api/v1/food":               {reason: forCaller},
+		"POST /api/v1/food":              {reason: forCaller, body: func(int64) any { return foodBody("B extra food") }},
+		"GET /api/v1/food/stats":         {reason: forCaller},
+		"GET /api/v1/food/history":       {reason: forCaller},
+		"GET /api/v1/food/saved":         {reason: forCaller},
+		"POST /api/v1/food/saved":        {reason: forCaller, body: func(int64) any { return map[string]any{"name": "B extra favourite"} }},
+		"GET /api/v1/food/search":        {reason: "proxies the public food database; no account data", skip: true},
+		"GET /api/v1/food/barcode/:code": {reason: "proxies the public food database; no account data", skip: true},
+		"GET /api/v1/exercises":          {reason: "catalog rows are shared by design; a user's custom rows are filtered to the caller"},
+		"POST /api/v1/exercises":         {reason: forCaller, body: func(int64) any { return customExerciseBody("B extra exercise") }},
+		"POST /api/v1/import/preview":    {reason: "stateless: reads the uploaded file and writes nothing", skip: true},
+		"POST /api/v1/import":            {reason: "writes only into the caller's account from the uploaded file", skip: true},
+		"GET /api/v1/active-session":     {reason: "one snapshot per caller; no id"},
+		"PUT /api/v1/active-session":     {reason: "one snapshot per caller; no id", body: func(int64) any { return map[string]any{"data": "B snapshot"} }},
+		"DELETE /api/v1/active-session":  {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
+		"GET /api/v1/programs":           {reason: forCaller},
+		"POST /api/v1/programs":          {reason: forCaller, body: func(c int64) any { return programBody("B extra program", c) }},
+		"GET /api/v1/export":             {reason: "streams the caller's whole account; scanned for A's data"},
+	}
+}
+
+func workoutBody(name string, catalog int64) map[string]any {
+	return map[string]any{
+		"name": name, "notes": name + " notes", "duration": 1800,
+		"exercises": []any{map[string]any{"exercise_id": catalog, "notes": name + " ex", "sets": []any{
+			map[string]any{"set_number": 1, "reps": 5, "weight": 100},
+		}}},
+	}
+}
+
+func programBody(name string, catalog int64) map[string]any {
+	return map[string]any{
+		"name": name, "notes": name + " notes",
+		"days": []any{map[string]any{"name": name + " day", "exercises": []any{map[string]any{
+			"exercise_id": catalog, "sets": []any{map[string]any{"set_number": 1, "target_reps": 5, "target_weight": 100}},
+		}}}},
+	}
+}
+
+func foodBody(name string) map[string]any {
+	return map[string]any{"name": name, "meal": "lunch", "calories": 300, "servings": 1}
+}
+
+func customExerciseBody(name string) map[string]any {
+	return map[string]any{"name": name, "muscle_group": "chest", "description": name + " description"}
+}
+
+func (a *api) callRaw(method, path, token, contentType string, body []byte) (int, []byte) {
+	a.t.Helper()
+	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	req.Header.Set("Content-Type", contentType)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	a.r.ServeHTTP(w, req)
+	return w.Code, w.Body.Bytes()
+}
+
+func (a *api) callJSON(method, path, token string, body any) (int, []byte) {
+	a.t.Helper()
+	var raw []byte
+	if body != nil {
+		var err error
+		if raw, err = json.Marshal(body); err != nil {
+			a.t.Fatal(err)
+		}
+	}
+	return a.callRaw(method, path, token, "application/json", raw)
+}
+
+func tinyJPEG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for x := range 64 {
+		for y := range 64 {
+			img.Set(x, y, color.RGBA{R: uint8(x * 4), G: uint8(y * 4), B: 90, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func (a *api) callPhoto(method, path, token string) (int, []byte) {
+	a.t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	part, _ := mw.CreateFormFile("photo", "p.jpg")
+	part.Write(tinyJPEG(a.t))
+	mw.Close()
+	return a.callRaw(method, path, token, mw.FormDataContentType(), buf.Bytes())
+}
+
+// create posts a body as the seed's owner and returns the new row's id, failing the test on
+// anything but 201.
+func (a *api) create(token, path string, body any) (int64, map[string]any) {
+	a.t.Helper()
+	code, raw := a.callJSON("POST", apiPrefix+path, token, body)
+	if code != http.StatusCreated {
+		a.t.Fatalf("seed POST %s = %d %s", path, code, raw)
+	}
+	var out struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		a.t.Fatal(err)
+	}
+	return int64(out.Data["id"].(float64)), out.Data
+}
+
+func (a *api) mustOK(method, path, token string, body any) {
+	a.t.Helper()
+	if code, raw := a.callJSON(method, apiPrefix+path, token, body); code != http.StatusOK {
+		a.t.Fatalf("seed %s %s = %d %s", method, path, code, raw)
+	}
+}
+
+// seedTenant registers an account and gives it one of everything a route can address.
+func (a *api) seedTenant(email, marker string, catalog int64) *tenantSeed {
+	a.t.Helper()
+	token, _ := a.register(email)
+	s := &tenantSeed{token: token, email: email, marker: marker}
+
+	a.mustOK("PUT", "/settings", token, map[string]any{"display_name": marker + " name"})
+	s.exercise, _ = a.create(token, "/exercises", customExerciseBody(marker+" custom"))
+	s.exerciseB, _ = a.create(token, "/exercises", customExerciseBody(marker+" second"))
+	if code, raw := a.callPhoto("PUT", fmt.Sprintf("%s/exercises/%d/photo", apiPrefix, s.exercise), token); code != http.StatusOK {
+		a.t.Fatalf("seed photo = %d %s", code, raw)
+	}
+	a.mustOK("PUT", fmt.Sprintf("/exercises/%d/tracking-type", catalog), token, map[string]any{"tracking_type": map[bool]string{true: "reps", false: "time"}[marker == tenantAMarker]})
+
+	s.workout, _ = a.create(token, "/workouts", workoutBody(marker+" workout", s.exercise))
+	// a second workout through the catalog exercise so the history routes have rows too
+	a.create(token, "/workouts", workoutBody(marker+" catalog workout", catalog))
+	s.weight, _ = a.create(token, "/weight", map[string]any{"weight": 175.5, "notes": marker + " weight"})
+	s.food, _ = a.create(token, "/food", foodBody(marker+" food"))
+	s.saved, _ = a.create(token, "/food/saved", map[string]any{"name": marker + " favourite", "calories": 100})
+	var prog map[string]any
+	s.program, prog = a.create(token, "/programs", programBody(marker+" program", s.exercise))
+	if days, _ := prog["days"].([]any); len(days) > 0 {
+		s.day = int64(days[0].(map[string]any)["id"].(float64))
+	}
+	a.mustOK("PUT", "/active-session", token, map[string]any{"data": marker + " live session"})
+	return s
+}
+
+func (s *tenantSeed) id(res string) int64 {
+	switch res {
+	case "workout":
+		return s.workout
+	case "weight":
+		return s.weight
+	case "food":
+		return s.food
+	case "saved":
+		return s.saved
+	case "exercise":
+		return s.exercise
+	case "program":
+		return s.program
+	}
+	panic("unknown resource " + res)
+}
+
+func substitute(pattern string, id int64) string {
+	return strings.ReplaceAll(pattern, ":id", fmt.Sprint(id))
+}
+
+// snapshot reads everything A can read about its own account, as raw bytes, so two
+// snapshots compare byte for byte.
+func (a *api) snapshot(s *tenantSeed, catalog int64) map[string]string {
+	a.t.Helper()
+	paths := []string{
+		"/me", "/settings", "/workouts", "/weight", "/weight/stats", "/food", "/food/stats", "/food/history",
+		"/food/saved", "/programs", "/active-session", "/exercises?mine=true",
+		fmt.Sprintf("/exercises/%d", catalog),
+		fmt.Sprintf("/workouts/%d", s.workout), fmt.Sprintf("/weight/%d", s.weight), fmt.Sprintf("/food/%d", s.food),
+		fmt.Sprintf("/programs/%d", s.program),
+	}
+	for _, sub := range []string{"", "/prs", "/history", "/summary", "/progress", "/workouts", "/usage", "/photo", "/photo?size=thumb"} {
+		paths = append(paths, fmt.Sprintf("/exercises/%d%s", s.exercise, sub))
+	}
+	out := map[string]string{}
+	for _, p := range paths {
+		code, raw := a.callJSON("GET", apiPrefix+p, s.token, nil)
+		out[p] = fmt.Sprintf("%d %s", code, raw)
+	}
+	return out
+}
+
+func diffSnapshots(before, after map[string]string) []string {
+	var changed []string
+	for p, b := range before {
+		if after[p] != b {
+			changed = append(changed, p)
+		}
+	}
+	sort.Strings(changed)
+	return changed
+}
+
+// leaks reports which of A's identifying strings appear in a response body.
+func leaks(body []byte) []string {
+	lower := strings.ToLower(string(body))
+	var found []string
+	for _, needle := range []string{tenantAMarker, tenantAEmail} {
+		if strings.Contains(lower, strings.ToLower(needle)) {
+			found = append(found, needle)
+		}
+	}
+	return found
+}
+
+func routeKey(r gin.RouteInfo) string { return r.Method + " " + r.Path }
+
+func TestNoRouteServesAnotherUsersRows(t *testing.T) {
+	a := newAPI(t)
+	// newAPI's router has no photo directory; build a second one over the same database.
+	st := stores.New(db.DB)
+	st.Photos.SetDir(filepath.Join(t.TempDir(), "exercise-photos"))
+	gin.SetMode(gin.TestMode)
+	a.r = gin.New()
+	Setup(a.r, controllers.NewHandler(st))
+
+	res, err := db.DB.Exec(`INSERT INTO exercises (name, muscle_group, category) VALUES ('Catalog Bench', 'chest', 'strength')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, _ := res.LastInsertId()
+
+	// The first account on an instance is its admin; spend that on a third account so neither
+	// tenant is one and the admin routes are exercised as an ordinary user.
+	a.register("admin@example.com")
+	A := a.seedTenant(tenantAEmail, tenantAMarker, catalog)
+	B := a.seedTenant(tenantBEmail, tenantBMarker, catalog)
+
+	tenant, allowed := tenantRoutes(), allowlist()
+	before := a.snapshot(A, catalog)
+	if len(before) == 0 || !strings.Contains(before["/me"], tenantAEmail) || !strings.Contains(before[fmt.Sprintf("/exercises/%d/photo", A.exercise)], "200") {
+		t.Fatalf("A's seed is not readable, the test would prove nothing: %v", before["/me"])
+	}
+
+	// attack sends one request as B and checks what B was given and what A still has.
+	attack := func(t *testing.T, name, method, path string, body any, multipart bool, wantStatus int, mustRefuse bool) (int, []byte) {
+		t.Helper()
+		var code int
+		var raw []byte
+		if multipart {
+			code, raw = a.callPhoto(method, apiPrefix+path, B.token)
+		} else {
+			code, raw = a.callJSON(method, apiPrefix+path, B.token, body)
+		}
+		t.Logf("B %-7s %-48s -> %d", method, path, code)
+		if found := leaks(raw); len(found) > 0 {
+			t.Errorf("%s: B's response carries A's data %v: %d %s", name, found, code, raw)
+		}
+		if mustRefuse && code != wantStatus {
+			t.Errorf("%s: B got %d, want %d: %s", name, code, wantStatus, raw)
+		}
+		if method != "GET" {
+			if changed := diffSnapshots(before, a.snapshot(A, catalog)); len(changed) > 0 {
+				t.Errorf("%s: B changed A's rows, these reads differ now: %v", name, changed)
+			}
+			before = a.snapshot(A, catalog)
+		}
+		return code, raw
+	}
+
+	covered := map[string]bool{}
+	var unclassified []string
+	counts := map[string]int{}
+
+	for _, route := range a.r.Routes() {
+		key := routeKey(route)
+		covered[key] = true
+
+		if _, ok := publicRoutes[key]; ok {
+			counts["public"]++
+			continue
+		}
+		if !strings.HasPrefix(route.Path, apiPrefix+"/") {
+			unclassified = append(unclassified, key)
+			continue
+		}
+
+		// Every protected route refuses a request with no token before anything else.
+		if code, _ := a.callJSON(route.Method, strings.NewReplacer(":id", "1", ":code", "123456").Replace(route.Path), "", nil); code != http.StatusUnauthorized {
+			t.Errorf("%s with no token = %d, want 401", key, code)
+		}
+
+		switch {
+		case strings.HasPrefix(route.Path, apiPrefix+"/admin/"):
+			counts["admin"]++
+			t.Run("admin "+key, func(t *testing.T) {
+				code, raw := a.callJSON(route.Method, route.Path, B.token, nil)
+				if code != http.StatusForbidden {
+					t.Errorf("a non-admin got %d, want 403: %s", code, raw)
+				}
+			})
+		case tenant[key].res != "":
+			counts["substituted"]++
+			tr := tenant[key]
+			t.Run(key, func(t *testing.T) {
+				var body any
+				if tr.body != nil {
+					body = tr.body(A, catalog)
+				}
+				attack(t, key, route.Method, substitute(strings.TrimPrefix(route.Path, apiPrefix), A.id(tr.res)), body, tr.multipart, tr.want, true)
+			})
+		case allowed[key].reason != "":
+			counts["allowlisted"]++
+			al := allowed[key]
+			if al.skip {
+				continue
+			}
+			t.Run("allowlisted "+key, func(t *testing.T) {
+				path := strings.TrimPrefix(route.Path, apiPrefix)
+				var body any
+				if al.body != nil {
+					body = al.body(catalog)
+				}
+				attack(t, key, route.Method, path, body, false, 0, false)
+			})
+		default:
+			unclassified = append(unclassified, key)
+		}
+	}
+
+	for _, key := range unclassified {
+		t.Errorf("route %q is not classified in cross_tenant_test.go. Add it to tenantRoutes (it addresses a row by id: say which of A's ids fills the path and what body makes a valid request), to allowlist with a reason (it addresses no row by id), or to publicRoutes (it is deliberately outside the protected group).", key)
+	}
+	for key := range tenant {
+		if !covered[key] {
+			t.Errorf("tenantRoutes lists %q but the router has no such route: remove or rename it", key)
+		}
+	}
+	for key := range allowed {
+		if !covered[key] {
+			t.Errorf("allowlist lists %q but the router has no such route: remove or rename it", key)
+		}
+	}
+	t.Logf("routes covered: %v", counts)
+
+	t.Run("attacks that need more than a path id", func(t *testing.T) {
+		own := fmt.Sprintf("/exercises/%d", B.exercise)
+		cases := []struct {
+			name, method, path string
+			body               any
+			want               int  // 0: any answer, as long as A's data stays put
+			refuse             bool // the request names A's custom exercise, so it must not succeed
+		}{
+			{"merge B's exercise into A's", "POST", own + "/merge", map[string]any{"into_id": A.exercise}, 400, true},
+			{"a workout using A's custom exercise", "POST", "/workouts", workoutBody("steal", A.exercise), 0, true},
+			{"a program using A's custom exercise", "POST", "/programs", programBody("steal", A.exercise), 0, true},
+			{"B's workout edited to use A's exercise", "PUT", fmt.Sprintf("/workouts/%d", B.workout), workoutBody("steal", A.exercise), 0, true},
+			{"a workout stamped onto A's program", "POST", "/workouts", func() any {
+				w := workoutBody("progress A", catalog)
+				w["program_id"], w["program_day_id"] = A.program, A.day
+				return w
+			}(), 0, false},
+			{"usage of A's exercise as a merge target", "GET", own + fmt.Sprintf("/usage?into=%d", A.exercise), nil, 0, false},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				code, raw := attack(t, c.name, c.method, c.path, c.body, false, c.want, c.want != 0)
+				if c.refuse && code < 400 {
+					t.Errorf("accepted a request that names A's custom exercise: %d %s", code, raw)
+				}
+			})
+		}
+	})
+
+	t.Run("tracking-type overrides are per user", func(t *testing.T) {
+		path := fmt.Sprintf("%s/exercises/%d", apiPrefix, catalog)
+		typeOf := func(token string) string {
+			code, raw := a.callJSON("GET", path, token, nil)
+			var out struct {
+				Data struct {
+					TrackingType string `json:"tracking_type"`
+				} `json:"data"`
+			}
+			_ = json.Unmarshal(raw, &out)
+			if code != http.StatusOK {
+				t.Fatalf("GET catalog exercise = %d %s", code, raw)
+			}
+			return out.Data.TrackingType
+		}
+		if a, b := typeOf(A.token), typeOf(B.token); a != "reps" || b != "time" {
+			t.Fatalf("A reads %q, B reads %q on one catalog exercise, want reps and time", a, b)
+		}
+		if code, raw := a.callJSON("DELETE", path+"/tracking-type", B.token, nil); code != http.StatusOK {
+			t.Fatalf("B clearing its own override = %d %s", code, raw)
+		}
+		if got := typeOf(A.token); got != "reps" {
+			t.Errorf("B clearing its override changed A's to %q", got)
+		}
+	})
+
+	t.Run("an export as B holds none of A's rows", func(t *testing.T) {
+		for _, format := range []string{"json", "csv"} {
+			code, raw := a.callJSON("GET", apiPrefix+"/export?format="+format, B.token, nil)
+			if code != http.StatusOK {
+				t.Fatalf("export %s = %d", format, code)
+			}
+			if found := leaks(raw); len(found) > 0 {
+				t.Errorf("export %s as B carries A's data %v", format, found)
+			}
+			if !strings.Contains(string(raw), tenantBMarker) && format == "json" {
+				t.Errorf("export json as B has none of B's own rows; the scan proves nothing")
+			}
+		}
+	})
+
+	t.Run("B's lists hold B's rows and not A's", func(t *testing.T) {
+		for _, p := range []string{"/workouts", "/weight", "/food", "/food/saved", "/programs", "/exercises?mine=true", "/me", "/settings"} {
+			code, raw := a.callJSON("GET", apiPrefix+p, B.token, nil)
+			if code != http.StatusOK {
+				t.Errorf("GET %s = %d %s", p, code, raw)
+			}
+			if found := leaks(raw); len(found) > 0 {
+				t.Errorf("GET %s as B carries A's data %v: %s", p, found, raw)
+			}
+			if !strings.Contains(string(raw), tenantBMarker) && !strings.Contains(string(raw), tenantBEmail) {
+				t.Errorf("GET %s as B has none of B's rows; the scan proves nothing: %s", p, raw)
+			}
+		}
+	})
+
+	t.Run("deleting B's account leaves A whole", func(t *testing.T) {
+		code, raw := a.callJSON("DELETE", apiPrefix+"/me", B.token, map[string]string{"current_password": "password123"})
+		if code != http.StatusOK {
+			t.Fatalf("DELETE /me as B = %d %s", code, raw)
+		}
+		if changed := diffSnapshots(before, a.snapshot(A, catalog)); len(changed) > 0 {
+			t.Errorf("deleting B changed A's rows: %v", changed)
+		}
+	})
+}
