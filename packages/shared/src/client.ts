@@ -215,14 +215,18 @@ const sessionWasRevoked = (err: any): boolean => {
   return status === 400 || status === 401 || status === 403
 }
 
-export type OutboxVerdict = 'retry' | 'auth' | 'rejected' | 'gone'
+export type OutboxVerdict = 'retry' | 'auth' | 'rejected' | 'gone' | 'lapsed'
 
 // What a failed upload of a queued workout means for the entry. Only our own server's
 // `{error, code}` envelope is a refusal of THIS workout; anything else, a proxy's 404, a
 // gateway's 4xx page, silence, is the path to the server failing, and the entry stays
-// pending. A coded 410 (WORKOUT_DELETED, ENTRY_DELETED) is the one answer that is not a refusal: the
-// entry was saved and then deleted, so it is done. 401 is its own answer: the interceptor already tried the refresh, so the entry
-// is kept and flushing stops, but nothing here signs anyone out. A success never gets here.
+// pending. Three coded answers are not refusals:
+//   410 (WORKOUT_DELETED, ENTRY_DELETED): the entry was saved and then deleted, so it is done.
+//   402 (the plan has ended): `lapsed`. The server will take the entry once the person
+//       renews, so it is kept pending and the pass stops; a proxy's 402 page is `retry`.
+//   401: the interceptor already tried the refresh, so the entry is kept and flushing
+//       stops, but nothing here signs anyone out.
+// A success never gets here.
 export const outboxVerdict = (err: any): OutboxVerdict => {
   const status = err?.response?.status
   if (typeof status !== 'number') return 'retry'
@@ -231,6 +235,7 @@ export const outboxVerdict = (err: any): OutboxVerdict => {
   const body = err.response.data
   const ours = status >= 400 && typeof body?.error === 'string' && typeof body?.code === 'string'
   if (!ours) return 'retry'
+  if (status === 402) return 'lapsed'
   // The server saved this entry before and it has since been deleted (WORKOUT_DELETED,
   // ENTRY_DELETED): done, not refused.
   return status === 410 ? 'gone' : 'rejected'

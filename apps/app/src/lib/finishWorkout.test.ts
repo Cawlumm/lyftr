@@ -1,4 +1,5 @@
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { createWorkoutOutbox, type StorageAdapter } from '@lyftr/shared'
 import { runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -19,6 +20,15 @@ const make = (attempt: () => Promise<any>, enqueue: () => Promise<void> = async 
     now: () => new Date('2026-12-10T11:00:00.000Z'),
   }
   return { deps, cancelSession, setOutcome, remove, enqueue: enqueueFn }
+}
+
+const memoryStorage = (): StorageAdapter => {
+  const store = new Map<string, string>()
+  return {
+    get: async (key) => store.get(key) ?? null,
+    set: async (key, value) => { store.set(key, value) },
+    remove: async (key) => { store.delete(key) },
+  }
 }
 
 beforeEach(() => { jest.useFakeTimers() })
@@ -43,6 +53,26 @@ describe('runFinish', () => {
     expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'queued', clientId: 'cid-1' })
     expect(t.cancelSession).toHaveBeenCalled()
     expect(t.remove).not.toHaveBeenCalled()
+  })
+
+  // Through the real outbox, so the verdict on the 402 is the one the app will reach.
+  it('a 402 leaves a Not uploaded row', async () => {
+    const lapsed = { response: { status: 402, data: { error: 'Your plan has ended.', code: 'SUBSCRIPTION_REQUIRED' } } }
+    const identity = () => ({ userId: 7, serverUrl: 'https://s.example' })
+    const send = jest.fn(async () => { throw lapsed })
+    const outbox = createWorkoutOutbox(memoryStorage(), {
+      send,
+      probe: async () => ({ ok: true as const, info: { name: 'lyftr', version: '1', workout_client_id: true } }),
+      identity,
+    })
+    const t = make(async () => ({ outcome: 'sent' }))
+    await expect(runFinish({ ...t.deps, outbox: outbox.getState(), identity })).resolves.toBe('queued')
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'queued', clientId: 'cid-1' })
+    expect(t.cancelSession).toHaveBeenCalled()
+    expect(outbox.getState().entries).toEqual([
+      expect.objectContaining({ client_id: 'cid-1', state: 'pending', last_error: 'Your plan has ended.' }),
+    ])
   })
 
   it('a refusal from our server keeps the session, removes the entry and throws', async () => {
