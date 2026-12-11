@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import { ArrowLeft, BookOpen, ChevronRight, Play, Timer, Trash2, Zap } from '../../../src/components/ui/icons'
+import { BookOpen, ChevronRight, Play, Timer, Trash2, Zap } from '../../../src/components/ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { activeSessionExercisesForDay, sessionNameForDay, defaultWorkoutName, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, ErrorState, IconButton, ResponsiveGrid, Screen, scrollBleed } from '../../../src/components/ui'
-import { WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
+import { AppText, ErrorState, PageHeader, ResponsiveGrid, Screen, scrollBleed } from '../../../src/components/ui'
+import { PRESS, WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { DayPickerSheet, pickProgramDay } from '../../../src/components/programs/DayPickerSheet'
 import { client, useWorkoutSession } from '../../../src/lib/lyftr'
@@ -66,10 +66,7 @@ export default function StartWorkout() {
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         <View className="gap-6 py-4">
-          <View className="flex-row items-center gap-3">
-            <IconButton icon={ArrowLeft} label={t('common.goBack')} variant="ghost" size="md" onPress={goBack} />
-            <AppText variant="title">{t('workouts.start.title')}</AppText>
-          </View>
+          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.start.title')} />
 
           {/* Active session — resume or discard */}
           {session ? (
@@ -108,7 +105,7 @@ export default function StartWorkout() {
           <Pressable
             onPress={startQuick}
             accessibilityRole={WEB_BUTTON}
-            className={`flex-row items-center gap-4 rounded-2xl border border-brand-500/20 bg-brand-500/10 p-5 active:scale-95 ${interactive('hover:border-brand-500/40 hover:bg-brand-500/15')}`}
+            className={`flex-row items-center gap-4 rounded-2xl border border-brand-500/20 bg-brand-500/10 p-5 ${PRESS.card} ${interactive('hover:border-brand-500/40 hover:bg-brand-500/15')}`}
           >
             <View className="h-12 w-12 items-center justify-center rounded-xl bg-primary">
               <Zap size={24} color="#ffffff" />
@@ -171,7 +168,7 @@ export default function StartWorkout() {
                       // open its detail page (add a day there) instead of a dead tap.
                       onPress={() => pickProgramDay(p, startFromProgram, setDayPickFor, () => router.push(`/programs/${p.id}`))}
                       accessibilityRole={WEB_BUTTON}
-                      className={`flex-row items-center gap-3 rounded-2xl border border-surface-border bg-surface-raised p-4 active:bg-surface-muted ${interactive('hover:border-brand-500/40')}`}
+                      className={`flex-row items-center gap-3 rounded-2xl border border-surface-border bg-surface-raised p-4 ${PRESS.card} ${interactive('hover:border-brand-500/40')}`}
                     >
                       <View className="h-10 w-10 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
                         <BookOpen size={20} color={accent} />

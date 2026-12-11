@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import {
-  AlertCircle, ArrowLeft, Award, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell,
-  Edit2, Layers, Moon, Play, TimerOff, TrendingUp, Trash2, X,
+  AlertCircle, Award, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell,
+  Layers, Moon, Pencil, Play, TimerOff, TrendingUp, Trash2, X,
 } from '../../../src/components/ui/icons'
 import { useAsyncAction,
   activeSessionExercisesForDay, allExercises, dayLabel, displayWeight, sessionNameForDay,
   weightShort, type Program, type ProgramSet, formatDate, uiMessage, useTranslation, type UiMessage
 } from '@lyftr/shared'
-import { AppText, Button, ConfirmSheet, ErrorState, Loading, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
+import { AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
 import { WEB_BUTTON, interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { ExerciseImage } from '../../../src/components/workouts/ExerciseImage'
@@ -75,7 +75,6 @@ function DayStrip({ wide, children }: { wide: boolean; children: ReactNode }) {
 }
 
 // The header buttons are 36px tall; only their height needs padding out (Start and Edit are wider than 44).
-const editHit = touchTarget(75, 36)
 const dayHit = touchTarget(77, 38)
 
 export default function ProgramDetail() {
@@ -264,68 +263,41 @@ export default function ProgramDetail() {
   )
   const suggestedSetIds = suggestions.map((s) => s.setId)
   const warningColor = isDark ? brand.warningSoft : brand.warning
-  const backHit = touchTarget(92, 19)
-  const startHit = touchTarget(83, 36, { disabled: !selectedDay || selectedDay.is_rest_day })
-  const deleteHit = touchTarget(36, 36, { disabled: remove.busy })
 
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         <View className="gap-5 py-4">
-          {/* Back nav + actions */}
-          <View className="flex-row items-center justify-between">
-            <Pressable
-              onPress={goBack}
-              accessibilityRole={WEB_BUTTON}
-              style={backHit.style}
-              className={`active:opacity-60 ${backHit.outer}`}
-            >
-              <View className={`flex-row items-center gap-1.5 rounded-md group-hover/hit:opacity-80 ${backHit.inner}`}>
-                <ArrowLeft size={16} color={colors.txMuted} />
-                <AppText variant="body" color="muted">{t('programs.detail.back')}</AppText>
+          <PageHeader
+            back={{ onPress: goBack, label: t('programs.detail.backToPrograms') }}
+            action={
+              <View className="flex-row items-center gap-2">
+                <Button
+                  size="sm"
+                  icon={Play}
+                  title={t('programs.detail.start')}
+                  accessibilityLabel={t('programs.detail.startLabel')}
+                  onPress={handleStart}
+                  disabled={!selectedDay || selectedDay.is_rest_day}
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Pencil}
+                  title={t('common.edit')}
+                  accessibilityLabel={t('programs.detail.editLabel')}
+                  link={linkProps(`/programs/${program.id}/edit`, () => router.push(`/programs/${program.id}/edit`))}
+                />
+                <IconButton
+                  icon={Trash2}
+                  label={t('programs.detail.deleteLabel')}
+                  variant="danger"
+                  onPress={() => setConfirming(true)}
+                  disabled={remove.busy}
+                />
               </View>
-            </Pressable>
-            <View className="flex-row items-center gap-2">
-              {/* Start is the primary action → filled brand pill; Edit brand outline;
-                  Delete a quiet ghost glyph that only reddens at the confirm step. */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('programs.detail.startLabel')}
-                onPress={handleStart}
-                disabled={!selectedDay || selectedDay.is_rest_day}
-                style={startHit.style}
-                className={`active:scale-95 ${!selectedDay || selectedDay.is_rest_day ? 'opacity-40' : ''} ${startHit.outer}`}
-              >
-                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg bg-primary px-3 ${!selectedDay || selectedDay.is_rest_day ? '' : 'group-hover/hit:bg-primary-hover'} ${startHit.inner}`}>
-                  <Play size={14} color="#ffffff" strokeWidth={2.2} />
-                  <AppText variant="label" color="white">{t('programs.detail.start')}</AppText>
-                </View>
-              </Pressable>
-              <Pressable
-                {...linkProps(`/programs/${program.id}/edit`, () => router.push(`/programs/${program.id}/edit`))}
-                accessibilityLabel={t('programs.detail.editLabel')}
-                style={editHit.style}
-                className={`active:scale-95 ${editHit.outer}`}
-              >
-                <View className={`h-9 flex-row items-center gap-1.5 rounded-lg border border-brand-500/20 bg-brand-500/10 px-3 group-hover/hit:bg-brand-500/20 ${editHit.inner}`}>
-                  <Edit2 size={15} color={accent} strokeWidth={2.2} />
-                  <AppText variant="label" style={{ color: accent }}>{t('common.edit')}</AppText>
-                </View>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('programs.detail.deleteLabel')}
-                onPress={() => setConfirming(true)}
-                disabled={remove.busy}
-                style={deleteHit.style}
-                className={`${remove.busy ? 'opacity-40' : ''} ${deleteHit.outer}`}
-              >
-                <View className={`h-9 w-9 items-center justify-center rounded-lg group-active/hit:bg-error-500/10 ${remove.busy ? '' : 'group-hover/hit:bg-error-500/10'} ${deleteHit.inner}`}>
-                  <Trash2 size={17} color={colors.txMuted} strokeWidth={2.2} />
-                </View>
-              </Pressable>
-            </View>
-          </View>
+            }
+          />
 
           <ConfirmSheet
             {...deleteConfirmProps({ title: t('programs.deleteConfirmTitle'), name: program.name })}
