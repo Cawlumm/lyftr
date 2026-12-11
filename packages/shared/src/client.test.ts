@@ -717,7 +717,7 @@ describe('apiErrorMessage and uiMessage translate when they run', () => {
 
   it('uiMessage fills placeholders and re-translates the same stored message in es', async () => {
     const m = { key: 'food.favorites.addFailed', params: { name: 'Oats' } } as const
-    expect(uiMessage(m)).toBe("Couldn't add Oats to Favorites.")
+    expect(uiMessage(m)).toBe("Couldn't add Oats to favorites.")
     await i18n.changeLanguage('es')
     expect(uiMessage(m)).toBe(es.food.favorites.addFailed.replace('{{name}}', 'Oats'))
   })

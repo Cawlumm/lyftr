@@ -156,7 +156,7 @@ test.describe('Reorder exercises (#166)', () => {
 
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
-    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await page.waitForURL('**/workouts')
 
     // Saved in the new order, each exercise still carrying its own note and sets.
@@ -206,7 +206,7 @@ test.describe('Reorder exercises (#166)', () => {
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
     await expect(page.getByRole('group', { name: /^Superset/ })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await page.waitForURL('**/workouts')
     expect(await groups()).toEqual([null, null, null])
   })

@@ -59,7 +59,7 @@ const logFood = async (page: Page) => {
   await page.goto(`/nutrition/log?meal=breakfast&date=${today}`)
   await page.getByPlaceholder('Search food…').locator('visible=true').fill('outbox')
   await page.getByText(FOOD, { exact: true }).click()
-  await page.getByRole('button', { name: 'Log Food', exact: true }).click()
+  await page.getByRole('button', { name: 'Log food', exact: true }).click()
 }
 
 const logWeight = async (page: Page) => {
@@ -69,7 +69,7 @@ const logWeight = async (page: Page) => {
   await page.locator('input[type="date"]').fill(WEIGH_DAY)
   await page.getByPlaceholder(/morning/).fill(WEIGHT_NOTE)
   await page.locator('input[inputmode="decimal"]').first().fill('171.3')
-  await page.getByRole('button', { name: 'Log Weight', exact: true }).click()
+  await page.getByRole('button', { name: 'Log weight', exact: true }).click()
 }
 
 test.describe('Saving food and weight without signal', () => {

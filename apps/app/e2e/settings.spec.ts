@@ -6,7 +6,7 @@ import { test, expect } from './fixtures'
 // #17: Settings embeds an editable API server field. Differences from the Vite page:
 //  - the Expo Server group shows the field and its Test & save button directly, with no
 //    "Server settings" disclosure (that disclosure is the sign-in screens' ServerRow);
-//  - the group is titled "Server" (not "Self-Hosted Instance"), its field is labelled
+//  - the group is titled "Server" (not "Self-hosted instance"), its field is labelled
 //    "Server URL", and the blank state reads "Default backend" (not "This site (reverse proxy)").
 // The editor's own validation / connect behaviour is covered by auth.spec.ts on the
 // sign-in screen, so it is not re-tested here.
