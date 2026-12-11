@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -47,9 +48,10 @@ var publicRoutes = map[string]string{
 
 // tenantSeed is one account's rows, by the id each route addresses.
 type tenantSeed struct {
-	token, email, marker              string
-	workout, weight, food, saved      int64
-	exercise, exerciseB, program, day int64 // exercise: custom; exerciseB: a second custom one (merge target)
+	token, email, marker                          string
+	workout, weight, food, saved                  int64
+	clientIDs                                     map[string]string // kind -> the client_id its row was created under
+	exercise, exerciseB, program, day, programSet int64             // exercise: custom; exerciseB: a second custom one (merge target)
 }
 
 // tenantRoute is a route that addresses a row by id. res names which of A's ids fills the
@@ -142,9 +144,17 @@ func allowlist() map[string]allowlisted {
 		"PUT /api/v1/active-session":     {reason: "one snapshot per caller; no id", body: func(int64) any { return map[string]any{"data": "B snapshot"} }},
 		"DELETE /api/v1/active-session":  {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
 		"GET /api/v1/programs":           {reason: forCaller},
-		"POST /api/v1/programs":          {reason: forCaller, body: func(c int64) any { return programBody("B extra program", c) }},
+		"POST /api/v1/programs":          {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
 		"GET /api/v1/export":             {reason: "streams the caller's whole account; scanned for A's data"},
 	}
+}
+
+func numberedWorkout(name string, exercise int64, n tenantNumbers) map[string]any {
+	w := workoutBody(name, exercise)
+	w["duration"] = n.duration
+	set := w["exercises"].([]any)[0].(map[string]any)["sets"].([]any)[0].(map[string]any)
+	set["reps"], set["weight"] = n.reps, n.setWeight
+	return w
 }
 
 func workoutBody(name string, catalog int64) map[string]any {
@@ -247,29 +257,67 @@ func (a *api) mustOK(method, path, token string, body any) {
 }
 
 // seedTenant registers an account and gives it one of everything a route can address.
-func (a *api) seedTenant(email, marker string, catalog int64) *tenantSeed {
+// tenantNumbers are the figures an account logs. A's are sentinels no other account holds, so
+// an aggregate (a total, a stat, a chart) that leaks A's rows shows a number B never typed.
+type tenantNumbers struct {
+	weight, calories, setWeight float64
+	reps, duration              int
+}
+
+var (
+	sentinelNumbers = tenantNumbers{weight: 311.7, calories: 7313, setWeight: 413.1, reps: 3131, duration: 5431}
+	ordinaryNumbers = tenantNumbers{weight: 175.5, calories: 300, setWeight: 100, reps: 5, duration: 1800}
+)
+
+// sentinelPattern matches a sentinel as a whole number in JSON, so a digit run inside a
+// timestamp or an id does not count.
+var sentinelPattern = regexp.MustCompile(`(^|[^0-9.])(311\.7|7313|413\.1|3131|5431)([^0-9]|$)`)
+
+func (a *api) seedTenant(email, marker string, catalog int64, n tenantNumbers) *tenantSeed {
 	a.t.Helper()
 	token, _ := a.register(email)
-	s := &tenantSeed{token: token, email: email, marker: marker}
+	s := &tenantSeed{token: token, email: email, marker: marker, clientIDs: map[string]string{}}
+	clientID := func(kind string, body map[string]any) map[string]any {
+		id := fmt.Sprintf("%08x-0000-4000-8000-%012x", len(marker)*7919+len(kind), len(email)*104729+len(kind))
+		body["client_id"] = id
+		s.clientIDs[kind] = id
+		return body
+	}
 
 	a.mustOK("PUT", "/settings", token, map[string]any{"display_name": marker + " name"})
-	s.exercise, _ = a.create(token, "/exercises", customExerciseBody(marker+" custom"))
+	s.exercise, _ = a.create(token, "/exercises", clientID("exercise", customExerciseBody(marker+" custom")))
 	s.exerciseB, _ = a.create(token, "/exercises", customExerciseBody(marker+" second"))
 	if code, raw := a.callPhoto("PUT", fmt.Sprintf("%s/exercises/%d/photo", apiPrefix, s.exercise), token); code != http.StatusOK {
 		a.t.Fatalf("seed photo = %d %s", code, raw)
 	}
 	a.mustOK("PUT", fmt.Sprintf("/exercises/%d/tracking-type", catalog), token, map[string]any{"tracking_type": map[bool]string{true: "reps", false: "time"}[marker == tenantAMarker]})
 
-	s.workout, _ = a.create(token, "/workouts", workoutBody(marker+" workout", s.exercise))
+	s.workout, _ = a.create(token, "/workouts", clientID("workout", numberedWorkout(marker+" workout", s.exercise, n)))
 	// a second workout through the catalog exercise so the history routes have rows too
-	a.create(token, "/workouts", workoutBody(marker+" catalog workout", catalog))
-	s.weight, _ = a.create(token, "/weight", map[string]any{"weight": 175.5, "notes": marker + " weight"})
-	s.food, _ = a.create(token, "/food", foodBody(marker+" food"))
-	s.saved, _ = a.create(token, "/food/saved", map[string]any{"name": marker + " favourite", "calories": 100})
+	a.create(token, "/workouts", numberedWorkout(marker+" catalog workout", catalog, n))
+	s.weight, _ = a.create(token, "/weight", clientID("weight", map[string]any{"weight": n.weight, "notes": marker + " weight"}))
+	food := foodBody(marker + " food")
+	food["calories"] = n.calories
+	s.food, _ = a.create(token, "/food", clientID("food", food))
+	s.saved, _ = a.create(token, "/food/saved", map[string]any{"name": marker + " favourite", "calories": n.calories})
 	var prog map[string]any
 	s.program, prog = a.create(token, "/programs", programBody(marker+" program", s.exercise))
 	if days, _ := prog["days"].([]any); len(days) > 0 {
-		s.day = int64(days[0].(map[string]any)["id"].(float64))
+		day := days[0].(map[string]any)
+		s.day = int64(day["id"].(float64))
+		set := day["exercises"].([]any)[0].(map[string]any)["sets"].([]any)[0].(map[string]any)
+		s.programSet = int64(set["id"].(float64))
+	}
+	if marker == tenantAMarker {
+		// A beats its own target from the routine, which stages a suggestion: something real for
+		// a foreign accept, dismiss or progress to wrongly act on.
+		w := numberedWorkout(marker+" routine workout", s.exercise, n)
+		w["program_id"], w["program_day_id"] = s.program, s.day
+		w["exercises"].([]any)[0].(map[string]any)["sets"].([]any)[0].(map[string]any)["program_set_id"] = s.programSet
+		a.create(token, "/workouts", w)
+		if code, raw := a.callJSON("GET", fmt.Sprintf("%s/programs/%d", apiPrefix, s.program), token, nil); code != http.StatusOK || !strings.Contains(string(raw), "suggested_") {
+			a.t.Fatalf("seed did not stage a suggestion on A's program: %d %s", code, raw)
+		}
 	}
 	a.mustOK("PUT", "/active-session", token, map[string]any{"data": marker + " live session"})
 	return s
@@ -339,7 +387,18 @@ func leaks(body []byte) []string {
 			found = append(found, needle)
 		}
 	}
+	for _, m := range sentinelPattern.FindAllStringSubmatch(string(body), -1) {
+		found = append(found, "number "+m[2])
+	}
 	return found
+}
+
+var volatileField = regexp.MustCompile(`"(id|user_id|exercise_id|created_at|updated_at|logged_at)":("[^"]*"|[0-9]+)`)
+
+// stripVolatile blanks the fields that differ between two accounts seeded alike: ids and the
+// moments rows were written.
+func stripVolatile(raw []byte) string {
+	return volatileField.ReplaceAllString(string(raw), `"$1":0`)
 }
 
 func routeKey(r gin.RouteInfo) string { return r.Method + " " + r.Path }
@@ -362,12 +421,12 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 	// The first account on an instance is its admin; spend that on a third account so neither
 	// tenant is one and the admin routes are exercised as an ordinary user.
 	a.register("admin@example.com")
-	A := a.seedTenant(tenantAEmail, tenantAMarker, catalog)
-	B := a.seedTenant(tenantBEmail, tenantBMarker, catalog)
+	A := a.seedTenant(tenantAEmail, tenantAMarker, catalog, sentinelNumbers)
+	B := a.seedTenant(tenantBEmail, tenantBMarker, catalog, ordinaryNumbers)
 
 	tenant, allowed := tenantRoutes(), allowlist()
 	before := a.snapshot(A, catalog)
-	if len(before) == 0 || !strings.Contains(before["/me"], tenantAEmail) || !strings.Contains(before[fmt.Sprintf("/exercises/%d/photo", A.exercise)], "200") {
+	if len(before) == 0 || !strings.Contains(before["/me"], tenantAEmail) || !strings.HasPrefix(before[fmt.Sprintf("/exercises/%d/photo", A.exercise)], "200 ") {
 		t.Fatalf("A's seed is not readable, the test would prove nothing: %v", before["/me"])
 	}
 
@@ -396,6 +455,25 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 		}
 		return code, raw
 	}
+
+	t.Run("B's aggregates equal an identically seeded account's and hold none of A's numbers (before any write by B)", func(t *testing.T) {
+		C := a.seedTenant("tenant-c@example.com", tenantBMarker, catalog, ordinaryNumbers)
+		for _, p := range []string{"/weight/stats", "/food/stats", "/food/history", "/stats/year", "/weight", "/food", "/food/saved"} {
+			bCode, bRaw := a.callJSON("GET", apiPrefix+p, B.token, nil)
+			cCode, cRaw := a.callJSON("GET", apiPrefix+p, C.token, nil)
+			if found := leaks(bRaw); len(found) > 0 {
+				t.Errorf("GET %s as B carries A's data %v: %s", p, found, bRaw)
+			}
+			if p[:5] != "/weig" && p != "/food" && p != "/food/saved" && (bCode != cCode || stripVolatile(bRaw) != stripVolatile(cRaw)) {
+				t.Errorf("GET %s differs between B and an identically seeded account:\nB: %d %s\nC: %d %s", p, bCode, bRaw, cCode, cRaw)
+			}
+		}
+		for _, p := range []string{"/weight/stats", "/food/stats", "/food/history", "/stats/year"} {
+			if code, raw := a.callJSON("GET", apiPrefix+p, A.token, nil); code != http.StatusOK || !sentinelPattern.Match(raw) {
+				t.Logf("note: A's own %s holds no sentinel (%d), so only the comparison with C guards it", p, code)
+			}
+		}
+	})
 
 	covered := map[string]bool{}
 	var unclassified []string
@@ -446,6 +524,9 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 			}
 			t.Run("allowlisted "+key, func(t *testing.T) {
 				path := strings.TrimPrefix(route.Path, apiPrefix)
+				if strings.Contains(path, ":") {
+					t.Fatalf("%s is called with a path parameter still in it; classify it under tenantRoutes or mark it skip", key)
+				}
 				var body any
 				if al.body != nil {
 					body = al.body(catalog)
@@ -489,6 +570,20 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 				w["program_id"], w["program_day_id"] = A.program, A.day
 				return w
 			}(), 0, false},
+			{"a workout beating A's routine targets through A's program set", "POST", "/workouts", func() any {
+				w := numberedWorkout("progress A harder", catalog, tenantNumbers{reps: 90, setWeight: 900, duration: 60})
+				w["program_id"], w["program_day_id"] = A.program, A.day
+				w["exercises"].([]any)[0].(map[string]any)["sets"].([]any)[0].(map[string]any)["program_set_id"] = A.programSet
+				return w
+			}(), 0, false},
+			{"accept A's staged suggestion from B's own program", "POST", fmt.Sprintf("/programs/%d/suggestions/resolve", B.program), map[string]any{"accept": []int64{A.programSet}, "dismiss": []int64{}}, 0, false},
+			{"dismiss A's staged suggestion from B's own program", "POST", fmt.Sprintf("/programs/%d/suggestions/resolve", B.program), map[string]any{"accept": []int64{}, "dismiss": []int64{A.programSet}}, 0, false},
+			{"B's program edited to carry A's day id", "PUT", fmt.Sprintf("/programs/%d", B.program), func() any {
+				p := programBody(tenantBMarker+" takeover", catalog)
+				p["day_ids_known"] = true
+				p["days"].([]any)[0].(map[string]any)["id"] = A.day
+				return p
+			}(), 0, false},
 			{"usage of A's exercise as a merge target", "GET", own + fmt.Sprintf("/usage?into=%d", A.exercise), nil, 0, false},
 		}
 		for _, c := range cases {
@@ -498,6 +593,71 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 					t.Errorf("accepted a request that names A's custom exercise: %d %s", code, raw)
 				}
 			})
+		}
+	})
+
+	t.Run("a replayed client_id never returns or touches A's row", func(t *testing.T) {
+		replays := []struct {
+			kind, path string
+			body       map[string]any
+			aID        int64
+		}{
+			{"workout", "/workouts", workoutBody("replay workout", catalog), A.workout},
+			{"food", "/food", foodBody("replay food"), A.food},
+			{"weight", "/weight", map[string]any{"weight": 190, "notes": tenantBMarker + " replay weight"}, A.weight},
+			{"exercise", "/exercises", customExerciseBody("replay exercise"), A.exercise},
+		}
+		for _, r := range replays {
+			r.body["client_id"] = A.clientIDs[r.kind]
+			code, raw := attack(t, "replay "+r.kind, "POST", r.path, r.body, false, 0, false)
+			var out struct {
+				Data struct {
+					ID int64 `json:"id"`
+				} `json:"data"`
+			}
+			_ = json.Unmarshal(raw, &out)
+			if code != http.StatusCreated && code != http.StatusOK {
+				t.Errorf("replay %s = %d %s, want B's own new row", r.kind, code, raw)
+			}
+			if out.Data.ID == r.aID || !strings.Contains(string(raw), "replay") {
+				t.Errorf("replay %s answered A's row or not B's new one: %s", r.kind, raw)
+			}
+		}
+	})
+
+	t.Run("a merge refusal gives no hint whether the target exists", func(t *testing.T) {
+		merge := func(into int64) (int, string) {
+			code, raw := a.callJSON("POST", fmt.Sprintf("%s/exercises/%d/merge", apiPrefix, B.exercise), B.token, map[string]any{"into_id": into})
+			return code, string(raw)
+		}
+		foreignCode, foreign := merge(A.exercise)
+		missingCode, missing := merge(999999)
+		if foreignCode != missingCode || foreign != missing {
+			t.Errorf("merging into A's exercise answers %d %s but into a missing one %d %s", foreignCode, foreign, missingCode, missing)
+		}
+		if !strings.Contains(foreign, `"code":"INVALID_MERGE_TARGET"`) {
+			t.Errorf("merge refusal = %d %s, want INVALID_MERGE_TARGET", foreignCode, foreign)
+		}
+	})
+
+	t.Run("A's workout on a shared catalog exercise does not reach B's reads of it", func(t *testing.T) {
+		scanned := 0
+		for _, sub := range []string{"prs", "history", "summary", "progress", "workouts", "usage"} {
+			path := fmt.Sprintf("/exercises/%d/%s", catalog, sub)
+			aCode, aRaw := a.callJSON("GET", apiPrefix+path, A.token, nil)
+			if aCode == http.StatusOK && sentinelPattern.Match(aRaw) {
+				scanned++
+			}
+			code, raw := a.callJSON("GET", apiPrefix+path, B.token, nil)
+			if code != http.StatusOK {
+				t.Errorf("GET %s as B = %d %s", path, code, raw)
+			}
+			if found := leaks(raw); len(found) > 0 {
+				t.Errorf("GET %s as B carries A's data %v: %s", path, found, raw)
+			}
+		}
+		if scanned == 0 {
+			t.Error("none of the catalog exercise reads shows A its own sentinel numbers, so the scan above proves nothing")
 		}
 	})
 
