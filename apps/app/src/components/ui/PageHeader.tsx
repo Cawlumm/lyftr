@@ -19,7 +19,7 @@ export function PageHeader({ title, subtitle, action, back }: Props) {
   return (
     <View className="flex-row items-center gap-3">
       {back ? <IconButton icon={ArrowLeft} label={back.label} onPress={back.onPress} variant="ghost" size="md" /> : null}
-      <View className="flex-1">
+      <View className="min-w-0 flex-1">
         {title ? <AppText variant="title">{title}</AppText> : null}
         {subtitle ? (
           <AppText variant="caption" color="muted" className={title ? 'mt-0.5' : ''}>
