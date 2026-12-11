@@ -169,3 +169,44 @@ func TestJWTSecretWarning(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateAccessOptions(t *testing.T) {
+	const code = "0123456789abcdef"
+	cases := []struct {
+		name                   string
+		invite, terms, privacy string
+		wantErr                string
+	}{
+		{"nothing set", "", "", "", ""},
+		{"invite of exactly 16", code, "", "", ""},
+		{"invite one short", code[:15], "", "", "INVITE_CODE"},
+		{"both urls", "", "https://a.example/terms", "http://a.example/privacy", ""},
+		{"terms alone", "", "https://a.example/terms", "", "together"},
+		{"privacy alone", "", "", "https://a.example/privacy", "together"},
+		{"not http", "", "ftp://a.example/t", "https://a.example/p", "TERMS_URL"},
+		{"no host", "", "https://a.example/t", "https://", "PRIVACY_URL"},
+		{"space in the URL", "", "https://a.example/my terms", "https://a.example/p", "spaces"},
+		{"tab in the URL", "", "https://a.example/t", "https://a.example/p\tx", "spaces"},
+		{"plain text", "", "terms", "privacy", "http(s)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateAccessOptions(tc.invite, tc.terms, tc.privacy)
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Fatalf("unexpected error: %v", err)
+			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+				t.Fatalf("err = %v, want it to mention %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestConsentRequiredNeedsBothURLs(t *testing.T) {
+	if (&Config{}).ConsentRequired() {
+		t.Error("an empty config asks for consent")
+	}
+	if !(&Config{TermsURL: "https://a.example/t", PrivacyURL: "https://a.example/p"}).ConsentRequired() {
+		t.Error("a config with both URLs does not ask for consent")
+	}
+}

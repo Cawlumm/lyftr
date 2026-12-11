@@ -1,0 +1,114 @@
+import { createServerStore, needsOwnServerUrl, ownServerUrl } from './server'
+import { createMemoryStorage } from '../testing/memoryStorage'
+import { STORAGE_KEYS } from '../storage'
+
+const CLOUD = 'https://cloud.example.com'
+const OWN = 'http://192.168.1.10:3000'
+
+describe('server store', () => {
+  it("nothing stored resolves to the cloud when one is given and to '' when not", async () => {
+    const withCloud = createServerStore(createMemoryStorage(), { defaultServerUrl: CLOUD })
+    await withCloud.getState().hydrate()
+    expect(withCloud.getState().serverUrl).toBe(CLOUD)
+    expect(withCloud.getState().choice).toBe('cloud')
+    expect(withCloud.getState().cloudOffered).toBe(true)
+
+    const without = createServerStore(createMemoryStorage())
+    await without.getState().hydrate()
+    expect(without.getState().serverUrl).toBe('')
+    expect(without.getState().choice).toBe('self')
+    expect(without.getState().cloudOffered).toBe(false)
+  })
+
+  it('a stored URL is never replaced', async () => {
+    const storage = createMemoryStorage({ [STORAGE_KEYS.serverUrl]: OWN })
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD })
+    await store.getState().hydrate()
+    expect(store.getState().serverUrl).toBe(OWN)
+    expect(store.getState().choice).toBe('self')
+    expect(ownServerUrl(store.getState())).toBe(OWN)
+    expect(needsOwnServerUrl(store.getState())).toBe(false)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl]).toBe(OWN)
+  })
+
+  it('clearing returns to the default', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD })
+    await store.getState().setServerUrl(OWN)
+    expect(store.getState().serverUrl).toBe(OWN)
+    await store.getState().setServerUrl('')
+    expect(store.getState().serverUrl).toBe(CLOUD)
+    expect(store.getState().choice).toBe('self')
+    expect(storage.dump()[STORAGE_KEYS.serverUrl]).toBeUndefined()
+    await store.getState().setServerUrl('not a url')
+    expect(store.getState().serverUrl).toBe(CLOUD)
+  })
+
+  it('a stored value the client would not use is not shown as the user\'s server', async () => {
+    const garbage = createServerStore(createMemoryStorage({ [STORAGE_KEYS.serverUrl]: 'garbage' }), { defaultServerUrl: CLOUD })
+    await garbage.getState().hydrate()
+    expect(garbage.getState().choice).toBe('cloud')
+    expect(garbage.getState().serverUrl).toBe(CLOUD)
+
+    const slash = createServerStore(createMemoryStorage({ [STORAGE_KEYS.serverUrl]: `${CLOUD}/` }), { defaultServerUrl: CLOUD })
+    await slash.getState().hydrate()
+    expect(slash.getState().choice).toBe('cloud')
+    expect(slash.getState().serverUrl).toBe(CLOUD)
+  })
+
+  it('with no default a stored value is taken as it is', async () => {
+    const store = createServerStore(createMemoryStorage({ [STORAGE_KEYS.serverUrl]: 'garbage' }))
+    await store.getState().hydrate()
+    expect(store.getState().serverUrl).toBe('garbage')
+    expect(store.getState().choice).toBe('self')
+  })
+
+  it('choosing Self-hosted stores nothing and needs a URL', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD })
+    await store.getState().hydrate()
+    store.getState().chooseSelfHosted()
+    expect(store.getState().choice).toBe('self')
+    expect(store.getState().serverUrl).toBe(CLOUD)
+    expect(needsOwnServerUrl(store.getState())).toBe(true)
+    expect(ownServerUrl(store.getState())).toBe('')
+    expect(storage.dump()).toEqual({})
+  })
+
+  it('choosing Cloud forgets the stored URL but remembers it for this run', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD })
+    await store.getState().setServerUrl(OWN)
+    await store.getState().chooseCloud()
+    expect(store.getState().serverUrl).toBe(CLOUD)
+    expect(store.getState().choice).toBe('cloud')
+    expect(store.getState().lastOwnUrl).toBe(OWN)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl]).toBeUndefined()
+  })
+
+  it('typing the cloud address is choosing Cloud', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD })
+    await store.getState().setServerUrl(OWN)
+    await store.getState().setServerUrl(`${CLOUD}/`)
+    expect(store.getState().choice).toBe('cloud')
+    expect(store.getState().serverUrl).toBe(CLOUD)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl]).toBeUndefined()
+  })
+
+  it('with no default the store behaves as before', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage)
+    await store.getState().hydrate()
+    expect(store.getState().serverUrl).toBe('')
+    await store.getState().chooseCloud()
+    expect(store.getState().choice).toBe('self')
+    await store.getState().setServerUrl(OWN)
+    expect(store.getState().serverUrl).toBe(OWN)
+    expect(ownServerUrl(store.getState())).toBe(OWN)
+    expect(needsOwnServerUrl(store.getState())).toBe(false)
+    await store.getState().setServerUrl('')
+    expect(store.getState().serverUrl).toBe('')
+    expect(storage.dump()).toEqual({})
+  })
+})

@@ -346,6 +346,16 @@
         }
       }
     },
+    "hosting": {
+      "title": "Hosting",
+      "cloudStatus": "Your account is on Lyftr Cloud.",
+      "toSelfTitle": "Switch to your own server?",
+      "toSelfMessage": "You'll be signed out of Lyftr Cloud. On the sign-in screen, enter your server's address and sign in there. Your Lyftr Cloud account and its data stay as they are.",
+      "toCloudTitle": "Switch to Lyftr Cloud?",
+      "toCloudMessage": "You'll be signed out of {{host}}. Lyftr Cloud is a separate account; your data stays on your server.",
+      "confirm": "Switch",
+      "failed": "Couldn't sign out. Try again."
+    },
     "server": {
       "title": "Server",
       "webTitle": "Self-hosted instance",
@@ -563,6 +573,8 @@
         "INVALID_CREDENTIALS": "Invalid email or password.",
         "EMAIL_TAKEN": "That email is already registered.",
         "REGISTRATION_CLOSED": "Registration is closed on this server.",
+        "INVITE_CODE_INVALID": "That invite code isn't valid.",
+        "CONSENT_REQUIRED": "You need to agree to the Terms and Privacy policy to create an account.",
         "PASSWORD_TOO_LONG": "Password must be 72 bytes or fewer — accented letters and emoji count for more than one.",
         "PASSWORD_UNCHANGED": "Your new password must be different from your current one.",
         "WRONG_CURRENT_PASSWORD": "Your current password is incorrect.",
@@ -664,6 +676,8 @@
       },
       "fields": {
         "accept": "Accept",
+        "consent": "Consent",
+        "invite_code": "Invite code",
         "barcode": "Barcode",
         "brand": "Brand",
         "calorie_target": "Calorie target",
@@ -781,6 +795,15 @@
     "current": "Current: {{url}}",
     "usingSite": "Using this site’s address (reverse proxy)",
     "defaultShort": "default",
+    "choice": {
+      "label": "Where your account is hosted",
+      "cloud": "Lyftr Cloud",
+      "selfHosted": "Self-hosted",
+      "cloudCaption": "Hosted for you. Nothing to set up.",
+      "selfHostedCaption": "Enter the address of the Lyftr server you run.",
+      "connect": "Connect",
+      "urlRequired": "Enter your server's address, or choose Lyftr Cloud."
+    },
     "status": {
       "invalidUrlExample": "Include http:// or https:// — e.g. http://192.168.1.10:3000",
       "invalidUrl": "Include http:// or https://",
@@ -808,11 +831,13 @@
       "email": "Email",
       "password": "Password",
       "confirmPassword": "Confirm password",
+      "inviteCode": "Invite code",
       "emailPlaceholder": "you@example.com"
     },
     "validation": {
       "emailInvalid": "Enter a valid email address",
-      "passwordRequired": "Enter your password"
+      "passwordRequired": "Enter your password",
+      "inviteRequired": "Enter your invite code"
     },
     "closed": {
       "notice": "This server is not accepting new accounts."
@@ -853,6 +878,9 @@
       "failed": "Registration failed.",
       "haveAccount": "Already have an account?",
       "haveAccountShort": "Have an account?",
+      "termsLink": "Terms",
+      "privacyLink": "Privacy policy",
+      "consent": "I agree to the {{terms}} and {{privacy}}, and to Lyftr storing the workout, food and body-weight data I log.",
       "signInLink": "Sign in"
     }
   },

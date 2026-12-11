@@ -13,10 +13,16 @@ export interface AuthStore {
   error: UiMessage | null
   hydrate:   () => Promise<void>
   login:     (email: string, password: string) => Promise<void>
-  register:  (email: string, password: string) => Promise<void>
+  register:  (email: string, password: string, extra?: RegisterExtra) => Promise<void>
   logout:    () => Promise<void>
   changeEmail: (email: string, currentPassword: string) => Promise<types.User>
   clearError: () => void
+}
+
+/** What a server may ask for at sign-up beyond email and password; each is sent only when set. */
+export interface RegisterExtra {
+  inviteCode?: string
+  consent?: boolean
 }
 
 // Factory — bind the store to a platform client + storage adapter. Unlike the web
@@ -69,10 +75,15 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
       }
     },
 
-    register: async (email, password) => {
+    register: async (email, password, extra) => {
       set({ isLoading: true, error: null })
       try {
-        const data = await client.authAPI.register({ email, password })
+        const data = await client.authAPI.register({
+          email,
+          password,
+          ...(extra?.inviteCode ? { invite_code: extra.inviteCode } : {}),
+          ...(extra?.consent ? { consent: true } : {}),
+        })
         await storage.set(STORAGE_KEYS.access, data.token)
         await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
         await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))

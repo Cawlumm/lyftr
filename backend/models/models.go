@@ -292,6 +292,9 @@ type FoodHistoryPoint struct {
 type RegisterRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8"`
+	// Read only when the server is configured for them; otherwise ignored.
+	InviteCode string `json:"invite_code"`
+	Consent    bool   `json:"consent"`
 }
 
 type LoginRequest struct {

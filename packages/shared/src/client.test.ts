@@ -25,6 +25,60 @@ const captureClient = () => {
   return { client, calls }
 }
 
+describe('defaultServerUrl', () => {
+  const baseOf = async (storage: StorageAdapter, opts: { defaultServerUrl?: string }) => {
+    const client = createClient(storage, opts)
+    let baseURL: string | undefined
+    client.api.defaults.adapter = async (config: any) => {
+      baseURL = config.baseURL
+      return { data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    await client.api.get('/x')
+    return baseURL
+  }
+
+  it('falls back to defaultServerUrl when nothing is stored', async () => {
+    expect(await baseOf(memStorage(), { defaultServerUrl: 'https://cloud.example.com' }))
+      .toBe('https://cloud.example.com/api/v1')
+  })
+
+  it('a stored URL wins over the default', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, 'http://192.168.1.10:3000')
+    expect(await baseOf(store, { defaultServerUrl: 'https://cloud.example.com' }))
+      .toBe('http://192.168.1.10:3000/api/v1')
+  })
+
+  it('a stored value that normalizes to nothing falls back to the default', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, 'garbage')
+    expect(await baseOf(store, { defaultServerUrl: 'https://cloud.example.com' }))
+      .toBe('https://cloud.example.com/api/v1')
+  })
+
+  it('a stored value equal to the default uses it', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, 'https://cloud.example.com/')
+    expect(await baseOf(store, { defaultServerUrl: 'https://cloud.example.com' }))
+      .toBe('https://cloud.example.com/api/v1')
+  })
+
+  it('sign-out goes to the server that was current when it was called', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, 'http://192.168.1.10:3000')
+    const client = createClient(store, { defaultServerUrl: 'https://cloud.example.com' })
+    let baseURL: string | undefined
+    client.api.defaults.adapter = async (config: any) => {
+      baseURL = config.baseURL
+      return { data: { data: { logged_out: true } }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    const pending = client.authAPI.logout('r')
+    await store.remove(STORAGE_KEYS.serverUrl)
+    await pending
+    expect(baseURL).toBe('http://192.168.1.10:3000/api/v1')
+  })
+})
+
 describe('foodAPI day windowing', () => {
   it('list sends only the day — the server buckets it in the user timezone', async () => {
     const { client, calls } = captureClient()
