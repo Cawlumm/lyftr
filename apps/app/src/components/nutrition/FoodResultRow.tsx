@@ -85,6 +85,7 @@ export function FavoriteStar(
   const hit = touchTarget(px, px, { disabled: busy })
   return (
     <Pressable
+      accessibilityRole="button"
       accessibilityState={{ selected: favorited }}
       accessibilityLabel={t(favorited ? 'food.favorites.remove' : 'food.favorites.add', { name })}
       onPress={onPress}

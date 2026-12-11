@@ -20,9 +20,9 @@ export function MacroSummary({ calories, protein, carbs, fat, lead, trail }: Pro
   const { t } = useTranslation()
   const num = (v: number) => formatNumber(v, { decimals: 0 })
   const macros = [
-    [t('food.macro.proteinInitial'), protein, MACRO_TEXT.protein],
-    [t('food.macro.carbsInitial'), carbs, MACRO_TEXT.carbs],
-    [t('food.macro.fatInitial'), fat, MACRO_TEXT.fat],
+    [t('food.macro.proteinInitial'), protein, MACRO_TEXT.protein, 'food.macro.proteinSpoken'],
+    [t('food.macro.carbsInitial'), carbs, MACRO_TEXT.carbs, 'food.macro.carbsSpoken'],
+    [t('food.macro.fatInitial'), fat, MACRO_TEXT.fat, 'food.macro.fatSpoken'],
   ] as const
   return (
     <View className="mt-1 flex-row flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -31,8 +31,9 @@ export function MacroSummary({ calories, protein, carbs, fat, lead, trail }: Pro
         {t('food.macro.kcal', { n: num(Math.round(calories)) })}
       </AppText>
       <View className="flex-row items-center gap-2">
-        {macros.map(([initial, value, color]) => (
-          <View key={initial} className="flex-row items-center gap-1">
+        {macros.map(([initial, value, color, spoken]) => (
+          // The visible "38 P" is a letter; the screen reader gets the word and the unit.
+          <View key={initial} accessible accessibilityLabel={t(spoken, { n: num(value) })} className="flex-row items-center gap-1">
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
             <AppText variant="caption" color="secondary" style={{ fontVariant: ['tabular-nums'] }}>
               {t('food.macro.compact', { n: num(value), initial })}

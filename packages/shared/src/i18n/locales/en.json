@@ -1158,7 +1158,10 @@
       "carbsInitial": "C",
       "fatInitial": "F",
       "compact": "{{n}} {{initial}}",
-      "kcal": "{{n}} kcal"
+      "kcal": "{{n}} kcal",
+      "proteinSpoken": "{{n}} grams of protein",
+      "carbsSpoken": "{{n}} grams of carbs",
+      "fatSpoken": "{{n}} grams of fat"
     },
     "view": {
       "diary": "Diary",
