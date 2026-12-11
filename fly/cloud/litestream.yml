@@ -1,0 +1,21 @@
+# Litestream 0.5.x config for Lyftr Cloud. One database, one replica.
+# The replica is a single URL taken from the environment so this one file serves production
+# (an S3-compatible bucket on Cloudflare R2) and CI's smoke test (a file:// directory).
+# replica-url.sh builds LITESTREAM_REPLICA_URL from LITESTREAM_BUCKET / LITESTREAM_PATH /
+# LITESTREAM_ENDPOINT unless it is already set. Credentials are not in this file: Litestream
+# reads LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY itself.
+
+# Final flush on SIGTERM. Fly gives the machine 30 s (kill_timeout) and the backend may take
+# up to 20 s to drain first, so the default 30 s here could be cut off by SIGKILL.
+shutdown-sync-timeout: 8s
+
+# Daily full snapshots, kept 7 days: this bounds how far back a point-in-time restore can
+# land (RUNBOOK.md). The default is 24 h.
+snapshot:
+  interval: 24h
+  retention: 168h
+
+dbs:
+  - path: /app/data/lyftr.db
+    replica:
+      url: ${LITESTREAM_REPLICA_URL}

@@ -1185,6 +1185,33 @@ describe('outboxVerdict', () => {
     expect(outboxVerdict(answered(410, '<html>gone</html>'))).toBe('retry')
   })
 
+  it('a coded 402 keeps the entry and does not sign out', async () => {
+    const plan = { error: 'Your plan has ended.', code: 'SUBSCRIPTION_REQUIRED' }
+    expect(outboxVerdict(answered(402, plan))).toBe('lapsed')
+    expect(outboxVerdict(answered(402, envelope))).toBe('lapsed')
+    expect(outboxVerdict(answered(402, '<html>Payment Required</html>'))).toBe('retry')
+
+    const store = memStorage()
+    let signedOut = false
+    const client = createClient(store, { onAuthFailure: () => { signedOut = true } })
+    client.api.defaults.adapter = async (config: any) => {
+      const err: any = new Error('Request failed with status code 402')
+      err.config = config
+      err.response = { status: 402, data: plan, statusText: '', headers: {}, config }
+      throw err
+    }
+    await store.set(STORAGE_KEYS.access, 'live-access')
+    await store.set(STORAGE_KEYS.refresh, 'live-refresh')
+    await store.set(STORAGE_KEYS.user, '{"id":1}')
+
+    const err = await client.userAPI.me().catch((e: any) => e)
+    expect(outboxVerdict(err)).toBe('lapsed')
+    expect(apiErrorMessage(err, 'fallback')).toBe('Your plan has ended.')
+    expect(signedOut).toBe(false)
+    expect(await store.get(STORAGE_KEYS.access)).toBe('live-access')
+    expect(await store.get(STORAGE_KEYS.refresh)).toBe('live-refresh')
+  })
+
   it('a coded 422 is rejected', () => {
     expect(outboxVerdict(answered(422, envelope))).toBe('rejected')
     expect(outboxVerdict(answered(400, envelope))).toBe('rejected')

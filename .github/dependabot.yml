@@ -9,3 +9,15 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # Lyftr Cloud image (fly/cloud/Dockerfile): the nginx, node and golang base images and the
+  # pinned Litestream tag in its `COPY --from=litestream/litestream:<tag>`. Golang is held to
+  # patch bumps (the toolchain is pinned to 1.26.x, see CLAUDE.md) and node to its current major.
+  - package-ecosystem: docker
+    directory: /fly/cloud
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

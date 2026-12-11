@@ -7,12 +7,12 @@ import { isRecord } from './workoutSession'
 // The generic queue behind both the workout outbox and the log (weight, food) outbox: one
 // storage key per queue, one descriptor per kind of entry it may hold.
 
-export type FlushStop = 'retry' | 'auth' | 'unreachable' | 'signed-out'
+export type FlushStop = 'retry' | 'auth' | 'lapsed' | 'unreachable' | 'signed-out'
 export interface FlushResult { sent: number; rejected: number; stopped: FlushStop | null }
 
 export type AttemptResult<R = any> =
   | { outcome: 'sent'; result: R }
-  | { outcome: 'retry' | 'auth' | 'rejected' | 'gone'; error: any }
+  | { outcome: 'retry' | 'auth' | 'lapsed' | 'rejected' | 'gone'; error: any }
 
 export interface OutboxDeps<E extends types.OutboxEntryBase = types.OutboxEntryBase> {
   // Sends one entry's frozen payload. Never signs anyone out: the client does that on its

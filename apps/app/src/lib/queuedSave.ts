@@ -5,7 +5,7 @@ export const SAVE_WAIT_MS = 4000
 
 // Just enough of an outbox for one save; both queues (workouts, logs) fit it.
 type Sent = { outcome: 'sent' }
-type Failed = { outcome: 'retry' | 'auth' | 'rejected' | 'gone'; error: any }
+type Failed = { outcome: 'retry' | 'auth' | 'lapsed' | 'rejected' | 'gone'; error: any }
 
 export interface SaveOutbox<E extends { client_id: string }, S extends Sent = Sent> {
   enqueue: (entry: E) => Promise<void>
