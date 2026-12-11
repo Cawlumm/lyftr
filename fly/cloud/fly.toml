@@ -1,0 +1,79 @@
+# fly.toml: Lyftr Cloud (the paid hosted service). NOT the demo (that is /fly.toml).
+# Deployed only by .github/workflows/deploy-cloud.yml, from the repo root:
+#   flyctl deploy --config fly/cloud/fly.toml --dockerfile fly/cloud/Dockerfile --ha=false --strategy immediate
+# The build context is the working directory (the repo root), so the Dockerfile's COPY paths
+# (apps/, backend/, fly/) resolve. One-time setup: fly/cloud/SETUP.md.
+
+# Placeholder: the founder sets the real app name (it must match the CLOUD_APP repo variable).
+app = "lyftr-cloud"
+# US East (Virginia). Decided 2026-12-10; do not market the service as hosted in the EU.
+primary_region = "iad"
+
+# The backend drains in-flight requests for up to 20 s after SIGTERM; Litestream then flushes
+# the replica (8 s cap, see litestream.yml). Litestream forwards the signal to the backend.
+kill_signal  = "SIGTERM"
+kill_timeout = 35
+
+# Whatever ends the container (the backend crashing, nginx dying and the entrypoint stopping
+# the rest), start it again: a clean exit must not leave the service down.
+[[restart]]
+  policy = "always"
+
+[build]
+  dockerfile = "fly/cloud/Dockerfile"
+
+[env]
+  ENV         = "production"
+  PORT        = "3000"
+  DB_PATH     = "/app/data/lyftr.db"
+  # The entrypoint refuses to boot if this is on; the demo password must never exist here.
+  DEMO_MODE   = "false"
+  # Placeholder: the real public origin of the service, e.g. https://cloud.<your-domain>.
+  # The web app is served from the same origin, so this only matters for cross-origin clients.
+  CORS_ORIGIN = "https://cloud.example.com"
+
+# Secrets (never in this file), set with `fly secrets set NAME=value --app <app>`:
+#   JWT_SECRET                    openssl rand -hex 32
+#   LITESTREAM_ACCESS_KEY_ID      the R2 access key scoped to the one bucket
+#   LITESTREAM_SECRET_ACCESS_KEY  its secret
+#   LITESTREAM_BUCKET             the R2 bucket name
+#   LITESTREAM_ENDPOINT           <account-id>.r2.cloudflarestorage.com (no https://, no EU subdomain)
+#   LITESTREAM_PATH               optional, defaults to "lyftr"
+#   INVITE_CODE                   16+ random characters (read by the backend from slice A3)
+#   TERMS_URL, PRIVACY_URL        the hosted service's policy pages (read from slice A3)
+#   ALLOW_FRESH_DB                "true" for the very first boot only, then `fly secrets unset`
+
+[http_service]
+  internal_port        = 80
+  force_https          = true
+  # Exactly one machine: the volume attaches to one machine, the rate limiters live in the
+  # process and two Litestream writers would fork the replica. Never turn these into HA.
+  auto_stop_machines   = false
+  auto_start_machines  = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type       = "connections"
+    hard_limit = 100
+    soft_limit = 80
+
+  # nginx proxies /health to the backend (fly/nginx.fly.conf, `location /health`). A failing
+  # check only takes the machine out of routing; it restarts nothing (see entrypoint.sh).
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval     = "15s"
+    timeout      = "5s"
+    method       = "GET"
+    path         = "/health"
+
+[[mounts]]
+  source             = "lyftr_data"
+  destination        = "/app/data"
+  # Applies to volumes that `fly deploy` creates; SETUP.md creates the volume by hand with the
+  # same value (`--snapshot-retention 14`).
+  snapshot_retention = 14
+
+[[vm]]
+  memory   = "512mb"
+  cpu_kind = "shared"
+  cpus     = 1

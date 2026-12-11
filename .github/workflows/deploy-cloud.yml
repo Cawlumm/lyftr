@@ -1,0 +1,131 @@
+name: Deploy Lyftr Cloud
+
+# Manual only. Every v* tag in this repo is currently a beta, so deploying on a tag would put
+# betas in front of paying users. Someone picks a tag, this checks that tag's CI run passed,
+# snapshots the volume (migrations are forward-only), deploys, and asserts the version.
+# One-time setup and the repo variables/secrets it needs: fly/cloud/SETUP.md.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to deploy (for example v1.4.0). Its commit must have a green CI run.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Two deploys must never overlap, and a running one is never cancelled halfway.
+concurrency:
+  group: deploy-cloud
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag }}
+      CLOUD_APP: ${{ vars.CLOUD_APP }}
+      CLOUD_URL: ${{ vars.CLOUD_URL }}
+      FLY_API_TOKEN: ${{ secrets.FLY_CLOUD_API_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check configuration
+        run: |
+          missing=""
+          [ -n "$CLOUD_APP" ] || missing="$missing vars.CLOUD_APP"
+          [ -n "$CLOUD_URL" ] || missing="$missing vars.CLOUD_URL"
+          [ -n "$FLY_API_TOKEN" ] || missing="$missing secrets.FLY_CLOUD_API_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::Not configured:$missing. See fly/cloud/SETUP.md."
+            exit 1
+          fi
+          case "$CLOUD_URL" in
+            https://*) ;;
+            *) echo "::error::vars.CLOUD_URL must start with https://"; exit 1 ;;
+          esac
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'; then
+            echo "::error::tag must look like v1.2.3 or v1.2.3-beta.1"
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0   # the ancestry check below needs main's history
+
+      # A green run alone is not enough: a pull request run is green with its path-filtered
+      # jobs skipped, and a tag can sit on a branch that never merged. Only a commit on main
+      # with a green push run (main and tags run every test job) may be deployed.
+      - name: Require a commit on main with a green CI run
+        run: |
+          sha="$(git rev-parse HEAD)"
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$TAG ($sha) is not on main."
+            exit 1
+          fi
+          ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&status=completed&per_page=50" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success" and (.head_branch == "main" or .head_branch == env.TAG))] | length')"
+          if [ "$ok" -lt 1 ]; then
+            echo "::error::No successful CI run on main or on the tag found for $TAG ($sha). Wait for CI to pass, or re-run it."
+            exit 1
+          fi
+          echo "CI is green for $TAG ($sha)"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+
+      # Before anything changes: a second machine would restore the same replica onto its own
+      # disk and become a second writer to it. Zero is the first deploy.
+      - name: Require at most one machine before deploying
+        run: |
+          n="$(flyctl machines list --app "$CLOUD_APP" --json | jq 'length')"
+          if [ "$n" -gt 1 ]; then
+            echo "::error::$CLOUD_APP has $n machines; destroy the extra one before deploying (fly/cloud/RUNBOOK.md)."
+            exit 1
+          fi
+
+      - name: Snapshot the volume
+        run: |
+          vols="$(flyctl volumes list --app "$CLOUD_APP" --json)"
+          count="$(printf '%s' "$vols" | jq 'length')"
+          if [ "$count" -ne 1 ]; then
+            echo "::error::Expected exactly one volume on $CLOUD_APP, found $count."
+            exit 1
+          fi
+          vol="$(printf '%s' "$vols" | jq -r '.[0].id')"
+          flyctl volumes snapshots create "$vol" --app "$CLOUD_APP"
+          echo "Snapshots of $vol, newest last:"
+          flyctl volumes snapshots list "$vol" --app "$CLOUD_APP" --json \
+            | jq -r 'sort_by(.created_at) | .[-3:][] | "\(.id)  \(.created_at)"'
+
+      - name: Deploy
+        run: |
+          flyctl deploy --app "$CLOUD_APP" --config fly/cloud/fly.toml --dockerfile fly/cloud/Dockerfile \
+            --remote-only --ha=false --strategy immediate --build-arg "VERSION=$TAG"
+
+      - name: Require exactly one machine
+        run: |
+          n="$(flyctl machines list --app "$CLOUD_APP" --json | jq 'length')"
+          if [ "$n" -ne 1 ]; then
+            echo "::error::$CLOUD_APP has $n machines; it must have exactly one (one volume, one Litestream writer)."
+            exit 1
+          fi
+
+      - name: Wait for the new version
+        run: |
+          url="${CLOUD_URL%/}/api/v1/info"
+          for _ in $(seq 1 60); do
+            got="$(curl -fsS --max-time 10 "$url" 2>/dev/null | jq -r '.data.version // empty' 2>/dev/null || true)"
+            if [ "$got" = "$TAG" ]; then
+              echo "$CLOUD_URL reports $TAG"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$url did not report version $TAG within 5 minutes (last saw: ${got:-nothing})."
+          exit 1
