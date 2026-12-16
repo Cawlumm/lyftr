@@ -799,6 +799,17 @@ describe('apiErrorMessage — server codes', () => {
       .toBe(es.errors.api.codes.INTERNAL_ERROR)
   })
 
+  it('429 RATE_LIMITED with Retry-After says how many minutes, rounded up', async () => {
+    const limited = (retryAfter: string | undefined) => ({
+      response: { status: 429, data: { code: 'RATE_LIMITED', error: 'x' }, headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } },
+    })
+    expect(apiErrorMessage(limited('1'), 'x')).toBe('Too many attempts. Try again in 1 minute.')
+    expect(apiErrorMessage(limited('61'), 'x')).toBe('Too many attempts. Try again in 2 minutes.')
+    expect(apiErrorMessage(limited(undefined), 'x')).toBe(en.errors.api.codes.RATE_LIMITED)
+    await i18n.changeLanguage('es')
+    expect(apiErrorMessage(limited('120'), 'x')).toBe('Demasiados intentos. Vuelve a intentarlo en 2 minutos.')
+  })
+
   it('en: no code or an unregistered code returns the server sentence', () => {
     expect(apiErrorMessage(body(400, { error: 'Old server.' }), 'x')).toBe('Old server.')
     expect(apiErrorMessage(body(400, { code: 'BRAND_NEW', error: 'Newer server.' }), 'x')).toBe('Newer server.')
@@ -950,6 +961,16 @@ describe('apiErrorMessage — server codes', () => {
       await expect(client.userAPI.me()).rejects.toBeDefined()
       expect(wasSignedOut()).toBe(true)
       expect(await store.get(STORAGE_KEYS.refresh)).toBeNull()
+    })
+
+    it('a refresh answering 429 RATE_LIMITED keeps the session', async () => {
+      const { client, store, wasSignedOut } = setup(401, {}, async (config) => {
+        throw httpError(429, config, { code: 'RATE_LIMITED', error: 'x' })
+      })
+      await signedIn(store)
+      await expect(client.userAPI.me()).rejects.toBeDefined()
+      expect(wasSignedOut()).toBe(false)
+      expect(await store.get(STORAGE_KEYS.refresh)).toBe('live-refresh')
     })
 
     it('a refresh answering 503 DATABASE_BUSY keeps the session', async () => {

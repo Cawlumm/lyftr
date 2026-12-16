@@ -16,8 +16,29 @@ All configuration lives in a `.env` file at the project root.
 | `REGISTRATION` | `first-user` | Who may create an account: `open`, `first-user`, or `closed`. See below. |
 | `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Unset means no code. Only set it on a server you run for other people. |
 | `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
+| `TRUSTED_PROXIES` | `172.28.0.10` (Compose); unset elsewhere | Proxy IPs/CIDRs whose `X-Forwarded-For` is believed for rate limiting. Set: exactly that list. Unset: loopback and private ranges (a startup warning in production). `none`: trust no forwarded header. See below. |
 | `DEMO_MODE` | `false` | Seeds the demo account and sample data. Leave off — its password is public. |
 | `OEDB_CATALOG_URLS` | GitHub Pages, then the raw catalog branch | Comma-separated copies of the open-exercise-db catalog, tried in order. Point it at a mirror to host your own; `off` imports nothing. See [Exercise Library](../exercise-library/). |
+
+## Trusted proxy boundary
+
+Auth rate limits are per client IP, so a caller must not be able to choose that IP with its own
+`X-Forwarded-For`. Set `TRUSTED_PROXIES` to the address of the reverse proxy in front of the backend, not the clients
+behind it. Left unset, the backend trusts loopback and private ranges, which keeps older installs
+working but lets a client on a shared private network pick its own address if it can reach the
+backend directly; production logs a warning. Use `none` when nothing sits in front of it.
+
+Compose pins its nginx to `172.28.0.10` on a fixed `172.28.0.0/16` network and trusts exactly that
+address; nginx overwrites `X-Forwarded-For` with the real peer. If that subnet clashes with your
+LAN or VPN, change the subnet, the nginx address and `TRUSTED_PROXIES` together. The Fly demo trusts
+only its in-container nginx (`127.0.0.1`), which forwards Fly's `Fly-Client-IP`.
+
+:::caution[Do not trust client networks]
+Never set this to `192.168.0.0/16`, `10.0.0.0/8`, other private ranges, `0.0.0.0/0` or `::/0`. A real
+client inside a trusted range is treated as another proxy hop, which lets it pick its own address.
+:::
+
+Invalid entries fail startup before the database is opened.
 
 ## Locking down registration
 

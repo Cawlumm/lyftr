@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -69,6 +70,28 @@ func TestDemoModeDefaultsOff(t *testing.T) {
 	Load()
 	if !C.DemoMode {
 		t.Error("DemoMode with DEMO_MODE=true = false, want true")
+	}
+}
+
+func TestGetEnvList(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want []string
+	}{
+		{"unset disables forwarded trust", "", nil},
+		{"single proxy", "127.0.0.1", []string{"127.0.0.1"}},
+		{"cidrs and whitespace", " 127.0.0.0/8, ::1/128 ", []string{"127.0.0.0/8", "::1/128"}},
+		{"empty entries dropped", ", 172.18.0.3 , ,", []string{"172.18.0.3"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("LYFTR_TEST_LIST", tc.raw)
+			if got := getEnvList("LYFTR_TEST_LIST"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("getEnvList(%q) = %#v, want %#v", tc.raw, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -208,5 +231,42 @@ func TestConsentRequiredNeedsBothURLs(t *testing.T) {
 	}
 	if !(&Config{TermsURL: "https://a.example/t", PrivacyURL: "https://a.example/p"}).ConsentRequired() {
 		t.Error("a config with both URLs does not ask for consent")
+	}
+}
+
+func TestResolveTrustedProxies(t *testing.T) {
+	if got := ResolveTrustedProxies("  "); !reflect.DeepEqual(got, DefaultTrustedProxies) {
+		t.Errorf("unset = %v, want the legacy default %v", got, DefaultTrustedProxies)
+	}
+	if got := ResolveTrustedProxies("none"); len(got) != 0 {
+		t.Errorf("none = %v, want no proxies", got)
+	}
+	if got := ResolveTrustedProxies(" NONE "); len(got) != 0 {
+		t.Errorf("NONE = %v, want no proxies", got)
+	}
+	if got := ResolveTrustedProxies("172.28.0.10, 127.0.0.1"); !reflect.DeepEqual(got, []string{"172.28.0.10", "127.0.0.1"}) {
+		t.Errorf("explicit list = %v", got)
+	}
+}
+
+func TestUnsetTrustedProxiesWarnsOnlyInProduction(t *testing.T) {
+	run := func(env, proxies string) string {
+		t.Setenv("ENV", env)
+		t.Setenv("TRUSTED_PROXIES", proxies)
+		t.Setenv("JWT_SECRET", strings.Repeat("s", 40))
+		var buf bytes.Buffer
+		log.SetOutput(&buf)
+		defer log.SetOutput(os.Stderr)
+		Load()
+		return buf.String()
+	}
+	if out := run("production", ""); !strings.Contains(out, UnsetTrustedProxiesNotice) {
+		t.Errorf("production with TRUSTED_PROXIES unset did not warn: %q", out)
+	}
+	if out := run("production", "none"); strings.Contains(out, UnsetTrustedProxiesNotice) {
+		t.Error("warned although TRUSTED_PROXIES is set")
+	}
+	if out := run("development", ""); strings.Contains(out, UnsetTrustedProxiesNotice) {
+		t.Error("warned in development")
 	}
 }

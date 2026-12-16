@@ -596,6 +596,9 @@
     "api": {
       "misconfigured": "La URL del servidor parece mal configurada — no se encontró el endpoint de la API. Revisa los ajustes del servidor.",
       "restarting": "El servidor se está reiniciando o no está disponible. Inténtalo de nuevo en un momento.",
+      "rateLimitedWait_one": "Demasiados intentos. Vuelve a intentarlo en {{count}} minuto.",
+      "rateLimitedWait_other": "Demasiados intentos. Vuelve a intentarlo en {{count}} minutos.",
+      "rateLimitedWait_many": "Demasiados intentos. Vuelve a intentarlo en {{count}} de minutos.",
       "notApi": "Esa dirección devolvió una página web, no la API de Lyftr. Revisa los ajustes del servidor.",
       "serverError": "Error del servidor. Inténtalo de nuevo en breve.",
       "codes": {

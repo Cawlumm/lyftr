@@ -28,6 +28,10 @@ kill_timeout = 35
   DB_PATH     = "/app/data/lyftr.db"
   # The entrypoint refuses to boot if this is on; the demo password must never exist here.
   DEMO_MODE   = "false"
+  # nginx and the Go backend share one container. Trust only that loopback hop;
+  # fly/nginx.fly.conf rewrites X-Forwarded-For from Fly's authoritative
+  # Fly-Client-IP header before proxying to Go.
+  TRUSTED_PROXIES = "127.0.0.1/32,::1/128"
   # Placeholder: the real public origin of the service, e.g. https://cloud.<your-domain>.
   # The web app is served from the same origin, so this only matters for cross-origin clients.
   CORS_ORIGIN = "https://cloud.example.com"

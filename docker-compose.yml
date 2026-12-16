@@ -19,6 +19,7 @@ services:
       - REGISTRATION=${REGISTRATION:-first-user}
       - DEMO_MODE=${DEMO_MODE:-false}
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}
     expose:
       - "3000"
     healthcheck:
@@ -26,6 +27,11 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    networks:
+      # lyftr carries the trusted nginx hop; default keeps the backend reachable by
+      # overlay services (the e2e oedb stub, your own sidecars), whose peers are never trusted.
+      - lyftr
+      - default
 
   frontend:
     image: cwlumm/lyftr-frontend:latest
@@ -44,3 +50,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    networks:
+      lyftr:
+        # Fixed so the backend can trust exactly this proxy (TRUSTED_PROXIES) and no client.
+        ipv4_address: 172.28.0.10
+
+# A dedicated subnet so the nginx address above is stable. If your host already uses
+# 172.28.0.0/16, choose another here and change the address and TRUSTED_PROXIES to match.
+networks:
+  lyftr:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

@@ -29,16 +29,17 @@ type Config struct {
 	Env        string
 	Version    string
 
+	// TrustedProxies are the network hops allowed to supply forwarded client-IP
+	// headers, resolved from TRUSTED_PROXIES by ResolveTrustedProxies. Empty means trust
+	// none; never add a client/LAN range to it.
+	TrustedProxies []string
+
 	// Registration is who may create an account: RegistrationOpen, RegistrationClosed,
 	// or RegistrationFirstUser (open only while the users table is empty).
 	Registration string
 	// OEDBCatalogURLs are the static snapshot bases the catalog pass reads, in order; empty
 	// means no catalog. See ResolveCatalogURLs.
 	OEDBCatalogURLs []string
-
-	// TrustedProxies are the CIDRs whose X-Forwarded-For is believed, from TRUSTED_PROXIES
-	// (comma separated). Empty means the built-in loopback and private ranges.
-	TrustedProxies []string
 
 	// DemoMode seeds the demo account and its 8 weeks of sample data. Off outside
 	// development: the credentials are published in the README, so an instance that
@@ -151,10 +152,9 @@ func Load() {
 		PrivacyURL: strings.TrimSpace(os.Getenv("PRIVACY_URL")),
 	}
 
-	for _, p := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			C.TrustedProxies = append(C.TrustedProxies, p)
-		}
+	C.TrustedProxies = ResolveTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	if C.Env == "production" && strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")) == "" {
+		log.Print(UnsetTrustedProxiesNotice)
 	}
 
 	if os.Getenv("OEDB_BASE_URL") != "" {
@@ -267,6 +267,47 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// DefaultTrustedProxies is what an unset TRUSTED_PROXIES means: loopback and private ranges,
+// where a Docker-network nginx or a same-host proxy connects from. Installs that predate the
+// setting rely on it, so unset must not become "trust nothing" (every user would then share
+// the proxy's address as their rate-limit key).
+var DefaultTrustedProxies = []string{
+	"127.0.0.0/8", "::1/128",
+	"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+	"fc00::/7",
+}
+
+const UnsetTrustedProxiesNotice = "TRUSTED_PROXIES not set; trusting loopback and private ranges. Set it to your proxy's address."
+
+// ResolveTrustedProxies turns the raw TRUSTED_PROXIES value into the list gin is given:
+// unset is DefaultTrustedProxies, "none" trusts no forwarded header, anything else is
+// exactly that list (validated when the router is built).
+func ResolveTrustedProxies(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return slices.Clone(DefaultTrustedProxies)
+	}
+	if strings.EqualFold(raw, "none") {
+		return nil
+	}
+	return splitList(raw)
+}
+
+// getEnvList reads a comma-separated env var, trimming whitespace and dropping empty
+// entries. An unset TRUSTED_PROXIES intentionally becomes nil: Gin otherwise trusts all
+// forwarded-IP sources by default, which lets a direct client choose c.ClientIP().
+func getEnvList(key string) []string { return splitList(os.Getenv(key)) }
+
+func splitList(raw string) []string {
+	var out []string
+	for _, raw := range strings.Split(raw, ",") {
+		if value := strings.TrimSpace(raw); value != "" {
+			out = append(out, value)
+		}
+	}
+	return out
 }
 
 // getEnvBool reads a boolean env var via strconv.ParseBool — the same spellings the

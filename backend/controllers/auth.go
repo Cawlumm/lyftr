@@ -217,6 +217,11 @@ func refuseDemo(c *gin.Context, user models.User) bool {
 // reauthenticate loads the caller and checks their current password, writing the 401
 // itself on failure.
 func (h *Handler) reauthenticate(c *gin.Context, password string) (models.User, bool) {
+	key := strconv.FormatInt(middleware.UserID(c), 10)
+	if ok, wait := h.reauthByUser.Allow(key); !ok {
+		middleware.Reject(c, wait)
+		return models.User{}, false
+	}
 	// Looked up by ID, not by the email in the token: an address that changed since the
 	// token was minted would otherwise resolve to the wrong row or to none at all.
 	user, err := h.s.User.GetByID(middleware.UserID(c))
@@ -237,6 +242,7 @@ func (h *Handler) reauthenticate(c *gin.Context, password string) (models.User, 
 		utils.Fail(c, utils.CodeWrongCurrentPassword, nil)
 		return models.User{}, false
 	}
+	h.reauthByUser.Refund(key)
 	return user, true
 }
 

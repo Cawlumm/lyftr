@@ -38,11 +38,16 @@ server {
     location / {
         proxy_pass http://localhost:8080;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
+
+Lyftr's own nginx overwrites `X-Forwarded-For` with the connecting address, and so should yours
+(`$remote_addr`, as above) so a client cannot choose its own address. If your proxy does not run on
+the same host or Docker network as Lyftr, set `TRUSTED_PROXIES` to its address (see
+[Configuration](../configuration/)).
 
 Importing a workout history sends a CSV of up to 20 MB and can run for a couple of minutes, so a proxy
 of your own in front of Lyftr needs `client_max_body_size 21m;` and `proxy_read_timeout 180s;` (Caddy

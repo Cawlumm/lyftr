@@ -217,3 +217,39 @@ func TestNginxOverwritesForwardedForSoPrivateClientsCannotChainIt(t *testing.T) 
 		}
 	}
 }
+
+func TestNoTrustedProxiesMeansForwardedForIsNeverBelieved(t *testing.T) {
+	_ = newAPI(t)
+	config.C.TrustedProxies = nil
+	r := gin.New()
+	Setup(r, controllers.NewHandler(stores.New(db.DB)))
+	a := &api{t: t, r: r}
+
+	for i := range 10 {
+		a.raw("POST", "/api/v1/auth/register", "172.18.0.3:1", map[string]string{"X-Forwarded-For": "7.7.7." + strconv.Itoa(i)}, `{}`)
+	}
+	if w := a.raw("POST", "/api/v1/auth/register", "172.18.0.3:1", map[string]string{"X-Forwarded-For": "6.6.6.6"}, `{}`); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("rotating X-Forwarded-For from a private peer with no trusted proxies = %d, want 429", w.Code)
+	}
+}
+
+func TestPasswordGuessesBySignedInCallerAreLimitedPerUser(t *testing.T) {
+	a := newAPI(t)
+	access, _ := a.register("guess@example.com")
+	other, _ := a.register("other@example.com")
+	change := func(token, current string) int {
+		code, _ := a.do("PUT", "/api/v1/me/password", token, map[string]string{"current_password": current, "new_password": "a-new-password-9"})
+		return code
+	}
+	for i := range 5 {
+		if code := change(access, "wrong-password-"+strconv.Itoa(i)); code != http.StatusUnauthorized {
+			t.Fatalf("wrong guess %d = %d, want 401", i, code)
+		}
+	}
+	if code := change(access, "wrong-password-x"); code != http.StatusTooManyRequests {
+		t.Fatalf("6th wrong guess = %d, want 429", code)
+	}
+	if code := change(other, "wrong-password-0"); code != http.StatusUnauthorized {
+		t.Errorf("another user's guess = %d, want its own bucket (401)", code)
+	}
+}
