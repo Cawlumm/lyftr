@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { ChevronRight, Edit2, MoreVertical, Scale, Trash2, TrendingDown, TrendingUp } from '../ui/icons'
-import { useAsyncAction, displayWeight, entryDay, weightShort, type WeightLog, formatDay, useTranslation } from '@lyftr/shared'
+import { useAsyncAction, displayWeight, entryDay, formatNumber, weightShort, type WeightLog, formatDay, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, type UploadStatus } from '../ui'
 import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
@@ -56,13 +56,13 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
         {status ? (
           <View className="flex-row items-center gap-1.5">
             <Text className="shrink font-sans-semibold text-sm text-tx-primary" style={{ fontVariant: ['tabular-nums'] }}>
-              {Math.round(displayW)} {wUnit}
+              {formatNumber(displayW)} {wUnit}
             </Text>
             <UploadStatusIcon kind={status.kind} testIdPrefix="weight" />
           </View>
         ) : (
           <Text className="font-sans-semibold text-sm text-tx-primary" style={{ fontVariant: ['tabular-nums'] }}>
-            {Math.round(displayW)} {wUnit}
+            {formatNumber(displayW)} {wUnit}
           </Text>
         )}
         <AppText variant="caption" color="muted" className="mt-0.5">{dateLabel}</AppText>
@@ -72,7 +72,7 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
               <View className="flex-row items-center gap-0.5">
                 {deltaLbs < 0 ? <TrendingDown size={12} color={trendInk(deltaLbs, mode)} /> : <TrendingUp size={12} color={trendInk(deltaLbs, mode)} />}
                 <Text className="font-sans-medium text-xs" style={{ color: trendInk(deltaLbs, mode), fontVariant: ['tabular-nums'] }}>
-                  {Math.round(displayDelta)}
+                  {formatNumber(displayDelta)}
                 </Text>
               </View>
             ) : null}
@@ -86,7 +86,7 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
 
   const confirmSheet = (
     <ConfirmSheet
-      {...deleteConfirmProps({ title: t('weight.deleteTitle'), subject: t('weight.deleteSubject', { date: dateLabel, weight: Math.round(displayW), unit: wUnit }) })}
+      {...deleteConfirmProps({ title: t('weight.deleteTitle'), subject: t('weight.deleteSubject', { date: dateLabel, weight: formatNumber(displayW), unit: wUnit }) })}
       open={confirming}
       busy={remove.busy}
       error={remove.error}
@@ -98,12 +98,12 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
   if (status) {
     // The row's tap is laid over the card and its menu sits above as a sibling, as the workout
     // card does: a button inside a button is invalid on the web.
-    const label = t('weight.row.options', { weight: Math.round(displayW), unit: wUnit })
+    const label = t('weight.row.options', { weight: formatNumber(displayW), unit: wUnit })
     return (
       <Card className="mb-2 flex-row items-center gap-3 rounded-2xl">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${Math.round(displayW)} ${wUnit}, ${dateLabel}, ${status.label}`}
+          accessibilityLabel={`${formatNumber(displayW)} ${wUnit}, ${dateLabel}, ${status.label}`}
           onPress={status.onPress}
           style={StyleSheet.absoluteFill}
           className={`rounded-2xl ${PRESS.row}`}
@@ -127,14 +127,14 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
         <LinkCard
           href={`/weight/${item.id}`}
           onPress={() => router.push(`/weight/${item.id}`)}
-          label={t('weight.row.link', { weight: Math.round(displayW), unit: wUnit, date: dateLabel })}
+          label={t('weight.row.link', { weight: formatNumber(displayW), unit: wUnit, date: dateLabel })}
           actions={
             <CardActions
-              label={t('weight.row.options', { weight: Math.round(displayW), unit: wUnit })}
+              label={t('weight.row.options', { weight: formatNumber(displayW), unit: wUnit })}
               disabled={remove.busy}
               items={[
-                { label: t('common.edit'), namedLabel: t('weight.row.editNamed', { weight: Math.round(displayW), unit: wUnit, date: dateLabel }), icon: Edit2, onSelect: () => router.push(`/weight/${item.id}?edit=1`) },
-                { label: t('common.delete'), namedLabel: t('weight.row.deleteNamed', { weight: Math.round(displayW), unit: wUnit, date: dateLabel }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
+                { label: t('common.edit'), namedLabel: t('weight.row.editNamed', { weight: formatNumber(displayW), unit: wUnit, date: dateLabel }), icon: Edit2, onSelect: () => router.push(`/weight/${item.id}?edit=1`) },
+                { label: t('common.delete'), namedLabel: t('weight.row.deleteNamed', { weight: formatNumber(displayW), unit: wUnit, date: dateLabel }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
               ]}
             />
           }
@@ -152,7 +152,7 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
         {body}
         <IconButton
           icon={MoreVertical}
-          label={t('weight.row.options', { weight: Math.round(displayW), unit: wUnit })}
+          label={t('weight.row.options', { weight: formatNumber(displayW), unit: wUnit })}
           variant="ghost"
           size="sm"
           onPress={() => setMenuOpen(true)}
@@ -171,7 +171,7 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
               <Scale size={20} color={accent} />
             </View>
             <View className="flex-1">
-              <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{Math.round(displayW)} {wUnit}</AppText>
+              <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{formatNumber(displayW)} {wUnit}</AppText>
               <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">
                 {dateLabel}{item.notes ? ` · ${item.notes}` : ''}
               </AppText>

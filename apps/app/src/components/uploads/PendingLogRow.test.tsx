@@ -1,6 +1,6 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import type { FoodOutboxEntry, WeightOutboxEntry } from '@lyftr/shared'
+import { i18n, type FoodOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
 import { PendingLogRow } from './PendingLogRow'
 import { useAuthStore, useLogOutbox, useServerStore } from '../../lib/lyftr'
 import { countUploads, useUploadCounts } from '../../lib/pendingUploads'
@@ -63,6 +63,21 @@ describe('PendingLogRow', () => {
     expect(screen.queryByText('Upload now')).toBeNull()
     await fireEvent.press(screen.getByText('Edit and retry'))
     await waitFor(() => expect(onEdit).toHaveBeenCalledWith(entry))
+  })
+
+  it('a weigh-in keeps its decimal in the reader\'s notation: en 180.4, es 180,4 (#325)', async () => {
+    const entry = weight({ payload: { ...weight().payload, weight: 180.4 } })
+    await i18n.changeLanguage('en')
+    const view = await render(<PendingLogRow entry={entry} onEdit={jest.fn()} />)
+    expect(screen.getByText('180.4 lb')).toBeTruthy()
+    await view.unmount()
+    try {
+      await i18n.changeLanguage('es')
+      await render(<PendingLogRow entry={entry} onEdit={jest.fn()} />)
+      expect(screen.getByText(/180,4/)).toBeTruthy()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('a weigh-in draws as a weight row with the same menu', async () => {
