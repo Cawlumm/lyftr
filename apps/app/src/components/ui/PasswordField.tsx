@@ -83,7 +83,9 @@ export function PasswordField({ id, label, value, onChangeText, textContentType,
           <Pressable
             onPress={() => setVisible((v) => !v)}
             className={`${eye.outer} ${PRESS.control}`}
-            style={eye.style}
+            // Field leaves 8 px before its slot; the pad reaches 13 px, so trim the left margin
+            // to keep the hit box off the input (e2e/touch-targets: no overlapping hit areas).
+            style={{ ...eye.style, marginLeft: -(eye.style.paddingHorizontal - 8) }}
             accessibilityRole="button"
             accessibilityLabel={t(visible ? 'common.password.hide' : 'common.password.show', { label: label.toLowerCase() })}
           >
