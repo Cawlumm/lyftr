@@ -9,6 +9,9 @@ import (
 	"time"
 )
 
+// demoRow is the exercise a slot stands for when the catalog holds nothing that matches it.
+type demoRow struct{ name, muscle, equipment string }
+
 type demoEx struct {
 	patterns   []string // LIKE patterns tried in order
 	sets       int
@@ -16,54 +19,55 @@ type demoEx struct {
 	baseWeight float64 // lbs, week 1
 	peakWeight float64 // lbs, week 8
 	superset   int     // 0 = none; rows sharing a value are adjacent and linked
+	fallback   demoRow // inserted when no catalog row matches the patterns
 }
 
 var pushA = []demoEx{
-	{[]string{"%bench press%medium%", "%barbell bench press%", "%bench press%"}, 4, 5, 135, 160, 0},
-	{[]string{"%barbell shoulder press%", "%military press%", "%overhead press%"}, 3, 8, 95, 115, 0},
-	{[]string{"%incline%barbell%press%", "%incline%press%"}, 3, 8, 105, 125, 0},
-	{[]string{"%tricep%pushdown%", "%triceps pushdown%", "%pushdown%"}, 3, 12, 50, 65, 1},
-	{[]string{"%lateral raise%"}, 3, 15, 20, 30, 1},
+	{[]string{"%bench press%medium%", "%barbell bench press%", "%bench press%"}, 4, 5, 135, 160, 0, demoRow{"Barbell Bench Press - Medium Grip", "chest", "barbell"}},
+	{[]string{"%barbell shoulder press%", "%military press%", "%overhead press%"}, 3, 8, 95, 115, 0, demoRow{"Barbell Shoulder Press", "shoulders", "barbell"}},
+	{[]string{"%incline%barbell%press%", "%incline%press%"}, 3, 8, 105, 125, 0, demoRow{"Barbell Incline Bench Press - Medium Grip", "chest", "barbell"}},
+	{[]string{"%tricep%pushdown%", "%triceps pushdown%", "%pushdown%"}, 3, 12, 50, 65, 1, demoRow{"Triceps Pushdown", "triceps", "cable"}},
+	{[]string{"%lateral raise%"}, 3, 15, 20, 30, 1, demoRow{"Side Lateral Raise", "shoulders", "dumbbell"}},
 }
 
 var pullA = []demoEx{
-	{[]string{"%barbell deadlift%", "%deadlift%"}, 3, 5, 225, 275, 0},
-	{[]string{"%bent over%row%", "%barbell row%"}, 4, 8, 135, 165, 0},
-	{[]string{"%lat pulldown%"}, 3, 10, 120, 150, 0},
-	{[]string{"%face pull%"}, 3, 15, 40, 55, 0},
-	{[]string{"%barbell curl%", "%standing barbell curl%", "%curl%"}, 3, 10, 65, 85, 0},
+	{[]string{"%barbell deadlift%", "%deadlift%"}, 3, 5, 225, 275, 0, demoRow{"Barbell Deadlift", "lower-back", "barbell"}},
+	{[]string{"%bent over%row%", "%barbell row%"}, 4, 8, 135, 165, 0, demoRow{"Bent Over Barbell Row", "middle-back", "barbell"}},
+	{[]string{"%lat pulldown%"}, 3, 10, 120, 150, 0, demoRow{"Wide-Grip Lat Pulldown", "lats", "cable"}},
+	{[]string{"%face pull%"}, 3, 15, 40, 55, 0, demoRow{"Face Pull", "shoulders", "cable"}},
+	{[]string{"%barbell curl%", "%standing barbell curl%", "%curl%"}, 3, 10, 65, 85, 0, demoRow{"Barbell Curl", "biceps", "barbell"}},
 }
 
 var legsA = []demoEx{
-	{[]string{"%barbell squat%", "%back squat%", "%squat%"}, 4, 5, 185, 225, 0},
-	{[]string{"%romanian deadlift%"}, 3, 8, 135, 165, 0},
-	{[]string{"%leg press%"}, 3, 12, 270, 360, 0},
-	{[]string{"%leg curl%", "%lying leg curl%"}, 3, 12, 90, 120, 0},
-	{[]string{"%standing calf%", "%calf raise%"}, 4, 15, 135, 175, 0},
+	{[]string{"%barbell squat%", "%back squat%", "%squat%"}, 4, 5, 185, 225, 0, demoRow{"Barbell Full Squat", "quadriceps", "barbell"}},
+	{[]string{"%romanian deadlift%"}, 3, 8, 135, 165, 0, demoRow{"Romanian Deadlift", "hamstrings", "barbell"}},
+	{[]string{"%leg press%"}, 3, 12, 270, 360, 0, demoRow{"Leg Press", "quadriceps", "machine"}},
+	{[]string{"%leg curl%", "%lying leg curl%"}, 3, 12, 90, 120, 0, demoRow{"Lying Leg Curls", "hamstrings", "machine"}},
+	{[]string{"%standing calf%", "%calf raise%"}, 4, 15, 135, 175, 0, demoRow{"Standing Calf Raises", "calves", "machine"}},
 }
 
 var pushB = []demoEx{
-	{[]string{"%incline%dumbbell%press%", "%incline%press%"}, 4, 8, 65, 80, 0},
-	{[]string{"%dumbbell shoulder press%", "%seated dumbbell press%", "%dumbbell press%"}, 3, 10, 45, 60, 0},
-	{[]string{"%cable fly%", "%chest fly%", "%pec deck%"}, 3, 12, 60, 80, 0},
-	{[]string{"%skull crusher%", "%lying tricep%", "%ez-bar tricep%"}, 3, 10, 60, 80, 0},
-	{[]string{"%dumbbell lateral raise%", "%lateral raise%"}, 3, 15, 20, 30, 0},
+	{[]string{"%incline%dumbbell%press%", "%incline%press%"}, 4, 8, 65, 80, 0, demoRow{"Incline Dumbbell Press", "chest", "dumbbell"}},
+	{[]string{"%dumbbell shoulder press%", "%seated dumbbell press%", "%dumbbell press%"}, 3, 10, 45, 60, 0, demoRow{"Dumbbell Shoulder Press", "shoulders", "dumbbell"}},
+	{[]string{"%cable fly%", "%chest fly%", "%pec deck%"}, 3, 12, 60, 80, 0, demoRow{"Cable Fly", "chest", "cable"}},
+	{[]string{"%skull crusher%", "%lying tricep%", "%ez-bar tricep%"}, 3, 10, 60, 80, 0, demoRow{"Lying Triceps Press", "triceps", "barbell"}},
+	{[]string{"%dumbbell lateral raise%", "%lateral raise%"}, 3, 15, 20, 30, 0, demoRow{"Dumbbell Lateral Raise", "shoulders", "dumbbell"}},
 }
 
 var pullB = []demoEx{
-	{[]string{"%sumo deadlift%", "%romanian deadlift%"}, 3, 6, 205, 245, 0},
-	{[]string{"%seated cable row%", "%cable row%", "%seated row%"}, 4, 10, 120, 150, 0},
-	{[]string{"%pull-up%", "%pullup%", "%chin-up%"}, 3, 6, 0, 0, 0},
-	{[]string{"%reverse fly%", "%bent over reverse%", "%rear delt%"}, 3, 15, 25, 35, 0},
-	{[]string{"%hammer curl%", "%dumbbell hammer curl%"}, 3, 10, 35, 50, 0},
+	{[]string{"%sumo deadlift%", "%romanian deadlift%"}, 3, 6, 205, 245, 0, demoRow{"Sumo Deadlift", "hamstrings", "barbell"}},
+	{[]string{"%seated cable row%", "%cable row%", "%seated row%"}, 4, 10, 120, 150, 0, demoRow{"Seated Cable Rows", "middle-back", "cable"}},
+	{[]string{"%pull-up%", "%pullup%", "%chin-up%"}, 3, 6, 0, 0, 0, demoRow{"Pullups", "lats", "body-only"}},
+	{[]string{"%reverse fly%", "%bent over reverse%", "%rear delt%"}, 3, 15, 25, 35, 0, demoRow{"Reverse Flyes", "shoulders", "dumbbell"}},
+	{[]string{"%hammer curl%", "%dumbbell hammer curl%"}, 3, 10, 35, 50, 0, demoRow{"Hammer Curls", "biceps", "dumbbell"}},
 }
 
 var legsB = []demoEx{
-	{[]string{"%front squat%", "%hack squat%", "%goblet squat%"}, 4, 6, 135, 165, 0},
-	{[]string{"%good morning%"}, 3, 10, 95, 115, 0},
-	{[]string{"%walking lunge%", "%lunge%"}, 3, 12, 50, 70, 0},
-	{[]string{"%seated leg curl%", "%leg curl%"}, 3, 12, 80, 105, 0},
-	{[]string{"%seated calf%", "%calf raise%"}, 4, 15, 90, 120, 0},
+	{[]string{"%front squat%", "%hack squat%", "%goblet squat%"}, 4, 6, 135, 165, 0, demoRow{"Front Barbell Squat", "quadriceps", "barbell"}},
+	{[]string{"%good morning%"}, 3, 10, 95, 115, 0, demoRow{"Good Morning", "hamstrings", "barbell"}},
+	{[]string{"%walking lunge%", "%lunge%"}, 3, 12, 50, 70, 0, demoRow{"Barbell Walking Lunge", "quadriceps", "barbell"}},
+	{[]string{"%seated leg curl%", "%leg curl%"}, 3, 12, 80, 105, 0, demoRow{"Seated Leg Curl", "hamstrings", "machine"}},
+	{[]string{"%seated calf%", "%calf raise%"}, 4, 15, 90, 120, 0, demoRow{"Seated Calf Raise", "calves", "machine"}},
 }
 
 // weekSchedule maps day-of-week (0=Sun) to workout template index.
@@ -97,6 +101,7 @@ func DemoData(db *sql.DB, primer CatalogPrimer) {
 		return
 	}
 	primeDemoExercises(db, primer)
+	ensureDemoExercises(db)
 
 	var userID int64
 	if err := db.QueryRow(`SELECT id FROM users WHERE email = ?`, DemoEmail).Scan(&userID); err != nil {
@@ -394,6 +399,28 @@ func primeDemoExercises(db *sql.DB, primer CatalogPrimer) {
 					log.Printf("seed: demo catalog: %v", err)
 				}
 				return
+			}
+		}
+	}
+}
+
+// ensureDemoExercises gives every slot an exercise when the catalog pass left it without one
+// (sync off, offline, or the export lacks it), so the demo workouts never come out empty. A row
+// is added only for a slot nothing matches, as a global row with no oedb_id: Materialize adopts
+// such a row by name when the catalog does list it, so a later sync updates it, not duplicates it.
+// Rows are never deleted, because workouts reference them with no cascade.
+func ensureDemoExercises(db *sql.DB) {
+	for _, template := range workoutTemplates {
+		for _, ex := range template {
+			if _, ok := lookupExercise(db, ex.patterns); ok {
+				continue
+			}
+			f := ex.fallback
+			if _, err := db.Exec(
+				`INSERT OR IGNORE INTO exercises (name, muscle_group, equipment) VALUES (?, ?, ?)`,
+				f.name, f.muscle, f.equipment,
+			); err != nil {
+				log.Printf("seed: demo exercise %q: %v", f.name, err)
 			}
 		}
 	}
