@@ -1,6 +1,9 @@
 package db
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestWorkoutClientIDMigration_Idempotent(t *testing.T) {
 	setupMigrationTestDB(t)
@@ -90,5 +93,52 @@ func TestLogClientIDMigration_Idempotent(t *testing.T) {
 	var n int
 	if err := DB.QueryRow(`SELECT COUNT(*) FROM deleted_log_client_ids`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("tombstones after the user was deleted = %d (%v), want 0", n, err)
+	}
+}
+
+func TestWorkoutExercisesIndexMigration_PlansUseIndexes(t *testing.T) {
+	setupMigrationTestDB(t)
+	workoutExercisesIndexMigration() // a second boot changes nothing
+
+	plan := func(q string) string {
+		rows, err := DB.Query("EXPLAIN QUERY PLAN "+q, 1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out string
+		for rows.Next() {
+			var id, parent, notused int
+			var detail string
+			if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+				t.Fatal(err)
+			}
+			out += detail + "\n"
+		}
+		return out
+	}
+	queries := map[string]string{
+		"merge update": `UPDATE workout_exercises SET exercise_id = ? WHERE exercise_id = ?`,
+		"history": `SELECT w.started_at, MAX(s.weight) FROM sets s
+			JOIN workout_exercises we ON we.id = s.workout_exercise_id
+			JOIN workouts w ON w.id = we.workout_id
+			WHERE w.user_id = ? AND we.exercise_id = ? AND s.is_warmup = 0 GROUP BY w.id`,
+		"delete by workout": `DELETE FROM workout_exercises WHERE workout_id = ? AND exercise_id = ?`,
+	}
+	for _, idx := range []string{"idx_workout_exercises_exercise", "idx_workout_exercises_workout"} {
+		if _, err := DB.Exec(`DROP INDEX ` + idx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, q := range queries {
+		t.Logf("before %s:\n%s", name, plan(q))
+	}
+	workoutExercisesIndexMigration()
+	for name, q := range queries {
+		got := plan(q)
+		t.Logf("after %s:\n%s", name, got)
+		if strings.Contains(got, "SCAN workout_exercises") || strings.Contains(got, "SCAN we") {
+			t.Errorf("%s still scans workout_exercises:\n%s", name, got)
+		}
 	}
 }
