@@ -169,3 +169,10 @@ func bodyOf2(w *httptest.ResponseRecorder) map[string]any {
 	_ = json.Unmarshal(w.Body.Bytes(), &b)
 	return b
 }
+
+func TestLogSafeStripsLineBreaks(t *testing.T) {
+	got := logSafe("/api/v1/x\r\n2026/12/16 fake log line\n")
+	if got != "/api/v1/x2026/12/16 fake log line" {
+		t.Fatalf("logSafe left a line break: %q", got)
+	}
+}
