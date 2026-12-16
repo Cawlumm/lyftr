@@ -564,6 +564,8 @@
     "api": {
       "misconfigured": "Server URL looks misconfigured — the API endpoint wasn't found. Check Server settings.",
       "restarting": "The server is restarting or unreachable. Try again in a moment.",
+      "rateLimitedWait_one": "Too many attempts. Try again in {{count}} minute.",
+      "rateLimitedWait_other": "Too many attempts. Try again in {{count}} minutes.",
       "notApi": "That address returned a web page, not the Lyftr API. Check Server settings.",
       "serverError": "Server error. Please try again shortly.",
       "codes": {

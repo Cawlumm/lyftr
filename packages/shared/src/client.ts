@@ -117,8 +117,17 @@ export const apiErrorCode = (err: any): string | null => {
   const code = err?.response?.data?.code
   return typeof code === 'string' ? code : null
 }
+const rateLimitWait = (err: any): string | null => {
+  const res = err.response
+  if (res.status !== 429 || res.data?.code !== 'RATE_LIMITED') return null
+  const seconds = Number.parseInt(res.headers?.['retry-after'], 10)
+  if (!(seconds > 0)) return null
+  return i18n.t('errors.api.rateLimitedWait', { count: Math.ceil(seconds / 60) })
+}
 export const apiErrorMessage = (err: any, fallback: string, detail: MessageDetail = 'brief'): string => {
   if (err?.response) {
+    const waited = rateLimitWait(err)
+    if (waited) return waited
     const coded = codedMessage(err.response.data)
     if (coded) return coded
     const serverError = err.response.data?.error

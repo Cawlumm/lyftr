@@ -153,6 +153,7 @@ func corsConfig() cors.Config {
 	cfg := cors.Config{
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		ExposeHeaders:    []string{"Retry-After"},
 		AllowCredentials: false,
 	}
 
