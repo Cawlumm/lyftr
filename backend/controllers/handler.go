@@ -19,6 +19,10 @@ type Handler struct {
 	// minute. A guesser is stopped here long before the account-wide ceiling, and
 	// the owner, coming from a different address, never shares it.
 	loginByPair *middleware.Limiter
+	// reauthByUser caps current-password guesses by a signed-in caller (a stolen access
+	// token would otherwise be a password oracle): 5 at once, then 1 a minute, keyed on the
+	// user id. Only failures count; a right password refunds its token.
+	reauthByUser *middleware.Limiter
 }
 
 func NewHandler(s *stores.Stores) *Handler {
@@ -26,6 +30,7 @@ func NewHandler(s *stores.Stores) *Handler {
 		s:            s,
 		loginByEmail: middleware.NewLimiter(20, 20, 10000),
 		loginByPair:  middleware.NewLimiter(5, 5, 10000),
+		reauthByUser: middleware.NewLimiter(1, 5, 10000),
 	}
 }
 

@@ -232,3 +232,24 @@ func TestNoTrustedProxiesMeansForwardedForIsNeverBelieved(t *testing.T) {
 		t.Fatalf("rotating X-Forwarded-For from a private peer with no trusted proxies = %d, want 429", w.Code)
 	}
 }
+
+func TestPasswordGuessesBySignedInCallerAreLimitedPerUser(t *testing.T) {
+	a := newAPI(t)
+	access, _ := a.register("guess@example.com")
+	other, _ := a.register("other@example.com")
+	change := func(token, current string) int {
+		code, _ := a.do("PUT", "/api/v1/me/password", token, map[string]string{"current_password": current, "new_password": "a-new-password-9"})
+		return code
+	}
+	for i := range 5 {
+		if code := change(access, "wrong-password-"+strconv.Itoa(i)); code != http.StatusUnauthorized {
+			t.Fatalf("wrong guess %d = %d, want 401", i, code)
+		}
+	}
+	if code := change(access, "wrong-password-x"); code != http.StatusTooManyRequests {
+		t.Fatalf("6th wrong guess = %d, want 429", code)
+	}
+	if code := change(other, "wrong-password-0"); code != http.StatusUnauthorized {
+		t.Errorf("another user's guess = %d, want its own bucket (401)", code)
+	}
+}
