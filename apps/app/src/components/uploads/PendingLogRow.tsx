@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { displayWeight, formatDay, idempotentLogs, useAsyncAction, useTranslation, weightShort, type LogOutboxEntry } from '@lyftr/shared'
+import { displayWeight, formatDay, formatNumber, idempotentLogs, useAsyncAction, useTranslation, weightShort, type LogOutboxEntry } from '@lyftr/shared'
 import { ActionSheet, AppText, Alert, ConfirmSheet, type UploadStatus } from '../ui'
 import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
 import { FoodEntryRow } from '../nutrition/FoodEntryRow'
@@ -35,7 +35,7 @@ export function PendingLogRow({ entry, first = true, onEdit }: Props) {
 
   const name = entry.kind === 'food.log'
     ? entry.payload.name
-    : t('outbox.weighInName', { weight: Math.round(displayWeight(entry.payload.weight, unit)), unit: weightShort(unit), date: formatDay(entry.payload.logged_on, 'monthDayYear') })
+    : t('outbox.weighInName', { weight: formatNumber(displayWeight(entry.payload.weight, unit)), unit: weightShort(unit), date: formatDay(entry.payload.logged_on, 'monthDayYear') })
 
   // A retry that gets no answer is not a failure of the row: the entry stays, and this says so.
   const upload = useAsyncAction(async () => {

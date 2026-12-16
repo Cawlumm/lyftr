@@ -65,6 +65,11 @@ describe('PendingLogRow', () => {
     await waitFor(() => expect(onEdit).toHaveBeenCalledWith(entry))
   })
 
+  it('a weigh-in keeps its decimal (#325)', async () => {
+    await render(<PendingLogRow entry={weight({ payload: { ...weight().payload, weight: 180.4 } })} onEdit={jest.fn()} />)
+    expect(screen.getByText('180.4 lb')).toBeTruthy()
+  })
+
   it('a weigh-in draws as a weight row with the same menu', async () => {
     await render(<PendingLogRow entry={weight()} onEdit={jest.fn()} />)
     expect(screen.getByText('175 lb')).toBeTruthy()

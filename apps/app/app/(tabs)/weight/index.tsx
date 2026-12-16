@@ -7,7 +7,7 @@ import {
   Activity, ArrowDown, ArrowUp, Calendar, CloudOff, Minus, Scale, Sunrise,
   TrendingDown, TrendingUp, X,
 } from '../../../src/components/ui/icons'
-import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayToLbs, displayWeight, maxWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, BODYWEIGHT_STEP, clampStep, formatDay, formatDate, useTranslation, type UiMessage } from '@lyftr/shared'
+import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayToLbs, displayWeight, maxWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, BODYWEIGHT_STEP, clampStep, formatDay, formatDate, formatNumber, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
   AppText, BarbellBroken, Button, Card, DateInput, EmptyState, ErrorState, Field, Label, NumberField, KeyboardDoneAccessory, RequiredLegend,
   KEYBOARD_DONE_ID, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile, Toast,
@@ -572,7 +572,7 @@ export default function Weight() {
             <StatFailure label={t(`weight.stats.${s.id}.failed`)} />
           ) : (
             <View className="flex-row items-end gap-1">
-              <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{aggregatesUnknown ? '—' : Math.round(s.value)}</AppText>
+              <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{aggregatesUnknown ? '—' : formatNumber(s.value)}</AppText>
               {aggregatesUnknown ? null : <AppText variant="caption" color="muted" className="mb-0.5">{wUnit}</AppText>}
             </View>
           )}
