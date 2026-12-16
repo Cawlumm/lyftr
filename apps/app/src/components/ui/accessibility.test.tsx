@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { StyleSheet } from 'react-native'
 import { render, screen } from '@testing-library/react-native'
 import { ArrowLeft } from './icons'
 
@@ -59,6 +60,13 @@ describe('accessibility labels and roles (en)', () => {
     await render(<PasswordField label="Password" textContentType="password" value="" onChangeText={jest.fn()} />)
     expect(screen.getByLabelText('Password')).toBeTruthy()
     expect(screen.getByRole('button', { name: /show password/i })).toBeTruthy()
+  })
+
+  it('PasswordField pads its toggle to a 44x44 box, not a native-only hitSlop', async () => {
+    await render(<PasswordField label="Password" textContentType="password" value="" onChangeText={jest.fn()} />)
+    const toggle = screen.getByRole('button', { name: /show password/i })
+    expect(toggle.props.hitSlop).toBeUndefined()
+    expect(StyleSheet.flatten(toggle.props.style)).toMatchObject({ paddingHorizontal: 13, paddingVertical: 13 })
   })
 
   it('Button and GradientButton are role=button', async () => {
