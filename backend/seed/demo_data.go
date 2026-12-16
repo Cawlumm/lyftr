@@ -49,9 +49,9 @@ var legsA = []demoEx{
 var pushB = []demoEx{
 	{[]string{"%incline%dumbbell%press%", "%incline%press%"}, 4, 8, 65, 80, 0, demoRow{"Incline Dumbbell Press", "chest", "dumbbell"}},
 	{[]string{"%dumbbell shoulder press%", "%seated dumbbell press%", "%dumbbell press%"}, 3, 10, 45, 60, 0, demoRow{"Dumbbell Shoulder Press", "shoulders", "dumbbell"}},
-	{[]string{"%cable fly%", "%chest fly%", "%pec deck%"}, 3, 12, 60, 80, 0, demoRow{"Cable Fly", "chest", "cable"}},
+	{[]string{"%cable fly%", "%chest fly%", "%pec deck%"}, 3, 12, 60, 80, 0, demoRow{"Flat Bench Cable Flyes", "chest", "cable"}},
 	{[]string{"%skull crusher%", "%lying tricep%", "%ez-bar tricep%"}, 3, 10, 60, 80, 0, demoRow{"Lying Triceps Press", "triceps", "barbell"}},
-	{[]string{"%dumbbell lateral raise%", "%lateral raise%"}, 3, 15, 20, 30, 0, demoRow{"Dumbbell Lateral Raise", "shoulders", "dumbbell"}},
+	{[]string{"%dumbbell lateral raise%", "%lateral raise%"}, 3, 15, 20, 30, 0, demoRow{"Side Lateral Raise", "shoulders", "dumbbell"}},
 }
 
 var pullB = []demoEx{
