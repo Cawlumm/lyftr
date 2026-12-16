@@ -5,6 +5,7 @@ import { Check, Eye, EyeOff, X } from './icons'
 import { useTranslation, type RuleState } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { Field } from './Field'
+import { PRESS, touchTarget } from './interaction'
 import { AppText } from './Typography'
 
 // One rule, shown while typing. Mirrors web's `Rule` in web/src/components/ui/PasswordField —
@@ -58,6 +59,7 @@ export function PasswordField({ id, label, value, onChangeText, textContentType,
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [visible, setVisible] = useState(false)
+  const eye = touchTarget(18, 18)
 
   return (
     <View className="gap-1.5">
@@ -80,13 +82,16 @@ export function PasswordField({ id, label, value, onChangeText, textContentType,
         rightSlot={
           <Pressable
             onPress={() => setVisible((v) => !v)}
-            hitSlop={10}
+            className={`${eye.outer} ${PRESS.control}`}
+            style={eye.style}
             accessibilityRole="button"
             accessibilityLabel={t(visible ? 'common.password.hide' : 'common.password.show', { label: label.toLowerCase() })}
           >
-            {visible
-              ? <EyeOff size={18} color={colors.txMuted} strokeWidth={2} />
-              : <Eye size={18} color={colors.txMuted} strokeWidth={2} />}
+            <View className={eye.inner}>
+              {visible
+                ? <EyeOff size={18} color={colors.txMuted} strokeWidth={2} />
+                : <Eye size={18} color={colors.txMuted} strokeWidth={2} />}
+            </View>
           </Pressable>
         }
       />
