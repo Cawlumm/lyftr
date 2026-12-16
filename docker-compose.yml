@@ -28,7 +28,10 @@ services:
       timeout: 10s
       retries: 3
     networks:
+      # lyftr carries the trusted nginx hop; default keeps the backend reachable by
+      # overlay services (the e2e oedb stub, your own sidecars), whose peers are never trusted.
       - lyftr
+      - default
 
   frontend:
     image: cwlumm/lyftr-frontend:latest
