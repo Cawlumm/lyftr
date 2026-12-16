@@ -115,7 +115,7 @@ wait_healthy
 pass "GET /health through nginx returns 200"
 [ "$(http_code GET /api/v1/info)" = "200" ] || fail "GET /api/v1/info did not return 200"
 pass "GET /api/v1/info answers"
-if docker exec "$CURRENT" ps 2>/dev/null | grep -q '[c]rond'; then
+if grep -q '[c]rond' <<<"$(docker exec "$CURRENT" ps 2>/dev/null)"; then
   fail "crond is running in the container"
 fi
 pass "no crond running"
@@ -150,7 +150,10 @@ pass "deleted the database and everything else on the data volume"
 
 start_detached second "${VOLUMES[@]}" "${BASE_ENV[@]}"
 wait_healthy
-docker logs "$CURRENT" 2>&1 | grep -q 'restored /app/data/lyftr.db from the replica' || fail "second boot did not restore from the replica"
+# Captured first: under pipefail, grep -q exiting on an early match can SIGPIPE docker logs
+# and fail the check although the line is there.
+second_logs="$(docker logs "$CURRENT" 2>&1)"
+grep -q 'restored /app/data/lyftr.db from the replica' <<<"$second_logs" || fail "second boot did not restore from the replica"
 pass "second boot (no ALLOW_FRESH_DB) restored the database"
 code="$(http_code POST /api/v1/auth/login "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")"
 [ "$code" = "200" ] || fail "the registered user could not log in after the restore (HTTP $code)"
