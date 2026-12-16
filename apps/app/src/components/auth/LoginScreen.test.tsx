@@ -6,7 +6,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('expo-router', () => {
   const { Text } = require('react-native')
-  return { Link: ({ children }: any) => <Text>{children}</Text> }
+  return { Link: ({ children }: any) => <Text>{children}</Text>, useFocusEffect: () => {} }
 })
 jest.mock('../AuthScaffold', () => {
   const { View } = require('react-native')
