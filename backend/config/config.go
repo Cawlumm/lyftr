@@ -29,16 +29,16 @@ type Config struct {
 	Env        string
 	Version    string
 
+	// TrustedProxies are the network hops allowed to supply forwarded client-IP
+	// headers. Empty means trust none; never infer trust from a client/LAN range.
+	TrustedProxies []string
+
 	// Registration is who may create an account: RegistrationOpen, RegistrationClosed,
 	// or RegistrationFirstUser (open only while the users table is empty).
 	Registration string
 	// OEDBCatalogURLs are the static snapshot bases the catalog pass reads, in order; empty
 	// means no catalog. See ResolveCatalogURLs.
 	OEDBCatalogURLs []string
-
-	// TrustedProxies are the CIDRs whose X-Forwarded-For is believed, from TRUSTED_PROXIES
-	// (comma separated). Empty means the built-in loopback and private ranges.
-	TrustedProxies []string
 
 	// DemoMode seeds the demo account and its 8 weeks of sample data. Off outside
 	// development: the credentials are published in the README, so an instance that
@@ -133,6 +133,8 @@ func Load() {
 		Env:        env,
 		Version:    buildVersion,
 
+		TrustedProxies: getEnvList("TRUSTED_PROXIES"),
+
 		Registration: getEnv("REGISTRATION", RegistrationOpen),
 		// Opt-in everywhere, including development. This used to default to
 		// `env == "development"`, and ENV itself defaults to "development" — so running
@@ -149,12 +151,6 @@ func Load() {
 		InviteCode: strings.TrimSpace(os.Getenv("INVITE_CODE")),
 		TermsURL:   strings.TrimSpace(os.Getenv("TERMS_URL")),
 		PrivacyURL: strings.TrimSpace(os.Getenv("PRIVACY_URL")),
-	}
-
-	for _, p := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			C.TrustedProxies = append(C.TrustedProxies, p)
-		}
 	}
 
 	if os.Getenv("OEDB_BASE_URL") != "" {
@@ -267,6 +263,19 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// getEnvList reads a comma-separated env var, trimming whitespace and dropping empty
+// entries. An unset TRUSTED_PROXIES intentionally becomes nil: Gin otherwise trusts all
+// forwarded-IP sources by default, which lets a direct client choose c.ClientIP().
+func getEnvList(key string) []string {
+	var out []string
+	for _, raw := range strings.Split(os.Getenv(key), ",") {
+		if value := strings.TrimSpace(raw); value != "" {
+			out = append(out, value)
+		}
+	}
+	return out
 }
 
 // getEnvBool reads a boolean env var via strconv.ParseBool — the same spellings the

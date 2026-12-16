@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -69,6 +70,28 @@ func TestDemoModeDefaultsOff(t *testing.T) {
 	Load()
 	if !C.DemoMode {
 		t.Error("DemoMode with DEMO_MODE=true = false, want true")
+	}
+}
+
+func TestGetEnvList(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want []string
+	}{
+		{"unset disables forwarded trust", "", nil},
+		{"single proxy", "127.0.0.1", []string{"127.0.0.1"}},
+		{"cidrs and whitespace", " 127.0.0.0/8, ::1/128 ", []string{"127.0.0.0/8", "::1/128"}},
+		{"empty entries dropped", ", 172.18.0.3 , ,", []string{"172.18.0.3"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("LYFTR_TEST_LIST", tc.raw)
+			if got := getEnvList("LYFTR_TEST_LIST"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("getEnvList(%q) = %#v, want %#v", tc.raw, got, tc.want)
+			}
+		})
 	}
 }
 

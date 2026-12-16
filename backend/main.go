@@ -136,6 +136,14 @@ func serve(ctx context.Context, srv *http.Server, ln net.Listener, drain time.Du
 	return nil
 }
 
+func newRouter(trustedProxies []string) (*gin.Engine, error) {
+	r := gin.Default()
+	if err := r.SetTrustedProxies(trustedProxies); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
 func main() {
 	if code := dispatchSubcommand(os.Args); code >= 0 {
 		os.Exit(code)
@@ -149,6 +157,19 @@ func main() {
 	}
 
 	config.Load()
+	if config.C.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	// Gin trusts every proxy by default. Always override that default, even when the
+	// configured list is empty: direct clients must not be able to choose ClientIP via
+	// X-Forwarded-For. Validate before touching the database so bad security config
+	// fails closed without startup side effects.
+	r, err := newRouter(config.C.TrustedProxies)
+	if err != nil {
+		log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
+	}
+
 	db.Connect()
 	warnIfUnclaimed()
 	// The demo account's credentials are published, so nothing gets it without asking:
@@ -195,11 +216,6 @@ func main() {
 		s.Exercise.RunCatalogSync(ctx, stores.CatalogSyncInterval)
 	}()
 
-	if config.C.Env == "production" {
-		gin.SetMode(gin.ReleaseMode)
-	}
-
-	r := gin.Default()
 	h := controllers.NewHandler(s)
 	routes.Setup(r, h)
 

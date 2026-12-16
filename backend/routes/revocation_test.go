@@ -32,7 +32,8 @@ func newAPI(t *testing.T) *api {
 	prev := config.C
 	config.C = &config.Config{
 		Env: "production", CORSOrigin: "http://a.com", Registration: config.RegistrationOpen,
-		JWTSecret: "test-secret-test-secret-test-secret-1", JWTExpiry: "3600", Version: "test",
+		TrustedProxies: []string{"172.18.0.3"},
+		JWTSecret:      "test-secret-test-secret-test-secret-1", JWTExpiry: "3600", Version: "test",
 	}
 	t.Cleanup(func() { config.C = prev })
 

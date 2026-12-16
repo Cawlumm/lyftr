@@ -217,3 +217,18 @@ func TestNginxOverwritesForwardedForSoPrivateClientsCannotChainIt(t *testing.T) 
 		}
 	}
 }
+
+func TestNoTrustedProxiesMeansForwardedForIsNeverBelieved(t *testing.T) {
+	_ = newAPI(t)
+	config.C.TrustedProxies = nil
+	r := gin.New()
+	Setup(r, controllers.NewHandler(stores.New(db.DB)))
+	a := &api{t: t, r: r}
+
+	for i := range 10 {
+		a.raw("POST", "/api/v1/auth/register", "172.18.0.3:1", map[string]string{"X-Forwarded-For": "7.7.7." + strconv.Itoa(i)}, `{}`)
+	}
+	if w := a.raw("POST", "/api/v1/auth/register", "172.18.0.3:1", map[string]string{"X-Forwarded-For": "6.6.6.6"}, `{}`); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("rotating X-Forwarded-For from a private peer with no trusted proxies = %d, want 429", w.Code)
+	}
+}
