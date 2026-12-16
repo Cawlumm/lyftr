@@ -317,6 +317,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
                   disabled={disabled}
                   accessibilityLabel={field === 'distance' ? t('gym.labels.distance') : t(field === 'reps' ? 'gym.labels.reps' : 'gym.labels.weight')}
                   inputAccessoryViewID={inputAccessoryViewID}
+                  selectOnFocus={false}
                 />
               )}
               {field === 'duration' && runningSince == null && !disabled

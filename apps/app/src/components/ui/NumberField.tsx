@@ -17,6 +17,9 @@ interface Props {
   inputAccessoryViewID?: string
   /** Must be filled: aria-required on web. */
   required?: boolean
+  /** Select the whole value on focus, so typing replaces it. Right for a prefilled value being
+   *  re-entered; wrong for a live set being corrected, where a tap lands where it was aimed (#151). */
+  selectOnFocus?: boolean
 }
 
 // Mirrors web ui/NumberField: borderless big-number field for the inside of a
@@ -31,6 +34,7 @@ export function NumberField({
   accessibilityLabel,
   inputAccessoryViewID,
   required = false,
+  selectOnFocus = true,
 }: Props) {
   const { colors } = useTheme()
   const [text, setText] = useNumericText(value)
@@ -45,7 +49,7 @@ export function NumberField({
       returnKeyType="done"
       // An amount is never something to autofill (web only; native autofill is unchanged).
       autoComplete={Platform.OS === 'web' ? 'off' : undefined}
-      selectTextOnFocus
+      selectTextOnFocus={selectOnFocus}
       accessibilityLabel={accessibilityLabel}
       inputAccessoryViewID={inputAccessoryViewID}
       {...(required ? WEB_REQUIRED : {})}

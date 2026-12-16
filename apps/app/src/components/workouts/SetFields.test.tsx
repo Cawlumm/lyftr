@@ -45,6 +45,14 @@ describe('SetFields', () => {
     }
   })
 
+  // Gym Mode corrects a live set: a tap lands where it was aimed rather than selecting the
+  // value, so a second digit does not replace the first (#151). The row form keeps select-all.
+  it('SetFields tiles do not select reps or weight on focus (#151)', async () => {
+    await setup('weight_reps', 'tiles')
+    expect(screen.getByLabelText('Reps').props.selectTextOnFocus).toBe(false)
+    expect(screen.getByLabelText('Weight').props.selectTextOnFocus).toBe(false)
+  })
+
   it('SetFields renders the reps, weight, distance, time order', async () => {
     expect(setFieldColumns('weight_reps')).toEqual(['reps', 'weight'])
     expect(setFieldColumns('distance_time')).toEqual(['distance', 'duration'])
