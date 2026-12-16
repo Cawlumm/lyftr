@@ -233,3 +233,40 @@ func TestConsentRequiredNeedsBothURLs(t *testing.T) {
 		t.Error("a config with both URLs does not ask for consent")
 	}
 }
+
+func TestResolveTrustedProxies(t *testing.T) {
+	if got := ResolveTrustedProxies("  "); !reflect.DeepEqual(got, DefaultTrustedProxies) {
+		t.Errorf("unset = %v, want the legacy default %v", got, DefaultTrustedProxies)
+	}
+	if got := ResolveTrustedProxies("none"); len(got) != 0 {
+		t.Errorf("none = %v, want no proxies", got)
+	}
+	if got := ResolveTrustedProxies(" NONE "); len(got) != 0 {
+		t.Errorf("NONE = %v, want no proxies", got)
+	}
+	if got := ResolveTrustedProxies("172.28.0.10, 127.0.0.1"); !reflect.DeepEqual(got, []string{"172.28.0.10", "127.0.0.1"}) {
+		t.Errorf("explicit list = %v", got)
+	}
+}
+
+func TestUnsetTrustedProxiesWarnsOnlyInProduction(t *testing.T) {
+	run := func(env, proxies string) string {
+		t.Setenv("ENV", env)
+		t.Setenv("TRUSTED_PROXIES", proxies)
+		t.Setenv("JWT_SECRET", strings.Repeat("s", 40))
+		var buf bytes.Buffer
+		log.SetOutput(&buf)
+		defer log.SetOutput(os.Stderr)
+		Load()
+		return buf.String()
+	}
+	if out := run("production", ""); !strings.Contains(out, UnsetTrustedProxiesNotice) {
+		t.Errorf("production with TRUSTED_PROXIES unset did not warn: %q", out)
+	}
+	if out := run("production", "none"); strings.Contains(out, UnsetTrustedProxiesNotice) {
+		t.Error("warned although TRUSTED_PROXIES is set")
+	}
+	if out := run("development", ""); strings.Contains(out, UnsetTrustedProxiesNotice) {
+		t.Error("warned in development")
+	}
+}

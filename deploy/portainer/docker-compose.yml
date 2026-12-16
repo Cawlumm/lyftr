@@ -21,6 +21,7 @@ services:
       - REGISTRATION=${REGISTRATION:-first-user}
       - DEMO_MODE=false
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}
     expose:
       - "3000"
     # Also declared in the image from the release that added it; repeated here so an older
@@ -31,6 +32,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+    networks:
+      - lyftr
 
   frontend:
     image: cwlumm/lyftr-frontend:${LYFTR_VERSION:-stable}
@@ -42,6 +45,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    networks:
+      lyftr:
+        ipv4_address: 172.28.0.10
+
+networks:
+  lyftr:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
 
 volumes:
   lyftr-data:
