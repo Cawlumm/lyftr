@@ -5,12 +5,12 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import {
   acceptSuggestions, apiErrorCode, countParams, blockerKey, buildOptions, carryChoices, choicesChanged, formatDay, importCount,
   importErrorMessage, isSkippedWarning, initialChoices, previewErrorMessage, previewOptions, resultSummary, reviewBlockers, useTranslation, warningText,
-  type ImportBlocker, type ImportDateOrder, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ResultSummary,
+  type ImportBlocker, type ImportDateOrder, type ImportDistanceUnit, type ImportPreviewExercise, type ImportResult, type ImportUnit, type ResultSummary,
   type ReviewChoices, type RowChoice,
 } from '@lyftr/shared'
 import { ActivityIndicator } from 'react-native'
 import { Alert, AppText, Card, FieldHeader, FormPage, IconTileGroup, RequiredLegend, useDiscardGuard } from '../ui'
-import { CalendarDays, Scale } from '../ui/icons'
+import { CalendarDays, Route, Scale } from '../ui/icons'
 import { client } from '../../lib/lyftr'
 import { useImportDraft } from '../../stores/importDraft'
 import { useTheme } from '../../theme/useTheme'
@@ -61,8 +61,9 @@ export function ImportReview() {
 
   // What the first preview asked for. Once a choice is sent the server stops asking, so the
   // pickers and the request keep going by this, not by the re-run preview.
-  const [asked, setAsked] = useState(() => ({ unit: !!preview?.needs_unit, dateOrder: !!preview?.needs_date_order }))
+  const [asked, setAsked] = useState(() => ({ unit: !!preview?.needs_unit, distanceUnit: !!preview?.needs_distance_unit, dateOrder: !!preview?.needs_date_order }))
   const [unit, setUnit] = useState<ImportUnit | null>(null)
+  const [distanceUnit, setDistanceUnit] = useState<ImportDistanceUnit | null>(null)
   const [dateOrder, setDateOrder] = useState<ImportDateOrder | null>(null)
   const [choices, setChoices] = useState<ReviewChoices>(() => (preview ? initialChoices(preview) : {}))
   const [dateBusy, setDateBusy] = useState(false)
@@ -75,12 +76,12 @@ export function ImportReview() {
   const [pickFor, setPickFor] = useState<string | null>(null)
   const [newFor, setNewFor] = useState<string | null>(null)
   const scrollRef = useRef<ScrollViewInstance>(null)
-  const pos = useRef({ ask: 0, unit: 0, dateOrder: 0, exercises: 0, list: 0, needs: 0, created: 0, matched: 0 })
+  const pos = useRef({ ask: 0, unit: 0, distanceUnit: 0, dateOrder: 0, exercises: 0, list: 0, needs: 0, created: 0, matched: 0 })
   const [flash, setFlash] = useState<ImportBlocker | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(flashTimer.current), [])
 
-  const dirty = !result && !!preview && (choicesChanged(preview, choices) || unit !== null || dateOrder !== null)
+  const dirty = !result && !!preview && (choicesChanged(preview, choices) || unit !== null || distanceUnit !== null || dateOrder !== null)
   const guard = useDiscardGuard(dirty && !running)
 
   // A run cannot be cancelled: leaving would orphan it, and what it did could not be seen. Every
@@ -102,15 +103,16 @@ export function ImportReview() {
   // A tap on the disabled action: take the person to the first thing it is waiting for and ring it.
   const showFirstUnmet = (first: ImportBlocker | undefined) => {
     if (!first || first === 'nothing_new') return
-    scrollTo(first === 'unit' ? pos.current.ask + pos.current.unit : first === 'date_order' ? pos.current.ask + pos.current.dateOrder : groupY('needs'))
+    scrollTo(first === 'unit' ? pos.current.ask + pos.current.unit : first === 'distance_unit' ? pos.current.ask + pos.current.distanceUnit : first === 'date_order' ? pos.current.ask + pos.current.dateOrder : groupY('needs'))
     setFlash(first)
     clearTimeout(flashTimer.current)
     flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS)
   }
   const ring = (b: ImportBlocker) => `-mx-2 rounded-xl border-2 px-2 py-1 ${flash === b ? 'border-accent bg-brand-500/10' : 'border-transparent'}`
-  const place = (k: 'ask' | 'unit' | 'dateOrder' | 'exercises' | 'list') => (ev: LayoutChangeEvent) => { pos.current[k] = ev.nativeEvent.layout.y }
+  const place = (k: 'ask' | 'unit' | 'distanceUnit' | 'dateOrder' | 'exercises' | 'list') => (ev: LayoutChangeEvent) => { pos.current[k] = ev.nativeEvent.layout.y }
   const placeAsk = place('ask')
   const placeUnit = place('unit')
+  const placeDistanceUnit = place('distanceUnit')
   const placeDateOrder = place('dateOrder')
   const placeExercises = place('exercises')
   const placeList = place('list')
@@ -124,11 +126,11 @@ export function ImportReview() {
     setDateBusy(true)
     setDateFailure(null)
     try {
-      const next = await client.importAPI.preview(file.part, previewOptions(unit, order))
+      const next = await client.importAPI.preview(file.part, previewOptions(unit, order, distanceUnit))
       // The person may have left, or picked another file, while this was out: it is not theirs now.
       if (useImportDraft.getState().file !== file) return
       useImportDraft.getState().setPreview(file, next)
-      setAsked((a) => ({ unit: a.unit || next.needs_unit, dateOrder: a.dateOrder || next.needs_date_order }))
+      setAsked((a) => ({ unit: a.unit || next.needs_unit, distanceUnit: a.distanceUnit || !!next.needs_distance_unit, dateOrder: a.dateOrder || next.needs_date_order }))
       setChoices((p) => carryChoices(next, p))
     } catch (cause) {
       setDateOrder(before)
@@ -140,7 +142,7 @@ export function ImportReview() {
 
   const run = async () => {
     if (!file || !preview || running) return
-    const state = { preview: { ...preview, needs_unit: asked.unit, needs_date_order: asked.dateOrder }, unit, dateOrder, choices }
+    const state = { preview: { ...preview, needs_unit: asked.unit, needs_distance_unit: asked.distanceUnit, needs_date_order: asked.dateOrder }, unit, distanceUnit, dateOrder, choices }
     if (reviewBlockers(state).length > 0) return
     runningRef.current = true
     setRunning(true)
@@ -179,10 +181,10 @@ export function ImportReview() {
   }
   if (!file || !preview) return null
 
-  const blockers = reviewBlockers({ preview: { ...preview, needs_unit: asked.unit, needs_date_order: asked.dateOrder }, unit, dateOrder, choices })
+  const blockers = reviewBlockers({ preview: { ...preview, needs_unit: asked.unit, needs_distance_unit: asked.distanceUnit, needs_date_order: asked.dateOrder }, unit, distanceUnit, dateOrder, choices })
   const allDupes = blockers[0] === 'nothing_new'
   const datesPending = asked.dateOrder && (!dateOrder || dateBusy)
-  const anyAsked = asked.unit || asked.dateOrder
+  const anyAsked = asked.unit || asked.distanceUnit || asked.dateOrder
   const count = importCount(preview)
   const activeExercise: ImportPreviewExercise | null = (active && byName.get(active)) || null
   const pickExercise: ImportPreviewExercise | null = (pickFor && byName.get(pickFor)) || null
@@ -255,7 +257,20 @@ export function ImportReview() {
                     <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.unit.help')}</AppText>
                   </View>
                 ) : null}
-                {asked.unit && asked.dateOrder ? <View className="h-px bg-surface-border" /> : null}
+                {asked.unit && (asked.distanceUnit || asked.dateOrder) ? <View className="h-px bg-surface-border" /> : null}
+                {asked.distanceUnit ? (
+                  <View className={ring('distance_unit')} onLayout={placeDistanceUnit}>
+                    <FieldHeader icon={Route} label={t('settings.data.import.distanceUnit.label')} required />
+                    <IconTileGroup
+                      label={t('settings.data.import.distanceUnit.label')}
+                      options={[{ value: 'km', label: t('settings.data.import.distanceUnit.km') }, { value: 'mi', label: t('settings.data.import.distanceUnit.mi') }]}
+                      value={distanceUnit}
+                      onChange={setDistanceUnit}
+                    />
+                    <AppText variant="caption" color="muted" className="mt-2">{t('settings.data.import.distanceUnit.help')}</AppText>
+                  </View>
+                ) : null}
+                {asked.distanceUnit && asked.dateOrder ? <View className="h-px bg-surface-border" /> : null}
                 {asked.dateOrder ? (
                   <View className={ring('date_order')} onLayout={placeDateOrder}>
                     <FieldHeader icon={CalendarDays} label={t('settings.data.import.dateOrder.label')} required />

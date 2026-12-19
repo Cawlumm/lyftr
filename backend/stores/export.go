@@ -137,6 +137,7 @@ type ExportTrackingOverride struct {
 
 type ExportSettings struct {
 	WeightUnit    string `json:"weight_unit"`
+	DistanceUnit  string `json:"distance_unit"`
 	CalorieTarget int    `json:"calorie_target"`
 	ProteinTarget int    `json:"protein_target"`
 	CarbTarget    int    `json:"carb_target"`
@@ -315,16 +316,16 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 
 func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
 	var st models.UserSettings
-	err := s.db.QueryRow(`SELECT user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name
+	err := s.db.QueryRow(`SELECT user_id, weight_unit, distance_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name
 		FROM user_settings WHERE user_id = ?`, uid).
-		Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
+		Scan(&st.UserID, &st.WeightUnit, &st.DistanceUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
 	if errors.Is(err, sql.ErrNoRows) {
 		st, err = models.DefaultUserSettings(uid), nil
 	}
 	if err != nil {
 		return ExportSettings{}, err
 	}
-	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName}, nil
+	return ExportSettings{st.WeightUnit, st.DistanceUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are
@@ -713,10 +714,10 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 }
 
 // CSVHeader is the column list of the workouts CSV, the importer's set_rows layout. The weight
-// column carries its unit in the name.
-func CSVHeader(weightUnit string) []string {
+// and distance columns carry their units in the name.
+func CSVHeader(weightUnit, distanceUnit string) []string {
 	return []string{"Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight (" + csvWeightUnit(weightUnit) + ")",
-		"Reps", "Distance (meters)", "Seconds", "Notes", "Workout Notes", "RPE", "Superset", "Tracking Type", "Duration (s)", "UTC Offset"}
+		"Reps", "Distance (" + csvDistanceUnit(distanceUnit) + ")", "Seconds", "Notes", "Workout Notes", "RPE", "Superset", "Tracking Type", "Duration (s)", "UTC Offset"}
 }
 
 // CSVTextCell guards a free-text cell against spreadsheet formula injection: a cell opening
@@ -744,6 +745,20 @@ func csvWeightUnit(u string) string {
 		return "kg"
 	}
 	return "lb"
+}
+
+func csvDistanceUnit(u string) string {
+	if u == "km" {
+		return "km"
+	}
+	return "mi"
+}
+
+func csvDistance(meters float64, unit string) float64 {
+	if csvDistanceUnit(unit) == "km" {
+		return meters / 1000
+	}
+	return meters / 1609.344
 }
 
 // FormatCSVDuration writes seconds as "1h 5m", or "45m" under an hour, rounded
@@ -777,7 +792,7 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 		fallback = loc
 	}
 	cw := csv.NewWriter(w)
-	if err := cw.Write(CSVHeader(settings.WeightUnit)); err != nil {
+	if err := cw.Write(CSVHeader(settings.WeightUnit, settings.DistanceUnit)); err != nil {
 		return err
 	}
 	kg := settings.WeightUnit == "kg"
@@ -827,7 +842,7 @@ func (s *ExportStore) WriteWorkoutsCSV(w io.Writer, uid int64) error {
 				}
 				if err := cw.Write([]string{
 					date, title, duration, name, order,
-					csvNumber(weight, 2), strconv.Itoa(st.Reps), csvNumber(st.Distance, 2), strconv.Itoa(st.Duration),
+					csvNumber(weight, 2), strconv.Itoa(st.Reps), csvNumber(csvDistance(st.Distance, settings.DistanceUnit), 6), strconv.Itoa(st.Duration),
 					notes, wnotes, rpe, group, ex.TrackingType, exactDuration, offset,
 				}); err != nil {
 					return err

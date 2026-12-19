@@ -1,7 +1,8 @@
 import { sanitizeNumericInput, formatNumber } from './number'
 
-// Distance is stored in meters, and the display unit follows the weight unit: kg -> km,
-// anything else (lbs) -> mi. There is no separate distance setting.
+// Distance is stored in meters. Display and entry use km or mi from the user's
+// distance_unit setting. A missing setting, or a weight unit passed by an older
+// caller, still uses today's pairing: kg -> km, anything else -> mi.
 const METERS_PER_MILE = 1609.344
 const METERS_PER_KM = 1000
 
@@ -10,20 +11,26 @@ export const MAX_DISTANCE_METERS = 1000000
 
 export type DistanceUnit = 'km' | 'mi'
 
-export const distanceUnitLabel = (weightUnit: string): DistanceUnit => (weightUnit === 'kg' ? 'km' : 'mi')
+// km/mi pass through. kg -> km; anything else (lbs, lb, missing) -> mi.
+export const distanceUnitOf = (unit?: string | null): DistanceUnit =>
+  unit === 'km' || unit === 'kg' ? 'km' : 'mi'
 
-const metersPerUnit = (weightUnit: string): number => (distanceUnitLabel(weightUnit) === 'km' ? METERS_PER_KM : METERS_PER_MILE)
+export const defaultDistanceUnit = (weightUnit: string): DistanceUnit => (weightUnit === 'kg' ? 'km' : 'mi')
 
-export const metersToDisplay = (meters: number, weightUnit: string): number => meters / metersPerUnit(weightUnit)
+export const distanceUnitLabel = (unit: string): DistanceUnit => distanceUnitOf(unit)
 
-export const displayToMeters = (value: number, weightUnit: string): number => value * metersPerUnit(weightUnit)
+const metersPerUnit = (unit: string): number => (distanceUnitOf(unit) === 'km' ? METERS_PER_KM : METERS_PER_MILE)
+
+export const metersToDisplay = (meters: number, unit: string): number => meters / metersPerUnit(unit)
+
+export const displayToMeters = (value: number, unit: string): number => value * metersPerUnit(unit)
 
 // Meters as a reader sees them: at most two decimals, in the app language's notation.
-export const formatDistance = (meters: number, weightUnit: string): string =>
-  `${formatNumber(metersToDisplay(meters, weightUnit), { decimals: 2 })} ${distanceUnitLabel(weightUnit)}`
+export const formatDistance = (meters: number, unit: string): string =>
+  `${formatNumber(metersToDisplay(meters, unit), { decimals: 2 })} ${distanceUnitLabel(unit)}`
 
 // Typed text in the display unit -> meters; empty or unreadable is 0, and it stops at the server's bound.
-export function parseDistanceInput(raw: string, weightUnit: string): number {
+export function parseDistanceInput(raw: string, unit: string): number {
   const n = Number(sanitizeNumericInput(raw, 'decimal'))
-  return Number.isFinite(n) ? Math.min(MAX_DISTANCE_METERS, displayToMeters(n, weightUnit)) : 0
+  return Number.isFinite(n) ? Math.min(MAX_DISTANCE_METERS, displayToMeters(n, unit)) : 0
 }

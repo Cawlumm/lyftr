@@ -21,8 +21,9 @@ export type RowChoice =
 
 export type ReviewChoices = Record<string, RowChoice>
 export type ImportUnit = 'kg' | 'lb'
+export type ImportDistanceUnit = 'km' | 'mi'
 export type ImportDateOrder = 'dmy' | 'mdy'
-export type ImportBlocker = 'unit' | 'date_order' | 'exercises' | 'nothing_new'
+export type ImportBlocker = 'unit' | 'distance_unit' | 'date_order' | 'exercises' | 'nothing_new'
 
 // Matched by the server: keep it. Unmatched with a guess that names a muscle: create it from the
 // guess, so the common case needs no tap and the row shows what will be made. Anything else waits
@@ -152,6 +153,7 @@ export function buildMapping(choices: ReviewChoices): Record<string, ImportMappi
 interface ReviewState {
   preview: ImportPreview
   unit: ImportUnit | null
+  distanceUnit: ImportDistanceUnit | null
   dateOrder: ImportDateOrder | null
   choices: ReviewChoices
 }
@@ -164,11 +166,12 @@ export function importCount(preview: ImportPreview): number {
 // Why the primary action is disabled; empty means go.
 // A file with nothing new in it has nothing to ask: its only state is 'nothing_new', unless the
 // date order is still unanswered (the counts depend on it), when the normal blockers apply.
-export function reviewBlockers({ preview, unit, dateOrder, choices }: ReviewState): ImportBlocker[] {
+export function reviewBlockers({ preview, unit, distanceUnit, dateOrder, choices }: ReviewState): ImportBlocker[] {
   const dateOrderPending = preview.needs_date_order && !dateOrder
   if (importCount(preview) === 0 && !dateOrderPending) return ['nothing_new']
   const out: ImportBlocker[] = []
   if (preview.needs_unit && !unit) out.push('unit')
+  if (preview.needs_distance_unit && !distanceUnit) out.push('distance_unit')
   if (preview.needs_date_order && !dateOrder) out.push('date_order')
   if (Object.values(choices).some((c) => c.kind === 'unset')) out.push('exercises')
   return out
@@ -176,6 +179,7 @@ export function reviewBlockers({ preview, unit, dateOrder, choices }: ReviewStat
 
 const BLOCKER_KEYS = {
   unit: 'settings.data.import.blockers.unit',
+  distance_unit: 'settings.data.import.blockers.distanceUnit',
   date_order: 'settings.data.import.blockers.dateOrder',
   exercises: 'settings.data.import.blockers.exercises',
 } as const satisfies Record<Exclude<ImportBlocker, 'nothing_new'>, string>
@@ -185,9 +189,10 @@ export const blockerKey = (b: Exclude<ImportBlocker, 'nothing_new'>) => BLOCKER_
 
 // The import request's options. Unit and date order go only when the preview asked, so a file
 // that names its own unit is never second-guessed; no timezone, the account's zone applies.
-export function buildOptions({ preview, unit, dateOrder, choices }: ReviewState): ImportOptions {
+export function buildOptions({ preview, unit, distanceUnit, dateOrder, choices }: ReviewState): ImportOptions {
   const out: ImportOptions = {}
   if (preview.needs_unit && unit) out.unit = unit
+  if (preview.needs_distance_unit && distanceUnit) out.distance_unit = distanceUnit
   if (preview.needs_date_order && dateOrder) out.date_order = dateOrder
   const mapping = buildMapping(choices)
   if (Object.keys(mapping).length > 0) out.mapping = mapping
@@ -195,9 +200,10 @@ export function buildOptions({ preview, unit, dateOrder, choices }: ReviewState)
 }
 
 // The options for re-running the preview after a choice that changes how the file reads.
-export function previewOptions(unit: ImportUnit | null, dateOrder: ImportDateOrder | null): ImportOptions {
+export function previewOptions(unit: ImportUnit | null, dateOrder: ImportDateOrder | null, distanceUnit: ImportDistanceUnit | null = null): ImportOptions {
   const out: ImportOptions = {}
   if (unit) out.unit = unit
+  if (distanceUnit) out.distance_unit = distanceUnit
   if (dateOrder) out.date_order = dateOrder
   return out
 }

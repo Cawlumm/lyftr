@@ -3,7 +3,7 @@ import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, Pressable, Re
 import { router, useFocusEffect, type Href } from 'expo-router'
 import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
 import { format } from 'date-fns'
-import { weightShort, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
+import { weightShort, defaultDistanceUnit, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
 import { AppText, Button, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
 import { PRESS } from '../../../src/components/ui/interaction'
 import { PendingWorkoutRow, PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutRow'
@@ -31,9 +31,10 @@ const CardGap = memo(function CardGap() {
 // Memoised with stable callbacks: typing in the search box re-rendered every card before.
 // Fade the stale rows while a new search revalidates (they swap in place when the fresh page
 // lands); the search field above stays full-opacity and interactive.
-const WorkoutRow = memo(function WorkoutRow({ workout, unit, dim, cellStyle, onOpen, onDeleted }: {
+const WorkoutRow = memo(function WorkoutRow({ workout, unit, distanceUnit, dim, cellStyle, onOpen, onDeleted }: {
   workout: Workout
   unit: string
+  distanceUnit: string
   dim: boolean
   cellStyle: ComponentProps<typeof View>['style']
   onOpen: (id: number) => void
@@ -41,7 +42,7 @@ const WorkoutRow = memo(function WorkoutRow({ workout, unit, dim, cellStyle, onO
 }) {
   return (
     <View style={[{ opacity: dim ? 0.5 : 1 }, cellStyle]}>
-      <WorkoutCard workout={workout} unit={unit} onPress={() => onOpen(workout.id)} onDeleted={onDeleted} />
+      <WorkoutCard workout={workout} unit={unit} distanceUnit={distanceUnit} onPress={() => onOpen(workout.id)} onDeleted={onDeleted} />
     </View>
   )
 })
@@ -52,6 +53,7 @@ export default function Workouts() {
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const unit = weightShort(settings.weight_unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const { accent, colors } = useTheme()
   const grid = useCardGrid({ lg: 2 })
 
@@ -111,11 +113,11 @@ export default function Workouts() {
   }, [pendingEntries, workouts, debouncedSearch])
   const renderRow = useCallback(
     ({ item }: { item: ListItem }) => item.kind === 'pending' ? (
-      <View style={cellStyle}><PendingWorkoutRow entry={item.entry} unit={unit} /></View>
+      <View style={cellStyle}><PendingWorkoutRow entry={item.entry} unit={unit} distanceUnit={dUnit} /></View>
     ) : (
-      <WorkoutRow workout={item.workout} unit={unit} dim={refreshing} cellStyle={cellStyle} onOpen={openWorkout} onDeleted={onDeleted} />
+      <WorkoutRow workout={item.workout} unit={unit} distanceUnit={dUnit} dim={refreshing} cellStyle={cellStyle} onOpen={openWorkout} onDeleted={onDeleted} />
     ),
-    [unit, refreshing, cellStyle, openWorkout, onDeleted],
+    [unit, dUnit, refreshing, cellStyle, openWorkout, onDeleted],
   )
 
   // The stack keeps this screen mounted under the detail screen, so a delete made

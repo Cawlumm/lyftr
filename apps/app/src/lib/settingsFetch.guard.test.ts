@@ -6,7 +6,7 @@ import { offenders } from '../testing/sourceScan'
 // the first one open: a bookmark, a reload, or an old /exercises/:id link redirected to it.
 // Components are covered by the screen that renders them, so only screens are checked.
 
-const READS_UNIT = [/weight_unit/, /weightShort\(/]
+const READS_UNIT = [/weight_unit/, /weightShort\(/, /distance_unit/, /defaultDistanceUnit\(/]
 const FETCHES = [/useSettingsStore\(\(s\) => s\.fetch\)/, /useSettingsReady\(\)/]
 const isScreen = (p: string) => p.startsWith('app/') || /Screen\.tsx$/.test(p)
 

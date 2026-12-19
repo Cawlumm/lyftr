@@ -107,7 +107,7 @@ func TestImportPreview_SetRows(t *testing.T) {
 		t.Fatalf("preview = %d %v", code, body)
 	}
 	d := importDataOf(body)
-	if d["format"] != "set_rows" || d["needs_unit"] != true || d["unit"] != "" || d["workouts"] != float64(2) || d["sets"] != float64(7) {
+	if d["format"] != "set_rows" || d["needs_unit"] != true || d["unit"] != "" || d["needs_distance_unit"] != true || d["distance_unit"] != "" || d["workouts"] != float64(2) || d["sets"] != float64(7) {
 		t.Errorf("preview = %v", d)
 	}
 	if d["first_date"] != "2026-03-01" || d["last_date"] != "2026-03-03" || d["already_imported"] != float64(0) {
@@ -147,6 +147,11 @@ func TestImport_NeedsAUnit(t *testing.T) {
 		t.Errorf("workouts after refusals = %d", n)
 	}
 	all["unit"] = "lb"
+	code, body = postImport(t, uid, false, file, all)
+	if code != 400 || body["code"] != "IMPORT_DISTANCE_UNIT_REQUIRED" {
+		t.Errorf("no distance unit = %d %v", code, body)
+	}
+	all["distance_unit"] = "km"
 	if code, body = postImport(t, uid, false, file, all); code != 200 {
 		t.Errorf("with unit = %d %v", code, body)
 	}
@@ -163,7 +168,7 @@ func allNew() map[string]any {
 func TestImport_UnmappedNamesRefuseTheWholeImport(t *testing.T) {
 	setupTestDB(t)
 	uid := createTestUser(t)
-	code, body := postImport(t, uid, false, fixture(t, "set_rows_comma.csv"), map[string]any{"unit": "kg"})
+	code, body := postImport(t, uid, false, fixture(t, "set_rows_comma.csv"), map[string]any{"unit": "kg", "distance_unit": "km"})
 	if code != 400 || body["code"] != "IMPORT_EXERCISES_UNMAPPED" {
 		t.Fatalf("= %d %v", code, body)
 	}
@@ -180,7 +185,7 @@ func TestImport_SetRowsEndToEndAndReimport(t *testing.T) {
 	uid := createTestUser(t)
 	setUserTimezone(t, uid, "America/New_York")
 	ids := seedCatalog(t, "barbell-bench-press-medium-grip", "plank")
-	opts := map[string]any{"unit": "kg", "mapping": map[string]any{
+	opts := map[string]any{"unit": "kg", "distance_unit": "km", "mapping": map[string]any{
 		"Overhead Press (Barbell)": ids["plank"],
 		"Rickshaw Zottman Thing":   map[string]any{"new": map[string]any{"muscle_group": "biceps", "category": "strength", "equipment": "dumbbell"}},
 		"Running":                  map[string]any{"new": map[string]any{"muscle_group": "quadriceps", "category": "cardio", "equipment": "other"}},
@@ -237,7 +242,7 @@ func TestImport_SetRowsEndToEndAndReimport(t *testing.T) {
 
 	// Another account holds none of it.
 	other := importOtherUser(t)
-	code, body = postImport(t, other, false, file, map[string]any{"unit": "kg", "mapping": allNew()})
+	code, body = postImport(t, other, false, file, map[string]any{"unit": "kg", "distance_unit": "km", "mapping": allNew()})
 	if code != 200 || importDataOf(body)["imported"] != float64(2) {
 		t.Errorf("other user = %d %v", code, body)
 	}
@@ -744,7 +749,7 @@ func TestImport_LeavesClientIDNull(t *testing.T) {
 	uid := createTestUser(t)
 	setUserTimezone(t, uid, "America/New_York")
 	seedCatalog(t, "barbell-bench-press-medium-grip", "plank")
-	opts := map[string]any{"unit": "kg", "mapping": allNew()}
+	opts := map[string]any{"unit": "kg", "distance_unit": "km", "mapping": allNew()}
 	if code, body := postImport(t, uid, false, fixture(t, "set_rows_comma.csv"), opts); code != 200 {
 		t.Fatalf("import = %d %v", code, body)
 	}
@@ -753,5 +758,31 @@ func TestImport_LeavesClientIDNull(t *testing.T) {
 	}
 	if n := count(t, `SELECT COUNT(*) FROM workouts WHERE client_id IS NOT NULL`); n != 0 {
 		t.Errorf("imported workouts holding a client_id = %d, want 0", n)
+	}
+}
+
+func TestImport_UnnamedDistanceUsesTheChosenUnit(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	opts := map[string]any{"unit": "lb", "distance_unit": "mi", "mapping": allNew()}
+	if code, body := postImport(t, uid, false, fixture(t, "set_rows_comma.csv"), opts); code != 200 {
+		t.Fatalf("import = %d %v", code, body)
+	}
+	var dist float64
+	if err := db.DB.QueryRow(`SELECT s.distance FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id JOIN exercises e ON e.id = we.exercise_id WHERE e.name = 'Running'`).Scan(&dist); err != nil {
+		t.Fatal(err)
+	}
+	if dist != 8046.72 { // 5 miles
+		t.Errorf("run distance = %v, want 8046.72 m", dist)
+	}
+}
+
+func TestImport_NamedDistanceHeaderIgnoresTheQuestion(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	code, body := postImport(t, uid, true, fixture(t, "lyftr_export.csv"), nil)
+	d := importDataOf(body)
+	if code != 200 || d["needs_distance_unit"] != false || d["distance_unit"] != "m" {
+		t.Fatalf("preview = %d %v", code, body)
 	}
 }

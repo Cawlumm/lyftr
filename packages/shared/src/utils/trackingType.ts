@@ -71,28 +71,29 @@ export function isSetLogged(set: SetValues, type: TrackingType): boolean {
 type Translate = TFunction | ((key: string, opts?: Record<string, unknown>) => string)
 
 // Pace as m:ss per km or mi; empty when either side is 0.
-export function paceLabel(distanceM: number, durationS: number, weightUnit: string): string {
+export function paceLabel(distanceM: number, durationS: number, distanceUnit: string): string {
   if (!(distanceM > 0) || !(durationS > 0)) return ''
-  const unit = distanceUnitLabel(weightUnit)
-  return `${fmtClock(Math.round(durationS / metersToDisplay(distanceM, weightUnit)))} /${unit}`
+  const unit = distanceUnitLabel(distanceUnit)
+  return `${fmtClock(Math.round(durationS / metersToDisplay(distanceM, distanceUnit)))} /${unit}`
 }
 
 // A logged set by the fields it holds, first match. Never by the exercise's type. markWarmup
 // prefixes "W · " for text-only places (labels, history lines); chips draw their own badge.
-export function formatSet(set: SetValues, opts: { unit: string; t: Translate; markWarmup?: boolean }): string {
+export function formatSet(set: SetValues, opts: { unit: string; distanceUnit?: string; t: Translate; markWarmup?: boolean }): string {
   const text = formatSetFields(set, opts)
   return opts.markWarmup && set.is_warmup ? `${opts.t('workouts.set.warmupShort')} · ${text}` : text
 }
 
-function formatSetFields(set: SetValues, opts: { unit: string; t: Translate }): string {
+function formatSetFields(set: SetValues, opts: { unit: string; distanceUnit?: string; t: Translate }): string {
   const { unit, t } = opts
+  const distanceUnit = opts.distanceUnit ?? unit
   const reps = set.reps ?? 0
   const weight = set.weight ?? 0
   const duration = set.duration ?? 0
   const distance = set.distance ?? 0
   const w = () => `${formatNumber(displayWeight(weight, unit))} ${unit}`
   if (distance > 0) {
-    const d = `${formatNumber(metersToDisplay(distance, unit), { decimals: 2 })} ${distanceUnitLabel(unit)}`
+    const d = `${formatNumber(metersToDisplay(distance, distanceUnit), { decimals: 2 })} ${distanceUnitLabel(distanceUnit)}`
     return duration > 0 ? `${d} · ${formatDuration(duration)}` : d
   }
   if (duration > 0) return weight > 0 ? `${w()} · ${formatDuration(duration)}` : formatDuration(duration)
@@ -147,7 +148,7 @@ export function bestSet<T extends SetValues>(sets: T[] | null | undefined, type:
 
 // One line for an exercise's row on Home. Cardio is the totals (distance and time add up across
 // intervals); everything else is the set count and the best set. Empty with no working set.
-export function summarizeSets(sets: SetValues[] | null | undefined, type: TrackingType, opts: { unit: string; t: Translate }): string {
+export function summarizeSets(sets: SetValues[] | null | undefined, type: TrackingType, opts: { unit: string; distanceUnit?: string; t: Translate }): string {
   const group = summarySets(sets ?? [], type)
   if (!group) return ''
   if (group.kind === 'distance') {

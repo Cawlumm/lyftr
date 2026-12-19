@@ -132,6 +132,12 @@ describe('SetFields', () => {
     jest.useRealTimers()
   })
 
+  it('SetFields distance uses an explicit unit even when the weight unit disagrees', async () => {
+    const mixed = await render(<SetFields type="distance_time" variant="row" unit="kg" distanceUnit="mi" value={{ distance: 1609.344 }} onChange={jest.fn()} labels={LABELS} />)
+    expect(screen.getByLabelText('D').props.value).toBe('1')
+    await mixed.unmount()
+  })
+
   it('SetFields distance converts by weight unit', async () => {
     const km = await setup('distance_time', 'row', { distance: 5200 }, 'kg')
     expect(screen.getByLabelText('D').props.value).toBe('5.2')

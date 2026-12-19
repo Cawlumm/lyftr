@@ -103,6 +103,8 @@ func alterMigrations() {
 	// Every existing row reads '' and the clients fall back to the email, as before.
 	ensureColumn("user_settings", "display_name", `ALTER TABLE user_settings ADD COLUMN display_name TEXT NOT NULL DEFAULT ''`)
 
+	distanceUnitMigration()
+
 	workoutProgramDayMigration()
 
 	normalizeWorkoutStartedAt()
@@ -431,6 +433,28 @@ func backfillInstructions(table string) error {
 	}
 	log.Printf("migration: backfilled instructions on %d %s rows", len(fixes), table)
 	return nil
+}
+
+// distanceUnitMigration adds user_settings.distance_unit (#306). Existing rows take
+// today's pairing (kg -> km, otherwise mi) so nobody's cardio display changes until
+// they pick a unit. The backfill runs only on the boot that adds the column: a later
+// boot must not overwrite a choice the person has already made.
+func distanceUnitMigration() {
+	has, err := hasColumn("user_settings", "distance_unit")
+	if err != nil {
+		log.Printf("migrations: check user_settings.distance_unit: %v (skipping this boot)", err)
+		return
+	}
+	if has {
+		return
+	}
+	if _, err := DB.Exec(`ALTER TABLE user_settings ADD COLUMN distance_unit TEXT NOT NULL DEFAULT 'mi'`); err != nil {
+		log.Fatalf("alter user_settings add distance_unit: %v", err)
+	}
+	if _, err := DB.Exec(`UPDATE user_settings SET distance_unit = CASE WHEN weight_unit = 'kg' THEN 'km' ELSE 'mi' END`); err != nil {
+		log.Fatalf("backfill user_settings.distance_unit: %v", err)
+	}
+	log.Println("migration: added user_settings.distance_unit from each row's weight unit")
 }
 
 // adminMigration adds users.is_admin and, once, makes the earliest-created account the
@@ -1167,7 +1191,8 @@ CREATE TABLE IF NOT EXISTS user_settings (
   carb_target    INTEGER NOT NULL DEFAULT 250,
   fat_target     INTEGER NOT NULL DEFAULT 65,
   timezone       TEXT    NOT NULL DEFAULT 'UTC',
-  display_name   TEXT    NOT NULL DEFAULT ''
+  display_name   TEXT    NOT NULL DEFAULT '',
+  distance_unit  TEXT    NOT NULL DEFAULT 'mi'
 );
 
 CREATE TABLE IF NOT EXISTS exercises (

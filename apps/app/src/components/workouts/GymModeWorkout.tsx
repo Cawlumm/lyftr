@@ -8,7 +8,7 @@ import {
   LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, defaultDistanceUnit, useTranslation, type Exercise,
   formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
@@ -92,11 +92,11 @@ const exerciseTag = (rows: { superset_group?: number | null }[], i: number) => {
 
 // Weight is shown only when there is one: a bodyweight set reads as its reps.
 // A set of a rep-based exercise reads as before; any other type reads from what it holds.
-function useEffort(unit: string) {
+function useEffort(unit: string, distanceUnit: string) {
   const { t } = useTranslation()
   return (weightLbs: number, reps: number, ex?: ActiveSessionExercise, set?: ActiveSessionSet) => {
     if (ex && set && !setInputs(trackingTypeOf(ex.exercise)).reps) {
-      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, t })
+      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, distanceUnit, t })
     }
     return weightLbs > 0
       ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
@@ -181,10 +181,10 @@ function NextToast({ text }: { text: string }) {
 
 // What replaces the set body while the rest after a superset round runs: the round's result and
 // the step that follows. The countdown and its chip are the docked RestTimerBanner's.
-function RoundComplete({ rows, restExIdx, restSetIdx, wUnit }: { rows: ActiveSessionExercise[]; restExIdx: number; restSetIdx: number; wUnit: string }) {
+function RoundComplete({ rows, restExIdx, restSetIdx, wUnit, dUnit }: { rows: ActiveSessionExercise[]; restExIdx: number; restSetIdx: number; wUnit: string; dUnit: string }) {
   const { t } = useTranslation()
   const { colors, brand } = useTheme()
-  const effortText = useEffort(wUnit)
+  const effortText = useEffort(wUnit, dUnit)
   const g = groupOf(rows, restExIdx)
   const c = useGroupColors(groupColorIndex(rows, restExIdx))
   if (!g) return null
@@ -309,6 +309,7 @@ export function GymModeWorkout() {
 
   const settings = useSettingsStore((s) => s.settings)
   const wUnit = weightShort(settings.weight_unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const { colors, accent } = useTheme()
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
@@ -873,7 +874,7 @@ export function GymModeWorkout() {
       <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {roundView && restExIdx != null && restSetIdx != null ? (
           <View className="m-auto w-full items-center px-5 py-4">
-            <RoundComplete rows={session.exercises} restExIdx={restExIdx} restSetIdx={restSetIdx} wUnit={wUnit} />
+            <RoundComplete rows={session.exercises} restExIdx={restExIdx} restSetIdx={restSetIdx} wUnit={wUnit} dUnit={dUnit} />
           </View>
         ) : (
         <View className={`m-auto w-full items-center px-5 ${restingHere ? 'gap-4 py-2' : 'gap-6 py-4'}`}>
@@ -917,6 +918,7 @@ export function GymModeWorkout() {
             type={type}
             variant="tiles"
             unit={wUnit}
+            distanceUnit={dUnit}
             value={{
               weight: displayWeight(set.actual_weight, wUnit),
               reps: set.actual_reps,

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router } from 'expo-router'
 import { AlertCircle, BookOpen, CalendarDays, FileText } from '../../../src/components/ui/icons'
-import { useAsyncAction, displayToLbs, hasWorkoutExercises, weightShort, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, displayToLbs, hasWorkoutExercises, weightShort, defaultDistanceUnit, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Field, PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { KeyboardDoneAccessory } from '../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramDaysEditor } from '../../../src/components/programs/ProgramDaysEditor'
@@ -30,6 +30,7 @@ export default function AddProgram() {
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const wUnit = weightShort(settings.weight_unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const { brand, isDark } = useTheme()
   const { lg } = useBreakpoint()
   // Web from lg: the form actions size to their labels.
@@ -157,6 +158,7 @@ export default function AddProgram() {
               pickerExercises={pickerExercises}
               onCacheExercise={cacheExercise}
               unit={wUnit}
+              distanceUnit={dUnit}
               restSecondsDefault={settings.rest_seconds_default ?? 90}
               inputAccessoryViewID={KEYPAD_DONE_ID}
             />

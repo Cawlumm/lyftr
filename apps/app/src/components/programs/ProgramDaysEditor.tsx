@@ -14,6 +14,7 @@ interface Props {
   pickerExercises: Record<number, Exercise>
   onCacheExercise: (ex: Exercise) => void
   unit: string
+  distanceUnit?: string
   restSecondsDefault: number
   inputAccessoryViewID?: string
 }
@@ -31,7 +32,7 @@ const MOVE_DOWN = { ...ARROW, paddingBottom: 6, marginBottom: -6 }
 // workout day expands to the (unchanged) per-day exercise editor. The array operations
 // come from @lyftr/shared — only the `expanded` row bookkeeping below is mobile's.
 export function ProgramDaysEditor({
-  days, onChange, pickerExercises, onCacheExercise, unit, restSecondsDefault, inputAccessoryViewID,
+  days, onChange, pickerExercises, onCacheExercise, unit, distanceUnit, restSecondsDefault, inputAccessoryViewID,
 }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
@@ -135,6 +136,7 @@ export function ProgramDaysEditor({
                   pickerExercises={pickerExercises}
                   onCacheExercise={onCacheExercise}
                   unit={unit}
+                  distanceUnit={distanceUnit}
                   restSecondsDefault={restSecondsDefault}
                   inputAccessoryViewID={inputAccessoryViewID}
                 />

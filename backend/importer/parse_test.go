@@ -21,8 +21,8 @@ func load(t *testing.T, name string) *File {
 
 func TestSetRowsComma(t *testing.T) {
 	f := load(t, "set_rows_comma.csv")
-	if f.Format != FormatSetRows || f.Unit != "" {
-		t.Fatalf("format %q unit %q, want set_rows and no unit (header says only Weight)", f.Format, f.Unit)
+	if f.Format != FormatSetRows || f.Unit != "" || !f.NeedsDistanceUnit || f.DistanceUnit != "" {
+		t.Fatalf("format %q unit %q distance %q needs %v, want set_rows and no units (headers say only Weight and Distance)", f.Format, f.Unit, f.DistanceUnit, f.NeedsDistanceUnit)
 	}
 	if len(f.Workouts) != 2 {
 		t.Fatalf("workouts = %d", len(f.Workouts))
@@ -39,8 +39,12 @@ func TestSetRowsComma(t *testing.T) {
 		t.Errorf("bench = %+v", bench)
 	}
 	run := f.Workouts[1]
-	if run.Duration != 2700 || run.Exercises[0].Sets[0].Distance != 5000 || run.Exercises[0].Sets[0].Seconds != 1500 {
+	if run.Duration != 2700 || run.Exercises[0].Sets[0].Distance != 5 || run.Exercises[0].Sets[0].Seconds != 1500 {
 		t.Errorf("run = %+v", run)
+	}
+	ScaleDistance(f, "km")
+	if f.NeedsDistanceUnit || f.Workouts[1].Exercises[0].Sets[0].Distance != 5000 {
+		t.Errorf("scaled run = %+v needs %v", f.Workouts[1].Exercises[0].Sets[0], f.NeedsDistanceUnit)
 	}
 	// Zero reps, weight and distance are absent, not values.
 	if s := run.Exercises[1].Sets[0]; s.Reps != 0 || s.Weight != 0 || s.Seconds != 60 {
@@ -136,6 +140,27 @@ func TestSupersetIDReusedAfterAGapIsANewGroup(t *testing.T) {
 	}
 	if want := []int{1, 1, 0, 2}; len(got) != 4 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] || got[3] != want[3] {
 		t.Errorf("groups = %v, want %v", got, want)
+	}
+}
+
+func TestSetRowsDistanceHeaderNamesTheUnit(t *testing.T) {
+	csv := "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,Distance (km),Seconds\n" +
+		"2026-03-01 18:30:00,Run,25m,Running,1,0,0,5,1500\n"
+	f, err := Parse([]byte(csv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.NeedsDistanceUnit || f.DistanceUnit != "km" || f.Workouts[0].Exercises[0].Sets[0].Distance != 5000 {
+		t.Errorf("km header: needs %v unit %q distance %v", f.NeedsDistanceUnit, f.DistanceUnit, f.Workouts[0].Exercises[0].Sets[0].Distance)
+	}
+	csv = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight (lb),Reps,Distance (mi),Seconds\n" +
+		"2026-03-01 18:30:00,Run,25m,Running,1,0,0,1,600\n"
+	f, err = Parse([]byte(csv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.NeedsDistanceUnit || f.DistanceUnit != "mi" || f.Workouts[0].Exercises[0].Sets[0].Distance != 1609.34 {
+		t.Errorf("mi header: needs %v unit %q distance %v", f.NeedsDistanceUnit, f.DistanceUnit, f.Workouts[0].Exercises[0].Sets[0].Distance)
 	}
 }
 

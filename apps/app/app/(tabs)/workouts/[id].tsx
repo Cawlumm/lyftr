@@ -4,7 +4,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router'
 import {
   ChevronRight, Clock, Layers, Pencil, Route, TimerOff, Trash2, TrendingUp,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, displayVolume, displayWeight, weightShort, type Workout, workoutDay, calcVolume, countWorkingSets, countsForWeightStats, exerciseDistance, exerciseVolume, formatDay, formatDistance, formatNumber, workoutDistance, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, displayVolume, displayWeight, weightShort, defaultDistanceUnit, type Workout, workoutDay, calcVolume, countWorkingSets, countsForWeightStats, exerciseDistance, exerciseVolume, formatDay, formatDistance, formatNumber, workoutDistance, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
 import { PRESS, interactive } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
@@ -31,6 +31,7 @@ export default function WorkoutDetail() {
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const wUnit = weightShort(settings.weight_unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const restOn = settings.rest_enabled ?? true
   const { colors } = useTheme()
 
@@ -107,7 +108,7 @@ export default function WorkoutDetail() {
       ? [{ key: 'volume', Icon: TrendingUp, label: t('workouts.detail.volume'), value: totalVolume > 0 ? formatNumber(totalVolume, { decimals: 0, grouped: true }) : '—', unit: totalVolume > 0 ? wUnit : undefined }]
       : []),
     ...(distanceM > 0
-      ? [{ key: 'distance', Icon: Route, label: t('workouts.detail.distance'), value: formatDistance(distanceM, wUnit) }]
+      ? [{ key: 'distance', Icon: Route, label: t('workouts.detail.distance'), value: formatDistance(distanceM, dUnit) }]
       : []),
   ]
   const perRow = !bp.sm && stats.length === 4 ? 2 : stats.length
@@ -210,7 +211,7 @@ export default function WorkoutDetail() {
               const setsSummary = [
                 t('common.count.sets', { count: countWorkingSets({ exercises: [ex] }) }),
                 ...(exVol > 0 ? [`${formatNumber(exVol, { decimals: 0, grouped: true })} ${wUnit}`] : []),
-                ...(exDistance > 0 ? [formatDistance(exDistance, wUnit)] : []),
+                ...(exDistance > 0 ? [formatDistance(exDistance, dUnit)] : []),
               ].join(' · ')
 
               return (
@@ -250,7 +251,7 @@ export default function WorkoutDetail() {
                     <View className="flex-row items-center gap-2 px-4 pb-4 pt-3 border-t border-surface-border/50">
                       <View className="flex-1 flex-row flex-wrap gap-1.5">
                         {sets.map((set, i) => (
-                          <SetChip key={i} set={set} isBest={countsForWeightStats(set) && set.weight === maxWeightLbs && maxWeightLbs > 0} unit={wUnit} />
+                          <SetChip key={i} set={set} isBest={countsForWeightStats(set) && set.weight === maxWeightLbs && maxWeightLbs > 0} unit={wUnit} distanceUnit={dUnit} />
                         ))}
                       </View>
                       {restOn && !slot.grouped && <ReadOnlyRest place={null} restSeconds={ex.rest_seconds} />}

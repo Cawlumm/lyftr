@@ -4,9 +4,9 @@ import { AppText } from '../ui'
 
 // One logged set on the workout detail, written by the fields it holds. A warm-up gets a "W"
 // badge and a spoken label, never a colour alone, and is never drawn as the best set.
-export function SetChip({ set, isBest, unit }: { set: WorkoutSet; isBest: boolean; unit: string }) {
+export function SetChip({ set, isBest, unit, distanceUnit }: { set: WorkoutSet; isBest: boolean; unit: string; distanceUnit?: string }) {
   const { t } = useTranslation()
-  const text = formatSet(set, { unit, t })
+  const text = formatSet(set, { unit, distanceUnit, t })
   const warmup = !!set.is_warmup
   const best = isBest && !warmup
   const rpe = set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : ''

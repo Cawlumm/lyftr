@@ -41,6 +41,8 @@ interface Props {
   restSeconds: number
   /** Display unit short label (lb/kg) — shown once in the column header, not per row. */
   unit: string
+  /** km or mi for distance columns. Absent, distance follows the weight pairing. */
+  distanceUnit?: string
   onRemove: (index: number) => void
   onNotesChange: (index: number, text: string) => void
   onAddSet: (index: number) => void
@@ -80,7 +82,7 @@ const COL_DELETE = 'w-9'
 // disclosure: hidden behind a "Note" toggle until they exist. Purely
 // presentational — all state stays in the owning screen.
 function ExerciseFormCardBase({
-  index, exercise, notes, sets, restSeconds, unit,
+  index, exercise, notes, sets, restSeconds, unit, distanceUnit,
   onRemove, onNotesChange, onAddSet, onRemoveSet, onSetWarmup, onSetRpe, onUpdateSet, onRestChange,
   inputAccessoryViewID, supersetLetter, supersetPosition, supersetTotal, supersetColor = 0, onSuperset, typedSets = false,
 }: Props) {
@@ -157,7 +159,7 @@ function ExerciseFormCardBase({
         <View className="flex-row items-center gap-2">
           <View className={`${COL_SET} items-center`}><Label>{t('workouts.form.set')}</Label></View>
           {columns.map((f) => (
-            <View key={f} className="flex-1 items-center"><Label>{setColumnLabel(f, unit, t)}</Label></View>
+            <View key={f} className="flex-1 items-center"><Label>{setColumnLabel(f, unit, t, false, distanceUnit)}</Label></View>
           ))}
           <View className={COL_DELETE} />
         </View>
@@ -179,6 +181,7 @@ function ExerciseFormCardBase({
               variant="row"
               compact
               unit={unit}
+              distanceUnit={distanceUnit}
               value={set}
               onChange={(field: SetField, v: number) => onUpdateSet(index, setIdx, field, String(v))}
               labels={labels}
@@ -303,6 +306,7 @@ interface ListProps<T extends FormRow> extends CardHandlers {
   rowKeys: string[]
   pickerExercises: Record<number, Exercise>
   unit: string
+  distanceUnit?: string
   /** Applies a pure rewrite of the row list (link, move, unlink) to the owner's state. */
   onRewrite: (fn: (rows: T[]) => T[]) => void
   inputAccessoryViewID?: string
@@ -313,7 +317,7 @@ interface ListProps<T extends FormRow> extends CardHandlers {
 // members (connector between members, rest footer after the last). Linking lives in each card's
 // menu and in the "+ Superset" pill between unlinked neighbours; both open the same sheet.
 export function ExerciseFormList<T extends FormRow>({
-  exercises, rowKeys, pickerExercises, unit, onRewrite, inputAccessoryViewID, typedSets, ...handlers
+  exercises, rowKeys, pickerExercises, unit, distanceUnit, onRewrite, inputAccessoryViewID, typedSets, ...handlers
 }: ListProps<T>) {
   const { t } = useTranslation()
   const [sheet, setSheet] = useState<{ index: number; preselect?: number } | null>(null)
@@ -348,6 +352,7 @@ export function ExerciseFormList<T extends FormRow>({
       sets={exercises[i].sets}
       restSeconds={exercises[i].rest_seconds ?? 90}
       unit={unit}
+      distanceUnit={distanceUnit}
       inputAccessoryViewID={inputAccessoryViewID}
       typedSets={typedSets}
       supersetLetter={g?.letter}

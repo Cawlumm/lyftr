@@ -792,6 +792,62 @@ func TestAlterMigrations_addsDisplayNameToAnExistingSettingsRow(t *testing.T) {
 	}
 }
 
+// The distance_unit column (#306) is in the base schema, so a fresh install never
+// exercises the ALTER path. Dropping it reproduces a pre-#306 database: kg rows
+// come out km and lbs rows mi, today's pairing, and a later boot does not rewrite
+// a choice the person has already made.
+func TestAlterMigrations_addsDistanceUnitFromTheWeightPairing(t *testing.T) {
+	setupMigrationTestDB(t)
+
+	if _, err := DB.Exec(`ALTER TABLE user_settings DROP COLUMN distance_unit`); err != nil {
+		t.Fatalf("make the schema look pre-#306: %v", err)
+	}
+
+	kgUser, err := DB.Exec(`INSERT INTO users (email, password_hash) VALUES ('mig306kg@example.com', 'x')`)
+	if err != nil {
+		t.Fatalf("seed kg user: %v", err)
+	}
+	kgID, _ := kgUser.LastInsertId()
+	if _, err := DB.Exec(`INSERT INTO user_settings (user_id, weight_unit) VALUES (?, 'kg')`, kgID); err != nil {
+		t.Fatalf("seed kg settings: %v", err)
+	}
+	lbUser, err := DB.Exec(`INSERT INTO users (email, password_hash) VALUES ('mig306lb@example.com', 'x')`)
+	if err != nil {
+		t.Fatalf("seed lb user: %v", err)
+	}
+	lbID, _ := lbUser.LastInsertId()
+	if _, err := DB.Exec(`INSERT INTO user_settings (user_id, weight_unit) VALUES (?, 'lbs')`, lbID); err != nil {
+		t.Fatalf("seed lb settings: %v", err)
+	}
+
+	alterMigrations()
+
+	var kgDist, lbDist, kgWeight string
+	if err := DB.QueryRow(`SELECT distance_unit, weight_unit FROM user_settings WHERE user_id = ?`, kgID).Scan(&kgDist, &kgWeight); err != nil {
+		t.Fatalf("read kg: %v", err)
+	}
+	if kgDist != "km" || kgWeight != "kg" {
+		t.Fatalf("kg row = %q %q, want km and kg", kgDist, kgWeight)
+	}
+	if err := DB.QueryRow(`SELECT distance_unit FROM user_settings WHERE user_id = ?`, lbID).Scan(&lbDist); err != nil {
+		t.Fatalf("read lb: %v", err)
+	}
+	if lbDist != "mi" {
+		t.Fatalf("lbs distance_unit = %q, want mi", lbDist)
+	}
+
+	if _, err := DB.Exec(`UPDATE user_settings SET distance_unit = 'mi' WHERE user_id = ?`, kgID); err != nil {
+		t.Fatalf("choose mi: %v", err)
+	}
+	alterMigrations()
+	if err := DB.QueryRow(`SELECT distance_unit FROM user_settings WHERE user_id = ?`, kgID).Scan(&kgDist); err != nil {
+		t.Fatalf("read after second boot: %v", err)
+	}
+	if kgDist != "mi" {
+		t.Fatalf("distance_unit = %q after re-running migrations, want the chosen mi", kgDist)
+	}
+}
+
 func emailIndexCount(t *testing.T) int {
 	t.Helper()
 	var n int

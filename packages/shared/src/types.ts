@@ -12,6 +12,9 @@ export interface User {
 export interface UserSettings {
   user_id: number
   weight_unit: 'lbs' | 'kg'
+  // km or mi. Absent from a server older than the setting: read it with distanceUnitOf,
+  // which then follows the weight pairing (kg -> km, lbs -> mi).
+  distance_unit?: 'km' | 'mi'
   calorie_target: number
   protein_target: number
   carb_target: number
@@ -590,6 +593,7 @@ export type ImportMappingChoice = number | { new: ImportNewExercise }
 
 export interface ImportOptions {
   unit?: 'kg' | 'lb'
+  distance_unit?: 'km' | 'mi'
   date_order?: 'dmy' | 'mdy'
   /** Keyed by the exercise name as written in the file (`source_name`). */
   mapping?: Record<string, ImportMappingChoice>
@@ -631,6 +635,9 @@ export interface ImportPreview {
   /** The unit the server will use: the file's own, the one sent, or '' when still needed. */
   unit: 'kg' | 'lb' | ''
   needs_unit: boolean
+  /** The distance unit the server will use: the file's own, the one sent, or '' when still needed. Absent from an older server. */
+  distance_unit?: 'km' | 'mi' | 'm' | ''
+  needs_distance_unit?: boolean
   needs_date_order: boolean
   workouts: number
   sets: number
