@@ -9,7 +9,7 @@ import {
 import {
   Activity, ArrowRight, BookOpen, ChevronRight, CloudOff, Dumbbell, Flame, Play, Plus, Scale, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
-import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, defaultDistanceUnit, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, Toast, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
@@ -114,6 +114,7 @@ export default function Dashboard() {
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const unit = settings.weight_unit
   const wUnit = weightShort(unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const { colors, accent, brand, isDark, mode } = useTheme()
 
   // Consistency heatmap cell fill — explicit hex (not NativeWind opacity classes, which
@@ -586,7 +587,7 @@ export default function Dashboard() {
           <View className="gap-2.5">
             {exs.slice(0, 4).map((ex, i) => {
               const sets = ex.sets ?? []
-              const summary = summarizeSets(sets, trackingTypeOf(ex.exercise), { unit: wUnit, t })
+              const summary = summarizeSets(sets, trackingTypeOf(ex.exercise), { unit: wUnit, distanceUnit: dUnit, t })
               return (
                 <View key={ex.id ?? i} className="flex-row items-center gap-2.5">
                   <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} size="row" />

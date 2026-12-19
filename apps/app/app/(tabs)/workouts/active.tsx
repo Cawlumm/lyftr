@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
 import { router } from 'expo-router'
 import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
-import { currentRound, exerciseDone, sessionProgress, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { currentRound, exerciseDone, sessionProgress, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, defaultDistanceUnit, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { KeyboardAvoid, useKeyboardUp } from '../../../src/components/ui/KeyboardAvoid'
@@ -64,6 +64,7 @@ export default function ActiveWorkout() {
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const wUnit = weightShort(settings.weight_unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const { colors, accent } = useTheme()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -328,6 +329,7 @@ export default function ActiveWorkout() {
                 isActive={exIdx === activeExIdx}
                 isLast={exIdx === rows.length - 1}
                 wUnit={wUnit}
+                dUnit={dUnit}
                 weightUnit={settings.weight_unit}
                 onCardLayout={handleCardLayout}
                 onRemoveExercise={removeExercise}

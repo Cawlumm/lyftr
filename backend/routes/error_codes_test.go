@@ -203,6 +203,19 @@ func TestSettingsErrorsCarryCodes(t *testing.T) {
 		t.Errorf("violation = %v", v)
 	}
 
+	code, body = put(map[string]any{"distance_unit": "yards"})
+	wantError(t, "distance unit", code, body, 400, "INVALID_FIELDS", "Distance unit must be one of: km, mi.")
+	params, _ = body["params"].(map[string]any)
+	vs, _ = params["violations"].([]any)
+	if len(vs) != 1 {
+		t.Fatalf("distance violations = %v", params)
+	}
+	v, _ = vs[0].(map[string]any)
+	vp, _ = v["params"].(map[string]any)
+	if v["code"] != "NOT_AN_OPTION" || vp["field"] != "distance_unit" || vp["options"] != "km, mi" {
+		t.Errorf("distance violation = %v", v)
+	}
+
 	code, body = put(map[string]any{"timezone": "Mars/Base"})
 	wantError(t, "unknown zone", code, body, 400, "UNKNOWN_TIMEZONE", "Unknown timezone: Mars/Base.")
 	if p, _ := body["params"].(map[string]any); p["timezone"] != "Mars/Base" {

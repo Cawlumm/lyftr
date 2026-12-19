@@ -12,6 +12,8 @@ interface Props {
   workout: Workout
   /** Display unit short label ('lb' | 'kg') — volume converts from server lbs. */
   unit: string
+  /** km or mi. Absent, distance follows the weight pairing. */
+  distanceUnit?: string
   onPress: () => void
   /** Called after a successful server delete — the screen reloads the list (web parity). */
   onDeleted: (id: number) => void
@@ -23,7 +25,8 @@ interface Props {
 // Purpose-built card (richer than ListRow): thumbnail, name/date/meta lines, chevron
 // AND a kebab (⋮) menu. Mirrors the web card's mobile kebab → options (Edit / Delete);
 // the menu is a native ActionSheet and Delete routes through the shared ConfirmSheet.
-export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props) {
+export function WorkoutCard({ workout, unit, distanceUnit, onPress, onDeleted, status }: Props) {
+  const dUnit = distanceUnit ?? unit
   const { t } = useTranslation()
   const { colors } = useTheme()
   const [confirming, setConfirming] = useState(false)
@@ -57,7 +60,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
   const distanceMeta = (
     <View className="flex-row items-center gap-1">
       <Route size={12} color={colors.txMuted} />
-      <AppText variant="caption" color="muted" numberOfLines={1}>{formatDistance(distanceM, unit)}</AppText>
+      <AppText variant="caption" color="muted" numberOfLines={1}>{formatDistance(distanceM, dUnit)}</AppText>
     </View>
   )
 
@@ -225,7 +228,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
               {distanceM > 0 ? (
                 <View className="mt-1.5 flex-row items-center gap-1">
                   <Route size={12} color={colors.txMuted} />
-                  <AppText variant="caption" color="muted">{formatDistance(distanceM, unit)}</AppText>
+                  <AppText variant="caption" color="muted">{formatDistance(distanceM, dUnit)}</AppText>
                 </View>
               ) : null}
             </View>

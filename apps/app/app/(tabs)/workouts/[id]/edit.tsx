@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   AlertCircle, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, defaultDistanceUnit, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, ErrorState, Field, Loading, PageHeader, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { interactive } from '../../../../src/components/ui/interaction'
@@ -54,6 +54,7 @@ export default function EditWorkout() {
   const settings = useSettingsStore((s) => s.settings)
   const settingsGate = useSettingsReady()
   const wUnit = weightShort(settings.weight_unit)
+  const dUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   const { brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
   // Below 360 the half-width duration stepper has no room for three digits and "min": stack Date and Duration.
@@ -377,6 +378,7 @@ export default function EditWorkout() {
                 rowKeys={rowKeys}
                 pickerExercises={pickerExercises}
                 unit={wUnit}
+                distanceUnit={dUnit}
                 onRewrite={rewriteExercises}
                 onRemove={removeExercise}
                 onNotesChange={updateExNotes}

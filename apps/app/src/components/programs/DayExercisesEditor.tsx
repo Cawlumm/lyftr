@@ -18,6 +18,7 @@ interface Props {
   pickerExercises: Record<number, Exercise>
   onCacheExercise: (ex: Exercise) => void
   unit: string
+  distanceUnit?: string
   restSecondsDefault: number
   inputAccessoryViewID?: string
 }
@@ -27,7 +28,7 @@ interface Props {
 // ProgramDaysEditor owns its own instance instead of the screen owning one flat
 // exercises array. Port of web/components/programs/DayExercisesEditor.tsx.
 export function DayExercisesEditor({
-  exercises, onChange, pickerExercises, onCacheExercise, unit, restSecondsDefault, inputAccessoryViewID,
+  exercises, onChange, pickerExercises, onCacheExercise, unit, distanceUnit, restSecondsDefault, inputAccessoryViewID,
 }: Props) {
   const { t } = useTranslation()
   const { accent } = useTheme()
@@ -105,6 +106,7 @@ export function DayExercisesEditor({
             rowKeys={rowKeys}
             pickerExercises={pickerExercises}
             unit={unit}
+            distanceUnit={distanceUnit}
             onRewrite={rewrite}
             onRemove={removeExercise}
             onNotesChange={updateExNotes}

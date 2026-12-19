@@ -89,6 +89,12 @@ describe('formatSet', () => {
   it('formatSet shows miles for lbs', () => {
     expect(formatSet({ distance: 1609.344 }, { unit: 'lbs', t })).toBe('1 mi')
   })
+
+  it('formatSet uses an explicit distance unit over the weight pairing', () => {
+    expect(formatSet({ distance: 5000 }, { unit: 'kg', distanceUnit: 'mi', t })).toBe('3.11 mi')
+    expect(formatSet({ distance: 1609.344 }, { unit: 'lbs', distanceUnit: 'km', t })).toBe('1.61 km')
+    expect(paceLabel(5000, 1560, 'mi')).toBe('8:22 /mi')
+  })
 })
 
 describe('paceLabel', () => {

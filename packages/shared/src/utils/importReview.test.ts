@@ -11,7 +11,7 @@ const ex = (over: Partial<ImportPreviewExercise>): ImportPreviewExercise => ({
   source_name: 'X', count: 3, workouts: 1, match: null, suggestions: [], new_guess: null, ...over,
 })
 const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
-  format: 'set_rows', unit: 'kg', needs_unit: false, needs_date_order: false, workouts: 4, sets: 20,
+  format: 'set_rows', unit: 'kg', needs_unit: false, needs_distance_unit: false, needs_date_order: false, workouts: 4, sets: 20,
   first_date: '2026-01-01', last_date: '2026-02-01', already_imported: 0, exercises: [], warnings: [], ...over,
 })
 const guess = { muscle_group: 'chest', category: 'strength', equipment: 'barbell' }
@@ -71,11 +71,13 @@ describe('buildMapping', () => {
 })
 
 describe('reviewBlockers', () => {
-  const base = { unit: null, dateOrder: null, choices: {} }
+  const base = { unit: null, distanceUnit: null, dateOrder: null, choices: {} }
   it('unit, date order, unset exercise, nothing new', () => {
     expect(reviewBlockers({ ...base, preview: preview() })).toEqual([])
     expect(reviewBlockers({ ...base, preview: preview({ needs_unit: true, unit: '' }) })).toEqual(['unit'])
     expect(reviewBlockers({ ...base, unit: 'lb', preview: preview({ needs_unit: true, unit: '' }) })).toEqual([])
+    expect(reviewBlockers({ ...base, preview: preview({ needs_distance_unit: true, distance_unit: '' }) })).toEqual(['distance_unit'])
+    expect(reviewBlockers({ ...base, distanceUnit: 'mi', preview: preview({ needs_distance_unit: true, distance_unit: '' }) })).toEqual([])
     expect(reviewBlockers({ ...base, preview: preview({ needs_date_order: true }) })).toEqual(['date_order'])
     expect(reviewBlockers({ ...base, dateOrder: 'mdy', preview: preview({ needs_date_order: true }) })).toEqual([])
     expect(reviewBlockers({ ...base, preview: preview(), choices: { A: { kind: 'unset' } } })).toEqual(['exercises'])
@@ -94,20 +96,22 @@ describe('reviewBlockers', () => {
   it('names a catalog key per blocker', () => {
     expect(blockerKey('date_order')).toBe('settings.data.import.blockers.dateOrder')
     expect(blockerKey('unit')).toBe('settings.data.import.blockers.unit')
+    expect(blockerKey('distance_unit')).toBe('settings.data.import.blockers.distanceUnit')
   })
 })
 
 describe('buildOptions', () => {
   it('sends unit and date_order only when the preview asked', () => {
     const choices = { B: { kind: 'existing' as const, id: 7, name: 'Row' } }
-    expect(buildOptions({ preview: preview(), unit: 'lb', dateOrder: 'dmy', choices: {} })).toEqual({})
-    expect(buildOptions({ preview: preview({ needs_unit: true, needs_date_order: true }), unit: 'lb', dateOrder: 'dmy', choices }))
-      .toEqual({ unit: 'lb', date_order: 'dmy', mapping: { B: 7 } })
-    expect(buildOptions({ preview: preview({ needs_unit: true }), unit: null, dateOrder: null, choices: {} })).toEqual({})
+    expect(buildOptions({ preview: preview(), unit: 'lb', distanceUnit: 'mi', dateOrder: 'dmy', choices: {} })).toEqual({})
+    expect(buildOptions({ preview: preview({ needs_unit: true, needs_distance_unit: true, needs_date_order: true }), unit: 'lb', distanceUnit: 'mi', dateOrder: 'dmy', choices }))
+      .toEqual({ unit: 'lb', distance_unit: 'mi', date_order: 'dmy', mapping: { B: 7 } })
+    expect(buildOptions({ preview: preview({ needs_unit: true }), unit: null, distanceUnit: null, dateOrder: null, choices: {} })).toEqual({})
   })
   it('previewOptions sends what has been picked', () => {
     expect(previewOptions(null, null)).toEqual({})
     expect(previewOptions('kg', 'mdy')).toEqual({ unit: 'kg', date_order: 'mdy' })
+    expect(previewOptions('kg', 'mdy', 'mi')).toEqual({ unit: 'kg', date_order: 'mdy', distance_unit: 'mi' })
   })
 })
 

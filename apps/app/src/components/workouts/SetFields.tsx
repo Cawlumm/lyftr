@@ -4,7 +4,7 @@ import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import {
   PLATE_STEP, REP_STEP, applyDurationInput, type DurationEdit, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
-  metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
+  distanceUnitOf, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
   useTranslation, MAX_DURATION_SECONDS, type TrackingType,
 } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
@@ -33,13 +33,14 @@ export const setFieldColumns = (type: TrackingType): SetField[] => FIELD_ORDER.f
 export const NARROW_WIDTH = 360
 export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
 
-// The column header for a field; `unit` is the weight unit (kg or lb), distance follows it.
+// The column header for a field; `unit` is the weight unit (kg or lb). Distance uses
+// `distanceUnit` when given, else today's pairing from the weight unit.
 // `short` is for narrow phones, where a full header would wrap over two lines.
-export function setColumnLabel(field: SetField, unit: string, t: TFunction, short = false): string {
+export function setColumnLabel(field: SetField, unit: string, t: TFunction, short = false, distanceUnit?: string): string {
   switch (field) {
     case 'weight': return short ? t('workouts.form.weightShort', { unit }) : t('common.weightWithUnit', { unit })
     case 'reps': return t('workouts.form.reps')
-    case 'distance': return t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
+    case 'distance': return t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: distanceUnitOf(distanceUnit ?? unit) })
     case 'duration': return t('workouts.form.time')
   }
 }
@@ -58,6 +59,8 @@ function valueText(field: SetField, v: SetFieldValues, unit: string): string {
   if (!(n > 0)) return ''
   return String(field === 'distance' ? round2(metersToDisplay(n, unit)) : n)
 }
+
+const distanceOf = (unit: string, distanceUnit?: string) => distanceUnit ?? unit
 
 // What state gets for a typed value: reps and weight as today (whole / decimal), the
 // distance converted to meters, a duration already seconds.
@@ -81,8 +84,10 @@ interface Props {
   type: TrackingType
   value: SetFieldValues
   onChange: (field: SetField, value: number) => void
-  /** The weight unit (kg or lb); distance is km or mi to match. */
+  /** The weight unit (kg or lb). */
   unit: string
+  /** km or mi. Absent, distance follows the weight pairing (kg -> km, lb -> mi). */
+  distanceUnit?: string
   variant: 'row' | 'tiles'
   /** Row only. Forms are compact (a 36 px cell that selects its text on focus); the live list keeps the 44 px cell, where a tap lands where it was aimed. */
   compact?: boolean
@@ -118,7 +123,8 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, labels, inputAccessoryViewID, onNext }: RowProps) {
+function RowFields({ fields, refs, value, onChange, unit, distanceUnit, compact = false, disabled, placeholders, labels, inputAccessoryViewID, onNext }: RowProps) {
+  const dUnit = distanceOf(unit, distanceUnit)
   const { colors } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
@@ -150,9 +156,9 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                 <NumberCell
                   {...common}
                   mode={field === 'reps' ? 'numeric' : 'decimal'}
-                  text={valueText(field, value, unit)}
+                  text={valueText(field, value, field === 'distance' ? dUnit : unit)}
                   tolerance={field === 'distance' ? DISTANCE_TOLERANCE : 0}
-                  onChange={(text) => onChange(field, fromText(field, text, unit))}
+                  onChange={(text) => onChange(field, fromText(field, text, field === 'distance' ? dUnit : unit))}
                 />
               )}
           </View>
@@ -277,15 +283,16 @@ function useDistanceTileText(meters: number, unit: string): [string, (typed: str
   return [typed && trimNoise(parseDistanceInput(typed, unit)) === meters ? typed : shown, setTyped]
 }
 
-function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
+function TileFields({ fields, value, onChange, unit, distanceUnit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
   const { t } = useTranslation()
-  const [distanceText, setDistanceTyped] = useDistanceTileText(value.distance ?? 0, unit)
+  const dUnit = distanceOf(unit, distanceUnit)
+  const [distanceText, setDistanceTyped] = useDistanceTileText(value.distance ?? 0, dUnit)
 
   const step = (field: SetField, delta: number) => {
     if (field === 'reps') onChange('reps', Math.round(clampStep(value.reps ?? 0, delta, { min: 0 })))
     else if (field === 'weight') onChange('weight', clampStep(value.weight ?? 0, delta, { min: 0 }))
     else if (field === 'duration') onChange('duration', Math.min(MAX_DURATION_SECONDS, Math.max(0, (value.duration ?? 0) + delta)))
-    else onChange('distance', displayToMeters(clampStep(round2(metersToDisplay(value.distance ?? 0, unit)), delta, { min: 0 }), unit))
+    else onChange('distance', displayToMeters(clampStep(round2(metersToDisplay(value.distance ?? 0, dUnit)), delta, { min: 0 }), dUnit))
   }
 
   const steps: Record<SetField, number> = { weight: PLATE_STEP, reps: REP_STEP, distance: DISTANCE_STEP, duration: TIME_STEP }
@@ -293,7 +300,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
   return (
     <View className="w-full flex-row items-stretch gap-3">
       {fields.map((field) => {
-        const label = field === 'reps' ? t('gym.labels.reps') : field === 'duration' ? t('gym.labels.time') : setColumnLabel(field, unit, t)
+        const label = field === 'reps' ? t('gym.labels.reps') : field === 'duration' ? t('gym.labels.time') : setColumnLabel(field, unit, t, false, dUnit)
         const name = t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[field])
         const placeholder = placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0')
         const key = `${field}-${resetKey}`
@@ -311,7 +318,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
                   value={field === 'distance' ? distanceText : valueText(field, value, unit)}
                   onChange={(text) => {
                     if (field === 'distance') setDistanceTyped(text)
-                    onChange(field, field === 'reps' ? Math.round(clampValue(text)) : field === 'weight' ? clampValue(text) : fromText(field, text, unit))
+                    onChange(field, field === 'reps' ? Math.round(clampValue(text)) : field === 'weight' ? clampValue(text) : fromText(field, text, field === 'distance' ? dUnit : unit))
                   }}
                   placeholder={placeholder}
                   disabled={disabled}

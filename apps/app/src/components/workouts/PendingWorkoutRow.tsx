@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
-import { idempotentWorkouts, useAsyncAction, useTranslation, weightShort, type OutboxEntry } from '@lyftr/shared'
+import { defaultDistanceUnit, idempotentWorkouts, useAsyncAction, useTranslation, weightShort, type OutboxEntry } from '@lyftr/shared'
 import { ActionSheet, Alert, AppText, ConfirmSheet } from '../ui'
 import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
 import { WorkoutCard } from './WorkoutCard'
@@ -11,7 +11,7 @@ import { outboxReason, pendingAsWorkout, serverHost, useCurrentServerUrl, usePen
 // A workout finished on this phone that the server does not have yet, drawn by the list's own
 // row (WorkoutCard) with a status icon. Not counted in stats, history or PRs until it uploads.
 // Tapping it opens what can be done with it.
-export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: string }) {
+export function PendingWorkoutRow({ entry, unit, distanceUnit }: { entry: OutboxEntry; unit: string; distanceUnit?: string }) {
   const { t } = useTranslation()
   const serverUrl = useCurrentServerUrl()
   const info = useServerInfo()
@@ -69,6 +69,7 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
       <WorkoutCard
         workout={workout}
         unit={unit}
+        distanceUnit={distanceUnit}
         onPress={() => setMenuOpen(true)}
         onDeleted={() => {}}
         status={status}
@@ -108,11 +109,13 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
 // failed to load): they are local, so they never wait for the server.
 export function PendingWorkouts() {
   const entries = usePendingUploads()
-  const unit = weightShort(useSettingsStore((s) => s.settings.weight_unit))
+  const settings = useSettingsStore((s) => s.settings)
+  const unit = weightShort(settings.weight_unit)
+  const distanceUnit = settings.distance_unit ?? defaultDistanceUnit(settings.weight_unit)
   if (!entries.length) return null
   return (
     <View className="gap-3">
-      {entries.map((e) => <PendingWorkoutRow key={e.client_id} entry={e} unit={unit} />)}
+      {entries.map((e) => <PendingWorkoutRow key={e.client_id} entry={e} unit={unit} distanceUnit={distanceUnit} />)}
     </View>
   )
 }

@@ -13,6 +13,7 @@ import {
   Minus,
   Moon,
   Plus,
+  Route,
   Scale,
   ShieldCheck,
   Star,
@@ -60,7 +61,7 @@ const REST_PRESETS = [60, 90, 120, 180]
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
 // toast on screen follows a live language switch.
-type ToastState = 'saved' | 'saveTargets' | 'changeUnit'
+type ToastState = 'saved' | 'saveTargets' | 'changeUnit' | 'changeDistanceUnit'
 
 export default function SettingsScreen() {
   const pillInset = useSessionPillInset()
@@ -147,6 +148,10 @@ export default function SettingsScreen() {
     await updateSettings({ weight_unit: unit })
   }, t('settings.targets.weightUnit.changeFailedShort'))
 
+  const changeDistanceUnit = useAsyncAction(async (unit: 'km' | 'mi') => {
+    await updateSettings({ distance_unit: unit })
+  }, t('settings.targets.distanceUnit.changeFailedShort'))
+
   const deleteAccount = useAsyncAction(async () => {
     await client.userAPI.deleteAccount(deletePassword)
     // Their queued workouts, weigh-ins and food go with the account; they could never upload again.
@@ -172,10 +177,15 @@ export default function SettingsScreen() {
     if (changeUnit.failureKey) setToast('changeUnit')
   }, [changeUnit.failureKey])
 
+  useEffect(() => {
+    if (changeDistanceUnit.failureKey) setToast('changeDistanceUnit')
+  }, [changeDistanceUnit.failureKey])
+
   const toastView: { variant: ToastVariant; title: string; description?: string } | null =
     toast === 'saved' ? { variant: 'success', title: t('settings.targets.saved') }
     : toast === 'saveTargets' ? { variant: 'error', title: t('settings.targets.saveFailed'), description: saveTargets.error }
     : toast === 'changeUnit' ? { variant: 'error', title: t('settings.targets.weightUnit.changeFailedTitle'), description: changeUnit.error }
+    : toast === 'changeDistanceUnit' ? { variant: 'error', title: t('settings.targets.distanceUnit.changeFailedTitle'), description: changeDistanceUnit.error }
     : null
 
   return (
@@ -373,6 +383,20 @@ export default function SettingsScreen() {
                   options={[
                     { value: 'lbs', label: 'lbs' },
                     { value: 'kg', label: 'kg' },
+                  ]}
+                />
+              }
+            />
+            <SettingsRow
+              icon={Route}
+              label={t('settings.targets.distanceUnit.label')}
+              below={
+                <SegmentedControl
+                  value={settings.distance_unit ?? (settings.weight_unit === 'kg' ? 'km' : 'mi')}
+                  onChange={(u) => { void changeDistanceUnit.run(u) }}
+                  options={[
+                    { value: 'km', label: 'km' },
+                    { value: 'mi', label: 'mi' },
                   ]}
                 />
               }

@@ -153,9 +153,14 @@ type File struct {
 	NeedsDateOrder bool
 	Format         Format
 	// Unit is "kg" or "lb" when a header names it, else "" and the caller must ask.
-	Unit     string
-	Workouts []Workout
-	Warnings Warnings
+	Unit string
+	// DistanceUnit is "m", "km" or "mi" when a header names it, else "" and the caller
+	// must ask when the file has a Distance column. Unnamed values stay as written until
+	// ScaleDistance converts them.
+	DistanceUnit      string
+	NeedsDistanceUnit bool
+	Workouts          []Workout
+	Warnings          Warnings
 }
 
 type columns struct {
@@ -231,7 +236,7 @@ func readColumns(header []string) (columns, Format, error) {
 		} else {
 			c.weight = indexOf(header, "weight")
 		}
-		c.distance = indexOf(header, "distance (meters)", "distance (m)", "distance")
+		c.distance = indexOf(header, "distance (meters)", "distance (m)", "distance (km)", "distance (kilometers)", "distance (mi)", "distance (miles)", "distance")
 	case indexOf(header, "title") >= 0 && indexOf(header, "start_time") >= 0 && indexOf(header, "exercise_title") >= 0:
 		f = FormatTypedSetRows
 		c.date, c.title = indexOf(header, "start_time"), indexOf(header, "title")
@@ -249,22 +254,24 @@ func readColumns(header []string) (columns, Format, error) {
 		} else if c.weight = indexOf(header, "weight_lbs", "weight_lb"); c.weight >= 0 {
 			c.unit = "lb"
 		}
-		c.distance = indexOf(header, "distance_meters", "distance_km", "distance_miles")
+		c.distance = indexOf(header, "distance_meters", "distance_km", "distance_miles", "distance_mi")
 	default:
 		return c, "", ErrUnknownFormat
 	}
 	if c.distance >= 0 {
 		switch header[c.distance] {
-		case "distance_km":
+		case "distance (meters)", "distance (m)", "distance_meters":
+			c.distanceUnit = "m"
+		case "distance (km)", "distance (kilometers)", "distance_km":
 			c.distanceUnit = "km"
-		case "distance_miles":
+		case "distance (mi)", "distance (miles)", "distance_miles", "distance_mi":
 			c.distanceUnit = "mi"
 		}
 	}
 	return c, f, nil
 }
 
-var metersPer = map[string]float64{"km": 1000, "mi": 1609.344}
+var metersPer = map[string]float64{"m": 1, "km": 1000, "mi": 1609.344}
 
 // FormulaLead reports whether a spreadsheet would run a cell opening this way as a formula.
 func FormulaLead(s string) bool {
@@ -530,7 +537,7 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &File{Format: format, Unit: cols.unit}
+	f := &File{Format: format, Unit: cols.unit, DistanceUnit: cols.distanceUnit, NeedsDistanceUnit: cols.distance >= 0 && cols.distanceUnit == ""}
 
 	type record struct {
 		row  []string
@@ -703,6 +710,9 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 		}
 		if v, ok := parseNumber(cell(row, cols.distance)); !ok {
 			bad("distance")
+		} else if cols.distanceUnit == "" {
+			// Unnamed: keep the file's number. ScaleDistance converts once the unit is known.
+			set.Distance = v
 		} else {
 			if m, scaled := metersPer[cols.distanceUnit]; scaled {
 				v *= m
@@ -759,4 +769,30 @@ func ParseWithOrderAt(data []byte, order string, now time.Time) (*File, error) {
 		return nil, ErrEmptyFile
 	}
 	return f, nil
+}
+
+// ScaleDistance converts unnamed Distance values into meters. Named columns are already
+// meters after Parse. A value over MaxSetDistanceMeters is cleared and warned, matching
+// the named-column path.
+func ScaleDistance(f *File, unit string) {
+	m, ok := metersPer[unit]
+	if !ok || f == nil || !f.NeedsDistanceUnit {
+		return
+	}
+	for wi := range f.Workouts {
+		for ei := range f.Workouts[wi].Exercises {
+			sets := f.Workouts[wi].Exercises[ei].Sets
+			for si := range sets {
+				v := math.Round(sets[si].Distance*m*100) / 100
+				if v > models.MaxSetDistanceMeters {
+					sets[si].Distance = 0
+					f.Warnings.Add(WarnUnreadableValue, "distance")
+				} else {
+					sets[si].Distance = v
+				}
+			}
+		}
+	}
+	f.DistanceUnit = unit
+	f.NeedsDistanceUnit = false
 }

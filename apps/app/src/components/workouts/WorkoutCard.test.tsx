@@ -33,6 +33,12 @@ describe('WorkoutCard', () => {
     expect(screen.queryByText(/ kg$/)).toBeNull()
   })
 
+  it('WorkoutCard shows miles when the distance unit is mi even for a kg account', async () => {
+    const w = workout([ex([{ reps: 0, weight: 0, duration: 1500, distance: 1609.344 }])])
+    await render(<WorkoutCard workout={w} unit="kg" distanceUnit="mi" onPress={() => {}} onDeleted={() => {}} />)
+    expect(screen.getByText('1 mi')).toBeTruthy()
+  })
+
   it('WorkoutCard writes volume in the reader\'s notation (es)', async () => {
     await i18n.changeLanguage('es')
     const w = workout([ex([{ reps: 10, weight: 278.5 }])])

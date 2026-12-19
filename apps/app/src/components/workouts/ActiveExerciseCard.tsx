@@ -27,6 +27,7 @@ interface Props {
   isActive: boolean
   isLast: boolean
   wUnit: string
+  dUnit?: string
   weightUnit: 'lbs' | 'kg'
   /** Reports the card's height; the screen works out positions from heights in order. */
   onCardLayout: (index: number, height: number) => void
@@ -83,7 +84,7 @@ export function SupersetStatusToast({ message }: { message: string | null }) {
 // memoized so the screen's per-second elapsed-time re-render doesn't cascade
 // into every exercise's ~2 TextInputs-per-set (same fix as ExerciseFormCard).
 function ActiveExerciseCardBase({
-  index, ex, isActive, isLast, wUnit, weightUnit,
+  index, ex, isActive, isLast, wUnit, dUnit = wUnit, weightUnit,
   onCardLayout, onRemoveExercise, onNotesChange, onAddSet, onRemoveSet, onSetWarmup, onSetRpe, onUpdateSet, onCompleteSet,
   onJumpToExercise, onRequestFinish, supersetLetter, supersetPosition, supersetTotal,
   supersetColorIndex = 0, upNext = false, onPairWith, onRemoveFromSuperset,
@@ -162,7 +163,7 @@ function ActiveExerciseCardBase({
         <View className={`flex-row items-center px-px ${narrow ? 'gap-1' : 'gap-2'}`}>
           <View className={`${narrow ? 'w-7' : 'w-8'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.set')}</AppText></View>
           {columns.map((f) => (
-            <View key={f} className="min-w-0 items-center" style={{ flex: setColumnFlex(f) }}><AppText variant="caption" color="muted" numberOfLines={1}>{setColumnLabel(f, wUnit, t, narrow)}</AppText></View>
+            <View key={f} className="min-w-0 items-center" style={{ flex: setColumnFlex(f) }}><AppText variant="caption" color="muted" numberOfLines={1}>{setColumnLabel(f, wUnit, t, narrow, dUnit)}</AppText></View>
           ))}
           <View className={`${narrow ? 'w-11' : 'w-12'} items-center`}><AppText variant="caption" color="muted" numberOfLines={1}>{t('workouts.active.columns.done')}</AppText></View>
           <View className="ml-1 w-9" />
@@ -172,7 +173,7 @@ function ActiveExerciseCardBase({
           const ord = ordinals[setIdx]
           const labelArgs = { set: setOrdinalInline(t, ord), name: ex.exercise.name }
           const caption = [
-            type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : '',
+            type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, dUnit) : '',
             set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : '',
           ].filter(Boolean).join(' · ')
           return (
@@ -191,6 +192,7 @@ function ActiveExerciseCardBase({
                 type={type}
                 variant="row"
                 unit={wUnit}
+                distanceUnit={dUnit}
                 disabled={set.completed}
                 value={{
                   weight: displayWeight(set.actual_weight, wUnit),

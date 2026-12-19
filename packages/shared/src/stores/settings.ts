@@ -28,6 +28,7 @@ async function clientPrefs(storage: StorageAdapter): Promise<ClientPrefs> {
 const BASE_DEFAULTS: types.UserSettings = {
   user_id: 0,
   weight_unit: 'lbs',
+  distance_unit: 'mi',
   calorie_target: 2000,
   protein_target: 150,
   carb_target: 250,

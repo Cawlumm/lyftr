@@ -16,8 +16,10 @@ type User struct {
 }
 
 type UserSettings struct {
-	UserID        int64  `json:"user_id" db:"user_id"`
-	WeightUnit    string `json:"weight_unit" db:"weight_unit"` // "lbs" or "kg"
+	UserID     int64  `json:"user_id" db:"user_id"`
+	WeightUnit string `json:"weight_unit" db:"weight_unit"` // "lbs" or "kg"
+	// "km" or "mi". Independent of WeightUnit: a kg lifter can still run in miles.
+	DistanceUnit  string `json:"distance_unit" db:"distance_unit"`
 	CalorieTarget int    `json:"calorie_target" db:"calorie_target"`
 	ProteinTarget int    `json:"protein_target" db:"protein_target"`
 	CarbTarget    int    `json:"carb_target" db:"carb_target"`
@@ -50,6 +52,7 @@ func DefaultUserSettings(uid int64) UserSettings {
 	return UserSettings{
 		UserID:        uid,
 		WeightUnit:    "lbs",
+		DistanceUnit:  "mi",
 		CalorieTarget: 2000,
 		ProteinTarget: 150,
 		CarbTarget:    250,
@@ -496,6 +499,7 @@ type SaveFoodRequest struct {
 // are applied — a partial update never zeroes the fields it omits (#37).
 type UpdateSettingsRequest struct {
 	WeightUnit    *string `json:"weight_unit" validate:"omitempty,oneof=lbs kg"`
+	DistanceUnit  *string `json:"distance_unit" validate:"omitempty,oneof=km mi"`
 	CalorieTarget *int    `json:"calorie_target" validate:"omitempty,gte=0"`
 	ProteinTarget *int    `json:"protein_target" validate:"omitempty,gte=0"`
 	CarbTarget    *int    `json:"carb_target" validate:"omitempty,gte=0"`

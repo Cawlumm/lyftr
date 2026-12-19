@@ -107,6 +107,11 @@
         "changeFailedTitle": "Could not change units",
         "changeFailedShort": "Could not change the weight unit"
       },
+      "distanceUnit": {
+        "label": "Distance unit",
+        "changeFailedTitle": "Could not change units",
+        "changeFailedShort": "Could not change the distance unit"
+      },
       "calorie": {
         "label": "Calorie target",
         "description": "Daily calorie goal"
@@ -210,6 +215,12 @@
           "kg": "kg",
           "lb": "lb"
         },
+        "distanceUnit": {
+          "label": "Distance unit",
+          "help": "The file does not say which unit its distances use.",
+          "km": "km",
+          "mi": "mi"
+        },
         "dateOrder": {
           "label": "Date order",
           "help": "The dates in this file could be read either way.",
@@ -300,6 +311,7 @@
         },
         "blockers": {
           "unit": "Choose the weight unit to continue.",
+          "distanceUnit": "Choose the distance unit to continue.",
           "dateOrder": "Choose the date order to continue.",
           "exercises": "Choose an option for each exercise that needs your choice to continue."
         },
@@ -622,6 +634,7 @@
         "IMPORT_DATE_ORDER_CONFLICT": "The dates in that file mix day-first and month-first, so Lyftr can't tell which is right.",
         "IMPORT_FILE_EMPTY": "That file has no workouts in it.",
         "IMPORT_UNIT_REQUIRED": "Say whether the weights in that file are in kg or lb.",
+        "IMPORT_DISTANCE_UNIT_REQUIRED": "Say whether the distances in that file are in km or mi.",
         "IMPORT_OPTIONS_INVALID": "The import choices weren't valid.",
         "IMPORT_EXERCISES_UNMAPPED": "Some exercises in that file still need a choice.",
         "EXERCISE_NAME_TAKEN": "You already have an exercise called {{name}}.",
@@ -742,6 +755,7 @@
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
         "weight_unit": "Weight unit",
+        "distance_unit": "Distance unit",
         "instructions": "Instructions",
         "client_id": "Client id"
       }

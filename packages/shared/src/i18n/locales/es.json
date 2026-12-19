@@ -107,6 +107,11 @@
         "changeFailedTitle": "No se pudieron cambiar las unidades",
         "changeFailedShort": "No se pudo cambiar la unidad de peso"
       },
+      "distanceUnit": {
+        "label": "Unidad de distancia",
+        "changeFailedTitle": "No se pudieron cambiar las unidades",
+        "changeFailedShort": "No se pudo cambiar la unidad de distancia"
+      },
       "calorie": {
         "label": "Objetivo de calorías",
         "description": "Objetivo diario de calorías"
@@ -217,6 +222,12 @@
           "kg": "kg",
           "lb": "lb"
         },
+        "distanceUnit": {
+          "label": "Unidad de distancia",
+          "help": "El archivo no indica en qué unidad están sus distancias.",
+          "km": "km",
+          "mi": "mi"
+        },
         "dateOrder": {
           "label": "Orden de las fechas",
           "help": "Las fechas de este archivo se pueden leer de dos maneras.",
@@ -319,6 +330,7 @@
         },
         "blockers": {
           "unit": "Elige la unidad de peso para continuar.",
+          "distanceUnit": "Elige la unidad de distancia para continuar.",
           "dateOrder": "Elige el orden de las fechas para continuar.",
           "exercises": "Elige una opción para cada ejercicio que requiere tu elección para continuar."
         },
@@ -655,6 +667,7 @@
         "IMPORT_DATE_ORDER_CONFLICT": "Las fechas de ese archivo mezclan día primero y mes primero, así que Lyftr no puede saber cuál es la correcta.",
         "IMPORT_FILE_EMPTY": "Ese archivo no contiene entrenamientos.",
         "IMPORT_UNIT_REQUIRED": "Indica si los pesos de ese archivo están en kg o en lb.",
+        "IMPORT_DISTANCE_UNIT_REQUIRED": "Indica si las distancias de ese archivo están en km o en mi.",
         "IMPORT_OPTIONS_INVALID": "Las opciones de importación no son válidas.",
         "IMPORT_EXERCISES_UNMAPPED": "Algunos ejercicios de ese archivo aún necesitan una elección.",
         "EXERCISE_NAME_TAKEN": "Ya tienes un ejercicio llamado {{name}}.",
@@ -775,6 +788,7 @@
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
         "weight_unit": "Unidad de peso",
+        "distance_unit": "Unidad de distancia",
         "instructions": "Instrucciones",
         "client_id": "Identificador del cliente"
       }
