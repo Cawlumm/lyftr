@@ -7,6 +7,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -71,8 +72,22 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 	// Enforce the request tags (weight_unit oneof, targets gte=0) like every other
 	// controller — binding alone doesn't run them, so without this an invalid unit
 	// or a negative target would be persisted unchecked.
-	if err := validate.Struct(req); err != nil {
+	// "" is how goal and experience are cleared, but `omitempty` only skips a nil pointer,
+	// so the tags see those two as absent when empty.
+	check := req
+	if check.Goal != nil && *check.Goal == "" {
+		check.Goal = nil
+	}
+	if check.Experience != nil && *check.Experience == "" {
+		check.Experience = nil
+	}
+	if err := validate.Struct(check); err != nil {
 		utils.BindError(c, err)
+		return
+	}
+	// The taxonomy is the equipment list custom exercises use, so the two cannot drift.
+	if req.Equipment != nil && !validEquipmentList(*req.Equipment) {
+		utils.Fail(c, utils.CodeInvalidTaxonomy, map[string]any{"field": "equipment"})
 		return
 	}
 	// A zone name is only valid if the runtime can load it, so check it here rather
@@ -123,4 +138,20 @@ func (h *Handler) DeleteAccount(c *gin.Context) {
 		return
 	}
 	utils.OK(c, gin.H{"deleted": true})
+}
+
+// validEquipmentList holds an onboarding answer to the same slugs a custom exercise may use
+// ("body-only" is one, "none" is not), once each, and no more than the taxonomy has.
+func validEquipmentList(list []string) bool {
+	if len(list) > models.MaxOnboardingEquipment {
+		return false
+	}
+	seen := make(map[string]bool, len(list))
+	for _, e := range list {
+		if !stores.IsCustomEquipment(e) || seen[e] {
+			return false
+		}
+		seen[e] = true
+	}
+	return true
 }

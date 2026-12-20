@@ -136,13 +136,18 @@ type ExportTrackingOverride struct {
 }
 
 type ExportSettings struct {
-	WeightUnit    string `json:"weight_unit"`
-	CalorieTarget int    `json:"calorie_target"`
-	ProteinTarget int    `json:"protein_target"`
-	CarbTarget    int    `json:"carb_target"`
-	FatTarget     int    `json:"fat_target"`
-	Timezone      string `json:"timezone"`
-	DisplayName   string `json:"display_name"`
+	WeightUnit    string   `json:"weight_unit"`
+	CalorieTarget int      `json:"calorie_target"`
+	ProteinTarget int      `json:"protein_target"`
+	CarbTarget    int      `json:"carb_target"`
+	FatTarget     int      `json:"fat_target"`
+	Timezone      string   `json:"timezone"`
+	DisplayName   string   `json:"display_name"`
+	OnboardedAt   *string  `json:"onboarded_at"`
+	Goal          string   `json:"goal"`
+	DaysPerWeek   int      `json:"days_per_week"`
+	Experience    string   `json:"experience"`
+	Equipment     []string `json:"equipment"`
 }
 
 // ExportMeta is what the caller knows that the database does not.
@@ -314,17 +319,15 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 }
 
 func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
-	var st models.UserSettings
-	err := s.db.QueryRow(`SELECT user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name
-		FROM user_settings WHERE user_id = ?`, uid).
-		Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
+	st, err := scanSettings(s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid))
 	if errors.Is(err, sql.ErrNoRows) {
 		st, err = models.DefaultUserSettings(uid), nil
 	}
 	if err != nil {
 		return ExportSettings{}, err
 	}
-	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName}, nil
+	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName,
+		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are

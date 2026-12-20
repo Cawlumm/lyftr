@@ -709,8 +709,6 @@
       },
       "fields": {
         "accept": "Aceptadas",
-        "consent": "Consentimiento",
-        "invite_code": "Código de invitación",
         "barcode": "Código de barras",
         "brand": "Marca",
         "calorie_target": "Objetivo de calorías",
@@ -718,10 +716,13 @@
         "carb_target": "Objetivo de carbohidratos",
         "carbs": "Carbohidratos",
         "category": "Categoría",
+        "client_id": "Identificador del cliente",
+        "consent": "Consentimiento",
         "current_password": "Contraseña actual",
         "data": "Datos",
         "day_ids_known": "Identificadores de días",
         "days": "Días",
+        "days_per_week": "Días por semana",
         "description": "Descripción",
         "dismiss": "Descartadas",
         "display_name": "Nombre para mostrar",
@@ -731,12 +732,16 @@
         "equipment": "Equipo",
         "exercise_id": "Ejercicio",
         "exercises": "Ejercicios",
+        "experience": "Experiencia",
         "fat": "Grasas",
         "fat_target": "Objetivo de grasas",
         "fiber": "Fibra",
+        "goal": "Objetivo",
         "id": "Identificador",
         "image_url": "URL de la imagen",
+        "instructions": "Instrucciones",
         "into_id": "Identificador de destino",
+        "invite_code": "Código de invitación",
         "is_rest_day": "Día de descanso",
         "is_warmup": "Calentamiento",
         "logged_at": "Hora del registro",
@@ -746,6 +751,7 @@
         "name": "Nombre",
         "new_password": "Contraseña nueva",
         "notes": "Notas",
+        "onboarding_done": "Onboarding completado",
         "order_index": "Orden",
         "password": "Contraseña",
         "program_day_id": "Día del programa",
@@ -774,9 +780,7 @@
         "tracking_type": "Tipo de seguimiento",
         "tz_offset_minutes": "Diferencia horaria",
         "weight": "Peso",
-        "weight_unit": "Unidad de peso",
-        "instructions": "Instrucciones",
-        "client_id": "Identificador del cliente"
+        "weight_unit": "Unidad de peso"
       }
     },
     "network": {
@@ -2447,5 +2451,79 @@
     "editAndRetry": "Editar y reintentar",
     "weighInName": "{{weight}} {{unit}} el {{date}}",
     "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo."
+  },
+  "onboarding": {
+    "skip": "Omitir",
+    "back": "Atrás",
+    "continue": "Continuar",
+    "progress": "Paso {{current}} de {{total}}",
+    "saveError": "No pudimos guardar tus respuestas. Revisa tu conexión e inténtalo de nuevo.",
+    "goal": {
+      "title": "¿Cuál es tu objetivo principal?",
+      "subtitle": "Adaptaremos tu plan a él.",
+      "cta": {
+        "choose": "Elige un objetivo",
+        "build_muscle": "Crear mi plan de músculo",
+        "get_stronger": "Crear mi plan de fuerza",
+        "lose_weight": "Fijar mi ritmo constante",
+        "stay_consistent": "Crear mi rutina"
+      },
+      "options": {
+        "build_muscle": {
+          "label": "Ganar músculo",
+          "detail": "Más volumen, semana a semana"
+        },
+        "get_stronger": {
+          "label": "Ser más fuerte",
+          "detail": "Levantamientos más pesados, mejores marcas"
+        },
+        "lose_weight": {
+          "label": "Perder peso",
+          "detail": "Un ritmo constante que puedes mantener. Sin metas extremas"
+        },
+        "stay_consistent": {
+          "label": "Ser constante",
+          "detail": "Aparece y mantén el hábito"
+        }
+      }
+    },
+    "training": {
+      "title": "¿Cómo entrenas?",
+      "subtitle": "Elige lo que es cierto para ti ahora mismo.",
+      "days": {
+        "label": "Días por semana",
+        "option_one": "{{count}} día",
+        "option_many": "{{count}} días",
+        "option_other": "{{count}} días"
+      },
+      "experience": {
+        "label": "Experiencia",
+        "new": {
+          "label": "Nuevo en el entrenamiento",
+          "detail": "Menos de 6 meses"
+        },
+        "some": {
+          "label": "Algo de experiencia",
+          "detail": "De 6 meses a 2 años"
+        },
+        "experienced": {
+          "label": "Con experiencia",
+          "detail": "2 años o más"
+        }
+      }
+    },
+    "equipment": {
+      "title": "¿A qué equipo tienes acceso?",
+      "subtitle": "Elige todo lo que usas. Puedes cambiarlo después."
+    },
+    "plan": {
+      "title": "Tu plan está listo",
+      "subtitle": "Creado a partir de tus respuestas.",
+      "goal": "Objetivo",
+      "days": "Días de entrenamiento",
+      "equipment": "Equipo",
+      "none": "Sin definir",
+      "cta": "Ir a Hoy"
+    }
   }
 }

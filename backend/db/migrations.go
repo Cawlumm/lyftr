@@ -263,6 +263,7 @@ func alterMigrations() {
 	deletedWorkoutClientIDsMigration()
 	logClientIDMigration()
 	userConsentMigration()
+	onboardingMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1167,7 +1168,12 @@ CREATE TABLE IF NOT EXISTS user_settings (
   carb_target    INTEGER NOT NULL DEFAULT 250,
   fat_target     INTEGER NOT NULL DEFAULT 65,
   timezone       TEXT    NOT NULL DEFAULT 'UTC',
-  display_name   TEXT    NOT NULL DEFAULT ''
+  display_name   TEXT    NOT NULL DEFAULT '',
+  onboarded_at   TEXT,
+  goal           TEXT    NOT NULL DEFAULT '',
+  days_per_week  INTEGER NOT NULL DEFAULT 0,
+  experience     TEXT    NOT NULL DEFAULT '',
+  equipment      TEXT    NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS exercises (
@@ -1349,4 +1355,41 @@ func logClientIDMigration() {
 // server that advertises them. NULL for every account made without that step.
 func userConsentMigration() {
 	ensureColumn("users", "consent_at", `ALTER TABLE users ADD COLUMN consent_at DATETIME`)
+}
+
+// onboardingMigration adds what the first-run flow asks and when it was finished. onboarded_at
+// is NULL for an account that has not been through it, which is what gates the app on it, so
+// every account that exists when the column is added is stamped, and gets a settings row if it
+// had none. That happens only on the boot that adds the column: a user made after it is NULL
+// on purpose and must stay so, and a later boot must never stamp them.
+func onboardingMigration() {
+	had, err := hasColumn("user_settings", "onboarded_at")
+	if err != nil {
+		log.Printf("migrations: check user_settings.onboarded_at: %v (skipping onboarding migration this boot)", err)
+		return
+	}
+	ensureColumn("user_settings", "onboarded_at", `ALTER TABLE user_settings ADD COLUMN onboarded_at TEXT`)
+	ensureColumn("user_settings", "goal", `ALTER TABLE user_settings ADD COLUMN goal TEXT NOT NULL DEFAULT ''`)
+	ensureColumn("user_settings", "days_per_week", `ALTER TABLE user_settings ADD COLUMN days_per_week INTEGER NOT NULL DEFAULT 0`)
+	ensureColumn("user_settings", "experience", `ALTER TABLE user_settings ADD COLUMN experience TEXT NOT NULL DEFAULT ''`)
+	ensureColumn("user_settings", "equipment", `ALTER TABLE user_settings ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]'`)
+	if had {
+		return
+	}
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("onboarding backfill: %v", err)
+	}
+	defer tx.Rollback()
+	const now = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
+	if _, err := tx.Exec(`INSERT INTO user_settings (user_id)
+		SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM user_settings)`); err != nil {
+		log.Fatalf("onboarding backfill insert: %v", err)
+	}
+	if _, err := tx.Exec(`UPDATE user_settings SET onboarded_at = ` + now + ` WHERE onboarded_at IS NULL`); err != nil {
+		log.Fatalf("onboarding backfill update: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("onboarding backfill commit: %v", err)
+	}
 }

@@ -32,7 +32,21 @@ type UserSettings struct {
 	// the clients fall back to the local part of their email, which is what every
 	// screen did before this existed.
 	DisplayName string `json:"display_name" db:"display_name"`
+	// First-run answers. OnboardedAt is when the person finished (or skipped out of) the
+	// flow, written by the server only, and nil until then: the clients gate on it.
+	// Goal and Experience are "" until answered, DaysPerWeek is 0 for unset, and Equipment
+	// is never null.
+	OnboardedAt *string  `json:"onboarded_at" db:"onboarded_at"`
+	Goal        string   `json:"goal" db:"goal"`
+	DaysPerWeek int      `json:"days_per_week" db:"days_per_week"`
+	Experience  string   `json:"experience" db:"experience"`
+	Equipment   []string `json:"equipment" db:"-"`
 }
+
+// MaxOnboardingEquipment bounds the equipment list: the taxonomy holds a dozen slugs and the
+// list must be unique, so anything longer is not an answer. The `max` in
+// UpdateSettingsRequest's tag must match it.
+const MaxOnboardingEquipment = 12
 
 // MaxDisplayNameLen bounds a self-chosen label that nothing indexes or joins on, so
 // its only job is to keep a pasted novel out of the greeting. Sixty is where the
@@ -56,6 +70,7 @@ func DefaultUserSettings(uid int64) UserSettings {
 		FatTarget:     65,
 		Timezone:      "UTC",
 		DisplayName:   "",
+		Equipment:     []string{},
 	}
 }
 
@@ -509,6 +524,15 @@ type UpdateSettingsRequest struct {
 	// MaxDisplayNameLen — a tag cannot reference the constant, so the two are
 	// checked against each other by TestUpdateSettings_rejectsOverlongDisplayName.
 	DisplayName *string `json:"display_name" validate:"omitempty,max=60"`
+	// Onboarding answers. An explicit "" / 0 / [] clears one; absent leaves it. Equipment
+	// slugs are checked (known, unique, at most MaxOnboardingEquipment) in the controller.
+	Goal        *string   `json:"goal" validate:"omitempty,oneof=build_muscle get_stronger lose_weight stay_consistent"`
+	Experience  *string   `json:"experience" validate:"omitempty,oneof=new some experienced"`
+	DaysPerWeek *int      `json:"days_per_week" validate:"omitempty,gte=0,lte=7"`
+	Equipment   *[]string `json:"equipment"`
+	// true stamps onboarded_at with the server's clock; false or absent changes nothing.
+	// There is no way to send a time, or to un-finish.
+	OnboardingDone *bool `json:"onboarding_done"`
 }
 
 type Program struct {

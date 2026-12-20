@@ -676,8 +676,6 @@
       },
       "fields": {
         "accept": "Accept",
-        "consent": "Consent",
-        "invite_code": "Invite code",
         "barcode": "Barcode",
         "brand": "Brand",
         "calorie_target": "Calorie target",
@@ -685,10 +683,13 @@
         "carb_target": "Carb target",
         "carbs": "Carbs",
         "category": "Category",
+        "client_id": "Client id",
+        "consent": "Consent",
         "current_password": "Current password",
         "data": "Data",
         "day_ids_known": "Day ids known",
         "days": "Days",
+        "days_per_week": "Days per week",
         "description": "Description",
         "dismiss": "Dismiss",
         "display_name": "Display name",
@@ -698,12 +699,16 @@
         "equipment": "Equipment",
         "exercise_id": "Exercise id",
         "exercises": "Exercises",
+        "experience": "Experience",
         "fat": "Fat",
         "fat_target": "Fat target",
         "fiber": "Fiber",
+        "goal": "Goal",
         "id": "Id",
         "image_url": "Image url",
+        "instructions": "Instructions",
         "into_id": "Into id",
+        "invite_code": "Invite code",
         "is_rest_day": "Is rest day",
         "is_warmup": "Is warmup",
         "logged_at": "Logged at",
@@ -713,6 +718,7 @@
         "name": "Name",
         "new_password": "New password",
         "notes": "Notes",
+        "onboarding_done": "Onboarding done",
         "order_index": "Order index",
         "password": "Password",
         "program_day_id": "Program day id",
@@ -741,9 +747,7 @@
         "tracking_type": "Tracking type",
         "tz_offset_minutes": "Tz offset minutes",
         "weight": "Weight",
-        "weight_unit": "Weight unit",
-        "instructions": "Instructions",
-        "client_id": "Client id"
+        "weight_unit": "Weight unit"
       }
     },
     "network": {
@@ -2365,5 +2369,78 @@
     "editAndRetry": "Edit and retry",
     "weighInName": "{{weight}} {{unit}} on {{date}}",
     "deleteFailed": "Couldn't delete this. Try again."
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "back": "Back",
+    "continue": "Continue",
+    "progress": "Step {{current}} of {{total}}",
+    "saveError": "Couldn't save your answers. Check your connection and try again.",
+    "goal": {
+      "title": "What's your main goal?",
+      "subtitle": "We'll shape your plan around it.",
+      "cta": {
+        "choose": "Choose a goal",
+        "build_muscle": "Build my muscle plan",
+        "get_stronger": "Build my strength plan",
+        "lose_weight": "Set my steady pace",
+        "stay_consistent": "Build my routine"
+      },
+      "options": {
+        "build_muscle": {
+          "label": "Build muscle",
+          "detail": "More size, week by week"
+        },
+        "get_stronger": {
+          "label": "Get stronger",
+          "detail": "Heavier lifts, better numbers"
+        },
+        "lose_weight": {
+          "label": "Lose weight",
+          "detail": "A steady pace you can keep. No crash targets"
+        },
+        "stay_consistent": {
+          "label": "Stay consistent",
+          "detail": "Show up and keep the habit"
+        }
+      }
+    },
+    "training": {
+      "title": "How do you train?",
+      "subtitle": "Pick what is true for you right now.",
+      "days": {
+        "label": "Days per week",
+        "option_one": "{{count}} day",
+        "option_other": "{{count}} days"
+      },
+      "experience": {
+        "label": "Experience",
+        "new": {
+          "label": "New to lifting",
+          "detail": "Under 6 months"
+        },
+        "some": {
+          "label": "Some experience",
+          "detail": "6 months to 2 years"
+        },
+        "experienced": {
+          "label": "Experienced",
+          "detail": "2 years or more"
+        }
+      }
+    },
+    "equipment": {
+      "title": "What do you have access to?",
+      "subtitle": "Pick everything you use. You can change this later."
+    },
+    "plan": {
+      "title": "Your plan is ready",
+      "subtitle": "Built around your answers.",
+      "goal": "Goal",
+      "days": "Training days",
+      "equipment": "Equipment",
+      "none": "Not set",
+      "cta": "Go to Today"
+    }
   }
 }
