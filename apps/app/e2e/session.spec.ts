@@ -2,6 +2,7 @@ import { test, expect } from './fixtures'
 import { gateway, revoked, countRequests, corruptStorage } from './faults'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
+import { finishOnboarding } from './onboardingHelpers'
 
 // The #145 doctrine, end to end: silence is not a verdict.
 //
@@ -145,6 +146,7 @@ test.describe('A workout in progress belongs to the account that started it', ()
       expect(created.ok()).toBeTruthy()
       const token: string = (await created.json()).data.token
       recordCreatedUser(token)
+      await finishOnboarding(request, token)
       return token
     }
     const owner = `e2e-owner-${stamp}@lyftr.local`

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { recordCreatedUser } from './userRegistry'
 import { API_BASE } from './config'
-import { skipOnboarding } from './onboardingHelpers'
+import { skipOnboarding, finishOnboarding } from './onboardingHelpers'
 
 // Ports web/e2e/auth.spec.ts one test to one test, in the same order. Where the Expo app
 // differs from the Vite app the assertion is adapted, not dropped:
@@ -332,7 +332,11 @@ test('demo sign-in button signs in on web', async ({ page, request }) => {
     data: { email: 'demo@lyftr.local', password: 'password123' },
   })
   // Already there (a server that really seeds it) is fine: the credentials are the same.
-  if (res.ok()) recordCreatedUser((await res.json()).data.token)
+  if (res.ok()) {
+    const token = (await res.json()).data.token
+    recordCreatedUser(token)
+    await finishOnboarding(request, token)
+  }
 
   await page.route('**/api/v1/info', async route => {
     const res = await route.fetch()

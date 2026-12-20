@@ -1311,3 +1311,45 @@ func TestOnboardingMigration_BackfillsOnceOnly(t *testing.T) {
 		t.Errorf("new user's onboarded_at after a reboot = %v (%v), want NULL", at, err)
 	}
 }
+
+// A crash after some of the new columns were added (the old, non-transactional shape) must not
+// make the next boot skip the backfill: existing users end up stamped, a later user stays NULL.
+func TestOnboardingMigration_PartialStateStillBackfills(t *testing.T) {
+	setupMigrationTestDB(t)
+	for _, q := range []string{
+		`DROP TABLE user_settings`,
+		`CREATE TABLE user_settings (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		  weight_unit TEXT NOT NULL DEFAULT 'lbs', calorie_target INTEGER NOT NULL DEFAULT 2000,
+		  protein_target INTEGER NOT NULL DEFAULT 150, carb_target INTEGER NOT NULL DEFAULT 250,
+		  fat_target INTEGER NOT NULL DEFAULT 65, timezone TEXT NOT NULL DEFAULT 'UTC', display_name TEXT NOT NULL DEFAULT '',
+		  onboarded_at TEXT, goal TEXT NOT NULL DEFAULT '')`,
+		`INSERT INTO users (id, email, password_hash) VALUES (1, 'a@x.com', 'x'), (2, 'b@x.com', 'x')`,
+		`INSERT INTO user_settings (user_id) VALUES (1)`,
+	} {
+		if _, err := DB.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	onboardingMigration()
+
+	var stamped int
+	if err := DB.QueryRow(`SELECT COUNT(*) FROM user_settings WHERE onboarded_at IS NOT NULL AND onboarded_at != ''`).Scan(&stamped); err != nil || stamped != 2 {
+		t.Fatalf("stamped = %d (%v), want 2 (user 2 gets a row too)", stamped, err)
+	}
+	var equip string
+	if err := DB.QueryRow(`SELECT equipment FROM user_settings WHERE user_id = 1`).Scan(&equip); err != nil || equip != "[]" {
+		t.Errorf("equipment column missing or wrong: %q %v", equip, err)
+	}
+
+	if _, err := DB.Exec(`INSERT INTO users (id, email, password_hash) VALUES (3, 'c@x.com', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`INSERT INTO user_settings (user_id) VALUES (3)`); err != nil {
+		t.Fatal(err)
+	}
+	onboardingMigration()
+	var at *string
+	if err := DB.QueryRow(`SELECT onboarded_at FROM user_settings WHERE user_id = 3`).Scan(&at); err != nil || at != nil {
+		t.Errorf("new user's onboarded_at = %v (%v), want NULL", at, err)
+	}
+}

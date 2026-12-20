@@ -1361,35 +1361,62 @@ func userConsentMigration() {
 // is NULL for an account that has not been through it, which is what gates the app on it, so
 // every account that exists when the column is added is stamped, and gets a settings row if it
 // had none. That happens only on the boot that adds the column: a user made after it is NULL
-// on purpose and must stay so, and a later boot must never stamp them.
+// on purpose and must stay so, and a later boot must never stamp them. The column additions and
+// the backfill share one transaction (SQLite DDL is transactional), so a crash in between
+// leaves the old shape and the next boot redoes all of it, never just the backfill's absence.
 func onboardingMigration() {
-	had, err := hasColumn("user_settings", "onboarded_at")
-	if err != nil {
-		log.Printf("migrations: check user_settings.onboarded_at: %v (skipping onboarding migration this boot)", err)
-		return
-	}
-	ensureColumn("user_settings", "onboarded_at", `ALTER TABLE user_settings ADD COLUMN onboarded_at TEXT`)
-	ensureColumn("user_settings", "goal", `ALTER TABLE user_settings ADD COLUMN goal TEXT NOT NULL DEFAULT ''`)
-	ensureColumn("user_settings", "days_per_week", `ALTER TABLE user_settings ADD COLUMN days_per_week INTEGER NOT NULL DEFAULT 0`)
-	ensureColumn("user_settings", "experience", `ALTER TABLE user_settings ADD COLUMN experience TEXT NOT NULL DEFAULT ''`)
-	ensureColumn("user_settings", "equipment", `ALTER TABLE user_settings ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]'`)
-	if had {
-		return
-	}
 	tx, err := DB.Begin()
 	if err != nil {
-		log.Fatalf("onboarding backfill: %v", err)
+		log.Fatalf("onboarding migration: %v", err)
 	}
 	defer tx.Rollback()
-	const now = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
-	if _, err := tx.Exec(`INSERT INTO user_settings (user_id)
-		SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM user_settings)`); err != nil {
-		log.Fatalf("onboarding backfill insert: %v", err)
+	has := func(column string) bool {
+		rows, err := tx.Query("PRAGMA table_info(user_settings)")
+		if err != nil {
+			log.Fatalf("onboarding migration: check user_settings.%s: %v", column, err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var cid, notnull, pk int
+			var name, typ string
+			var dflt interface{}
+			if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+				log.Fatalf("onboarding migration: scan user_settings.%s: %v", column, err)
+			}
+			if name == column {
+				return true
+			}
+		}
+		return false
 	}
-	if _, err := tx.Exec(`UPDATE user_settings SET onboarded_at = ` + now + ` WHERE onboarded_at IS NULL`); err != nil {
-		log.Fatalf("onboarding backfill update: %v", err)
+	added := false
+	for _, c := range []struct{ name, sql string }{
+		{"onboarded_at", `ALTER TABLE user_settings ADD COLUMN onboarded_at TEXT`},
+		{"goal", `ALTER TABLE user_settings ADD COLUMN goal TEXT NOT NULL DEFAULT ''`},
+		{"days_per_week", `ALTER TABLE user_settings ADD COLUMN days_per_week INTEGER NOT NULL DEFAULT 0`},
+		{"experience", `ALTER TABLE user_settings ADD COLUMN experience TEXT NOT NULL DEFAULT ''`},
+		{"equipment", `ALTER TABLE user_settings ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]'`},
+	} {
+		if has(c.name) {
+			continue
+		}
+		if _, err := tx.Exec(c.sql); err != nil {
+			log.Fatalf("alter user_settings add %s: %v", c.name, err)
+		}
+		log.Printf("migration: added user_settings.%s", c.name)
+		added = true
+	}
+	if added {
+		const now = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
+		if _, err := tx.Exec(`INSERT INTO user_settings (user_id)
+			SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM user_settings)`); err != nil {
+			log.Fatalf("onboarding backfill insert: %v", err)
+		}
+		if _, err := tx.Exec(`UPDATE user_settings SET onboarded_at = ` + now + ` WHERE onboarded_at IS NULL`); err != nil {
+			log.Fatalf("onboarding backfill update: %v", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
-		log.Fatalf("onboarding backfill commit: %v", err)
+		log.Fatalf("onboarding migration commit: %v", err)
 	}
 }
