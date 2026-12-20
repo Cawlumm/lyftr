@@ -28,7 +28,21 @@ export interface UserSettings {
    * settings payload from an instance older than this field simply omits it.
    */
   display_name?: string
+  /**
+   * When onboarding finished, or null while it is pending. Optional AND nullable on
+   * purpose: an instance older than onboarding omits the key, which means "done", while
+   * an explicit null means "this account has not onboarded". See `needsOnboarding`.
+   */
+  onboarded_at?: string | null
+  goal?: '' | 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
+  /** 0 = unset, otherwise 1..7. */
+  days_per_week?: number
+  experience?: '' | 'new' | 'some' | 'experienced'
+  equipment?: string[]
 }
+
+/** The write body of PUT /settings: any settings field, plus the write-only completion flag. */
+export type UserSettingsPatch = Partial<UserSettings> & { onboarding_done?: boolean }
 
 export interface Exercise {
   id: number

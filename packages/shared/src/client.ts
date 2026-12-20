@@ -483,7 +483,7 @@ export function createClient(
   const userAPI = {
     me:             () => api.get<{ data: types.User }>('/me').then(unwrap),
     getSettings:    () => api.get<{ data: types.UserSettings }>('/settings').then(unwrap),
-    updateSettings: (data: Partial<types.UserSettings>) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
+    updateSettings: (data: types.UserSettingsPatch) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
     // The password rides in the body (axios sends `data` on DELETE) because the server
     // re-checks it before destroying the account, as it does for a password or email change.
     deleteAccount:  (currentPassword: string) => api.delete('/me', { data: { current_password: currentPassword } }),

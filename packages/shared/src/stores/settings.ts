@@ -50,11 +50,27 @@ export interface SettingsStore {
   // Device-only prefs, no network. Call before first render.
   hydratePrefs: () => Promise<void>
   fetch: () => Promise<void>
-  update: (patch: Partial<types.UserSettings>) => Promise<void>
+  update: (patch: types.UserSettingsPatch) => Promise<void>
   setWorkoutLayout: (layout: 'list' | 'gym') => Promise<void>
   setRestEnabled: (on: boolean) => Promise<void>
   setRestSeconds: (secs: number) => Promise<void>
   reset: () => void
+}
+
+// Whether the signed-in account still has to go through onboarding. One selector, because
+// three states look alike and only one of them may gate:
+//  - not loaded yet: unknown, so no (the layout shows a loader instead of deciding);
+//  - the read failed: `settings` is standing on defaults, and trapping someone behind a
+//    flow because the network blinked is worse than skipping it once;
+//  - `onboarded_at` absent: an instance older than onboarding never sends it, so there is
+//    no flow to run. Only an explicit null means "this account has not onboarded".
+export function needsOnboarding(
+  settings: types.UserSettings,
+  loaded: boolean,
+  loadFailed: boolean,
+): boolean {
+  if (!loaded || loadFailed) return false
+  return 'onboarded_at' in settings && settings.onboarded_at === null
 }
 
 // Reports the device's IANA zone, or null when it can't be determined. Injected
@@ -148,7 +164,12 @@ export function createSettingsStore(
     // the app believe", not "does the user know".
     update: async (patch) => {
       const before = get().settings
-      set((state) => ({ settings: { ...state.settings, ...patch } }))
+      // onboarding_done is a write-only instruction, not a field: the server answers it
+      // with onboarded_at, and that response is what flips the route gate. Merging the
+      // flag here would put a key in settings that no GET ever returns.
+      const fields: Partial<types.UserSettings> = { ...patch }
+      delete (fields as { onboarding_done?: boolean }).onboarding_done
+      set((state) => ({ settings: { ...state.settings, ...fields } }))
       try {
         const updated = await client.userAPI.updateSettings(patch)
         const prefs = await clientPrefs(storage)
@@ -157,7 +178,7 @@ export function createSettingsStore(
         // Restore only the keys this patch touched: anything else may have been
         // changed by another action while the write was in flight.
         const rollback = Object.fromEntries(
-          Object.keys(patch).map((k) => [k, before[k as keyof types.UserSettings]]),
+          Object.keys(fields).map((k) => [k, before[k as keyof types.UserSettings]]),
         ) as Partial<types.UserSettings>
         set((state) => ({ settings: { ...state.settings, ...rollback } }))
         throw err

@@ -270,3 +270,54 @@ describe('settings store — a read that fails', () => {
     expect(store.getState().settings.calorie_target).toBe(3175)
   })
 })
+
+describe('needsOnboarding', () => {
+  const { needsOnboarding } = jest.requireActual('./settings') as typeof import('./settings')
+  it('gates only a loaded, successful read with an explicit null onboarded_at', () => {
+    expect(needsOnboarding(serverSettings({ onboarded_at: null }), true, false)).toBe(true)
+  })
+  it('does not gate once onboarded', () => {
+    expect(needsOnboarding(serverSettings({ onboarded_at: '2026-01-01T00:00:00Z' }), true, false)).toBe(false)
+  })
+  it('does not gate an old backend that omits the key', () => {
+    expect(needsOnboarding(serverSettings(), true, false)).toBe(false)
+  })
+  it('does not decide before the read, or after a failed one', () => {
+    expect(needsOnboarding(serverSettings({ onboarded_at: null }), false, false)).toBe(false)
+    expect(needsOnboarding(serverSettings({ onboarded_at: null }), true, true)).toBe(false)
+  })
+})
+
+describe('settings store — onboarding writes', () => {
+  it('sends onboarding_done but never merges it, and takes onboarded_at from the response', async () => {
+    const stored = serverSettings({ onboarded_at: null })
+    const calls: unknown[] = []
+    const client = {
+      userAPI: {
+        getSettings: async () => stored,
+        updateSettings: async (patch: Record<string, unknown>) => {
+          calls.push(patch)
+          return { ...stored, goal: patch.goal, onboarded_at: '2026-01-01T00:00:00Z' }
+        },
+      },
+    } as unknown as LyftrClient
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    const pending = store.getState().update({ goal: 'build_muscle', onboarding_done: true })
+    expect(store.getState().settings).not.toHaveProperty('onboarding_done')
+    expect(store.getState().settings.onboarded_at).toBeNull()
+    await pending
+    expect(calls).toEqual([{ goal: 'build_muscle', onboarding_done: true }])
+    expect(store.getState().settings.onboarded_at).toBe('2026-01-01T00:00:00Z')
+    expect(store.getState().settings).not.toHaveProperty('onboarding_done')
+  })
+
+  it('rolls back only real fields when the write fails', async () => {
+    const { client } = fakeClient(serverSettings({ onboarded_at: null, goal: '' }), { fail: true })
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    await expect(store.getState().update({ goal: 'lose_weight', onboarding_done: true })).rejects.toThrow()
+    expect(store.getState().settings.goal).toBe('')
+    expect(store.getState().settings.onboarded_at).toBeNull()
+  })
+})

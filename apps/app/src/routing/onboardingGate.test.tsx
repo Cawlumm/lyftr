@@ -1,0 +1,175 @@
+import { Text } from 'react-native'
+import { router } from 'expo-router'
+import { renderRouter, screen, act, waitFor } from 'expo-router/testing-library'
+import type { UserSettings } from '@lyftr/shared'
+import RootLayout from '../../app/_layout'
+import { client, useAuthStore, useSettingsStore } from '../lib/lyftr'
+
+// Renders the REAL root layout over stub routes and drives the real stores, so what is
+// proved is the guard structure in app/_layout.tsx: a new account reaches only
+// /onboarding, everyone else only the app, and nothing is chosen until settings are read.
+
+const mockSecure: Record<string, string> = {}
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: async (k: string) => mockSecure[k] ?? null,
+  setItemAsync: async (k: string, v: string) => { mockSecure[k] = v },
+  deleteItemAsync: async (k: string) => { delete mockSecure[k] },
+}))
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+)
+jest.mock('../../global.css', () => ({}), { virtual: true })
+jest.mock('expo-splash-screen', () => ({
+  preventAutoHideAsync: async () => {},
+  hideAsync: async () => {},
+}))
+jest.mock('@expo-google-fonts/outfit', () => ({
+  useFonts: () => [true, null],
+  Outfit_700Bold: 1,
+  Outfit_800ExtraBold: 1,
+}))
+jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
+  PlusJakartaSans_500Medium: 1,
+  PlusJakartaSans_600SemiBold: 1,
+  PlusJakartaSans_700Bold: 1,
+  PlusJakartaSans_800ExtraBold: 1,
+}))
+jest.mock('../components/ui', () => ({
+  Loading: () => mockMarker('LOADING'),
+}))
+jest.mock('../components/workouts/WorkoutSessionLayer', () => ({
+  WorkoutSessionLayer: () => mockMarker('SESSION'),
+}))
+jest.mock('../lib/useOutboxTriggers', () => ({ useOutboxTriggers: () => {} }))
+jest.mock('../lib/useDocumentChrome', () => ({ useDocumentChrome: () => {} }))
+jest.mock('../components/onboarding/OnboardingScreen', () => ({
+  OnboardingScreen: () => mockMarker('ONBOARDING'),
+}))
+
+function mockMarker(label: string) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('react').createElement(require('react-native').Text, null, label)
+}
+
+const routes = {
+  _layout: RootLayout,
+  '(tabs)/_layout': () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Slot } = require('expo-router')
+    return <Slot />
+  },
+  '(tabs)/index': () => <Text>HOME</Text>,
+  'year-review': () => <Text>YEAR</Text>,
+  onboarding: () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { OnboardingScreen } = require('../components/onboarding/OnboardingScreen')
+    return <OnboardingScreen />
+  },
+  '(auth)/_layout': () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Slot } = require('expo-router')
+    return <Slot />
+  },
+  '(auth)/login': () => <Text>LOGIN</Text>,
+}
+
+const base: UserSettings = {
+  user_id: 1, weight_unit: 'lbs', calorie_target: 2000, protein_target: 150,
+  carb_target: 250, fat_target: 65, timezone: 'UTC',
+}
+
+function seed(opts: { authed: boolean; settings?: Partial<UserSettings> | 'fail' | 'pending' }) {
+  for (const k of Object.keys(mockSecure)) delete mockSecure[k]
+  if (opts.authed) {
+    mockSecure.access_token = 'a'
+    mockSecure.user = JSON.stringify({ id: 1, email: 'a@b.c' })
+  }
+  jest.spyOn(client.userAPI, 'me').mockResolvedValue({ id: 1, email: 'a@b.c' } as never)
+  jest.spyOn(client.userAPI, 'getSettings').mockImplementation(() => {
+    if (opts.settings === 'fail') return Promise.reject(new Error('network'))
+    if (opts.settings === 'pending') return new Promise(() => {})
+    return Promise.resolve({ ...base, ...opts.settings } as UserSettings)
+  })
+}
+
+beforeEach(() => {
+  useSettingsStore.getState().reset()
+  useAuthStore.setState({ user: null, isAuthenticated: false, isHydrated: false })
+})
+afterEach(() => jest.restoreAllMocks())
+
+describe('onboarding route gate', () => {
+  it('sends a new account (onboarded_at null) to onboarding, not the tabs', async () => {
+    seed({ authed: true, settings: { onboarded_at: null } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+    expect(screen.queryByText('HOME')).toBeNull()
+    expect(screen.queryByText('SESSION')).toBeNull()
+  })
+
+  it('keeps an onboarded account in the tabs and out of /onboarding', async () => {
+    seed({ authed: true, settings: { onboarded_at: '2026-01-01T00:00:00Z' } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+    expect(screen.getByText('SESSION')).toBeTruthy()
+    await act(async () => { router.navigate('/onboarding') })
+    expect(screen.queryByText('ONBOARDING')).toBeNull()
+    expect(screen.getByText('HOME')).toBeTruthy()
+  })
+
+  it('shows neither while settings are unread', async () => {
+    seed({ authed: true, settings: 'pending' })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('LOADING')).toBeTruthy())
+    expect(screen.queryByText('HOME')).toBeNull()
+    expect(screen.queryByText('ONBOARDING')).toBeNull()
+    expect(screen.queryByText('SESSION')).toBeNull()
+  })
+
+  it('treats an old backend (no onboarded_at key) as done', async () => {
+    seed({ authed: true, settings: {} })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+  })
+
+  it('treats a failed settings read as done', async () => {
+    seed({ authed: true, settings: 'fail' })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+  })
+
+  it('survives a refresh on /onboarding for a new account', async () => {
+    seed({ authed: true, settings: { onboarded_at: null } })
+    await renderRouter(routes, { initialUrl: '/onboarding' })
+    await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+  })
+
+  it('moves to the tabs when onboarding completes', async () => {
+    seed({ authed: true, settings: { onboarded_at: null } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+    await act(async () => {
+      useSettingsStore.setState((s) => ({ settings: { ...s.settings, onboarded_at: '2026-01-01T00:00:00Z' } }))
+    })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+    expect(screen.queryByText('ONBOARDING')).toBeNull()
+  })
+
+  it('re-engages the loader when settings are reset (user switch)', async () => {
+    seed({ authed: true, settings: { onboarded_at: '2026-01-01T00:00:00Z' } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+    jest.spyOn(client.userAPI, 'getSettings').mockImplementation(() => new Promise(() => {}))
+    await act(async () => { useSettingsStore.getState().reset() })
+    expect(screen.getByText('LOADING')).toBeTruthy()
+    expect(screen.queryByText('HOME')).toBeNull()
+    expect(screen.queryByText('SESSION')).toBeNull()
+  })
+
+  it('signed out reaches login, not onboarding', async () => {
+    seed({ authed: false })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('LOGIN')).toBeTruthy())
+  })
+})

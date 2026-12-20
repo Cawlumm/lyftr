@@ -2317,6 +2317,7 @@
     "food": "Food",
     "nutrition": "Nutrition",
     "weight": "Weight",
+    "onboarding": "Welcome",
     "primary": "Primary",
     "skipToContent": "Skip to content",
     "userMenuNamed": "{{name}}, user menu",
