@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { Bands } from './Bands'
 import { Barbell } from './Barbell'
 import { Bench } from './Bench'
 import { Bodyweight } from './Bodyweight'
@@ -14,6 +15,7 @@ import type { ObjectProps } from './art'
 export const OBJECTS = {
   target: Target,
   barbell: Barbell,
+  bands: Bands,
   'dumbbell-heavy': DumbbellHeavy,
   'calendar-check': CalendarCheck,
   dumbbell: Dumbbell,

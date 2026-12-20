@@ -56,7 +56,7 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
             </View>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }}>
             <View className="gap-6 pt-6">
               <View className="gap-2">
                 <AppText variant="title" headingLevel={1} className="text-[32px] leading-[34px]">{title}</AppText>

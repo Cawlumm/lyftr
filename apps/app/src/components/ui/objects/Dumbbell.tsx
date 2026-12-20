@@ -7,7 +7,7 @@ export function Dumbbell({ size }: ObjectProps) {
     <ObjectFrame size={size}>
       {defs}
       <Ellipse cx="48" cy="86" rx="26" ry="4" fill={SHADOW} opacity={0.16} />
-      <G rotation={-18} origin="48, 48">
+      <G transform="rotate(-18 48 48)">
         <Rect x="29" y="43" width="38" height="10" rx="5" fill={fill('steel')} />
         <Rect x="11" y="28" width="18" height="40" rx="8" fill={fill('peach')} />
         <Rect x="19" y="23" width="12" height="50" rx="6" fill={fill('peach')} />
@@ -27,7 +27,7 @@ export function DumbbellHeavy({ size }: ObjectProps) {
     <ObjectFrame size={size}>
       {defs}
       <Ellipse cx="48" cy="86" rx="30" ry="4" fill={SHADOW} opacity={0.16} />
-      <G rotation={-18} origin="48, 48">
+      <G transform="rotate(-18 48 48)">
         <Rect x="28" y="43" width="40" height="10" rx="5" fill={fill('steel')} />
         <Rect x="8" y="25" width="20" height="46" rx="9" fill={fill('navy')} />
         <Rect x="18" y="19" width="13" height="58" rx="6.5" fill={fill('navy')} />

@@ -70,7 +70,7 @@ export function Button({
   accessibilityLabel,
   className = '',
 }: Props) {
-  const { accent, isDark, colors } = useTheme()
+  const { accent, isDark, colors, brand } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
@@ -78,8 +78,12 @@ export function Button({
   const pill = size === 'pill'
   const quiet = pill && isDisabled && !loading
   const hit = touchTarget(44, 36, { disabled: isDisabled })
-  const labelColor = quiet ? colors.txMuted : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
-  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : pill ? 'text-base' : 'text-sm'} ${quiet ? '' : v.text}`
+  // The pill call to action is navy with a white label on light and brand cyan with dark ink on dark: the
+  // surface's own strongest text and inverse tokens, so a theme change moves it. Only a primary pill.
+  const solidPill = pill && variant === 'primary' && !quiet
+  const pillFill = isDark ? brand.cyanLight : colors.txPrimary
+  const labelColor = quiet ? colors.txMuted : solidPill ? colors.txInverse : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
+  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : pill ? 'text-base' : 'text-sm'} ${quiet || solidPill ? '' : v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
   // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
@@ -104,13 +108,13 @@ export function Button({
     // White only sits on the brand-filled primary; other variants keep the surface
     // background, where a white spinner would vanish on the light theme.
     <>
-      <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
-      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+      <ActivityIndicator color={solidPill ? colors.txInverse : variant === 'primary' ? '#fff' : accent} />
+      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={solidPill ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
     </>
   ) : (
     <>
       {icon ? <Icon icon={icon} size={16} color={labelColor} /> : null}
-      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet || solidPill ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
       {trailingIcon ? <Icon icon={trailingIcon} size={18} color={labelColor} /> : null}
     </>
   )
@@ -131,11 +135,11 @@ export function Button({
       // centred button with none had its text touching both edges.
       // The small pill stretches across its pressable (no items-center), so a button given flex-1
       // or a width shows that width; one that sizes to its label is the pill's width anyway.
-      style={small ? hit.style : undefined}
+      style={small ? hit.style : solidPill ? { backgroundColor: pillFill } : undefined}
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
-          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet ? 'bg-surface-muted' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`
+          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet ? 'bg-surface-muted' : solidPill ? '' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${solidPill ? '' : interactive(v.hover, { disabled: isDisabled })} ${className}`
       }
     >
       {small ? (

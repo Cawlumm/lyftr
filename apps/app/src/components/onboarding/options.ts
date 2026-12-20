@@ -1,6 +1,7 @@
 import { EQUIPMENT_OPTIONS } from '../workouts/exerciseOptions'
 import type { Hue } from '../ui/objects/hues'
 import type { ObjectKey } from '../ui/objects'
+import type { ParseKeys } from 'i18next'
 
 // What the onboarding questions offer. Data, not markup: adding an option is one line here plus
 // its words in en.json/es.json. `objectKey` names the clay object (ui/objects, drawn by the
@@ -14,8 +15,8 @@ export interface ChoiceOption<T extends string> {
   value: T
   objectKey: ObjectKey
   hue: Hue
-  labelKey: string
-  detailKey: string
+  labelKey: ParseKeys
+  detailKey: ParseKeys
 }
 
 export const GOAL_OPTIONS: readonly ChoiceOption<Goal>[] = [
@@ -32,13 +33,13 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
 ]
 
 // The CTA's words follow the goal picked: a key per goal, and one while none is.
-export const GOAL_CTA_KEYS: Record<Goal, string> = {
+export const GOAL_CTA_KEYS: Record<Goal, ParseKeys> = {
   build_muscle: 'onboarding.goal.cta.build_muscle',
   get_stronger: 'onboarding.goal.cta.get_stronger',
   lose_weight: 'onboarding.goal.cta.lose_weight',
   stay_consistent: 'onboarding.goal.cta.stay_consistent',
 }
-export const GOAL_CTA_NONE_KEY = 'onboarding.goal.cta.choose'
+export const GOAL_CTA_NONE_KEY: ParseKeys = 'onboarding.goal.cta.choose'
 
 // Days per week offered as chips. The server takes 1 to 7; the question offers the usual range.
 export const DAYS_OPTIONS = [2, 3, 4, 5, 6] as const
@@ -53,6 +54,7 @@ const EQUIPMENT_OBJECT: Record<string, { objectKey: ObjectKey; hue: Hue }> = {
   machine: { objectKey: 'bench', hue: 'butter' },
   cable: { objectKey: 'cable', hue: 'sky' },
   kettlebells: { objectKey: 'kettlebell', hue: 'peach' },
+  bands: { objectKey: 'bands', hue: 'mint' },
 }
 const EQUIPMENT_FALLBACK = { objectKey: 'dumbbell', hue: 'butter' } as const
 

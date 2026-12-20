@@ -102,16 +102,16 @@ export function ChoiceRow({ label, detail, selected, onPress, control = 'radio',
       disabled={disabled}
       onPress={press}
       {...webToggle(selected, press)}
-      className={interactive('', { disabled, inset: true })}
-      style={({ pressed }) => ({
+      className={`active:opacity-90 ${interactive('', { disabled, inset: true })}`}
+      style={{
         minHeight: dim.height,
         borderRadius: RADIUS,
         overflow: 'hidden',
         backgroundColor: colors.raised,
         borderWidth: 1,
         borderColor: colors.border,
-        opacity: disabled ? 0.5 : pressed ? 0.92 : 1,
-      })}
+        opacity: disabled ? 0.5 : 1,
+      }}
     >
       {tint ? (
         <>

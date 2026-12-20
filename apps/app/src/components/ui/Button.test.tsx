@@ -5,6 +5,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 import { Text } from 'react-native'
 import { Button } from './Button'
+import { palettes } from '../../theme/theme'
 import { linkProps } from './link'
 import type { LucideIcon } from './icons'
 
@@ -70,5 +71,15 @@ describe('Button', () => {
     await render(<Button title="Edit" link={linkProps('/x/edit', go)} />)
     await fireEvent.press(screen.getByRole('button', { name: 'Edit' }))
     expect(go).toHaveBeenCalledTimes(1)
+  })
+
+  it('the pill fills with the theme ink and labels with its inverse; disabled it goes muted', async () => {
+    const flat = (n: { props: { style?: unknown } }) => Object.assign({}, ...[n.props.style].flat(3).filter(Boolean))
+    await render(<Button title="Go" size="pill" onPress={jest.fn()} />)
+    const fill = flat(screen.getByRole('button', { name: 'Go' })).backgroundColor
+    expect(fill).toBe(palettes.light.txPrimary)
+    expect(flat(screen.getByText('Go')).color).toBe(palettes.light.txInverse)
+    await render(<Button title="Off" size="pill" disabled onPress={jest.fn()} />)
+    expect(flat(screen.getByRole('button', { name: 'Off' })).backgroundColor).toBeUndefined()
   })
 })

@@ -13,7 +13,7 @@ export function Kettlebell({ size }: ObjectProps) {
       <Circle cx="48" cy="60" r="26" fill={fill('lilac')} />
       <Ellipse cx="48" cy="84" rx="14" ry="3" fill={deep} opacity={0.45} />
       <Circle cx="48" cy="62" r="9" fill="#fff" opacity={0.28} />
-      <Rect x="31" y="48" width="7" height="16" rx="3.5" fill="#fff" opacity={0.6} rotation={20} origin="34.5, 56" />
+      <Rect x="31" y="48" width="7" height="16" rx="3.5" fill="#fff" opacity={0.6} transform="rotate(20 34.5 56)" />
     </ObjectFrame>
   )
 }

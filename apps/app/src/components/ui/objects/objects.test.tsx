@@ -6,8 +6,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 import { OBJECTS, type ObjectKey } from './index'
 
 describe('objects', () => {
-  it('registers the nine objects the onboarding uses', () => {
-    expect(Object.keys(OBJECTS).sort()).toEqual(['barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'kettlebell', 'target'])
+  it('registers the ten objects the onboarding uses', () => {
+    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'kettlebell', 'target'])
   })
 
   it.each(Object.keys(OBJECTS) as ObjectKey[])('%s renders, hidden from assistive tech, at the size asked', async (key) => {
@@ -15,6 +15,14 @@ describe('objects', () => {
     const view = await render(<Obj size={64} />)
     expect(view.toJSON()).toBeTruthy()
     expect(JSON.stringify(view.toJSON())).toContain('"accessibilityElementsHidden":true')
+  })
+
+  it.each(Object.keys(OBJECTS) as ObjectKey[])('%s renders without a console error (no DOM props the web would reject)', async (key) => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const Obj = OBJECTS[key]
+    await render(<Obj size={64} />)
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
   })
 
   it('two instances of one object share no gradient id', async () => {

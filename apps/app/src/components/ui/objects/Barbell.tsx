@@ -7,7 +7,7 @@ export function Barbell({ size }: ObjectProps) {
     <ObjectFrame size={size}>
       {defs}
       <Ellipse cx="48" cy="86" rx="34" ry="4" fill={SHADOW} opacity={0.16} />
-      <G rotation={-8} origin="48, 48">
+      <G transform="rotate(-8 48 48)">
         <Rect x="6" y="45" width="84" height="7" rx="3.5" fill={fill('steel')} />
         <Rect x="14" y="20" width="11" height="56" rx="5.5" fill={fill('navy')} />
         <Rect x="26" y="27" width="9" height="42" rx="4.5" fill={fill('sky')} />
