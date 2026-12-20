@@ -1,0 +1,61 @@
+import type { APIRequestContext, Page } from '@playwright/test'
+import { API_BASE } from './config'
+import { recordCreatedUser } from './userRegistry'
+
+// A brand-new account is gated onto /onboarding until settings.onboarded_at is set; existing and
+// demo accounts are not. Everything that makes an account and then expects the app (Home, tabs)
+// goes through here, so the gate has one answer in the suite. Only onboarding.spec.ts and the
+// route walks that exist to look at /onboarding use a not-yet-onboarded account.
+export const isOnboarding = (u: URL | string) => new URL(u).pathname === '/onboarding'
+export const isHome = (u: URL | string) => new URL(u).pathname === '/'
+
+export async function finishOnboarding(request: APIRequestContext, token: string): Promise<void> {
+  const res = await request.put(`${API_BASE}/settings`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { onboarding_done: true },
+  })
+  if (!res.ok()) throw new Error(`could not finish onboarding (${res.status()}): ${await res.text()}`)
+}
+
+// For a page that has just registered through the UI: wait for the gate to send it to
+// /onboarding, finish onboarding on the server, then load Home. Returns the account's token.
+export async function skipOnboarding(page: Page): Promise<string | null> {
+  await page.waitForURL(isOnboarding)
+  const token = await page.evaluate(() => localStorage.getItem('access_token'))
+  if (!token) throw new Error('registered, but no access_token in localStorage')
+  await finishOnboarding(page.request, token)
+  await page.goto('/')
+  await page.waitForURL(isHome)
+  return token
+}
+
+export type FreshUser = {
+  token: string
+  email: string
+  password: string
+  state: { access_token: string; refresh_token: string; user: unknown }
+}
+
+// An account made through the API, left at the start of onboarding. Recorded for globalTeardown.
+export async function registerFreshUser(request: APIRequestContext, label = 'onb'): Promise<FreshUser> {
+  const email = `e2e-${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@lyftr.local`
+  const password = 'password123'
+  const res = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
+  if (!res.ok()) throw new Error(`register failed (${res.status()}): ${await res.text()}`)
+  const auth = (await res.json()).data
+  recordCreatedUser(auth.token)
+  return {
+    token: auth.token, email, password,
+    state: { access_token: auth.token, refresh_token: auth.refresh_token, user: auth.user },
+  }
+}
+
+// Signs the page in as `user` before its first load, the same three keys the app writes itself.
+// Pair with test.use({ storageState: { cookies: [], origins: [] } }) so the worker's account is not also loaded.
+export async function signInAs(page: Page, user: FreshUser): Promise<void> {
+  await page.addInitScript((s) => {
+    localStorage.setItem('access_token', s.access_token)
+    localStorage.setItem('refresh_token', s.refresh_token)
+    localStorage.setItem('user', JSON.stringify(s.user))
+  }, user.state)
+}

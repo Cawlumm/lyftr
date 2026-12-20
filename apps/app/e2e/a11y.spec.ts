@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { AxeBuilder } from '@axe-core/playwright'
 import { API_BASE } from './config'
+import { registerFreshUser, signInAs } from './onboardingHelpers'
 
 // Ports web/e2e/a11y.spec.ts test for test. Icon-only controls had no accessible name: a
 // screen reader announced "button", and nothing else. The fix is one attribute per control,
@@ -68,6 +69,17 @@ test.describe('axe: no structural violations', () => {
         expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
       })
     }
+  })
+
+  test.describe('not yet onboarded', () => {
+    test.use({ storageState: { cookies: [], origins: [] } })
+
+    test('/onboarding', async ({ page, request }) => {
+      await signInAs(page, await registerFreshUser(request, 'a11y'))
+      await page.goto('/onboarding')
+      await expect(page.getByRole('heading', { level: 1, name: "What's your main goal?" })).toBeVisible()
+      expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
+    })
   })
 
   for (const path of ['/', '/workouts', '/settings', '/settings/password']) {

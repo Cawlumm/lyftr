@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
+import { registerFreshUser, signInAs } from './onboardingHelpers'
 
 // Touch targets: on a phone every control a thumb can land on has a hit box of at least
 // 44x44 (Apple HIG 44pt, WCAG 2.2 SC 2.5.5 AAA 44px; Material asks 48dp). The box is the
@@ -194,4 +195,13 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('food entry', async ({ page }) => { await check(page, `/nutrition/${foodId}`) })
   test('log food', async ({ page }) => { await check(page, '/nutrition/log') })
   test('weight entry', async ({ page }) => { await check(page, `/weight/${weightId}`) })
+
+  // Only an account that has not onboarded can open it, so it is checked as a fresh one.
+  test.describe('not yet onboarded', () => {
+    test.use({ storageState: { cookies: [], origins: [] } })
+    test('onboarding', async ({ page, request }) => {
+      await signInAs(page, await registerFreshUser(request, 'touch'))
+      await check(page, '/onboarding')
+    })
+  })
 })

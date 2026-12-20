@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
+import { registerFreshUser, signInAs } from './onboardingHelpers'
 
 // The route walk behind the polish checklist in docs/TESTING.md. Every route, at the four
 // widths the layouts are designed for, in both themes: nothing scrolls sideways, nothing
@@ -69,6 +70,18 @@ test.describe('Route walk, signed out', () => {
       await walk(page, testInfo, name, path)
     })
   }
+})
+
+// /onboarding is the one screen only a not-yet-onboarded account can see (everyone else is sent
+// to the app), so it is walked as a fresh account made here, not the worker's.
+test.describe('Route walk, not yet onboarded', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('onboarding', async ({ page, request }, testInfo) => {
+    await signInAs(page, await registerFreshUser(request, 'polish'))
+    await walk(page, testInfo, 'onboarding', '/onboarding')
+    await expect(page.getByRole('heading', { name: "What's your main goal?" })).toBeVisible()
+  })
 })
 
 test.describe('Route walk, signed in', () => {
