@@ -8,7 +8,7 @@ import { interactive, PRESS, touchTarget } from './interaction'
 import type { linkProps } from './link'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
-type ButtonSize = 'md' | 'sm'
+type ButtonSize = 'md' | 'sm' | 'pill'
 
 interface Props {
   title: string
@@ -22,10 +22,13 @@ interface Props {
   disabled?: boolean
   /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
   onDisabledPress?: () => void
-  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. */
+  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. `pill` is the 56px full-width
+   *  rounded call to action that closes a step; disabled it goes quiet (muted fill) instead of faded. */
   size?: ButtonSize
   /** A 16px glyph left of the label, in the label's colour. */
   icon?: LucideIcon
+  /** A 18px glyph right of the label (the pill's arrow), in the label's colour. */
+  trailingIcon?: LucideIcon
   /** A button that opens a page: spread `linkProps(href, go)` so web renders a real <a>. Replaces `onPress`. */
   link?: ReturnType<typeof linkProps>
   /** The accessible name when it should say more than the visible title. */
@@ -62,6 +65,7 @@ export function Button({
   onDisabledPress,
   size = 'md',
   icon,
+  trailingIcon,
   link,
   accessibilityLabel,
   className = '',
@@ -71,9 +75,11 @@ export function Button({
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
   const small = size === 'sm'
+  const pill = size === 'pill'
+  const quiet = pill && isDisabled && !loading
   const hit = touchTarget(44, 36, { disabled: isDisabled })
-  const labelColor = toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
-  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : 'text-sm'} ${v.text}`
+  const labelColor = quiet ? colors.txMuted : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
+  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : pill ? 'text-base' : 'text-sm'} ${quiet ? '' : v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
   // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
@@ -104,7 +110,8 @@ export function Button({
   ) : (
     <>
       {icon ? <Icon icon={icon} size={16} color={labelColor} /> : null}
-      <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      {trailingIcon ? <Icon icon={trailingIcon} size={18} color={labelColor} /> : null}
     </>
   )
   return (
@@ -128,7 +135,7 @@ export function Button({
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
-          : `min-h-12 px-4 py-2 rounded-xl flex-row items-center justify-center gap-2 ${PRESS.control} ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`
+          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet ? 'bg-surface-muted' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`
       }
     >
       {small ? (

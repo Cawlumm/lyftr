@@ -1,0 +1,91 @@
+import { Platform, ScrollView, View } from 'react-native'
+import type { ReactNode } from 'react'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { useTranslation } from '@lyftr/shared'
+import { Alert } from '../ui/Alert'
+import { Button } from '../ui/Button'
+import { ContentColumn } from '../ui/ContentColumn'
+import { IconButton } from '../ui/IconButton'
+import { ArrowRight, ChevronLeft } from '../ui/icons'
+import { KeyboardAvoid } from '../ui/KeyboardAvoid'
+import { AppText } from '../ui/Typography'
+
+interface Props {
+  /** 1-based position of this step, and how many there are. */
+  step: number
+  total: number
+  title: string
+  subtitle?: string
+  /** Back goes one step; omit it where there is nothing before (the first step shows no chevron). */
+  onBack?: () => void
+  /** Skip leaves the question unanswered and moves on. */
+  onSkip?: () => void
+  cta: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; /** Shows the arrow after the label. */ arrow?: boolean }
+  /** What the last save said, above the CTA it came from; Try again runs `onRetry`. */
+  error?: string | null
+  onRetry?: () => void
+  children: ReactNode
+}
+
+// The one scaffold every onboarding step is drawn in: segmented progress with Back and Skip, the
+// question, a body that scrolls, and the pill call to action pinned above the keyboard. Copy comes
+// in as props; only the chrome's own words (Back, Skip, progress) are read here.
+export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, cta, error, onRetry, children }: Props) {
+  const { t } = useTranslation()
+  return (
+    <SafeAreaView className="flex-1 bg-surface-base" edges={['top', 'bottom']}>
+      <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
+        <KeyboardAvoid>
+          <View className="flex-row items-center gap-1.5 pt-2">
+            <View style={{ width: 44 }}>
+              {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="md" onPress={onBack} /> : null}
+            </View>
+            <View
+              className="flex-1 flex-row gap-1.5"
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={t('onboarding.progress', { current: step, total })}
+              accessibilityValue={{ min: 1, max: total, now: step }}
+            >
+              {Array.from({ length: total }, (_, i) => (
+                <View key={i} testID={i < step ? 'progress-on' : 'progress-off'} className={`h-[5px] flex-1 rounded-full ${i < step ? 'bg-primary' : 'bg-surface-border'}`} />
+              ))}
+            </View>
+            <View style={{ minWidth: 44 }} className="items-end">
+              {onSkip ? <Button variant="ghost" size="sm" title={t('onboarding.skip')} onPress={onSkip} disabled={cta.busy} /> : null}
+            </View>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 16 }}>
+            <View className="gap-6 pt-6">
+              <View className="gap-2">
+                <AppText variant="title" headingLevel={1} className="text-[32px] leading-[34px]">{title}</AppText>
+                {subtitle ? <AppText variant="body" color="secondary">{subtitle}</AppText> : null}
+              </View>
+              {children}
+            </View>
+          </ScrollView>
+
+          <View className="gap-3 pb-2 pt-3">
+            {error ? (
+              <View className="gap-2">
+                <Alert variant="error" size="compact">{error}</Alert>
+                {onRetry ? <Button variant="secondary" size="sm" title={t('common.tryAgain')} onPress={onRetry} /> : null}
+              </View>
+            ) : null}
+            <Button
+              size="pill"
+              title={cta.label}
+              onPress={cta.onPress}
+              disabled={cta.disabled}
+              loading={cta.busy}
+              loadingTitle={cta.label}
+              numberOfLines={1}
+              trailingIcon={cta.arrow === false ? undefined : ArrowRight}
+            />
+          </View>
+        </KeyboardAvoid>
+      </ContentColumn>
+    </SafeAreaView>
+  )
+}
