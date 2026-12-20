@@ -4,7 +4,7 @@ import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import type { LucideIcon } from './icons'
 import { Icon } from './Icon'
-import { interactive, PRESS, touchTarget } from './interaction'
+import { interactive, PRESS, TOUCH_MIN, touchTarget } from './interaction'
 import type { linkProps } from './link'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -135,7 +135,7 @@ export function Button({
       // centred button with none had its text touching both edges.
       // The small pill stretches across its pressable (no items-center), so a button given flex-1
       // or a width shows that width; one that sizes to its label is the pill's width anyway.
-      style={small ? hit.style : solidPill ? { backgroundColor: pillFill } : undefined}
+      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: pillFill } : undefined}
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`

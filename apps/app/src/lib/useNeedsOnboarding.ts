@@ -7,5 +7,6 @@ export function useNeedsOnboarding(): boolean {
   const settings = useSettingsStore((s) => s.settings)
   const loaded = useSettingsStore((s) => s.loaded)
   const loadFailed = useSettingsStore((s) => s.loadFailed)
-  return needsOnboarding(settings, loaded, loadFailed)
+  const gate = useSettingsStore((s) => s.onboardingGate)
+  return needsOnboarding(settings, loaded, loadFailed, gate)
 }

@@ -7,7 +7,7 @@ import { OBJECTS, type ObjectKey } from './index'
 
 describe('objects', () => {
   it('registers the ten objects the onboarding uses', () => {
-    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'kettlebell', 'target'])
+    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'kettlebell', 'scale'])
   })
 
   it.each(Object.keys(OBJECTS) as ObjectKey[])('%s renders, hidden from assistive tech, at the size asked', async (key) => {
@@ -26,11 +26,10 @@ describe('objects', () => {
   })
 
   it('two instances of one object share no gradient id', async () => {
-    const Obj = OBJECTS.target
+    const Obj = OBJECTS.scale
     const view = await render(<><Obj /><Obj /></>)
-    const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1])
-    const gradientIds = ids.filter((x) => /cyan|navy|gold|rose/.test(x))
-    expect(new Set(gradientIds).size).toBe(gradientIds.length)
-    expect(gradientIds.length).toBeGreaterThan(0)
+    const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]).filter((x) => /steel|navy|cyan|rose/.test(x))
+    expect(ids.length).toBeGreaterThan(0)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })

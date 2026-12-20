@@ -48,7 +48,7 @@ describe('ChoiceRow', () => {
         <ChoiceRow control="checkbox" label="B" selected={false} onPress={onB} />
       </ChoiceGroup>,
     )
-    expect(screen.getByLabelText('Kit')).toBeTruthy()
+    expect(screen.getByLabelText('Kit').props.accessibilityRole).toBe('group')
     expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.getByRole('checkbox', { name: 'A', checked: true })).toBeTruthy()
     await fireEvent.press(screen.getByRole('checkbox', { name: 'B' }))

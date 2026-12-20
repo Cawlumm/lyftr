@@ -14,6 +14,10 @@ export interface Answers {
 export interface FlowState {
   index: number
   answers: Answers
+  // Answers the person has touched. An empty list means "not asked" until it has been touched:
+  // untouched, nothing is sent; touched and emptied (equipment picked then unpicked), the empty
+  // list is sent, so the account stops holding what was saved a step ago.
+  touched: readonly (keyof Answers)[]
 }
 
 export type FlowAction =
@@ -34,7 +38,7 @@ const FIELDS: Record<StepKey, readonly (keyof Answers)[]> = {
 export const EMPTY_ANSWERS: Answers = { goal: null, days_per_week: null, experience: null, equipment: [] }
 
 export function initialFlow(answers: Partial<Answers> = {}): FlowState {
-  return { index: 0, answers: { ...EMPTY_ANSWERS, ...answers } }
+  return { index: 0, answers: { ...EMPTY_ANSWERS, ...answers }, touched: [] }
 }
 
 // Only the goal is asked for before moving on; every other question can be left alone.
@@ -56,14 +60,16 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
     case 'skip': {
       const answers = { ...state.answers }
       for (const f of FIELDS[step]) Object.assign(answers, { [f]: EMPTY_ANSWERS[f] })
-      return advance({ ...state, answers })
+      // Skip is "leave this alone": nothing is saved for the step, so whatever the account already
+      // holds for it stays (the screen sends nothing on Skip), and the step no longer counts as touched.
+      return advance({ ...state, answers, touched: state.touched.filter((f) => !FIELDS[step].includes(f)) })
     }
     case 'set':
       return { ...state, answers: { ...state.answers, ...action.patch } }
     case 'toggleEquipment': {
       const has = state.answers.equipment.includes(action.value)
       const equipment = has ? state.answers.equipment.filter((v) => v !== action.value) : [...state.answers.equipment, action.value]
-      return { ...state, answers: { ...state.answers, equipment } }
+      return { ...state, answers: { ...state.answers, equipment }, touched: state.touched.includes('equipment') ? state.touched : [...state.touched, 'equipment'] }
     }
   }
 }
@@ -78,12 +84,12 @@ export interface SavePayload {
   onboarding_done?: true
 }
 
-export function buildSavePayload(answers: Answers, done = false): SavePayload {
+export function buildSavePayload(answers: Answers, done = false, touched: FlowState['touched'] = []): SavePayload {
   const out: SavePayload = {}
   if (answers.goal) out.goal = answers.goal
   if (answers.days_per_week) out.days_per_week = answers.days_per_week
   if (answers.experience) out.experience = answers.experience
-  if (answers.equipment.length > 0) out.equipment = answers.equipment
+  if (answers.equipment.length > 0 || touched.includes('equipment')) out.equipment = answers.equipment
   if (done) out.onboarding_done = true
   return out
 }
@@ -102,7 +108,7 @@ export function useOnboardingFlow(initial?: Partial<Answers>) {
       isFirst: state.index === 0,
       isLast: state.index === STEPS.length - 1,
       canContinue: canContinue(step, state.answers),
-      payload: (done = false) => buildSavePayload(state.answers, done),
+      payload: (done = false) => buildSavePayload(state.answers, done, state.touched),
       next: () => dispatch({ type: 'next' }),
       back: () => dispatch({ type: 'back' }),
       skip: () => dispatch({ type: 'skip' }),

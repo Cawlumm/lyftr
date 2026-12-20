@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native'
 import { buildSavePayload, canContinue, EMPTY_ANSWERS, flowReducer, initialFlow, STEPS, useOnboardingFlow, type FlowState } from './useOnboardingFlow'
 import { DAYS_OPTIONS, EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_CTA_KEYS, GOAL_OPTIONS } from './options'
 
-const at = (index: number, answers: Partial<FlowState['answers']> = {}): FlowState => ({ index, answers: { ...EMPTY_ANSWERS, ...answers } })
+const at = (index: number, answers: Partial<FlowState['answers']> = {}): FlowState => ({ index, answers: { ...EMPTY_ANSWERS, ...answers }, touched: [] })
 
 describe('flowReducer', () => {
   it('steps run goal, training, equipment, plan', () => {
@@ -74,6 +74,23 @@ describe('buildSavePayload', () => {
   it('adds onboarding_done when finishing', () => {
     expect(buildSavePayload(EMPTY_ANSWERS, true)).toEqual({ onboarding_done: true })
     expect(buildSavePayload({ ...EMPTY_ANSWERS, equipment: ['body-only'] }, true)).toEqual({ equipment: ['body-only'], onboarding_done: true })
+  })
+})
+
+describe('clearing an answer', () => {
+  it('an untouched empty list is not sent; a touched one is, so a cleared pick reaches the account', () => {
+    expect(buildSavePayload(EMPTY_ANSWERS, false, [])).toEqual({})
+    const picked = flowReducer(at(2), { type: 'toggleEquipment', value: 'barbell' })
+    const cleared = flowReducer(picked, { type: 'toggleEquipment', value: 'barbell' })
+    expect(cleared.answers.equipment).toEqual([])
+    expect(buildSavePayload(cleared.answers, false, cleared.touched)).toEqual({ equipment: [] })
+  })
+
+  it('skip leaves the account alone: it clears the step locally and no longer counts it as touched', () => {
+    const picked = flowReducer(at(2), { type: 'toggleEquipment', value: 'barbell' })
+    const skipped = flowReducer(picked, { type: 'skip' })
+    expect(skipped.touched).toEqual([])
+    expect(buildSavePayload(skipped.answers, false, skipped.touched)).toEqual({})
   })
 })
 

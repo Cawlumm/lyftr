@@ -2,6 +2,7 @@ import { Platform, ScrollView, View } from 'react-native'
 import type { ReactNode } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from '@lyftr/shared'
+import { useTheme } from '../../theme/useTheme'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ContentColumn } from '../ui/ContentColumn'
@@ -32,6 +33,10 @@ interface Props {
 // in as props; only the chrome's own words (Back, Skip, progress) are read here.
 export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, cta, error, onRetry, children }: Props) {
   const { t } = useTranslation()
+  const { isDark, colors, brand } = useTheme()
+  // The pick's colour, the same token a chosen ChoiceRow uses; the unfilled rest is the muted ink, which holds 3:1 against the base in both themes (the border token is 1.3:1 on dark).
+  const on = isDark ? brand.cyanLight : colors.txPrimary
+  const off = colors.txMuted
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top', 'bottom']}>
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
@@ -48,7 +53,7 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
               accessibilityValue={{ min: 1, max: total, now: step }}
             >
               {Array.from({ length: total }, (_, i) => (
-                <View key={i} testID={i < step ? 'progress-on' : 'progress-off'} className={`h-[5px] flex-1 rounded-full ${i < step ? 'bg-primary' : 'bg-surface-border'}`} />
+                <View key={i} testID={i < step ? 'progress-on' : 'progress-off'} className="h-[5px] flex-1 rounded-full" style={{ backgroundColor: i < step ? on : off }} />
               ))}
             </View>
             <View style={{ minWidth: 44 }} className="items-end">
@@ -66,7 +71,7 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
             </View>
           </ScrollView>
 
-          <View className="gap-3 pb-2 pt-3">
+          <View className="gap-3 pb-5 pt-3">
             {error ? (
               <View className="gap-2">
                 <Alert variant="error" size="compact">{error}</Alert>

@@ -12,6 +12,12 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import { Text } from 'react-native'
 import { OnboardingStep } from './OnboardingStep'
+import { palettes, brand } from '../../theme/theme'
+
+const flat = (style: unknown): Record<string, unknown> => Object.assign({}, ...[style].flat(3).filter(Boolean))
+const channel = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const lum = (hex: string) => [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16))).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
 
 const base = { step: 2, total: 4, title: 'Title', cta: { label: 'Go', onPress: jest.fn() } }
 
@@ -64,5 +70,20 @@ describe('OnboardingStep', () => {
     expect(screen.getByText('Could not save')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('filled segments take the picked-row colour; empty ones hold 3:1 against the base in both themes', async () => {
+    await render(<OnboardingStep {...base}><Text>x</Text></OnboardingStep>)
+    expect(flat(screen.getAllByTestId('progress-on')[0].props.style).backgroundColor).toBe(palettes.light.txPrimary)
+    expect(flat(screen.getAllByTestId('progress-off')[0].props.style).backgroundColor).toBe(palettes.light.txMuted)
+    expect(contrast(palettes.light.txMuted, palettes.light.base)).toBeGreaterThanOrEqual(3)
+    expect(contrast(palettes.dark.txMuted, palettes.dark.base)).toBeGreaterThanOrEqual(3)
+    expect(contrast(brand.cyanLight, palettes.dark.base)).toBeGreaterThanOrEqual(3)
+    expect(contrast(palettes.dark.border, palettes.dark.base)).toBeLessThan(3)
+  })
+
+  it('Skip is a 44px target', async () => {
+    await render(<OnboardingStep {...base} onSkip={jest.fn()}><Text>x</Text></OnboardingStep>)
+    expect(flat(screen.getByRole('button', { name: 'Skip' }).props.style).minHeight).toBeGreaterThanOrEqual(44)
   })
 })

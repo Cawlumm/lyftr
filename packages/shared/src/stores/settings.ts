@@ -47,6 +47,11 @@ export interface SettingsStore {
   // save while this is true will write the defaults over whatever the server still
   // holds — a failed read plus one ordinary click, and the targets are gone.
   loadFailed: boolean
+  // Whether the FIRST load of this signed-in user's settings found them not yet onboarded.
+  // null until that load settles; fixed after it (a failed first load is false), cleared by
+  // reset(). The route gate reads this, so a later refetch that finally succeeds cannot pull
+  // someone out of the tabs into onboarding mid-session.
+  onboardingGate: boolean | null
   // Device-only prefs, no network. Call before first render.
   hydratePrefs: () => Promise<void>
   fetch: () => Promise<void>
@@ -64,12 +69,15 @@ export interface SettingsStore {
 //    flow because the network blinked is worse than skipping it once;
 //  - `onboarded_at` absent: an instance older than onboarding never sends it, so there is
 //    no flow to run. Only an explicit null means "this account has not onboarded".
+//  - a later successful load never starts the flow: `gate` is what the first load found, and
+//    only its `true` can gate. The account's own save (onboarded_at set) still ends it.
 export function needsOnboarding(
   settings: types.UserSettings,
   loaded: boolean,
   loadFailed: boolean,
+  gate: boolean | null = true,
 ): boolean {
-  if (!loaded || loadFailed) return false
+  if (!loaded || loadFailed || gate !== true) return false
   return 'onboarded_at' in settings && settings.onboarded_at === null
 }
 
@@ -112,6 +120,7 @@ export function createSettingsStore(
     settings: BASE_DEFAULTS,
     loaded: false,
     loadFailed: false,
+    onboardingGate: null,
 
     // The three client-only prefs, read from device storage with no network call.
     //
@@ -137,7 +146,12 @@ export function createSettingsStore(
         // Awaiting the PATCH would put a write on the critical path of loading
         // settings — on a stalled connection every screen that gates on `loaded`
         // waits for a socket timeout instead of showing data already in hand.
-        set({ settings: { ...s, ...prefs }, loaded: true, loadFailed: false })
+        set((state) => ({
+          settings: { ...s, ...prefs },
+          loaded: true,
+          loadFailed: false,
+          onboardingGate: state.onboardingGate ?? ('onboarded_at' in s && s.onboarded_at === null),
+        }))
         void syncTimezone(s).then((synced) => {
           // Only the timezone is written back. Splatting the whole response would
           // undo anything the user changed while the PATCH was in flight — flipping
@@ -151,7 +165,7 @@ export function createSettingsStore(
         // Still `loaded`, because blocking every screen on a settings read would be
         // worse — but flagged, so a screen that can WRITE these values knows they are
         // substitutes rather than the user's.
-        set({ settings: { ...get().settings, ...prefs }, loaded: true, loadFailed: true })
+        set((state) => ({ settings: { ...state.settings, ...prefs }, loaded: true, loadFailed: true, onboardingGate: state.onboardingGate ?? false }))
       }
     },
 
@@ -220,6 +234,7 @@ export function createSettingsStore(
         },
         loaded: false,
         loadFailed: false,
+        onboardingGate: null,
       })),
   }))
 }

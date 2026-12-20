@@ -1,5 +1,7 @@
+import { View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
+import { FoldToggle, OPTION_FOLD, useFold } from '../ui/fold'
 import { OptionObject } from './OptionObject'
 import { OnboardingStep } from './OnboardingStep'
 import { EQUIPMENT_CHOICES } from './options'
@@ -12,6 +14,8 @@ interface Props extends StepFrame {
 
 export function EquipmentStep({ equipment, onToggle, onContinue, busy, error, onRetry, ...frame }: Props) {
   const { t } = useTranslation()
+  // Twelve rows run past the pinned button, so the list folds by the app's one rule: six, then "+N more", and a pick past the cut stays in view.
+  const fold = useFold(EQUIPMENT_CHOICES, OPTION_FOLD, (o) => equipment.includes(o.value))
   return (
     <OnboardingStep
       {...frame}
@@ -22,7 +26,7 @@ export function EquipmentStep({ equipment, onToggle, onContinue, busy, error, on
       onRetry={onRetry}
     >
       <ChoiceGroup label={t('onboarding.equipment.title')} multiple>
-        {EQUIPMENT_CHOICES.map((o) => (
+        {fold.shown.map((o) => (
           <ChoiceRow
             key={o.value}
             testID={`equipment-${o.value}`}
@@ -37,6 +41,11 @@ export function EquipmentStep({ equipment, onToggle, onContinue, busy, error, on
           />
         ))}
       </ChoiceGroup>
+      {fold.folds ? (
+        <View className="items-start">
+          <FoldToggle open={fold.open} hidden={fold.hidden} onPress={fold.toggle} />
+        </View>
+      ) : null}
     </OnboardingStep>
   )
 }

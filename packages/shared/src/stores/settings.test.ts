@@ -321,3 +321,55 @@ describe('settings store — onboarding writes', () => {
     expect(store.getState().settings.onboarded_at).toBeNull()
   })
 })
+
+describe('settings store — onboarding gate latch', () => {
+  const { needsOnboarding } = jest.requireActual('./settings') as typeof import('./settings')
+  const gated = (s: ReturnType<ReturnType<typeof createSettingsStore>['getState']>) =>
+    needsOnboarding(s.settings, s.loaded, s.loadFailed, s.onboardingGate)
+
+  it('a first read that found the account not onboarded gates, and the account\'s own save ends it', async () => {
+    const stored = serverSettings({ onboarded_at: null })
+    const client = {
+      userAPI: { getSettings: async () => stored, updateSettings: async () => ({ ...stored, onboarded_at: '2026-01-01T00:00:00Z' }) },
+    } as unknown as LyftrClient
+    const store = createSettingsStore(client, createMemoryStorage())
+    expect(gated(store.getState())).toBe(false)
+    await store.getState().fetch()
+    expect(gated(store.getState())).toBe(true)
+    await store.getState().update({ onboarding_done: true })
+    expect(gated(store.getState())).toBe(false)
+  })
+
+  it('a failed first read goes to the tabs, and a later successful read does not pull the user into onboarding', async () => {
+    let fail = true
+    const client = {
+      userAPI: {
+        getSettings: async () => {
+          if (fail) throw new Error('network')
+          return serverSettings({ onboarded_at: null })
+        },
+        updateSettings: async (p: Partial<UserSettings>) => ({ ...serverSettings(), ...p }),
+      },
+    } as unknown as LyftrClient
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    expect(store.getState().loadFailed).toBe(true)
+    expect(gated(store.getState())).toBe(false)
+    fail = false
+    await store.getState().fetch()
+    expect(store.getState().loadFailed).toBe(false)
+    expect(store.getState().settings.onboarded_at).toBeNull()
+    expect(gated(store.getState())).toBe(false)
+  })
+
+  it('reset() clears the latch so the next signed-in user is judged on their own first read', async () => {
+    const { client } = fakeClient(serverSettings({ onboarded_at: null }))
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    expect(store.getState().onboardingGate).toBe(true)
+    store.getState().reset()
+    expect(store.getState().onboardingGate).toBeNull()
+    await store.getState().fetch()
+    expect(gated(store.getState())).toBe(true)
+  })
+})

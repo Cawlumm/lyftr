@@ -15,9 +15,10 @@ export type ChoiceSize = 'lg' | 'md' | 'sm'
 
 // Row height, the object's box, and how far the text keeps clear of it.
 const SIZE = {
-  lg: { height: 100, object: 104, nameClass: 'text-[21px]' },
-  md: { height: 80, object: 84, nameClass: 'text-[19px]' },
-  sm: { height: 64, object: 66, nameClass: 'text-[17px]' },
+  lg: { height: 100, object: 104, nameClass: 'text-[21px]', right: -4, bottom: -8 },
+  md: { height: 80, object: 84, nameClass: 'text-[19px]', right: -4, bottom: -6 },
+  // The small row's object is nearly its own height: it may only touch the edge, or a standing figure loses its legs.
+  sm: { height: 64, object: 66, nameClass: 'text-[17px]', right: -2, bottom: -3 },
 } as const
 
 const RADIUS = 24
@@ -141,7 +142,7 @@ export function ChoiceRow({ label, detail, selected, onPress, control = 'radio',
         </View>
       </View>
       {object ? (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: -6, bottom: -12, width: dim.object, height: dim.object }, objectStyle]}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: dim.right, bottom: dim.bottom, width: dim.object, height: dim.object }, objectStyle]}>
           {object}
         </Animated.View>
       ) : null}
@@ -154,10 +155,10 @@ export function ChoiceRow({ label, detail, selected, onPress, control = 'radio',
 }
 
 // The labelled set a list of rows sits in: a radio group for a screen reader when one may be
-// picked, a plain labelled group when several may.
+// picked, a labelled group (the checkboxes' parent) when several may.
 export function ChoiceGroup({ label, multiple = false, children }: { label: string; multiple?: boolean; children: ReactNode }) {
   return (
-    <View accessibilityRole={multiple ? undefined : 'radiogroup'} accessibilityLabel={label} className="gap-3">
+    <View accessibilityRole={multiple ? 'group' : 'radiogroup'} accessibilityLabel={label} className="gap-3">
       {children}
     </View>
   )

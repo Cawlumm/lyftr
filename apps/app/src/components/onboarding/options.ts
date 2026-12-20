@@ -22,7 +22,7 @@ export interface ChoiceOption<T extends string> {
 export const GOAL_OPTIONS: readonly ChoiceOption<Goal>[] = [
   { value: 'build_muscle', objectKey: 'barbell', hue: 'peach', labelKey: 'onboarding.goal.options.build_muscle.label', detailKey: 'onboarding.goal.options.build_muscle.detail' },
   { value: 'get_stronger', objectKey: 'dumbbell-heavy', hue: 'sky', labelKey: 'onboarding.goal.options.get_stronger.label', detailKey: 'onboarding.goal.options.get_stronger.detail' },
-  { value: 'lose_weight', objectKey: 'target', hue: 'mint', labelKey: 'onboarding.goal.options.lose_weight.label', detailKey: 'onboarding.goal.options.lose_weight.detail' },
+  { value: 'lose_weight', objectKey: 'scale', hue: 'mint', labelKey: 'onboarding.goal.options.lose_weight.label', detailKey: 'onboarding.goal.options.lose_weight.detail' },
   { value: 'stay_consistent', objectKey: 'calendar-check', hue: 'butter', labelKey: 'onboarding.goal.options.stay_consistent.label', detailKey: 'onboarding.goal.options.stay_consistent.detail' },
 ]
 

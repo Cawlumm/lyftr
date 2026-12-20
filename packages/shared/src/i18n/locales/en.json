@@ -2440,7 +2440,7 @@
       "goal": "Goal",
       "days": "Training days",
       "equipment": "Equipment",
-      "none": "Not set",
+      "none": "Not chosen",
       "cta": "Go to Today"
     }
   }

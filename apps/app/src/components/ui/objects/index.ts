@@ -7,13 +7,13 @@ import { Cable } from './Cable'
 import { CalendarCheck } from './CalendarCheck'
 import { Dumbbell, DumbbellHeavy } from './Dumbbell'
 import { Kettlebell } from './Kettlebell'
-import { Target } from './Target'
+import { Scale } from './Scale'
 import type { ObjectProps } from './art'
 
 // The clay objects, by name. Import this module only from a screen that draws them (the
 // onboarding steps), never from the app entry: it carries every object's SVG.
 export const OBJECTS = {
-  target: Target,
+  scale: Scale,
   barbell: Barbell,
   bands: Bands,
   'dumbbell-heavy': DumbbellHeavy,

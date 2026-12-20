@@ -75,11 +75,57 @@ describe('OnboardingScreen', () => {
     expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
   })
 
-  it('skipping everything sends nothing per step, summary says Not set, final sends onboarding_done only', async () => {
+  it('pick, continue, back, deselect, continue sends an empty equipment list', async () => {
+    await render(<OnboardingScreen />)
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
+    await press(cta('Continue'))
+    expect(update).toHaveBeenLastCalledWith({ equipment: ['barbell'] })
+    await press(screen.getByRole('button', { name: 'Back' }))
+    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
+    await press(cta('Continue'))
+    expect(update).toHaveBeenLastCalledWith({ equipment: [] })
+  })
+
+  it('Skip after a saved pick sends nothing, so the saved answer stays', async () => {
+    await render(<OnboardingScreen />)
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
+    await press(cta('Continue'))
+    update.mockClear()
+    await press(screen.getByRole('button', { name: 'Back' }))
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('a long equipment list folds to six with a +N more control, and expands', async () => {
+    await render(<OnboardingScreen />)
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(6)
+    await press(screen.getByRole('button', { name: /more/i }))
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(6)
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy()
+  })
+
+  it('a pick past the cut stays in view after the list folds again', async () => {
+    await render(<OnboardingScreen />)
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('button', { name: 'Skip' }))
+    await press(screen.getByRole('button', { name: /more/i }))
+    await press(screen.getByRole('checkbox', { name: /Foam/i }))
+    await press(screen.getByRole('button', { name: 'Show less' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(7)
+    expect(screen.getByRole('checkbox', { name: /Foam/i, checked: true })).toBeTruthy()
+  })
+
+  it('skipping everything sends nothing per step, summary says Not chosen, final sends onboarding_done only', async () => {
     await render(<OnboardingScreen />)
     for (let i = 0; i < 3; i++) await press(screen.getByRole('button', { name: 'Skip' }))
     expect(update).not.toHaveBeenCalled()
-    expect(screen.getAllByLabelText(/: Not set$/)).toHaveLength(3)
+    expect(screen.getAllByLabelText(/: Not chosen$/)).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
     await press(cta('Go to Today'))
     expect(update).toHaveBeenCalledTimes(1)
@@ -95,7 +141,7 @@ describe('OnboardingScreen', () => {
     await press(cta('Continue'))
     expect(screen.getByLabelText('Goal: Build muscle')).toBeTruthy()
     expect(screen.getByLabelText('Training days: 3 days')).toBeTruthy()
-    expect(screen.getByLabelText('Equipment: Not set')).toBeTruthy()
+    expect(screen.getByLabelText('Equipment: Not chosen')).toBeTruthy()
   })
 
   it('a failed save keeps the step, shows the error, and retry saves again', async () => {
