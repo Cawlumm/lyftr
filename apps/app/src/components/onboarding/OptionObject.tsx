@@ -1,28 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Animated, Image, Platform, View } from 'react-native'
 import { DURATION } from '../../theme/motion'
 import { useMotion } from '../../lib/useMotion'
 import { OBJECT_IMAGES } from '../ui/objects/images'
-import type { ObjectKey, ObjectProps } from '../ui/objects'
+import type { ObjectKey } from '../ui/objects'
 import { isObjectPreloaded } from './preloadArt'
 
-// The clay objects load on first draw, so their SVG stays out of the entry bundle. Each key
-// gets one lazy component, made once. A rendered picture wins when one exists for the key; the
-// SVG is what shows when there is none or it fails to load.
-// An image-only key has no SVG: if its picture is missing the row shows a neutral tile.
-function Blank({ size = 96 }: ObjectProps) {
+// Every object is a rendered picture. While it loads, and if it is missing or fails, the row shows
+// a neutral tile of the same size.
+function Blank({ size }: { size: number }) {
   return <View style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: 'rgba(127,127,127,0.12)' }} {...HIDDEN} />
-}
-
-const cache = new Map<ObjectKey, ComponentType<ObjectProps>>()
-
-function lazyObject(key: ObjectKey): ComponentType<ObjectProps> {
-  let C = cache.get(key)
-  if (!C) {
-    C = lazy(() => import('../ui/objects').then((m) => ({ default: m.OBJECTS[key] ?? Blank })))
-    cache.set(key, C)
-  }
-  return C
 }
 
 const HIDDEN =
@@ -67,10 +54,5 @@ export function OptionObject({ objectKey, size }: { objectKey: ObjectKey; size: 
   const [failed, setFailed] = useState(false)
   const source = OBJECT_IMAGES[objectKey]
   if (source && !failed) return <ObjectImage source={source} size={size} cached={isObjectPreloaded(objectKey)} onError={() => setFailed(true)} />
-  const C = lazyObject(objectKey)
-  return (
-    <Suspense fallback={null}>
-      <C size={size} />
-    </Suspense>
-  )
+  return <Blank size={size} />
 }

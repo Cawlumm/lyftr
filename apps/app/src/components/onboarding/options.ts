@@ -3,9 +3,8 @@ import type { Hue } from '../ui/objects/hues'
 import type { ObjectKey } from '../ui/objects'
 import type { ParseKeys } from 'i18next'
 
-// What the onboarding questions offer. Data, not markup: adding an option is one line here plus
-// its words in en.json/es.json. `objectKey` names the clay object (ui/objects, drawn by the
-// screen, which imports that module lazily); `hue` is the row's wash. This module is imported
+// its words in en.json/es.json. `objectKey` names the clay object (ui/objects, a rendered picture
+// the screen draws); `hue` is the row's wash. This module is imported
 // by the onboarding screens only, never the app entry.
 
 export type Goal = 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'

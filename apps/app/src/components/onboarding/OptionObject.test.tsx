@@ -5,11 +5,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 const mockMotion = { reduced: false }
 jest.mock('../../lib/useMotion', () => ({ useMotion: () => mockMotion }))
-jest.mock('react', () => {
-  const actual = jest.requireActual('react')
-  const { Text } = jest.requireActual('react-native')
-  return { ...actual, lazy: () => () => actual.createElement(Text, { testID: 'svg-fallback' }, 'svg') }
-})
 jest.mock('../ui/objects/images', () => ({ OBJECT_IMAGES: { barbell: { uri: 'barbell.webp' } } }))
 
 import { StyleSheet } from 'react-native'
@@ -43,23 +38,23 @@ describe('OptionObject', () => {
     expect(JSON.stringify(screen.toJSON())).toContain('"opacity":1')
   })
 
-  it('falls back to the SVG object when no picture exists', async () => {
+  it('shows the neutral tile when no picture exists', async () => {
     await render(<OptionObject objectKey="bench" size={80} />)
     expect(screen.queryByTestId('option-object-image', HID)).toBeNull()
-    expect(screen.getByTestId('svg-fallback')).toBeTruthy()
+    expect(JSON.stringify(screen.toJSON())).toContain('rgba(127,127,127,0.12)')
+    expect(JSON.stringify(screen.toJSON())).toContain('"width":80')
   })
 
-  it('falls back to the SVG object when the picture fails to load', async () => {
+  it('shows the neutral tile when the picture fails to load', async () => {
     await render(<OptionObject objectKey="barbell" size={80} />)
     await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'error') })
     expect(screen.queryByTestId('option-object-image', HID)).toBeNull()
-    expect(screen.getByTestId('svg-fallback')).toBeTruthy()
+    expect(JSON.stringify(screen.toJSON())).toContain('rgba(127,127,127,0.12)')
   })
 
   it('holds a neutral tile of the same size until the picture has loaded', async () => {
     await render(<OptionObject objectKey="barbell" size={80} />)
     expect(JSON.stringify(screen.toJSON())).toContain('"width":80')
-    expect(screen.queryByTestId('svg-fallback')).toBeNull()
     expect(JSON.stringify(screen.toJSON())).toContain('rgba(127,127,127,0.12)')
     await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'load') })
     await act(async () => { await new Promise((r) => setTimeout(r, 400)) })

@@ -8,7 +8,9 @@ import { isHome, isOnboarding, registerFreshUser, signInAs } from './onboardingH
 //
 // Six steps: goal, training, equipment, units, building, plan. The goal is the only required
 // question. Building is not a question: it asks the server for a starter plan and moves on by
-// itself (it holds at least 1.2 s, so assertions wait on it rather than race it). The e2e
+// itself (its plates animation holds it for about 2.4 s even on an instant server, and its caption
+// changes with the beats, so assertions wait on the step's heading and the Plan heading, never on
+// caption text). The e2e
 // stack's catalog is the oedb stub: only barbell or barbell + dumbbell builds a plan (3 days);
 // any other equipment answers 422 STARTER_UNAVAILABLE.
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -33,6 +35,20 @@ async function toUnits(page: Page, equipment: string[]) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(title(page, 'Which units do you use?')).toBeVisible()
   await expect(progress(page, 4)).toBeVisible()
+}
+
+// From the units step's Continue: building moves on by itself once the server has built the plan
+// and the animation has played; no Back, no Skip. Ends on the Plan step with the starter program.
+async function expectBuiltPlan(page: Page) {
+  await expect(title(page, 'Building your plan')).toBeVisible(SLOW)
+  await expect(progress(page, 5)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
+
+  await expect(title(page, 'Your plan is ready')).toBeVisible(SLOW)
+  await expect(progress(page, 6)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible()
+  await expect(page.getByTestId('plan-day')).toHaveCount(3)
 }
 
 test('a new account registers into onboarding, answers, and lands on Home for good', { tag: '@mobile' }, async ({ page }) => {
@@ -77,16 +93,7 @@ test('a new account registers into onboarding, answers, and lands on Home for go
   await expect(radio(page, /^Kilograms/)).toBeChecked()
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
 
-  // Building moves on by itself once the server has built the plan; no Back, no Skip.
-  await expect(title(page, 'Building your plan')).toBeVisible(SLOW)
-  await expect(progress(page, 5)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-
-  await expect(title(page, 'Your plan is ready')).toBeVisible(SLOW)
-  await expect(progress(page, 6)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible()
-  await expect(page.getByTestId('plan-day')).toHaveCount(3)
+  await expectBuiltPlan(page)
   await page.getByRole('button', { name: 'Go to Today' }).click()
 
   await page.waitForURL(isHome)
@@ -98,6 +105,23 @@ test('a new account registers into onboarding, answers, and lands on Home for go
   expect(isHome(page.url())).toBe(true)
   await page.goto('/onboarding')
   await page.waitForURL(isHome)
+})
+
+test.describe('with reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('the plan still builds and the flow reaches Home', async ({ page, request }) => {
+    const user = await registerFreshUser(request, 'onb-rm')
+    await signInAs(page, user)
+    await page.goto('/onboarding')
+    await pickGoal(page)
+    await toUnits(page, ['Barbell', 'Dumbbell'])
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expectBuiltPlan(page)
+    await page.getByRole('button', { name: 'Go to Today' }).click()
+    await page.waitForURL(isHome)
+    await expect(page.getByRole('navigation')).toBeVisible()
+  })
 })
 
 test.describe('with an account that has not onboarded', () => {
