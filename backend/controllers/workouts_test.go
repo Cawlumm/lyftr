@@ -382,3 +382,39 @@ func TestUpdateWorkout_omittedStartedAtKeepsTZOffset(t *testing.T) {
 		t.Fatalf("rename rewrote the offset: got %d, want 840", off)
 	}
 }
+
+// A workout read on its own carries the how-to steps, so a session built from it has them; the
+// list leaves them out, because it repeats every exercise once per workout.
+func TestGetWorkout_carriesInstructionsListDoesNot(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	exID := createTestExercise(t)
+	if _, err := db.DB.Exec(`UPDATE exercises SET instructions = '["Stand tall.","Bend."]' WHERE id = ?`, exID); err != nil {
+		t.Fatal(err)
+	}
+	c, w := newContext(uid, http.MethodPost, "/api/v1/workouts", map[string]any{
+		"name":      "Push Day",
+		"exercises": []map[string]any{{"exercise_id": exID, "sets": []map[string]any{{"set_number": 1, "reps": 8}}}},
+	})
+	th.CreateWorkout(c)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", w.Code, w.Body.String())
+	}
+	id := fmt.Sprint(decodeResponse(t, w)["data"].(map[string]any)["id"])
+
+	steps := func(workout any) []any {
+		ex := workout.(map[string]any)["exercises"].([]any)[0].(map[string]any)
+		return ex["exercise"].(map[string]any)["instructions"].([]any)
+	}
+	c, w = newContext(uid, http.MethodGet, "/api/v1/workouts/"+id, nil)
+	setParam(c, "id", id)
+	th.GetWorkout(c)
+	if got := steps(decodeResponse(t, w)["data"]); len(got) != 2 || got[0] != "Stand tall." {
+		t.Errorf("get: instructions = %v", got)
+	}
+	c, w = newContext(uid, http.MethodGet, "/api/v1/workouts", nil)
+	th.ListWorkouts(c)
+	if got := steps(decodeResponse(t, w)["data"].([]any)[0]); len(got) != 0 {
+		t.Errorf("list: instructions = %v, want none", got)
+	}
+}

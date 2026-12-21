@@ -2,6 +2,7 @@ package stores
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -59,7 +60,7 @@ func (s *WorkoutStore) List(uid int64, f WorkoutFilter, locale string) ([]models
 	rows.Close() // close the parent cursor BEFORE loading children (#36: avoid holding 2 pool connections per request)
 
 	for i := range workouts {
-		ex, err := s.loadExercises(workouts[i].ID, locale)
+		ex, err := s.loadExercises(workouts[i].ID, locale, false)
 		if err != nil {
 			return nil, err
 		}
@@ -76,7 +77,7 @@ func (s *WorkoutStore) Get(uid, id int64, locale string) (models.Workout, error)
 	); err != nil {
 		return models.Workout{}, err
 	}
-	ex, err := s.loadExercises(id, locale)
+	ex, err := s.loadExercises(id, locale, true)
 	if err != nil {
 		return models.Workout{}, err
 	}
@@ -99,7 +100,7 @@ func (s *WorkoutStore) get(id int64, locale string) (models.Workout, error) {
 	if err := scanWorkout(s.db.QueryRow(`SELECT `+workoutCols+` FROM workouts WHERE id = ?`, id), &w); err != nil {
 		return models.Workout{}, err
 	}
-	ex, err := s.loadExercises(id, locale)
+	ex, err := s.loadExercises(id, locale, false)
 	if err != nil {
 		return models.Workout{}, err
 	}
@@ -293,12 +294,13 @@ func insertWorkoutExercises(tx *sql.Tx, wid int64, exercises []models.CreateWork
 // loadExercises loads a workout's exercises (JOIN exercises for display) then
 // their sets. Scans + closes the parent cursor fully BEFORE the per-exercise set
 // queries (#36) so a request never holds two pool connections at once.
-func (s *WorkoutStore) loadExercises(workoutID int64, locale string) ([]models.WorkoutExercise, error) {
+// Only one workout read on its own carries the how-to steps: a list of 84 would repeat them hundreds of times.
+func (s *WorkoutStore) loadExercises(workoutID int64, locale string, instructions bool) ([]models.WorkoutExercise, error) {
 	join, joinArgs := translationJoin(locale)
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(workoutOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT we.id, we.workout_id, we.exercise_id, we.order_index, we.notes, we.rest_seconds, we.superset_group,
-		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
 		        `+trackCols+`
 		 FROM workout_exercises we
 		 JOIN exercises e ON e.id = we.exercise_id`+join+trackJoin+`
@@ -312,9 +314,10 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string) ([]models.W
 	for rows.Next() {
 		var we models.WorkoutExercise
 		var group sql.NullInt64
+		var instructionsRaw string
 		if err := rows.Scan(
 			&we.ID, &we.WorkoutID, &we.ExerciseID, &we.OrderIndex, &we.Notes, &we.RestSeconds, &group,
-			&we.Exercise.Name, &we.Exercise.MuscleGroup, &we.Exercise.Category,
+			&we.Exercise.Name, &instructionsRaw, &we.Exercise.MuscleGroup, &we.Exercise.Category,
 			&we.Exercise.Equipment, &we.Exercise.ImageURL, &we.Exercise.IsCustom, &we.Exercise.PhotoID,
 			&we.Exercise.TrackingType, &we.Exercise.TrackingTypeOverridden,
 		); err != nil {
@@ -323,6 +326,9 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string) ([]models.W
 		}
 		we.SupersetGroup = nullableInt(group)
 		we.Exercise.ID = we.ExerciseID
+		if instructions {
+			json.Unmarshal([]byte(instructionsRaw), &we.Exercise.Instructions)
+		}
 		exercises = append(exercises, we)
 	}
 	if err := rows.Err(); err != nil {
