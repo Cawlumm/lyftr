@@ -373,3 +373,32 @@ describe('settings store — onboarding gate latch', () => {
     expect(gated(store.getState())).toBe(true)
   })
 })
+
+describe('debugReplayOnboarding', () => {
+  it('starts false, is set by the setter, and reset() clears it', () => {
+    const { client } = fakeClient(serverSettings())
+    const store = createSettingsStore(client, createMemoryStorage())
+    expect(store.getState().debugReplayOnboarding).toBe(false)
+    store.getState().setDebugReplayOnboarding(true)
+    expect(store.getState().debugReplayOnboarding).toBe(true)
+    store.getState().reset()
+    expect(store.getState().debugReplayOnboarding).toBe(false)
+  })
+
+  it('is cleared by a successful onboarding_done save, not by other saves or a failed one', async () => {
+    const { client } = fakeClient(serverSettings())
+    const store = createSettingsStore(client, createMemoryStorage())
+    store.getState().setDebugReplayOnboarding(true)
+    await store.getState().update({ calorie_target: 1800 })
+    expect(store.getState().debugReplayOnboarding).toBe(true)
+    await store.getState().update({ onboarding_done: true })
+    expect(store.getState().debugReplayOnboarding).toBe(false)
+
+    const failing = fakeClient(serverSettings(), { fail: true })
+    const s2 = createSettingsStore(failing.client, createMemoryStorage())
+    s2.getState().setDebugReplayOnboarding(true)
+    await expect(s2.getState().update({ onboarding_done: true })).rejects.toThrow()
+    expect(s2.getState().debugReplayOnboarding).toBe(true)
+  })
+})
+

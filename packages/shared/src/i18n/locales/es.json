@@ -459,7 +459,14 @@
       "confirm": "Eliminar cuenta",
       "failed": "No se pudo eliminar la cuenta"
     },
-    "saveFailed": "No se pudieron guardar los ajustes"
+    "saveFailed": "No se pudieron guardar los ajustes",
+    "developer": {
+      "title": "Desarrollo",
+      "replayOnboarding": {
+        "label": "Repetir la introducción",
+        "detail": "Vuelve a ejecutar el flujo de cuenta nueva. Tus respuestas guardadas se sobrescriben al terminar."
+      }
+    }
   },
   "filters": {
     "title": "Filtros",

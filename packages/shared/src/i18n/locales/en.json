@@ -431,7 +431,14 @@
       "confirm": "Delete account",
       "failed": "Could not delete account"
     },
-    "saveFailed": "Failed to save settings"
+    "saveFailed": "Failed to save settings",
+    "developer": {
+      "title": "Developer",
+      "replayOnboarding": {
+        "label": "Replay onboarding",
+        "detail": "Run the new-account flow again. Your saved answers are overwritten when you finish."
+      }
+    }
   },
   "filters": {
     "title": "Filters",

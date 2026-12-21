@@ -52,6 +52,10 @@ export interface SettingsStore {
   // reset(). The route gate reads this, so a later refetch that finally succeeds cannot pull
   // someone out of the tabs into onboarding mid-session.
   onboardingGate: boolean | null
+  // Dev tool, in memory only: replay onboarding for an already onboarded account. The app's gate
+  // honours it only when `__DEV__`; finishing onboarding and reset() clear it.
+  debugReplayOnboarding: boolean
+  setDebugReplayOnboarding: (on: boolean) => void
   // Device-only prefs, no network. Call before first render.
   hydratePrefs: () => Promise<void>
   fetch: () => Promise<void>
@@ -121,6 +125,8 @@ export function createSettingsStore(
     loaded: false,
     loadFailed: false,
     onboardingGate: null,
+    debugReplayOnboarding: false,
+    setDebugReplayOnboarding: (on) => set({ debugReplayOnboarding: on }),
 
     // The three client-only prefs, read from device storage with no network call.
     //
@@ -187,7 +193,10 @@ export function createSettingsStore(
       try {
         const updated = await client.userAPI.updateSettings(patch)
         const prefs = await clientPrefs(storage)
-        set({ settings: { ...updated, ...prefs } })
+        set({
+          settings: { ...updated, ...prefs },
+          ...(patch.onboarding_done ? { debugReplayOnboarding: false } : {}),
+        })
       } catch (err) {
         // Restore only the keys this patch touched: anything else may have been
         // changed by another action while the write was in flight.
@@ -235,6 +244,7 @@ export function createSettingsStore(
         loaded: false,
         loadFailed: false,
         onboardingGate: null,
+        debugReplayOnboarding: false,
       })),
   }))
 }

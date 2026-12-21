@@ -167,6 +167,22 @@ describe('onboarding route gate', () => {
     expect(screen.queryByText('SESSION')).toBeNull()
   })
 
+  it('dev replay forces onboarding for an onboarded user and finishing returns to tabs', async () => {
+    seed({ authed: true, settings: { onboarded_at: '2026-01-01T00:00:00Z' } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+    await act(async () => { useSettingsStore.getState().setDebugReplayOnboarding(true) })
+    await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+    expect(screen.queryByText('HOME')).toBeNull()
+    jest.spyOn(client.userAPI, 'updateSettings').mockResolvedValue({
+      ...base, onboarded_at: '2026-02-02T00:00:00Z',
+    } as UserSettings)
+    await act(async () => { await useSettingsStore.getState().update({ onboarding_done: true }) })
+    await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+    expect(screen.queryByText('ONBOARDING')).toBeNull()
+    expect(useSettingsStore.getState().debugReplayOnboarding).toBe(false)
+  })
+
   it('signed out reaches login, not onboarding', async () => {
     seed({ authed: false })
     await renderRouter(routes, { initialUrl: '/' })
