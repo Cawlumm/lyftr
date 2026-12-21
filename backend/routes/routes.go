@@ -130,6 +130,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		// Programs
 		protected.GET("programs", h.ListPrograms)
 		protected.POST("programs", h.CreateProgram)
+		protected.POST("programs/starter", h.CreateStarterProgram)
 		protected.GET("programs/:id", h.GetProgram)
 		protected.PUT("programs/:id", h.UpdateProgram)
 		protected.DELETE("programs/:id", h.DeleteProgram)

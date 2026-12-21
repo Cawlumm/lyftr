@@ -264,6 +264,7 @@ func alterMigrations() {
 	logClientIDMigration()
 	userConsentMigration()
 	onboardingMigration()
+	programClientIDMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1316,6 +1317,14 @@ func workoutImportKeyMigration() {
 func workoutClientIDMigration() {
 	ensureColumn("workouts", "client_id", `ALTER TABLE workouts ADD COLUMN client_id TEXT`)
 	ensureIndex("idx_workouts_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_workouts_client_id ON workouts(user_id, client_id) WHERE client_id IS NOT NULL`)
+}
+
+// programClientIDMigration lets the starter-plan request name the program it builds, so a retry
+// after a lost response finds the first program instead of making a second. NULL for every
+// program made any other way, which the partial unique index leaves alone.
+func programClientIDMigration() {
+	ensureColumn("programs", "client_id", `ALTER TABLE programs ADD COLUMN client_id TEXT`)
+	ensureIndex("idx_programs_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_programs_client_id ON programs(user_id, client_id) WHERE client_id IS NOT NULL`)
 }
 
 // deletedWorkoutClientIDsMigration remembers the client_id of every workout a user deletes, so

@@ -535,6 +535,16 @@ type UpdateSettingsRequest struct {
 	OnboardingDone *bool `json:"onboarding_done"`
 }
 
+// StarterProgramRequest is the body of POST /programs/starter: the onboarding answers a starter
+// plan is built from, and the id that makes a retry find the plan the first request made.
+type StarterProgramRequest struct {
+	ClientID    string   `json:"client_id" validate:"required"`
+	Goal        string   `json:"goal" validate:"omitempty,oneof=build_muscle get_stronger lose_weight stay_consistent"`
+	DaysPerWeek int      `json:"days_per_week" validate:"gte=2,lte=6"`
+	Experience  string   `json:"experience" validate:"omitempty,oneof=new some experienced"`
+	Equipment   []string `json:"equipment" validate:"max=12"`
+}
+
 type Program struct {
 	ID        int64        `json:"id"`
 	UserID    int64        `json:"user_id,omitempty"`

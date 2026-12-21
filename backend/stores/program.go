@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // ProgramStore owns all SQL for programs, program_days, program_exercises and
@@ -257,23 +258,39 @@ func (s *ProgramStore) currentDayIndex(uid int64, programs []models.Program) (ma
 
 func (s *ProgramStore) Create(uid int64, req models.CreateProgramRequest, locale string) (models.Program, error) {
 	pid, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
-		res, err := tx.Exec(`INSERT INTO programs (user_id, name, notes) VALUES (?, ?, ?)`, uid, req.Name, req.Notes)
-		if err != nil {
-			return 0, err
-		}
-		pid, err := res.LastInsertId()
-		if err != nil {
-			return 0, err
-		}
-		if err := insertProgramDays(tx, pid, req.Days); err != nil {
-			return 0, err
-		}
-		return pid, nil
+		return createProgramTx(tx, uid, req, "")
 	})
 	if err != nil {
 		return models.Program{}, err
 	}
 	return s.get(pid, locale)
+}
+
+// createProgramTx inserts a program with its days/exercises/sets in the caller's transaction.
+// clientID names it for replay detection; "" stores NULL.
+func createProgramTx(tx *sql.Tx, uid int64, req models.CreateProgramRequest, clientID string) (int64, error) {
+	res, err := tx.Exec(`INSERT INTO programs (user_id, name, notes, client_id) VALUES (?, ?, ?, ?)`,
+		uid, req.Name, req.Notes, nullableClientID(clientID))
+	if err != nil {
+		return 0, err
+	}
+	pid, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := insertProgramDays(tx, pid, req.Days); err != nil {
+		return 0, err
+	}
+	return pid, nil
+}
+
+// ByClientID returns the program this user built under clientID, or sql.ErrNoRows.
+func (s *ProgramStore) ByClientID(uid int64, clientID, locale string) (models.Program, error) {
+	var id int64
+	if err := s.db.QueryRow(`SELECT id FROM programs WHERE user_id = ? AND client_id = ?`, uid, clientID).Scan(&id); err != nil {
+		return models.Program{}, err
+	}
+	return s.get(id, locale)
 }
 
 // Update replaces a user-owned program and its days/exercises/sets in one tx.
@@ -808,4 +825,65 @@ func (s *ProgramStore) loadSets(programExerciseID int64) ([]models.ProgramSet, e
 		sets = append(sets, st)
 	}
 	return sets, rows.Err()
+}
+
+// CreateStarter builds a starter plan from the answers and saves it in one transaction, or
+// returns the program this user already built under clientID (created false). Exercises are
+// resolved from the local catalog before the transaction opens: the single connection is held
+// by it for the whole write.
+func (s *ProgramStore) CreateStarter(uid int64, clientID string, a StarterAnswers, locale string) (models.Program, bool, error) {
+	if p, err := s.ByClientID(uid, clientID, locale); err == nil {
+		return p, false, nil
+	} else if err != sql.ErrNoRows {
+		return models.Program{}, false, err
+	}
+	var lookupErr error
+	req, err := BuildStarter(a, func(p starterPick) (int64, bool) {
+		id, ok, err := s.catalogID(p)
+		if err != nil {
+			lookupErr = err
+		}
+		return id, ok
+	})
+	if lookupErr != nil {
+		return models.Program{}, false, lookupErr
+	}
+	if err != nil {
+		return models.Program{}, false, err
+	}
+	pid, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
+		return createProgramTx(tx, uid, req, clientID)
+	})
+	if err != nil && utils.IsUniqueViolation(err) {
+		if p, rerr := s.ByClientID(uid, clientID, locale); rerr == nil {
+			return p, false, nil
+		}
+	}
+	if err != nil {
+		return models.Program{}, false, err
+	}
+	p, err := s.get(pid, locale)
+	return p, err == nil, err
+}
+
+// catalogID finds a catalog exercise (never a user's own) by slug, then by name pattern.
+func (s *ProgramStore) catalogID(p starterPick) (int64, bool, error) {
+	const live = ` AND owner_user_id IS NULL AND upstream_missing_at IS NULL AND archived_at IS NULL AND merged_into_id IS NULL`
+	for _, q := range []struct{ sql, arg string }{
+		{`SELECT id FROM exercises WHERE slug = ?` + live + ` LIMIT 1`, p.Slug},
+		{`SELECT id FROM exercises WHERE LOWER(name) LIKE ?` + live + ` ORDER BY id LIMIT 1`, p.Name},
+	} {
+		if q.arg == "" {
+			continue
+		}
+		var id int64
+		err := s.db.QueryRow(q.sql, q.arg).Scan(&id)
+		if err == nil {
+			return id, true, nil
+		}
+		if err != sql.ErrNoRows {
+			return 0, false, err
+		}
+	}
+	return 0, false, nil
 }

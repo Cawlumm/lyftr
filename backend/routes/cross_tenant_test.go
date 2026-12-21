@@ -145,6 +145,7 @@ func allowlist() map[string]allowlisted {
 		"DELETE /api/v1/active-session":  {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
 		"GET /api/v1/programs":           {reason: forCaller},
 		"POST /api/v1/programs":          {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
+		"POST /api/v1/programs/starter":  {reason: "builds from catalog rows and the caller's own answers; a replayed client_id is looked up per user (programs_starter_test.go)", skip: true},
 		"GET /api/v1/export":             {reason: "streams the caller's whole account; scanned for A's data"},
 	}
 }
