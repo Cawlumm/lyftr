@@ -28,9 +28,9 @@ describe('sync-brand-art', () => {
   })
 
   it('fails and names a missing file', () => {
-    const r = spawnSync('node', [script, fixture('mascot-buddy-lift')], { encoding: 'utf8' })
+    const r = spawnSync('node', [script, fixture('mascot-buddy')], { encoding: 'utf8' })
     expect(r.status).toBe(1)
-    expect(r.stderr).toContain('mascot-buddy-lift')
+    expect(r.stderr).toContain('mascot-buddy')
   })
 
   it('is deterministic', () => {
