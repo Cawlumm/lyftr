@@ -1,7 +1,7 @@
 import { ReduceMotion } from 'react-native-reanimated'
 
-// Every tuning number of the Lyftr barbell and of the screens that move with it: onboarding and the
-// mascot on the signed-out screens. Edit here to change the feel; nothing that draws or moves them
+// Every tuning number of the Lyftr barbell and of the screens that move with it: onboarding, sets in a
+// workout and the mascot on the signed-out screens. Edit here to change the feel; nothing that draws or moves them
 // holds a number of its own.
 //
 // Springs are stiffness/damping with mass 1 (Reanimated's own default mass is 4). `velocity` is in
@@ -94,3 +94,12 @@ export const STEP_MOTION = {
 
 // The mascot between Welcome and the corner of the sign-in screens.
 export const MASCOT_MOTION = { x: spring(230, 25), y: spring(135, 18), scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320 } as const
+
+// Ticking sets off. It happens some fifteen times a workout, so it is over before the finger is back:
+// the check turns over like a plate, and the small bar beside the exercise takes one more part.
+export const SET_MOTION = {
+  turnMs: 170,
+  bar: { width: 50, partMs: 110, dip: 2.5, dipInMs: 50, dipOutMs: 130, /** How far past its new sag it whips. */ whip: 0.35, whipMs: 60, swapMs: 120 },
+  // The last set of an exercise.
+  hop: { px: 9, upMs: 130, downMs: 110 },
+} as const

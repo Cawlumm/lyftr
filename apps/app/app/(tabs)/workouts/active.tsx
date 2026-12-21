@@ -10,6 +10,8 @@ import { sessionFinishLine } from '../../../src/components/workouts/finishSummar
 import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
 import { applyRestOnToggle } from '../../../src/lib/restOnSetToggle'
 import { ActiveExerciseCard, SupersetStatusToast } from '../../../src/components/workouts/ActiveExerciseCard'
+import { useNarrow } from '../../../src/components/workouts/SetFields'
+import { SetsBar, setHaptic } from '../../../src/components/workouts/setMotion'
 import { ExercisePicker } from '../../../src/components/workouts/ExercisePicker'
 import { AddSupersetPill, SupersetBlock, SupersetConnector, SupersetRestFooter, SupersetSheet } from '../../../src/components/workouts/superset'
 import { ExerciseQueueRow, QUEUE_ROW_H } from '../../../src/components/workouts/ExerciseQueueRow'
@@ -104,6 +106,7 @@ export default function ActiveWorkout() {
   const stage = useSessionLifter()
   const weightTip = useWeightTip(stage)
   const guided = stage.guided
+  const narrow = useNarrow()
   useEffect(() => {
     if (useTrainingHistory.getState().finished === null) void useTrainingHistory.getState().refresh()
   }, [])
@@ -181,9 +184,7 @@ export default function ActiveWorkout() {
     Keyboard.dismiss()
     // Impact only when a set becomes completed (not on un-toggle).
     const wasCompleted = applyRestOnToggle(exIdx, setIdx)
-    if (!wasCompleted) {
-      haptic.commit()
-    }
+    if (!wasCompleted) setHaptic(useWorkoutSession.getState().session?.exercises[exIdx]?.sets ?? [])
     // After a tick in a superset the highlight moves to its partner; the list does not scroll,
     // so the card under the finger stays put.
     const target = wasCompleted ? null : nextSupersetTarget(useWorkoutSession.getState().session?.exercises ?? [], exIdx, setIdx)
@@ -284,6 +285,11 @@ export default function ActiveWorkout() {
                 : t('workouts.active.setsDone', { done: completedSets, count: totalSets })}</AppText>
             </View>
           </View>
+          {/* Up here and not on the card: the card's own heading has scrolled away by the time its sets
+              are ticked. Only with one exercise open, or it would read as the whole workout's progress. */}
+          {guided && !narrow && session.exercises[openIdx] ? (
+            <SetsBar id={`${openIdx}:${session.exercises[openIdx].exercise_id}`} sets={session.exercises[openIdx].sets} />
+          ) : null}
           <Pressable
             onPress={() => setConfirmFinish(true)}
             accessibilityRole={WEB_BUTTON}

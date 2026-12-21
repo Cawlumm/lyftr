@@ -4,7 +4,7 @@ import { transformSync, traverse, types as t } from '@babel/core'
 
 // On a phone a worklet is copied to the UI thread as source and gets what it captured from
 // `this.__closure`, unpacked in its body. On the web and in jest it is an ordinary function, so two
-// mistakes pass every other test and then throw on the UI thread, which on iOS closes the app:
+// mistakes pass every other test and then throw on the UI thread, where nothing catches them:
 //   - a default parameter that names something captured (it is read before the body unpacks it)
 //   - a call to a function of ours that is not a worklet itself
 // This compiles every file the way a phone gets it and reads the copies.

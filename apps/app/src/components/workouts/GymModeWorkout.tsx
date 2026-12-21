@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { AccessibilityInfo, Image, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View, type PressableInstance } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
@@ -14,7 +15,7 @@ import {
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
-import { SetFields, type SetField } from './SetFields'
+import { SetFields, useNarrow, type SetField } from './SetFields'
 import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { RestPicker } from './RestPicker'
 import { WeightTip } from './HowToCard'
@@ -23,6 +24,7 @@ import { ExercisePicker } from './ExercisePicker'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock, ProgressSegments } from './GymProgress'
 import { MuscleDiagram } from './MuscleDiagram'
+import { SetsBar, setHaptic, usePlateTurn } from './setMotion'
 import { RestTimerBanner } from './RestTimerBanner'
 import { applyRestOnToggle } from '../../lib/restOnSetToggle'
 import { GymFrame } from './GymFrame'
@@ -279,6 +281,8 @@ function ExerciseSwitcher({ name, current, total, title, details, superset, onPr
 
 export function GymModeWorkout() {
   // Also re-renders on a language switch for the labels read from the catalog.
+  const plate = usePlateTurn()
+  const narrow = useNarrow()
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
   const minimizeGym = useWorkoutSession((s) => s.minimizeGym)
@@ -806,8 +810,9 @@ export function GymModeWorkout() {
     Keyboard.dismiss()
     if (applyRestOnToggle(activeIdx, setIdx)) return
     // Satisfying "clunk" when a set lands (native-feel; web has none).
-    haptic.commit()
     const rows = useWorkoutSession.getState().session?.exercises ?? []
+    if (rows[activeIdx]) setHaptic(rows[activeIdx].sets)
+    plate.turn()
     const to = nextSupersetTarget(rows, activeIdx, setIdx)
     if (!to) return
     if (to.exIdx === activeIdx) { setActiveSetIdx(to.setIdx); return }
@@ -872,6 +877,7 @@ export function GymModeWorkout() {
               <Trash2 size={16} color={colors.txMuted} />
             </Pressable>
           ) : null}
+          {narrow ? null : <View className="mr-2"><SetsBar id={`${activeIdx}:${ex.exercise_id}`} sets={ex.sets} /></View>}
         </View>
         <View className="mt-2">
           <ExerciseNotes exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} />
@@ -957,7 +963,7 @@ export function GymModeWorkout() {
 
           <View className="w-full items-center gap-3">
             <Pressable onPress={() => handleCompleteSetGym(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`w-full flex-row items-center justify-center gap-3 rounded-2xl py-5 active:scale-95 ${set.completed ? 'border-2 border-brand-500/40 bg-brand-500/15' : 'bg-primary'} ${interactive(set.completed ? 'hover:bg-brand-500/25' : 'hover:bg-primary-hover')}`}>
-              <CheckCircle2 size={24} color={set.completed ? accent : '#ffffff'} />
+              <Animated.View style={plate.style}><CheckCircle2 size={24} color={set.completed ? accent : '#ffffff'} /></Animated.View>
               <Text className={`font-sans-bold text-base ${set.completed ? '' : 'text-white'}`} style={set.completed ? { color: accent } : undefined}>{set.completed ? t('gym.completed') : t('gym.completeSet')}</Text>
             </Pressable>
             {then ? <ThenCard label={then.label} rest={then.rest} target={then.target} colorIndex={groupColorIndex(session.exercises, activeIdx)} /> : null}

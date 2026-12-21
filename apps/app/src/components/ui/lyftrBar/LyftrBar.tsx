@@ -136,7 +136,7 @@ function Spark({ index, bar, isDark }: { index: number; bar: BarValues; isDark: 
 // The barbell of the app icon, drawn from plain views at the icon's own proportions and placed by
 // its centre within the parent. It draws the values it is given and moves nothing itself. A picture:
 // what it means is said by the screen it is on.
-export function LyftrBar({ bar, outlineScale }: { bar: BarValues; /** The scale outlines are seen at, so their line stays about a pixel. */ outlineScale: number }) {
+export function LyftrBar({ bar, outlineScale, small = false }: { bar: BarValues; /** The scale outlines are seen at, so their line stays about a pixel. */ outlineScale: number; /** It never becomes the app icon: no tile, no sparks. */ small?: boolean }) {
   const { isDark, colors } = useTheme()
   const style = useAnimatedStyle(() => {
     const s = bar.squash.value
@@ -155,8 +155,8 @@ export function LyftrBar({ bar, outlineScale }: { bar: BarValues; /** The scale 
   const line = 1.15 / outlineScale
   return (
     <Animated.View testID="lyftr-bar" pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: SIZE, height: SIZE }, style]} {...HIDDEN}>
-      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 22 * UNIT, backgroundColor: COLORS.navy, borderWidth: 1.5, borderColor: 'rgba(148,190,235,0.16)' }, tile]} />
-      {Array.from({ length: SPARKS }, (_, i) => <Spark key={i} index={i} bar={bar} isDark={isDark} />)}
+      {small ? null : <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 22 * UNIT, backgroundColor: COLORS.navy, borderWidth: 1.5, borderColor: 'rgba(148,190,235,0.16)' }, tile]} />}
+      {small ? null : Array.from({ length: SPARKS }, (_, i) => <Spark key={i} index={i} bar={bar} isDark={isDark} />)}
       {([0, 1, 2] as const).map((part) => SIDES.map((side) => <Outline key={`${part}${side}`} part={part} side={side} bar={bar} width={line} color={colors.txMuted} />))}
       {Array.from({ length: PIECES }, (_, i) => <Piece key={i} index={i} bar={bar} isDark={isDark} />)}
       {DRAW_ORDER.map((part) => SIDES.map((side) => <Part key={`${part}${side}`} part={part} side={side} bar={bar} isDark={isDark} />))}

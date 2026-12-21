@@ -12,6 +12,7 @@ import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, 
 import { useTheme } from '../../theme/useTheme'
 import { HowToCard, WeightTip } from './HowToCard'
 import { SetCheck } from './SetCheck'
+import { FinishHop } from './setMotion'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
 import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
@@ -158,17 +159,22 @@ function ActiveExerciseCardBase({
         {menuItems.length > 0 ? (
           <Menu label={t('gym.menu.more')} items={menuItems} title={ex.exercise.name} />
         ) : null}
-        {allSetsComplete ? (
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-primary">
-            <CheckCircle2 size={18} color="#ffffff" />
-          </View>
-        ) : guided ? null : (
-          <Pressable onPress={() => onRemoveExercise(index)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeExercise')} style={removeHit.style} className={removeHit.outer}>
-            <View className={`h-9 w-9 items-center justify-center rounded-xl group-active/hit:bg-error-500/10 group-hover/hit:bg-error-500/10 ${removeHit.inner}`}>
-              <X size={16} color={colors.txMuted} />
-            </View>
-          </Pressable>
-        )}
+        {/* The margin takes back the row's gap while there is nothing in it. */}
+        <View className={guided && !allSetsComplete ? '-ml-3' : ''}>
+          <FinishHop sets={ex.sets}>
+            {allSetsComplete ? (
+              <View className="h-8 w-8 items-center justify-center rounded-full bg-primary">
+                <CheckCircle2 size={18} color="#ffffff" />
+              </View>
+            ) : guided ? null : (
+              <Pressable onPress={() => onRemoveExercise(index)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.removeExercise')} style={removeHit.style} className={removeHit.outer}>
+                <View className={`h-9 w-9 items-center justify-center rounded-xl group-active/hit:bg-error-500/10 group-hover/hit:bg-error-500/10 ${removeHit.inner}`}>
+                  <X size={16} color={colors.txMuted} />
+                </View>
+              </Pressable>
+            )}
+          </FinishHop>
+        </View>
       </View>
 
       {weightTip || exerciseSteps(ex.exercise).length > 0 ? (

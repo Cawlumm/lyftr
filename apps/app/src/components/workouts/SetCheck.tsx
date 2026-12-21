@@ -1,10 +1,9 @@
 import { Pressable, View } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 import { Check } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
-import { DURATION, EASING } from '../../theme/motion'
-import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
+import { usePlateTurn } from './setMotion'
 
 interface Props {
   completed: boolean
@@ -15,27 +14,15 @@ interface Props {
   narrow: boolean
 }
 
-// The "complete set" check of a live set row. Ticking a set bumps the icon 1 -> 1.15 -> 1 over
-// DURATION.base; pressing a done set, prop changes and reduced motion do not.
+// The "complete set" check of a live set row. Ticking a set turns it over once, like a
+// plate; pressing a done set, prop changes and reduced motion do not.
 export function SetCheck({ completed, next, onPress, label, narrow }: Props) {
   const { accent, colors } = useTheme()
-  const motion = useMotion()
-  const scale = useSharedValue(1)
-
-  // Driven by the person's own tap, never by the prop: rows are keyed by index, so deleting or
-  // reordering a set makes a neighbour's `completed` flip without anyone ticking it.
+  const plate = usePlateTurn()
   const press = () => {
-    if (!completed && !motion.reduced) {
-      const half = DURATION.base / 2
-      scale.value = withSequence(
-        withTiming(1.15, { duration: half, easing: EASING.enter }),
-        withTiming(1, { duration: half, easing: EASING.enter }),
-      )
-    }
+    if (!completed) plate.turn()
     onPress()
   }
-
-  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
 
   return (
     <Pressable
@@ -44,7 +31,7 @@ export function SetCheck({ completed, next, onPress, label, narrow }: Props) {
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Animated.View style={iconStyle}>
+      <Animated.View style={plate.style}>
         <View
           className={`h-8 w-8 items-center justify-center rounded-full ${completed ? 'bg-primary' : 'border-2 group-hover/hit:bg-brand-500/20'}`}
           style={completed ? undefined : { borderColor: next ? accent : colors.txMuted }}

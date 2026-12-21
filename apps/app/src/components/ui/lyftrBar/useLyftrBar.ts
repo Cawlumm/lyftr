@@ -48,6 +48,8 @@ export interface BarStart {
   outlines?: number
   kinds: readonly PartKind[]
   pale: boolean
+  /** How far it sags, when that does not follow from the parts on it. */
+  bend?: number
   /** Fully loaded, about to drop its parts: the start of its entrance. */
   loaded?: boolean
 }
@@ -57,7 +59,7 @@ function create(s: BarStart): BarValues {
     const on = s.kinds[i] ?? 0
     return { kind: makeMutable<PartKind>(on), p: makeMutable(on === 1 ? 1 : 0), opacity: makeMutable(on ? 1 : 0) }
   }
-  const bend: number = s.loaded ? 1 : LYFTR_BAR.bend.rest[s.kinds.filter(Boolean).length]
+  const bend: number = s.bend ?? (s.loaded ? 1 : LYFTR_BAR.bend.rest[s.kinds.filter(Boolean).length])
   const v = makeMutable
   return {
     x: v(s.x), y: v(s.y), scale: v(s.scale), opacity: v(s.opacity ?? 1), tilt: v(0), rock: v(0), dip: v(0), hop: v(0), squash: v(0),
