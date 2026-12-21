@@ -39,6 +39,12 @@ const BASE_DEFAULTS: types.UserSettings = {
   display_name: '',
 }
 
+// Whether these are targets a person set. A new account is given the defaults, so numbers equal to
+// them are nobody's choice.
+export const hasOwnTargets = (s: types.UserSettings): boolean =>
+  s.calorie_target !== BASE_DEFAULTS.calorie_target || s.protein_target !== BASE_DEFAULTS.protein_target ||
+  s.carb_target !== BASE_DEFAULTS.carb_target || s.fat_target !== BASE_DEFAULTS.fat_target
+
 export interface SettingsStore {
   settings: types.UserSettings
   loaded: boolean

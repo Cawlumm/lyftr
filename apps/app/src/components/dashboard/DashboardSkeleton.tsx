@@ -17,8 +17,8 @@ function CardHeaderSkel({ right }: { right?: boolean }) {
 }
 
 // Initial-load skeleton for the Home/Dashboard — content-shaped placeholders laid out
-// like the real screen (greeting + Start · KPI strip · volume trend · consistency ·
-// last workout · nutrition · muscle balance · weight; the phone runs this week · nutrition · weight · last workout · volume · consistency · muscle) so each section fills into its
+// like the real screen (greeting · next workout · KPI strip · volume trend · consistency ·
+// last workout · nutrition · muscle balance · weight; the phone runs next workout · this week · nutrition · weight · last workout · volume · consistency · muscle) so each section fills into its
 // own shape instead of popping after a blank spinner. Mirrors WorkoutsSkeleton etc.
 export function DashboardSkeleton() {
   // Same switch as the dashboard itself, so the placeholders stand where the cards will.
@@ -32,25 +32,38 @@ export function DashboardSkeleton() {
         <Skeleton width={150} height={11} />
         <Skeleton width={210} height={26} radius={8} />
       </View>
-      <Skeleton width={92} height={36} radius={8} />
+      <Skeleton width={40} height={40} radius={999} />
     </View>
   )
 
-  // This Week: big count + day dots
-  const thisWeek = (
-    <Card className={cell}>
-      <View className="flex-row items-start justify-between">
+  // The next workout: label, title and picture, main button, quiet link
+  const next = (
+    <Card className="gap-3 rounded-[20px]">
+      <Skeleton width={150} height={13} />
+      <View className="flex-row items-center justify-between">
         <View className="gap-2">
-          <Skeleton width={80} height={11} />
-          <Skeleton width={56} height={34} radius={8} />
+          <Skeleton width={150} height={26} radius={8} />
+          <Skeleton width={80} height={13} />
         </View>
-        <Skeleton width={36} height={36} radius={12} />
+        <Skeleton width={88} height={88} radius={22} />
+      </View>
+      <Skeleton height={56} radius={999} />
+      <View className="items-center py-2"><Skeleton width={130} height={13} /></View>
+    </Card>
+  )
+
+  // This week: title and count over seven day dots
+  const thisWeek = (
+    <Card className={`rounded-[20px] ${cell}`}>
+      <View className="flex-row items-center justify-between">
+        <Skeleton width={90} height={18} />
+        <Skeleton width={110} height={14} />
       </View>
       <View className="mt-4 flex-row items-center justify-between">
         {Array.from({ length: 7 }).map((_, i) => (
-          <View key={i} className="items-center gap-1.5">
-            <Skeleton width={10} height={9} radius={4} />
-            <Skeleton width={14} height={14} radius={999} />
+          <View key={i} className="items-center gap-2">
+            <Skeleton width={10} height={12} radius={4} />
+            <Skeleton width={28} height={28} radius={999} />
           </View>
         ))}
       </View>
@@ -148,6 +161,7 @@ export function DashboardSkeleton() {
         {wide ? (
           <View className="gap-5 py-4">
             {header}
+            {next}
             <View className="flex-row gap-5">{thisWeek}{statTile}{statTile}</View>
             <View className="flex-row gap-5">{lastWorkout}{nutrition}</View>
             <View className="flex-row gap-5">
@@ -157,8 +171,9 @@ export function DashboardSkeleton() {
             {heatmap}
           </View>
         ) : (
-          <View className="gap-4 py-4">
+          <View className="gap-5 py-4">
             {header}
+            {next}
             {thisWeek}
             {nutrition}
             {weight}

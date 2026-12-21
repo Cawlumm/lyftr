@@ -1,4 +1,4 @@
-import { greeting, lifterQuip, muscleHex, muscleRoast, nextStartableDay } from './dashboard'
+import { greeting, lifterQuip, muscleHex, muscleRoast, nextPlannedDay, nextStartableDay } from './dashboard'
 import type { Program } from '../types'
 import { i18n } from '../i18n'
 import es from '../i18n/locales/es.json'
@@ -105,11 +105,11 @@ describe('greeting', () => {
     expect(greeting(at(21), 'Sam')).toBe('Good evening, Sam')
   })
 
-  it('says "there" in English when there is no name', () => {
-    // useDisplayName hands the common.anonymousName word to a nameless account; the sentence stays
-    // what it always read.
-    expect(greeting(at(9), 'there')).toBe('Good morning, there')
-    expect(greeting(at(9))).toBe('Good morning, there')
+  it('is the greeting alone when there is no name', () => {
+    // useDisplayName hands the common.anonymousName word to a nameless account; the sentence
+    // leaves it out.
+    expect(greeting(at(9), 'there')).toBe('Good morning')
+    expect(greeting(at(9))).toBe('Good morning')
   })
 
   it('in es puts the name in the sentence, and drops it when there is none', async () => {
@@ -197,5 +197,26 @@ describe('lifterQuip', () => {
     await i18n.changeLanguage('es')
     const lines = Object.values(es.home.quip)
     expect(lifterQuip(7, '2026-10-06')).toBe(lines[indexFor(7, '2026-10-06')])
+  })
+})
+
+describe('nextPlannedDay', () => {
+  const day = (id: number, order: number) => ({ id, order_index: order, is_rest_day: false, name: `D${id}`, exercises: [{ id: 1 }] })
+  const plan = { id: 1, name: 'P', created_at: '', current_day_index: 0, days: [day(10, 0), day(11, 1), day(12, 2)] } as unknown as Program
+  const queued = (program_day_id: number, started_at: string, program_id = 1) => ({ program_id, program_day_id, started_at })
+
+  it('is the server\'s due day when nothing waits to upload', () => {
+    expect(nextPlannedDay([plan], [])?.day.id).toBe(10)
+    expect(nextPlannedDay([], [queued(10, 'x')])).toBeNull()
+  })
+
+  it('moves on past the latest queued workout of that plan', () => {
+    expect(nextPlannedDay([plan], [queued(10, '2026-12-21T10:00:00Z')])?.day.id).toBe(11)
+    expect(nextPlannedDay([plan], [queued(11, '2026-12-22T10:00:00Z'), queued(10, '2026-12-21T10:00:00Z')])?.day.id).toBe(12)
+    expect(nextPlannedDay([plan], [queued(12, '2026-12-21T10:00:00Z')])?.day.id).toBe(10)
+  })
+
+  it('ignores another plan\'s, and a day the plan no longer has', () => {
+    expect(nextPlannedDay([plan], [queued(10, 'x', 2), queued(99, 'y')])?.day.id).toBe(10)
   })
 })
