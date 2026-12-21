@@ -12,7 +12,7 @@ import type { PartKind } from '../ui/lyftrBar/useLyftrBar'
 import type { ObjectKey } from '../ui/objects'
 import { AnswerFlight } from './AnswerFlight'
 import { BarLight } from './BarLight'
-import { bigHome, headerHome, isCompact, type Point, type StageSize } from './barPath'
+import { bigHome, failedHome, HALF_BAR, headerHome, isCompact, type Point, type StageSize } from './barPath'
 import { BODY_BOTTOM, BODY_GAP, BODY_TOP, FOOTER } from './bodyLayout'
 import { rectIn, StageContext, WORDS_GUESS, type FlightOrigin, type Stage, type ViewNode } from './stage'
 import { StepLayers } from './StepLayers'
@@ -24,9 +24,16 @@ export type Part = 'answer' | 'skip' | null
 
 const PARTS = [0, 1, 2] as const
 const KIND: Record<string, PartKind> = { answer: 1, skip: 2 }
-const CAPTION_GAP = 26
+const CAPTION_GAP = 20
+// From the bar of a failed build to the answers under it, and what those and the three buttons below take.
+const PILLS_GAP = 44
+const PILLS_H = 36
+const FAILED_FOOTER = 212
 // The barbell of the app mark on the sign-up screen: its centre, and its length inside the 48px tile.
 const MARK = { x: 44, y: 56, width: 33 }
+
+// The bar and its light are drawn in boxes wider than a small phone, which must not make the page scroll.
+const OVERLAY = [StyleSheet.absoluteFill, { overflow: 'hidden' as const }]
 
 interface Props {
   step: StepKey
@@ -62,7 +69,8 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   const full = useMemo(() => bigHome(size, wordsEnd), [size, wordsEnd])
 
   const [failed, setFailed] = useState(false)
-  const onFull = step === 'building' && !failed
+  const onFull = step === 'building'
+  const lost = useMemo(() => failedHome(size, wordsEnd), [size, wordsEnd])
 
   // Where the sign-up screen's mark was: the bar leaves from there, so something carries across.
   const entrance = fresh && !reduced ? { x: (size.width - Math.min(size.width, 576)) / 2 + MARK.x, y: size.top + MARK.y, scale: MARK.width / BAR_LENGTH / UNIT } : null
@@ -98,12 +106,12 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   )
 
   // Follow the steps. Runs after the new step has mounted, so both cards can be measured.
-  const seen = useRef<{ step: StepKey; onFull: boolean; parts: readonly Part[] } | null>(null)
+  const seen = useRef<{ step: StepKey; onFull: boolean; failed: boolean; parts: readonly Part[] } | null>(null)
   const [sent, setSent] = useState<{ part: PartIndex; id: string; from: Point; to: Point; big: boolean }[]>([])
   const key = parts.join()
   useLayoutEffect(() => {
     const before = seen.current
-    seen.current = { step, onFull, parts }
+    seen.current = { step, onFull, failed, parts }
     if (!before) {
       if (entrance) moves.intro(entrance, header)
       return
@@ -123,15 +131,16 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
       else moves.takeBack(i, origins[i] ?? '', reduced ? null : restOf(origins[i])?.at ?? null, header)
     }
     if (going.length > 0) setSent(going)
-    if (step !== before.step || onFull !== before.onFull) {
+    if (step !== before.step || failed !== before.failed) {
       if (step === 'plan') moves.push(header)
+      else if (onFull && failed) moves.fail(lost)
       else if (onFull) moves.toFull(full, true)
       else if (before.onFull) moves.toHeader(header)
       moves.outlines(asks(step))
     }
     // The rest is read as it is now; only a change of step or answer moves the bar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, onFull, key])
+  }, [step, failed, key])
 
   // An answer sets off once its picture is on the overlay, so it never blinks between the two.
   useLayoutEffect(() => {
@@ -148,20 +157,22 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   }, [picked])
 
   // A new window size, or words of another length than expected.
-  const placed = useRef({ header, full })
+  const home = failed ? lost : full
+  const placed = useRef({ header, home })
   useEffect(() => {
     const was = placed.current
-    placed.current = { header, full }
+    placed.current = { header, home }
     if (onFull) {
-      if (was.full.x !== full.x) moves.put({ x: full.x, y: full.y, scale: 1 })
-      else if (Math.abs(was.full.y - full.y) > 1) moves.nudgeFull(full)
+      if (was.home.x !== home.x) moves.put({ x: home.x, y: home.y, scale: 1 })
+      else if (Math.abs(was.home.y - home.y) > 1) moves.nudgeFull(home)
     } else if (was.header.x !== header.x || was.header.y !== header.y || was.header.scale !== header.scale) moves.put(header)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [header, full])
+  }, [header, home])
 
   const latest = useRef(full)
   latest.current = full
-  const captionTop = full.y + Math.max(full.icon / 2, 21 * UNIT) + CAPTION_GAP
+  const captionTop = full.y + Math.max(full.icon / 2, HALF_BAR) + CAPTION_GAP
+  const pillsTop = lost.y + HALF_BAR + PILLS_GAP
   const stage = useMemo<Stage>(
     () => ({
       headerBand: header.band,
@@ -172,7 +183,8 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
       flights,
       root,
       building: {
-        captionGap: Math.max(0, captionTop - wordsEnd - BODY_GAP),
+        captionGap: Math.max(0, (failed ? pillsTop : captionTop) - wordsEnd - BODY_GAP),
+        pills: pillsTop + PILLS_H <= size.height - size.bottom - FAILED_FOOTER,
         words: setWords,
         failed: setFailed,
         ready: () => {
@@ -183,7 +195,7 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
       },
       card: () => fromIcon.current,
     }),
-    [header.band, size, registry, bar, flights, captionTop, wordsEnd, moves],
+    [header.band, size, registry, bar, flights, captionTop, pillsTop, failed, wordsEnd, moves],
   )
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -196,7 +208,7 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
     <StageContext.Provider value={stage}>
       <View ref={root} collapsable={false} className="flex-1 bg-surface-base" onLayout={onLayout}>
         <Sky />
-        <View style={StyleSheet.absoluteFill} pointerEvents="none" {...HIDDEN}><BarLight bar={bar} headerScale={header.scale} /></View>
+        <View style={OVERLAY} pointerEvents="none" {...HIDDEN}><BarLight bar={bar} headerScale={header.scale} /></View>
         <StepLayers
           step={{ id: listOpen ? 'list' : step, order: STEPS.indexOf(step) * 2 + (listOpen ? 1 : 0), chrome: step !== 'building' || failed, anew: step === 'building' }}
           quiet={quiet}
@@ -205,7 +217,7 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
         >
           {children}
         </StepLayers>
-        <View style={StyleSheet.absoluteFill} pointerEvents="none" {...HIDDEN}>
+        <View style={OVERLAY} pointerEvents="none" {...HIDDEN}>
           <LyftrBar bar={bar} outlineScale={header.scale} />
           {PARTS.map((i) => (
             <AnswerFlight key={i} part={i} values={bar.parts[i]} flight={flights[i]} pose={pose} width={size.width} object={objects[i]} />

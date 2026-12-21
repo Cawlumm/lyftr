@@ -28,13 +28,16 @@ export interface Stage {
   parts: readonly PartValues[]
   flights: readonly FlightValues[]
   building: {
-    /** Room a step leaves under its words for the full-size bar, px. */
+    /** Room a step leaves under its words for the full-size bar, px. What stands there is a caption, or the
+     *  answers of a build that failed. */
     captionGap: number
+    /** There is room for the answers under a failed build's bar. */
+    pills: boolean
     /** The step's words are this tall. */
     words: (height: number) => void
     /** The plan is in. */
     ready: () => void
-    /** The bar waits in the header while the step says what went wrong. */
+    /** The bar tips over and goes grey while the step says what went wrong. */
     failed: (failed: boolean) => void
   }
   /** The app icon the first workout's card opens from, or null when it did not come from Building. */

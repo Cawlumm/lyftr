@@ -2582,10 +2582,13 @@
         "plan": "{{day}} · {{exercise}}"
       },
       "error": "We couldn't build a plan right now.",
-      "failedTitle": "We couldn't build your plan",
+      "failedTitle": "No plan yet",
       "failedSubtitle": "Your answers are saved.",
       "changeAnswers": "Change my answers",
-      "withoutPlan": "Continue without a plan"
+      "withoutPlan": "Continue without a plan",
+      "days_one": "{{count}} day a week",
+      "days_other": "{{count}} days a week",
+      "ownEquipment": "Your equipment"
     }
   }
 }

@@ -1,9 +1,12 @@
 import { View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useTranslation } from '@lyftr/shared'
-import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
-import { ArrowRight, type LucideIcon } from '../ui/icons'
+import { Icon } from '../ui/Icon'
+import { AlertCircle, ArrowRight, type LucideIcon } from '../ui/icons'
+import { AppText } from '../ui/Typography'
+import { semanticInk } from '../../theme/theme'
+import { useTheme } from '../../theme/useTheme'
 import { useChrome } from './useLeaving'
 
 export interface FooterAction {
@@ -28,12 +31,16 @@ export interface FooterProps {
 export function OnboardingFooter({ cta, others = [], error, onRetry }: FooterProps) {
   const { t } = useTranslation()
   const chrome = useChrome()
+  const ink = semanticInk[useTheme().isDark ? 'dark' : 'light'].error
   return (
     <Animated.View style={chrome}>
       <View className={`gap-3 pt-3 ${others.length > 0 ? 'pb-2' : 'pb-5'}`}>
         {error ? (
-          <View className="flex-row items-center gap-2">
-            <View className="flex-1"><Alert variant="error" size="compact">{error}</Alert></View>
+          <View className="flex-row items-center justify-center gap-2">
+            <View accessibilityRole="alert" className={`shrink flex-row items-center gap-2 ${onRetry ? 'flex-1' : ''}`}>
+              <Icon icon={AlertCircle} size={16} color={ink} />
+              <AppText variant="bodySemibold" className={`shrink text-sm ${onRetry ? '' : 'text-center'}`} style={{ color: ink }} numberOfLines={3}>{error}</AppText>
+            </View>
             {onRetry ? <Button variant="secondary" size="sm" title={t('common.tryAgain')} onPress={onRetry} /> : null}
           </View>
         ) : null}

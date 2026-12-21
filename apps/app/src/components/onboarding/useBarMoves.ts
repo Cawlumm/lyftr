@@ -109,6 +109,17 @@ export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boo
       bar.rock.value = withTiming(0, ease(120))
     }
 
+    // Whatever a failed build did to it is undone, in place.
+    const mend = () => {
+      if (bar.grey.value === 0) return
+      bar.grey.value = withTiming(0, reduced ? fade(M.reducedMs) : ease(M.failed.backMs))
+      if (reduced) return
+      const rest = M.bend.rest[bar.parts.filter((p) => p.kind.value !== 0).length]
+      bar.tilt.value = withSpring(0, M.failed.spring)
+      bar.bendRest.value = rest
+      bar.bend.value = withSpring(rest, M.failed.spring)
+    }
+
     // Reduced motion: it fades out, is somewhere else, and fades in.
     const fadeTo = (home: Home, also?: () => void) => {
       const there = () => {
@@ -167,6 +178,7 @@ export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boo
 
       toHeader(home: Home) {
         calm()
+        mend()
         if (reduced) return fadeTo(home)
         bar.x.value = withSpring(home.x, M.travel.x)
         bar.y.value = withSpring(home.y, M.travel.y)
@@ -175,6 +187,7 @@ export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boo
 
       /** Falls out of the header to full size, and rocks if it is kept waiting there. */
       toFull(home: BigHome, waits: boolean) {
+        mend()
         bar.slate.value = 1
         const to = { x: home.x, y: home.y, scale: 1 }
         if (reduced) return fadeTo(to)
@@ -190,8 +203,27 @@ export function useBarMoves(start: () => BarStart, reduced: boolean, isDark: boo
         }
       },
 
+      /** No plan came back. */
+      fail(home: Home) {
+        const X = M.failed
+        calm()
+        if (reduced) {
+          fadeTo(home, () => {
+            'worklet'
+            bar.grey.value = 1
+            bar.tilt.value = X.tilt
+          })
+          return
+        }
+        bar.grey.value = withTiming(1, ease(X.greyMs))
+        bar.tilt.value = withSpring(X.tilt, X.spring)
+        bar.bendRest.value = X.bend
+        bar.bend.value = withSpring(X.bend, X.spring)
+        bar.y.value = withSpring(home.y, M.travel.y)
+      },
+
       /** The words above it turned out longer or shorter than expected. */
-      nudgeFull(home: BigHome) {
+      nudgeFull(home: Point) {
         bar.y.value = reduced ? home.y : withSpring(home.y, M.drop.y)
       },
 

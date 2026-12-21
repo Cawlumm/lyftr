@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedStyle } from 'react-native-reanimated'
+import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated'
 import { useTheme } from '../../../theme/useTheme'
 import { HIDDEN } from '../hidden'
 import { LYFTR_BAR } from '../../../theme/lyftrMotion'
@@ -33,7 +33,7 @@ function partBox(part: PartIndex, side: Side) {
   }
 }
 
-function Piece({ index, bar, isDark }: { index: number; bar: BarValues; isDark: boolean }) {
+function Piece({ index, bar, muted }: { index: number; bar: BarValues; muted: string }) {
   const before = index ? LAP : BAR_THICKNESS / 2
   const after = index < PIECES - 1 ? LAP : BAR_THICKNESS / 2
   const style = useAnimatedStyle(() => {
@@ -47,9 +47,7 @@ function Piece({ index, bar, isDark }: { index: number; bar: BarValues; isDark: 
       ],
     }
   })
-  const pale = useAnimatedStyle(() => ({ opacity: bar.pale.value }))
-  // Not left under the pale one: its edge would show at every joint.
-  const navy = useAnimatedStyle(() => ({ opacity: 1 - bar.pale.value }))
+  const ink = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(bar.grey.value, [0, 1], [bar.pale.value > 0.5 ? COLORS.pale : COLORS.navy, muted]) }))
   const round = (BAR_THICKNESS / 2) * UNIT
   // Only the two outer ends are longer, so every piece turns about the middle of its own stretch.
   return (
@@ -59,21 +57,13 @@ function Piece({ index, bar, isDark }: { index: number; bar: BarValues; isDark: 
         style,
       ]}
     >
-      <View
-        style={{
-          position: 'absolute', top: 0, bottom: 0, left: (Math.max(before, after) - before) * UNIT, right: (Math.max(before, after) - after) * UNIT, overflow: 'hidden',
-          backgroundColor: isDark ? COLORS.pale : undefined,
+      <Animated.View
+        style={[{
+          position: 'absolute', top: 0, bottom: 0, left: (Math.max(before, after) - before) * UNIT, right: (Math.max(before, after) - after) * UNIT,
           borderTopLeftRadius: index ? 0 : round, borderBottomLeftRadius: index ? 0 : round,
           borderTopRightRadius: index < PIECES - 1 ? 0 : round, borderBottomRightRadius: index < PIECES - 1 ? 0 : round,
-        }}
-      >
-        {isDark ? null : (
-          <>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.navy }, navy]} />
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.pale }, pale]} />
-          </>
-        )}
-      </View>
+        }, ink]}
+      />
     </Animated.View>
   )
 }
@@ -104,7 +94,7 @@ function Part({ part, side, bar, isDark }: { part: PartIndex; side: Side; bar: B
     }
     return { opacity: o * (part === 2 ? SHINE : 1), transform: [{ translateX: x * UNIT }, { translateY: y * UNIT }, { rotate: `${turn}deg` }] }
   })
-  const slate = useAnimatedStyle(() => ({ opacity: kind.value === 2 ? bar.slate.value : 0 }))
+  const slate = useAnimatedStyle(() => ({ opacity: Math.max(kind.value === 2 ? bar.slate.value : 0, bar.grey.value) }))
   return (
     <Animated.View testID={`bar-part-${part}`} style={[partBox(part, side), { backgroundColor: PART_COLOR[part], overflow: 'hidden' }, style]}>
       {/* The bright plate alone is too pale on a white page to read as an edge. */}
@@ -158,7 +148,7 @@ export function LyftrBar({ bar, outlineScale, small = false }: { bar: BarValues;
       {small ? null : <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 22 * UNIT, backgroundColor: COLORS.navy, borderWidth: 1.5, borderColor: 'rgba(148,190,235,0.16)' }, tile]} />}
       {small ? null : Array.from({ length: SPARKS }, (_, i) => <Spark key={i} index={i} bar={bar} isDark={isDark} />)}
       {([0, 1, 2] as const).map((part) => SIDES.map((side) => <Outline key={`${part}${side}`} part={part} side={side} bar={bar} width={line} color={colors.txMuted} />))}
-      {Array.from({ length: PIECES }, (_, i) => <Piece key={i} index={i} bar={bar} isDark={isDark} />)}
+      {Array.from({ length: PIECES }, (_, i) => <Piece key={i} index={i} bar={bar} muted={colors.txMuted} />)}
       {DRAW_ORDER.map((part) => SIDES.map((side) => <Part key={`${part}${side}`} part={part} side={side} bar={bar} isDark={isDark} />))}
     </Animated.View>
   )

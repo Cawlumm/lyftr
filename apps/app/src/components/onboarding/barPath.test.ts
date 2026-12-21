@@ -1,6 +1,6 @@
 import { LYFTR_BAR, READY_MS } from '../../theme/lyftrMotion'
 import { BAR_PARTS, sag, UNIT, type PartIndex, type Side } from '../ui/lyftrBar/shape'
-import { bigHome, flightMs, headerHome, isCompact, objectPose, platePose, seatOf, splitPoint, type BarPose, type StageSize } from './barPath'
+import { bigHome, failedHome, flightMs, HALF_BAR, headerHome, isCompact, objectPose, platePose, seatOf, splitPoint, type BarPose, type StageSize } from './barPath'
 
 const F = LYFTR_BAR.flight
 const SCREENS: Record<string, StageSize> = {
@@ -54,6 +54,7 @@ describe.each(Object.entries(SCREENS))('on %s', (_name, s) => {
       expect(full.y - full.icon / 2).toBeGreaterThanOrEqual(wordsEnd + 11)
       expect(full.icon).toBeLessThanOrEqual(s.width - 56)
       expect(full.jump).toBeGreaterThanOrEqual(LYFTR_BAR.ready.jumpMinPx)
+      expect(failedHome(s, wordsEnd).y - HALF_BAR).toBeGreaterThanOrEqual(wordsEnd + 11)
     }
   })
 })

@@ -128,7 +128,14 @@ export interface BigHome extends Point {
   jump: number
 }
 
+/** Where the bar hangs when there is no plan: lower if the words need the room. */
+export function failedHome(s: StageSize, wordsEnd: number): Point & { scale: number } {
+  return { x: s.width / 2, y: Math.max(LYFTR_BAR.failed.centre * s.height, wordsEnd + GAP + HALF_BAR), scale: 1 }
+}
+
 const GAP = 12
+/** Half the height of the bar at full size, plates and all. */
+export const HALF_BAR = 21 * UNIT
 const ICON_MIN = 150
 /** Full size, under words that end at `wordsEnd`: the usual height, or lower if they need the room. */
 export function bigHome(s: StageSize, wordsEnd: number): BigHome {

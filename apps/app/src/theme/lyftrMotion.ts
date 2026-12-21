@@ -65,6 +65,8 @@ export const LYFTR_BAR = {
     pauseMs: 70, hopPx: 30, hopUpMs: 140, hopDownMs: 120, hopBend: 1.3, hopSquash: 0.8,
     sparkMs: 420, restMs: 150,
   },
+  // No plan came back: it stays at full size, `centre` of the screen high, tips over and goes grey.
+  failed: { centre: 0.43, tilt: -7, bend: 0.55, spring: spring(170, 10), greyMs: 200, backMs: 160 },
   // Full size back up to the header, as the plan opens under it.
   press: { dip: 12, dipMs: 80, bend: 1.3, delay: 60, y: spring(230, 26), scale: spring(210, 26), tileMs: 80 },
   skipMs: 160,

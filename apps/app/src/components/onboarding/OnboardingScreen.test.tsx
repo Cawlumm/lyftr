@@ -314,7 +314,7 @@ describe('a failed build', () => {
     await skip()
     await press(screen.getByRole('radio', { name: /^No equipment/ }))
     await press(cta('Build my plan'))
-    await waitFor(() => expect(heading("We couldn't build your plan")).toBeTruthy())
+    await waitFor(() => expect(heading("No plan yet")).toBeTruthy())
   }
 
   it('Try again asks for the same plan', async () => {

@@ -2676,10 +2676,14 @@
         "plan": "{{day}} · {{exercise}}"
       },
       "error": "No pudimos crear un plan ahora mismo.",
-      "failedTitle": "No pudimos crear tu plan",
+      "failedTitle": "Aún no hay plan",
       "failedSubtitle": "Tus respuestas están guardadas.",
       "changeAnswers": "Cambiar mis respuestas",
-      "withoutPlan": "Continuar sin un plan"
+      "withoutPlan": "Continuar sin un plan",
+      "days_one": "{{count}} día por semana",
+      "days_many": "{{count}} días por semana",
+      "days_other": "{{count}} días por semana",
+      "ownEquipment": "Tu equipo"
     }
   }
 }

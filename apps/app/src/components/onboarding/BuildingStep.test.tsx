@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 // The stage as this step sees it: what it is told, and when.
-const told = { ready: jest.fn(), failed: jest.fn(), words: jest.fn(), captionGap: 200 }
+const told = { ready: jest.fn(), failed: jest.fn(), words: jest.fn(), captionGap: 200, pills: true }
 const staged = () => render(<StageContext.Provider value={{ building: told, compact: false, headerBand: 76 } as unknown as Stage}>{step()}</StageContext.Provider>)
 
 describe('building', () => {
@@ -114,7 +114,7 @@ describe('a failed build', () => {
     await staged()
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     await advance(LANDED_MS + 10)
-    expect(screen.getByRole('heading', { name: "We couldn't build your plan" })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: "No plan yet" })).toBeTruthy()
     expect(screen.queryByText('Building your plan')).toBeNull()
     expect(screen.queryByText('Choosing your weekly split')).toBeNull()
     expect(told.failed).toHaveBeenLastCalledWith(true)
@@ -125,6 +125,23 @@ describe('a failed build', () => {
     expect(screen.queryByText('Try again')).toBeNull()
     await advance(LANDED_MS + READY_MS + 10)
     expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the answers back while it builds, and keeps them in view when it fails', async () => {
+    createStarter.mockRejectedValueOnce(new Error('down'))
+    await render(<StageContext.Provider value={{ building: told, compact: false, headerBand: 76 } as unknown as Stage}>{step({ answers: { goal: 'get_stronger', days_per_week: 4, experience: null, place: 'custom', equipment: ['barbell'] } })}</StageContext.Provider>)
+    expect(screen.getByText('Get stronger · 4 days a week · Your equipment')).toBeTruthy()
+    await advance(LANDED_MS + 10)
+    for (const said of ['Get stronger', '4 days', 'Your equipment']) expect(screen.getByText(said)).toBeTruthy()
+  })
+
+  it('a skipped question is left out, and with nothing answered it says what it does', async () => {
+    createStarter.mockReturnValue(new Promise(() => {}))
+    const none = { goal: null, days_per_week: null, experience: null, place: null, equipment: [] }
+    const view = await render(step({ answers: { ...none, place: 'gym' } }))
+    expect(screen.getByText('Full gym')).toBeTruthy()
+    await view.rerender(step({ answers: none }))
+    expect(screen.getByText('Matching exercises to what you have.')).toBeTruthy()
   })
 
   it('offers a change of answers (Back does the same) and going on without a plan', async () => {
@@ -142,7 +159,7 @@ describe('a failed build', () => {
     createStarter.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { status: 422, data: { code: 'STARTER_UNAVAILABLE' } } }))
     await mount()
     await advance(LANDED_MS + 10)
-    expect(screen.getByRole('heading', { name: "We couldn't build your plan" })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: "No plan yet" })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Change my answers' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Continue without a plan' })).toBeTruthy()
     expect(onDone).not.toHaveBeenCalled()

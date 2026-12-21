@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
+import { countParams, useTranslation, type Program, type StarterPlanRequest, type Translate } from '@lyftr/shared'
 import { starterPlanFailure } from '../../lib/starterPlanFailure'
 import { useMotion } from '../../lib/useMotion'
 import { BuildingCaption } from './BuildingCaption'
 import { Arrive } from '../ui/Arrive'
+import { AppText } from '../ui/Typography'
+import { GOAL_OPTIONS, type ChoiceOption } from './options'
+import { PLACE_OPTIONS } from './places'
 import { useBuildScheduler } from './useBuildScheduler'
 import { OnboardingStep } from './OnboardingStep'
 import { useStage } from './stage'
@@ -33,11 +36,37 @@ interface Props extends Pick<StepFrame, 'step' | 'total'> {
   error: string | null
 }
 
+// The answers in the words they were picked in. A skipped question is left out.
+function answersSaid(t: Translate, { goal, days_per_week: days, place }: Answers, short = false): string[] {
+  const of = <T extends string>(options: readonly ChoiceOption<T>[], value: T | null) => options.find((o) => o.value === value)?.labelKey
+  const goalKey = of(GOAL_OPTIONS, goal)
+  const placeKey = place === 'custom' ? 'onboarding.building.ownEquipment' : of(PLACE_OPTIONS, place)
+  return [
+    goalKey ? (t(goalKey) as string) : '',
+    days === null ? '' : (t(short ? 'onboarding.training.days.option' : 'onboarding.building.days', countParams(days)) as string),
+    placeKey ? (t(placeKey) as string) : '',
+  ].filter(Boolean)
+}
+
+// What is safe although the plan is not: the answers, under the bar. Not buttons; the button that
+// changes them is below.
+function AnswerPills({ said }: { said: string[] }) {
+  return (
+    <View className="flex-row flex-wrap justify-center gap-2">
+      {said.map((s) => (
+        <View key={s} className="min-h-9 justify-center rounded-[18px] border border-surface-border bg-surface-raised px-3.5">
+          <AppText variant="bodySemibold" className="text-sm">{s}</AppText>
+        </View>
+      ))}
+    </View>
+  )
+}
+
 // Does the real work of onboarding: asks the server to build the starter plan while the barbell,
-// already carrying the answers, comes down to full size. The request is never delayed, and a slow
+// already carrying the answers, comes down to full size, and says the answers back. The request is never delayed, and a slow
 // server only holds the bar where it is. When the plan is in the bar lands as the app icon and the
-// step moves on. A failure says so in the title, sends the bar back up out of the way, and offers
-// the same request again, a change of answers, or going on without a plan. All three, whatever the
+// step moves on. A failure says so in the title, tips the bar over where it hangs with the
+// answers it still has under it, and offers the same request again, a change of answers, or going on without a plan. All three, whatever the
 // server said: "no plan fits" is also what a new server says while its exercises are still syncing.
 export function BuildingStep({ step, total, answers, clientId, unsettled, onUnsettled, program, onBuilt, onDone, onChangeAnswers, onWithoutPlan, busy, error }: Props) {
   const { t } = useTranslation()
@@ -116,17 +145,17 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       total={total}
       onBack={back}
       title={t(failed ? 'onboarding.building.failedTitle' : 'onboarding.building.title')}
-      subtitle={t(failed ? 'onboarding.building.failedSubtitle' : 'onboarding.building.subtitle')}
+      subtitle={failed ? t('onboarding.building.failedSubtitle') : answersSaid(t, answers).join(' · ') || t('onboarding.building.subtitle')}
       cta={!failed ? undefined : { label: t('common.tryAgain'), onPress: tryAgain, disabled: busy, arrow: false }}
       others={!failed ? undefined : [
         { label: t('onboarding.building.changeAnswers'), onPress: onChangeAnswers, disabled: busy },
         { label: t('onboarding.building.withoutPlan'), onPress: onWithoutPlan, busy },
       ]}
       error={failed ? error ?? starterPlanFailure(failed.cause, t('onboarding.building.error')).message : null}
-      onWords={failed ? undefined : building?.words}
+      onWords={building?.words}
     >
-      {failed ? null : (
-        <View style={{ paddingTop: building?.captionGap }}>
+      {failed ? (building?.pills === false ? null : <View key="answers" style={{ paddingTop: building?.captionGap }}><Arrive at={1}><AnswerPills said={answersSaid(t, answers, true)} /></Arrive></View>) : (
+        <View key="caption" style={{ paddingTop: building?.captionGap }}>
           <Arrive at={1}><BuildingCaption text={caption} /></Arrive>
         </View>
       )}
