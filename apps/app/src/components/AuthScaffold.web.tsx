@@ -59,7 +59,7 @@ function AuthSplit({ heading, subtitle, children }: { heading: string; subtitle:
           </View>
 
           <View pointerEvents="none" style={{ position: 'absolute', right: 32, bottom: 24, width: 220, height: 220 }} aria-hidden>
-            <Image source={BRAND_IMAGES.mascotBuddyLift} style={{ width: 220, height: 220 }} resizeMode="contain" />
+            <Image source={BRAND_IMAGES.mascotBuddy} style={{ width: 220, height: 220 }} resizeMode="contain" />
           </View>
         </View>
       </View>
