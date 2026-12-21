@@ -38,7 +38,7 @@ describe('sync-object-art', () => {
   })
 
   it('is deterministic: a second run leaves the output identical', () => {
-    const { app, src } = fixture(['weight-block.webp', 'bench.webp'])
+    const { app, src } = fixture(['plate-lb.webp', 'bench.webp'])
     run(src, app)
     const f = join(app, 'src/components/ui/objects/images.ts')
     const first = readFileSync(f, 'utf8')

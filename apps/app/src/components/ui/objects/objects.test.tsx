@@ -8,7 +8,7 @@ import { EQUIPMENT_OPTIONS } from '../../workouts/exerciseOptions'
 
 describe('objects', () => {
   it('registers the objects the onboarding uses', () => {
-    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'exercise-ball', 'ez-bar', 'foam-roll', 'kettlebell', 'medicine-ball', 'other', 'tape-measure', 'weight-block'])
+    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'exercise-ball', 'ez-bar', 'foam-roll', 'kettlebell', 'medicine-ball', 'other', 'plate-kg', 'plate-lb', 'tape-measure'])
   })
 
   it('every key has art on disk', () => {

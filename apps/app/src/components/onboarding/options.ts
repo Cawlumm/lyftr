@@ -32,10 +32,10 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
   { value: 'experienced', objectKey: 'barbell', hue: 'sky', labelKey: 'onboarding.training.experience.experienced.label', detailKey: 'onboarding.training.experience.experienced.detail' },
 ]
 
-// The units question: two rows, each with the calibration weight; the two rows differ by wash.
+// The units question: two rows, each with its weight plate; the two rows differ by wash.
 export const UNIT_OPTIONS: readonly ChoiceOption<WeightUnit>[] = [
-  { value: 'lbs', objectKey: 'weight-block', hue: 'peach', labelKey: 'onboarding.units.options.lbs.label', detailKey: 'onboarding.units.options.lbs.detail' },
-  { value: 'kg', objectKey: 'weight-block', hue: 'sky', labelKey: 'onboarding.units.options.kg.label', detailKey: 'onboarding.units.options.kg.detail' },
+  { value: 'lbs', objectKey: 'plate-lb', hue: 'sky', labelKey: 'onboarding.units.options.lbs.label', detailKey: 'onboarding.units.options.lbs.detail' },
+  { value: 'kg', objectKey: 'plate-kg', hue: 'mint', labelKey: 'onboarding.units.options.kg.label', detailKey: 'onboarding.units.options.kg.detail' },
 ]
 
 // The CTA's words follow the goal picked: a key per goal, and one while none is.

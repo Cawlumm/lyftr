@@ -1,7 +1,8 @@
 // The clay objects, by name. Each is a rendered picture (assets/objects, see images.ts); the
 // registry is the list of valid keys, and null means there is no vector fallback.
 export const OBJECTS = {
-  'weight-block': null,
+  'plate-lb': null,
+  'plate-kg': null,
   'tape-measure': null,
   barbell: null,
   bands: null,
