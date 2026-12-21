@@ -43,7 +43,7 @@ export function OnboardingBody({ title, subtitle, titleDelay, onWords, children 
           <View onLayout={onWords ? (e) => onWords(e.nativeEvent.layout.height) : undefined}>
             <Arrive at={0} delay={titleDelay}>
               <View className="gap-2">
-                <AppText {...({ ref: heading } as object)} tabIndex={-1} variant="title" headingLevel={1} className={`outline-none ${compact ? 'text-[27px] leading-[30px]' : 'text-[32px] leading-[34px]'}`}>{title}</AppText>
+                <AppText {...({ ref: heading, tabIndex: -1 } as object)} variant="title" headingLevel={1} className={`outline-none ${compact ? 'text-[27px] leading-[30px]' : 'text-[32px] leading-[34px]'}`}>{title}</AppText>
                 {subtitle ? <AppText variant="body" color="secondary">{subtitle}</AppText> : null}
               </View>
             </Arrive>
