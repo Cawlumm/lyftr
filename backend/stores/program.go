@@ -841,12 +841,20 @@ func (s *ProgramStore) CreateStarter(uid int64, clientID string, a StarterAnswer
 		return models.Program{}, false, err
 	}
 	var lookupErr error
-	req, err := BuildStarter(a, func(p starterPick) (int64, bool) {
-		id, ok, err := s.catalogID(p)
-		if err != nil {
-			lookupErr = err
+	found := map[string]*starterMatch{} // nil: not in this catalog
+	req, err := BuildStarter(a, func(p starterPick) (starterMatch, bool) {
+		m, seen := found[p.Slug]
+		if !seen {
+			var err error
+			if m, err = s.catalogMatch(uid, p); err != nil {
+				lookupErr = err
+			}
+			found[p.Slug] = m
 		}
-		return id, ok
+		if m == nil {
+			return starterMatch{}, false
+		}
+		return *m, true
 	})
 	if lookupErr != nil {
 		return models.Program{}, false, lookupErr
@@ -869,24 +877,25 @@ func (s *ProgramStore) CreateStarter(uid int64, clientID string, a StarterAnswer
 	return p, err == nil, err
 }
 
-// catalogID finds a catalog exercise (never a user's own) by slug, then by name pattern.
-func (s *ProgramStore) catalogID(p starterPick) (int64, bool, error) {
-	const live = ` AND owner_user_id IS NULL AND upstream_missing_at IS NULL AND archived_at IS NULL AND merged_into_id IS NULL`
-	for _, q := range []struct{ sql, arg string }{
-		{`SELECT id FROM exercises WHERE slug = ?` + live + ` LIMIT 1`, p.Slug},
-		{`SELECT id FROM exercises WHERE LOWER(name) LIKE ?` + live + ` ORDER BY id LIMIT 1`, p.Name},
+// catalogMatch finds a catalog exercise (never a user's own) by slug, then by name pattern, with its
+// tracking type as uid sees it. Nil when the catalog has neither.
+func (s *ProgramStore) catalogMatch(uid int64, p starterPick) (*starterMatch, error) {
+	trackCols, trackJoin := ResolvedTrackingTypeSQL("?")
+	sel := `SELECT e.id, ` + trackCols + ` FROM exercises e` + trackJoin +
+		` WHERE e.owner_user_id IS NULL AND e.upstream_missing_at IS NULL AND e.archived_at IS NULL AND e.merged_into_id IS NULL AND `
+	for _, q := range []struct{ where, arg string }{
+		{`e.slug = ? LIMIT 1`, p.Slug},
+		{`LOWER(e.name) LIKE ? ORDER BY e.id LIMIT 1`, p.Name},
 	} {
-		if q.arg == "" {
-			continue
-		}
-		var id int64
-		err := s.db.QueryRow(q.sql, q.arg).Scan(&id)
+		var m starterMatch
+		var overridden bool
+		err := s.db.QueryRow(sel+q.where, uid, q.arg).Scan(&m.ID, &m.Tracking, &overridden)
 		if err == nil {
-			return id, true, nil
+			return &m, nil
 		}
 		if err != sql.ErrNoRows {
-			return 0, false, err
+			return nil, err
 		}
 	}
-	return 0, false, nil
+	return nil, nil
 }
