@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { apiErrorMessage, useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
+import { useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
+import { starterPlanFailure } from '../../lib/starterPlanFailure'
 import { useMotion } from '../../lib/useMotion'
 import { BuildingCaption } from './BuildingCaption'
 import { Arrive } from '../ui/Arrive'
 import { useBuildScheduler } from './useBuildScheduler'
 import { OnboardingStep } from './OnboardingStep'
 import { useStage } from './stage'
-import { buildStarterPlan, NoPlanError, starterRequest } from './starterPlan'
+import { buildStarterPlan, starterRequest } from './starterPlan'
 import { useHardwareBack } from './useHardwareBack'
 import type { Answers } from './useOnboardingFlow'
 import type { StepFrame } from './stepProps'
@@ -40,15 +41,15 @@ interface Props extends Pick<StepFrame, 'step' | 'total'> {
 // server said: "no plan fits" is also what a new server says while its exercises are still syncing.
 export function BuildingStep({ step, total, answers, clientId, unsettled, onUnsettled, program, onBuilt, onDone, onChangeAnswers, onWithoutPlan, busy, error }: Props) {
   const { t } = useTranslation()
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   const { reduced } = useMotion()
   const { snap, markResponse, markFailed, retry } = useBuildScheduler(reduced)
   const building = useStage()?.building
   const mounted = useRef(true)
   const running = useRef(false)
   const finished = useRef(false)
-  const latest = useRef({ answers, clientId, unsettled, onUnsettled, onBuilt, onDone, t })
-  latest.current = { answers, clientId, unsettled, onUnsettled, onBuilt, onDone, t }
+  const latest = useRef({ answers, clientId, unsettled, onUnsettled, onBuilt, onDone })
+  latest.current = { answers, clientId, unsettled, onUnsettled, onBuilt, onDone }
 
   const run = useCallback(() => {
     if (running.current) return
@@ -64,8 +65,7 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       (err) => {
         running.current = false
         if (!mounted.current) return
-        const fallback = latest.current.t('onboarding.building.error')
-        setFailure(err instanceof NoPlanError ? fallback : apiErrorMessage(err, fallback))
+        setFailure({ cause: err })
         markFailed()
       }
     )
@@ -122,7 +122,7 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
         { label: t('onboarding.building.changeAnswers'), onPress: onChangeAnswers, disabled: busy },
         { label: t('onboarding.building.withoutPlan'), onPress: onWithoutPlan, busy },
       ]}
-      error={failed ? error ?? failed : null}
+      error={failed ? error ?? starterPlanFailure(failed.cause, t('onboarding.building.error')).message : null}
       onWords={failed ? undefined : building?.words}
     >
       {failed ? null : (

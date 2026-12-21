@@ -1,4 +1,4 @@
-import { nextStartableDay, type Program, type StarterPlanRequest } from '@lyftr/shared'
+import type { Program, StarterPlanRequest } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
 import type { Answers } from './useOnboardingFlow'
 
@@ -14,9 +14,6 @@ export function starterRequest(answers: Answers, clientId: string): StarterPlanR
     equipment: answers.equipment,
   }
 }
-
-/** The server answered and there is no plan to be had from these answers: asking again cannot help. */
-export class NoPlanError extends Error {}
 
 const statusOf = (err: unknown): number => (err as { response?: { status?: number } } | null)?.response?.status ?? 0
 // A 4xx is the server's own "no": nothing was made. Silence, a 5xx or a proxy's page is not an
@@ -49,9 +46,7 @@ export async function buildStarterPlan(
   }
   remember(request)
   try {
-    const program = await client.programAPI.createStarter(request)
-    if (!nextStartableDay([program])) throw new NoPlanError()
-    return program
+    return await client.programAPI.createStarter(request)
   } catch (err) {
     if (refused(err)) remember(null)
     throw err

@@ -3,7 +3,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 )
 import type { Program, StarterPlanRequest } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
-import { buildStarterPlan, NoPlanError, starterRequest } from './starterPlan'
+import { buildStarterPlan, starterRequest } from './starterPlan'
 import { EMPTY_ANSWERS } from './useOnboardingFlow'
 
 const plan = (id: number) => ({ id, current_day_index: 0, days: [{ order_index: 0, is_rest_day: false, exercises: [{}] }] }) as unknown as Program
@@ -68,10 +68,5 @@ describe('buildStarterPlan', () => {
     expect(remember).not.toHaveBeenCalled()
     create.mockRejectedValueOnce(status(422)).mockResolvedValueOnce(plan(9))
     await expect(buildStarterPlan(request({ days_per_week: 5 }), request(), remember)).resolves.toMatchObject({ id: 9 })
-  })
-
-  it('a plan with nothing to start is no plan', async () => {
-    create.mockResolvedValue({ id: 3, current_day_index: 0, days: [] })
-    await expect(buildStarterPlan(request(), null, remember)).rejects.toBeInstanceOf(NoPlanError)
   })
 })

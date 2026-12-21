@@ -138,17 +138,15 @@ describe('a failed build', () => {
     expect(onWithoutPlan).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    ['the server says no plan fits', () => createStarter.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { status: 422, data: { code: 'STARTER_UNAVAILABLE' } } }))],
-    ['the plan has no workout to start', () => createStarter.mockResolvedValueOnce({ id: 2, current_day_index: 0, days: [] })],
-  ])('still offers Try again when %s', async (_name, arrange) => {
-    arrange()
+  it('still offers Try again when the server says no plan fits, and says why that may pass', async () => {
+    createStarter.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { status: 422, data: { code: 'STARTER_UNAVAILABLE' } } }))
     await mount()
     await advance(LANDED_MS + 10)
     expect(screen.getByRole('heading', { name: "We couldn't build your plan" })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Change my answers' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Continue without a plan' })).toBeTruthy()
     expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByText(/may still be loading/)).toBeTruthy()
     // A minute later the server has its exercises.
     createStarter.mockResolvedValueOnce(PROGRAM)
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Try again' })) })
