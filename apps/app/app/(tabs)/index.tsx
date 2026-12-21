@@ -9,7 +9,7 @@ import {
 import {
   Activity, ArrowRight, BookOpen, ChevronRight, CloudOff, Dumbbell, Flame, Play, Plus, Scale, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
-import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, dayLabel, displayVolume, displayWeight, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, Toast, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
@@ -20,6 +20,7 @@ import { QuickWeighInSheet } from '../../src/components/dashboard/QuickWeighInSh
 import { GetStartedCard, isFirstRun } from '../../src/components/dashboard/GetStartedCard'
 import { DashboardSkeleton } from '../../src/components/dashboard/DashboardSkeleton'
 import { client, useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../src/lib/lyftr'
+import { startProgramDay } from '../../src/lib/startProgramDay'
 import { usePendingUploads } from '../../src/lib/pendingUploads'
 import { muscleLabel } from '../../src/utils/exerciseUtils'
 import { MuscleBadge } from '../../src/components/workouts/MuscleBadge'
@@ -108,7 +109,6 @@ export default function Dashboard() {
   // The name only (null when no workout runs): selecting the session object re-rendered Home,
   // which stays mounted, on every set tick of a live workout.
   const sessionName = useWorkoutSession((s) => s.session?.name ?? null)
-  const startSession = useWorkoutSession((s) => s.startSession)
   const user = useAuthStore((s) => s.user)
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -266,7 +266,7 @@ export default function Dashboard() {
     if (!upNext) return
     haptic.commit()
     const { program, day } = upNext
-    startSession(sessionNameForDay(program, day), activeSessionExercisesForDay(day), program.id, day.id)
+    startProgramDay(program, day)
     router.navigate('/workouts/active')
   }
 
