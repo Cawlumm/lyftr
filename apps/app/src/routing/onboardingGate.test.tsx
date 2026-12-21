@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { renderRouter, screen, act, waitFor } from 'expo-router/testing-library'
 import type { UserSettings } from '@lyftr/shared'
 import RootLayout from '../../app/_layout'
+import { SETTINGS_GATE_GRACE_MS } from '../lib/useSettingsGateGrace'
 import { client, useAuthStore, useSettingsStore } from '../lib/lyftr'
 
 // Renders the REAL root layout over stub routes and drives the real stores, so what is
@@ -125,6 +126,53 @@ describe('onboarding route gate', () => {
     expect(screen.queryByText('HOME')).toBeNull()
     expect(screen.queryByText('ONBOARDING')).toBeNull()
     expect(screen.queryByText('SESSION')).toBeNull()
+  })
+
+  describe('slow settings read', () => {
+    const slow = { timeout: SETTINGS_GATE_GRACE_MS + 3000 }
+
+    function seedDeferred() {
+      seed({ authed: true, settings: 'pending' })
+      let resolve!: (s: UserSettings) => void
+      jest.spyOn(client.userAPI, 'getSettings').mockImplementation(
+        () => new Promise<UserSettings>((r) => { resolve = r })
+      )
+      return (s: Partial<UserSettings>) => resolve({ ...base, ...s } as UserSettings)
+    }
+
+    it('shows the tabs after the grace while the read is still pending', async () => {
+      seedDeferred()
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('LOADING')).toBeTruthy())
+      await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy(), slow)
+      expect(screen.queryByText('LOADING')).toBeNull()
+      expect(screen.queryByText('SESSION')).toBeNull()
+    }, 10000)
+
+    it('routes to onboarding when a late read succeeds with onboarded_at null', async () => {
+      const finish = seedDeferred()
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy(), slow)
+      await act(async () => { finish({ onboarded_at: null }) })
+      await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+      expect(screen.queryByText('HOME')).toBeNull()
+    }, 10000)
+
+    it('a late read of an onboarded account keeps the tabs and brings the session layer', async () => {
+      const finish = seedDeferred()
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy(), slow)
+      await act(async () => { finish({ onboarded_at: '2026-01-01T00:00:00Z' }) })
+      await waitFor(() => expect(screen.getByText('SESSION')).toBeTruthy())
+      expect(screen.getByText('HOME')).toBeTruthy()
+    }, 10000)
+
+    it('a fast read never shows the tabs before it lands', async () => {
+      seed({ authed: true, settings: { onboarded_at: null } })
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+      expect(screen.queryByText('HOME')).toBeNull()
+    })
   })
 
   it('treats an old backend (no onboarded_at key) as done', async () => {

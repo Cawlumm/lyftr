@@ -44,7 +44,7 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top', 'bottom']}>
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
         <KeyboardAvoid>
-          <View className="flex-row items-center gap-1.5 pt-2">
+          <View className="min-h-[52px] flex-row items-center gap-1.5 pt-2">
             <View style={{ width: 44 }}>
               {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="md" onPress={onBack} /> : null}
             </View>

@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
 
@@ -20,12 +20,14 @@ export async function finishOnboarding(request: APIRequestContext, token: string
 // For a page that has just registered through the UI: wait for the gate to send it to
 // /onboarding, finish onboarding on the server, then load Home. Returns the account's token.
 export async function skipOnboarding(page: Page): Promise<string | null> {
-  await page.waitForURL(isOnboarding)
+  // The gate redirects client-side (no navigation, so no 'load' for waitForURL to wait on), and it
+  // can already have happened; poll the URL instead of waiting for an event that may have passed.
+  await expect.poll(() => isOnboarding(page.url()), { timeout: 45_000 }).toBe(true)
   const token = await page.evaluate(() => localStorage.getItem('access_token'))
   if (!token) throw new Error('registered, but no access_token in localStorage')
   await finishOnboarding(page.request, token)
   await page.goto('/')
-  await page.waitForURL(isHome)
+  await expect.poll(() => isHome(page.url())).toBe(true)
   return token
 }
 

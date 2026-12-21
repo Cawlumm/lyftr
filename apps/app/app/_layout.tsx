@@ -18,6 +18,7 @@ import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { useFontFallback } from '../src/lib/useFontFallback'
+import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
 import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { Loading } from '../src/components/ui'
@@ -108,6 +109,8 @@ export default function RootLayout() {
   })
   const fontsReady = useFontFallback(fontsLoaded || !!fontError)
   const ready = isHydrated && themeHydrated && languageHydrated && fontsReady
+  const waitingOnSettings = ready && isAuthed && !settingsLoaded
+  const gateGraceOver = useSettingsGateGrace(waitingOnSettings)
 
   useEffect(() => {
     hydrateAuth()
@@ -150,8 +153,10 @@ export default function RootLayout() {
       <KeyboardRoot>
         {/* While signed in but settings unread, show the loader rather than a stack: the
             gate cannot tell tabs from onboarding yet, and guessing flashes the wrong one
-            (and a refresh on /onboarding would bounce to the tabs). */}
-        {ready && !(isAuthed && !settingsLoaded) ? (
+            (and a refresh on /onboarding would bounce to the tabs). Only for a short grace:
+            on a dead or slow network the app renders anyway (needsOnboarding reads false until
+            loaded), and a first read that later succeeds with onboarded_at null redirects then. */}
+        {ready && !(waitingOnSettings && !gateGraceOver) ? (
           <RootStack isAuthed={isAuthed} needsOnboarding={needsOnboarding} />
         ) : (
           <Loading />
