@@ -2,6 +2,7 @@ package stores
 
 import (
 	"database/sql"
+	"encoding/json"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -752,7 +753,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
-		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
 		        `+trackCols+`
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
@@ -766,9 +767,10 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 	for rows.Next() {
 		var pe models.ProgramExercise
 		var group sql.NullInt64
+		var instructionsRaw string
 		if err := rows.Scan(
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
-			&pe.Exercise.Name, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
+			&pe.Exercise.Name, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
 			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden,
 		); err != nil {
@@ -777,6 +779,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 		}
 		pe.SupersetGroup = nullableInt(group)
 		pe.Exercise.ID = pe.ExerciseID
+		json.Unmarshal([]byte(instructionsRaw), &pe.Exercise.Instructions)
 		exercises = append(exercises, pe)
 	}
 	if err := rows.Err(); err != nil {
