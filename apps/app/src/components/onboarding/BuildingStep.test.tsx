@@ -49,7 +49,7 @@ afterEach(() => {
 })
 
 describe('BuildingStep timeline', () => {
-  it('an instant server: plates one at a time, plan facts as captions, done no sooner than 2.4 s', async () => {
+  it('an instant server: plates one at a time, plan facts as captions, done no sooner than 3.6 s', async () => {
     createStarter.mockResolvedValue(PROGRAM)
     await mount()
     expect(createStarter).toHaveBeenCalledTimes(1)
@@ -72,17 +72,17 @@ describe('BuildingStep timeline', () => {
     await advance(1000)
     expect(screen.getByText('Your plan is ready')).toBeTruthy()
     expect(onDone).not.toHaveBeenCalled()
-    await advance(2760 - 430 - 420 - 420 - 360 - 1000)
+    await advance(3610 - 430 - 420 - 420 - 360 - 1000)
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(onBuilt).toHaveBeenCalledWith(PROGRAM)
   })
 
-  it('never finishes before 2.4 s even when answered at once', async () => {
+  it('never finishes before 3.6 s even when answered at once', async () => {
     createStarter.mockResolvedValue(PROGRAM)
     await mount()
-    await advance(2399)
+    await advance(3599)
     expect(onDone).not.toHaveBeenCalled()
-    await advance(400)
+    await advance(40)
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
@@ -99,9 +99,9 @@ describe('BuildingStep timeline', () => {
     await advance(10)
     expect(has('building-smallLeft')).toBe(true)
     expect(screen.getByText('Push · Bench Press')).toBeTruthy()
-    await advance(1400)
+    await advance(2320)
     expect(onDone).not.toHaveBeenCalled()
-    await advance(100)
+    await advance(40)
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
@@ -188,7 +188,7 @@ describe('BuildingStep failure', () => {
     await advance(430)
     expect(has('building-largeLeft')).toBe(true)
     await act(async () => resolve(PROGRAM))
-    await advance(2800)
+    await advance(3800)
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
@@ -233,9 +233,9 @@ describe('BuildingStep failure', () => {
       await mount()
       await advance(1500)
       await act(async () => release())
-      await advance(2300)
+      await advance(3500)
       expect(onDone).not.toHaveBeenCalled()
-      await advance(600)
+      await advance(200)
       expect(onDone).toHaveBeenCalledTimes(1)
     })
 

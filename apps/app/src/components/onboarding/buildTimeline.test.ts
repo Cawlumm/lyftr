@@ -1,4 +1,5 @@
 import { buildTimeline, beatStarts, ERROR_MAX_WAIT_MS } from './buildTimeline'
+import { FINISH_BEAT_MS } from './barMotion'
 
 const at = (elapsed: number, responseAt: number | null, failedAt: number | null = null, reduced = false) =>
   buildTimeline({ elapsed, responseAt, failedAt, reduced })
@@ -38,7 +39,7 @@ describe('buildTimeline, full motion', () => {
     expect(at(5000 + 720, 5000).beat).toBe(5)
     expect(at(5000 + 720 + 350, 5000).beat).toBe(6)
     expect(at(5000 + 720 + 350, 5000).caption.kind).toBe('ready')
-    const end = 5000 + 360 + 360 + 350 + 420
+    const end = 5000 + 360 + 360 + 350 + FINISH_BEAT_MS
     expect(at(end - 1, 5000).done).toBe(false)
     expect(at(end, 5000).done).toBe(true)
   })
@@ -66,19 +67,19 @@ describe('buildTimeline, full motion', () => {
     expect(at(2400, 10).caption.kind).toBe('ready')
   })
 
-  it('an instant answer still takes at least 2.4 s from the pictures being ready, and under 3 s', () => {
-    expect(at(2399, -20).done).toBe(false)
-    const end = beatStarts(-20, false)[6] + 420
-    expect(end).toBeGreaterThanOrEqual(2400)
-    expect(end).toBeLessThanOrEqual(3000)
+  it('an instant answer takes 3.6 s from the pictures being ready: 2.33 s of plates, then the three hops', () => {
+    expect(beatStarts(-20, false)[6]).toBe(2330)
+    const end = beatStarts(-20, false)[6] + FINISH_BEAT_MS
+    expect(end).toBe(3600)
+    expect(at(end - 1, -20).done).toBe(false)
     expect(at(end, -20).done).toBe(true)
   })
 
   it('names the next boundary so the scheduler sleeps exactly that long', () => {
     expect(at(0, 10).nextAt).toBe(420)
     expect(at(430, 10).nextAt).toBe(840)
-    expect(at(2400, 10).nextAt).toBe(2750)
-    expect(at(2750, 10).nextAt).toBeNull()
+    expect(at(2400, 10).nextAt).toBe(3600)
+    expect(at(3600, 10).nextAt).toBeNull()
   })
 })
 

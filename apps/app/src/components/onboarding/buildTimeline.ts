@@ -1,3 +1,4 @@
+import { FINISH_BEAT_MS } from './barMotion'
 import { BEAT, LAST_BEAT, type Beat } from './buildingStage'
 
 // What the building screen is doing at a moment, as a pure function of the time since its pictures
@@ -8,8 +9,8 @@ import { BEAT, LAST_BEAT, type Beat } from './buildingStage'
 // plates wait for the answer, so a slow server holds the bar on the large plates and never shows a
 // plan as saved that was not; an answer that is already in changes nothing about the pace.
 
-// Milliseconds each beat lasts, indexed by beat. The last entry is the lift, which ends the build.
-const FULL_MS = [420, 420, 420, 360, 360, 350, 420] as const
+// Milliseconds each beat lasts, indexed by beat. The last entry is the finish (three hops, see barMotion), which ends the build.
+const FULL_MS = [420, 420, 420, 360, 360, 350, FINISH_BEAT_MS] as const
 // Reduced motion: no hold and no lift, the plates simply appear on a steady beat.
 const REDUCED_MS = [300, 450, 450, 450, 450, 0, 300] as const
 // The beat that needs the server's answer before it can start.
