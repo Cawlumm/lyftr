@@ -5,10 +5,9 @@ export const BRAND_FILES = {
   wordmarkNavy: 'wordmark-navy',
   wordmarkWhite: 'wordmark-white',
   mascotBuddy: 'mascot-buddy',
-  mascotBuddyLift: 'mascot-buddy-lift',
 } as const
 
 export type BrandKey = keyof typeof BRAND_FILES
 
 export { BRAND_IMAGES } from './images'
-export { MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W, MASCOT_LIFT_FIGURE } from './mascotFigure'
+export { MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from './mascotFigure'

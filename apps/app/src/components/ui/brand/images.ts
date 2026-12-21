@@ -7,5 +7,4 @@ export const BRAND_IMAGES: Record<BrandKey, ImageSourcePropType> = {
   wordmarkNavy: require('../../../../assets/brand/wordmark-navy.webp'),
   wordmarkWhite: require('../../../../assets/brand/wordmark-white.webp'),
   mascotBuddy: require('../../../../assets/brand/mascot-buddy.webp'),
-  mascotBuddyLift: require('../../../../assets/brand/mascot-buddy-lift.webp'),
 }
