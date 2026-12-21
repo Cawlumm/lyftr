@@ -205,6 +205,7 @@ The web is the Expo app's `--platform web` export, not a separate app. Platform 
 Single points of truth:
 - `apps/app/src/theme/breakpoints.json` — read by `tailwind.config.js` and `useBreakpoint`.
 - `apps/app/src/theme/motion.ts` + `useMotion` — durations, easing, reduced motion.
+- `apps/app/src/theme/lyftrMotion.ts` — every tuning number of the Lyftr barbell, onboarding's step changes and the mascot's walk. `components/ui/lyftrBar/` draws the bar (it moves nothing itself); `onboarding/useBarMoves.ts` moves it.
 - `apps/app/src/components/ui/icons.ts` + `Icon.tsx` — per-icon registry; no lucide barrel imports.
 - `apps/app/src/components/ui/interaction.ts` — `WEB_BUTTON`, `interactive`, `currentStep`, `touchTarget`/`touchPad`: every control's own box is at least 44x44 (react-native-web ignores `hitSlop`); `e2e/touch-targets.spec.ts` holds it.
 - `apps/app/src/components/ui/link.ts` — `linkProps`: a real `<a>` on web.
