@@ -125,4 +125,11 @@ describe('worklets as a phone runs them', () => {
     expect(seen).toBeGreaterThan(50)
     expect(found).toEqual([])
   }, 120_000)
+
+  // Without the copies a worklet cannot reach a phone's UI thread at all.
+  it.each([['ios', false], ['android', false], ['web', true]])('leaves the copies out on the web only: %s', (platform, left) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const config = require('../../babel.config.js')({ caller: (ask: (c: { platform: string }) => boolean) => ask({ platform }) })
+    expect(config.plugins.at(-1)).toEqual(['react-native-worklets/plugin', { omitNativeOnlyData: left }])
+  })
 })
