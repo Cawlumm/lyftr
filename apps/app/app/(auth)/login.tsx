@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Linking, Platform, Pressable, Text, View } from 'react-native'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
-import { IconInput, GradientButton, AuthDivider, AuthError, AuthLink, Footer } from '../../src/components/authui'
+import { IconInput, AuthError, AuthLink } from '../../src/components/authui'
+import { Button } from '../../src/components/ui/Button'
+import { ArrowRight } from '../../src/components/ui/icons'
 import { ServerChoice } from '../../src/components/auth/ServerChoice'
+import { ServerDisclosure } from '../../src/components/auth/ServerDisclosure'
 import { DemoButton } from '../../src/components/auth/DemoButton'
 import { demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
@@ -48,11 +51,39 @@ export default function Login() {
 
   const shownError = localError || error
 
+  const body = { color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 } as const
+
+  // A closed server says so instead of offering a link that 403s on submit, but it does still
+  // say so, rather than leaving someone who came to sign up hunting for a button that is not
+  // there (mastodon/mastodon#21556).
+  const otherScreen = (
+    <View style={{ marginTop: 12, alignItems: 'center' }}>
+      {isOpen || urlStep ? (
+        <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
+          <Text style={body}>{t('auth.login.newHere')}</Text>
+          <AuthLink href="/register">{t('auth.login.createAccountLink')}</AuthLink>
+        </View>
+      ) : (
+        <Text style={body}>{t('auth.closed.notice')}</Text>
+      )}
+    </View>
+  )
+
+  // A password typed for one server is not carried to another.
+  const disclosure = (
+    <ServerDisclosure>
+      <ServerChoice headerless onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
+    </ServerDisclosure>
+  )
+
   return (
     <AuthScaffold heading={t('auth.login.heading')} subtitle={t('auth.login.subtitle')}>
-      {/* A password typed for one server is not carried to another. */}
-      <ServerChoice onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
-      {urlStep ? null : (
+      {urlStep ? (
+        <>
+          {disclosure}
+          {otherScreen}
+        </>
+      ) : (
         <>
           <IconInput
             id="email"
@@ -77,36 +108,25 @@ export default function Login() {
             onSubmitEditing={submit}
           />
           {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
-          <GradientButton title={t('auth.login.submit')} onPress={submit} loading={loading} />
-          <AuthDivider />
+          <View style={{ marginTop: 26 }}>
+            <Button size="pill" title={t('auth.login.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.login.submit')} trailingIcon={ArrowRight} />
+          </View>
+          {otherScreen}
           <DemoButton demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />
+          {disclosure}
         </>
       )}
-      {/* A closed server says so instead of offering a link that 403s on submit — but it
-          does still say so, rather than leaving someone who came to sign up hunting for a
-          button that is not there (mastodon/mastodon#21556). */}
-      <Footer>
-        {isOpen || urlStep ? (
-          <View style={{ flexDirection: 'row', gap: 5 }}>
-            <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.login.newHere')}</Text>
-            <AuthLink href="/register">{t('auth.login.createAccountLink')}</AuthLink>
-          </View>
-        ) : (
-          <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>
-            {t('auth.closed.notice')}
-          </Text>
-        )}
+      <View style={{ marginTop: 16, paddingBottom: 16, alignItems: 'center' }}>
         <Pressable
           {...linkProps(PRIVACY_URL, () => { Linking.openURL(PRIVACY_URL).catch(() => {}) })}
           className={PRESS.control}
-          // 13 clears the box AuthLink pads out below the line above, so the two targets don't overlap.
-          style={{ marginTop: 13, minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+          style={{ minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, textDecorationLine: 'underline' }}>
             {t('auth.login.privacyLink')}
           </Text>
         </Pressable>
-      </Footer>
+      </View>
     </AuthScaffold>
   )
 }

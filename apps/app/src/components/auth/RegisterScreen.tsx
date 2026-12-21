@@ -2,13 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Linking, Platform, Text, View } from 'react-native'
 import { AuthScaffold } from '../AuthScaffold'
 import { Checkbox, PasswordRule, linkProps } from '../ui'
-import { IconInput, GradientButton, AuthError, AuthLink, Footer } from '../authui'
+import { IconInput, AuthError, AuthLink, Footer } from '../authui'
+import { Button } from '../ui/Button'
+import { ArrowRight } from '../ui/icons'
 import {
   apiErrorCode, inviteRequired, needsOwnServerUrl, registrationOpen, termsLinks, lengthRuleLabel, matchRuleLabel,
   newPasswordRules, uiMessage, useTranslation, type UiMessage,
 } from '@lyftr/shared'
 import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
 import { ServerChoice } from './ServerChoice'
+import { ServerDisclosure } from './ServerDisclosure'
 import { useTheme } from '../../theme/useTheme'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
@@ -134,7 +137,11 @@ export function RegisterScreen() {
   // Until a server is saved, what /info says is the cloud's, not theirs: the URL step comes first.
   const closed = !urlStep && !registrationOpen(info)
   // A password typed for one server is not carried to another.
-  const choice = <ServerChoice onChange={() => { clearError(); setLocalError(null); setPassword(''); setPasswordConfirm('') }} />
+  const choice = (
+    <ServerDisclosure>
+      <ServerChoice headerless onChange={() => { clearError(); setLocalError(null); setPassword(''); setPasswordConfirm('') }} />
+    </ServerDisclosure>
+  )
   const signInFooter = (
     <Footer>
       <View style={{ flexDirection: 'row', gap: 5 }}>
@@ -184,7 +191,6 @@ export function RegisterScreen() {
 
   return (
     <AuthScaffold heading={t('auth.register.heading')} subtitle={t('auth.register.subtitleNative')}>
-      {choice}
       <IconInput
         id="email"
         label={t('auth.field.email')}
@@ -248,8 +254,14 @@ export function RegisterScreen() {
         </View>
       ) : null}
       {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
-      <GradientButton title={t('auth.register.submit')} onPress={submit} loading={loading} disabled={!rules.ready} />
-      {signInFooter}
+      <View style={{ marginTop: 26 }}>
+        <Button size="pill" title={t('auth.register.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.register.submit')} disabled={!rules.ready} trailingIcon={ArrowRight} />
+      </View>
+      <View style={{ marginTop: 12, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 }}>{t('auth.register.haveAccountShort')}</Text>
+        <AuthLink href="/login">{t('auth.register.signInLink')}</AuthLink>
+      </View>
+      {choice}
     </AuthScaffold>
   )
 }

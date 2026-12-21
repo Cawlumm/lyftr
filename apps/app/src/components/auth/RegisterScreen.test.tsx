@@ -17,19 +17,14 @@ jest.mock('./ServerChoice', () => {
   const { Pressable } = require('react-native')
   return { ServerChoice: ({ onChange }: any) => <Pressable testID="server-choice" onPress={onChange} /> }
 })
+jest.mock('./ServerDisclosure', () => ({ ServerDisclosure: ({ children }: any) => <>{children}</> }))
 jest.mock('../authui', () => {
-  const { Pressable, Text, TextInput, View } = require('react-native')
+  const { Text, TextInput, View } = require('react-native')
   return {
-    ServerRow: () => null,
     Footer: ({ children }: any) => <View>{children}</View>,
     AuthLink: ({ children }: any) => <Text>{children}</Text>,
     AuthError: ({ message }: any) => <Text>{message}</Text>,
     IconInput: ({ label, icon, ...rest }: any) => <TextInput accessibilityLabel={label} {...rest} />,
-    GradientButton: ({ title, onPress, disabled }: any) => (
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} onPress={disabled ? undefined : onPress}>
-        <Text>{title}</Text>
-      </Pressable>
-    ),
   }
 })
 
@@ -229,6 +224,7 @@ describe('RegisterScreen (en-US)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull()
     expect(screen.getByText('Sign in')).toBeTruthy()
+    expect(screen.getByTestId('server-choice')).toBeTruthy()
     await act(async () => { useServerStore.setState({ cloudOffered: false, defaultServerUrl: '', serverUrl: '', choice: 'self' }) })
   })
 })

@@ -11,8 +11,7 @@ import {
 import { DURATION } from '../theme/motion'
 import { useMotion } from '../lib/useMotion'
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor } from 'react-native-reanimated'
-import { AlertCircle, ArrowRight, KeyRound, Mail, Lock, Eye, EyeOff, Play } from './ui/icons'
-import { Button } from './ui/Button'
+import { AlertCircle, KeyRound, Mail, Lock, Eye, EyeOff } from './ui/icons'
 import { useTheme } from '../theme/useTheme'
 import { Link, type Href } from 'expo-router'
 import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, PRESS, WEB_REQUIRED, touchPad, touchTarget } from './ui/interaction'
@@ -138,30 +137,6 @@ export function AuthError({ message }: { message: string }) {
         {message}
       </Text>
     </Animated.View>
-  )
-}
-
-export function GradientButton({ title, onPress, loading, disabled }: { title: string; onPress?: () => void; loading?: boolean; disabled?: boolean }) {
-  return (
-    <View style={{ marginTop: 26 }}>
-      <Button size="pill" title={title} onPress={onPress} loading={loading} disabled={disabled} loadingTitle={title} trailingIcon={ArrowRight} />
-    </View>
-  )
-}
-
-export function SecondaryButton({ title, onPress, disabled }: { title: string; hint?: string; onPress?: () => void; disabled?: boolean }) {
-  return <Button variant="secondary" title={title} icon={Play} onPress={onPress} disabled={disabled} />
-}
-
-export function AuthDivider() {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginVertical: 22 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-      <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.8, color: colors.txMuted }}>{t('auth.divider.or')}</Text>
-      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-    </View>
   )
 }
 

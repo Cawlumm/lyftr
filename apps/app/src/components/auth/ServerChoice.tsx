@@ -27,7 +27,7 @@ function Caption({ children }: { children: string }) {
 
 // Where the account lives: Lyftr Cloud, or a server the person runs. Without a cloud address
 // (every build today, and web) it is the server row alone, as it always was.
-export function ServerChoice({ onChange }: { onChange?: () => void }) {
+export function ServerChoice({ onChange, headerless = false }: { onChange?: () => void; headerless?: boolean }) {
   const { t } = useTranslation()
   const options = useServerChoiceOptions()
   const cloudOffered = useServerStore((s) => s.cloudOffered)
@@ -36,7 +36,7 @@ export function ServerChoice({ onChange }: { onChange?: () => void }) {
   const chooseCloud = useServerStore((s) => s.chooseCloud)
   const chooseSelfHosted = useServerStore((s) => s.chooseSelfHosted)
 
-  if (!cloudOffered) return <ServerRow />
+  if (!cloudOffered) return <ServerRow headerless={headerless} />
 
   const pick = (next: HostChoice) => {
     if (next === choice) return
@@ -50,7 +50,7 @@ export function ServerChoice({ onChange }: { onChange?: () => void }) {
       <IconTileGroup layout="tile" columns={2} label={t('server.choice.label')} options={options} value={choice} onChange={pick} />
       {choice === 'cloud' ? <Caption>{t('server.choice.cloudCaption')}</Caption> : null}
       {urlStep ? <Caption>{t('server.choice.selfHostedCaption')}</Caption> : null}
-      {choice === 'self' ? <ServerRow /> : null}
+      {choice === 'self' ? <ServerRow headerless={headerless} /> : null}
     </View>
   )
 }

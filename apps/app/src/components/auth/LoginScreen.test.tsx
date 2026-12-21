@@ -37,7 +37,7 @@ jest.mock('../../lib/lyftr', () => {
 const CLOUD = 'https://cloud.example.com'
 const OWN = 'https://gym.example.com'
 const initial = useServerStore.getState()
-const gateOff = () => useServerStore.setState({ cloudOffered: false, defaultServerUrl: '', serverUrl: '', choice: 'self' })
+const gateOff = () => useServerStore.setState({ cloudOffered: false, defaultServerUrl: '', serverUrl: '', choice: 'self', isHydrated: true })
 const offerCloud = () =>
   useServerStore.setState({ cloudOffered: true, defaultServerUrl: CLOUD, serverUrl: CLOUD, choice: 'cloud', lastOwnUrl: '' })
 
@@ -48,21 +48,26 @@ afterEach(() => {
   useServerStore.setState(initial, true)
 })
 
+const openDisclosure = async () => fireEvent.press(screen.getByRole('button', { name: /server/i }))
+const selfNoUrl = () =>
+  useServerStore.setState({ cloudOffered: true, defaultServerUrl: CLOUD, serverUrl: CLOUD, choice: 'self', lastOwnUrl: '', isHydrated: true })
+
 describe('Login screen (en-US)', () => {
-  it('Cloud chosen shows the form and no server row or URL field', async () => {
+  it('Cloud chosen shows the form and no server row until the disclosure is opened', async () => {
     offerCloud()
     await render(<Login />)
     expect(screen.getByLabelText('Email')).toBeTruthy()
     expect(screen.getByLabelText('Password')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
-    expect(screen.queryByText('Server settings')).toBeNull()
     expect(screen.queryByLabelText('Server URL')).toBeNull()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    await openDisclosure()
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
   })
 
-  it('no credentials are rendered in the URL step', async () => {
-    offerCloud()
+  it('Self-hosted with no URL saved shows the disclosure open and no credential field', async () => {
+    selfNoUrl()
     await render(<Login />)
-    await fireEvent.press(screen.getByRole('radio', { name: 'Self-hosted' }))
     expect(screen.queryByLabelText('Email')).toBeNull()
     expect(screen.queryByLabelText('Password')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
@@ -71,11 +76,22 @@ describe('Login screen (en-US)', () => {
     expect(screen.getByText('Create account')).toBeTruthy()
   })
 
+  it('no credentials are rendered in the URL step reached from the radios', async () => {
+    offerCloud()
+    await render(<Login />)
+    await openDisclosure()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Self-hosted' }))
+    expect(screen.queryByLabelText('Email')).toBeNull()
+    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(screen.getByLabelText('Server URL')).toBeTruthy()
+  })
+
   it('a password typed under Cloud is gone after choosing Self-hosted and connecting; the email stays', async () => {
     offerCloud()
     await render(<Login />)
     await fireEvent.changeText(screen.getByLabelText('Email'), 'a@example.com')
     await fireEvent.changeText(screen.getByLabelText('Password'), 'password123')
+    await openDisclosure()
     await fireEvent.press(screen.getByRole('radio', { name: 'Self-hosted' }))
     await fireEvent.changeText(screen.getByLabelText('Server URL'), OWN)
     await fireEvent.press(screen.getByRole('button', { name: 'Connect' }))
@@ -85,10 +101,11 @@ describe('Login screen (en-US)', () => {
     expect(useServerStore.getState().serverUrl).toBe(OWN)
   })
 
-  it('with no cloud address the screen is today\'s: server row, form, no radios', async () => {
+  it('with no cloud address and nothing saved the disclosure is open on native, with the form and no radios', async () => {
     gateOff()
     await render(<Login />)
     expect(screen.getByText('Server settings')).toBeTruthy()
+    expect(screen.getByLabelText('Server URL')).toBeTruthy()
     expect(screen.getByLabelText('Email')).toBeTruthy()
     expect(screen.getByLabelText('Password')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
