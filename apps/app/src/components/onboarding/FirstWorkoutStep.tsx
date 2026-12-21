@@ -87,7 +87,8 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
       <Sheet open={open} onClose={() => setOpen(false)} haptic="selection" labelledBy={titleId}>
         <View className="px-5">
           <AppText nativeID={titleId} variant="heading" className="pb-4 text-center">{t('onboarding.plan.restTitle')}</AppText>
-          <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
+          {/* Nothing inside takes focus, so the list itself does: the keyboard can then scroll it on the web. */}
+          <ScrollView tabIndex={0} style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
             <View className="gap-3 pb-2">
               {rest.map((d, i) => (
                 <DayCard key={d.id ?? i} day={d} />
