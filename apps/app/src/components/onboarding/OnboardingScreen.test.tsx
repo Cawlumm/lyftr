@@ -97,6 +97,9 @@ async function toPlan() {
   expect(heading('Your first workout')).toBeTruthy()
 }
 
+// These walk the flow in real time, building included: a few seconds each on a busy machine.
+jest.setTimeout(30_000)
+
 describe('OnboardingScreen', () => {
   it('goal step: nothing picked, CTA disabled and says Choose a goal, no Back', async () => {
     await open()
