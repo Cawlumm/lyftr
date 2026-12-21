@@ -1,16 +1,12 @@
-import { Image, Platform, View } from 'react-native'
+import { Image, View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES } from '../ui/brand'
+import { HIDDEN } from '../ui/hidden'
 
 const MARK = 48
 // The wordmark files are 218x96.
 const WORDMARK_RATIO = 218 / 96
-
-const HIDDEN =
-  Platform.OS === 'web'
-    ? ({ 'aria-hidden': true } as const)
-    : ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const)
 
 // The brand at the head of a signed-out screen. Both pictures have a fixed width and height so
 // the page does not shift as they load. The mark is decoration beside a heading; the wordmark

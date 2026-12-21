@@ -939,6 +939,7 @@
     "welcome": {
       "title": "Te damos la bienvenida",
       "value": "Registra cada levantamiento. Mira tu progreso.",
+      "subline": "Seguimiento de entrenamientos simple y rápido.",
       "getStarted": "Empezar",
       "haveAccount": "Ya tengo una cuenta",
       "logoLabel": "Lyftr"

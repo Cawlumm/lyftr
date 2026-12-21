@@ -904,6 +904,7 @@
     "welcome": {
       "title": "Welcome",
       "value": "Log every lift. See your progress.",
+      "subline": "Simple, fast workout tracking.",
       "getStarted": "Get started",
       "haveAccount": "I already have an account",
       "logoLabel": "Lyftr"

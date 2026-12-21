@@ -1,3 +1,4 @@
+import { i18n } from '@lyftr/shared'
 import { render, screen, fireEvent } from '@testing-library/react-native'
 import { WelcomeScreen } from './WelcomeScreen'
 
@@ -25,6 +26,26 @@ describe('WelcomeScreen', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('/register')
     await fireEvent.press(screen.getByRole('button', { name: 'I already have an account' }))
     expect(mockNavigate).toHaveBeenLastCalledWith('/login')
+  })
+
+  it('has the one-line subline and keeps the mascot out of the accessibility tree', async () => {
+    await render(<WelcomeScreen />)
+    expect(screen.getByText('Simple, fast workout tracking.')).toBeTruthy()
+    expect(screen.queryByRole('image', { name: /mascot|buddy/i })).toBeNull()
+    expect(screen.getAllByRole('image')).toHaveLength(1)
+  })
+
+  it.each([
+    ['en', ['Log every lift.', 'See your progress.']],
+    ['es', ['Registra cada levantamiento.', 'Mira tu progreso.']],
+  ])('puts each sentence of the headline on its own line (%s)', async (lng, lines) => {
+    await i18n.changeLanguage(lng)
+    try {
+      await render(<WelcomeScreen />)
+      expect(screen.getByRole('heading').props.children).toBe(lines.join('\n'))
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('names the brand once, as an image', async () => {

@@ -11,3 +11,4 @@ export const BRAND_FILES = {
 export type BrandKey = keyof typeof BRAND_FILES
 
 export { BRAND_IMAGES } from './images'
+export { MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from './mascotFigure'
