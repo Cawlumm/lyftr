@@ -2557,10 +2557,12 @@
     "building": {
       "title": "Creando tu plan",
       "subtitle": "Elegimos ejercicios según tu equipo.",
-      "steps": {
+      "captions": {
         "split": "Eligiendo tu división semanal",
         "match": "Ajustando a tu equipo",
-        "save": "Guardando tu plan"
+        "save": "Guardando tu plan",
+        "ready": "Tu plan está listo",
+        "plan": "{{day}} · {{exercise}}"
       },
       "error": "No pudimos crear un plan ahora mismo.",
       "skip": "Omitir. Crearé el mío más tarde"

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
-jest.mock('../../lib/useMotion', () => ({ useMotion: () => ({ reduced: true, base: 0 }) }))
+jest.mock('../../lib/useMotion', () => ({ useMotion: () => require('../../theme/motion').motionFor(true) }))
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
@@ -62,7 +62,7 @@ async function buildPlan() {
   await pickGoal()
   await press(cta('Build my muscle plan'))
   for (let i = 0; i < 3; i++) await press(screen.getByRole('button', { name: 'Skip' }))
-  await act(async () => { await jest.advanceTimersByTimeAsync(1500) })
+  await act(async () => { await jest.advanceTimersByTimeAsync(2600) })
 }
 
 const press = async (el: Parameters<typeof fireEvent.press>[0]) => { await act(async () => { fireEvent.press(el) }) }
@@ -294,11 +294,10 @@ describe('OnboardingScreen', () => {
       expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
       expect(screen.getByText('Choosing your weekly split')).toBeTruthy()
-      expect(screen.getByText('Saving your plan')).toBeTruthy()
-      // The answer came at once, but the screen holds.
-      await act(async () => { await jest.advanceTimersByTimeAsync(500) })
+      // The answer came at once, but the screen holds for the whole build.
+      await act(async () => { await jest.advanceTimersByTimeAsync(2000) })
       expect(screen.getByRole('heading', { name: 'Building your plan' })).toBeTruthy()
-      await act(async () => { await jest.advanceTimersByTimeAsync(1000) })
+      await act(async () => { await jest.advanceTimersByTimeAsync(600) })
       expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
     })
 
@@ -321,7 +320,7 @@ describe('OnboardingScreen', () => {
       jest.useFakeTimers()
       createStarter.mockResolvedValueOnce(PROGRAM)
       await press(screen.getByRole('button', { name: 'Try again' }))
-      await act(async () => { await jest.advanceTimersByTimeAsync(1500) })
+      await act(async () => { await jest.advanceTimersByTimeAsync(2600) })
       expect(createStarter).toHaveBeenCalledTimes(2)
       expect(createStarter.mock.calls[1][0].client_id).toBe(createStarter.mock.calls[0][0].client_id)
       expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()

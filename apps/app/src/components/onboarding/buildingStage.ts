@@ -1,19 +1,19 @@
-export type BuildPhase = 'split' | 'match' | 'save' | 'done'
+// The beats of the building screen, in order. One number drives both the bar and the caption, so
+// they cannot disagree: the timeline (buildTimeline.ts) says which beat it is, everything else draws it.
+export const BEAT = { bare: 0, largeLeft: 1, largeRight: 2, smallLeft: 3, smallRight: 4, hold: 5, lift: 6 } as const
+export type Beat = (typeof BEAT)[keyof typeof BEAT]
+export const LAST_BEAT: Beat = BEAT.lift
 
-export interface Plates {
-  large: boolean
-  small: boolean
+export type PlateName = 'largeLeft' | 'largeRight' | 'smallLeft' | 'smallRight'
+
+// The beat on which each plate goes on. A plate stays on from then, through a failure and a retry.
+export const PLATE_BEAT: Record<PlateName, Beat> = {
+  largeLeft: BEAT.largeLeft,
+  largeRight: BEAT.largeRight,
+  smallLeft: BEAT.smallLeft,
+  smallRight: BEAT.smallRight,
 }
 
-// Which plates are on the bar for a step of the build. Derived from the request's phase, never
-// from a clock: the lines and the bar cannot disagree.
-export function stageToPlates(phase: BuildPhase): Plates {
-  return { large: phase !== 'split', small: phase === 'save' || phase === 'done' }
-}
-
-const RANK: Record<BuildPhase, number> = { split: 0, match: 1, save: 2, done: 3 }
-
-// A retry restarts the lines at 'split'; the plates already on the bar stay on.
-export function furthestPhase(a: BuildPhase, b: BuildPhase): BuildPhase {
-  return RANK[b] > RANK[a] ? b : a
+export function plateIsOn(plate: PlateName, beat: Beat): boolean {
+  return beat >= PLATE_BEAT[plate]
 }

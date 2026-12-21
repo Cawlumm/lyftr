@@ -2473,10 +2473,12 @@
     "building": {
       "title": "Building your plan",
       "subtitle": "Matching exercises to what you have.",
-      "steps": {
+      "captions": {
         "split": "Choosing your weekly split",
         "match": "Matching your equipment",
-        "save": "Saving your plan"
+        "save": "Saving your plan",
+        "ready": "Your plan is ready",
+        "plan": "{{day}} · {{exercise}}"
       },
       "error": "We couldn't build a plan right now.",
       "skip": "Skip. I'll build my own later"
