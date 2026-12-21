@@ -24,9 +24,11 @@ const out = EASING.enter
 const outQuad = Easing.out(Easing.quad)
 const inQuad = Easing.in(Easing.quad)
 const inOut = Easing.inOut(Easing.quad)
-const ease = (duration: number, easing: typeof out | typeof inQuad = out) => {
+// Not a default parameter: on a phone a worklet reads what it captured inside its body, so a default
+// that names a captured value throws there, and an error on the UI thread closes the app on iOS.
+const ease = (duration: number, easing?: typeof out | typeof inQuad) => {
   'worklet'
-  return { duration, easing }
+  return { duration, easing: easing ?? out }
 }
 
 function partsOn(bar: BarValues): number {
