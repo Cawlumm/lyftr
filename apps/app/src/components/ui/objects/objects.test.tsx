@@ -21,7 +21,8 @@ describe('objects', () => {
     const used = [...GOAL_OPTIONS, ...EXPERIENCE_OPTIONS, ...PLACE_OPTIONS, ...EQUIPMENT_CHOICES].map((o) => o.objectKey)
     for (const k of used) expect(Object.keys(OBJECTS)).toContain(k)
     const keys = EQUIPMENT_CHOICES.map((c) => c.objectKey)
-    expect(EQUIPMENT_CHOICES).toHaveLength(EQUIPMENT_OPTIONS.length)
+    // Foam roller and Other never change a plan, so onboarding does not offer them.
+    expect(EQUIPMENT_OPTIONS.map((o) => o.value).filter((v) => !EQUIPMENT_CHOICES.some((c) => c.value === v))).toEqual(['foam-roll', 'other'])
     expect(new Set(keys).size).toBe(keys.length)
   })
 })

@@ -54,6 +54,12 @@ describe('onboarding draft', () => {
     expect(flow.answers).toEqual({ goal: 'build_muscle', days_per_week: null, experience: 'new', place: 'dumbbells', equipment: ['dumbbell', 'body-only'] })
   })
 
+  it('equipment no longer offered is left out, and a list of nothing else is not an answer', async () => {
+    const saved = (equipment: string[]) => ({ ...SETTINGS, equipment }) as UserSettings
+    expect((await loadFlow(ME, saved(['body-only', 'dumbbell', 'foam-roll']))).answers).toMatchObject({ place: 'dumbbells', equipment: ['body-only', 'dumbbell'] })
+    expect((await loadFlow(ME, saved(['other']))).answers).toMatchObject({ place: null, equipment: [] })
+  })
+
   it.each(['{', '[]', '{"owner":{"user_id":1,"server_url":"https://a"}}'])('an unreadable draft (%s) starts clean', async (raw) => {
     await storage.set('lyftr_onboarding_draft', raw)
     expect(await loadFlow(ME, SETTINGS)).toMatchObject({ index: 0, program: null })

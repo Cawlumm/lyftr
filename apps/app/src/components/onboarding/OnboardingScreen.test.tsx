@@ -188,7 +188,7 @@ describe('Where do you train?', () => {
     await press(cta('Choose equipment'))
     expect(screen.getAllByRole('checkbox')).toHaveLength(6)
     await press(screen.getByRole('button', { name: /more/i }))
-    await press(screen.getByRole('checkbox', { name: /Foam/i }))
+    await press(screen.getByRole('checkbox', { name: /Med Ball/ }))
     await press(cta('Show less'))
     expect(screen.getAllByRole('checkbox')).toHaveLength(7)
   })

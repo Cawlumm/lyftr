@@ -11,7 +11,7 @@ export function setTargets(ex: ProgramExercise, t: Translate): string {
   const seconds = positive(sets.map((s) => s.target_duration))
   const reps = positive(sets.map((s) => s.target_reps))
   let target: string | null = null
-  if (inputs.duration && seconds.length > 0) {
+  if (seconds.length > 0 && (inputs.duration || reps.length === 0)) {
     target = t('onboarding.plan.target.seconds', countParams(Math.max(...seconds))) as string
   } else if (inputs.reps && reps.length > 0) {
     const [low, high] = [Math.min(...reps), Math.max(...reps)]

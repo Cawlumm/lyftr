@@ -15,6 +15,9 @@ describe('setTargets (en)', () => {
     expect(line(ex('time', [{ target_reps: 0, target_duration: 20 }, { target_duration: 20 }, { target_duration: 20 }]))).toBe('3 sets of 20 seconds')
     expect(line(ex('time', [{ target_reps: 30 }, { target_reps: 30 }]))).toBe('2 sets')
   })
+  it('a time with no reps is a time, whatever the type says', () => {
+    expect(line(ex('weight_reps', [{ target_reps: 0, target_duration: 20 }, { target_reps: 0, target_duration: 20 }]))).toBe('2 sets of 20 seconds')
+  })
   it('with no target it is the set count alone', () => {
     expect(line(ex('weight_reps', [{ target_reps: 0 }]))).toBe('1 set')
   })

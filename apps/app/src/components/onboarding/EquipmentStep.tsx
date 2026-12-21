@@ -17,7 +17,7 @@ interface Props extends StepFrame {
 // build a plan for someone with no equipment, which is its own row on the step before.
 export function EquipmentStep({ equipment, onToggle, onContinue, busy, error, onRetry, ...frame }: Props) {
   const { t } = useTranslation()
-  // Twelve rows run past the pinned button, so the list folds by the app's one rule: six, then "+N more", and a pick past the cut stays in view.
+  // Ten rows run past the pinned button, so the list folds by the app's one rule: six, then "+N more", and a pick past the cut stays in view.
   const fold = useFold(EQUIPMENT_CHOICES, OPTION_FOLD, (o) => equipment.includes(o.value))
   return (
     <OnboardingStep

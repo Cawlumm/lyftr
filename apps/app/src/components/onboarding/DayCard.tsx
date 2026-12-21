@@ -33,7 +33,7 @@ export function DayCard({ day }: { day: ProgramDay }) {
     <View testID="plan-day" className="overflow-hidden rounded-[20px] border border-surface-border bg-surface-raised">
       <View className="flex-row items-center justify-between gap-3 px-4 pb-2.5 pt-4">
         <AppText variant="heading" headingLevel={2} className="flex-1 text-[20px]" numberOfLines={2}>{dayLabel(day, day.order_index)}</AppText>
-        <AppText variant="bodySemibold" color="secondary" className="text-[13px]">{t('onboarding.plan.exercises', countParams(exercises.length))}</AppText>
+        <AppText variant="caption" color="secondary" className="font-sans-semibold text-[13px]">{t('onboarding.plan.exercises', countParams(exercises.length))}</AppText>
       </View>
       {exercises.map((ex, i) => (
         <ExerciseRow key={ex.id ?? i} ex={ex} />

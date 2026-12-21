@@ -69,7 +69,11 @@ export function objectForEquipment(equipment: string | null | undefined): Object
   return (EQUIPMENT_OBJECT[equipment] ?? EQUIPMENT_FALLBACK).objectKey
 }
 
-export const EQUIPMENT_CHOICES = EQUIPMENT_OPTIONS.map((o) => ({
+// Offered: what a plan can use. No plan is built from a foam roller or "Other", so asking would
+// promise something; one an account saved before is left out when it answers here again.
+const NEVER_IN_A_PLAN: readonly string[] = ['foam-roll', 'other']
+
+export const EQUIPMENT_CHOICES = EQUIPMENT_OPTIONS.filter((o) => !NEVER_IN_A_PLAN.includes(o.value)).map((o) => ({
   value: o.value as string,
   labelKey: o.labelKey,
   ...(EQUIPMENT_OBJECT[o.value] ?? EQUIPMENT_FALLBACK),
