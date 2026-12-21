@@ -45,18 +45,23 @@ export function useSaveOnboarding() {
     async (answers: SavePayload): Promise<boolean> => {
       if (finishing.current) return false
       finishing.current = true
+      let saved = false
       try {
+        // Never beside another save. Each answer replaces the settings whole, so one that left
+        // earlier and came back later would put `onboarded_at: null` back and reopen onboarding.
         await running.current
-        const payload = { ...answers, ...held.current, onboarding_done: true as const }
-        if (!(await runLast(payload))) return false
+        const unsaved = held.current
         held.current = {}
-        resetBehind()
-        return true
+        saved = await runLast({ ...answers, ...unsaved, onboarding_done: true })
+        if (saved) resetBehind()
+        else held.current = { ...unsaved, ...held.current }
       } finally {
         finishing.current = false
       }
+      if (saved) flush()
+      return saved
     },
-    [runLast, resetBehind],
+    [runLast, resetBehind, flush],
   )
 
   return {

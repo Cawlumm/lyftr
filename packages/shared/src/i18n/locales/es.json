@@ -2618,7 +2618,7 @@
     },
     "plan": {
       "title": "Tu primer entrenamiento",
-      "day": "Día 1 de {{total}} esta semana.",
+      "day": "Día 1 de {{total}}.",
       "madeFor": {
         "new": {
           "gym": "Hecho para alguien que empieza, en un gimnasio completo.",

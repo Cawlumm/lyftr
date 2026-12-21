@@ -2530,7 +2530,7 @@
     },
     "plan": {
       "title": "Your first workout",
-      "day": "Day 1 of {{total}} this week.",
+      "day": "Day 1 of {{total}}.",
       "madeFor": {
         "new": {
           "gym": "Made for a new lifter in a full gym.",

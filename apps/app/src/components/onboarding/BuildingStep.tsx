@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { apiErrorCode, apiErrorMessage, useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
+import { apiErrorMessage, useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
 import { useMotion } from '../../lib/useMotion'
 import { BuildingCaption } from './BuildingCaption'
 import { Arrive } from '../ui/Arrive'
@@ -36,11 +36,11 @@ interface Props extends Pick<StepFrame, 'step' | 'total'> {
 // already carrying the answers, comes down to full size. The request is never delayed, and a slow
 // server only holds the bar where it is. When the plan is in the bar lands as the app icon and the
 // step moves on. A failure says so in the title, sends the bar back up out of the way, and offers
-// the same request again, a change of answers, or going on without a plan. When the server's answer
-// is that no plan fits, asking again is not offered.
+// the same request again, a change of answers, or going on without a plan. All three, whatever the
+// server said: "no plan fits" is also what a new server says while its exercises are still syncing.
 export function BuildingStep({ step, total, answers, clientId, unsettled, onUnsettled, program, onBuilt, onDone, onChangeAnswers, onWithoutPlan, busy, error }: Props) {
   const { t } = useTranslation()
-  const [failure, setFailure] = useState<{ message: string; final: boolean } | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
   const { reduced } = useMotion()
   const { snap, markResponse, markFailed, retry } = useBuildScheduler(reduced)
   const building = useStage()?.building
@@ -65,8 +65,7 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
         running.current = false
         if (!mounted.current) return
         const fallback = latest.current.t('onboarding.building.error')
-        const none = err instanceof NoPlanError
-        setFailure({ message: none ? fallback : apiErrorMessage(err, fallback), final: none || apiErrorCode(err) === 'STARTER_UNAVAILABLE' })
+        setFailure(err instanceof NoPlanError ? fallback : apiErrorMessage(err, fallback))
         markFailed()
       }
     )
@@ -110,8 +109,6 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
     retry()
     run()
   }
-  const change = { label: t('onboarding.building.changeAnswers'), onPress: onChangeAnswers, disabled: busy }
-  const without = { label: t('onboarding.building.withoutPlan'), onPress: onWithoutPlan, busy }
 
   return (
     <OnboardingStep
@@ -120,9 +117,12 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       onBack={back}
       title={t(failed ? 'onboarding.building.failedTitle' : 'onboarding.building.title')}
       subtitle={t(failed ? 'onboarding.building.failedSubtitle' : 'onboarding.building.subtitle')}
-      cta={!failed ? undefined : failed.final ? { ...change, arrow: false } : { label: t('common.tryAgain'), onPress: tryAgain, disabled: busy, arrow: false }}
-      others={!failed ? undefined : failed.final ? [without] : [change, without]}
-      error={failed ? error ?? failed.message : null}
+      cta={!failed ? undefined : { label: t('common.tryAgain'), onPress: tryAgain, disabled: busy, arrow: false }}
+      others={!failed ? undefined : [
+        { label: t('onboarding.building.changeAnswers'), onPress: onChangeAnswers, disabled: busy },
+        { label: t('onboarding.building.withoutPlan'), onPress: onWithoutPlan, busy },
+      ]}
+      error={failed ? error ?? failed : null}
       onWords={failed ? undefined : building?.words}
     >
       {failed ? null : (

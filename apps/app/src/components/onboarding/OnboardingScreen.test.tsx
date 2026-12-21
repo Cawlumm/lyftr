@@ -221,7 +221,7 @@ describe('Your first workout', () => {
   it('shows the real first day, who it was made for and the days after it', async () => {
     await open()
     await toPlan()
-    expect(screen.getByText('Day 1 of 3 this week. Made for a new lifter in a full gym.')).toBeTruthy()
+    expect(screen.getByText('Day 1 of 3. Made for a new lifter in a full gym.')).toBeTruthy()
     expect(screen.getAllByTestId('plan-day')).toHaveLength(1)
     expect(screen.getByLabelText('Leg Press, 3 sets of 10 reps')).toBeTruthy()
     expect(screen.getByText('2 exercises')).toBeTruthy()
@@ -254,6 +254,34 @@ describe('Your first workout', () => {
     expect(useWorkoutSession.getState().session).toBeNull()
     await press(cta('Try again'))
     expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+  })
+
+  // Every settings answer replaces the lot, so one that arrives after "done" would undo it.
+  it('a unit changed just before Start is answered first, so nothing reopens onboarding', async () => {
+    await open()
+    await toPlan()
+    const answers: (() => void)[] = []
+    update.mockImplementation(() => new Promise<void>((r) => { answers.push(r) }))
+    const before = update.mock.calls.length
+    await press(cta('Change weights to kg'))
+    await press(cta('Start Full body A'))
+    expect(update.mock.calls.slice(before)).toEqual([[{ weight_unit: 'kg' }]])
+    await act(async () => { answers[0]() })
+    expect(update).toHaveBeenCalledTimes(before + 2)
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ onboarding_done: true }))
+    await act(async () => { answers[1]() })
+    expect(update).toHaveBeenCalledTimes(before + 2)
+  })
+
+  it('an answer still on its way when the plan is up is waited for too, and one that failed goes with Start', async () => {
+    update.mockRejectedValue(http(500, 'boom'))
+    await open()
+    await toPlan()
+    update.mockReset()
+    update.mockImplementation(saves)
+    await press(cta('Start Full body A'))
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs', onboarding_done: true })
   })
 
   it('Not now finishes with nothing running, even after a start whose answer was lost', async () => {
