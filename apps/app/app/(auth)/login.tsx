@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, Text, View } from 'react-native'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
 import { IconInput, AuthError, AuthLink } from '../../src/components/authui'
@@ -10,6 +10,7 @@ import { DemoButton } from '../../src/components/auth/DemoButton'
 import { demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
 import { useTheme } from '../../src/theme/useTheme'
+import { preloadHome } from '../../src/lib/preloadRoutes'
 import { PRIVACY_URL } from '../../src/lib/siteLinks'
 import { linkProps } from '../../src/components/ui/link'
 import { PRESS, TOUCH_MIN } from '../../src/components/ui/interaction'
@@ -24,13 +25,15 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [localError, setLocalError] = useState<UiMessage | null>(null)
   const login = useAuthStore((s) => s.login)
-  const loading = useAuthStore((s) => s.isLoading)
+  // Still busy once signed in: this screen stays up until the app knows where to go next.
+  const loading = useAuthStore((s) => s.isLoading || s.isAuthenticated)
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
   const { colors } = useTheme()
   const serverInfo = useServerInfo()
   const isOpen = registrationOpen(serverInfo)
   const urlStep = useServerStore(needsOwnServerUrl)
+  useEffect(preloadHome, [])
 
   // Clear both the client-side and the server error when a field is edited.
   const onChange = (setter: (t: string) => void) => (t: string) => {

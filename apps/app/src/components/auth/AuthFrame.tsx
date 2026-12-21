@@ -2,12 +2,12 @@ import { Platform, View } from 'react-native'
 import { useEffect, type ReactNode } from 'react'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useMotion } from '../../lib/useMotion'
 import { MASCOT_MOTION } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { ContentColumn } from '../ui/ContentColumn'
 import { HUES } from '../ui/objects/hues'
+import { SafePage } from '../ui/SafePage'
 
 // The welcome screen's deeper wash, taller and in three steps.
 const HERO_WASH = { light: ['#A9D8F7', '#D6ECFB'], dark: ['#14305A', '#112448'] } as const
@@ -32,7 +32,7 @@ export function AuthFrame({ children, wash = true, hero = false, fromHero = fals
   const top = HUES.sky[isDark ? 'dark' : 'light'].wash
   const [a, b] = HERO_WASH[isDark ? 'dark' : 'light']
   return (
-    <SafeAreaView className="flex-1 bg-surface-base" edges={['top', 'bottom']} style={{ overflow: 'hidden' }}>
+    <SafePage className="overflow-hidden bg-surface-base">
       {wash && !hero ? (
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%' }}>
           <LinearGradient colors={[top, colors.base]} style={{ flex: 1 }} />
@@ -46,6 +46,6 @@ export function AuthFrame({ children, wash = true, hero = false, fromHero = fals
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
         {children}
       </ContentColumn>
-    </SafeAreaView>
+    </SafePage>
   )
 }

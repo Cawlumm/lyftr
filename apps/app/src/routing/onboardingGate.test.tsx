@@ -53,9 +53,11 @@ function mockMarker(label: string) {
   return require('react').createElement(require('react-native').Text, null, label)
 }
 
+let tabsDrawn = false
 const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': () => {
+    tabsDrawn = true
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Slot } = require('expo-router')
     return <Slot />
@@ -245,6 +247,27 @@ describe('onboarding route gate', () => {
     await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
     expect(screen.queryByText('ONBOARDING')).toBeNull()
     expect(useSettingsStore.getState().debugReplayOnboarding).toBe(false)
+  })
+
+  it.each([
+    ['a new account', { onboarded_at: null }, 'ONBOARDING'],
+    ['an account that is set up', { onboarded_at: '2026-01-01T00:00:00Z' }, 'HOME'],
+  ])('signing in keeps the form up until the settings say where %s goes', async (_who, settings, lands) => {
+    seed({ authed: false })
+    tabsDrawn = false
+    let finish!: (s: UserSettings) => void
+    jest.spyOn(client.userAPI, 'getSettings').mockImplementation(() => new Promise<UserSettings>((r) => { finish = r }))
+    await renderRouter(routes, { initialUrl: '/login' })
+    await waitFor(() => expect(screen.getByText('LOGIN')).toBeTruthy())
+    await act(async () => { useAuthStore.setState({ user: { id: 1, email: 'a@b.c' }, isAuthenticated: true } as never) })
+    expect(screen.getByText('LOGIN')).toBeTruthy()
+    expect(screen.queryByText('LOADING')).toBeNull()
+    expect(screen.queryByText('HOME')).toBeNull()
+    await act(async () => { finish({ ...base, ...settings } as UserSettings) })
+    await waitFor(() => expect(screen.getByText(lands)).toBeTruthy())
+    expect(screen.queryByText('LOGIN')).toBeNull()
+    // Going by way of the tabs would load and mount them for nothing, behind a blank page.
+    expect(tabsDrawn).toBe(lands === 'HOME')
   })
 
   it('signed out reaches welcome, not onboarding', async () => {

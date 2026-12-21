@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { ContentColumn } from '../ui/ContentColumn'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
+import { SafePage } from '../ui/SafePage'
 import { OnboardingBody, type BodyProps } from './OnboardingBody'
 import { OnboardingFooter, type FooterProps } from './OnboardingFooter'
 import { OnboardingHeader, type HeaderProps } from './OnboardingHeader'
@@ -15,7 +15,7 @@ export function OnboardingStep({ step, total, onBack, onSkip, title, subtitle, t
   // On the stage the page's colour is behind both steps, the one arriving and the one leaving.
   const staged = useLayer() !== null
   return (
-    <SafeAreaView className={`flex-1 ${staged ? '' : 'bg-surface-base'}`} edges={['top', 'bottom']}>
+    <SafePage className={staged ? '' : 'bg-surface-base'}>
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
         <KeyboardAvoid>
           <OnboardingHeader step={step} total={total} onBack={onBack} onSkip={onSkip} />
@@ -23,6 +23,6 @@ export function OnboardingStep({ step, total, onBack, onSkip, title, subtitle, t
           <OnboardingFooter cta={cta} others={others} error={error} onRetry={onRetry} />
         </KeyboardAvoid>
       </ContentColumn>
-    </SafeAreaView>
+    </SafePage>
   )
 }

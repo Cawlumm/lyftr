@@ -1,6 +1,7 @@
 import '../src/lib/polyfills'
 import '../global.css'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { View } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -60,19 +61,26 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // navigates out of itself. Sibling groups, not nested ones: each carries its own redirectTo.
 // Its last screen can start the first workout; the session is then already in the store when the
 // guard flips, and the redirect opens it instead of Home.
+// Onboarding opens with a move of its own out of the sign-up screen, so nothing slides under it.
+const SWAP = 'none' as const
+
 function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: boolean; needsOnboarding: boolean; workoutRunning: boolean }) {
   const inApp = isAuthed && !needsOnboarding
+  const { colors } = useTheme()
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    // The app's own surface behind every screen: the navigator's is near white, and shows whenever a
+    // route's code is still on its way.
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base } }}>
       <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/welcome'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
         <Stack.Screen name="workout-done" />
       </Stack.Protected>
       <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : '/'}>
-        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="onboarding" options={{ animation: SWAP }} />
       </Stack.Protected>
-      <Stack.Protected guard={!isAuthed} redirectTo="/">
+      {/* Straight to onboarding: by way of "/" it would load and mount the tabs only to leave them. */}
+      <Stack.Protected guard={!isAuthed} redirectTo={needsOnboarding ? '/onboarding' : '/'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>
@@ -101,7 +109,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (needsOnboarding) expectRedirectedStack(workoutRunning)
   }, [needsOnboarding, workoutRunning])
-  const { mode, isDark } = useTheme()
+  const { mode, isDark, colors } = useTheme()
   useDocumentTitle(useSegments())
   // Warm the server-info cache while the session is restored, so screens that decide on a
   // server flag in their first render (the year-review banner) usually have it by then.
@@ -120,6 +128,11 @@ export default function RootLayout() {
   const ready = isHydrated && themeHydrated && languageHydrated && fontsReady
   const waitingOnSettings = ready && isAuthed && !settingsLoaded
   const gateGraceOver = useSettingsGateGrace(waitingOnSettings)
+  const undecided = waitingOnSettings && !gateGraceOver
+  // Signing in leaves the form up, busy, until the settings say where to go: a loader in between
+  // would be a flash. A launch that is already signed in has no form to stay on and gets the loader.
+  const signedOutHere = useRef(false)
+  if (ready && !waitingOnSettings) signedOutHere.current = !isAuthed
 
   useEffect(() => {
     hydrateAuth()
@@ -165,8 +178,12 @@ export default function RootLayout() {
             (and a refresh on /onboarding would bounce to the tabs). Only for a short grace:
             on a dead or slow network the app renders anyway (needsOnboarding reads false until
             loaded), and a first read that later succeeds with onboarded_at null redirects then. */}
-        {ready && !(waitingOnSettings && !gateGraceOver) ? (
-          <RootStack isAuthed={isAuthed} needsOnboarding={needsOnboarding} workoutRunning={workoutRunning} />
+        {ready && (!undecided || signedOutHere.current) ? (
+          // Android shows what is behind the stack for a moment when one group of screens gives way to
+          // another; without this that is the window itself, which is black.
+          <View style={{ flex: 1, backgroundColor: colors.base }}>
+            <RootStack isAuthed={isAuthed && !undecided} needsOnboarding={needsOnboarding} workoutRunning={workoutRunning} />
+          </View>
         ) : (
           <Loading />
         )}

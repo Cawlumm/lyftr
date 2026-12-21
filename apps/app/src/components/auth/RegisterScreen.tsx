@@ -12,6 +12,7 @@ import {
 import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '../../lib/lyftr'
 import { ServerChoice } from './ServerChoice'
 import { ServerDisclosure } from './ServerDisclosure'
+import { preloadOnboarding } from '../../lib/preloadRoutes'
 import { useTheme } from '../../theme/useTheme'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
@@ -69,11 +70,13 @@ export function RegisterScreen() {
   // else to go, plus whatever the server says.
   const [localError, setLocalError] = useState<UiMessage | null>(null)
   const register = useAuthStore((s) => s.register)
-  const loading = useAuthStore((s) => s.isLoading)
+  // Still busy once signed in: this screen stays up until the app knows where to go next.
+  const loading = useAuthStore((s) => s.isLoading || s.isAuthenticated)
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
   const { colors } = useTheme()
   const info = useServerInfo()
+  useEffect(preloadOnboarding, [])
 
   const askInvite = inviteRequired(info) || inviteRefused
   const terms = termsLinks(info)

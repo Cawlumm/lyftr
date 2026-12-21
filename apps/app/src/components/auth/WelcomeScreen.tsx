@@ -3,6 +3,7 @@ import { Image, View, useWindowDimensions, type LayoutChangeEvent } from 'react-
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
+import { preloadSignIn } from '../../lib/preloadRoutes'
 import { useMotion } from '../../lib/useMotion'
 import { EASING } from '../../theme/motion'
 import { useTheme } from '../../theme/useTheme'
@@ -75,6 +76,7 @@ export function WelcomeScreen() {
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
   useEffect(() => {
     warm(BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite)
+    preloadSignIn()
   }, [])
 
   const onSlot = (e: LayoutChangeEvent) => {

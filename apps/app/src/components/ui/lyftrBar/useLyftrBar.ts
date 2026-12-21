@@ -48,6 +48,8 @@ export interface BarStart {
   outlines?: number
   kinds: readonly PartKind[]
   pale: boolean
+  /** Fully loaded, about to drop its parts: the start of its entrance. */
+  loaded?: boolean
 }
 
 function create(s: BarStart): BarValues {
@@ -55,11 +57,11 @@ function create(s: BarStart): BarValues {
     const on = s.kinds[i] ?? 0
     return { kind: makeMutable<PartKind>(on), p: makeMutable(on === 1 ? 1 : 0), opacity: makeMutable(on ? 1 : 0) }
   }
-  const bend: number = LYFTR_BAR.bend.rest[s.kinds.filter(Boolean).length]
+  const bend: number = s.loaded ? 1 : LYFTR_BAR.bend.rest[s.kinds.filter(Boolean).length]
   const v = makeMutable
   return {
     x: v(s.x), y: v(s.y), scale: v(s.scale), opacity: v(s.opacity ?? 1), tilt: v(0), rock: v(0), dip: v(0), hop: v(0), squash: v(0),
-    bend: v(bend), bendRest: v(bend), apart: v(0), outlines: v(s.outlines ?? 0), slate: v(1), shed: v(1), tile: v(0), tileScale: v(1),
+    bend: v(bend), bendRest: v(bend), apart: v(0), outlines: v(s.outlines ?? 0), slate: v(1), shed: v(s.loaded ? 0 : 1), tile: v(0), tileScale: v(1),
     pale: v(s.pale ? 1 : 0), spark: v(1), parts: [part(0), part(1), part(2)],
   }
 }

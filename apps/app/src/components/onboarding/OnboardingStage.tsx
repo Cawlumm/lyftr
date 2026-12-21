@@ -64,10 +64,13 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   const [failed, setFailed] = useState(false)
   const onFull = step === 'building' && !failed
 
+  // Where the sign-up screen's mark was: the bar leaves from there, so something carries across.
+  const entrance = fresh && !reduced ? { x: (size.width - Math.min(size.width, 576)) / 2 + MARK.x, y: size.top + MARK.y, scale: MARK.width / BAR_LENGTH / UNIT } : null
   const { bar, flights, pose, moves } = useBarMoves(
     () => ({
       ...(onFull ? { x: full.x, y: full.y, scale: 1 } : header),
-      outlines: asks(step) ? 1 : 0,
+      ...(entrance ? { ...entrance, loaded: true } : null),
+      outlines: asks(step) && !entrance ? 1 : 0,
       kinds: parts.map((p) => (p ? KIND[p] : 0)) as PartKind[],
       pale: isDark,
     }),
@@ -102,7 +105,7 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
     const before = seen.current
     seen.current = { step, onFull, parts }
     if (!before) {
-      if (fresh) moves.intro({ x: (size.width - Math.min(size.width, 576)) / 2 + MARK.x, y: size.top + MARK.y, scale: MARK.width / BAR_LENGTH / UNIT }, header)
+      if (entrance) moves.intro(entrance, header)
       return
     }
     const to: Point = onFull ? full : header
@@ -132,7 +135,8 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
 
   // An answer sets off once its picture is on the overlay, so it never blinks between the two.
   useLayoutEffect(() => {
-    for (const s of sent) moves.send(s.part, s.id, s.from, s.to, s.big)
+    // Fast Refresh runs this again, by when the answer may have been taken back.
+    for (const s of sent) if (parts[s.part] === 'answer') moves.send(s.part, s.id, s.from, s.to, s.big)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sent])
 

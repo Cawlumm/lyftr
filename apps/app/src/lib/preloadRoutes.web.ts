@@ -1,0 +1,19 @@
+// On the web each route's code is fetched the first time it opens. These fetch the next one while the
+// person is still on the screen before it, so the move between the two is not cut by a blank page.
+// They import the route files themselves: the same module, so the same download, never a second copy.
+const quietly = (load: () => Promise<unknown>) => {
+  // A download that fails is asked for again when the route opens, and says so there.
+  load().catch(() => {})
+}
+
+export const preloadSignIn = () => {
+  quietly(() => import('../../app/(auth)/register'))
+  quietly(() => import('../../app/(auth)/login'))
+}
+
+export const preloadOnboarding = () => quietly(() => import('../../app/onboarding'))
+
+export const preloadHome = () => {
+  quietly(() => import('../../app/(tabs)/_layout'))
+  quietly(() => import('../../app/(tabs)/index'))
+}
