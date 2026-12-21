@@ -31,7 +31,7 @@ export function OnboardingHeader({ step, total, onBack, onSkip }: HeaderProps) {
     <Animated.View style={chrome}>
       <View className="flex-row justify-between" style={{ height: band, paddingTop: centre - 22 }}>
         <View className="h-11 w-11">
-          {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="md" onPress={onBack} /> : null}
+          {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="lg" onSky onPress={onBack} /> : null}
         </View>
         <View
           className="h-11 flex-1"
@@ -40,8 +40,9 @@ export function OnboardingHeader({ step, total, onBack, onSkip }: HeaderProps) {
           accessibilityLabel={t('onboarding.progress', { current: step, total })}
           accessibilityValue={{ min: 1, max: total, now: step }}
         />
-        <View style={{ minWidth: 44 }} className="h-11 items-end">
-          {onSkip ? <Button variant="ghost" size="sm" title={t('onboarding.skip')} onPress={onSkip} /> : null}
+        {/* The margin takes back the button's own padding, so the word ends at the page's edge. */}
+        <View style={{ minWidth: 44 }} className="-mr-3 h-11 items-end">
+          {onSkip ? <Button variant="ghost" size="sm" onSky title={t('onboarding.skip')} onPress={onSkip} /> : null}
         </View>
       </View>
     </Animated.View>

@@ -53,7 +53,7 @@ export function OnboardingFooter({ cta, others = [], error, onRetry }: FooterPro
         {others.length > 0 ? (
           <View>
             {others.map((o) => (
-              <Button key={o.label} variant="ghost" size="sm" title={o.label} onPress={o.onPress} disabled={o.disabled} loading={o.busy} loadingTitle={o.label} />
+              <Button key={o.label} variant="ghost" size="sm" onSky title={o.label} onPress={o.onPress} disabled={o.disabled} loading={o.busy} loadingTitle={o.label} />
             ))}
           </View>
         ) : null}

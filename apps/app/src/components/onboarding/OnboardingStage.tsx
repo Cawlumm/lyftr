@@ -5,11 +5,13 @@ import { STEP_MOTION } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { useMotion } from '../../lib/useMotion'
 import { HIDDEN } from '../ui/hidden'
+import { Sky } from '../ui/Sky'
 import { LyftrBar } from '../ui/lyftrBar/LyftrBar'
 import { BAR_LENGTH, UNIT, type PartIndex } from '../ui/lyftrBar/shape'
 import type { PartKind } from '../ui/lyftrBar/useLyftrBar'
 import type { ObjectKey } from '../ui/objects'
 import { AnswerFlight } from './AnswerFlight'
+import { BarLight } from './BarLight'
 import { bigHome, headerHome, isCompact, type Point, type StageSize } from './barPath'
 import { BODY_GAP, BODY_TOP } from './bodyLayout'
 import { rectIn, StageContext, type FlightOrigin, type Stage, type ViewNode } from './stage'
@@ -194,6 +196,8 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   return (
     <StageContext.Provider value={stage}>
       <View ref={root} collapsable={false} className="flex-1 bg-surface-base" onLayout={onLayout}>
+        <Sky />
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" {...HIDDEN}><BarLight bar={bar} headerScale={header.scale} /></View>
         <StepLayers
           step={{ id: listOpen ? 'list' : step, order: STEPS.indexOf(step) * 2 + (listOpen ? 1 : 0), chrome: step !== 'building' || failed, anew: step === 'building' }}
           quiet={quiet}

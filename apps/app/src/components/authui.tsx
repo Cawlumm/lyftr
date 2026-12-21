@@ -46,7 +46,7 @@ export function IconInput({
   const Icon = icon === 'mail' ? Mail : icon === 'key' ? KeyRound : Lock
   return (
     <View style={{ marginTop: 19 }}>
-      <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: colors.txMuted, marginBottom: 8 }}>
+      <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: colors.txSecondary, marginBottom: 8 }}>
         {label.toUpperCase()}
       </Text>
       <View className={FIELD_FOCUS_RING} style={{ borderRadius: 12 }}>

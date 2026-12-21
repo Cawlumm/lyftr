@@ -4,6 +4,7 @@ import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import type { LucideIcon } from './icons'
 import { Icon } from './Icon'
+import { QUIET_PILL } from './objects/hues'
 import { interactive, PRESS, TOUCH_MIN, touchTarget } from './interaction'
 import type { linkProps } from './link'
 
@@ -33,6 +34,8 @@ interface Props {
   link?: ReturnType<typeof linkProps>
   /** The accessible name when it should say more than the visible title. */
   accessibilityLabel?: string
+  /** A ghost button on the sky, where muted text is too faint to read. */
+  onSky?: boolean
   className?: string
 }
 
@@ -68,6 +71,7 @@ export function Button({
   trailingIcon,
   link,
   accessibilityLabel,
+  onSky = false,
   className = '',
 }: Props) {
   const { accent, isDark, colors, brand } = useTheme()
@@ -82,7 +86,7 @@ export function Button({
   // surface's own strongest text and inverse tokens, so a theme change moves it. Only a primary pill.
   const solidPill = pill && variant === 'primary' && !quiet
   const pillFill = isDark ? brand.cyanLight : colors.txPrimary
-  const labelColor = quiet ? colors.txMuted : solidPill ? colors.txInverse : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
+  const labelColor = quiet ? colors.txMuted : solidPill ? colors.txInverse : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? (onSky ? colors.txSecondary : colors.txMuted) : colors.txPrimary)
   const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : pill ? 'text-base' : 'text-sm'} ${quiet || solidPill ? '' : v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
@@ -114,7 +118,7 @@ export function Button({
   ) : (
     <>
       {icon ? <Icon icon={icon} size={16} color={labelColor} /> : null}
-      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet || solidPill ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet || solidPill || onSky ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
       {trailingIcon ? <Icon icon={trailingIcon} size={18} color={labelColor} /> : null}
     </>
   )
@@ -135,11 +139,11 @@ export function Button({
       // centred button with none had its text touching both edges.
       // The small pill stretches across its pressable (no items-center), so a button given flex-1
       // or a width shows that width; one that sizes to its label is the pill's width anyway.
-      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: pillFill } : undefined}
+      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: pillFill } : quiet ? { backgroundColor: QUIET_PILL[isDark ? 'dark' : 'light'] } : undefined}
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
-          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet ? 'bg-surface-muted' : solidPill ? '' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${solidPill ? '' : interactive(v.hover, { disabled: isDisabled })} ${className}`
+          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet || solidPill ? '' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${solidPill ? '' : interactive(v.hover, { disabled: isDisabled })} ${className}`
       }
     >
       {small ? (

@@ -9,3 +9,10 @@ export const HUES: Record<Hue, { light: { wash: string; fill: string }; dark: { 
   mint: { light: { wash: '#86DDB6', fill: '#DDF5EA' }, dark: { wash: '#15604A', fill: '#163F40' } },
   butter: { light: { wash: '#F7CF5E', fill: '#FCEFC4' }, dark: { wash: '#7A5E12', fill: '#3A3520' } },
 }
+
+// The sky behind the signed-out screens, onboarding and the first finished workout: top, middle, page.
+export const SKY = { light: ['#A9D8F7', '#D6ECFB'], dark: ['#14305A', '#112448'] } as const
+// The light behind the barbell.
+export const BAR_LIGHT = { light: { color: '#FFFFFF', opacity: 0.75 }, dark: { color: '#22B8CF', opacity: 0.22 } } as const
+// A call to action that cannot be pressed yet, on the sky: the muted surface is lost there.
+export const QUIET_PILL = { light: '#E8EEF6', dark: '#1A2744' } as const
