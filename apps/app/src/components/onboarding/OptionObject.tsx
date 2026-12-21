@@ -53,6 +53,9 @@ function ObjectImage({ source, size, cached, onError }: { source: NonNullable<(t
 export function OptionObject({ objectKey, size }: { objectKey: ObjectKey; size: number }) {
   const [failed, setFailed] = useState(false)
   const source = OBJECT_IMAGES[objectKey]
-  if (source && !failed) return <ObjectImage source={source} size={size} cached={isObjectPreloaded(objectKey)} onError={() => setFailed(true)} />
+  // As it was when this was first drawn: the preload may finish between then and the picture's own load,
+  // and it would then never be faded in.
+  const [cached] = useState(() => isObjectPreloaded(objectKey))
+  if (source && !failed) return <ObjectImage source={source} size={size} cached={cached} onError={() => setFailed(true)} />
   return <Blank size={size} />
 }

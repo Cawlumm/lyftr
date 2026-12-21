@@ -67,4 +67,16 @@ describe('OptionObject', () => {
     expect(JSON.stringify(screen.toJSON())).toContain('"opacity":1')
     expect(JSON.stringify(screen.toJSON())).not.toContain('rgba(127,127,127,0.12)')
   })
+
+  // A reload warms the pictures and draws them at once, and either can finish first.
+  it('still appears when the preload finishes after it is drawn and before it has loaded', async () => {
+    const warm = jest.spyOn(preload, 'isObjectPreloaded').mockReturnValue(false)
+    const view = await render(<OptionObject objectKey="barbell" size={80} />)
+    warm.mockReturnValue(true)
+    await view.rerender(<OptionObject objectKey="barbell" size={80} />)
+    await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'load') })
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
+    // The tile goes once the picture has faded in over it.
+    expect(JSON.stringify(screen.toJSON())).not.toContain('rgba(127,127,127,0.12)')
+  })
 })
