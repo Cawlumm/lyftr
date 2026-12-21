@@ -388,6 +388,22 @@ func TestStarterDaysOrderAndVariety(t *testing.T) {
 	})
 }
 
+// Someone's first leg move of the day is one they know from sight; the hip hinge comes later in the day.
+func TestStarterNewLifterNeverOpensOnAHinge(t *testing.T) {
+	plan := planner(readFullCatalog(t))
+	eachAnswer(append(equipmentSets(), commonEquipment()...), func(a StarterAnswers, label string) {
+		if a.Experience != "" && a.Experience != "new" {
+			return
+		}
+		days, _ := plan(a)
+		for i, day := range days {
+			if slugHas(day[0].Slug, "pull-through", "deadlift", "good-morning", "bridge") && day[0].Slug != "cable-deadlifts" {
+				t.Errorf("%s: day %d opens with %s", label, i+1, day[0].Slug)
+			}
+		}
+	})
+}
+
 // Lose weight is told apart by what is in it, not only by its reps, whatever the week looks like.
 func TestStarterLoseWeightHasAFinisher(t *testing.T) {
 	plan := planner(readFullCatalog(t))
@@ -608,5 +624,39 @@ func TestBuildStarterRefusesUnknownDayCounts(t *testing.T) {
 		if _, err := plan(StarterAnswers{DaysPerWeek: days, Equipment: fullGym}); !errors.Is(err, ErrStarterUnavailable) {
 			t.Errorf("%d days: err = %v", days, err)
 		}
+	}
+}
+
+// Every name a plan can be given has a Spanish form, and only the names change.
+func TestStarterNamesFollowTheReader(t *testing.T) {
+	plan := func(locale string, days int, level string) models.CreateProgramRequest {
+		id := int64(0)
+		req, err := BuildStarter(StarterAnswers{Experience: level, DaysPerWeek: days, Equipment: fullGym}, func(starterPick) (starterMatch, bool) {
+			id++
+			return starterMatch{ID: id}, true
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nameStarter(&req, locale)
+		return req
+	}
+	for days := 2; days <= 6; days++ {
+		for _, level := range []string{"new", "some"} {
+			en, es := plan("en", days, level), plan("es-MX", days, level)
+			if en.Name != starterName || es.Name != "Plan inicial" {
+				t.Errorf("plan names %q, %q", en.Name, es.Name)
+			}
+			seen := map[string]bool{}
+			for i := range en.Days {
+				if es.Days[i].Name == en.Days[i].Name || seen[es.Days[i].Name] {
+					t.Errorf("%d days, %s: day %q reads %q in Spanish", days, level, en.Days[i].Name, es.Days[i].Name)
+				}
+				seen[es.Days[i].Name] = true
+			}
+		}
+	}
+	if pt := plan("pt", 3, "new"); pt.Days[0].Name != "Full body A" {
+		t.Errorf("a language without names reads %q", pt.Days[0].Name)
 	}
 }

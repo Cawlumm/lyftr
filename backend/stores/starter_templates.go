@@ -557,31 +557,40 @@ type starterDay struct {
 	Name  string
 	Core  bool
 	Slots []string
+	// Novice replaces Slots for a new lifter; empty means the same.
+	Novice []string
 }
 
 // Whole-body and upper/lower days cover squat, hinge, push and pull; big lifts come before small
-// ones (ACSM 2009, exercise order).
+// ones (ACSM 2009, exercise order). A new lifter's leg days open on a squat or a leg press, moves they
+// know from sight, and hinge later: a pull-through is a hard first thing to be handed.
 var (
-	fullBodyA = starterDay{"Full body A", true, []string{"squat", "push", "row", "hinge", "press", "pulldown", "biceps"}}
-	fullBodyB = starterDay{"Full body B", true, []string{"hinge", "press", "pulldown", "lunge", "incline", "row", "triceps"}}
-	fullBodyC = starterDay{"Full body C", true, []string{"push", "squat", "pulldown", "glute", "row", "lateral", "triceps"}}
+	fullBodyA = sessionOf("Full body A", true, "squat", "push", "row", "hinge", "press", "pulldown", "biceps")
+	fullBodyB = sessionOf("Full body B", true, "hinge", "press", "pulldown", "lunge", "incline", "row", "triceps").
+			forNew("squat", "press", "pulldown", "hinge", "incline", "row", "triceps")
+	fullBodyC = sessionOf("Full body C", true, "push", "squat", "pulldown", "glute", "row", "lateral", "triceps")
 
-	upperA = starterDay{"Upper A", false, []string{"push", "row", "press", "pulldown", "triceps", "biceps", "core", "core"}}
-	upperB = starterDay{"Upper B", false, []string{"pulldown", "incline", "row", "lateral", "reardelt", "triceps", "biceps", "core", "core"}}
-	upperC = starterDay{"Upper C", false, []string{"push", "pulldown", "press", "row", "biceps", "triceps", "core", "core"}}
-	lowerA = starterDay{"Lower A", true, []string{"squat", "hinge", "lunge", "hamstring", "calves", "glute"}}
-	lowerB = starterDay{"Lower B", true, []string{"hinge", "squat", "glute", "quad", "calves", "hamstring"}}
-	lowerC = starterDay{"Lower C", true, []string{"squat", "hinge", "hamstring", "lunge", "calves", "glute"}}
+	upperA = sessionOf("Upper A", false, "push", "row", "press", "pulldown", "triceps", "biceps", "core", "core")
+	upperB = sessionOf("Upper B", false, "pulldown", "incline", "row", "lateral", "reardelt", "triceps", "biceps", "core", "core")
+	upperC = sessionOf("Upper C", false, "push", "pulldown", "press", "row", "biceps", "triceps", "core", "core")
+	lowerA = sessionOf("Lower A", true, "squat", "hinge", "lunge", "hamstring", "calves", "glute")
+	lowerB = sessionOf("Lower B", true, "hinge", "squat", "glute", "quad", "calves", "hamstring").
+		forNew("squat", "hinge", "glute", "quad", "calves", "hamstring")
+	lowerC = sessionOf("Lower C", true, "squat", "hinge", "hamstring", "lunge", "calves", "glute")
 
-	pushA = starterDay{"Push A", false, []string{"push", "press", "incline", "lateral", "triceps", "triceps", "core"}}
-	pullA = starterDay{"Pull A", false, []string{"row", "pulldown", "reardelt", "biceps", "row", "biceps", "shrug", "core"}}
-	legsA = starterDay{"Legs A", true, lowerA.Slots}
-	pushB = starterDay{"Push B", false, []string{"press", "incline", "push", "triceps", "lateral", "triceps", "core"}}
-	pullB = starterDay{"Pull B", false, []string{"pulldown", "row", "biceps", "reardelt", "biceps", "row", "shrug", "core"}}
-	legsB = starterDay{"Legs B", true, lowerB.Slots}
+	pushA = sessionOf("Push A", false, "push", "press", "incline", "lateral", "triceps", "triceps", "core")
+	pullA = sessionOf("Pull A", false, "row", "pulldown", "reardelt", "biceps", "row", "biceps", "shrug", "core")
+	legsA = sessionOf("Legs A", true, lowerA.Slots...)
+	pushB = sessionOf("Push B", false, "press", "incline", "push", "triceps", "lateral", "triceps", "core")
+	pullB = sessionOf("Pull B", false, "pulldown", "row", "biceps", "reardelt", "biceps", "row", "shrug", "core")
+	legsB = sessionOf("Legs B", true, lowerB.Slots...)
 )
 
-func (d starterDay) named(name string) starterDay { d.Name = name; return d }
+func sessionOf(name string, core bool, slots ...string) starterDay {
+	return starterDay{Name: name, Core: core, Slots: slots}
+}
+func (d starterDay) forNew(slots ...string) starterDay { d.Novice = slots; return d }
+func (d starterDay) named(name string) starterDay      { d.Name = name; return d }
 
 // starterSplits is the week by day count. Splitting by muscle needs loads for each part, and the
 // volume it adds is for people who already train, so a new lifter and anyone with only bands, balls,
@@ -637,6 +646,36 @@ var starterPrescriptions = map[string]map[string]starterPrescription{
 var starterHold = map[string]int{"new": 20, "some": 40, "experienced": 60}
 
 const starterName = "Starter plan"
+
+// starterNames is the plan's and its days' names in the languages the app speaks, English being the
+// key. They are written once, when the plan is made: a program's names are the person's to edit, so
+// nothing rewrites them later, and nothing recognises a starter plan by them.
+var starterNames = map[string]map[string]string{
+	"es": {
+		starterName:   "Plan inicial",
+		"Full body A": "Cuerpo completo A", "Full body B": "Cuerpo completo B", "Full body C": "Cuerpo completo C", "Full body": "Cuerpo completo",
+		"Upper A": "Tren superior A", "Upper B": "Tren superior B", "Upper C": "Tren superior C", "Upper": "Tren superior",
+		"Lower A": "Tren inferior A", "Lower B": "Tren inferior B", "Lower C": "Tren inferior C", "Lower": "Tren inferior",
+		"Push A": "Empuje A", "Push B": "Empuje B", "Push": "Empuje",
+		"Pull A": "Tirón A", "Pull B": "Tirón B", "Pull": "Tirón",
+		"Legs A": "Piernas A", "Legs B": "Piernas B", "Legs": "Piernas",
+	},
+}
+
+// nameStarter puts a built plan's names in the reader's language; one without a table stays English.
+func nameStarter(req *models.CreateProgramRequest, locale string) {
+	names := starterNames[BaseLanguage(NormalizeLocale(locale))]
+	in := func(name string) string {
+		if own := names[name]; own != "" {
+			return own
+		}
+		return name
+	}
+	req.Name = in(req.Name)
+	for i := range req.Days {
+		req.Days[i].Name = in(req.Days[i].Name)
+	}
+}
 
 // StarterAnswers is what BuildStarter reads from the request. An absent goal is built as
 // build_muscle, an absent experience as new, and no equipment as bodyweight only.
@@ -737,6 +776,9 @@ func (b *starterBuilder) owns(p starterPick) bool {
 
 // fill picks the exercises of one day, in session order.
 func (b *starterBuilder) fill(d starterDay, index int) []starterLift {
+	if b.level == "new" && len(d.Novice) > 0 {
+		d.Slots = d.Novice
+	}
 	var lifts []starterLift
 	add := func(slot string, capped bool) {
 		if l, ok := b.choose(slot, lifts, index, capped); ok {

@@ -3,6 +3,7 @@ package stores
 import (
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -65,7 +66,7 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 	// of that, and SetMaxOpenConns(1) serializes every one of them on the process's
 	// single connection.
 	for i := range programs {
-		days, err := s.loadDays(programs[i].ID, locale)
+		days, err := s.loadDays(programs[i].ID, locale, false)
 		if err != nil {
 			return nil, err
 		}
@@ -78,7 +79,59 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 	for i := range programs {
 		programs[i].CurrentDayIndex = idxByID[programs[i].ID]
 	}
+	if err := s.loadDueSteps(programs, locale); err != nil {
+		return nil, err
+	}
 	return programs, nil
+}
+
+// loadDueSteps gives a listed program's due day its exercises' instructions, so the workout Home
+// starts has its how-to. The other days go without: a hundred programs would repeat the same steps
+// for days nobody is about to train, and one read on its own (Get) has them all.
+func (s *ProgramStore) loadDueSteps(programs []models.Program, locale string) error {
+	due := map[int64]*models.Exercise{} // by program_exercises.id
+	for i := range programs {
+		p := &programs[i]
+		if p.CurrentDayIndex >= len(p.Days) {
+			continue
+		}
+		exercises := p.Days[p.CurrentDayIndex].Exercises
+		for j := range exercises {
+			due[exercises[j].ID] = &exercises[j].Exercise
+		}
+	}
+	ids := make([]int64, 0, len(due))
+	for id := range due {
+		ids = append(ids, id)
+	}
+	join, joinArgs := translationJoin(locale)
+	for chunk := range slices.Chunk(ids, 500) { // under SQLite's bound-variable limit
+		args := slices.Clone(joinArgs)
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		rows, err := s.db.Query(
+			`SELECT pe.id, `+localizedInstructions+` FROM program_exercises pe JOIN exercises e ON e.id = pe.exercise_id`+join+`
+			 WHERE pe.id IN (?`+strings.Repeat(",?", len(chunk)-1)+`)`, args...)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			var raw string
+			if err := rows.Scan(&id, &raw); err != nil {
+				rows.Close()
+				return err
+			}
+			json.Unmarshal([]byte(raw), &due[id].Instructions)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+	}
+	return nil
 }
 
 // Get returns a user-owned program with its days/exercises/sets, or sql.ErrNoRows.
@@ -109,7 +162,7 @@ func (s *ProgramStore) get(id int64, locale string) (models.Program, error) {
 // hydrate loads a program's Days (with their Exercises/Sets) and computes
 // CurrentDayIndex in place.
 func (s *ProgramStore) hydrate(p *models.Program, locale string) error {
-	days, err := s.loadDays(p.ID, locale)
+	days, err := s.loadDays(p.ID, locale, true)
 	if err != nil {
 		return err
 	}
@@ -707,7 +760,7 @@ func insertProgramExercises(tx *sql.Tx, programID, dayID int64, exercises []mode
 
 // loadDays scans + closes the parent cursor BEFORE loading each day's exercises
 // (#36 — same close-then-load discipline as loadExercises/loadSets below).
-func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.ProgramDay, error) {
+func (s *ProgramStore) loadDays(programID int64, locale string, instructions bool) ([]models.ProgramDay, error) {
 	rows, err := s.db.Query(
 		`SELECT id, program_id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index`,
 		programID,
@@ -737,7 +790,7 @@ func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.Progra
 			days[i].Exercises = []models.ProgramExercise{}
 			continue
 		}
-		ex, err := s.loadExercises(days[i].ID, locale)
+		ex, err := s.loadExercises(days[i].ID, locale, instructions)
 		if err != nil {
 			return nil, err
 		}
@@ -748,7 +801,7 @@ func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.Progra
 
 // loadExercises scans + closes the parent cursor BEFORE loading each exercise's
 // sets (#36), and surfaces scan errors.
-func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.ProgramExercise, error) {
+func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bool) ([]models.ProgramExercise, error) {
 	join, joinArgs := translationJoin(locale)
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
@@ -779,7 +832,9 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 		}
 		pe.SupersetGroup = nullableInt(group)
 		pe.Exercise.ID = pe.ExerciseID
-		json.Unmarshal([]byte(instructionsRaw), &pe.Exercise.Instructions)
+		if instructions {
+			json.Unmarshal([]byte(instructionsRaw), &pe.Exercise.Instructions)
+		}
 		exercises = append(exercises, pe)
 	}
 	if err := rows.Err(); err != nil {
@@ -862,6 +917,7 @@ func (s *ProgramStore) CreateStarter(uid int64, clientID string, a StarterAnswer
 	if err != nil {
 		return models.Program{}, false, err
 	}
+	nameStarter(&req, locale)
 	pid, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
 		return createProgramTx(tx, uid, req, clientID)
 	})

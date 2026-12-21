@@ -160,3 +160,21 @@ func TestCreateStarterProgram_validation(t *testing.T) {
 		}
 	}
 }
+
+// The names are written in the language asked in, and a replay or another language leaves them alone.
+func TestCreateStarterProgram_namesInTheReadersLanguage(t *testing.T) {
+	setupTestDB(t)
+	seedStarterCatalog(t)
+	uid := createTestUser(t)
+	post := func(locale string) map[string]any {
+		c, w := newContext(uid, http.MethodPost, "/api/v1/programs/starter?locale="+locale, starterBody(starterClientID))
+		th.CreateStarterProgram(c)
+		return decodeResponse(t, w)["data"].(map[string]any)
+	}
+	for _, locale := range []string{"es", "en"} {
+		p := post(locale)
+		if day := p["days"].([]any)[0].(map[string]any)["name"]; p["name"] != "Plan inicial" || day != "Cuerpo completo A" {
+			t.Errorf("%s: %v, %v", locale, p["name"], day)
+		}
+	}
+}

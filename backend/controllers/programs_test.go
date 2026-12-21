@@ -267,3 +267,59 @@ func TestListPrograms_filtersBySearchQuery(t *testing.T) {
 		t.Errorf("expected 'Push Day', got %v", name)
 	}
 }
+
+// The list carries the how-to of the day that is due and no other; one program read on its own has all.
+func TestListPrograms_instructionsForTheDueDayOnly(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	exID := createTestExercise(t)
+	if _, err := db.DB.Exec(`UPDATE exercises SET instructions = '["Stand tall."]' WHERE id = ?`, exID); err != nil {
+		t.Fatal(err)
+	}
+	day := func(name string) map[string]any {
+		return map[string]any{"name": name, "exercises": []map[string]any{{"exercise_id": exID, "sets": []map[string]any{{"set_number": 1, "target_reps": 8}}}}}
+	}
+	c, w := newContext(uid, http.MethodPost, "/api/v1/programs", map[string]any{
+		"name": "P", "days": []map[string]any{{"name": "Rest", "is_rest_day": true}, day("A"), day("B")},
+	})
+	th.CreateProgram(c)
+	created := decodeResponse(t, w)["data"].(map[string]any)
+	id := fmt.Sprint(created["id"])
+
+	steps := func(program any) []int {
+		var n []int
+		for _, d := range program.(map[string]any)["days"].([]any) {
+			for _, e := range d.(map[string]any)["exercises"].([]any) {
+				// Never null: older apps read a list.
+				n = append(n, len(e.(map[string]any)["exercise"].(map[string]any)["instructions"].([]any)))
+			}
+		}
+		return n
+	}
+	list := func() []int {
+		c, w := newContext(uid, http.MethodGet, "/api/v1/programs", nil)
+		th.ListPrograms(c)
+		return steps(decodeResponse(t, w)["data"].([]any)[0])
+	}
+	if got := list(); fmt.Sprint(got) != "[1 0]" {
+		t.Errorf("list, A due: steps per exercise = %v, want [1 0]", got)
+	}
+	dayA := created["days"].([]any)[1].(map[string]any)["id"]
+	c, w = newContext(uid, http.MethodPost, "/api/v1/workouts", map[string]any{
+		"name": "A", "program_id": created["id"], "program_day_id": dayA,
+		"exercises": []map[string]any{{"exercise_id": exID, "sets": []map[string]any{{"set_number": 1, "reps": 8}}}},
+	})
+	th.CreateWorkout(c)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("workout: %d %s", w.Code, w.Body.String())
+	}
+	if got := list(); fmt.Sprint(got) != "[0 1]" {
+		t.Errorf("list, B due: steps per exercise = %v, want [0 1]", got)
+	}
+	c, w = newContext(uid, http.MethodGet, "/api/v1/programs/"+id, nil)
+	setParam(c, "id", id)
+	th.GetProgram(c)
+	if got := steps(decodeResponse(t, w)["data"]); fmt.Sprint(got) != "[1 1]" {
+		t.Errorf("get: steps per exercise = %v, want [1 1]", got)
+	}
+}
