@@ -127,9 +127,7 @@ export function NextWorkoutCard({ next, onBuilt }: { next: Exclude<HomeNext, { k
           hint={t(next.assumed ? 'home.build.hintAssumed' : 'home.build.hint')}
           object="calendar-check"
           error={build.error}
-          primary={build.none
-            ? <Button size="pill" title={t('home.next.browse')} trailingIcon={ArrowRight} onPress={() => router.navigate('/programs')} />
-            : <Button size="pill" title={t('home.build.start')} trailingIcon={ArrowRight} loading={build.busy} loadingTitle={t('home.build.busy')} onPress={() => { haptic.commit(); void build.run() }} />}
+          primary={<Button size="pill" title={t(build.error ? 'common.tryAgain' : 'home.build.start')} trailingIcon={ArrowRight} loading={build.busy} loadingTitle={t('home.build.busy')} onPress={() => { haptic.commit(); void build.run() }} />}
           secondary={{ title: t('home.next.other'), onPress: goStart, disabled: build.busy }}
         />
       )
@@ -142,8 +140,8 @@ export function NextWorkoutCard({ next, onBuilt }: { next: Exclude<HomeNext, { k
           object={ANY_WORKOUT}
           error={build.error}
           primary={<Button size="pill" icon={Play} title={t('home.next.freeStart')} onPress={() => { haptic.commit(); router.navigate('/workouts/start') }} />}
-          secondary={next.canBuild && !build.none
-            ? { title: t(build.busy ? 'home.build.busy' : 'home.build.start'), disabled: build.busy, onPress: () => { haptic.select(); void build.run() } }
+          secondary={next.canBuild
+            ? { title: t(build.busy ? 'home.build.busy' : build.error ? 'common.tryAgain' : 'home.build.start'), disabled: build.busy, onPress: () => { haptic.select(); void build.run() } }
             : { title: t('home.next.browse'), onPress: () => { haptic.select(); router.navigate('/programs') } }}
         />
       )

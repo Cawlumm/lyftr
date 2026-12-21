@@ -84,8 +84,9 @@ export async function finishWorkout(): Promise<FinishResult> {
   useTrainingHistory.getState().noteFinished()
   // Only a count known to be zero is a first workout; an unknown one makes no claim.
   if (session && before === 0) {
-    useFirstFinish.getState().set(firstFinishOf(session, finishedAt))
-    // The screen says it was saved; the toast on the list behind it would say it again.
+    const { outcome } = useWorkoutOutcome.getState()
+    useFirstFinish.getState().set(firstFinishOf(session, finishedAt, outcome?.kind === 'saved' ? outcome.progression : undefined))
+    // The screen says all the toast would: that it was saved, and that there are targets to review.
     useWorkoutOutcome.getState().clear()
   }
   return result

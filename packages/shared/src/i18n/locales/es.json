@@ -1170,7 +1170,8 @@
       "dayPicker": {
         "title": "Elige un día"
       }
-    }
+    },
+    "starterUnavailable": "Con los ejercicios de tu servidor aún no se puede hacer un plan. Si el servidor es nuevo, puede que se estén cargando. Inténtalo de nuevo en un minuto o empieza sin un plan."
   },
   "food": {
     "servings_one": "{{count}} porción",
@@ -1689,7 +1690,11 @@
       "sets_many": "series",
       "minutes_one": "minuto",
       "minutes_other": "minutos",
-      "minutes_many": "minutos"
+      "minutes_many": "minutos",
+      "review": "Usa los números de hoy la próxima vez",
+      "reviewCount_one": "{{count}} serie por revisar en tu plan",
+      "reviewCount_other": "{{count}} series por revisar en tu plan",
+      "reviewCount_many": "{{count}} de series por revisar en tu plan"
     }
   },
   "gym": {
@@ -2324,8 +2329,7 @@
       "hintAssumed": "Tres días por semana para alguien que empieza, sin equipo. Puedes editarlo después.",
       "start": "Crear mi plan",
       "busy": "Creando tu plan",
-      "failed": "No pudimos crear tu plan. Inténtalo de nuevo.",
-      "none": "No pudimos crear un plan con tus respuestas. Puedes elegir los ejercicios tú mismo."
+      "failed": "No pudimos crear tu plan. Inténtalo de nuevo."
     },
     "track": {
       "both": "Registrar comida o peso corporal",

@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { daysAgoStr, i18n, type Program, type Workout } from '@lyftr/shared'
+import { daysAgoStr, i18n, type OutboxEntry, type Program, type Workout } from '@lyftr/shared'
 import Home from '../../app/(tabs)/index'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
-import { client, useSettingsStore, useTrainingHistory, useWorkoutSession } from '../lib/lyftr'
+import { startProgramDay } from '../lib/startProgramDay'
+import { client, useAuthStore, useServerStore, useSettingsStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from '../lib/lyftr'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
@@ -78,6 +79,80 @@ describe('Home', () => {
   })
 })
 
+describe('Home and a workout on its way to the server', () => {
+  const two = { ...plan, days: [plan.days[0], { ...plan.days[0], id: 2, order_index: 1, name: 'Full body B' }] } as Program
+  const startedAt = new Date().toISOString()
+  const entry = {
+    kind: 'workout.create', client_id: 'cid', user_id: 7, server_url: useServerStore.getState().serverUrl, state: 'pending', attempts: 0, queued_at: startedAt,
+    payload: { name: 'A', started_at: startedAt, program_id: 5, program_day_id: 1, exercises: [] }, session: { name: 'A', started_at: startedAt, exercises: [] },
+  } as unknown as OutboxEntry
+  const listed = { id: 1, name: 'A', duration: 60, started_at: startedAt.replace('Z', '+00:00'), exercises: [] } as unknown as Workout
+  const lists = { workouts: jest.fn(), programs: jest.fn() }
+  const queue = (entries: OutboxEntry[]) => act(async () => useWorkoutOutbox.setState({ entries }))
+
+  beforeEach(async () => {
+    useAuthStore.setState({ user: { id: 7, email: 'a@b.c', created_at: '' } })
+    lists.workouts.mockReset().mockResolvedValue([])
+    lists.programs.mockReset().mockResolvedValue([two])
+    jest.spyOn(client.workoutAPI, 'list').mockImplementation(lists.workouts)
+    jest.spyOn(client.programAPI, 'list').mockImplementation(lists.programs)
+    jest.spyOn(client.foodAPI, 'stats').mockResolvedValue(NO_FOOD as never)
+    jest.spyOn(client.foodAPI, 'history').mockResolvedValue([])
+    jest.spyOn(client.weightAPI, 'list').mockResolvedValue([])
+    jest.spyOn(client.weightAPI, 'stats').mockResolvedValue(null as never)
+  })
+  afterEach(() => queue([]))
+  const oneDone = () => {
+    expect(screen.getByText('1 of 3 workouts')).toBeTruthy()
+    expect(screen.getByText('Full body B')).toBeTruthy()
+    expect(screen.queryByText('Your first workout')).toBeNull()
+  }
+
+  it('a first load that fails after a finish says so and offers a retry that works', async () => {
+    lists.workouts.mockRejectedValueOnce(new Error('offline'))
+    useTrainingHistory.setState({ finished: 0 })
+    useTrainingHistory.getState().noteFinished()
+    await render(<Home />)
+    expect(await screen.findByText("Couldn't load your dashboard")).toBeTruthy()
+    lists.workouts.mockResolvedValue([listed])
+    await fireEvent.press(screen.getByText('Try again'))
+    expect(await screen.findByText('1 of 3 workouts')).toBeTruthy()
+  })
+
+  it('an upload keeps the workout counted while Home reads the list it is now in', async () => {
+    await queue([entry])
+    await render(<Home />)
+    await screen.findByText('1 of 3 workouts')
+    oneDone()
+    let answer: (w: Workout[]) => void = () => {}
+    lists.workouts.mockReturnValue(new Promise((r) => { answer = r }))
+    lists.programs.mockResolvedValue([{ ...two, current_day_index: 1 }])
+    await queue([])
+    expect(lists.workouts).toHaveBeenCalledTimes(2)
+    oneDone()
+    await act(async () => answer([listed]))
+    await waitFor(oneDone)
+  })
+
+  it('a read that fails after the upload does not take the workout back', async () => {
+    await queue([entry])
+    await render(<Home />)
+    await screen.findByText('1 of 3 workouts')
+    lists.workouts.mockRejectedValue(new Error('offline'))
+    await queue([])
+    oneDone()
+  })
+
+  it('a workout the server has while its answer was lost counts once', async () => {
+    lists.workouts.mockResolvedValue([listed])
+    lists.programs.mockResolvedValue([{ ...two, current_day_index: 1 }])
+    await queue([entry])
+    await render(<Home />)
+    await screen.findByText('1 of 3 workouts')
+    oneDone()
+  })
+})
+
 describe('the running workout', () => {
   const start = (finished: number | null, experience: string) => {
     settings({ experience })
@@ -110,6 +185,37 @@ describe('the running workout', () => {
     expect(screen.queryByText('Do it.')).toBeNull()
     expect(screen.queryByTestId('weight-tip')).toBeNull()
     expect(pills()).toHaveLength(0)
+  })
+
+  it('reopened with the server out of reach, an experienced lifter keeps the full list', async () => {
+    start(0, 'experienced')
+    // A failed settings read stands on defaults, which hold no experience.
+    settings({ experience: undefined })
+    await render(<ActiveWorkout />)
+    expect(screen.queryByTestId('exercise-queue-row')).toBeNull()
+    expect(screen.queryByTestId('weight-tip')).toBeNull()
+  })
+
+  it('a note is kept when another exercise is opened with the keyboard still up', async () => {
+    start(0, 'new')
+    await render(<ActiveWorkout />)
+    await fireEvent.changeText(screen.getByLabelText('Notes, Leg Press'), 'seat 4')
+    await fireEvent.press(screen.getByLabelText('Next, Bench Press'))
+    expect(useWorkoutSession.getState().session!.exercises[0].notes).toBe('seat 4')
+    await fireEvent.press(screen.getByLabelText('1 set, Leg Press'))
+    expect(screen.getByLabelText('Notes, Leg Press').props.defaultValue).toBe('seat 4')
+  })
+
+  it('a day the list sent without its how-to asks for it, and an unreachable server changes nothing', async () => {
+    const bare = { ...plan, days: [{ ...plan.days[0], exercises: plan.days[0].exercises.map((e) => ({ ...e, exercise: { ...e.exercise, instructions: [] } })) }] } as Program
+    const get = jest.spyOn(client.programAPI, 'get').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(plan)
+    const steps = () => useWorkoutSession.getState().session!.exercises.map((e) => e.exercise.instructions)
+    await act(async () => startProgramDay(bare, bare.days[0]))
+    expect(steps()).toEqual([[], [], []])
+    await act(async () => startProgramDay(bare, bare.days[0]))
+    expect(steps()).toEqual([['Do it.'], ['Do it.'], ['Do it.']])
+    await act(async () => startProgramDay(plan, plan.days[0]))
+    expect(get).toHaveBeenCalledTimes(2)
   })
 
   it('after the first few the superset buttons are back', async () => {

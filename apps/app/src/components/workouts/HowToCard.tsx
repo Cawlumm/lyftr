@@ -6,27 +6,20 @@ import { ChevronDown, ChevronUp, Lightbulb } from '../ui/icons'
 import { PRESS, TOUCH_MIN, interactive } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 
-// The catalog's steps run to a dozen lines, which would push the sets off a phone. The preview is
-// the first steps cut short, with the rest one tap away.
-const PREVIEW_STEPS = 3
-const PREVIEW_LINES = 2
-// About what two lines hold on a phone: under it, nothing is cut.
-const SHORT_STEP = 80
-
-type Shown = 'none' | 'preview' | 'all'
+type Shown = 'none' | 'first' | 'all'
 
 // How to do an exercise, on its card in the running workout. Draws nothing when the exercise came
-// without steps (its page says so). `initiallyOpen` starts it on the preview; opening it by hand
-// shows everything, because that is what was asked for.
+// without steps (its page says so). `initiallyOpen` starts it on the first step, whole: the catalog's
+// steps run to a dozen lines, and all of them would push the sets off a phone. A step is never cut,
+// since the cut half is as often the instruction. Opening it by hand shows everything.
 export function HowToCard({ exercise, initiallyOpen }: { exercise: Exercise; initiallyOpen: boolean }) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
-  const [shown, setShown] = useState<Shown>(initiallyOpen ? 'preview' : 'none')
+  const [shown, setShown] = useState<Shown>(initiallyOpen ? 'first' : 'none')
   const steps = exerciseSteps(exercise)
   if (steps.length === 0) return null
   const open = shown !== 'none'
-  const fits = steps.length <= PREVIEW_STEPS && steps.every((s) => s.length <= SHORT_STEP)
-  const cut = shown === 'preview' && !fits
+  const more = shown === 'first' && steps.length > 1
   const toggle = () => setShown(open ? 'none' : 'all')
   const showAll = () => setShown('all')
   const Chevron = open ? ChevronUp : ChevronDown
@@ -44,14 +37,14 @@ export function HowToCard({ exercise, initiallyOpen }: { exercise: Exercise; ini
         <Chevron size={18} color={colors.txMuted} />
       </Pressable>
       {open ? (
-        <View className={`gap-2 px-3.5 ${cut ? 'pb-1' : 'pb-3.5'}`}>
-          {(cut ? steps.slice(0, PREVIEW_STEPS) : steps).map((step, i) => (
+        <View className={`gap-2 px-3.5 ${more ? 'pb-1' : 'pb-3.5'}`}>
+          {(more ? steps.slice(0, 1) : steps).map((step, i) => (
             <View key={i} className="flex-row gap-2.5">
-              {exercise.is_custom ? null : <AppText variant="bodySemibold" className="w-3 text-sm leading-5" style={{ color: accent }}>{i + 1}</AppText>}
-              <AppText variant="body" className="flex-1 text-sm leading-5" numberOfLines={cut ? PREVIEW_LINES : undefined}>{step}</AppText>
+              {exercise.is_custom ? null : <AppText variant="bodySemibold" className="min-w-3 text-sm leading-5" style={{ color: accent }}>{i + 1}</AppText>}
+              <AppText variant="body" className="flex-1 text-sm leading-5">{step}</AppText>
             </View>
           ))}
-          {cut ? (
+          {more ? (
             <Pressable
               onPress={showAll}
               accessibilityRole="button"

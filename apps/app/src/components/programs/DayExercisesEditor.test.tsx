@@ -54,6 +54,12 @@ const pickMenu = async (idx: number, item: string) => {
 }
 
 describe('DayExercisesEditor', () => {
+  it('Add set copies all of the last one, a timed hold included', async () => {
+    const onChange = await renderEditor([draft({ sets: [{ set_number: 1, reps: 0, weight: 0, duration: 20 }] })])
+    await fireEvent.press(screen.getByText('Add set'))
+    expect(onChange.mock.calls[0][0][0].sets[1]).toEqual({ set_number: 2, reps: 0, weight: 0, duration: 20 })
+  })
+
   it('renders the empty state when the day has no exercises', async () => {
     await renderEditor([])
     expect(screen.getByText('No exercises yet')).toBeTruthy()

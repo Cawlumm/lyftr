@@ -58,7 +58,7 @@ export function DayExercisesEditor({
     onChange(exercises.map((ex, i) => {
       if (i !== exIdx) return ex
       const last = ex.sets[ex.sets.length - 1]
-      return { ...ex, sets: [...ex.sets, { set_number: ex.sets.length + 1, reps: last?.reps ?? 0, weight: last?.weight ?? 0 }] }
+      return { ...ex, sets: [...ex.sets, { ...(last ?? { reps: 0, weight: 0 }), set_number: ex.sets.length + 1 }] }
     }))
   })
 

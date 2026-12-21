@@ -2,11 +2,13 @@ import { useMemo } from 'react'
 import { lifterStage, needsWeight, type ActiveSessionExercise, type LifterStage } from '@lyftr/shared'
 import { useSettingsStore, useTrainingHistory, useWorkoutSession } from './lyftr'
 
-// How much help the running workout gives. The count taken when it started decides, so the screen
-// is right in its first frame and does not change its mind halfway; the live count stands in for a
-// session started before it was known.
+// How much help the running workout gives. What was known when it started decides, so the screen is
+// right in its first frame and does not change its mind halfway, not even when the app is reopened
+// with the server out of reach. The live answers stand in for a session that started without them.
 export function useSessionLifter(): LifterStage {
-  const experience = useSettingsStore((s) => s.settings.experience)
+  const live = useSettingsStore((s) => s.settings.experience)
+  const kept = useWorkoutSession((s) => s.session?.experience)
+  const experience = typeof kept === 'string' ? kept : live
   const atStart = useWorkoutSession((s) => s.session?.finished_before)
   const known = useTrainingHistory((s) => s.finished)
   const finished = typeof atStart === 'number' ? atStart : known

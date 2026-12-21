@@ -4,11 +4,12 @@ import { router } from 'expo-router'
 import { i18n, type ActiveSession, type OutboxEntry } from '@lyftr/shared'
 import { firstFinishOf, useFirstFinish } from '../../lib/firstFinish'
 import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { FirstFinishScreen } from './FirstFinishScreen'
 
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native')
-  return { router: { dismissTo: jest.fn() }, Redirect: ({ href }: { href: string }) => <Text>{`redirect ${href}`}</Text> }
+  return { router: { dismissTo: jest.fn(), navigate: jest.fn() }, Redirect: ({ href }: { href: string }) => <Text>{`redirect ${href}`}</Text> }
 })
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
@@ -79,6 +80,23 @@ describe('FirstFinishScreen', () => {
     expect(screen.getByTestId('finish-queued')).toBeTruthy()
     await act(async () => useWorkoutOutbox.setState({ entries: [] }))
     expect(screen.queryByTestId('finish-queued')).toBeNull()
+  })
+
+  it('leads to the plan\'s review when there is something to review, over Home', async () => {
+    useFirstFinish.getState().set(firstFinishOf(session([true]), Date.parse(STARTED), { program_id: 5, program_name: 'P', count: 3 }))
+    await render(<FirstFinishScreen />)
+    expect(screen.getByText('3 sets to check in your plan')).toBeTruthy()
+    await fireEvent.press(screen.getByText("Use today's numbers next time"))
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
+    expect(router.navigate).toHaveBeenCalledWith('/programs/5')
+  })
+
+  it('has no such line when nothing was suggested, and shows it when a late upload brings one', async () => {
+    await show(session([true]))
+    expect(screen.queryByTestId('finish-review')).toBeNull()
+    await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 1, progression: { program_id: 5, program_name: 'P', count: 1 } }))
+    expect(screen.getByText('1 set to check in your plan')).toBeTruthy()
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
   })
 
   it('goes Home when opened by its address', async () => {

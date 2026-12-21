@@ -84,7 +84,10 @@ const signedInAs = (): SessionOwner | null => {
 }
 export const useWorkoutSession = createWorkoutSession(storage, {
   owner: signedInAs,
-  finishedCount: () => useTrainingHistory.getState().finished,
+  lifter: () => {
+    const { settings, loaded, loadFailed } = useSettingsStore.getState()
+    return { finished: useTrainingHistory.getState().finished, experience: loaded && !loadFailed ? settings.experience ?? '' : undefined }
+  },
 })
 // How many workouts this account has finished, for the help a first workout gets. Home's own list
 // fills it; it is asked for by itself only where a first workout can start without Home.

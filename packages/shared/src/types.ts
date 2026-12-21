@@ -368,6 +368,8 @@ export interface ActiveSession {
   plan?: SessionPlan
   /** Workouts this account had finished when this one started; absent when that was not known. */
   finished_before?: number
+  /** The experience answered at onboarding, as it stood when this one started ('' when never asked); absent when settings had not been read. */
+  experience?: string
   // WHICH day of the program's cycle this session was started under — persisted on
   // the created workout so the server's due-day tracker follows what was actually
   // logged (not a blind count). Absent for freestyle sessions.

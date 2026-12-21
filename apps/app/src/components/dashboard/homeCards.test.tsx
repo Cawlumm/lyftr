@@ -54,18 +54,22 @@ describe('NextWorkoutCard', () => {
     await fireEvent.press(screen.getByText('Build my plan'))
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
     expect(onBuilt).not.toHaveBeenCalled()
-    await fireEvent.press(screen.getByText('Build my plan'))
+    await fireEvent.press(screen.getByText('Try again'))
     await waitFor(() => expect(onBuilt).toHaveBeenCalledWith(plan))
     expect(create.mock.calls[0][0].client_id).toBe(create.mock.calls[1][0].client_id)
   })
 
-  it('does not offer to try again when the answers make no plan', async () => {
-    jest.spyOn(client.programAPI, 'createStarter').mockResolvedValue({ ...plan, days: [] })
-    await render(<NextWorkoutCard next={{ kind: 'build', assumed: true }} onBuilt={() => {}} />)
+  it('when the server says its exercises make no plan, says why and keeps Try again', async () => {
+    const onBuilt = jest.fn()
+    // The server's answer, as it sends it: a catalog still loading gives this too.
+    const refusal = { response: { status: 422, data: { code: 'STARTER_UNAVAILABLE', error: "We couldn't build a starter plan from the exercises available. You can create your own program.", params: {} } } }
+    jest.spyOn(client.programAPI, 'createStarter').mockRejectedValueOnce(refusal).mockResolvedValueOnce(plan)
+    await render(<NextWorkoutCard next={{ kind: 'build', assumed: true }} onBuilt={onBuilt} />)
     await fireEvent.press(screen.getByText('Build my plan'))
-    expect(await screen.findByText(/pick exercises yourself/)).toBeTruthy()
-    expect(screen.queryByText('Build my plan')).toBeNull()
-    expect(screen.getByText('Browse programs')).toBeTruthy()
+    expect(await screen.findByText(/they may still be loading/)).toBeTruthy()
+    expect(screen.getByText('Do something else')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Try again'))
+    await waitFor(() => expect(onBuilt).toHaveBeenCalledWith(plan))
   })
 })
 

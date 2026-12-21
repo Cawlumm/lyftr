@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
-import { Image, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
 import { countParams, daysBetween, formatNumber, suggestNextDay, upcomingDayLabel, useTranslation } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFirstFinish, type FirstFinish } from '../../lib/firstFinish'
 import { useTheme } from '../../theme/useTheme'
 import { AuthFrame } from '../auth/AuthFrame'
@@ -10,7 +11,8 @@ import { SoftEllipse } from '../auth/SoftEllipse'
 import { AppText, Button } from '../ui'
 import { BRAND_IMAGES, MASCOT_LIFT_FIGURE } from '../ui/brand'
 import { HIDDEN } from '../ui/hidden'
-import { Smartphone } from '../ui/icons'
+import { ChevronRight, Smartphone, TrendingUp } from '../ui/icons'
+import { PRESS, interactive } from '../ui/interaction'
 
 const FIGURE_MAX_H = 228
 const FIGURE_H = MASCOT_LIFT_FIGURE.bottom - MASCOT_LIFT_FIGURE.top
@@ -62,8 +64,21 @@ function Finished({ finish }: { finish: FirstFinish }) {
   const next = suggestNextDay(daysPerWeek, finish.day)
   const rested = daysBetween(finish.day, next) > 1
 
-  const done = () => {
-    router.dismissTo('/')
+  // An upload that lands while this is open brings its suggestions with it. They are said here, so
+  // the toast it left for the Workouts list goes.
+  const outcome = useWorkoutOutcome((s) => s.outcome)
+  useEffect(() => {
+    if (outcome?.kind !== 'saved') return
+    if (outcome.progression) useFirstFinish.getState().suggest(outcome.progression)
+    useWorkoutOutcome.getState().clear()
+  }, [outcome])
+  const review = finish.progression && finish.progression.count > 0 ? finish.progression : null
+
+  const done = () => router.dismissTo('/')
+  // Over Home, so Back from the plan lands there and not on this screen.
+  const openReview = (programId: number) => {
+    done()
+    router.navigate(`/programs/${programId}`)
   }
 
   return (
@@ -90,6 +105,21 @@ function Finished({ finish }: { finish: FirstFinish }) {
             </View>
             {rested ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.restHint')}</AppText> : null}
           </View>
+        ) : null}
+        {review ? (
+          <Pressable
+            testID="finish-review"
+            accessibilityRole="button"
+            onPress={() => openReview(review.program_id)}
+            className={`${CARD} mt-3.5 flex-row items-center gap-3 px-4 py-3 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
+          >
+            <TrendingUp size={20} color={accent} />
+            <View className="min-w-0 flex-1">
+              <AppText variant="bodySemibold">{t('workouts.finished.review')}</AppText>
+              <AppText variant="caption" color="secondary" className="text-[13px] leading-[19px]">{t('workouts.finished.reviewCount', { count: review.count })}</AppText>
+            </View>
+            <ChevronRight size={18} color={colors.txMuted} />
+          </Pressable>
         ) : null}
         {queued ? (
           <View className="mt-3.5 flex-row items-start gap-2.5 px-1" role="status" testID="finish-queued">

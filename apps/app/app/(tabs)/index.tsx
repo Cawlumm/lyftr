@@ -19,11 +19,12 @@ import {
 import { QuickWeighInSheet } from '../../src/components/dashboard/QuickWeighInSheet'
 import { homeNext } from '../../src/components/dashboard/homeNext'
 import { NextWorkoutCard } from '../../src/components/dashboard/NextWorkoutCard'
+import { useQueuedWorkouts } from '../../src/components/dashboard/useQueuedWorkouts'
 import { TrackCard } from '../../src/components/dashboard/TrackCard'
 import { WeekCard } from '../../src/components/dashboard/WeekCard'
 import { DashboardSkeleton } from '../../src/components/dashboard/DashboardSkeleton'
 import { client, useAuthStore, useDisplayName, useSettingsStore, useTrainingHistory, useWorkoutSession } from '../../src/lib/lyftr'
-import { pendingAsWorkout, useCurrentServerUrl, useLogUploads, usePendingUploads } from '../../src/lib/pendingUploads'
+import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../src/lib/pendingUploads'
 import { muscleLabel } from '../../src/utils/exerciseUtils'
 import { MuscleBadge } from '../../src/components/workouts/MuscleBadge'
 import { useTheme } from '../../src/theme/useTheme'
@@ -156,9 +157,6 @@ export default function Dashboard() {
   const [sheetOpen, setSheetOpen] = useState(false)
   // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
   const [queuedToast, setQueuedToast] = useState(false)
-  // How many workouts had been finished when the data on screen was asked for.
-  const [loadedFinishes, setLoadedFinishes] = useState(0)
-  const finishes = useTrainingHistory((s) => s.finishes)
   const [volumePeriod, setVolumePeriod] = useState<'7' | '14' | '30'>('7')
   const [chartWidth, setChartWidth] = useState(0)
   const [sparkWidth, setSparkWidth] = useState(0)
@@ -178,7 +176,6 @@ export default function Dashboard() {
     const note = (what: string, err: unknown) => {
       absent[what] = { key: 'errors.unknown', cause: err }
     }
-    const finishes = useTrainingHistory.getState().finishes
     const [ws, ps, [fs, lately], wl, wst] = await Promise.all([
       // Uncaught on purpose, mirroring web: this is the primary request, and it is
       // what lets a total outage reject load() and reach the ErrorState below. With
@@ -204,7 +201,8 @@ export default function Dashboard() {
     setFood(fs || DEFAULT_FOOD)
     setAteLately(lately)
     useTrainingHistory.getState().learn(ws)
-    setLoadedFinishes(finishes)
+    // A read that works ends an earlier failure, whichever way it was asked for.
+    setError(null)
     setWeightLogs(wl)
     setWeightStats(wst)
     setMissing(absent)
@@ -225,7 +223,7 @@ export default function Dashboard() {
       // A failed refocus refetch keeps the stale-but-real data already on screen;
       // replacing a populated dashboard with an error over a background refresh
       // would be the louder wrong. The catch exists because load() can reject now.
-      load().catch(() => setLoadedFinishes(useTrainingHistory.getState().finishes))
+      load().catch(() => {})
     }, [load])
   )
 
@@ -241,16 +239,12 @@ export default function Dashboard() {
   // Above the early returns — see web's Dashboard: a hook must run every render.
   const username = useDisplayName()
   const serverUrl = useCurrentServerUrl()
-  const pending = usePendingUploads().filter((e) => e.server_url === serverUrl)
+  const queued = useQueuedWorkouts(workouts, load)
   const pendingFood = useLogUploads().some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
 
-  // Back from someone's first workouts, what is on screen offers the workout just done until the
-  // read answers; the skeleton stands in rather than a card that changes under the finger. A queued
-  // one is already counted below.
-  const outdated = finishes > loadedFinishes && workouts.length < FIRST_WORKOUTS && pending.length === 0
-  if (loading || yearReviewState.pending || outdated) return <DashboardSkeleton />
+  if (loading || yearReviewState.pending) return <DashboardSkeleton />
 
   if (error) {
     // Every tile here is another request's answer, so a failed load has no honest
@@ -277,9 +271,9 @@ export default function Dashboard() {
   const lastWorkout = workouts[0] ?? null
 
   // Workouts still waiting to upload count here: they were done, whatever the server knows.
-  const trained = [...workouts.map(workoutDay), ...pending.map((e) => workoutDay(pendingAsWorkout(e)))]
+  const trained = [...workouts.map(workoutDay), ...queued.map((e) => workoutDay(pendingAsWorkout(e)))]
   const established = trained.length >= FIRST_WORKOUTS
-  const next = homeNext({ sessionName, programs, programsMissing, queued: pending.map((e) => e.payload), trained, settings })
+  const next = homeNext({ sessionName, programs, programsMissing, queued: queued.map((e) => e.payload), trained, settings })
   const tracksFood = foodMissing || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
   const tracksWeight = weightMissing || weightLogs.length > 0
 

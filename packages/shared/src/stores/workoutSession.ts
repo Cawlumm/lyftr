@@ -165,6 +165,9 @@ export interface WorkoutSessionStore {
   // session takes it, so the inputs follow. Logged values stay; a stopwatch on a set that no
   // longer has a time field is dropped, since nothing could stop it.
   setExerciseTrackingType: (exerciseId: number, trackingType: string) => void
+  // The how-to a session started without: a listed program carries it for the due day only. Only
+  // exercises that have none take it.
+  fillInstructions: (steps: ReadonlyMap<number, string[]>) => void
   addSet: (exIdx: number) => void
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
@@ -210,8 +213,9 @@ const CLEARED_REST = {
 export interface WorkoutSessionDeps {
   // Who is signed in on which server; null while signed out or not yet known, which means "change nothing".
   owner?: () => types.SessionOwner | null
-  // How many workouts this account has finished, or null when that is not known yet.
-  finishedCount?: () => number | null
+  // Who is training, as known right now: workouts finished (null when not known) and the experience
+  // they gave (undefined when settings have not been read). Kept on the session from its start.
+  lifter?: () => { finished: number | null; experience: string | undefined }
 }
 
 export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessionDeps = {}) {
@@ -342,7 +346,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
 
     startSession: (name, exercises, programId, programDayId, plan) => {
       const owner = deps.owner?.()
-      const finished = deps.finishedCount?.()
+      const { finished, experience } = deps.lifter?.() ?? {}
       const session: types.ActiveSession = {
         name,
         started_at: new Date().toISOString(),
@@ -353,6 +357,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         program_day_id: programDayId,
         ...(plan && { plan }),
         ...(finished != null && { finished_before: finished }),
+        ...(experience !== undefined && { experience }),
         ...(owner && { owner }),
       }
       saveLocal(session)
@@ -488,6 +493,17 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
           sets: timed ? ex.sets : ex.sets.map(({ timer_started_at: _drop, ...rest }) => rest),
         }
       })
+      const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    fillInstructions: (steps) => {
+      const session = get().session
+      if (!session) return
+      const lacks = (ex: types.ActiveSessionExercise) => !ex.exercise.instructions?.length && !!steps.get(ex.exercise_id)?.length
+      if (!session.exercises.some(lacks)) return
+      const exercises = session.exercises.map((ex) => (lacks(ex) ? { ...ex, exercise: { ...ex.exercise, instructions: steps.get(ex.exercise_id) } } : ex))
       const updated = { ...session, exercises }
       saveLocal(updated)
       set({ session: updated })

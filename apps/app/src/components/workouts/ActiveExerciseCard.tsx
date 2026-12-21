@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react'
+import { memo, useRef, useState } from 'react'
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Trash2, Unlink2, X } from '../ui/icons'
@@ -116,11 +116,15 @@ function ActiveExerciseCardBase({
     // Beside the name, one stray tap would drop the exercise from someone's first workout.
     ...(guided ? [{ label: t('workouts.active.removeExercise'), icon: Trash2, destructive: true, onSelect: () => onRemoveExercise(index) }] : []),
   ]
+  // Saved as it is typed: react-native-web never fires onEndEditing, and opening another exercise in
+  // the guided list removes this card with the keyboard still up. The field keeps its own text, so
+  // the session's copy never writes back into it.
+  const [firstNotes] = useState(ex.notes)
   const notes = (
     <View className="px-4 pb-2">
       <TextInput
-        defaultValue={ex.notes}
-        onEndEditing={(e) => onNotesChange(index, e.nativeEvent.text)}
+        defaultValue={firstNotes}
+        onChangeText={(text) => onNotesChange(index, text)}
         placeholder={t('workouts.active.notes.placeholderMobile')}
         placeholderTextColor={colors.txMuted}
         className="min-h-11 font-sans text-xs text-tx-secondary"

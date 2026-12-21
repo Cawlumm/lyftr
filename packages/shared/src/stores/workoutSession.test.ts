@@ -704,21 +704,32 @@ describe('workoutSession timed targets', () => {
 })
 
 describe('workoutSession start', () => {
-  const start = (finishedCount?: () => number | null) => {
-    const useStore = createWorkoutSession(createMemoryStorage(), { finishedCount })
+  const start = (lifter?: () => { finished: number | null; experience: string | undefined }) => {
+    const useStore = createWorkoutSession(createMemoryStorage(), { lifter })
     useStore.getState().startSession('Plan \u2014 A', [], 1, 2, { day_name: 'A', next_day_name: 'B' })
     return useStore.getState()
   }
 
-  it('keeps how many workouts were finished before it, and what the plan has next, off the payload', () => {
-    const s = start(() => 0)
-    expect(s.session).toMatchObject({ finished_before: 0, plan: { day_name: 'A', next_day_name: 'B' } })
-    expect(Object.keys(s.buildPayload())).not.toEqual(expect.arrayContaining(['finished_before', 'plan']))
+  it('keeps who started it and what the plan has next, off the payload', () => {
+    const s = start(() => ({ finished: 0, experience: 'experienced' }))
+    expect(s.session).toMatchObject({ finished_before: 0, experience: 'experienced', plan: { day_name: 'A', next_day_name: 'B' } })
+    for (const own of ['finished_before', 'experience', 'plan']) expect(s.buildPayload()).not.toHaveProperty(own)
   })
 
-  it('says nothing about a count it does not know', () => {
-    expect(start(() => null).session).not.toHaveProperty('finished_before')
-    expect(start().session).not.toHaveProperty('finished_before')
+  it('says nothing about what it does not know, which is not the same as "never asked"', () => {
+    for (const s of [start(() => ({ finished: null, experience: undefined })), start()]) {
+      expect(s.session).not.toHaveProperty('finished_before')
+      expect(s.session).not.toHaveProperty('experience')
+    }
+    expect(start(() => ({ finished: 0, experience: '' })).session).toHaveProperty('experience', '')
+  })
+
+  it('fillInstructions gives the how-to only to exercises that came without one', () => {
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const ex = (id: number, instructions?: string[]) => ({ exercise_id: id, exercise: { id, name: `E${id}`, instructions }, notes: '', sets: [] })
+    useStore.getState().startSession('T', [ex(1, []), ex(2, ['Own.']), ex(3)] as any)
+    useStore.getState().fillInstructions(new Map([[1, ['A.']], [2, ['B.']], [3, []]]))
+    expect(useStore.getState().session!.exercises.map((e) => e.exercise.instructions)).toEqual([['A.'], ['Own.'], undefined])
   })
 })
 

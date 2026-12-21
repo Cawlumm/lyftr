@@ -9,8 +9,6 @@ export interface TrainingHistoryStore {
   finished: number | null
   /** Exercises a weight was ever logged for, in the workouts read so far. */
   weighted: ReadonlySet<number>
-  /** Workouts finished on this device since the app opened: a screen's list is outdated once it grows. */
-  finishes: number
   /** Reads the latest few workouts. A failed read changes nothing. */
   refresh: () => Promise<void>
   /** Takes a list another screen already loaded: the newest workouts, unfiltered. */
@@ -33,7 +31,6 @@ export function createTrainingHistory(deps: TrainingHistoryDeps) {
   return create<TrainingHistoryStore>((set, get) => ({
     finished: null,
     weighted: new Set<number>(),
-    finishes: 0,
 
     refresh: async () => {
       const me = ownerKey(deps.owner())
@@ -55,7 +52,7 @@ export function createTrainingHistory(deps: TrainingHistoryDeps) {
       return { weighted, finished: Math.max(s.finished ?? 0, latest.length + deps.queued()) }
     }),
 
-    noteFinished: () => set((s) => ({ finished: s.finished === null ? null : s.finished + 1, finishes: s.finishes + 1 })),
+    noteFinished: () => set((s) => ({ finished: s.finished === null ? null : s.finished + 1 })),
 
     reset: () => set({ finished: null, weighted: new Set() }),
   }))

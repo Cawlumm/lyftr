@@ -1134,7 +1134,8 @@
       "dayPicker": {
         "title": "Pick a day"
       }
-    }
+    },
+    "starterUnavailable": "The exercises on your server don't make a plan yet. If the server is new, they may still be loading. Try again in a minute, or start without a plan."
   },
   "food": {
     "servings_one": "{{count}} serving",
@@ -1639,7 +1640,10 @@
       "sets_one": "set",
       "sets_other": "sets",
       "minutes_one": "minute",
-      "minutes_other": "minutes"
+      "minutes_other": "minutes",
+      "review": "Use today's numbers next time",
+      "reviewCount_one": "{{count}} set to check in your plan",
+      "reviewCount_other": "{{count}} sets to check in your plan"
     }
   },
   "gym": {
@@ -2253,8 +2257,7 @@
       "hintAssumed": "Three days a week for a new lifter, with no equipment. You can edit it later.",
       "start": "Build my plan",
       "busy": "Building your plan",
-      "failed": "We couldn't build your plan. Try again.",
-      "none": "We couldn't make a plan from your answers. You can pick exercises yourself instead."
+      "failed": "We couldn't build your plan. Try again."
     },
     "track": {
       "both": "Track food or body weight",

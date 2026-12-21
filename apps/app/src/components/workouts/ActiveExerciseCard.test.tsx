@@ -155,12 +155,28 @@ describe('ActiveExerciseCard help', () => {
     expect(screen.queryByText('Show every step')).toBeNull()
   })
 
-  it('open from the start it shows the first steps, so the sets stay in reach', async () => {
+  it('open from the start it shows the first step whole, however long, and the rest on a tap', async () => {
+    const long = 'Sit down. '.repeat(60).trim()
+    const view = await render(card({ ...leg, exercise: { ...leg.exercise, instructions: [long, ...steps] } }, { howToOpen: true }))
+    expect(screen.getByText(long).props.numberOfLines).toBeUndefined()
+    expect(screen.queryByText('Lower it.')).toBeNull()
+    await view.unmount()
     await render(card(leg, { howToOpen: true }))
-    expect(screen.getByText('Push.')).toBeTruthy()
-    expect(screen.queryByText('Lock the pins.')).toBeNull()
     await fireEvent.press(screen.getByText('Show every step'))
     expect(screen.getByText('Lock the pins.')).toBeTruthy()
+  })
+
+  it('has nothing more to show for a single step', async () => {
+    await render(card({ ...leg, exercise: { ...leg.exercise, instructions: ['Push.'] } }, { howToOpen: true }))
+    expect(screen.getByText('Push.')).toBeTruthy()
+    expect(screen.queryByText('Show every step')).toBeNull()
+  })
+
+  it('saves a note as it is typed, without the field losing focus', async () => {
+    const onNotesChange = jest.fn()
+    await render(card(leg, { onNotesChange }))
+    await fireEvent.changeText(screen.getByLabelText('Notes, Leg Press'), 'seat 4')
+    expect(onNotesChange).toHaveBeenLastCalledWith(0, 'seat 4')
   })
 
   it('draws no how-to for an exercise that came without steps', async () => {

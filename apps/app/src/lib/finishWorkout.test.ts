@@ -154,6 +154,14 @@ describe('the first finish', () => {
     expect(useTrainingHistory.getState().finished).toBe(1)
   })
 
+  it('takes the server\'s suggested targets to the screen, since the toast that offers them is dropped', async () => {
+    start(0, 0)
+    const progression = { program_id: 5, program_name: 'P', count: 2 }
+    useWorkoutOutbox.setState({ attempt: async () => ({ outcome: 'sent', result: {}, workout: { id: 1, progression } }) } as never)
+    await expect(finishWorkout()).resolves.toBe('saved')
+    expect(useFirstFinish.getState().finish?.progression).toEqual(progression)
+  })
+
   it.each([
     ['the second', 1, 1],
     ['one started first but finished after another', 0, 1],
