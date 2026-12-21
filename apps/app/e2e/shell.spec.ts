@@ -176,9 +176,9 @@ test.describe('the sidebar', () => {
   })
 
   // Last: it signs the browser context out (the worker's stored tokens are untouched).
-  test('Sign out from the user menu lands on the login screen', async ({ page }) => {
+  test('Sign out from the user menu lands on the welcome screen', async ({ page }) => {
     await userMenu(page).click()
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
-    await expect(page).toHaveURL(/\/login$/)
+    await expect(page).toHaveURL(/\/welcome$/)
   })
 })

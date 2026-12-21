@@ -195,14 +195,27 @@ test.describe('sign in and register', () => {
     })
   }
 
-  for (const width of [390, 768]) {
-    test(`at ${width} sign in keeps the phone layout @mobile`, async ({ page }) => {
-      await open(page, '/login', width, 844)
-      await expect(brand(page)).toHaveCount(0)
-      const heading = await box(page.getByRole('heading', { level: 1 }))
-      expect(heading.x).toBeLessThan(60)
-    })
-  }
+  test('at 390 sign in is the phone layout: the column fills the window @mobile', async ({ page }) => {
+    await open(page, '/login', 390, 844)
+    await expect(brand(page)).toHaveCount(0)
+    const main = await box(page.getByRole('main'))
+    expect(main.x).toBeLessThanOrEqual(1)
+    expect(main.width).toBeGreaterThanOrEqual(388)
+    expect((await box(page.getByRole('heading', { level: 1 }))).x).toBeLessThan(60)
+  })
+
+  // Below lg there is no panel: the form sits in the narrow (max-w-xl, 576px) column, centred.
+  test('at 768 sign in is a centred 576px column, no brand panel @mobile', async ({ page }) => {
+    await open(page, '/login', 768, 844)
+    await expect(brand(page)).toHaveCount(0)
+    const main = await box(page.getByRole('main'))
+    expect(main.width).toBeLessThanOrEqual(576)
+    expect(main.width).toBeGreaterThanOrEqual(560)
+    expect(Math.abs(main.x + main.width / 2 - 384)).toBeLessThanOrEqual(2)
+    const heading = await box(page.getByRole('heading', { level: 1 }))
+    expect(heading.x).toBeGreaterThanOrEqual(main.x)
+    expect(heading.x + heading.width).toBeLessThanOrEqual(main.x + main.width)
+  })
 
   test('the fields carry browser autofill tokens', async ({ page }) => {
     await open(page, '/login', 1280)
@@ -233,7 +246,7 @@ test.describe('sign in and register', () => {
     await expect(page).toHaveURL(/\/login$/)
   })
 
-  for (const [path, width] of [['/login', 1280], ['/register', 1280], ['/login', 390]] as const) {
+  for (const [path, width] of [['/login', 1280], ['/register', 1280], ['/login', 390], ['/welcome', 390], ['/welcome', 1280]] as const) {
     test(`axe: ${path} at ${width} has no structural violations`, async ({ page }) => {
       await open(page, path, width)
       expect(await axe(page)).toEqual([])

@@ -25,7 +25,7 @@ test('home loads after register with the nav and no console errors @mobile', asy
 // The auth screens sit outside Screen, so AuthScaffold carries its own main landmark.
 test.describe('auth screens', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
-  for (const route of ['/login', '/register']) {
+  for (const route of ['/welcome', '/login', '/register']) {
     test(`${route} has a main landmark and a single h1`, async ({ page }) => {
       await page.goto(route)
       await expect(page.getByRole('main')).toBeVisible()

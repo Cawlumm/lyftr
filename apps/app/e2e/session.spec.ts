@@ -189,7 +189,7 @@ test.describe('A workout in progress belongs to the account that started it', ()
         await expect(sheet).toContainText('stays on this phone')
         await sheet.getByRole('button', { name: 'Sign out', exact: true }).click()
       }
-      await expect(page).toHaveURL(/\/login$/, { timeout: 20000 })
+      await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 })
     }
     const stored = (key: string) => page.evaluate((k) => window.localStorage.getItem(k), key)
 

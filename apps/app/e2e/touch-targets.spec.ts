@@ -196,6 +196,27 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('log food', async ({ page }) => { await check(page, '/nutrition/log') })
   test('weight entry', async ({ page }) => { await check(page, `/weight/${weightId}`) })
 
+  // The signed-out screens, the welcome screen's two buttons and the folded server row included.
+  test.describe('signed out', () => {
+    test.use({ storageState: { cookies: [], origins: [] } })
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name !== 'mobile', 'the phone project only')
+    })
+    test('welcome', async ({ page }) => { await check(page, '/welcome') })
+    test('sign in', async ({ page }) => { await check(page, '/login') })
+    test('register', async ({ page }) => { await check(page, '/register') })
+    test('sign in with the server settings open', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 2400 })
+      await page.goto('/login')
+      await page.getByRole('button', { name: 'Server settings' }).click()
+      await expect(page.getByPlaceholder('https://your-server.example.com')).toBeVisible()
+      const { small, unreachable, overlaps } = await scan(page)
+      expect(small, 'controls under 44x44').toEqual([])
+      expect(unreachable, 'part of a hit box does not reach the control').toEqual([])
+      expect(overlaps, 'overlapping hit areas').toEqual([])
+    })
+  })
+
   // Only an account that has not onboarded can open it, so it is checked as a fresh one.
   test.describe('not yet onboarded', () => {
     test.use({ storageState: { cookies: [], origins: [] } })

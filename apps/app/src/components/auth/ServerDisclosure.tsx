@@ -72,7 +72,7 @@ export function ServerDisclosure({ children }: { onChange?: () => void; children
           paddingHorizontal: 15,
         }}
       >
-        <Server size={16} color={brand.violet} strokeWidth={2} />
+        <Server size={16} color={colors.txMuted} strokeWidth={2} />
         <Text style={{ flex: 1, fontFamily: BODY, fontSize: 13, color: colors.txPrimary }}>{label}</Text>
         {mode.insecure ? <AlertTriangle size={13} color={brand.warning} strokeWidth={2.4} /> : null}
         {showHost ? (

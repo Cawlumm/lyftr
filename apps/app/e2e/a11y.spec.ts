@@ -63,7 +63,7 @@ test.describe('axe: no structural violations', () => {
   test.describe('signed out', () => {
     test.use({ storageState: { cookies: [], origins: [] } })
 
-    for (const path of ['/login', '/register']) {
+    for (const path of ['/welcome', '/login', '/register']) {
       test(`${path}`, async ({ page }) => {
         await page.goto(path)
         expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
@@ -99,6 +99,16 @@ test.describe('the page language follows the app language', () => {
     await page.goto('/login')
     await expect(page.locator('html')).toHaveAttribute('lang', 'es')
   })
+
+  for (const path of ['/welcome', '/login', '/register']) {
+    test(`es: axe ${path}`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('lyftr_language', 'es'))
+      await page.goto(path)
+      await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+      expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
+    })
+  }
 })
 
 // Colour contrast in both themes, on every top-level screen and the login screen. The web lifts
@@ -230,8 +240,18 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
 
       test.describe('signed out', () => {
         test.use({ storageState: { cookies: [], origins: [] } })
-        test('/login', async ({ page }) => {
+        for (const path of ['/welcome', '/login', '/register']) {
+          test(path, async ({ page }) => {
+            await page.goto(path)
+            await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+            expect(await violations(page, { only: ['color-contrast'] })).toEqual([])
+          })
+        }
+
+        test('/login with the server settings open', async ({ page }) => {
           await page.goto('/login')
+          await page.getByRole('button', { name: 'Server settings' }).click()
+          await expect(page.getByPlaceholder('https://your-server.example.com')).toBeVisible()
           expect(await violations(page, { only: ['color-contrast'] })).toEqual([])
         })
       })
