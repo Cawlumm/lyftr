@@ -52,8 +52,8 @@ export const GOAL_CTA_NONE_KEY: ParseKeys = 'onboarding.goal.cta.choose'
 export const DAYS_OPTIONS = [2, 3, 4, 5, 6] as const
 export type Days = (typeof DAYS_OPTIONS)[number]
 
-// Equipment rows: the custom-exercise list, each with the object that stands for it. Values not
-// listed fall back to the dumbbell.
+// Equipment rows: the custom-exercise list, each with the object that stands for it. A value added
+// to that list without an object here falls back to the dumbbell.
 const EQUIPMENT_OBJECT: Record<string, { objectKey: ObjectKey; hue: Hue }> = {
   'body-only': { objectKey: 'bodyweight', hue: 'mint' },
   barbell: { objectKey: 'barbell', hue: 'peach' },
@@ -62,6 +62,11 @@ const EQUIPMENT_OBJECT: Record<string, { objectKey: ObjectKey; hue: Hue }> = {
   cable: { objectKey: 'cable', hue: 'sky' },
   kettlebells: { objectKey: 'kettlebell', hue: 'peach' },
   bands: { objectKey: 'bands', hue: 'mint' },
+  'medicine-ball': { objectKey: 'medicine-ball', hue: 'butter' },
+  'e-z-curl-bar': { objectKey: 'ez-bar', hue: 'mint' },
+  'exercise-ball': { objectKey: 'exercise-ball', hue: 'peach' },
+  'foam-roll': { objectKey: 'foam-roll', hue: 'sky' },
+  other: { objectKey: 'other', hue: 'butter' },
 }
 const EQUIPMENT_FALLBACK = { objectKey: 'dumbbell', hue: 'butter' } as const
 

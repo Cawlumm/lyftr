@@ -4,10 +4,12 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 )
 
 import { OBJECTS, type ObjectKey } from './index'
+import { EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS, UNIT_OPTIONS } from '../../onboarding/options'
+import { EQUIPMENT_OPTIONS } from '../../workouts/exerciseOptions'
 
 describe('objects', () => {
-  it('registers the ten objects the onboarding uses', () => {
-    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'kettlebell', 'scale'])
+  it('registers the objects the onboarding uses', () => {
+    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'exercise-ball', 'ez-bar', 'foam-roll', 'kettlebell', 'medicine-ball', 'other', 'scale'])
   })
 
   it.each(Object.keys(OBJECTS) as ObjectKey[])('%s renders, hidden from assistive tech, at the size asked', async (key) => {
@@ -29,6 +31,21 @@ describe('objects', () => {
     const Obj = OBJECTS.scale
     const view = await render(<><Obj /><Obj /></>)
     const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]).filter((x) => /steel|navy|cyan|rose/.test(x))
+    expect(ids.length).toBeGreaterThan(0)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('every key an option names is registered, and every equipment value has its own object', () => {
+    const used = [...GOAL_OPTIONS, ...EXPERIENCE_OPTIONS, ...UNIT_OPTIONS, ...EQUIPMENT_CHOICES].map((o) => o.objectKey)
+    for (const k of used) expect(Object.keys(OBJECTS)).toContain(k)
+    const keys = EQUIPMENT_CHOICES.map((c) => c.objectKey)
+    expect(EQUIPMENT_CHOICES).toHaveLength(EQUIPMENT_OPTIONS.length)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('every object drawn together shares no gradient id', async () => {
+    const view = await render(<>{(Object.keys(OBJECTS) as ObjectKey[]).map((k) => { const Obj = OBJECTS[k]; return <Obj key={k} size={40} /> })}</>)
+    const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]).filter((x) => /(steel|navy|sky|peach|rose|cyan|gold|lilac)$/.test(x))
     expect(ids.length).toBeGreaterThan(0)
     expect(new Set(ids).size).toBe(ids.length)
   })

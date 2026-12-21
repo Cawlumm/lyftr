@@ -1,0 +1,56 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+)
+
+const mockMotion = { reduced: false }
+jest.mock('../../lib/useMotion', () => ({ useMotion: () => mockMotion }))
+jest.mock('react', () => {
+  const actual = jest.requireActual('react')
+  const { Text } = jest.requireActual('react-native')
+  return { ...actual, lazy: () => () => actual.createElement(Text, { testID: 'svg-fallback' }, 'svg') }
+})
+jest.mock('../ui/objects/images', () => ({ OBJECT_IMAGES: { barbell: { uri: 'barbell.webp' } } }))
+
+import { StyleSheet } from 'react-native'
+import { OptionObject } from './OptionObject'
+
+const HID = { includeHiddenElements: true }
+
+describe('OptionObject', () => {
+  beforeEach(() => { mockMotion.reduced = false })
+
+  it('draws the picture at a fixed box when one exists, hidden from assistive tech', async () => {
+    await render(<OptionObject objectKey="barbell" size={80} />)
+    const img = screen.getByTestId('option-object-image', HID)
+    expect(img.props.source).toEqual({ uri: 'barbell.webp' })
+    expect(StyleSheet.flatten(img.props.style)).toEqual({ width: 80, height: 80 })
+    expect(img.props.resizeMode).toBe('contain')
+    expect(JSON.stringify(screen.toJSON())).toContain('"accessibilityElementsHidden":true')
+  })
+
+  it('starts transparent and fades in on load', async () => {
+    await render(<OptionObject objectKey="barbell" size={80} />)
+    expect(JSON.stringify(screen.toJSON())).toContain('"opacity":0')
+    await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'load') })
+  })
+
+  it('shows at full opacity at once under reduced motion', async () => {
+    mockMotion.reduced = true
+    await render(<OptionObject objectKey="barbell" size={80} />)
+    expect(JSON.stringify(screen.toJSON())).toContain('"opacity":1')
+  })
+
+  it('falls back to the SVG object when no picture exists', async () => {
+    await render(<OptionObject objectKey="scale" size={80} />)
+    expect(screen.queryByTestId('option-object-image', HID)).toBeNull()
+    expect(screen.getByTestId('svg-fallback')).toBeTruthy()
+  })
+
+  it('falls back to the SVG object when the picture fails to load', async () => {
+    await render(<OptionObject objectKey="barbell" size={80} />)
+    await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'error') })
+    expect(screen.queryByTestId('option-object-image', HID)).toBeNull()
+    expect(screen.getByTestId('svg-fallback')).toBeTruthy()
+  })
+})
