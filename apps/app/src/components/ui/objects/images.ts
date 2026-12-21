@@ -18,7 +18,5 @@ export const OBJECT_IMAGES: Partial<Record<ObjectKey, ImageSourcePropType>> = {
   kettlebell: require('../../../../assets/objects/kettlebell.webp'),
   'medicine-ball': require('../../../../assets/objects/medicine-ball.webp'),
   other: require('../../../../assets/objects/other.webp'),
-  'plate-kg': require('../../../../assets/objects/plate-kg.webp'),
-  'plate-lb': require('../../../../assets/objects/plate-lb.webp'),
   'tape-measure': require('../../../../assets/objects/tape-measure.webp'),
 }

@@ -12,12 +12,8 @@ jest.mock('react-native-safe-area-context', () => ({
 
 import { Text } from 'react-native'
 import { OnboardingStep } from './OnboardingStep'
-import { palettes, brand } from '../../theme/theme'
 
 const flat = (style: unknown): Record<string, unknown> => Object.assign({}, ...[style].flat(3).filter(Boolean))
-const channel = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-const lum = (hex: string) => [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16))).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
-const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
 
 const base = { step: 2, total: 4, title: 'Title', cta: { label: 'Go', onPress: jest.fn() } }
 
@@ -30,13 +26,11 @@ describe('OnboardingStep', () => {
     expect(screen.getByRole('button', { name: 'Go' })).toBeTruthy()
   })
 
-  it('progress names the step and fills the segments up to it', async () => {
+  it('says how far along it is, for whoever cannot see the bar', async () => {
     await render(<OnboardingStep {...base}><Text>x</Text></OnboardingStep>)
     const bar = screen.getByRole('progressbar')
     expect(bar.props.accessibilityLabel).toBe('Step 2 of 4')
     expect(bar.props.accessibilityValue).toMatchObject({ min: 1, max: 4, now: 2 })
-    expect(screen.getAllByTestId('progress-on')).toHaveLength(2)
-    expect(screen.getAllByTestId('progress-off')).toHaveLength(2)
   })
 
   it('Back and Skip call their handlers; none is drawn without a handler', async () => {
@@ -77,16 +71,6 @@ describe('OnboardingStep', () => {
     await render(<OnboardingStep {...base} others={[{ label: 'Not now', onPress }]}><Text>x</Text></OnboardingStep>)
     await fireEvent.press(screen.getByRole('button', { name: 'Not now' }))
     expect(onPress).toHaveBeenCalledTimes(1)
-  })
-
-  it('filled segments take the picked-row colour; empty ones hold 3:1 against the base in both themes', async () => {
-    await render(<OnboardingStep {...base}><Text>x</Text></OnboardingStep>)
-    expect(flat(screen.getAllByTestId('progress-on')[0].props.style).backgroundColor).toBe(palettes.light.txPrimary)
-    expect(flat(screen.getAllByTestId('progress-off')[0].props.style).backgroundColor).toBe(palettes.light.txMuted)
-    expect(contrast(palettes.light.txMuted, palettes.light.base)).toBeGreaterThanOrEqual(3)
-    expect(contrast(palettes.dark.txMuted, palettes.dark.base)).toBeGreaterThanOrEqual(3)
-    expect(contrast(brand.cyanLight, palettes.dark.base)).toBeGreaterThanOrEqual(3)
-    expect(contrast(palettes.dark.border, palettes.dark.base)).toBeLessThan(3)
   })
 
   it('Skip is a 44px target', async () => {

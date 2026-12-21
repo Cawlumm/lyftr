@@ -26,42 +26,43 @@ describe('onboarding draft', () => {
     const left = state({ listOpen: true, unsettled: { client_id: 'cid', goal: 'lose_weight', days_per_week: 5, experience: 'some', equipment: ['bands'] } })
     saveFlow(ME, left)
     await settle()
-    expect(await loadFlow(ME, SETTINGS)).toEqual(left)
+    expect(await loadFlow(ME, SETTINGS)).toEqual({ flow: left, fresh: false })
   })
 
   it('the last step comes back with its plan; without one the same plan is asked for again', async () => {
     saveFlow(ME, state({ index: STEPS.indexOf('plan'), program: PROGRAM }))
     await settle()
-    expect(await loadFlow(ME, SETTINGS)).toMatchObject({ index: STEPS.indexOf('plan'), program: PROGRAM })
+    expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: STEPS.indexOf('plan'), program: PROGRAM })
     saveFlow(ME, state({ index: STEPS.indexOf('plan') }))
     await settle()
-    expect(await loadFlow(ME, SETTINGS)).toMatchObject({ index: STEPS.indexOf('building'), clientId: 'cid' })
+    expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: STEPS.indexOf('building'), clientId: 'cid' })
   })
 
   it('belongs to one account on one server, and is gone once cleared', async () => {
     saveFlow(ME, state())
     await settle()
-    expect((await loadFlow({ ...ME, user_id: 2 }, SETTINGS)).clientId).not.toBe('cid')
-    expect((await loadFlow({ ...ME, server_url: 'https://b' }, SETTINGS)).clientId).not.toBe('cid')
+    expect((await loadFlow({ ...ME, user_id: 2 }, SETTINGS)).flow.clientId).not.toBe('cid')
+    expect((await loadFlow({ ...ME, server_url: 'https://b' }, SETTINGS)).flow.clientId).not.toBe('cid')
     clearFlow()
     await settle()
-    expect(await loadFlow(ME, SETTINGS)).toMatchObject({ index: 0, answers: { goal: null } })
+    expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: 0, answers: { goal: null } })
   })
 
   it('with no draft it opens on the first step with what the account answered', async () => {
-    const flow = await loadFlow(ME, { ...SETTINGS, goal: 'build_muscle', days_per_week: 7, experience: 'new', equipment: ['dumbbell', 'body-only'] } as UserSettings)
+    const { flow, fresh } = await loadFlow(ME, { ...SETTINGS, goal: 'build_muscle', days_per_week: 7, experience: 'new', equipment: ['dumbbell', 'body-only'] } as UserSettings)
+    expect(fresh).toBe(true)
     expect(flow.index).toBe(0)
     expect(flow.answers).toEqual({ goal: 'build_muscle', days_per_week: null, experience: 'new', place: 'dumbbells', equipment: ['dumbbell', 'body-only'] })
   })
 
   it('equipment no longer offered is left out, and a list of nothing else is not an answer', async () => {
     const saved = (equipment: string[]) => ({ ...SETTINGS, equipment }) as UserSettings
-    expect((await loadFlow(ME, saved(['body-only', 'dumbbell', 'foam-roll']))).answers).toMatchObject({ place: 'dumbbells', equipment: ['body-only', 'dumbbell'] })
-    expect((await loadFlow(ME, saved(['other']))).answers).toMatchObject({ place: null, equipment: [] })
+    expect((await loadFlow(ME, saved(['body-only', 'dumbbell', 'foam-roll']))).flow.answers).toMatchObject({ place: 'dumbbells', equipment: ['body-only', 'dumbbell'] })
+    expect((await loadFlow(ME, saved(['other']))).flow.answers).toMatchObject({ place: null, equipment: [] })
   })
 
   it.each(['{', '[]', '{"owner":{"user_id":1,"server_url":"https://a"}}'])('an unreadable draft (%s) starts clean', async (raw) => {
     await storage.set('lyftr_onboarding_draft', raw)
-    expect(await loadFlow(ME, SETTINGS)).toMatchObject({ index: 0, program: null })
+    expect((await loadFlow(ME, SETTINGS)).flow).toMatchObject({ index: 0, program: null })
   })
 })

@@ -53,14 +53,16 @@ function parseDraft(raw: string | null, owner: SessionOwner): FlowState | null {
   }
 }
 
-// Where to open: this account's draft, or the first step with whatever the account already answered.
-export async function loadFlow(owner: SessionOwner | null, settings: UserSettings): Promise<FlowState> {
-  const fresh = () => initialFlow(readAnswers(settings as unknown as Record<string, unknown>), uuidV4())
-  if (!owner) return fresh()
+// Where to open: this account's draft, or the first step with whatever the account already
+// answered. `fresh` is the second: onboarding is beginning, not carrying on.
+export async function loadFlow(owner: SessionOwner | null, settings: UserSettings): Promise<{ flow: FlowState; fresh: boolean }> {
+  const begin = () => ({ flow: initialFlow(readAnswers(settings as unknown as Record<string, unknown>), uuidV4()), fresh: true })
+  if (!owner) return begin()
   try {
-    return parseDraft(await storage.get(KEY), owner) ?? fresh()
+    const draft = parseDraft(await storage.get(KEY), owner)
+    return draft ? { flow: draft, fresh: false } : begin()
   } catch {
-    return fresh()
+    return begin()
   }
 }
 

@@ -5,6 +5,7 @@ import { HUES } from '../ui/objects/hues'
 import { useTheme } from '../../theme/useTheme'
 import { OptionObject } from './OptionObject'
 import { objectForEquipment } from './options'
+import { PlanRow } from './PlanArrival'
 import { setTargets } from './setTargets'
 
 // The tile is the blue a picked row fills with on dark: the navy art is lost on the muted surface.
@@ -36,7 +37,7 @@ export function DayCard({ day }: { day: ProgramDay }) {
         <AppText variant="caption" color="secondary" className="font-sans-semibold text-[13px]">{t('onboarding.plan.exercises', countParams(exercises.length))}</AppText>
       </View>
       {exercises.map((ex, i) => (
-        <ExerciseRow key={ex.id ?? i} ex={ex} />
+        <PlanRow key={ex.id ?? i} index={i}><ExerciseRow ex={ex} /></PlanRow>
       ))}
     </View>
   )

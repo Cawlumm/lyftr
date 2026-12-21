@@ -3,7 +3,7 @@ import { Image, Platform } from 'react-native'
 import type { ImageSourcePropType } from 'react-native'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import type { ObjectKey } from '../ui/objects'
-import { BUILDING_IMAGES } from './buildingImages'
+import { PLATE_FACES } from './barArt'
 
 // Warms the image cache for the onboarding art so a screen opens with its pictures already
 // drawn. Where assets are fetched (Metro in dev, files beside the web bundle) a cold picture is
@@ -63,8 +63,8 @@ export async function preloadObjects(keys: readonly ObjectKey[]): Promise<void> 
   await Promise.all([...new Set(keys)].map((k) => preloadOne(`object:${k}`, OBJECT_IMAGES[k])))
 }
 
-export async function preloadBuildingLayers(): Promise<void> {
-  await Promise.all(Object.entries(BUILDING_IMAGES).map(([name, src]) => preloadOne(`building:${name}`, src)))
+export async function preloadPlates(): Promise<void> {
+  await Promise.all(PLATE_FACES.map((src, i) => preloadOne(`plate:${i}`, src)))
 }
 
 /** Test seam: forget what has been warmed. */

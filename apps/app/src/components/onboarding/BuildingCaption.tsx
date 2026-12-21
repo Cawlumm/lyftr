@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
-import { EASING, DURATION } from '../../theme/motion'
+import { EASING } from '../../theme/motion'
 import { useMotion } from '../../lib/useMotion'
 import { AppText } from '../ui/Typography'
 
@@ -13,7 +13,7 @@ const SLIDE_PX = 4
 // the fade alone. The one polite live region of the step is the current caption, the one a
 // screen reader announces. The outgoing text is a picture only.
 export function BuildingCaption({ text }: { text: string }) {
-  const { reduced, duration } = useMotion()
+  const { reduced, base } = useMotion()
   const { fontScale } = useWindowDimensions()
   const [cur, setCur] = useState(text)
   const [prev, setPrev] = useState<string | null>(null)
@@ -25,9 +25,9 @@ export function BuildingCaption({ text }: { text: string }) {
   useEffect(() => {
     if (prev === null) return
     progress.value = 0
-    progress.value = withTiming(1, { duration: duration(DURATION.base), easing: EASING.enter })
+    progress.value = withTiming(1, { duration: base, easing: EASING.enter })
     return () => cancelAnimation(progress)
-  }, [cur, prev, duration, progress])
+  }, [cur, prev, base, progress])
   const slide = reduced ? 0 : SLIDE_PX
   const incoming = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateY: (1 - progress.value) * slide }] }))
   const outgoing = useAnimatedStyle(() => ({ opacity: 1 - progress.value, transform: [{ translateY: -progress.value * slide }] }))

@@ -1,7 +1,8 @@
 import { View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
-import { OptionObject } from './OptionObject'
+import { Arrive } from './Arrive'
+import { FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
 import { PLACE_OPTIONS, WHERE_CTA_KEYS, type Place } from './places'
 import type { StepFrame } from './stepProps'
@@ -18,7 +19,7 @@ interface Props extends StepFrame {
 
 // One tap for most people. "Let me choose" is a pick like the others; the button then opens the
 // full list instead of building.
-export function WhereStep({ place, onChange, onContinue, busy, error, onRetry, ...frame }: Props) {
+export function WhereStep({ place, onChange, onContinue, error, onRetry, ...frame }: Props) {
   const { t } = useTranslation()
   const cta = place === null ? WHERE_CTA_KEYS.none : place === 'custom' ? WHERE_CTA_KEYS.custom : WHERE_CTA_KEYS.build
   return (
@@ -26,24 +27,24 @@ export function WhereStep({ place, onChange, onContinue, busy, error, onRetry, .
       {...frame}
       title={t('onboarding.where.title')}
       subtitle={t('onboarding.where.subtitle')}
-      cta={{ label: t(cta), onPress: onContinue, disabled: place === null, busy, arrow: place !== null }}
+      cta={{ label: t(cta), onPress: onContinue, disabled: place === null, arrow: place !== null }}
       error={error}
       onRetry={onRetry}
     >
       <ChoiceGroup label={t('onboarding.where.title')}>
-        {PLACE_OPTIONS.map((o) => (
-          <ChoiceRow
-            key={o.value}
-            testID={`place-${o.value}`}
-            size="lg"
-            hue={o.hue}
-            label={t(o.labelKey)}
-            detail={t(o.detailKey)}
-            selected={place === o.value}
-            onPress={() => onChange(o.value)}
-            disabled={busy}
-            object={<View style={{ padding: (ROW_OBJECT - OBJECT) / 2 }}><OptionObject objectKey={o.objectKey} size={OBJECT} /></View>}
-          />
+        {PLACE_OPTIONS.map((o, i) => (
+          <Arrive key={o.value} at={i + 1}>
+            <ChoiceRow
+              testID={`place-${o.value}`}
+              size="lg"
+              hue={o.hue}
+              label={t(o.labelKey)}
+              detail={t(o.detailKey)}
+              selected={place === o.value}
+              onPress={() => onChange(o.value)}
+              object={<View style={{ padding: (ROW_OBJECT - OBJECT) / 2 }}><FlyingObject id={`place:${o.value}`} part={2} objectKey={o.objectKey} size={OBJECT} /></View>}
+            />
+          </Arrive>
         ))}
       </ChoiceGroup>
     </OnboardingStep>

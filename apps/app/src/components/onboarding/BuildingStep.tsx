@@ -1,30 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { apiErrorCode, apiErrorMessage, useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
 import { useMotion } from '../../lib/useMotion'
-import { BuildingBar, BuildingBarSkeleton } from './BuildingBar'
 import { BuildingCaption } from './BuildingCaption'
+import { Arrive } from './Arrive'
 import { useBuildScheduler } from './useBuildScheduler'
-import { planFacts } from './planFacts'
-import { preloadBuildingLayers } from './preloadArt'
 import { OnboardingStep } from './OnboardingStep'
+import { useStage } from './stage'
 import { buildStarterPlan, NoPlanError, starterRequest } from './starterPlan'
 import { useHardwareBack } from './useHardwareBack'
 import type { Answers } from './useOnboardingFlow'
 import type { StepFrame } from './stepProps'
-
-// The five pictures are fetched one by one on a slow link; the stage waits for them so plates never
-// pop in late, but never longer than this.
-export const LAYERS_CAP_MS = 2500
-function layersReady(): Promise<void> {
-  let cap: ReturnType<typeof setTimeout>
-  const capped = new Promise<void>((r) => {
-    cap = setTimeout(r, LAYERS_CAP_MS)
-  })
-  return Promise.race([preloadBuildingLayers(), capped]).finally(() => clearTimeout(cap))
-}
-// Plate beats that can show a fact from the plan.
-const FACT_BEATS = 4
 
 interface Props extends Pick<StepFrame, 'step' | 'total'> {
   answers: Answers
@@ -46,19 +32,18 @@ interface Props extends Pick<StepFrame, 'step' | 'total'> {
   error: string | null
 }
 
-// Does the real work of onboarding: asks the server to build the starter plan and shows it being
-// built, the words under the bar and the bar itself drawn from one beat (useBuildScheduler). The
-// request is never delayed. Time carries the bar through its first plates; the small ones wait for
-// the answer, so a slow server holds the bar where it is. Once the plan is in, the captions are what
-// it really holds. A failure says so in the title and offers the same request again, a change of
-// answers, or going on without a plan; the bar keeps its plates and a retry carries on from them.
-// When the server's answer is that no plan fits, asking again is not offered.
+// Does the real work of onboarding: asks the server to build the starter plan while the barbell,
+// already carrying the answers, comes down to full size. The request is never delayed, and a slow
+// server only holds the bar where it is. When the plan is in the bar lands as the app icon and the
+// step moves on. A failure says so in the title, sends the bar back up out of the way, and offers
+// the same request again, a change of answers, or going on without a plan. When the server's answer
+// is that no plan fits, asking again is not offered.
 export function BuildingStep({ step, total, answers, clientId, unsettled, onUnsettled, program, onBuilt, onDone, onChangeAnswers, onWithoutPlan, busy, error }: Props) {
   const { t } = useTranslation()
-  const [built, setBuilt] = useState<Program | null>(program)
   const [failure, setFailure] = useState<{ message: string; final: boolean } | null>(null)
   const { reduced } = useMotion()
-  const { snap, markLayersReady, markResponse, markFailed, retry } = useBuildScheduler(reduced)
+  const { snap, markResponse, markFailed, retry } = useBuildScheduler(reduced)
+  const building = useStage()?.building
   const mounted = useRef(true)
   const running = useRef(false)
   const finished = useRef(false)
@@ -73,7 +58,6 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       (plan) => {
         running.current = false
         if (!mounted.current) return
-        setBuilt(plan)
         latest.current.onBuilt(plan)
         markResponse()
       },
@@ -94,9 +78,6 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       latest.current.onDone()
     } else {
       run()
-      void layersReady().then(() => {
-        if (mounted.current) markLayersReady()
-      })
     }
     return () => {
       mounted.current = false
@@ -105,20 +86,22 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // The stage's own ref is read when the moment comes: it is remade as the words are measured.
+  const stage = useRef(building)
+  stage.current = building
   useEffect(() => {
-    if (!snap.done || finished.current) return
+    if (snap.phase === 'ready') stage.current?.ready()
+    if (snap.phase !== 'done' || finished.current) return
     finished.current = true
     latest.current.onDone()
-  }, [snap.done])
+  }, [snap.phase])
+  const errorShown = snap.errorShown && failure !== null
+  useEffect(() => {
+    stage.current?.failed(errorShown)
+    return () => stage.current?.failed(false)
+  }, [errorShown])
 
-  const facts = useMemo(() => planFacts(built, FACT_BEATS), [built])
-  const { kind, factIndex } = snap.caption
-  const fact = kind === 'fact' && factIndex !== null ? facts[factIndex] : undefined
-  const stageCaption = (k: typeof kind) =>
-    k === 'split' ? t('onboarding.building.captions.split') : k === 'match' ? t('onboarding.building.captions.match') : k === 'ready' ? t('onboarding.building.captions.ready') : t('onboarding.building.captions.save')
-  const caption = fact
-    ? t('onboarding.building.captions.plan', { day: fact.day, exercise: fact.exercise })
-    : stageCaption(kind)
+  const caption = t(snap.caption === 'ready' ? 'onboarding.building.captions.ready' : snap.caption === 'match' ? 'onboarding.building.captions.match' : 'onboarding.building.captions.split')
   const failed = snap.errorShown ? failure : null
   const back = failed && !busy ? onChangeAnswers : undefined
   useHardwareBack(back)
@@ -140,11 +123,13 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       cta={!failed ? undefined : failed.final ? { ...change, arrow: false } : { label: t('common.tryAgain'), onPress: tryAgain, disabled: busy, arrow: false }}
       others={!failed ? undefined : failed.final ? [without] : [change, without]}
       error={failed ? error ?? failed.message : null}
+      onWords={failed ? undefined : building?.words}
     >
-      <View className="gap-4 pt-2">
-        {snap.started ? <BuildingBar beat={snap.beat} /> : <BuildingBarSkeleton />}
-        {failed ? null : <BuildingCaption text={snap.started ? caption : t('onboarding.building.captions.split')} />}
-      </View>
+      {failed ? null : (
+        <View style={{ paddingTop: building?.captionGap }}>
+          <Arrive at={1}><BuildingCaption text={caption} /></Arrive>
+        </View>
+      )}
     </OnboardingStep>
   )
 }

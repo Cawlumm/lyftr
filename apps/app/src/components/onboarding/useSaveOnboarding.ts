@@ -3,39 +3,70 @@ import { useAsyncAction, useTranslation, type UserSettingsPatch } from '@lyftr/s
 import { useSettingsStore } from '../../lib/lyftr'
 import type { SavePayload } from './useOnboardingFlow'
 
-// Saves a step through the settings store. A failure keeps the step (the caller moves on only
-// from `then`), says why in `error`, and `retry` runs the same save again. The
-// busy flag is what disables a second tap while one is in flight.
+/**
+ * Saves answers behind the screens, which have already moved on. One request at a time; whatever
+ * was answered meanwhile goes out together in the next. What a failed save held stays held: it goes
+ * again with the next answer, with Try again, and with `finish`, which sends everything there is and
+ * is the one save the flow waits for.
+ */
 export function useSaveOnboarding() {
   const { t } = useTranslation()
   const update = useSettingsStore((s) => s.update)
-  const action = useAsyncAction(async (payload: SavePayload) => {
-    if (Object.keys(payload).length > 0) await update(payload as UserSettingsPatch)
-  }, t('onboarding.saveError'))
-  const inFlight = useRef(false)
-  const pending = useRef<{ payload: SavePayload; then: () => void } | null>(null)
+  const send = (payload: SavePayload) => update(payload as UserSettingsPatch)
+  const behind = useAsyncAction(send, t('onboarding.saveError'))
+  const last = useAsyncAction(send, t('onboarding.saveError'))
+  const held = useRef<SavePayload>({})
+  const running = useRef<Promise<unknown> | null>(null)
+  const finishing = useRef(false)
 
-  const { run } = action
+  const { run: runBehind, reset: resetBehind } = behind
+  const { run: runLast } = last
+
+  const flush = useCallback(() => {
+    if (running.current || finishing.current || Object.keys(held.current).length === 0) return
+    const payload = held.current
+    held.current = {}
+    running.current = runBehind(payload).then((saved) => {
+      running.current = null
+      if (!saved) held.current = { ...payload, ...held.current }
+      else if (Object.keys(held.current).length > 0) flush()
+    })
+  }, [runBehind])
+
   const save = useCallback(
-    async (payload: SavePayload, then: () => void): Promise<boolean> => {
-      if (inFlight.current) return false
-      inFlight.current = true
-      pending.current = { payload, then }
+    (payload: SavePayload) => {
+      held.current = { ...held.current, ...payload }
+      flush()
+    },
+    [flush],
+  )
+
+  const finish = useCallback(
+    async (answers: SavePayload): Promise<boolean> => {
+      if (finishing.current) return false
+      finishing.current = true
       try {
-        if (!(await run(payload))) return false
-        pending.current = null
-        then()
+        await running.current
+        const payload = { ...answers, ...held.current, onboarding_done: true as const }
+        if (!(await runLast(payload))) return false
+        held.current = {}
+        resetBehind()
         return true
       } finally {
-        inFlight.current = false
+        finishing.current = false
       }
     },
-    [run],
+    [runLast, resetBehind],
   )
-  const retry = useCallback(() => {
-    const p = pending.current
-    if (p) void save(p.payload, p.then)
-  }, [save])
 
-  return { save, retry, busy: action.busy, error: action.error || null, reset: action.reset }
+  return {
+    save,
+    finish,
+    /** `finish` is on its way: the only save anyone waits for. */
+    busy: last.busy,
+    finishError: last.error || null,
+    /** Something answered earlier is not on the account yet. */
+    error: behind.error || null,
+    retry: flush,
+  }
 }

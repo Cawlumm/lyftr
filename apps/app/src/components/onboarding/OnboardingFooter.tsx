@@ -1,8 +1,10 @@
 import { View } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { useTranslation } from '@lyftr/shared'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ArrowRight, type LucideIcon } from '../ui/icons'
+import { useChrome } from './useLeaving'
 
 export interface FooterAction {
   label: string
@@ -25,34 +27,37 @@ export interface FooterProps {
 // the quiet alternatives.
 export function OnboardingFooter({ cta, others = [], error, onRetry }: FooterProps) {
   const { t } = useTranslation()
+  const chrome = useChrome()
   return (
-    <View className={`gap-3 pt-3 ${others.length > 0 ? 'pb-2' : 'pb-5'}`}>
-      {error ? (
-        <View className="gap-2">
-          <Alert variant="error" size="compact">{error}</Alert>
-          {onRetry ? <Button variant="secondary" size="sm" title={t('common.tryAgain')} onPress={onRetry} /> : null}
-        </View>
-      ) : null}
-      {cta ? (
-        <Button
-          size="pill"
-          title={cta.label}
-          onPress={cta.onPress}
-          disabled={cta.disabled}
-          loading={cta.busy}
-          loadingTitle={cta.label}
-          numberOfLines={1}
-          icon={cta.icon}
-          trailingIcon={cta.arrow === false || cta.icon ? undefined : ArrowRight}
-        />
-      ) : null}
-      {others.length > 0 ? (
-        <View>
-          {others.map((o) => (
-            <Button key={o.label} variant="ghost" size="sm" title={o.label} onPress={o.onPress} disabled={o.disabled} loading={o.busy} loadingTitle={o.label} />
-          ))}
-        </View>
-      ) : null}
-    </View>
+    <Animated.View style={chrome}>
+      <View className={`gap-3 pt-3 ${others.length > 0 ? 'pb-2' : 'pb-5'}`}>
+        {error ? (
+          <View className="flex-row items-center gap-2">
+            <View className="flex-1"><Alert variant="error" size="compact">{error}</Alert></View>
+            {onRetry ? <Button variant="secondary" size="sm" title={t('common.tryAgain')} onPress={onRetry} /> : null}
+          </View>
+        ) : null}
+        {cta ? (
+          <Button
+            size="pill"
+            title={cta.label}
+            onPress={cta.onPress}
+            disabled={cta.disabled}
+            loading={cta.busy}
+            loadingTitle={cta.label}
+            numberOfLines={1}
+            icon={cta.icon}
+            trailingIcon={cta.arrow === false || cta.icon ? undefined : ArrowRight}
+          />
+        ) : null}
+        {others.length > 0 ? (
+          <View>
+            {others.map((o) => (
+              <Button key={o.label} variant="ghost" size="sm" title={o.label} onPress={o.onPress} disabled={o.disabled} loading={o.busy} loadingTitle={o.label} />
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </Animated.View>
   )
 }

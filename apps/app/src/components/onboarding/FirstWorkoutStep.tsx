@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { dayLabel, isDayStartable, nextStartableDay, useTranslation, weightShort, type Program, type ProgramDay } from '@lyftr/shared'
+import { STEP_MOTION } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { ChevronRight, Play } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
@@ -9,11 +10,14 @@ import { AppText } from '../ui/Typography'
 import { DayCard } from './DayCard'
 import { OnboardingStep } from './OnboardingStep'
 import type { WeightUnit } from './options'
+import { PlanArrival } from './PlanArrival'
 import { ASSUMED } from './starterPlan'
 import type { StepFrame } from './stepProps'
 import type { Answers } from './useOnboardingFlow'
 
-interface Props extends Pick<StepFrame, 'step' | 'total' | 'busy' | 'error' | 'onRetry'> {
+interface Props extends Pick<StepFrame, 'step' | 'total' | 'error' | 'onRetry'> {
+  /** The save behind Start or Not now. */
+  busy: boolean
   program: Program
   answers: Answers
   unit: WeightUnit
@@ -53,36 +57,38 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
         others={[{ label: t('onboarding.plan.notNow'), onPress: onNotNow, disabled: busy }]}
         error={error}
         onRetry={onRetry}
+        titleDelay={STEP_MOTION.card.titleDelay}
       >
-        <View className="gap-3">
-          <DayCard day={first} />
-          {rest.length > 0 ? (
-            <Pressable
-              testID="plan-rest"
-              accessibilityRole="button"
-              onPress={() => setOpen(true)}
-              className={`min-h-[52px] flex-row items-center justify-between gap-3 rounded-[20px] border border-surface-border bg-surface-raised px-4 py-3 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
-            >
-              <AppText variant="bodySemibold" className="flex-1 text-sm" numberOfLines={2}>
-                {t('onboarding.plan.then', { days: rest.map((d) => dayLabel(d, d.order_index)).join(', ') })}
-              </AppText>
-              <ChevronRight size={18} color={colors.txMuted} />
-            </Pressable>
-          ) : null}
-          <View className="flex-row items-center justify-between pl-1">
-            <AppText variant="bodySemibold" color="secondary" className="text-sm">{t('onboarding.plan.weights', { unit: weightShort(unit) })}</AppText>
-            <Pressable
-              testID="plan-unit"
-              accessibilityRole="button"
-              accessibilityLabel={t('onboarding.plan.changeTo', { unit: weightShort(other) })}
-              onPress={() => onChangeUnit(other)}
-              disabled={busy}
-              className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-2 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
-            >
-              <AppText variant="bodySemibold" className="text-sm" style={{ color: accent }}>{t('onboarding.plan.change')}</AppText>
-            </Pressable>
+        <PlanArrival card={<DayCard day={first} />}>
+          <View className="gap-3 pt-3">
+            {rest.length > 0 ? (
+              <Pressable
+                testID="plan-rest"
+                accessibilityRole="button"
+                onPress={() => setOpen(true)}
+                className={`min-h-[52px] flex-row items-center justify-between gap-3 rounded-[20px] border border-surface-border bg-surface-raised px-4 py-3 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
+              >
+                <AppText variant="bodySemibold" className="flex-1 text-sm" numberOfLines={2}>
+                  {t('onboarding.plan.then', { days: rest.map((d) => dayLabel(d, d.order_index)).join(', ') })}
+                </AppText>
+                <ChevronRight size={18} color={colors.txMuted} />
+              </Pressable>
+            ) : null}
+            <View className="flex-row items-center justify-between pl-1">
+              <AppText variant="bodySemibold" color="secondary" className="text-sm">{t('onboarding.plan.weights', { unit: weightShort(unit) })}</AppText>
+              <Pressable
+                testID="plan-unit"
+                accessibilityRole="button"
+                accessibilityLabel={t('onboarding.plan.changeTo', { unit: weightShort(other) })}
+                onPress={() => onChangeUnit(other)}
+                disabled={busy}
+                className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-2 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
+              >
+                <AppText variant="bodySemibold" className="text-sm" style={{ color: accent }}>{t('onboarding.plan.change')}</AppText>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </PlanArrival>
       </OnboardingStep>
       <Sheet open={open} onClose={() => setOpen(false)} haptic="selection" labelledBy={titleId}>
         <View className="px-5">

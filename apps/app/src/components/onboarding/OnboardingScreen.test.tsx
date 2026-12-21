@@ -22,6 +22,7 @@ import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../..
 import { storage } from '../../lib/storage'
 import { clearFlow } from './onboardingDraft'
 import { OnboardingScreen } from './OnboardingScreen'
+import { PLACE_EQUIPMENT } from './places'
 
 let update: jest.Mock
 let createStarter: jest.SpyInstance
@@ -121,26 +122,48 @@ describe('OnboardingScreen', () => {
     expect(screen.getByRole('radio', { name: '4 days' }).props.accessibilityState.checked).toBe(true)
   })
 
-  it('a failed save keeps the step, shows the error, and retry saves again', async () => {
-    update.mockRejectedValueOnce(http(500, 'boom'))
-    await open()
-    await pickGoal()
-    expect(heading("What's your main goal?")).toBeTruthy()
-    expect(screen.getByText('boom')).toBeTruthy()
-    await press(cta('Try again'))
-    await waitFor(() => expect(heading('How do you train?')).toBeTruthy())
-    expect(update).toHaveBeenCalledTimes(2)
-  })
-
-  it('a second tap while a save is pending does not send twice', async () => {
+  it('moves on without waiting for the save', async () => {
     let release: () => void = () => {}
     update.mockImplementationOnce(() => new Promise<void>((r) => { release = r }))
     await open()
     await pickGoal()
-    await press(cta('Build my muscle plan'))
+    expect(heading('How do you train?')).toBeTruthy()
+    await press(screen.getByRole('radio', { name: '4 days' }))
+    await press(cta('Continue'))
+    // One request at a time: the second answer waits for the first.
+    expect(heading('Where do you train?')).toBeTruthy()
     expect(update).toHaveBeenCalledTimes(1)
     await act(async () => { release() })
+    expect(update).toHaveBeenLastCalledWith({ days_per_week: 4 })
+  })
+
+  it('a failed save is told on the step that is up, and Try again saves it', async () => {
+    update.mockRejectedValueOnce(http(500, 'boom'))
+    await open()
+    await pickGoal()
     expect(heading('How do you train?')).toBeTruthy()
+    expect(screen.getByText('boom')).toBeTruthy()
+    await press(cta('Try again'))
+    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle' })
+    expect(screen.queryByText('boom')).toBeNull()
+  })
+
+  it('an answer whose save failed goes along with the next one', async () => {
+    update.mockRejectedValueOnce(http(500, 'boom'))
+    await open()
+    await pickGoal()
+    await press(screen.getByRole('radio', { name: '4 days' }))
+    await press(cta('Continue'))
+    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle', days_per_week: 4 })
+    expect(screen.queryByText('boom')).toBeNull()
+  })
+
+  it('the second half of a double tap does not skip the next question', async () => {
+    await open()
+    await pickGoal()
+    await press(cta('Continue'))
+    expect(heading('How do you train?')).toBeTruthy()
+    expect(update).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -214,7 +237,8 @@ describe('Your first workout', () => {
     let running: unknown
     update.mockImplementationOnce(async () => { running = useWorkoutSession.getState().session })
     await press(cta('Start Full body A'))
-    expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
+    // Every answer goes again with it, in case an earlier save never arrived.
+    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, onboarding_done: true })
     expect(running).toMatchObject({ program_id: 5, program_day_id: 50, exercises: [{ exercise_id: 1 }, { exercise_id: 2 }] })
     expect(await storage.get('lyftr_onboarding_draft')).toBeNull()
     expect(createStarter).toHaveBeenCalledTimes(1)
@@ -237,7 +261,7 @@ describe('Your first workout', () => {
     await toPlan()
     useWorkoutSession.getState().startSession('left over', [], 5, 50)
     await press(cta('Not now'))
-    expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ onboarding_done: true }))
     expect(useWorkoutSession.getState().session).toBeNull()
   })
 
@@ -298,7 +322,7 @@ describe('a failed build', () => {
     createStarter.mockRejectedValueOnce(http(500, 'builder down'))
     await fail()
     await press(cta('Continue without a plan'))
-    expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ onboarding_done: true }))
     expect(screen.queryByRole('heading', { name: 'Your first workout' })).toBeNull()
   })
 })

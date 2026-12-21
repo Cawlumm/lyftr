@@ -1,9 +1,12 @@
 import { View } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { useTranslation } from '@lyftr/shared'
-import { useTheme } from '../../theme/useTheme'
+import { LYFTR_BAR } from '../../theme/lyftrMotion'
 import { Button } from '../ui/Button'
 import { IconButton } from '../ui/IconButton'
 import { ChevronLeft } from '../ui/icons'
+import { useStage } from './stage'
+import { useChrome } from './useLeaving'
 
 export interface HeaderProps {
   /** 1-based position of this step, and how many there are. */
@@ -13,35 +16,34 @@ export interface HeaderProps {
   onBack?: () => void
   /** Skip leaves the question unanswered and moves on. */
   onSkip?: () => void
-  skipDisabled?: boolean
 }
 
-// The top of every step: Back, the segmented progress, Skip. Its own words are the only copy here.
-export function OnboardingHeader({ step, total, onBack, onSkip, skipDisabled }: HeaderProps) {
+// The top of every step: Back, room for the barbell that is the progress, Skip. The bar itself is
+// drawn by the stage, over the steps, because it outlives them; what it means is said here.
+export function OnboardingHeader({ step, total, onBack, onSkip }: HeaderProps) {
   const { t } = useTranslation()
-  const { isDark, colors, brand } = useTheme()
-  // The pick's colour, the same token a chosen ChoiceRow uses; the unfilled rest is the muted ink, which holds 3:1 against the base in both themes (the border token is 1.3:1 on dark).
-  const on = isDark ? brand.cyanLight : colors.txPrimary
-  const off = colors.txMuted
+  const stage = useStage()
+  const chrome = useChrome()
+  const { header } = LYFTR_BAR
+  const band = stage?.headerBand ?? header.band
+  const centre = stage?.compact ? header.compact.y : header.y
   return (
-    <View className="min-h-[52px] flex-row items-center gap-1.5 pt-2">
-      <View style={{ width: 44 }}>
-        {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="md" onPress={onBack} /> : null}
+    <Animated.View style={chrome}>
+      <View className="flex-row justify-between" style={{ height: band, paddingTop: centre - 22 }}>
+        <View className="h-11 w-11">
+          {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="md" onPress={onBack} /> : null}
+        </View>
+        <View
+          className="h-11 flex-1"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={t('onboarding.progress', { current: step, total })}
+          accessibilityValue={{ min: 1, max: total, now: step }}
+        />
+        <View style={{ minWidth: 44 }} className="h-11 items-end">
+          {onSkip ? <Button variant="ghost" size="sm" title={t('onboarding.skip')} onPress={onSkip} /> : null}
+        </View>
       </View>
-      <View
-        className="flex-1 flex-row gap-1.5"
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={t('onboarding.progress', { current: step, total })}
-        accessibilityValue={{ min: 1, max: total, now: step }}
-      >
-        {Array.from({ length: total }, (_, i) => (
-          <View key={i} testID={i < step ? 'progress-on' : 'progress-off'} className="h-[5px] flex-1 rounded-full" style={{ backgroundColor: i < step ? on : off }} />
-        ))}
-      </View>
-      <View style={{ minWidth: 44 }} className="items-end">
-        {onSkip ? <Button variant="ghost" size="sm" title={t('onboarding.skip')} onPress={onSkip} disabled={skipDisabled} /> : null}
-      </View>
-    </View>
+    </Animated.View>
   )
 }
