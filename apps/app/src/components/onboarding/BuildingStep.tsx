@@ -3,10 +3,12 @@ import { View } from 'react-native'
 import { apiErrorMessage, useTranslation, type Program, type StarterPlanRequest } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
-import { IndeterminateBar } from '../settings/ImportRunning'
+import { useMotion } from '../../lib/useMotion'
+import { BuildingBar, LIFT_MS, SETTLE_MS } from './BuildingBar'
 import { Check } from '../ui/icons'
 import { AppText } from '../ui/Typography'
 import { OnboardingStep } from './OnboardingStep'
+import type { BuildPhase } from './buildingStage'
 import type { Answers } from './useOnboardingFlow'
 import type { StepFrame } from './stepProps'
 
@@ -14,8 +16,12 @@ import type { StepFrame } from './stepProps'
 // and the last line (saving) is held at least SAVE_MS so it can be read.
 export const MIN_BUILD_MS = 1200
 const SAVE_MS = 400
+// Each earlier line is shown at least this long, inside the floor above, so the bare bar and the
+// large plates are seen even when the server answers at once. The request itself is never delayed.
+export const STAGE_MS = 320
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-type Phase = 'split' | 'match' | 'save' | 'done'
+type Phase = BuildPhase
 const LINES = [
   { phase: 'split', key: 'onboarding.building.steps.split' },
   { phase: 'match', key: 'onboarding.building.steps.match' },
@@ -62,18 +68,19 @@ function Line({ label, state }: { label: string; state: 'done' | 'active' | 'tod
 }
 
 // Does the real work of onboarding: asks the server to build the starter plan and says so as it
-// happens. The lines follow the request (split on send, match while it is out, save on the
-// answer); nothing here is a timer pretending to be progress except the floor that keeps a fast
+// happens. The lines follow the request (split on send, match after a short beat while it is out, save on
+// the answer); nothing here is a timer pretending to be progress except the floor that keeps a fast
 // answer readable. A failure stays on this step with Try again (same client_id, so a request the
 // server did finish comes back instead of being built twice) and a way past it.
 export function BuildingStep({ step, total, answers, clientId, program, onBuilt, onSkip, onDone }: Props) {
   const { t } = useTranslation()
   const [phase, setPhase] = useState<Phase>(program ? 'done' : 'split')
   const [error, setError] = useState<string | null>(null)
+  const { reduced } = useMotion()
   const mounted = useRef(true)
   const running = useRef(false)
-  const latest = useRef({ answers, clientId, onBuilt, onDone, t })
-  latest.current = { answers, clientId, onBuilt, onDone, t }
+  const latest = useRef({ answers, clientId, onBuilt, onDone, t, reduced })
+  latest.current = { answers, clientId, onBuilt, onDone, t, reduced }
 
   const run = useCallback(async () => {
     if (running.current) return
@@ -82,16 +89,30 @@ export function BuildingStep({ step, total, answers, clientId, program, onBuilt,
     setPhase('split')
     const started = Date.now()
     const call = client.programAPI.createStarter(starterRequest(latest.current.answers, latest.current.clientId))
-    setPhase('match')
+    call.catch(() => {})
     try {
+      await sleep(STAGE_MS)
+      if (!mounted.current) return
+      setPhase('match')
+      const matchedAt = Date.now()
       const built = await call
       if (!mounted.current) return
+      const shown = Date.now() - matchedAt
+      if (shown < STAGE_MS) {
+        await sleep(STAGE_MS - shown)
+        if (!mounted.current) return
+      }
       setPhase('save')
       latest.current.onBuilt(built)
       const wait = Math.max(SAVE_MS, MIN_BUILD_MS - (Date.now() - started))
-      await new Promise<void>((r) => setTimeout(r, wait))
+      await sleep(wait)
       if (!mounted.current) return
       setPhase('done')
+      // The loaded bar's lift is the last beat; leaving waits for it unless motion is reduced.
+      if (!latest.current.reduced) {
+        await sleep(LIFT_MS + SETTLE_MS)
+        if (!mounted.current) return
+      }
       latest.current.onDone()
     } catch (err) {
       if (mounted.current) setError(apiErrorMessage(err, latest.current.t('onboarding.building.error')))
@@ -127,7 +148,7 @@ export function BuildingStep({ step, total, answers, clientId, program, onBuilt,
       escape={error ? { label: t('onboarding.building.skip'), onPress: onSkip } : undefined}
     >
       <View className="gap-6 pt-2">
-        {error ? null : <IndeterminateBar />}
+        <BuildingBar phase={phase} />
         <View className="gap-1">
           {LINES.map((l, i) => (
             <Line key={l.phase} label={t(l.key)} state={stateOf(i)} />

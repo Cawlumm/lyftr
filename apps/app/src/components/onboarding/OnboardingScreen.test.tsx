@@ -62,7 +62,7 @@ async function buildPlan() {
   await pickGoal()
   await press(cta('Build my muscle plan'))
   for (let i = 0; i < 3; i++) await press(screen.getByRole('button', { name: 'Skip' }))
-  await act(async () => { jest.advanceTimersByTime(1500) })
+  await act(async () => { await jest.advanceTimersByTimeAsync(1500) })
 }
 
 const press = async (el: Parameters<typeof fireEvent.press>[0]) => { await act(async () => { fireEvent.press(el) }) }
@@ -296,9 +296,9 @@ describe('OnboardingScreen', () => {
       expect(screen.getByText('Choosing your weekly split')).toBeTruthy()
       expect(screen.getByText('Saving your plan')).toBeTruthy()
       // The answer came at once, but the screen holds.
-      await act(async () => { jest.advanceTimersByTime(500) })
+      await act(async () => { await jest.advanceTimersByTimeAsync(500) })
       expect(screen.getByRole('heading', { name: 'Building your plan' })).toBeTruthy()
-      await act(async () => { jest.advanceTimersByTime(1000) })
+      await act(async () => { await jest.advanceTimersByTimeAsync(1000) })
       expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
     })
 
@@ -321,7 +321,7 @@ describe('OnboardingScreen', () => {
       jest.useFakeTimers()
       createStarter.mockResolvedValueOnce(PROGRAM)
       await press(screen.getByRole('button', { name: 'Try again' }))
-      await act(async () => { jest.advanceTimersByTime(1500) })
+      await act(async () => { await jest.advanceTimersByTimeAsync(1500) })
       expect(createStarter).toHaveBeenCalledTimes(2)
       expect(createStarter.mock.calls[1][0].client_id).toBe(createStarter.mock.calls[0][0].client_id)
       expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
