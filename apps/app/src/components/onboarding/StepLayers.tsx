@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { HIDDEN } from '../ui/hidden'
 import { STEP_MOTION as M } from '../../theme/lyftrMotion'
 import { useMotion } from '../../lib/useMotion'
-import { LayerContext, type Layer } from './stage'
+import { LayerContext, type Layer } from '../ui/Arrive'
 
 // Long enough for the leaving step to have faded, whatever it was doing.
 const GONE_MS = Math.max(M.out.ms, M.reduced.outMs, M.chromeOutMs) + 40

@@ -43,23 +43,6 @@ export interface Stage {
 export const StageContext = createContext<Stage | null>(null)
 export const useStage = () => useContext(StageContext)
 
-/** How the step a component belongs to is coming or going. Null: it is simply there. */
-export interface Layer {
-  leaving: boolean
-  /** 1 forward, -1 back. */
-  dir: 1 | -1
-  /** Nothing was answered: hardly any movement. */
-  quiet: boolean
-  /** It arrives with a move; false for the step the flow opened on. */
-  arrives: boolean
-  /** ms before its first block sets off. */
-  delay: number
-  /** The step on the other side has a button too, so the header and footer just change. */
-  keepsChrome: boolean
-}
-export const LayerContext = createContext<Layer | null>(null)
-export const useLayer = () => useContext(LayerContext)
-
 interface Rect {
   x: number
   y: number

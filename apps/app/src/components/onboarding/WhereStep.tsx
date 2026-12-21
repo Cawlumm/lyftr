@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
-import { Arrive } from './Arrive'
+import { Arrive } from '../ui/Arrive'
 import { FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
 import { PLACE_OPTIONS, WHERE_CTA_KEYS, type Place } from './places'

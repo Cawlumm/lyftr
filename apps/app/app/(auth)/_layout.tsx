@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router'
+import { MascotStage } from '../../src/components/auth/MascotStage'
 import { useTheme } from '../../src/theme/useTheme'
 
 // Which screen a signed-out user lands on is declared, not inherited from file ordering.
@@ -10,14 +11,20 @@ import { useTheme } from '../../src/theme/useTheme'
 // screen, which also sits under /login and /register so Back returns to it.
 export const unstable_settings = { anchor: 'welcome' }
 
+// The screens change at once and move their own content; the mascot walks from one to the next.
+const SWAP = 'none' as const
+
 export default function AuthLayout() {
   const { colors } = useTheme()
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.base },
-      }}
-    />
+    <MascotStage>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: SWAP,
+          contentStyle: { backgroundColor: colors.base },
+        }}
+      />
+    </MascotStage>
   )
 }

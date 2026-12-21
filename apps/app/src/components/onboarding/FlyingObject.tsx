@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import type { ObjectKey } from '../ui/objects'
 import type { PartIndex } from '../ui/lyftrBar/shape'
-import { useArriving } from './Arrive'
+import { useArriving } from '../ui/Arrive'
 import { OptionObject } from './OptionObject'
 import { useStage, type ViewNode } from './stage'
 

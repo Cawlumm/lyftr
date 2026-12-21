@@ -1,7 +1,7 @@
 import { useTranslation } from '@lyftr/shared'
 import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
 import { FoldToggle, OPTION_FOLD, useFold } from '../ui/fold'
-import { Arrive } from './Arrive'
+import { Arrive } from '../ui/Arrive'
 import { FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
 import { EQUIPMENT_CHOICES } from './options'

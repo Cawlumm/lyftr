@@ -1,6 +1,6 @@
 import { useTranslation } from '@lyftr/shared'
 import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
-import { Arrive } from './Arrive'
+import { Arrive } from '../ui/Arrive'
 import { FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
 import { GOAL_CTA_KEYS, GOAL_CTA_NONE_KEY, GOAL_OPTIONS, type Goal } from './options'

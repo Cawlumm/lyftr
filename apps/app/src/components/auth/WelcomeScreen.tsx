@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { Animated, Image, Platform, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Image, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { useMotion } from '../../lib/useMotion'
+import { EASING } from '../../theme/motion'
 import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from '../ui/brand'
 import { Button } from '../ui/Button'
@@ -12,6 +14,7 @@ import { linkProps } from '../ui/link'
 import { AppText } from '../ui/Typography'
 import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
+import { useMascotHome } from './MascotStage'
 import { SoftEllipse } from './SoftEllipse'
 
 function warm(...sources: Parameters<typeof Image.resolveAssetSource>[0][]) {
@@ -31,31 +34,48 @@ const FIGURE_MAX_H_WIDE = 280
 // Room under the feet for the shadow.
 const SHADOW_ROOM = 16
 
+// The buddy at his largest, with his shadow. He rises in when the app opens, and is the one who
+// walks to the corner of the next screen (MascotStage).
+function HeroBuddy({ size, isDark }: { size: number; isDark: boolean }) {
+  const { slow, reduced } = useMotion()
+  const home = useMascotHome('hero')
+  const enter = useSharedValue(reduced ? 1 : 0)
+  useEffect(() => {
+    enter.value = reduced ? 1 : withTiming(1, { duration: slow, easing: EASING.standard })
+  }, [reduced, slow, enter])
+  const rise = useAnimatedStyle(() => ({ opacity: enter.value, transform: [{ translateY: 12 * (1 - enter.value) }] }))
+  const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
+  const shadowH = shadowW * 0.16
+  return (
+    <View ref={home.ref} collapsable={false} style={{ width: size, height: size }}>
+      <Animated.View style={rise}>
+        <SoftEllipse
+          width={shadowW}
+          height={shadowH}
+          color={isDark ? '#000000' : '#143C6E'}
+          opacity={isDark ? 0.55 : 0.3}
+          style={{ left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6 }}
+        />
+        <Animated.View style={home.style}>
+          <Image source={BRAND_IMAGES.mascotBuddy} style={{ width: size, height: size }} resizeMode="contain" />
+        </Animated.View>
+      </Animated.View>
+    </View>
+  )
+}
+
 // The first screen a signed-out visitor sees: the name, the kettlebell buddy as the backdrop, one
 // line of value and the two ways on. Sign-in and sign-up each have their own route.
 export function WelcomeScreen() {
   const { t } = useTranslation()
   const router = useRouter()
   const open = (href: Href) => () => router.navigate(href)
-  const { slow, reduced } = useMotion()
   const { isDark } = useTheme()
   const { width } = useWindowDimensions()
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
-  const enter = useRef(new Animated.Value(reduced ? 1 : 0)).current
-
   useEffect(() => {
     warm(BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite)
   }, [])
-
-  useEffect(() => {
-    if (reduced) {
-      enter.setValue(1)
-      return
-    }
-    const run = Animated.timing(enter, { toValue: 1, duration: slow, useNativeDriver: Platform.OS !== 'web' })
-    run.start()
-    return () => run.stop()
-  }, [reduced, slow, enter])
 
   const onSlot = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout
@@ -72,9 +92,6 @@ export function WelcomeScreen() {
   const pictureLeft = slot ? (slot.w - size * (MASCOT_FIGURE.left + MASCOT_FIGURE.right)) / 2 : 0
   const pictureTop = figureTop - size * MASCOT_FIGURE.top
   const glow = size * 1.4
-  const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
-  const shadowH = shadowW * 0.16
-  const rise = { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }
   const fontSize = width < 340 ? 28 : width < 380 ? 32 : 36
   // One sentence a line. Copy without a full stop and a space just wraps.
   const lines = t('auth.welcome.value').replace(/\.\s+/, '.\n')
@@ -96,16 +113,9 @@ export function WelcomeScreen() {
                 opacity={isDark ? 0.2 : 0.6}
                 style={{ left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2 }}
               />
-              <Animated.View style={[{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }, rise]}>
-                <SoftEllipse
-                  width={shadowW}
-                  height={shadowH}
-                  color={isDark ? '#000000' : '#143C6E'}
-                  opacity={isDark ? 0.55 : 0.3}
-                  style={{ left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6 }}
-                />
-                <Image source={BRAND_IMAGES.mascotBuddy} style={{ width: size, height: size }} resizeMode="contain" />
-              </Animated.View>
+              <View style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>
+                <HeroBuddy size={size} isDark={isDark} />
+              </View>
             </>
           ) : null}
         </View>

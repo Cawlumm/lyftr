@@ -3,16 +3,32 @@ import { View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { FADE_ALWAYS, STEP_MOTION as M } from '../../theme/lyftrMotion'
 import { useMotion } from '../../lib/useMotion'
-import { useLayer } from './stage'
 
 const fade = Easing.out(Easing.quad)
+
+/** How the screen or step a block belongs to is coming or going. Null: it is simply there. */
+export interface Layer {
+  leaving: boolean
+  /** 1 forward, -1 back. */
+  dir: 1 | -1
+  /** Nothing was answered: hardly any movement. */
+  quiet: boolean
+  /** It arrives with a move; false for the one that was opened on. */
+  arrives: boolean
+  /** ms before its first block sets off. */
+  delay: number
+  /** The step on the other side has a button too, so the header and footer just change. */
+  keepsChrome: boolean
+}
+export const LayerContext = createContext<Layer | null>(null)
+export const useLayer = () => useContext(LayerContext)
 
 export const ArrivingContext = createContext<SharedValue<number> | null>(null)
 /** How far the block around this still has to travel, px. */
 export const useArriving = () => useContext(ArrivingContext)
 
-// One block of a step arriving: it fades in and springs up into place, `at` its turn in reading
-// order. It is there, and takes taps, from the first frame. Outside a moving step it is a plain view.
+// One block of a screen arriving: it fades in and springs up into place, `at` its turn in reading
+// order. It is there, and takes taps, from the first frame. Outside a moving one it is a plain view.
 export function Arrive({ at, delay, children, className }: { at: number; /** Its own start, ms, in place of its turn's. */ delay?: number; children: ReactNode; className?: string }) {
   const layer = useLayer()
   const { reduced } = useMotion()

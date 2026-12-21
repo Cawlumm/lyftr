@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { FADE_ALWAYS, STEP_MOTION as M } from '../../theme/lyftrMotion'
 import { useMotion } from '../../lib/useMotion'
-import { useLayer } from './stage'
+import { useLayer } from '../ui/Arrive'
 
 const fade = Easing.out(Easing.quad)
 

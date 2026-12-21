@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, ScrollView, View, type Text } from 'react-native'
 import Animated from 'react-native-reanimated'
+import { Arrive, useLayer } from '../ui/Arrive'
 import { AppText } from '../ui/Typography'
-import { Arrive } from './Arrive'
 import { BODY_GAP, BODY_TOP } from './bodyLayout'
-import { useLayer, useStage } from './stage'
+import { useStage } from './stage'
 import { useLeaving } from './useLeaving'
 
 export interface BodyProps {

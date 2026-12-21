@@ -5,7 +5,7 @@ import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { OnboardingBody, type BodyProps } from './OnboardingBody'
 import { OnboardingFooter, type FooterProps } from './OnboardingFooter'
 import { OnboardingHeader, type HeaderProps } from './OnboardingHeader'
-import { useLayer } from './stage'
+import { useLayer } from '../ui/Arrive'
 
 type Props = HeaderProps & BodyProps & FooterProps
 

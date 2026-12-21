@@ -3,8 +3,8 @@ import { View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { STEP_MOTION } from '../../theme/lyftrMotion'
 import { useMotion } from '../../lib/useMotion'
-import { Arrive } from './Arrive'
-import { rectIn, useLayer, useStage, type ViewNode } from './stage'
+import { Arrive, useLayer } from '../ui/Arrive'
+import { rectIn, useStage, type ViewNode } from './stage'
 
 const M = STEP_MOTION.card
 const fade = Easing.out(Easing.quad)
