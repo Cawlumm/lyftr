@@ -1,11 +1,12 @@
 import { useTranslation } from '@lyftr/shared'
-import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
-import { FoldToggle, OPTION_FOLD, useFold } from '../ui/fold'
+import { ChoiceGroup } from '../ui/choice'
+import { SMALL_ART, SmallChoiceTile, TileGrid } from '../ui/ChoiceTile'
 import { Arrive } from '../ui/Arrive'
 import { FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
 import { EQUIPMENT_CHOICES } from './options'
 import { WHERE_CTA_KEYS } from './places'
+import { useCompact } from './stage'
 import type { StepFrame } from './stepProps'
 
 interface Props extends StepFrame {
@@ -14,11 +15,11 @@ interface Props extends StepFrame {
 }
 
 // The full list behind "Let me choose". Something has to be ticked: an empty list would quietly
-// build a plan for someone with no equipment, which is its own row on the step before.
+// build a plan for someone with no equipment, which is its own choice on the step before. All ten are
+// shown, against the fold rule (docs/guides/form-pages.md): two to a row they fit on a usual phone.
 export function EquipmentStep({ equipment, onToggle, onContinue, error, onRetry, ...frame }: Props) {
   const { t } = useTranslation()
-  // Ten rows run past the pinned button, so the list folds by the app's one rule: six, then "+N more", and a pick past the cut stays in view.
-  const fold = useFold(EQUIPMENT_CHOICES, OPTION_FOLD, (o) => equipment.includes(o.value))
+  const compact = useCompact()
   return (
     <OnboardingStep
       {...frame}
@@ -29,26 +30,22 @@ export function EquipmentStep({ equipment, onToggle, onContinue, error, onRetry,
       onRetry={onRetry}
     >
       <ChoiceGroup label={t('onboarding.equipment.title')} multiple>
-        {fold.shown.map((o, i) => (
-          <Arrive key={o.value} at={i + 1}>
-            <ChoiceRow
-              testID={`equipment-${o.value}`}
-              control="checkbox"
-              size="sm"
-              hue={o.hue}
-              label={t(o.labelKey)}
-              selected={equipment.includes(o.value)}
-              onPress={() => onToggle(o.value)}
-              object={<FlyingObject id={`equipment:${o.value}`} part={2} objectKey={o.objectKey} size={66} />}
-            />
-          </Arrive>
-        ))}
+        <TileGrid>
+          {EQUIPMENT_CHOICES.map((o, i) => (
+            <Arrive key={o.value} at={Math.floor(i / 2) + 1} fill>
+              <SmallChoiceTile
+                testID={`equipment-${o.value}`}
+                control="checkbox"
+                compact={compact}
+                label={t(o.labelKey)}
+                selected={equipment.includes(o.value)}
+                onPress={() => onToggle(o.value)}
+                object={<FlyingObject id={`equipment:${o.value}`} part={2} objectKey={o.objectKey} size={SMALL_ART} />}
+              />
+            </Arrive>
+          ))}
+        </TileGrid>
       </ChoiceGroup>
-      {fold.folds ? (
-        <Arrive at={7} className="items-start">
-          <FoldToggle open={fold.open} hidden={fold.hidden} onPress={fold.toggle} />
-        </Arrive>
-      ) : null}
     </OnboardingStep>
   )
 }

@@ -11,7 +11,7 @@ import type { FlightValues } from './useBarMoves'
 
 const COLOR = [COLORS.bright, COLORS.dark, COLORS.pale] as const
 // The object is drawn at the largest card's size and scaled, so a new answer changes no layout.
-const OBJECT = 104
+const OBJECT = 144
 
 interface Props {
   part: PartIndex

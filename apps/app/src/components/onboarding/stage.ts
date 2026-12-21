@@ -1,5 +1,5 @@
-import { createContext, useContext, type ComponentRef, type RefObject } from 'react'
-import type { View } from 'react-native'
+import { createContext, useContext, useState, type ComponentRef, type RefObject } from 'react'
+import { useWindowDimensions, type View } from 'react-native'
 import type { SharedValue } from 'react-native-reanimated'
 import type { ObjectKey } from '../ui/objects'
 import type { FlightValues } from './useBarMoves'
@@ -22,6 +22,8 @@ export interface Stage {
   /** Height the header leaves for the bar, px. */
   headerBand: number
   compact: boolean
+  /** Height between the header and the button, px, less the space around a step's words. */
+  room: number
   origins: Map<string, FlightOrigin>
   parts: readonly PartValues[]
   flights: readonly FlightValues[]
@@ -42,6 +44,21 @@ export interface Stage {
 }
 export const StageContext = createContext<Stage | null>(null)
 export const useStage = () => useContext(StageContext)
+
+/** A phone too small for the regular sizes: short, or very narrow. */
+export function useCompact(): boolean {
+  const { width } = useWindowDimensions()
+  return (useContext(StageContext)?.compact ?? false) || width < 340
+}
+
+// A one-line title and the line under it, until they have been measured.
+export const WORDS_GUESS = 66
+/** The room a step has for its content without scrolling; hand `onWords` to the step. */
+export function useRoom() {
+  const [words, onWords] = useState(WORDS_GUESS)
+  const room = useContext(StageContext)?.room
+  return { room: room === undefined ? 0 : room - words, onWords }
+}
 
 interface Rect {
   x: number

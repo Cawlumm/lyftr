@@ -6,7 +6,7 @@ import { useTranslation } from '@lyftr/shared'
 import { haptic } from '../../lib/haptics'
 import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
-import { SoftEllipse } from '../auth/SoftEllipse'
+import { SoftEllipse } from '../ui/SoftEllipse'
 import { HOLD, LIFT, LIFT_BOX, LIFT_FRAMES, PUMP } from '../ui/brand/liftFrames'
 
 const FIGURE_MAX_H = 236

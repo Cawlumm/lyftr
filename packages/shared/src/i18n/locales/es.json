@@ -2539,11 +2539,7 @@
       "title": "¿Cuál es tu objetivo principal?",
       "subtitle": "Adaptaremos tu plan a él.",
       "cta": {
-        "choose": "Elige un objetivo",
-        "build_muscle": "Crear mi plan de músculo",
-        "get_stronger": "Crear mi plan de fuerza",
-        "lose_weight": "Fijar mi ritmo constante",
-        "stay_consistent": "Crear mi rutina"
+        "choose": "Elige un objetivo"
       },
       "options": {
         "build_muscle": {
@@ -2552,11 +2548,11 @@
         },
         "get_stronger": {
           "label": "Ser más fuerte",
-          "detail": "Levantamientos más pesados, mejores marcas"
+          "detail": "Más peso, mejores marcas"
         },
         "lose_weight": {
           "label": "Perder peso",
-          "detail": "Un ritmo constante que puedes mantener. Sin metas extremas"
+          "detail": "A un ritmo que puedas mantener"
         },
         "stay_consistent": {
           "label": "Ser constante",
@@ -2565,18 +2561,17 @@
       }
     },
     "training": {
-      "title": "¿Cómo entrenas?",
-      "subtitle": "Elige lo que es cierto para ti ahora mismo.",
+      "title": "¿Cuántos días por semana?",
+      "subtitle": "Elige un número que puedas mantener.",
       "days": {
-        "label": "Días por semana",
         "option_one": "{{count}} día",
         "option_many": "{{count}} días",
         "option_other": "{{count}} días"
       },
       "experience": {
-        "label": "Experiencia",
+        "label": "¿Has entrenado antes?",
         "new": {
-          "label": "Nuevo en el entrenamiento",
+          "label": "Nunca o casi nada",
           "detail": "Menos de 6 meses"
         },
         "some": {
@@ -2599,25 +2594,25 @@
       },
       "options": {
         "gym": {
-          "label": "Gimnasio completo",
-          "detail": "Máquinas, poleas, barras, mancuernas"
+          "label": "Gimnasio",
+          "detail": "Máquinas, poleas y peso libre"
         },
         "dumbbells": {
-          "label": "Casa con mancuernas",
-          "detail": "Mancuernas, con o sin banco"
+          "label": "Mancuernas",
+          "detail": "En casa, con o sin banco"
         },
         "none": {
           "label": "Sin equipo",
-          "detail": "Solo tú y algo de espacio en el suelo"
+          "detail": "Solo tú y algo de espacio"
         },
         "custom": {
           "label": "Quiero elegir",
-          "detail": "Elige de la lista completa"
+          "detail": "Elige de la lista"
         }
       }
     },
     "equipment": {
-      "title": "¿A qué equipo tienes acceso?",
+      "title": "¿Qué equipo tienes?",
       "subtitle": "Elige todo lo que puedas usar.",
       "choose": "Elige al menos uno"
     },

@@ -1,9 +1,8 @@
 import { useTranslation } from '@lyftr/shared'
-import { ChoiceGroup, ChoiceRow } from '../ui/ChoiceRow'
-import { Arrive } from '../ui/Arrive'
-import { FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
-import { GOAL_CTA_KEYS, GOAL_CTA_NONE_KEY, GOAL_OPTIONS, type Goal } from './options'
+import { GOAL_OPTIONS, type Goal } from './options'
+import { PictureChoices } from './PictureChoices'
+import { useRoom } from './stage'
 import type { StepFrame } from './stepProps'
 
 interface Props extends StepFrame {
@@ -11,35 +10,21 @@ interface Props extends StepFrame {
   onChange: (goal: Goal) => void
 }
 
-// Nothing is picked until the person picks: the button says so, and turns into the goal's own
-// words once they have.
+// Nothing is picked until the person picks, and the button says so.
 export function GoalStep({ goal, onChange, onContinue, error, onRetry, ...frame }: Props) {
   const { t } = useTranslation()
+  const { room, onWords } = useRoom()
   return (
     <OnboardingStep
       {...frame}
       title={t('onboarding.goal.title')}
       subtitle={t('onboarding.goal.subtitle')}
-      cta={{ label: t(goal ? GOAL_CTA_KEYS[goal] : GOAL_CTA_NONE_KEY), onPress: onContinue, disabled: goal === null, arrow: goal !== null }}
+      cta={{ label: t(goal ? 'onboarding.continue' : 'onboarding.goal.cta.choose'), onPress: onContinue, disabled: goal === null, arrow: goal !== null }}
+      onWords={onWords}
       error={error}
       onRetry={onRetry}
     >
-      <ChoiceGroup label={t('onboarding.goal.title')}>
-        {GOAL_OPTIONS.map((o, i) => (
-          <Arrive key={o.value} at={i + 1}>
-            <ChoiceRow
-              testID={`goal-${o.value}`}
-              size="lg"
-              hue={o.hue}
-              label={t(o.labelKey)}
-              detail={t(o.detailKey)}
-              selected={goal === o.value}
-              onPress={() => onChange(o.value)}
-              object={<FlyingObject id={`goal:${o.value}`} part={0} objectKey={o.objectKey} size={104} />}
-            />
-          </Arrive>
-        ))}
-      </ChoiceGroup>
+      <PictureChoices label={t('onboarding.goal.title')} name="goal" part={0} options={GOAL_OPTIONS} value={goal} onChange={onChange} room={room} />
     </OnboardingStep>
   )
 }

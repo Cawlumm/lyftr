@@ -15,10 +15,10 @@ export const PLACE_EQUIPMENT: Record<PresetPlace, readonly string[]> = {
 }
 
 export const PLACE_OPTIONS: readonly ChoiceOption<Place>[] = [
-  { value: 'gym', objectKey: 'cable', hue: 'sky', labelKey: 'onboarding.where.options.gym.label', detailKey: 'onboarding.where.options.gym.detail' },
-  { value: 'dumbbells', objectKey: 'dumbbell', hue: 'peach', labelKey: 'onboarding.where.options.dumbbells.label', detailKey: 'onboarding.where.options.dumbbells.detail' },
-  { value: 'none', objectKey: 'bodyweight', hue: 'mint', labelKey: 'onboarding.where.options.none.label', detailKey: 'onboarding.where.options.none.detail' },
-  { value: 'custom', objectKey: 'other', hue: 'butter', labelKey: 'onboarding.where.options.custom.label', detailKey: 'onboarding.where.options.custom.detail' },
+  { value: 'gym', objectKey: 'cable', labelKey: 'onboarding.where.options.gym.label', detailKey: 'onboarding.where.options.gym.detail' },
+  { value: 'dumbbells', objectKey: 'dumbbell', labelKey: 'onboarding.where.options.dumbbells.label', detailKey: 'onboarding.where.options.dumbbells.detail' },
+  { value: 'none', objectKey: 'bodyweight', labelKey: 'onboarding.where.options.none.label', detailKey: 'onboarding.where.options.none.detail' },
+  { value: 'custom', objectKey: 'other', labelKey: 'onboarding.where.options.custom.label', detailKey: 'onboarding.where.options.custom.detail' },
 ]
 
 // The button says what is still missing, then what it does.

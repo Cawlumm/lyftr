@@ -3,8 +3,8 @@ import { AccessibilityInfo, Platform, ScrollView, View, type Text } from 'react-
 import Animated from 'react-native-reanimated'
 import { Arrive, useLayer } from '../ui/Arrive'
 import { AppText } from '../ui/Typography'
-import { BODY_GAP, BODY_TOP } from './bodyLayout'
-import { useStage } from './stage'
+import { BODY_BOTTOM, BODY_GAP, BODY_TOP } from './bodyLayout'
+import { useCompact } from './stage'
 import { useLeaving } from './useLeaving'
 
 export interface BodyProps {
@@ -34,11 +34,11 @@ function useAnnounce(title: string) {
 // What a step asks or shows: the question, one line under it, and its content, which scrolls.
 export function OnboardingBody({ title, subtitle, titleDelay, onWords, children }: BodyProps) {
   const leaving = useLeaving()
-  const compact = useStage()?.compact ?? false
+  const compact = useCompact()
   const heading = useAnnounce(title)
   return (
     <Animated.View style={[{ flex: 1 }, leaving]}>
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: BODY_BOTTOM }}>
         <View style={{ paddingTop: BODY_TOP, gap: BODY_GAP }}>
           <View onLayout={onWords ? (e) => onWords(e.nativeEvent.layout.height) : undefined}>
             <Arrive at={0} delay={titleDelay}>

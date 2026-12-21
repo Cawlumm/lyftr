@@ -29,7 +29,7 @@ export const useArriving = () => useContext(ArrivingContext)
 
 // One block of a screen arriving: it fades in and springs up into place, `at` its turn in reading
 // order. It is there, and takes taps, from the first frame. Outside a moving one it is a plain view.
-export function Arrive({ at, delay, children, className }: { at: number; /** Its own start, ms, in place of its turn's. */ delay?: number; children: ReactNode; className?: string }) {
+export function Arrive({ at, delay, fill = false, children, className }: { at: number; /** Its own start, ms, in place of its turn's. */ delay?: number; /** Takes the height its parent gives it. */ fill?: boolean; children: ReactNode; className?: string }) {
   const layer = useLayer()
   const { reduced } = useMotion()
   const n = Math.min(at, M.arrive.y.length - 1)
@@ -51,7 +51,7 @@ export function Arrive({ at, delay, children, className }: { at: number; /** Its
   const moving = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: y.value }] }))
   return (
     <ArrivingContext.Provider value={y}>
-      <Animated.View style={moving}>{className ? <View className={className}>{children}</View> : children}</Animated.View>
+      <Animated.View style={fill ? [{ flex: 1 }, moving] : moving}>{className ? <View className={className}>{children}</View> : children}</Animated.View>
     </ArrivingContext.Provider>
   )
 }

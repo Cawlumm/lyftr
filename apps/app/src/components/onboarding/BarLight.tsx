@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
 import { useTheme } from '../../theme/useTheme'
-import { SoftEllipse } from '../auth/SoftEllipse'
+import { SoftEllipse } from '../ui/SoftEllipse'
 import type { BarValues } from '../ui/lyftrBar/useLyftrBar'
 import { BAR_LIGHT } from '../ui/objects/hues'
 

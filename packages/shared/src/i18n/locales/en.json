@@ -2451,11 +2451,7 @@
       "title": "What's your main goal?",
       "subtitle": "We'll shape your plan around it.",
       "cta": {
-        "choose": "Choose a goal",
-        "build_muscle": "Build my muscle plan",
-        "get_stronger": "Build my strength plan",
-        "lose_weight": "Set my steady pace",
-        "stay_consistent": "Build my routine"
+        "choose": "Choose a goal"
       },
       "options": {
         "build_muscle": {
@@ -2468,7 +2464,7 @@
         },
         "lose_weight": {
           "label": "Lose weight",
-          "detail": "A steady pace you can keep. No crash targets"
+          "detail": "A steady pace you can keep"
         },
         "stay_consistent": {
           "label": "Stay consistent",
@@ -2477,15 +2473,14 @@
       }
     },
     "training": {
-      "title": "How do you train?",
-      "subtitle": "Pick what is true for you right now.",
+      "title": "How many days a week?",
+      "subtitle": "Pick a number you can keep up.",
       "days": {
-        "label": "Days per week",
         "option_one": "{{count}} day",
         "option_other": "{{count}} days"
       },
       "experience": {
-        "label": "Experience",
+        "label": "Have you lifted before?",
         "new": {
           "label": "New to lifting",
           "detail": "Under 6 months"
@@ -2511,11 +2506,11 @@
       "options": {
         "gym": {
           "label": "Full gym",
-          "detail": "Machines, cables, barbells, dumbbells"
+          "detail": "Machines, cables and free weights"
         },
         "dumbbells": {
-          "label": "Home with dumbbells",
-          "detail": "Dumbbells, with or without a bench"
+          "label": "Dumbbells",
+          "detail": "At home, with or without a bench"
         },
         "none": {
           "label": "No equipment",
@@ -2528,8 +2523,8 @@
       }
     },
     "equipment": {
-      "title": "What do you have access to?",
-      "subtitle": "Pick everything you can use.",
+      "title": "What can you use?",
+      "subtitle": "Pick everything you have.",
       "choose": "Choose at least one"
     },
     "plan": {

@@ -16,7 +16,7 @@ import { AppText } from '../ui/Typography'
 import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
 import { useMascotHome } from './MascotStage'
-import { SoftEllipse } from './SoftEllipse'
+import { SoftEllipse } from '../ui/SoftEllipse'
 
 function warm(...sources: Parameters<typeof Image.resolveAssetSource>[0][]) {
   for (const source of sources) {

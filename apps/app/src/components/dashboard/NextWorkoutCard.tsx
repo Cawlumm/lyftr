@@ -8,7 +8,7 @@ import { ArrowRight, Play } from '../ui/icons'
 import { PRESS, TOUCH_MIN, interactive } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import type { ObjectKey } from '../ui/objects'
-import { HUES } from '../ui/objects/hues'
+import { CARD_TINT } from '../ui/objects/hues'
 import { haptic } from '../../lib/haptics'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { useTheme } from '../../theme/useTheme'
@@ -47,7 +47,7 @@ function Frame({ label, title, hint, object, onTitle, primary, secondary, error 
     <View testID="home-next" className="overflow-hidden rounded-[20px] border border-surface-border bg-surface-raised p-[18px]">
       <LinearGradient
         pointerEvents="none"
-        colors={[colors.raised, isDark ? HUES.sky.dark.fill : HUES.sky.light.fill]}
+        colors={[colors.raised, CARD_TINT[isDark ? 'dark' : 'light']]}
         locations={[0.3, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}

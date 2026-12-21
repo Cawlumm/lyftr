@@ -76,7 +76,7 @@ const reopen = async (view: Awaited<ReturnType<typeof open>>) => {
 }
 async function pickGoal() {
   await press(screen.getByRole('radio', { name: /^Build muscle/ }))
-  await press(cta('Build my muscle plan'))
+  await press(cta('Continue'))
 }
 async function toWhere() {
   await skip()
@@ -130,7 +130,7 @@ describe('OnboardingScreen', () => {
     update.mockImplementationOnce(() => new Promise<void>((r) => { release = r }))
     await open()
     await pickGoal()
-    expect(heading('How do you train?')).toBeTruthy()
+    expect(heading('How many days a week?')).toBeTruthy()
     await press(screen.getByRole('radio', { name: '4 days' }))
     await press(cta('Continue'))
     // One request at a time: the second answer waits for the first.
@@ -144,7 +144,7 @@ describe('OnboardingScreen', () => {
     update.mockRejectedValueOnce(http(500, 'boom'))
     await open()
     await pickGoal()
-    expect(heading('How do you train?')).toBeTruthy()
+    expect(heading('How many days a week?')).toBeTruthy()
     expect(screen.getByText('boom')).toBeTruthy()
     await press(cta('Try again'))
     expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle' })
@@ -165,7 +165,7 @@ describe('OnboardingScreen', () => {
     await open()
     await pickGoal()
     await press(cta('Continue'))
-    expect(heading('How do you train?')).toBeTruthy()
+    expect(heading('How many days a week?')).toBeTruthy()
     expect(update).toHaveBeenCalledTimes(1)
   })
 })
@@ -176,7 +176,7 @@ describe('Where do you train?', () => {
     await open()
     await toWhere()
     expect(cta('Choose a place').props.accessibilityState.disabled).toBe(true)
-    await press(screen.getByRole('radio', { name: /^Home with dumbbells/ }))
+    await press(screen.getByRole('radio', { name: /^Dumbbells/ }))
     await press(cta('Build my plan'))
     expect(update).toHaveBeenLastCalledWith({ equipment: ['body-only', 'dumbbell'], weight_unit: 'kg' })
     expect(createStarter.mock.calls[0][0]).toMatchObject({ equipment: ['body-only', 'dumbbell'] })
@@ -195,7 +195,7 @@ describe('Where do you train?', () => {
     await toWhere()
     await press(screen.getByRole('radio', { name: /^Let me choose/ }))
     await press(cta('Choose equipment'))
-    expect(heading('What do you have access to?')).toBeTruthy()
+    expect(heading('What can you use?')).toBeTruthy()
     expect(screen.getByRole('progressbar').props.accessibilityLabel).toBe('Step 3 of 5')
     expect(update).not.toHaveBeenCalled()
     expect(cta('Choose at least one').props.accessibilityState.disabled).toBe(true)
@@ -207,16 +207,12 @@ describe('Where do you train?', () => {
     expect(update).toHaveBeenLastCalledWith({ equipment: ['barbell'], weight_unit: 'lbs' })
   })
 
-  it('the list folds to six, and a pick past the cut stays in view', async () => {
+  it('the list shows all ten at once', async () => {
     await open()
     await toWhere()
     await press(screen.getByRole('radio', { name: /^Let me choose/ }))
     await press(cta('Choose equipment'))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(6)
-    await press(screen.getByRole('button', { name: /more/i }))
-    await press(screen.getByRole('checkbox', { name: /Med Ball/ }))
-    await press(cta('Show less'))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(7)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
   })
 })
 
@@ -363,10 +359,10 @@ describe('coming back', () => {
     const view = await open()
     await pickGoal()
     await skip()
-    await press(screen.getByRole('radio', { name: /^Home with dumbbells/ }))
+    await press(screen.getByRole('radio', { name: /^Dumbbells/ }))
     await reopen(view)
     expect(heading('Where do you train?')).toBeTruthy()
-    expect(screen.getByRole('radio', { name: /^Home with dumbbells/ }).props.accessibilityState.checked).toBe(true)
+    expect(screen.getByRole('radio', { name: /^Dumbbells/ }).props.accessibilityState.checked).toBe(true)
   })
 
   it('a reload while building asks for the same plan', async () => {

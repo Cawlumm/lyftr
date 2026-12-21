@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native'
 import type { Program, StarterPlanRequest } from '@lyftr/shared'
-import { DAYS_OPTIONS, EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_CTA_KEYS, GOAL_OPTIONS, objectForEquipment } from './options'
+import { DAYS_OPTIONS, EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS, objectForEquipment } from './options'
 import { PLACE_EQUIPMENT } from './places'
 import { canContinue, EMPTY_ANSWERS, flowReducer, initialFlow, stepPayload, STEPS, useOnboardingFlow, type FlowState } from './useOnboardingFlow'
 
@@ -113,8 +113,8 @@ describe('useOnboardingFlow', () => {
 })
 
 describe('options', () => {
-  it('every goal has a CTA key and a distinct value', () => {
-    expect(GOAL_OPTIONS.map((o) => o.value).sort()).toEqual(Object.keys(GOAL_CTA_KEYS).sort())
+  it('the goals are the four the server knows', () => {
+    expect(GOAL_OPTIONS.map((o) => o.value).sort()).toEqual(['build_muscle', 'get_stronger', 'lose_weight', 'stay_consistent'])
   })
   it('days are 2 to 6', () => expect([...DAYS_OPTIONS]).toEqual([2, 3, 4, 5, 6]))
   it('lists carry labels, and the goal and experience rows carry details', () => {

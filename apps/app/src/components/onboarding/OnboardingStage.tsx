@@ -13,8 +13,8 @@ import type { ObjectKey } from '../ui/objects'
 import { AnswerFlight } from './AnswerFlight'
 import { BarLight } from './BarLight'
 import { bigHome, headerHome, isCompact, type Point, type StageSize } from './barPath'
-import { BODY_GAP, BODY_TOP } from './bodyLayout'
-import { rectIn, StageContext, type FlightOrigin, type Stage, type ViewNode } from './stage'
+import { BODY_BOTTOM, BODY_GAP, BODY_TOP, FOOTER } from './bodyLayout'
+import { rectIn, StageContext, WORDS_GUESS, type FlightOrigin, type Stage, type ViewNode } from './stage'
 import { StepLayers } from './StepLayers'
 import { useBarMoves } from './useBarMoves'
 import { STEPS, type StepKey } from './useOnboardingFlow'
@@ -24,8 +24,6 @@ export type Part = 'answer' | 'skip' | null
 
 const PARTS = [0, 1, 2] as const
 const KIND: Record<string, PartKind> = { answer: 1, skip: 2 }
-// The words of a step before they have been measured: a one-line title and the line under it.
-const WORDS_GUESS = 66
 const CAPTION_GAP = 26
 // The barbell of the app mark on the sign-up screen: its centre, and its length inside the 48px tile.
 const MARK = { x: 44, y: 56, width: 33 }
@@ -168,6 +166,7 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
     () => ({
       headerBand: header.band,
       compact: isCompact(size),
+      room: size.height - size.top - size.bottom - header.band - BODY_TOP - BODY_GAP - BODY_BOTTOM - FOOTER,
       origins: registry,
       parts: bar.parts,
       flights,

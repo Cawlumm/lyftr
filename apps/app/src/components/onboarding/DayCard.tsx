@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import { countParams, dayLabel, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
 import { AppText } from '../ui/Typography'
-import { HUES } from '../ui/objects/hues'
+import { CARD_TINT } from '../ui/objects/hues'
 import { useTheme } from '../../theme/useTheme'
 import { OptionObject } from './OptionObject'
 import { objectForEquipment } from './options'
@@ -15,7 +15,7 @@ function ExerciseRow({ ex }: { ex: ProgramExercise }) {
   const targets = setTargets(ex, t)
   return (
     <View testID="plan-exercise" accessible accessibilityRole="text" accessibilityLabel={`${ex.exercise?.name}, ${targets}`} className="flex-row items-center gap-3.5 border-t border-surface-border px-4 py-[11px]">
-      <View className="h-11 w-11 items-center justify-center rounded-xl" style={{ backgroundColor: isDark ? HUES.sky.dark.fill : colors.muted }}>
+      <View className="h-11 w-11 items-center justify-center rounded-xl" style={{ backgroundColor: isDark ? CARD_TINT.dark : colors.muted }}>
         <OptionObject objectKey={objectForEquipment(ex.exercise?.equipment)} size={38} />
       </View>
       <View className="flex-1">
