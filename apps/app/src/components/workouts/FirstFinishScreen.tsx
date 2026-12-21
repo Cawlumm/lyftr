@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { Redirect, router } from 'expo-router'
 import { countParams, daysBetween, formatNumber, suggestNextDay, upcomingDayLabel, useTranslation } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
@@ -7,41 +7,10 @@ import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFirstFinish, type FirstFinish } from '../../lib/firstFinish'
 import { useTheme } from '../../theme/useTheme'
 import { AuthFrame } from '../auth/AuthFrame'
-import { SoftEllipse } from '../auth/SoftEllipse'
 import { AppText, Button } from '../ui'
-import { BRAND_IMAGES, MASCOT_LIFT_FIGURE } from '../ui/brand'
-import { HIDDEN } from '../ui/hidden'
 import { ChevronRight, Smartphone, TrendingUp } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
-
-const FIGURE_MAX_H = 228
-const FIGURE_H = MASCOT_LIFT_FIGURE.bottom - MASCOT_LIFT_FIGURE.top
-const SHADOW_ROOM = 14
-
-// The buddy with the bar overhead, on its glow and shadow. Sized from the window's height, so the
-// numbers and the next workout stay on a short screen.
-function LiftBuddy() {
-  const { isDark } = useTheme()
-  const { height, width } = useWindowDimensions()
-  const figure = Math.min(FIGURE_MAX_H, height * (height < 700 ? 0.19 : 0.27), (width - 40) * FIGURE_H)
-  const size = figure / FIGURE_H
-  const glow = size * 1.4
-  const shadowW = size * MASCOT_LIFT_FIGURE.feetWidth * 1.4
-  const shadowH = shadowW * 0.16
-  return (
-    <View {...HIDDEN} pointerEvents="none" style={{ width: size, height: figure + SHADOW_ROOM, alignSelf: 'center' }}>
-      <SoftEllipse width={glow} height={glow} color={isDark ? '#22B8CF' : '#FFFFFF'} opacity={isDark ? 0.2 : 0.6} style={{ left: (size - glow) / 2, top: (figure - glow) / 2 }} />
-      <SoftEllipse
-        width={shadowW}
-        height={shadowH}
-        color={isDark ? '#000000' : '#143C6E'}
-        opacity={isDark ? 0.55 : 0.3}
-        style={{ left: size * MASCOT_LIFT_FIGURE.feetCenter - shadowW / 2, top: figure - shadowH * 0.6 }}
-      />
-      <Image source={BRAND_IMAGES.mascotBuddyLift} style={{ position: 'absolute', top: -size * MASCOT_LIFT_FIGURE.top, width: size, height: size }} resizeMode="contain" />
-    </View>
-  )
-}
+import { MascotLift } from './MascotLift'
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -84,7 +53,7 @@ function Finished({ finish }: { finish: FirstFinish }) {
   return (
     <AuthFrame hero>
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 28, paddingBottom: 16 }}>
-        <LiftBuddy />
+        <MascotLift />
         <AppText variant="title" headingLevel={1} className="mt-3 text-center text-[32px] leading-[38px]" style={{ letterSpacing: -0.6 }}>
           {t(share === 'some' ? 'workouts.finished.titleStart' : 'workouts.finished.title')}
         </AppText>
