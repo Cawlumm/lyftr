@@ -6,49 +6,53 @@ import { isHome, isOnboarding, registerFreshUser, signInAs } from './onboardingH
 // settings.onboarded_at is set; every other spec finishes it through onboardingHelpers, so this
 // is the one place the screens themselves are walked. Strings are en.json's onboarding.*.
 //
-// Six steps: goal, training, equipment, units, building, plan. The goal is the only required
-// question. Building is not a question: it asks the server for a starter plan and moves on by
-// itself (its plates animation holds it for about 2.4 s even on an instant server, and its caption
-// changes with the beats, so assertions wait on the step's heading and the Plan heading, never on
-// caption text). The e2e
-// stack's catalog is the oedb stub: only barbell or barbell + dumbbell builds a plan (3 days);
-// any other equipment answers 422 STARTER_UNAVAILABLE.
+// Five steps: goal, days and experience, place, building, the first workout. The goal and the place
+// have to be picked or skipped. Building is not a question: it asks the server for a starter plan and
+// moves on by itself, so assertions wait on headings, never on its captions. The e2e stack's catalog
+// is the oedb stub: only barbell, or barbell and dumbbell, builds a plan (3 days), so a plan is asked
+// for through "Let me choose".
 test.use({ storageState: { cookies: [], origins: [] } })
 
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
 const radio = (page: Page, label: RegExp) => page.getByRole('radio', { name: label })
-const progress = (page: Page, n: number) => page.getByRole('progressbar', { name: `Step ${n} of 6` })
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+const progress = (page: Page, n: number) => page.getByRole('progressbar', { name: `Step ${n} of 5` })
 const SLOW = { timeout: 20_000 }
+
+const GOAL = "What's your main goal?"
+const DAYS = 'How many days a week?'
+const PLACE = 'Where do you train?'
 
 async function pickGoal(page: Page) {
   await radio(page, /^Build muscle/).click()
-  await page.getByRole('button', { name: 'Build my muscle plan' }).click()
-  await expect(title(page, 'How do you train?')).toBeVisible()
+  await press(page, 'Continue')
+  await expect(title(page, DAYS)).toBeVisible()
 }
 
-// From training to the units step with the given equipment picked.
-async function toUnits(page: Page, equipment: string[]) {
+async function toPlace(page: Page) {
+  await pickGoal(page)
   await radio(page, /^3 days$/).click()
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(title(page, 'What do you have access to?')).toBeVisible()
-  for (const name of equipment) await page.getByRole('checkbox', { name, exact: true }).click()
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(title(page, 'Which units do you use?')).toBeVisible()
-  await expect(progress(page, 4)).toBeVisible()
+  await radio(page, /^New to lifting/).click()
+  await press(page, 'Continue')
+  await expect(title(page, PLACE)).toBeVisible()
 }
 
-// From the units step's Continue: building moves on by itself once the server has built the plan
-// and the animation has played; no Back, no Skip. Ends on the Plan step with the starter program.
-async function expectBuiltPlan(page: Page) {
-  await expect(title(page, 'Building your plan')).toBeVisible(SLOW)
+// The list behind "Let me choose", with the two the stub can build from.
+async function chooseEquipment(page: Page) {
+  await radio(page, /^Let me choose/).click()
+  await press(page, 'Choose equipment')
+  await expect(title(page, 'What can you use?')).toBeVisible()
+  await expect(page.getByRole('checkbox')).toHaveCount(10)
+  await expect(page.getByRole('button', { name: 'Choose at least one' })).toBeDisabled()
+  for (const name of ['Barbell', 'Dumbbell']) await page.getByRole('checkbox', { name, exact: true }).click()
+}
+
+async function expectFirstWorkout(page: Page) {
+  await expect(title(page, 'Your first workout')).toBeVisible(SLOW)
   await expect(progress(page, 5)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-
-  await expect(title(page, 'Your plan is ready')).toBeVisible(SLOW)
-  await expect(progress(page, 6)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible()
-  await expect(page.getByTestId('plan-day')).toHaveCount(3)
+  await expect(page.getByTestId('plan-day')).toHaveCount(1)
+  expect(await page.getByTestId('plan-exercise').count()).toBeGreaterThan(0)
 }
 
 test('a new account registers into onboarding, answers, and lands on Home for good', { tag: '@mobile' }, async ({ page }) => {
@@ -58,45 +62,34 @@ test('a new account registers into onboarding, answers, and lands on Home for go
   await page.getByLabel('Confirm password', { exact: true }).filter({ visible: true }).fill('password123')
   await page.getByRole('button', { name: /create account/i }).click()
 
-  await page.waitForURL(isOnboarding)
+  await expect(title(page, GOAL)).toBeVisible(SLOW)
+  expect(isOnboarding(page.url())).toBe(true)
   const token = await page.evaluate(() => localStorage.getItem('access_token'))
   if (token) recordCreatedUser(token)
 
-  // Goal: nothing is preselected, so there is nothing to continue with yet.
-  await expect(title(page, "What's your main goal?")).toBeVisible()
+  // Nothing is preselected, so there is nothing to continue with yet.
   await expect(progress(page, 1)).toBeVisible()
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Choose a goal' })).toBeDisabled()
-
-  // Picking a goal names the action after it and enables it.
   await radio(page, /^Build muscle/).click()
   await expect(radio(page, /^Build muscle/)).toBeChecked()
-  await expect(page.getByRole('button', { name: 'Choose a goal' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Build my muscle plan' }).click()
+  await press(page, 'Continue')
 
-  await expect(title(page, 'How do you train?')).toBeVisible()
+  await expect(title(page, DAYS)).toBeVisible()
   await expect(progress(page, 2)).toBeVisible()
   await radio(page, /^3 days$/).click()
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await radio(page, /^New to lifting/).click()
+  await press(page, 'Continue')
 
-  await expect(title(page, 'What do you have access to?')).toBeVisible()
+  await expect(title(page, PLACE)).toBeVisible()
   await expect(progress(page, 3)).toBeVisible()
-  await page.getByRole('checkbox', { name: 'Barbell', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Dumbbell', exact: true }).click()
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Choose a place' })).toBeDisabled()
+  await chooseEquipment(page)
+  await press(page, 'Build my plan')
 
-  // Units: one is always shown picked (the device default); choose kilograms.
-  await expect(title(page, 'Which units do you use?')).toBeVisible()
-  await expect(progress(page, 4)).toBeVisible()
-  await expect(page.getByRole('radio', { checked: true })).toHaveCount(1)
-  await radio(page, /^Kilograms/).click()
-  await expect(radio(page, /^Kilograms/)).toBeChecked()
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
-
-  await expectBuiltPlan(page)
-  await page.getByRole('button', { name: 'Go to Today' }).click()
-
-  await page.waitForURL(isHome)
+  await expectFirstWorkout(page)
+  await press(page, 'Not now')
+  await expect.poll(() => isHome(page.url())).toBe(true)
   await expect(page.getByRole('navigation')).toBeVisible()
 
   // Done is saved on the account, not in the tab: a reload does not send it back.
@@ -104,23 +97,22 @@ test('a new account registers into onboarding, answers, and lands on Home for go
   await expect(page.getByRole('navigation')).toBeVisible()
   expect(isHome(page.url())).toBe(true)
   await page.goto('/onboarding')
-  await page.waitForURL(isHome)
+  await expect.poll(() => isHome(page.url())).toBe(true)
 })
 
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
-  test('the plan still builds and the flow reaches Home', async ({ page, request }) => {
+  test('the plan still builds, and Start opens its first workout', async ({ page, request }) => {
     const user = await registerFreshUser(request, 'onb-rm')
     await signInAs(page, user)
     await page.goto('/onboarding')
-    await pickGoal(page)
-    await toUnits(page, ['Barbell', 'Dumbbell'])
-    await page.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expectBuiltPlan(page)
-    await page.getByRole('button', { name: 'Go to Today' }).click()
-    await page.waitForURL(isHome)
-    await expect(page.getByRole('navigation')).toBeVisible()
+    await toPlace(page)
+    await chooseEquipment(page)
+    await press(page, 'Build my plan')
+    await expectFirstWorkout(page)
+    await press(page, 'Start workout')
+    await expect.poll(() => new URL(page.url()).pathname, SLOW).toBe('/workouts/active')
   })
 })
 
@@ -134,69 +126,63 @@ test.describe('with an account that has not onboarded', () => {
 
   test('any app address opens onboarding, and Back returns to the answer', async ({ page }) => {
     await page.goto('/workouts')
-    await page.waitForURL(isOnboarding)
-    await expect(title(page, "What's your main goal?")).toBeVisible()
+    await expect(title(page, GOAL)).toBeVisible(SLOW)
+    expect(isOnboarding(page.url())).toBe(true)
     // Nothing before the first step to go back to.
     await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
 
     await radio(page, /^Get stronger/).click()
-    await page.getByRole('button', { name: 'Build my strength plan' }).click()
-    await expect(title(page, 'How do you train?')).toBeVisible()
-
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
-    await expect(title(page, "What's your main goal?")).toBeVisible()
+    await press(page, 'Continue')
+    await expect(title(page, DAYS)).toBeVisible()
+    await press(page, 'Back')
+    await expect(title(page, GOAL)).toBeVisible()
     await expect(radio(page, /^Get stronger/)).toBeChecked()
     expect(isOnboarding(page.url())).toBe(true)
   })
 
-  test('units carry on with the default, and Skip leaves the step', async ({ page }) => {
+  test('a plan that cannot be built keeps the answers, and nobody is stuck', async ({ page }) => {
+    await page.route(/\/programs\/starter/, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 422, json: { error: 'no plan fits', code: 'STARTER_UNAVAILABLE' } })
+        : route.continue(),
+    )
     await page.goto('/onboarding')
-    await pickGoal(page)
-    await page.getByRole('button', { name: 'Skip', exact: true }).click()
-    await expect(title(page, 'What do you have access to?')).toBeVisible()
-    await page.getByRole('button', { name: 'Skip', exact: true }).click()
-    await expect(title(page, 'Which units do you use?')).toBeVisible()
-    await expect(progress(page, 4)).toBeVisible()
-    await expect(page.getByRole('radio', { checked: true })).toHaveCount(1)
-    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible()
-  })
+    await toPlace(page)
+    await radio(page, /^Full gym/).click()
+    await press(page, 'Build my plan')
 
-  test('a plan that cannot be built says so, and Skip carries on without a program', async ({ page }) => {
-    await page.goto('/onboarding')
-    await pickGoal(page)
-    await toUnits(page, ['Cable'])
-    await page.getByRole('button', { name: 'Continue', exact: true }).click()
-
-    // The stub catalog has no cable plan: 422 STARTER_UNAVAILABLE, shown on the building step.
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible(SLOW)
-    await expect(page.getByRole('alert')).toBeVisible()
-    await expect(title(page, 'Building your plan')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(0)
+    await expect(title(page, 'No plan yet')).toBeVisible(SLOW)
+    await expect(page.getByRole('alert').filter({ visible: true })).toBeVisible()
+    for (const said of ['Build muscle', '3 days', 'Full gym']) await expect(page.getByText(said, { exact: true })).toBeVisible()
 
     // Trying again fails the same way and does not trap anyone.
-    await page.getByRole('button', { name: 'Try again' }).click()
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible(SLOW)
+    await press(page, 'Try again')
+    await expect(title(page, 'No plan yet')).toBeVisible(SLOW)
+    await press(page, 'Change my answers')
+    await expect(radio(page, /^Full gym/)).toBeChecked()
+    await press(page, 'Build my plan')
+    await expect(title(page, 'No plan yet')).toBeVisible(SLOW)
 
-    await page.getByRole('button', { name: "Skip. I'll build my own later" }).click()
-    await expect(title(page, 'Your plan is ready')).toBeVisible()
-    await expect(progress(page, 6)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-    await expect(page.getByTestId('plan-day')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Starter plan' })).toHaveCount(0)
-    // With no program the plan reads the answers back.
-    await expect(page.getByLabel('Equipment: Cable')).toBeVisible()
-
-    await page.getByRole('button', { name: 'Go to Today' }).click()
-    await page.waitForURL(isHome)
+    await press(page, 'Continue without a plan')
+    await expect.poll(() => isHome(page.url()), SLOW).toBe(true)
     await expect(page.getByRole('navigation')).toBeVisible()
   })
 
-  test('refreshing on /onboarding stays on /onboarding', async ({ page }) => {
+  // Pictures that lost a race with their own preload stayed grey for good after a reload.
+  test('refreshing on /onboarding stays there, with every picture drawn', async ({ page }) => {
     await page.goto('/onboarding')
-    await expect(title(page, "What's your main goal?")).toBeVisible()
-    await page.reload()
-    await expect(title(page, "What's your main goal?")).toBeVisible()
+    await expect(title(page, GOAL)).toBeVisible(SLOW)
+    for (let i = 0; i < 3; i++) {
+      await page.reload()
+      await expect(title(page, GOAL)).toBeVisible(SLOW)
+      const faint = () => page.getByTestId('option-object-image').evaluateAll((all) => all.filter((el) => {
+        let opacity = 1
+        for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity)
+        return opacity < 0.9
+      }).length)
+      await expect(page.getByTestId('option-object-image')).toHaveCount(4)
+      await expect.poll(faint).toBe(0)
+    }
     expect(isOnboarding(page.url())).toBe(true)
   })
 })
