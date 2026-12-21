@@ -51,10 +51,12 @@ export function PlanArrival({ card, children }: { card: ReactNode; children: Rea
   }
   return (
     <ArrivingContext.Provider value>
-      <View ref={node} collapsable={false}>
-        <Animated.View style={[{ transformOrigin: 'top' }, cardStyle]}>{card}</Animated.View>
+      <View>
+        <View ref={node} collapsable={false}>
+          <Animated.View style={[{ transformOrigin: 'top' }, cardStyle]}>{card}</Animated.View>
+        </View>
+        <Animated.View style={restStyle}>{children}</Animated.View>
       </View>
-      <Animated.View style={restStyle}>{children}</Animated.View>
     </ArrivingContext.Provider>
   )
 }

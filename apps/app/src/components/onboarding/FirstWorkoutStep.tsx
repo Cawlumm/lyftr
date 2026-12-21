@@ -5,6 +5,7 @@ import { STEP_MOTION } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { ChevronRight, Play } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
+import { CHOICE } from '../ui/objects/hues'
 import { Sheet } from '../ui/Sheet'
 import { AppText } from '../ui/Typography'
 import { DayCard } from './DayCard'
@@ -37,13 +38,12 @@ function daysAfter(program: Program, day: ProgramDay): ProgramDay[] {
 // away, and a button that starts it. A skipped question is described by what the plan assumed.
 export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart, onNotNow, busy, error, onRetry, step, total }: Props) {
   const { t } = useTranslation()
-  const { accent, colors } = useTheme()
+  const { accent, colors, isDark } = useTheme()
   const [open, setOpen] = useState(false)
   const titleId = useId()
   const first = nextStartableDay([program])?.day
   if (!first) return null
   const rest = daysAfter(program, first)
-  const name = dayLabel(first, first.order_index)
   const other: WeightUnit = unit === 'kg' ? 'lbs' : 'kg'
   const madeFor = t(`onboarding.plan.madeFor.${answers.experience ?? ASSUMED.experience}.${answers.place ?? 'none'}`)
   return (
@@ -53,20 +53,20 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
         total={total}
         title={t('onboarding.plan.title')}
         subtitle={`${t('onboarding.plan.day', { total: answers.days_per_week ?? ASSUMED.days_per_week })} ${madeFor}`}
-        cta={{ label: t('onboarding.plan.start', { day: name }), onPress: () => onStart(first), busy, icon: Play }}
+        cta={{ label: t('onboarding.plan.start'), onPress: () => onStart(first), busy, icon: Play }}
         others={[{ label: t('onboarding.plan.notNow'), onPress: onNotNow, disabled: busy }]}
         error={error}
         onRetry={onRetry}
         titleDelay={STEP_MOTION.card.titleDelay}
       >
         <PlanArrival card={<DayCard day={first} />}>
-          <View className="gap-3 pt-3">
+          <View className="mt-3 overflow-hidden rounded-[20px] border bg-surface-raised" style={{ borderColor: CHOICE[isDark ? 'dark' : 'light'].edge }}>
             {rest.length > 0 ? (
               <Pressable
                 testID="plan-rest"
                 accessibilityRole="button"
                 onPress={() => setOpen(true)}
-                className={`min-h-[52px] flex-row items-center justify-between gap-3 rounded-[20px] border border-surface-border bg-surface-raised px-4 py-3 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
+                className={`min-h-[52px] flex-row items-center justify-between gap-3 border-b border-surface-border px-4 py-3 ${PRESS.control} ${interactive('hover:bg-surface-muted', { inset: true })}`}
               >
                 <AppText variant="bodySemibold" className="flex-1 text-sm" numberOfLines={2}>
                   {t('onboarding.plan.then', { days: rest.map((d) => dayLabel(d, d.order_index)).join(', ') })}
@@ -74,8 +74,8 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
                 <ChevronRight size={18} color={colors.txMuted} />
               </Pressable>
             ) : null}
-            <View className="flex-row items-center justify-between pl-1">
-              <AppText variant="bodySemibold" color="secondary" className="text-sm">{t('onboarding.plan.weights', { unit: weightShort(unit) })}</AppText>
+            <View className="min-h-12 flex-row items-center justify-between pl-4 pr-2">
+              <AppText variant="bodySemibold" className="shrink text-sm">{t('onboarding.plan.weights', { unit: weightShort(unit) })}</AppText>
               <Pressable
                 testID="plan-unit"
                 accessibilityRole="button"

@@ -23,7 +23,7 @@ export function ChoiceRow({ compact = false, object, ...choice }: ChoiceProps & 
         <ChoiceArt size={dim.art}>{object}</ChoiceArt>
       </View>
       <View className="grow justify-center py-3" style={{ paddingLeft: 18, paddingRight: dim.clear, minHeight: dim.height }}>
-        <AppText variant="heading" className="text-[19px] leading-[23px]">{choice.label}</AppText>
+        <AppText variant="heading" style={{ fontSize: 19, lineHeight: 23, letterSpacing: -0.3 }}>{choice.label}</AppText>
         {choice.detail ? <AppText variant="caption" className="mt-0.5 text-[13px] leading-[17px]" style={choice.selected ? { color: colors.txPrimary } : undefined}>{choice.detail}</AppText> : null}
       </View>
       <ChoiceMark inset={dim.mark} />

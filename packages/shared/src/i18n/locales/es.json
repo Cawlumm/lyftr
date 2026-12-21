@@ -2662,7 +2662,7 @@
       "weights": "Pesos en {{unit}}",
       "change": "Cambiar",
       "changeTo": "Cambiar los pesos a {{unit}}",
-      "start": "Empezar {{day}}",
+      "start": "Empezar entrenamiento",
       "notNow": "Ahora no"
     },
     "building": {

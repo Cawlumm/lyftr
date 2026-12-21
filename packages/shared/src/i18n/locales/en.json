@@ -2568,7 +2568,7 @@
       "weights": "Weights in {{unit}}",
       "change": "Change",
       "changeTo": "Change weights to {{unit}}",
-      "start": "Start {{day}}",
+      "start": "Start workout",
       "notNow": "Not now"
     },
     "building": {

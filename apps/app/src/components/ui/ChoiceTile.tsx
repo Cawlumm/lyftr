@@ -27,7 +27,7 @@ export function ChoiceTile({ height, art, compact = false, object, ...choice }: 
         <ChoiceArt size={art}>{object}</ChoiceArt>
       </View>
       <View style={{ minHeight: words, paddingTop: compact ? 4 : 6, paddingHorizontal: compact ? 12 : 14, paddingBottom: compact ? 12 : 14 }}>
-        <AppText variant="heading" className={compact ? 'text-[17px] leading-[20px]' : 'text-[19px] leading-[23px]'}>{choice.label}</AppText>
+        <AppText variant="heading" style={{ fontSize: compact ? 17 : 19, lineHeight: compact ? 20 : 23, letterSpacing: -0.3 }}>{choice.label}</AppText>
         {choice.detail && !compact ? <AppText variant="caption" className="mt-[3px] text-[13px] leading-[17px]" style={choice.selected ? { color: colors.txPrimary } : undefined}>{choice.detail}</AppText> : null}
       </View>
       <ChoiceMark inset={compact ? 8 : 12} />
@@ -44,7 +44,7 @@ export function SmallChoiceTile({ compact = false, object, ...choice }: ChoicePr
     <Choice {...choice} radius={20} minHeight={compact ? 96 : 80} fill="right" plain>
       <View className={`grow items-center ${compact ? 'justify-center gap-0.5 px-2 py-2' : 'flex-row gap-1 px-1 py-2'}`}>
         <ChoiceArt size={SMALL_ART} floor={false}>{object}</ChoiceArt>
-        <AppText variant="heading" className={compact ? 'text-center text-[14px] leading-[17px]' : `flex-1 ${width < 390 ? 'text-[14px]' : 'text-[15px]'} leading-[18px]`} style={{ letterSpacing: -0.3 }} numberOfLines={2}>{choice.label}</AppText>
+        <AppText variant="heading" className={compact ? 'text-center' : 'flex-1'} style={{ fontSize: compact || width < 390 ? 14 : 15, lineHeight: compact ? 17 : 18, letterSpacing: -0.3 }} numberOfLines={2}>{choice.label}</AppText>
       </View>
       <ChoiceMark size={20} inset={8} quiet />
     </Choice>

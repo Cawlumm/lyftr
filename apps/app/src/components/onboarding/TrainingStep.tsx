@@ -36,7 +36,7 @@ export function TrainingStep({ days, experience, onDays, onExperience, onContinu
           <DayPicker label={t('onboarding.training.title')} value={days} onChange={onDays} />
         </Arrive>
         <View className="gap-3">
-          <Arrive at={2}><AppText variant="heading" headingLevel={2} className="text-[20px] leading-[26px]">{t('onboarding.training.experience.label')}</AppText></Arrive>
+          <Arrive at={2}><AppText variant="heading" headingLevel={2} style={{ fontSize: 20, lineHeight: 26, letterSpacing: -0.3 }}>{t('onboarding.training.experience.label')}</AppText></Arrive>
           <ChoiceGroup label={t('onboarding.training.experience.label')}>
             {EXPERIENCE_OPTIONS.map((o, i) => (
               <Arrive key={o.value} at={i + 2}>

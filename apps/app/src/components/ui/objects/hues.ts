@@ -11,6 +11,11 @@ export const CHOICE = {
   dark: { rest: '#1F4378', picked: ['#1791AC', '#17508A'], edge: 'rgba(148,190,235,0.14)', light: '#A0D2FF', lightOpacity: 0.34, shadow: '#000000', shadowOpacity: 0.45 },
 } as const
 
+// The tile an exercise's picture sits on in the plan: a light in the middle of a blue.
+export const PLAN_TILE = { light: { middle: '#FFFFFF', edge: '#CBE5FC' }, dark: { middle: '#4D7FB8', edge: '#1F4C86' } } as const
+// On the app icon's navy, which is the plan card's heading in both themes.
+export const ON_NAVY = { text: '#F1F5F9', quiet: '#B9C7DC' } as const
+
 // The sky behind the signed-out screens, onboarding and the first finished workout: top, middle, page.
 export const SKY = { light: ['#A9D8F7', '#D6ECFB'], dark: ['#14305A', '#112448'] } as const
 // The light behind the barbell.
