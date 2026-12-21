@@ -3,7 +3,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 )
 
 import { OBJECTS, type ObjectKey } from './index'
-import { EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS, UNIT_OPTIONS } from '../../onboarding/options'
+import { EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS } from '../../onboarding/options'
+import { PLACE_OPTIONS } from '../../onboarding/places'
 import { EQUIPMENT_OPTIONS } from '../../workouts/exerciseOptions'
 
 describe('objects', () => {
@@ -17,7 +18,7 @@ describe('objects', () => {
   })
 
   it('every key an option names is registered, and every equipment value has its own object', () => {
-    const used = [...GOAL_OPTIONS, ...EXPERIENCE_OPTIONS, ...UNIT_OPTIONS, ...EQUIPMENT_CHOICES].map((o) => o.objectKey)
+    const used = [...GOAL_OPTIONS, ...EXPERIENCE_OPTIONS, ...PLACE_OPTIONS, ...EQUIPMENT_CHOICES].map((o) => o.objectKey)
     for (const k of used) expect(Object.keys(OBJECTS)).toContain(k)
     const keys = EQUIPMENT_CHOICES.map((c) => c.objectKey)
     expect(EQUIPMENT_CHOICES).toHaveLength(EQUIPMENT_OPTIONS.length)

@@ -13,334 +13,323 @@ jest.mock('./OptionObject', () => ({ OptionObject: () => null }))
 
 let mockMeasurement: string | null = 'us'
 jest.mock('expo-localization', () => ({
-  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en', measurementSystem: mockMeasurement }],
+  getLocales: () => [{ languageTag: 'en-US', languageCode: 'en', regionCode: 'US', measurementSystem: mockMeasurement }],
   getCalendars: () => [{ timeZone: 'UTC' }],
 }))
 
 import type { Program } from '@lyftr/shared'
-import { client, useSettingsStore } from '../../lib/lyftr'
+import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { storage } from '../../lib/storage'
+import { clearFlow } from './onboardingDraft'
 import { OnboardingScreen } from './OnboardingScreen'
 
 let update: jest.Mock
 let createStarter: jest.SpyInstance
 
+const ex = (id: number, name: string, equipment: string) => ({
+  id, exercise_id: id, exercise: { id, name, equipment, tracking_type: 'weight_reps' },
+  sets: [1, 2, 3].map((n) => ({ id: id * 10 + n, set_number: n, target_reps: 10, target_weight: 0 })),
+})
+const day = (i: number, name: string, exercises: unknown[]) => ({ id: 50 + i, order_index: i, is_rest_day: exercises.length === 0, name, exercises })
 const PROGRAM = {
-  id: 5,
-  name: 'Starter plan',
-  created_at: '',
-  current_day_index: 0,
-  days: [
-    { order_index: 0, is_rest_day: false, name: 'Upper A', exercises: [{}, {}, {}, {}, {}] },
-    { order_index: 1, is_rest_day: false, name: 'Lower A', exercises: [{}] },
-    { order_index: 2, is_rest_day: true, name: 'Rest', exercises: [] },
-  ],
+  id: 5, name: 'Starter plan', created_at: '', current_day_index: 0,
+  days: [day(0, 'Full body A', [ex(1, 'Leg Press', 'machine'), ex(2, 'Dumbbell Bench Press', 'dumbbell')]), day(1, 'Rest', []), day(2, 'Full body B', [ex(3, 'Goblet Squat', 'kettlebells')])],
 } as unknown as Program
-const networkDown = () => Object.assign(new Error('x'), { response: { status: 500, data: { error: 'builder down' } } })
+const http = (status: number, error: string, code?: string) => Object.assign(new Error('x'), { response: { status, data: { error, code } } })
 
-beforeEach(() => {
+// The store's own update, as far as these screens see it: the patch lands in settings.
+const saves = async (patch: Record<string, unknown>) => {
+  const { onboarding_done: _done, ...fields } = patch
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, ...fields } }))
+}
+const settle = () => new Promise((r) => setImmediate(r))
+
+beforeEach(async () => {
   mockMeasurement = 'us'
-  update = jest.fn().mockResolvedValue(undefined)
-  useSettingsStore.setState({ update } as never)
-  createStarter = jest.spyOn(client.programAPI, 'createStarter').mockRejectedValue(networkDown())
+  update = jest.fn(saves)
+  useSettingsStore.setState((s) => ({ update, loaded: true, settings: { ...s.settings, weight_unit: 'lbs', goal: '', experience: '', days_per_week: 0, equipment: [] } }) as never)
+  useAuthStore.setState({ user: { id: 1, email: 'a@b.c' } } as never)
+  useWorkoutSession.getState().cancelSession()
+  clearFlow()
+  await settle()
+  createStarter = jest.spyOn(client.programAPI, 'createStarter').mockResolvedValue(PROGRAM)
 })
 afterEach(() => {
   jest.useRealTimers()
   createStarter.mockRestore()
 })
 
-const SKIP_LINK = "Skip. I'll build my own later"
-// From the first screen to the plan with every question skipped and the plan failing: the way out is the skip link.
-async function skipToPlan() {
-  for (let i = 0; i < 4; i++) await press(screen.getByRole('button', { name: 'Skip' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: SKIP_LINK })).toBeTruthy())
-  await press(screen.getByRole('button', { name: SKIP_LINK }))
-}
-// Answers a goal, then skips to the building screen and lets a good request through.
-async function buildPlan() {
-  jest.useFakeTimers()
-  createStarter.mockResolvedValue(PROGRAM)
-  await pickGoal()
-  await press(cta('Build my muscle plan'))
-  for (let i = 0; i < 3; i++) await press(screen.getByRole('button', { name: 'Skip' }))
-  await act(async () => { await jest.advanceTimersByTimeAsync(2600) })
-}
-
 const press = async (el: Parameters<typeof fireEvent.press>[0]) => { await act(async () => { fireEvent.press(el) }) }
 const cta = (name: string) => screen.getByRole('button', { name })
-
+const heading = (name: string) => screen.getByRole('heading', { name })
+const skip = () => press(cta('Skip'))
+const open = async () => {
+  const view = await render(<OnboardingScreen />)
+  await waitFor(() => expect(screen.getByRole('progressbar')).toBeTruthy())
+  return view
+}
+const reopen = async (view: Awaited<ReturnType<typeof open>>) => {
+  await act(async () => { await settle() })
+  await view.unmount()
+  return open()
+}
 async function pickGoal() {
   await press(screen.getByRole('radio', { name: /^Build muscle/ }))
+  await press(cta('Build my muscle plan'))
+}
+async function toWhere() {
+  await skip()
+  await skip()
+  expect(heading('Where do you train?')).toBeTruthy()
+}
+const building = async () => { await act(async () => { await jest.advanceTimersByTimeAsync(3000) }) }
+// A new lifter in a full gym, three days: the plan as the mockup shows it.
+async function toPlan() {
+  await pickGoal()
+  await press(screen.getByRole('radio', { name: '3 days' }))
+  await press(screen.getByRole('radio', { name: /^New to lifting/ }))
+  await press(cta('Continue'))
+  await press(screen.getByRole('radio', { name: /^Full gym/ }))
+  jest.useFakeTimers()
+  await press(cta('Build my plan'))
+  await building()
+  expect(heading('Your first workout')).toBeTruthy()
 }
 
 describe('OnboardingScreen', () => {
   it('goal step: nothing picked, CTA disabled and says Choose a goal, no Back', async () => {
-    await render(<OnboardingScreen />)
-    expect(screen.getAllByRole('radio').every((r) => r.props.accessibilityState.checked === false)).toBe(true)
+    await open()
     expect(screen.getAllByRole('radio')).toHaveLength(4)
-    const b = cta('Choose a goal')
-    expect(b.props.accessibilityState.disabled).toBe(true)
+    expect(screen.getAllByRole('radio').every((r) => r.props.accessibilityState.checked === false)).toBe(true)
+    expect(screen.getByRole('progressbar').props.accessibilityLabel).toBe('Step 1 of 5')
+    expect(cta('Choose a goal').props.accessibilityState.disabled).toBe(true)
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy()
-    await press(b)
+    await press(cta('Choose a goal'))
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('picking a goal enables the goal-specific CTA and saves only the goal', async () => {
-    await render(<OnboardingScreen />)
+  it('each step saves its own answers only, and Back returns with them picked', async () => {
+    await open()
     await pickGoal()
-    await press(cta('Build my muscle plan'))
-    expect(update).toHaveBeenCalledWith({ goal: 'build_muscle' })
-    expect(screen.getByRole('heading', { name: 'How do you train?' })).toBeTruthy()
-  })
-
-  it('training saves days and experience of that step only; Back returns', async () => {
-    await render(<OnboardingScreen />)
-    await pickGoal()
-    await press(cta('Build my muscle plan'))
+    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle' })
     await press(screen.getByRole('radio', { name: '4 days' }))
     await press(screen.getByRole('radio', { name: /^Some experience/ }))
     await press(cta('Continue'))
     expect(update).toHaveBeenLastCalledWith({ days_per_week: 4, experience: 'some' })
-    expect(screen.getByRole('heading', { name: 'What do you have access to?' })).toBeTruthy()
-    await press(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('heading', { name: 'How do you train?' })).toBeTruthy()
-  })
-
-  it('equipment is multi-select checkboxes and saves the list', async () => {
-    await render(<OnboardingScreen />)
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    const boxes = screen.getAllByRole('checkbox')
-    expect(boxes.length).toBeGreaterThan(3)
-    await press(screen.getByRole('checkbox', { name: /Bodyweight|Body only/i }))
-    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
-    await press(cta('Continue'))
-    expect(update).toHaveBeenLastCalledWith({ equipment: ['body-only', 'barbell'] })
-    expect(screen.getByRole('heading', { name: 'Which units do you use?' })).toBeTruthy()
-  })
-
-  it('pick, continue, back, deselect, continue sends an empty equipment list', async () => {
-    await render(<OnboardingScreen />)
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
-    await press(cta('Continue'))
-    expect(update).toHaveBeenLastCalledWith({ equipment: ['barbell'] })
-    await press(screen.getByRole('button', { name: 'Back' }))
-    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
-    await press(cta('Continue'))
-    expect(update).toHaveBeenLastCalledWith({ equipment: [] })
-  })
-
-  it('Skip after a saved pick sends nothing, so the saved answer stays', async () => {
-    await render(<OnboardingScreen />)
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
-    await press(cta('Continue'))
-    update.mockClear()
-    await press(screen.getByRole('button', { name: 'Back' }))
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    expect(update).not.toHaveBeenCalled()
-  })
-
-  it('a long equipment list folds to six with a +N more control, and expands', async () => {
-    await render(<OnboardingScreen />)
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(6)
-    await press(screen.getByRole('button', { name: /more/i }))
-    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(6)
-    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy()
-  })
-
-  it('a pick past the cut stays in view after the list folds again', async () => {
-    await render(<OnboardingScreen />)
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('button', { name: 'Skip' }))
-    await press(screen.getByRole('button', { name: /more/i }))
-    await press(screen.getByRole('checkbox', { name: /Foam/i }))
-    await press(screen.getByRole('button', { name: 'Show less' }))
-    expect(screen.getAllByRole('checkbox')).toHaveLength(7)
-    expect(screen.getByRole('checkbox', { name: /Foam/i, checked: true })).toBeTruthy()
-  })
-
-  it('skipping everything sends only the shown unit, summary says Not chosen, final sends onboarding_done only', async () => {
-    await render(<OnboardingScreen />)
-    await skipToPlan()
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledWith({ weight_unit: 'lbs' })
-    update.mockClear()
-    expect(screen.getAllByLabelText(/: Not chosen$/)).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
-    await press(cta('Go to Today'))
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledWith({ onboarding_done: true })
-  })
-
-  it('plan summary reads back the answers', async () => {
-    await render(<OnboardingScreen />)
-    await pickGoal()
-    await press(cta('Build my muscle plan'))
-    await press(screen.getByRole('radio', { name: '3 days' }))
-    await press(cta('Continue'))
-    await press(cta('Continue'))
-    await press(cta('Continue'))
-    await waitFor(() => expect(screen.getByRole('button', { name: SKIP_LINK })).toBeTruthy())
-    await press(screen.getByRole('button', { name: SKIP_LINK }))
-    expect(screen.getByLabelText('Goal: Build muscle')).toBeTruthy()
-    expect(screen.getByLabelText('Training days: 3 days')).toBeTruthy()
-    expect(screen.getByLabelText('Equipment: Not chosen')).toBeTruthy()
+    expect(heading('Where do you train?')).toBeTruthy()
+    await press(cta('Back'))
+    expect(screen.getByRole('radio', { name: '4 days' }).props.accessibilityState.checked).toBe(true)
   })
 
   it('a failed save keeps the step, shows the error, and retry saves again', async () => {
-    update.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { status: 500, data: { error: 'boom' } } }))
-    await render(<OnboardingScreen />)
+    update.mockRejectedValueOnce(http(500, 'boom'))
+    await open()
     await pickGoal()
-    await press(cta('Build my muscle plan'))
-    expect(screen.getByRole('heading', { name: "What's your main goal?" })).toBeTruthy()
+    expect(heading("What's your main goal?")).toBeTruthy()
     expect(screen.getByText('boom')).toBeTruthy()
-    await press(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'How do you train?' })).toBeTruthy())
+    await press(cta('Try again'))
+    await waitFor(() => expect(heading('How do you train?')).toBeTruthy())
     expect(update).toHaveBeenCalledTimes(2)
-    expect(screen.queryByText('boom')).toBeNull()
-  })
-
-  it('a failed final save leaves the plan step and does not claim done', async () => {
-    await render(<OnboardingScreen />)
-    await skipToPlan()
-    update.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { status: 500, data: { error: 'boom' } } }))
-    await press(cta('Go to Today'))
-    expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
-    expect(screen.getByText('boom')).toBeTruthy()
   })
 
   it('a second tap while a save is pending does not send twice', async () => {
     let release: () => void = () => {}
     update.mockImplementationOnce(() => new Promise<void>((r) => { release = r }))
-    await render(<OnboardingScreen />)
+    await open()
     await pickGoal()
-    const b = cta('Build my muscle plan')
-    await press(b)
-    await press(b)
+    await press(cta('Build my muscle plan'))
     expect(update).toHaveBeenCalledTimes(1)
     await act(async () => { release() })
-    expect(screen.getByRole('heading', { name: 'How do you train?' })).toBeTruthy()
+    expect(heading('How do you train?')).toBeTruthy()
+  })
+})
+
+describe('Where do you train?', () => {
+  it('asks for a pick, then saves the equipment it stands for with the unit of the region', async () => {
+    mockMeasurement = 'metric'
+    await open()
+    await toWhere()
+    expect(cta('Choose a place').props.accessibilityState.disabled).toBe(true)
+    await press(screen.getByRole('radio', { name: /^Home with dumbbells/ }))
+    await press(cta('Build my plan'))
+    expect(update).toHaveBeenLastCalledWith({ equipment: ['body-only', 'dumbbell'], weight_unit: 'kg' })
+    expect(createStarter.mock.calls[0][0]).toMatchObject({ equipment: ['body-only', 'dumbbell'] })
   })
 
-  describe('units', () => {
-    const toUnits = async () => {
-      await render(<OnboardingScreen />)
-      await press(screen.getByRole('button', { name: 'Skip' }))
-      await press(screen.getByRole('button', { name: 'Skip' }))
-      await press(screen.getByRole('button', { name: 'Skip' }))
-    }
-
-    it('preselects pounds on a US device, and Continue saves the preselected unit', async () => {
-      await toUnits()
-      expect(screen.getByRole('radio', { name: /^Pounds/ }).props.accessibilityState.checked).toBe(true)
-      expect(screen.getByRole('radio', { name: /^Kilograms/ }).props.accessibilityState.checked).toBe(false)
-      await press(cta('Continue'))
-      expect(update).toHaveBeenLastCalledWith({ weight_unit: 'lbs' })
-    })
-
-    it('preselects kilograms on a metric device', async () => {
-      mockMeasurement = 'metric'
-      await toUnits()
-      expect(screen.getByRole('radio', { name: /^Kilograms/ }).props.accessibilityState.checked).toBe(true)
-      await press(cta('Continue'))
-      expect(update).toHaveBeenLastCalledWith({ weight_unit: 'kg' })
-    })
-
-    it('a pick changes the saved unit', async () => {
-      await toUnits()
-      await press(screen.getByRole('radio', { name: /^Kilograms/ }))
-      expect(screen.getByRole('radio', { name: /^Kilograms/ }).props.accessibilityState.checked).toBe(true)
-      await press(cta('Continue'))
-      expect(update).toHaveBeenLastCalledWith({ weight_unit: 'kg' })
-    })
-
-    it('Skip keeps the unit the screen showed and moves to building', async () => {
-      mockMeasurement = 'metric'
-      await toUnits()
-      await press(screen.getByRole('button', { name: 'Skip' }))
-      expect(update).toHaveBeenLastCalledWith({ weight_unit: 'kg' })
-      expect(screen.getByRole('heading', { name: 'Building your plan' })).toBeTruthy()
-    })
+  it('Skip saves the unit alone and builds with no equipment', async () => {
+    await open()
+    await toWhere()
+    await skip()
+    expect(update.mock.calls).toEqual([[{ weight_unit: 'lbs' }]])
+    expect(createStarter.mock.calls[0][0]).toMatchObject({ goal: 'stay_consistent', days_per_week: 3, experience: 'new', equipment: [] })
   })
 
-  describe('building', () => {
-    it('sends the answers with one client id, hides Back and Skip, and holds for the minimum time', async () => {
-      jest.useFakeTimers()
-      createStarter.mockResolvedValue(PROGRAM)
-      await render(<OnboardingScreen />)
-      await pickGoal()
-      await press(cta('Build my muscle plan'))
-      await press(screen.getByRole('radio', { name: '4 days' }))
-      await press(screen.getByRole('radio', { name: /^Some experience/ }))
-      await press(cta('Continue'))
-      await press(screen.getByRole('checkbox', { name: /Barbell/i }))
-      await press(cta('Continue'))
-      await press(cta('Continue'))
-      expect(screen.getByRole('heading', { name: 'Building your plan' })).toBeTruthy()
-      expect(createStarter).toHaveBeenCalledTimes(1)
-      expect(createStarter.mock.calls[0][0]).toMatchObject({
-        goal: 'build_muscle',
-        days_per_week: 4,
-        experience: 'some',
-        equipment: ['barbell'],
-        client_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      })
-      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
-      expect(screen.getByText('Choosing your weekly split')).toBeTruthy()
-      // The answer came at once, but the screen holds for the whole build.
-      await act(async () => { await jest.advanceTimersByTimeAsync(2000) })
-      expect(screen.getByRole('heading', { name: 'Building your plan' })).toBeTruthy()
-      await act(async () => { await jest.advanceTimersByTimeAsync(600) })
-      expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
-    })
+  it('Let me choose opens the full list on the same step; Back returns to the places', async () => {
+    await open()
+    await toWhere()
+    await press(screen.getByRole('radio', { name: /^Let me choose/ }))
+    await press(cta('Choose equipment'))
+    expect(heading('What do you have access to?')).toBeTruthy()
+    expect(screen.getByRole('progressbar').props.accessibilityLabel).toBe('Step 3 of 5')
+    expect(update).not.toHaveBeenCalled()
+    expect(cta('Choose at least one').props.accessibilityState.disabled).toBe(true)
+    await press(screen.getByRole('checkbox', { name: /Barbell/i }))
+    await press(cta('Back'))
+    expect(screen.getByRole('radio', { name: /^Let me choose/ }).props.accessibilityState.checked).toBe(true)
+    await press(cta('Choose equipment'))
+    await press(cta('Build my plan'))
+    expect(update).toHaveBeenLastCalledWith({ equipment: ['barbell'], weight_unit: 'lbs' })
+  })
 
-    it('plan shows the real program: day names and exercise counts, no Back', async () => {
-      await render(<OnboardingScreen />)
-      await buildPlan()
-      expect(screen.getAllByTestId('plan-day')).toHaveLength(2)
-      expect(screen.getByLabelText('Upper A: 5 exercises')).toBeTruthy()
-      expect(screen.getByLabelText('Lower A: 1 exercise')).toBeTruthy()
-      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
-      expect(screen.queryByLabelText(/: Not chosen$/)).toBeNull()
-    })
+  it('the list folds to six, and a pick past the cut stays in view', async () => {
+    await open()
+    await toWhere()
+    await press(screen.getByRole('radio', { name: /^Let me choose/ }))
+    await press(cta('Choose equipment'))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(6)
+    await press(screen.getByRole('button', { name: /more/i }))
+    await press(screen.getByRole('checkbox', { name: /Foam/i }))
+    await press(cta('Show less'))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(7)
+  })
+})
 
-    it('a failed request shows the error, Try again asks again with the same client id, then continues', async () => {
-      await render(<OnboardingScreen />)
-      for (let i = 0; i < 4; i++) await press(screen.getByRole('button', { name: 'Skip' }))
-      await waitFor(() => expect(screen.getByText('builder down')).toBeTruthy())
-      expect(screen.getByRole('heading', { name: 'Building your plan' })).toBeTruthy()
-      expect(screen.getByRole('button', { name: SKIP_LINK })).toBeTruthy()
-      jest.useFakeTimers()
-      createStarter.mockResolvedValueOnce(PROGRAM)
-      await press(screen.getByRole('button', { name: 'Try again' }))
-      await act(async () => { await jest.advanceTimersByTimeAsync(2600) })
-      expect(createStarter).toHaveBeenCalledTimes(2)
-      expect(createStarter.mock.calls[1][0].client_id).toBe(createStarter.mock.calls[0][0].client_id)
-      expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
-      expect(screen.getAllByTestId('plan-day')).toHaveLength(2)
-    })
+describe('Your first workout', () => {
+  it('shows the real first day, who it was made for and the days after it', async () => {
+    await open()
+    await toPlan()
+    expect(screen.getByText('Day 1 of 3 this week. Made for a new lifter in a full gym.')).toBeTruthy()
+    expect(screen.getAllByTestId('plan-day')).toHaveLength(1)
+    expect(screen.getByLabelText('Leg Press, 3 sets of 10 reps')).toBeTruthy()
+    expect(screen.getByText('2 exercises')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+    await press(screen.getByText('Then: Full body B'))
+    await waitFor(() => expect(screen.getByLabelText('Goblet Squat, 3 sets of 10 reps')).toBeTruthy())
+  })
 
-    it('the skip link goes to the plan with no program and the answers summary', async () => {
-      await render(<OnboardingScreen />)
-      await skipToPlan()
-      expect(screen.getByRole('heading', { name: 'Your plan is ready' })).toBeTruthy()
-      expect(screen.queryAllByTestId('plan-day')).toHaveLength(0)
-      expect(screen.getAllByLabelText(/: Not chosen$/)).toHaveLength(3)
-    })
+  it('Start has the workout running before the account says onboarding is done', async () => {
+    await open()
+    await toPlan()
+    let running: unknown
+    update.mockImplementationOnce(async () => { running = useWorkoutSession.getState().session })
+    await press(cta('Start Full body A'))
+    expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
+    expect(running).toMatchObject({ program_id: 5, program_day_id: 50, exercises: [{ exercise_id: 1 }, { exercise_id: 2 }] })
+    expect(await storage.get('lyftr_onboarding_draft')).toBeNull()
+    expect(createStarter).toHaveBeenCalledTimes(1)
+  })
 
-    it('finishing from the plan sends onboarding_done and never asks the server again', async () => {
-      await render(<OnboardingScreen />)
-      await buildPlan()
-      await press(cta('Go to Today'))
-      expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
-      expect(createStarter).toHaveBeenCalledTimes(1)
-    })
+  it('a failed Start leaves no workout behind; Try again starts it', async () => {
+    await open()
+    await toPlan()
+    update.mockRejectedValueOnce(http(500, 'boom'))
+    await press(cta('Start Full body A'))
+    expect(screen.getByText('boom')).toBeTruthy()
+    expect(heading('Your first workout')).toBeTruthy()
+    expect(useWorkoutSession.getState().session).toBeNull()
+    await press(cta('Try again'))
+    expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+  })
+
+  it('Not now finishes with nothing running, even after a start whose answer was lost', async () => {
+    await open()
+    await toPlan()
+    useWorkoutSession.getState().startSession('left over', [], 5, 50)
+    await press(cta('Not now'))
+    expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
+    expect(useWorkoutSession.getState().session).toBeNull()
+  })
+
+  it('Change switches the unit and saves it; a failed save says so', async () => {
+    await open()
+    await toPlan()
+    expect(screen.getByText('Weights in lb')).toBeTruthy()
+    await press(cta('Change weights to kg'))
+    expect(update).toHaveBeenLastCalledWith({ weight_unit: 'kg' })
+    expect(screen.getByText('Weights in kg')).toBeTruthy()
+    update.mockRejectedValueOnce(http(500, 'boom'))
+    await press(cta('Change weights to lb'))
+    expect(screen.getByText('boom')).toBeTruthy()
+    await press(cta('Try again'))
+    expect(screen.getByText('Weights in lb')).toBeTruthy()
+  })
+})
+
+describe('a failed build', () => {
+  const fail = async () => {
+    await open()
+    await pickGoal()
+    await skip()
+    await press(screen.getByRole('radio', { name: /^No equipment/ }))
+    await press(cta('Build my plan'))
+    await waitFor(() => expect(heading("We couldn't build your plan")).toBeTruthy())
+  }
+
+  it('Try again asks for the same plan', async () => {
+    createStarter.mockRejectedValueOnce(http(500, 'builder down'))
+    await fail()
+    expect(screen.getByText('builder down')).toBeTruthy()
+    jest.useFakeTimers()
+    await press(cta('Try again'))
+    await building()
+    expect(createStarter.mock.calls[1][0]).toEqual(createStarter.mock.calls[0][0])
+    expect(heading('Your first workout')).toBeTruthy()
+  })
+
+  it('Back changes the answers, and the plan the lost request made is replaced', async () => {
+    const remove = jest.spyOn(client.programAPI, 'delete').mockResolvedValue({} as never)
+    createStarter.mockRejectedValueOnce(new Error('timeout'))
+    await fail()
+    await press(cta('Change my answers'))
+    expect(screen.getByRole('radio', { name: /^No equipment/ }).props.accessibilityState.checked).toBe(true)
+    await press(screen.getByRole('radio', { name: /^Full gym/ }))
+    createStarter.mockResolvedValueOnce({ ...PROGRAM, id: 4 })
+    jest.useFakeTimers()
+    await press(cta('Build my plan'))
+    await building()
+    expect(remove).toHaveBeenCalledWith(4)
+    expect(createStarter.mock.calls.map(([r]) => r.equipment.length)).toEqual([1, 1, 5])
+    expect(heading('Your first workout')).toBeTruthy()
+    remove.mockRestore()
+  })
+
+  it('Continue without a plan finishes onboarding and never shows a plan', async () => {
+    createStarter.mockRejectedValueOnce(http(500, 'builder down'))
+    await fail()
+    await press(cta('Continue without a plan'))
+    expect(update).toHaveBeenLastCalledWith({ onboarding_done: true })
+    expect(screen.queryByRole('heading', { name: 'Your first workout' })).toBeNull()
+  })
+})
+
+describe('coming back', () => {
+  it('a reload opens the same step with the answers still picked', async () => {
+    const view = await open()
+    await pickGoal()
+    await skip()
+    await press(screen.getByRole('radio', { name: /^Home with dumbbells/ }))
+    await reopen(view)
+    expect(heading('Where do you train?')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /^Home with dumbbells/ }).props.accessibilityState.checked).toBe(true)
+  })
+
+  it('a reload while building asks for the same plan', async () => {
+    createStarter.mockReturnValueOnce(new Promise(() => {}))
+    const view = await open()
+    await toWhere()
+    await skip()
+    await reopen(view)
+    expect(createStarter).toHaveBeenCalledTimes(2)
+    expect(createStarter.mock.calls[1][0]).toEqual(createStarter.mock.calls[0][0])
+  })
+
+  it('a reload on the last step shows the plan and asks for nothing', async () => {
+    const view = await open()
+    await toPlan()
+    jest.useRealTimers()
+    await reopen(view)
+    expect(cta('Start Full body A')).toBeTruthy()
+    expect(createStarter).toHaveBeenCalledTimes(1)
   })
 })

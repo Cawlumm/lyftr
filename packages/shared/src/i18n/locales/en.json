@@ -2450,37 +2450,81 @@
         }
       }
     },
-    "equipment": {
-      "title": "What do you have access to?",
-      "subtitle": "Pick everything you use. You can change this later."
-    },
-    "plan": {
-      "title": "Your plan is ready",
-      "subtitle": "Built around your answers.",
-      "goal": "Goal",
-      "days": "Training days",
-      "equipment": "Equipment",
-      "none": "Not chosen",
-      "cta": "Go to Today",
-      "program": {
-        "label": "Starter plan",
-        "exercises_one": "{{count}} exercise",
-        "exercises_other": "{{count}} exercises"
-      }
-    },
-    "units": {
-      "title": "Which units do you use?",
-      "subtitle": "You can change this any time in Settings.",
+    "where": {
+      "title": "Where do you train?",
+      "subtitle": "Your plan only uses what you have there.",
+      "cta": {
+        "choose": "Choose a place",
+        "custom": "Choose equipment",
+        "build": "Build my plan"
+      },
       "options": {
-        "lbs": {
-          "label": "Pounds (lb)",
-          "detail": "Weights shown in lb"
+        "gym": {
+          "label": "Full gym",
+          "detail": "Machines, cables, barbells, dumbbells"
         },
-        "kg": {
-          "label": "Kilograms (kg)",
-          "detail": "Weights shown in kg"
+        "dumbbells": {
+          "label": "Home with dumbbells",
+          "detail": "Dumbbells, with or without a bench"
+        },
+        "none": {
+          "label": "No equipment",
+          "detail": "Just you and some floor space"
+        },
+        "custom": {
+          "label": "Let me choose",
+          "detail": "Pick from the full list"
         }
       }
+    },
+    "equipment": {
+      "title": "What do you have access to?",
+      "subtitle": "Pick everything you can use.",
+      "choose": "Choose at least one"
+    },
+    "plan": {
+      "title": "Your first workout",
+      "day": "Day 1 of {{total}} this week.",
+      "madeFor": {
+        "new": {
+          "gym": "Made for a new lifter in a full gym.",
+          "dumbbells": "Made for a new lifter with dumbbells at home.",
+          "none": "Made for a new lifter with no equipment.",
+          "custom": "Made for a new lifter with the equipment you picked."
+        },
+        "some": {
+          "gym": "Made for a lifter with some experience, in a full gym.",
+          "dumbbells": "Made for a lifter with some experience, with dumbbells at home.",
+          "none": "Made for a lifter with some experience and no equipment.",
+          "custom": "Made for a lifter with some experience and the equipment you picked."
+        },
+        "experienced": {
+          "gym": "Made for an experienced lifter in a full gym.",
+          "dumbbells": "Made for an experienced lifter with dumbbells at home.",
+          "none": "Made for an experienced lifter with no equipment.",
+          "custom": "Made for an experienced lifter with the equipment you picked."
+        }
+      },
+      "exercises_one": "{{count}} exercise",
+      "exercises_other": "{{count}} exercises",
+      "sets_one": "{{count}} set",
+      "sets_other": "{{count}} sets",
+      "setsOf_one": "{{count}} set of {{target}}",
+      "setsOf_other": "{{count}} sets of {{target}}",
+      "target": {
+        "reps_one": "{{count}} rep",
+        "reps_other": "{{count}} reps",
+        "repsRange": "{{low}} to {{high}} reps",
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds"
+      },
+      "then": "Then: {{days}}",
+      "restTitle": "The rest of your plan",
+      "weights": "Weights in {{unit}}",
+      "change": "Change",
+      "changeTo": "Change weights to {{unit}}",
+      "start": "Start {{day}}",
+      "notNow": "Not now"
     },
     "building": {
       "title": "Building your plan",
@@ -2493,7 +2537,10 @@
         "plan": "{{day}} · {{exercise}}"
       },
       "error": "We couldn't build a plan right now.",
-      "skip": "Skip. I'll build my own later"
+      "failedTitle": "We couldn't build your plan",
+      "failedSubtitle": "Your answers are saved.",
+      "changeAnswers": "Change my answers",
+      "withoutPlan": "Continue without a plan"
     }
   }
 }

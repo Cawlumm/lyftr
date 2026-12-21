@@ -1,5 +1,6 @@
 import type { ObjectKey } from '../ui/objects'
-import { EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS, UNIT_OPTIONS } from './options'
+import { EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_OPTIONS } from './options'
+import { PLACE_OPTIONS } from './places'
 import { preloadBuildingLayers, preloadObjects } from './preloadArt'
 import { STEPS, type StepKey } from './useOnboardingFlow'
 
@@ -8,8 +9,8 @@ const keysOf = (rows: readonly { objectKey: ObjectKey }[]) => rows.map((r) => r.
 const STEP_OBJECTS: Partial<Record<StepKey, readonly ObjectKey[]>> = {
   goal: keysOf(GOAL_OPTIONS),
   training: keysOf(EXPERIENCE_OPTIONS),
-  equipment: keysOf(EQUIPMENT_CHOICES),
-  units: keysOf(UNIT_OPTIONS),
+  // The full list's objects too: it is one tap away, and the last step draws from the same set.
+  where: [...keysOf(PLACE_OPTIONS), ...keysOf(EQUIPMENT_CHOICES)],
 }
 
 // Starts every picture the flow will draw: the step on screen first, then the steps after it in

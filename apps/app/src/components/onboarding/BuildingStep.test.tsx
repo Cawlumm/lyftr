@@ -17,6 +17,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
 
+import type { ComponentProps } from 'react'
 import { fireEvent } from '@testing-library/react-native'
 import type { Program } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
@@ -25,17 +26,25 @@ import * as path from 'path'
 import * as Haptics from 'expo-haptics'
 import { BuildingStep, LAYERS_CAP_MS } from './BuildingStep'
 import * as preload from './preloadArt'
+import { EMPTY_ANSWERS } from './useOnboardingFlow'
 
 const day = (name: string, exercise: string) => ({ order_index: 0, is_rest_day: false, name, exercises: [{ exercise: { name: exercise }, sets: [] }] })
-const PROGRAM = { id: 1, days: [day('Push', 'Bench Press'), day('Pull', 'Barbell Row'), day('Legs', 'Back Squat')] } as unknown as Program
+const PROGRAM = { id: 1, current_day_index: 0, days: [day('Push', 'Bench Press'), day('Pull', 'Barbell Row'), day('Legs', 'Back Squat')] } as unknown as Program
 const has = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true }) !== null
 let createStarter: jest.SpyInstance
 const onDone = jest.fn()
 const onBuilt = jest.fn()
 const advance = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms) })
 
-const mount = () =>
-  render(<BuildingStep step={4} total={5} answers={{ equipment: [] } as never} clientId="c1" program={null} onBuilt={onBuilt} onSkip={jest.fn()} onDone={onDone} />)
+const onChangeAnswers = jest.fn()
+const onWithoutPlan = jest.fn()
+const step = (props: Partial<ComponentProps<typeof BuildingStep>> = {}) => (
+  <BuildingStep
+    step={4} total={5} answers={EMPTY_ANSWERS} clientId="c1" unsettled={null} onUnsettled={jest.fn()} program={null}
+    onBuilt={onBuilt} onDone={onDone} onChangeAnswers={onChangeAnswers} onWithoutPlan={onWithoutPlan} busy={false} error={null} {...props}
+  />
+)
+const mount = () => render(step())
 
 beforeEach(() => {
   mockReduced = false
@@ -119,7 +128,7 @@ describe('BuildingStep timeline', () => {
   })
 
   it('falls back to stage words when the plan has no named days', async () => {
-    createStarter.mockResolvedValue({ id: 1, days: [] } as unknown as Program)
+    createStarter.mockResolvedValue({ id: 1, current_day_index: 0, days: [{ ...day('', 'Bench Press') }] } as unknown as Program)
     await mount()
     await advance(1300)
     expect(screen.getByText('Saving your plan')).toBeTruthy()
@@ -135,7 +144,7 @@ describe('BuildingStep timeline', () => {
   })
 
   it('does not stage anything for a plan already built', async () => {
-    await render(<BuildingStep step={4} total={5} answers={{ equipment: [] } as never} clientId="c1" program={PROGRAM} onBuilt={onBuilt} onSkip={jest.fn()} onDone={onDone} />)
+    await render(step({ program: PROGRAM }))
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(createStarter).not.toHaveBeenCalled()
   })
@@ -175,7 +184,9 @@ describe('BuildingStep failure', () => {
     expect(screen.queryByText('Try again')).toBeNull()
     await advance(30)
     expect(screen.getByText('Try again')).toBeTruthy()
-    expect(screen.getByText('Skip. I\'ll build my own later')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: "We couldn't build your plan" })).toBeTruthy()
+    expect(screen.queryByText('Building your plan')).toBeNull()
+    expect(screen.queryByText('Choosing your weekly split')).toBeNull()
     expect(has('building-bar')).toBe(true)
 
     await advance(5000)
@@ -203,6 +214,39 @@ describe('BuildingStep failure', () => {
     expect(screen.getByText('Try again')).toBeTruthy()
     expect(has('building-largeLeft') && has('building-largeRight')).toBe(true)
     expect(has('building-smallLeft')).toBe(false)
+  })
+
+  it('offers a change of answers (Back does the same) and going on without a plan', async () => {
+    createStarter.mockRejectedValueOnce(new Error('down'))
+    await mount()
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    await advance(330)
+    for (const name of ['Change my answers', 'Back']) await act(async () => { fireEvent.press(screen.getByRole('button', { name })) })
+    expect(onChangeAnswers).toHaveBeenCalledTimes(2)
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Continue without a plan' })) })
+    expect(onWithoutPlan).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the server says no plan fits', () => createStarter.mockRejectedValueOnce(Object.assign(new Error('x'), { response: { status: 422, data: { code: 'STARTER_UNAVAILABLE' } } }))],
+    ['the plan has no workout to start', () => createStarter.mockResolvedValueOnce({ id: 2, current_day_index: 0, days: [] })],
+  ])('does not offer Try again when %s', async (_name, arrange) => {
+    arrange()
+    await mount()
+    await advance(330)
+    expect(screen.getByRole('heading', { name: "We couldn't build your plan" })).toBeTruthy()
+    expect(screen.queryByText('Try again')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Change my answers' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Continue without a plan' })).toBeTruthy()
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('a failed save of "without a plan" shows its own error', async () => {
+    createStarter.mockRejectedValueOnce(new Error('down'))
+    const view = await mount()
+    await advance(330)
+    await view.rerender(step({ error: 'boom' }))
+    expect(screen.getByText('boom')).toBeTruthy()
   })
 
   describe('waiting for the layers', () => {

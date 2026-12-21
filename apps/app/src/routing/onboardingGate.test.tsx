@@ -4,7 +4,7 @@ import { renderRouter, screen, act, waitFor } from 'expo-router/testing-library'
 import type { UserSettings } from '@lyftr/shared'
 import RootLayout from '../../app/_layout'
 import { SETTINGS_GATE_GRACE_MS } from '../lib/useSettingsGateGrace'
-import { client, useAuthStore, useSettingsStore } from '../lib/lyftr'
+import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../lib/lyftr'
 
 // Renders the REAL root layout over stub routes and drives the real stores, so what is
 // proved is the guard structure in app/_layout.tsx: a new account reaches only
@@ -61,6 +61,7 @@ const routes = {
     return <Slot />
   },
   '(tabs)/index': () => <Text>HOME</Text>,
+  '(tabs)/workouts/active': () => <Text>ACTIVE</Text>,
   'year-review': () => <Text>YEAR</Text>,
   onboarding: () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -97,6 +98,7 @@ function seed(opts: { authed: boolean; settings?: Partial<UserSettings> | 'fail'
 
 beforeEach(() => {
   useSettingsStore.getState().reset()
+  useWorkoutSession.getState().cancelSession()
   useAuthStore.setState({ user: null, isAuthenticated: false, isHydrated: false })
 })
 afterEach(() => jest.restoreAllMocks())
@@ -202,6 +204,19 @@ describe('onboarding route gate', () => {
       useSettingsStore.setState((s) => ({ settings: { ...s.settings, onboarded_at: '2026-01-01T00:00:00Z' } }))
     })
     await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy())
+    expect(screen.queryByText('ONBOARDING')).toBeNull()
+  })
+
+  it('opens the running workout when onboarding completes with one started', async () => {
+    seed({ authed: true, settings: { onboarded_at: null } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
+    await act(async () => { useWorkoutSession.getState().startSession('Full body A', [], 1, 1) })
+    expect(screen.getByText('ONBOARDING')).toBeTruthy()
+    await act(async () => {
+      useSettingsStore.setState((s) => ({ settings: { ...s.settings, onboarded_at: '2026-01-01T00:00:00Z' } }))
+    })
+    await waitFor(() => expect(screen.getByText('ACTIVE')).toBeTruthy())
     expect(screen.queryByText('ONBOARDING')).toBeNull()
   })
 

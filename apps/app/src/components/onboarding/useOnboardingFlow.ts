@@ -1,95 +1,118 @@
 import { useMemo, useReducer } from 'react'
-import { uuidV4, type Program } from '@lyftr/shared'
+import { uuidV4, type Program, type StarterPlanRequest } from '@lyftr/shared'
 import type { Days, Experience, Goal, WeightUnit } from './options'
+import { PLACE_EQUIPMENT, type Place } from './places'
 
-export const STEPS = ['goal', 'training', 'equipment', 'units', 'building', 'plan'] as const
+export const STEPS = ['goal', 'training', 'where', 'building', 'plan'] as const
 export type StepKey = (typeof STEPS)[number]
 
 export interface Answers {
   goal: Goal | null
   days_per_week: Days | null
   experience: Experience | null
+  // The row picked on "Where do you train?", and the equipment it stands for (the full list's own
+  // picks when it is `custom`). The server only ever gets the equipment.
+  place: Place | null
   equipment: string[]
-  // Null until picked: the units step shows the device's own default and saves it on Continue.
-  unit: WeightUnit | null
 }
 
 export interface FlowState {
   index: number
   answers: Answers
-  // Names the starter plan request for the whole session, so a retry (or a re-entry) asks the
-  // server for the same program instead of making another.
+  // The full equipment list is open over "Where do you train?": the same step, one level in.
+  listOpen: boolean
+  // Names the starter plan request for the whole of onboarding, restarts included, so a retry
+  // asks the server for the same program instead of making another.
   clientId: string
-  // The plan the building step got back; null until built, and still null if it was skipped.
+  // The last plan request that left and has had no clear answer. The server may hold a plan
+  // built from it, so changed answers have to replace that one (see buildStarterPlan).
+  unsettled: StarterPlanRequest | null
+  // The plan the building step got back; null until built.
   program: Program | null
-  // Answers the person has touched. An empty list means "not asked" until it has been touched:
-  // untouched, nothing is sent; touched and emptied (equipment picked then unpicked), the empty
-  // list is sent, so the account stops holding what was saved a step ago.
-  touched: readonly (keyof Answers)[]
 }
 
 export type FlowAction =
   | { type: 'next' }
   | { type: 'back' }
   | { type: 'skip' }
-  | { type: 'set'; patch: Partial<Answers> }
+  | { type: 'set'; patch: Partial<Omit<Answers, 'place' | 'equipment'>> }
+  | { type: 'setPlace'; place: Place }
+  | { type: 'openList' }
   | { type: 'toggleEquipment'; value: string }
+  | { type: 'unsettled'; request: StarterPlanRequest | null }
   | { type: 'built'; program: Program }
 
 // The fields each step asks for; skipping a step clears these and nothing else.
 const FIELDS: Record<StepKey, readonly (keyof Answers)[]> = {
   goal: ['goal'],
   training: ['days_per_week', 'experience'],
-  equipment: ['equipment'],
-  units: ['unit'],
+  where: ['place', 'equipment'],
   building: [],
   plan: [],
 }
 
-export const EMPTY_ANSWERS: Answers = { goal: null, days_per_week: null, experience: null, equipment: [], unit: null }
+export const EMPTY_ANSWERS: Answers = { goal: null, days_per_week: null, experience: null, place: null, equipment: [] }
 
 export function initialFlow(answers: Partial<Answers> = {}, clientId: string = uuidV4()): FlowState {
-  return { index: 0, answers: { ...EMPTY_ANSWERS, ...answers }, clientId, program: null, touched: [] }
+  return { index: 0, answers: { ...EMPTY_ANSWERS, ...answers }, listOpen: false, clientId, unsettled: null, program: null }
 }
 
-// Only the goal is asked for before moving on; every other question can be left alone.
-export function canContinue(step: StepKey, answers: Answers): boolean {
-  return step === 'goal' ? answers.goal !== null : true
+// The goal and the place need a pick (or Skip) before moving on, because the plan is built from
+// them; days and experience can be left alone.
+export function canContinue({ index, answers, listOpen }: Pick<FlowState, 'index' | 'answers' | 'listOpen'>): boolean {
+  switch (STEPS[index]) {
+    case 'goal':
+      return answers.goal !== null
+    case 'where':
+      return listOpen ? answers.equipment.length > 0 : answers.place !== null
+    default:
+      return true
+  }
 }
 
 function advance(state: FlowState): FlowState {
-  return state.index >= STEPS.length - 1 ? state : { ...state, index: state.index + 1 }
+  return state.index >= STEPS.length - 1 ? state : { ...state, index: state.index + 1, listOpen: false }
 }
 
 export function flowReducer(state: FlowState, action: FlowAction): FlowState {
   const step = STEPS[state.index]
   switch (action.type) {
     case 'next':
-      return canContinue(step, state.answers) ? advance(state) : state
+      return canContinue(state) ? advance(state) : state
     case 'back':
-      // The answers were consumed by the plan that was built from them: no way back from there.
-      return state.index === 0 || step === 'building' || step === 'plan' ? state : { ...state, index: state.index - 1 }
+      if (state.listOpen) return { ...state, listOpen: false }
+      // Once the plan exists the answers were used: changing them would leave a second plan behind.
+      return state.index === 0 || step === 'plan' || state.program ? state : { ...state, index: state.index - 1 }
     case 'skip': {
       const answers = { ...state.answers }
       for (const f of FIELDS[step]) Object.assign(answers, { [f]: EMPTY_ANSWERS[f] })
-      // Skip is "leave this alone": nothing is saved for the step, so whatever the account already
-      // holds for it stays (the screen sends nothing on Skip), and the step no longer counts as touched.
-      return advance({ ...state, answers, touched: state.touched.filter((f) => !FIELDS[step].includes(f)) })
+      // Skip is "leave this alone": the screen sends no answer for the step, so whatever the
+      // account already holds for it stays.
+      return advance({ ...state, answers })
     }
     case 'set':
       return { ...state, answers: { ...state.answers, ...action.patch } }
-    case 'built':
-      return state.program ? state : { ...state, program: action.program }
+    case 'setPlace': {
+      // "Let me choose" keeps what was there, so the full list opens on the preset picked before it.
+      const equipment = action.place === 'custom' ? state.answers.equipment : [...PLACE_EQUIPMENT[action.place]]
+      return { ...state, answers: { ...state.answers, place: action.place, equipment } }
+    }
+    case 'openList':
+      return step === 'where' ? { ...state, listOpen: true } : state
     case 'toggleEquipment': {
       const has = state.answers.equipment.includes(action.value)
       const equipment = has ? state.answers.equipment.filter((v) => v !== action.value) : [...state.answers.equipment, action.value]
-      return { ...state, answers: { ...state.answers, equipment }, touched: state.touched.includes('equipment') ? state.touched : [...state.touched, 'equipment'] }
+      return { ...state, answers: { ...state.answers, equipment } }
     }
+    case 'unsettled':
+      return { ...state, unsettled: action.request }
+    case 'built':
+      return state.program ? state : { ...state, program: action.program, unsettled: null }
   }
 }
 
 // What a save sends: the answered fields only, so an unanswered question never overwrites what
-// the account holds. `done` adds the flag the server turns into onboarded_at.
+// the account holds. `onboarding_done` is the flag the server turns into onboarded_at.
 export interface SavePayload {
   goal?: Goal
   days_per_week?: number
@@ -99,41 +122,36 @@ export interface SavePayload {
   onboarding_done?: true
 }
 
-export function buildSavePayload(answers: Answers, done = false, touched: FlowState['touched'] = []): SavePayload {
+// What one step saves: its own answered fields and nothing else, so a step never rewrites what
+// an earlier one (or the account) already holds. Nothing answered, nothing to send.
+export function stepPayload(step: StepKey, answers: Answers): SavePayload {
   const out: SavePayload = {}
-  if (answers.goal) out.goal = answers.goal
-  if (answers.days_per_week) out.days_per_week = answers.days_per_week
-  if (answers.experience) out.experience = answers.experience
-  if (answers.unit) out.weight_unit = answers.unit
-  if (answers.equipment.length > 0 || touched.includes('equipment')) out.equipment = answers.equipment
-  if (done) out.onboarding_done = true
+  if (step === 'goal' && answers.goal) out.goal = answers.goal
+  if (step === 'training' && answers.days_per_week) out.days_per_week = answers.days_per_week
+  if (step === 'training' && answers.experience) out.experience = answers.experience
+  if (step === 'where' && answers.equipment.length > 0) out.equipment = answers.equipment
   return out
 }
 
-// The state of the flow and its moves. No network here: a screen saves (payload) and then calls
-// next, so a failed save leaves the step where it was.
-export function useOnboardingFlow(initial?: Partial<Answers>) {
-  const [state, dispatch] = useReducer(flowReducer, initial, (a) => initialFlow(a))
-  const step = STEPS[state.index]
+// The state of the flow and its moves. No network here: a screen saves (stepPayload) and then
+// calls next, so a failed save leaves the step where it was.
+export function useOnboardingFlow(initial: FlowState) {
+  const [state, dispatch] = useReducer(flowReducer, initial)
   return useMemo(
     () => ({
-      step,
-      index: state.index,
-      total: STEPS.length,
-      answers: state.answers,
-      clientId: state.clientId,
-      program: state.program,
-      isFirst: state.index === 0,
-      isLast: state.index === STEPS.length - 1,
-      canContinue: canContinue(step, state.answers),
-      payload: (done = false) => buildSavePayload(state.answers, done, state.touched),
+      state,
+      step: STEPS[state.index],
+      canContinue: canContinue(state),
       next: () => dispatch({ type: 'next' }),
       back: () => dispatch({ type: 'back' }),
       skip: () => dispatch({ type: 'skip' }),
-      setAnswer: <K extends keyof Answers>(key: K, value: Answers[K]) => dispatch({ type: 'set', patch: { [key]: value } }),
-      built: (program: Program) => dispatch({ type: 'built', program }),
+      setAnswer: <K extends 'goal' | 'days_per_week' | 'experience'>(key: K, value: Answers[K]) => dispatch({ type: 'set', patch: { [key]: value } }),
+      setPlace: (place: Place) => dispatch({ type: 'setPlace', place }),
+      openList: () => dispatch({ type: 'openList' }),
       toggleEquipment: (value: string) => dispatch({ type: 'toggleEquipment', value }),
+      setUnsettled: (request: StarterPlanRequest | null) => dispatch({ type: 'unsettled', request }),
+      built: (program: Program) => dispatch({ type: 'built', program }),
     }),
-    [state, step],
+    [state],
   )
 }

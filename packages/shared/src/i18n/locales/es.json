@@ -2533,38 +2533,86 @@
         }
       }
     },
-    "equipment": {
-      "title": "¿A qué equipo tienes acceso?",
-      "subtitle": "Elige todo lo que usas. Puedes cambiarlo después."
-    },
-    "plan": {
-      "title": "Tu plan está listo",
-      "subtitle": "Creado a partir de tus respuestas.",
-      "goal": "Objetivo",
-      "days": "Días de entrenamiento",
-      "equipment": "Equipo",
-      "none": "Sin elegir",
-      "cta": "Ir a Hoy",
-      "program": {
-        "label": "Plan inicial",
-        "exercises_one": "{{count}} ejercicio",
-        "exercises_many": "{{count}} ejercicios",
-        "exercises_other": "{{count}} ejercicios"
-      }
-    },
-    "units": {
-      "title": "¿Qué unidades usas?",
-      "subtitle": "Puedes cambiarlo cuando quieras en Ajustes.",
+    "where": {
+      "title": "¿Dónde entrenas?",
+      "subtitle": "Tu plan solo usa lo que tienes allí.",
+      "cta": {
+        "choose": "Elige un lugar",
+        "custom": "Elegir equipo",
+        "build": "Crear mi plan"
+      },
       "options": {
-        "lbs": {
-          "label": "Libras (lb)",
-          "detail": "Pesos en lb"
+        "gym": {
+          "label": "Gimnasio completo",
+          "detail": "Máquinas, poleas, barras, mancuernas"
         },
-        "kg": {
-          "label": "Kilogramos (kg)",
-          "detail": "Pesos en kg"
+        "dumbbells": {
+          "label": "Casa con mancuernas",
+          "detail": "Mancuernas, con o sin banco"
+        },
+        "none": {
+          "label": "Sin equipo",
+          "detail": "Solo tú y algo de espacio en el suelo"
+        },
+        "custom": {
+          "label": "Quiero elegir",
+          "detail": "Elige de la lista completa"
         }
       }
+    },
+    "equipment": {
+      "title": "¿A qué equipo tienes acceso?",
+      "subtitle": "Elige todo lo que puedas usar.",
+      "choose": "Elige al menos uno"
+    },
+    "plan": {
+      "title": "Tu primer entrenamiento",
+      "day": "Día 1 de {{total}} esta semana.",
+      "madeFor": {
+        "new": {
+          "gym": "Hecho para alguien que empieza, en un gimnasio completo.",
+          "dumbbells": "Hecho para alguien que empieza, con mancuernas en casa.",
+          "none": "Hecho para alguien que empieza, sin equipo.",
+          "custom": "Hecho para alguien que empieza, con el equipo que elegiste."
+        },
+        "some": {
+          "gym": "Hecho para alguien con algo de experiencia, en un gimnasio completo.",
+          "dumbbells": "Hecho para alguien con algo de experiencia, con mancuernas en casa.",
+          "none": "Hecho para alguien con algo de experiencia, sin equipo.",
+          "custom": "Hecho para alguien con algo de experiencia, con el equipo que elegiste."
+        },
+        "experienced": {
+          "gym": "Hecho para alguien con experiencia, en un gimnasio completo.",
+          "dumbbells": "Hecho para alguien con experiencia, con mancuernas en casa.",
+          "none": "Hecho para alguien con experiencia, sin equipo.",
+          "custom": "Hecho para alguien con experiencia, con el equipo que elegiste."
+        }
+      },
+      "exercises_one": "{{count}} ejercicio",
+      "exercises_many": "{{count}} ejercicios",
+      "exercises_other": "{{count}} ejercicios",
+      "sets_one": "{{count}} serie",
+      "sets_many": "{{count}} series",
+      "sets_other": "{{count}} series",
+      "setsOf_one": "{{count}} serie de {{target}}",
+      "setsOf_many": "{{count}} series de {{target}}",
+      "setsOf_other": "{{count}} series de {{target}}",
+      "target": {
+        "reps_one": "{{count}} repetición",
+        "reps_many": "{{count}} repeticiones",
+        "reps_other": "{{count}} repeticiones",
+        "repsRange": "{{low}} a {{high}} repeticiones",
+        "seconds_one": "{{count}} segundo",
+        "seconds_many": "{{count}} segundos",
+        "seconds_other": "{{count}} segundos"
+      },
+      "then": "Después: {{days}}",
+      "restTitle": "El resto de tu plan",
+      "weights": "Pesos en {{unit}}",
+      "change": "Cambiar",
+      "changeTo": "Cambiar los pesos a {{unit}}",
+      "start": "Empezar {{day}}",
+      "notNow": "Ahora no"
     },
     "building": {
       "title": "Creando tu plan",
@@ -2577,7 +2625,10 @@
         "plan": "{{day}} · {{exercise}}"
       },
       "error": "No pudimos crear un plan ahora mismo.",
-      "skip": "Omitir. Crearé el mío más tarde"
+      "failedTitle": "No pudimos crear tu plan",
+      "failedSubtitle": "Tus respuestas están guardadas.",
+      "changeAnswers": "Cambiar mis respuestas",
+      "withoutPlan": "Continuar sin un plan"
     }
   }
 }

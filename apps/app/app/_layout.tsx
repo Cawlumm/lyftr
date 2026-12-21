@@ -57,7 +57,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // (settings say `onboarded_at: null`) can reach only /onboarding; everyone else can reach
 // only the app. Finishing flips the store and the stack redirects, so the flow never
 // navigates out of itself. Sibling groups, not nested ones: each carries its own redirectTo.
-function RootStack({ isAuthed, needsOnboarding }: { isAuthed: boolean; needsOnboarding: boolean }) {
+// Its last screen can start the first workout; the session is then already in the store when the
+// guard flips, and the redirect opens it instead of Home.
+function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: boolean; needsOnboarding: boolean; workoutRunning: boolean }) {
   const inApp = isAuthed && !needsOnboarding
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -65,7 +67,7 @@ function RootStack({ isAuthed, needsOnboarding }: { isAuthed: boolean; needsOnbo
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
       </Stack.Protected>
-      <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo="/">
+      <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : '/'}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
       <Stack.Protected guard={!isAuthed} redirectTo="/">
@@ -92,6 +94,7 @@ export default function RootLayout() {
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const settingsLoaded = useSettingsStore((s) => s.loaded)
   const needsOnboarding = useNeedsOnboarding()
+  const workoutRunning = useWorkoutSession((s) => s.session !== null)
   const { mode, isDark } = useTheme()
   useDocumentTitle(useSegments())
   // Warm the server-info cache while the session is restored, so screens that decide on a
@@ -157,7 +160,7 @@ export default function RootLayout() {
             on a dead or slow network the app renders anyway (needsOnboarding reads false until
             loaded), and a first read that later succeeds with onboarded_at null redirects then. */}
         {ready && !(waitingOnSettings && !gateGraceOver) ? (
-          <RootStack isAuthed={isAuthed} needsOnboarding={needsOnboarding} />
+          <RootStack isAuthed={isAuthed} needsOnboarding={needsOnboarding} workoutRunning={workoutRunning} />
         ) : (
           <Loading />
         )}

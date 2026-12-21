@@ -32,12 +32,6 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
   { value: 'experienced', objectKey: 'barbell', hue: 'sky', labelKey: 'onboarding.training.experience.experienced.label', detailKey: 'onboarding.training.experience.experienced.detail' },
 ]
 
-// The units question: two rows, each with its weight plate; the two rows differ by wash.
-export const UNIT_OPTIONS: readonly ChoiceOption<WeightUnit>[] = [
-  { value: 'lbs', objectKey: 'plate-lb', hue: 'sky', labelKey: 'onboarding.units.options.lbs.label', detailKey: 'onboarding.units.options.lbs.detail' },
-  { value: 'kg', objectKey: 'plate-kg', hue: 'mint', labelKey: 'onboarding.units.options.kg.label', detailKey: 'onboarding.units.options.kg.detail' },
-]
-
 // The CTA's words follow the goal picked: a key per goal, and one while none is.
 export const GOAL_CTA_KEYS: Record<Goal, ParseKeys> = {
   build_muscle: 'onboarding.goal.cta.build_muscle',
@@ -68,6 +62,12 @@ const EQUIPMENT_OBJECT: Record<string, { objectKey: ObjectKey; hue: Hue }> = {
   other: { objectKey: 'other', hue: 'butter' },
 }
 const EQUIPMENT_FALLBACK = { objectKey: 'dumbbell', hue: 'butter' } as const
+
+// The object for a catalog exercise. The catalog's "none" is the same thing as body-only.
+export function objectForEquipment(equipment: string | null | undefined): ObjectKey {
+  if (!equipment || equipment === 'none') return EQUIPMENT_OBJECT['body-only'].objectKey
+  return (EQUIPMENT_OBJECT[equipment] ?? EQUIPMENT_FALLBACK).objectKey
+}
 
 export const EQUIPMENT_CHOICES = EQUIPMENT_OPTIONS.map((o) => ({
   value: o.value as string,

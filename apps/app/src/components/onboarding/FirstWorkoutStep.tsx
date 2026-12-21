@@ -1,0 +1,101 @@
+import { useId, useState } from 'react'
+import { Pressable, ScrollView, View } from 'react-native'
+import { dayLabel, isDayStartable, nextStartableDay, useTranslation, weightShort, type Program, type ProgramDay } from '@lyftr/shared'
+import { useTheme } from '../../theme/useTheme'
+import { ChevronRight, Play } from '../ui/icons'
+import { interactive, PRESS } from '../ui/interaction'
+import { Sheet } from '../ui/Sheet'
+import { AppText } from '../ui/Typography'
+import { DayCard } from './DayCard'
+import { OnboardingStep } from './OnboardingStep'
+import type { WeightUnit } from './options'
+import { ASSUMED } from './starterPlan'
+import type { StepFrame } from './stepProps'
+import type { Answers } from './useOnboardingFlow'
+
+interface Props extends Pick<StepFrame, 'step' | 'total' | 'busy' | 'error' | 'onRetry'> {
+  program: Program
+  answers: Answers
+  unit: WeightUnit
+  onChangeUnit: (unit: WeightUnit) => void
+  onStart: (day: ProgramDay) => void
+  onNotNow: () => void
+}
+
+// The days after `day`, in the order they come round.
+function daysAfter(program: Program, day: ProgramDay): ProgramDay[] {
+  const days = (program.days ?? []).filter(isDayStartable)
+  const at = days.indexOf(day)
+  return [...days.slice(at + 1), ...days.slice(0, at)]
+}
+
+// The last step: the session to do first with its real exercises, the rest of the plan one tap
+// away, and a button that starts it. A skipped question is described by what the plan assumed.
+export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart, onNotNow, busy, error, onRetry, step, total }: Props) {
+  const { t } = useTranslation()
+  const { accent, colors } = useTheme()
+  const [open, setOpen] = useState(false)
+  const titleId = useId()
+  const first = nextStartableDay([program])?.day
+  if (!first) return null
+  const rest = daysAfter(program, first)
+  const name = dayLabel(first, first.order_index)
+  const other: WeightUnit = unit === 'kg' ? 'lbs' : 'kg'
+  const madeFor = t(`onboarding.plan.madeFor.${answers.experience ?? ASSUMED.experience}.${answers.place ?? 'none'}`)
+  return (
+    <>
+      <OnboardingStep
+        step={step}
+        total={total}
+        title={t('onboarding.plan.title')}
+        subtitle={`${t('onboarding.plan.day', { total: answers.days_per_week ?? ASSUMED.days_per_week })} ${madeFor}`}
+        cta={{ label: t('onboarding.plan.start', { day: name }), onPress: () => onStart(first), busy, icon: Play }}
+        others={[{ label: t('onboarding.plan.notNow'), onPress: onNotNow, disabled: busy }]}
+        error={error}
+        onRetry={onRetry}
+      >
+        <View className="gap-3">
+          <DayCard day={first} />
+          {rest.length > 0 ? (
+            <Pressable
+              testID="plan-rest"
+              accessibilityRole="button"
+              onPress={() => setOpen(true)}
+              className={`min-h-[52px] flex-row items-center justify-between gap-3 rounded-[20px] border border-surface-border bg-surface-raised px-4 py-3 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
+            >
+              <AppText variant="bodySemibold" className="flex-1 text-sm" numberOfLines={2}>
+                {t('onboarding.plan.then', { days: rest.map((d) => dayLabel(d, d.order_index)).join(', ') })}
+              </AppText>
+              <ChevronRight size={18} color={colors.txMuted} />
+            </Pressable>
+          ) : null}
+          <View className="flex-row items-center justify-between pl-1">
+            <AppText variant="bodySemibold" color="secondary" className="text-sm">{t('onboarding.plan.weights', { unit: weightShort(unit) })}</AppText>
+            <Pressable
+              testID="plan-unit"
+              accessibilityRole="button"
+              accessibilityLabel={t('onboarding.plan.changeTo', { unit: weightShort(other) })}
+              onPress={() => onChangeUnit(other)}
+              disabled={busy}
+              className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-2 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
+            >
+              <AppText variant="bodySemibold" className="text-sm" style={{ color: accent }}>{t('onboarding.plan.change')}</AppText>
+            </Pressable>
+          </View>
+        </View>
+      </OnboardingStep>
+      <Sheet open={open} onClose={() => setOpen(false)} haptic="selection" labelledBy={titleId}>
+        <View className="px-5">
+          <AppText nativeID={titleId} variant="heading" className="pb-4 text-center">{t('onboarding.plan.restTitle')}</AppText>
+          <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
+            <View className="gap-3 pb-2">
+              {rest.map((d, i) => (
+                <DayCard key={d.id ?? i} day={d} />
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      </Sheet>
+    </>
+  )
+}

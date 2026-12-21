@@ -72,6 +72,13 @@ describe('OnboardingStep', () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
+  it('quiet actions sit under the CTA and press', async () => {
+    const onPress = jest.fn()
+    await render(<OnboardingStep {...base} others={[{ label: 'Not now', onPress }]}><Text>x</Text></OnboardingStep>)
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }))
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
   it('filled segments take the picked-row colour; empty ones hold 3:1 against the base in both themes', async () => {
     await render(<OnboardingStep {...base}><Text>x</Text></OnboardingStep>)
     expect(flat(screen.getAllByTestId('progress-on')[0].props.style).backgroundColor).toBe(palettes.light.txPrimary)
