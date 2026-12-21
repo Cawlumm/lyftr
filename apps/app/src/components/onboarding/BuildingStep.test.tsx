@@ -20,7 +20,8 @@ jest.mock('react-native-safe-area-context', () => ({
 import { fireEvent } from '@testing-library/react-native'
 import type { Program } from '@lyftr/shared'
 import { client } from '../../lib/lyftr'
-import { BuildingStep, MIN_BUILD_MS, STAGE_MS } from './BuildingStep'
+import { BuildingStep, LAYERS_CAP_MS, MIN_BUILD_MS, STAGE_MS } from './BuildingStep'
+import * as preload from './preloadArt'
 
 const PROGRAM = { id: 1 } as unknown as Program
 const has = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true }) !== null
@@ -113,5 +114,54 @@ describe('BuildingStep bar', () => {
     await mount()
     await act(async () => { await jest.advanceTimersByTimeAsync(10000) })
     expect(has('building-smallLeft')).toBe(false)
+  })
+
+  describe('waiting for the layers', () => {
+    let release!: () => void
+    beforeEach(() => {
+      jest.spyOn(preload, 'preloadBuildingLayers').mockReturnValue(new Promise<void>((r) => (release = r)))
+    })
+    afterEach(() => jest.restoreAllMocks())
+
+    it('fires the request at once but holds the stage, showing the bare skeleton, until the layers are in', async () => {
+      createStarter.mockResolvedValue(PROGRAM)
+      await mount()
+      expect(createStarter).toHaveBeenCalledTimes(1)
+      await act(async () => { await jest.advanceTimersByTimeAsync(LAYERS_CAP_MS - 50) })
+      expect(has('building-bar-skeleton')).toBe(true)
+      expect(has('building-bar')).toBe(false)
+      expect(has('building-largeLeft')).toBe(false)
+      expect(onDone).not.toHaveBeenCalled()
+      await act(async () => { release(); await jest.advanceTimersByTimeAsync(0) })
+      expect(has('building-bar-skeleton')).toBe(false)
+      expect(has('building-bar')).toBe(true)
+      expect(has('building-largeLeft')).toBe(false)
+      await act(async () => { await jest.advanceTimersByTimeAsync(STAGE_MS) })
+      expect(has('building-largeLeft')).toBe(true)
+    })
+
+    it('counts its dwell from the moment the layers are ready', async () => {
+      createStarter.mockResolvedValue(PROGRAM)
+      await mount()
+      await act(async () => { await jest.advanceTimersByTimeAsync(1500); release() })
+      await act(async () => { await jest.advanceTimersByTimeAsync(MIN_BUILD_MS - 20) })
+      expect(onDone).not.toHaveBeenCalled()
+      await act(async () => { await jest.advanceTimersByTimeAsync(1000) })
+      expect(onDone).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes ahead at the cap when the layers never arrive', async () => {
+      createStarter.mockResolvedValue(PROGRAM)
+      await mount()
+      await act(async () => { await jest.advanceTimersByTimeAsync(LAYERS_CAP_MS + STAGE_MS) })
+      expect(has('building-largeLeft')).toBe(true)
+    })
+
+    it('still ends on Try again after a failure while the layers were pending', async () => {
+      createStarter.mockRejectedValueOnce(new Error('down'))
+      await mount()
+      await act(async () => { await jest.advanceTimersByTimeAsync(LAYERS_CAP_MS + STAGE_MS) })
+      expect(screen.getByText('Try again')).toBeTruthy()
+    })
   })
 })

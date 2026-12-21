@@ -53,6 +53,18 @@ function liftNotice() {
   )
 }
 
+// The bare shape held in the bar's place while its pictures load, same box so nothing moves
+// when the bar arrives.
+export function BuildingBarSkeleton() {
+  const { width: screenWidth } = useWindowDimensions()
+  const width = Math.min(screenWidth - 48, 360)
+  return (
+    <View testID="building-bar-skeleton" style={{ width, aspectRatio: 2, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' }} {...HIDDEN}>
+      <View style={{ width: '86%', height: '9%', borderRadius: 999, backgroundColor: 'rgba(127,127,127,0.16)' }} />
+    </View>
+  )
+}
+
 // The bar being loaded while the plan is built. Purely a picture of `phase`: plates go on as the
 // request reaches each line and stay on if it fails. Decorative, so hidden from screen readers;
 // the step lines beside it are the progress.

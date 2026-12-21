@@ -9,28 +9,35 @@ import { EQUIPMENT_OPTIONS } from '../../workouts/exerciseOptions'
 
 describe('objects', () => {
   it('registers the objects the onboarding uses', () => {
-    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'exercise-ball', 'ez-bar', 'foam-roll', 'kettlebell', 'medicine-ball', 'other', 'scale'])
+    expect(Object.keys(OBJECTS).sort()).toEqual(['bands', 'barbell', 'bench', 'bodyweight', 'cable', 'calendar-check', 'dumbbell', 'dumbbell-heavy', 'exercise-ball', 'ez-bar', 'foam-roll', 'kettlebell', 'medicine-ball', 'other', 'tape-measure', 'weight-block'])
   })
 
-  it.each(Object.keys(OBJECTS) as ObjectKey[])('%s renders, hidden from assistive tech, at the size asked', async (key) => {
-    const Obj = OBJECTS[key]
+  const SVG_KEYS = (Object.keys(OBJECTS) as ObjectKey[]).filter((k) => OBJECTS[k] !== null)
+
+  it('image-only keys have art on disk', () => {
+    const { OBJECT_IMAGES } = require('./images')
+    for (const k of Object.keys(OBJECTS) as ObjectKey[]) if (OBJECTS[k] === null) expect(OBJECT_IMAGES[k]).toBeTruthy()
+  })
+
+  it.each(SVG_KEYS)('%s renders, hidden from assistive tech, at the size asked', async (key) => {
+    const Obj = OBJECTS[key]!
     const view = await render(<Obj size={64} />)
     expect(view.toJSON()).toBeTruthy()
     expect(JSON.stringify(view.toJSON())).toContain('"accessibilityElementsHidden":true')
   })
 
-  it.each(Object.keys(OBJECTS) as ObjectKey[])('%s renders without a console error (no DOM props the web would reject)', async (key) => {
+  it.each(SVG_KEYS)('%s renders without a console error (no DOM props the web would reject)', async (key) => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {})
-    const Obj = OBJECTS[key]
+    const Obj = OBJECTS[key]!
     await render(<Obj size={64} />)
     expect(spy).not.toHaveBeenCalled()
     spy.mockRestore()
   })
 
   it('two instances of one object share no gradient id', async () => {
-    const Obj = OBJECTS.scale
+    const Obj = OBJECTS.bench
     const view = await render(<><Obj /><Obj /></>)
-    const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]).filter((x) => /steel|navy|cyan|rose/.test(x))
+    const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]).filter((x) => /steel|navy|cyan|rose|sky|peach|gold|lilac/.test(x))
     expect(ids.length).toBeGreaterThan(0)
     expect(new Set(ids).size).toBe(ids.length)
   })
@@ -44,7 +51,7 @@ describe('objects', () => {
   })
 
   it('every object drawn together shares no gradient id', async () => {
-    const view = await render(<>{(Object.keys(OBJECTS) as ObjectKey[]).map((k) => { const Obj = OBJECTS[k]; return <Obj key={k} size={40} /> })}</>)
+    const view = await render(<>{SVG_KEYS.map((k) => { const Obj = OBJECTS[k]!; return <Obj key={k} size={40} /> })}</>)
     const ids = [...JSON.stringify(view.toJSON()).matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]).filter((x) => /(steel|navy|sky|peach|rose|cyan|gold|lilac)$/.test(x))
     expect(ids.length).toBeGreaterThan(0)
     expect(new Set(ids).size).toBe(ids.length)

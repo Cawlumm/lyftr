@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import * as Localization from 'expo-localization'
 import { BuildingStep } from './BuildingStep'
 import { defaultWeightUnit } from './defaultWeightUnit'
@@ -9,6 +9,7 @@ import { TrainingStep } from './TrainingStep'
 import { UnitsStep } from './UnitsStep'
 import { stepPayload, unitPayload, useSaveOnboarding } from './useSaveOnboarding'
 import { useOnboardingFlow } from './useOnboardingFlow'
+import { preloadOnboardingArt } from './preloadSteps'
 
 // The six steps, driven by the flow reducer and saved through the settings store. Each
 // Continue saves that step's answers, then moves; a failed save stays put with its error. The
@@ -18,6 +19,10 @@ export function OnboardingScreen() {
   const flow = useOnboardingFlow()
   const { save, retry, busy, error, reset } = useSaveOnboarding()
   const { answers } = flow
+  const firstStep = useRef(flow.step).current
+  useEffect(() => {
+    preloadOnboardingArt(firstStep)
+  }, [firstStep])
 
   const onContinue = useCallback(() => {
     if (!flow.canContinue) return

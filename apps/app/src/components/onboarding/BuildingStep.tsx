@@ -4,7 +4,8 @@ import { apiErrorMessage, useTranslation, type Program, type StarterPlanRequest 
 import { client } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 import { useMotion } from '../../lib/useMotion'
-import { BuildingBar, LIFT_MS, SETTLE_MS } from './BuildingBar'
+import { BuildingBar, BuildingBarSkeleton, LIFT_MS, SETTLE_MS } from './BuildingBar'
+import { preloadBuildingLayers } from './preloadArt'
 import { Check } from '../ui/icons'
 import { AppText } from '../ui/Typography'
 import { OnboardingStep } from './OnboardingStep'
@@ -19,6 +20,16 @@ const SAVE_MS = 400
 // Each earlier line is shown at least this long, inside the floor above, so the bare bar and the
 // large plates are seen even when the server answers at once. The request itself is never delayed.
 export const STAGE_MS = 320
+// The five pictures are fetched one by one on a slow link; the stage waits for them so plates never
+// pop in late, but never longer than this.
+export const LAYERS_CAP_MS = 2500
+function layersReady(): Promise<void> {
+  let cap: ReturnType<typeof setTimeout>
+  const capped = new Promise<void>((r) => {
+    cap = setTimeout(r, LAYERS_CAP_MS)
+  })
+  return Promise.race([preloadBuildingLayers(), capped]).finally(() => clearTimeout(cap))
+}
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 type Phase = BuildPhase
@@ -76,6 +87,7 @@ export function BuildingStep({ step, total, answers, clientId, program, onBuilt,
   const { t } = useTranslation()
   const [phase, setPhase] = useState<Phase>(program ? 'done' : 'split')
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
   const { reduced } = useMotion()
   const mounted = useRef(true)
   const running = useRef(false)
@@ -87,10 +99,13 @@ export function BuildingStep({ step, total, answers, clientId, program, onBuilt,
     running.current = true
     setError(null)
     setPhase('split')
-    const started = Date.now()
     const call = client.programAPI.createStarter(starterRequest(latest.current.answers, latest.current.clientId))
     call.catch(() => {})
     try {
+      await layersReady()
+      if (!mounted.current) return
+      setReady(true)
+      const started = Date.now()
       await sleep(STAGE_MS)
       if (!mounted.current) return
       setPhase('match')
@@ -148,7 +163,7 @@ export function BuildingStep({ step, total, answers, clientId, program, onBuilt,
       escape={error ? { label: t('onboarding.building.skip'), onPress: onSkip } : undefined}
     >
       <View className="gap-6 pt-2">
-        <BuildingBar phase={phase} />
+        {ready ? <BuildingBar phase={phase} /> : <BuildingBarSkeleton />}
         <View className="gap-1">
           {LINES.map((l, i) => (
             <Line key={l.phase} label={t(l.key)} state={stateOf(i)} />

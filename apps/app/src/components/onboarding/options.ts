@@ -23,7 +23,7 @@ export interface ChoiceOption<T extends string> {
 export const GOAL_OPTIONS: readonly ChoiceOption<Goal>[] = [
   { value: 'build_muscle', objectKey: 'barbell', hue: 'peach', labelKey: 'onboarding.goal.options.build_muscle.label', detailKey: 'onboarding.goal.options.build_muscle.detail' },
   { value: 'get_stronger', objectKey: 'dumbbell-heavy', hue: 'sky', labelKey: 'onboarding.goal.options.get_stronger.label', detailKey: 'onboarding.goal.options.get_stronger.detail' },
-  { value: 'lose_weight', objectKey: 'scale', hue: 'mint', labelKey: 'onboarding.goal.options.lose_weight.label', detailKey: 'onboarding.goal.options.lose_weight.detail' },
+  { value: 'lose_weight', objectKey: 'tape-measure', hue: 'mint', labelKey: 'onboarding.goal.options.lose_weight.label', detailKey: 'onboarding.goal.options.lose_weight.detail' },
   { value: 'stay_consistent', objectKey: 'calendar-check', hue: 'butter', labelKey: 'onboarding.goal.options.stay_consistent.label', detailKey: 'onboarding.goal.options.stay_consistent.detail' },
 ]
 
@@ -33,10 +33,10 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
   { value: 'experienced', objectKey: 'barbell', hue: 'sky', labelKey: 'onboarding.training.experience.experienced.label', detailKey: 'onboarding.training.experience.experienced.detail' },
 ]
 
-// The units question: two rows, each with the scale that weighs in that unit.
+// The units question: two rows, each with the calibration weight; the two rows differ by wash.
 export const UNIT_OPTIONS: readonly ChoiceOption<WeightUnit>[] = [
-  { value: 'lbs', objectKey: 'scale', hue: 'peach', labelKey: 'onboarding.units.options.lbs.label', detailKey: 'onboarding.units.options.lbs.detail' },
-  { value: 'kg', objectKey: 'scale', hue: 'sky', labelKey: 'onboarding.units.options.kg.label', detailKey: 'onboarding.units.options.kg.detail' },
+  { value: 'lbs', objectKey: 'weight-block', hue: 'peach', labelKey: 'onboarding.units.options.lbs.label', detailKey: 'onboarding.units.options.lbs.detail' },
+  { value: 'kg', objectKey: 'weight-block', hue: 'sky', labelKey: 'onboarding.units.options.kg.label', detailKey: 'onboarding.units.options.kg.detail' },
 ]
 
 // The CTA's words follow the goal picked: a key per goal, and one while none is.

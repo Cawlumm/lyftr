@@ -14,11 +14,13 @@ jest.mock('../ui/objects/images', () => ({ OBJECT_IMAGES: { barbell: { uri: 'bar
 
 import { StyleSheet } from 'react-native'
 import { OptionObject } from './OptionObject'
+import * as preload from './preloadArt'
 
 const HID = { includeHiddenElements: true }
 
 describe('OptionObject', () => {
-  beforeEach(() => { mockMotion.reduced = false })
+  beforeEach(() => { mockMotion.reduced = false; jest.spyOn(preload, 'isObjectPreloaded').mockReturnValue(false) })
+  afterEach(() => jest.restoreAllMocks())
 
   it('draws the picture at a fixed box when one exists, hidden from assistive tech', async () => {
     await render(<OptionObject objectKey="barbell" size={80} />)
@@ -42,7 +44,7 @@ describe('OptionObject', () => {
   })
 
   it('falls back to the SVG object when no picture exists', async () => {
-    await render(<OptionObject objectKey="scale" size={80} />)
+    await render(<OptionObject objectKey="bench" size={80} />)
     expect(screen.queryByTestId('option-object-image', HID)).toBeNull()
     expect(screen.getByTestId('svg-fallback')).toBeTruthy()
   })
@@ -52,5 +54,22 @@ describe('OptionObject', () => {
     await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'error') })
     expect(screen.queryByTestId('option-object-image', HID)).toBeNull()
     expect(screen.getByTestId('svg-fallback')).toBeTruthy()
+  })
+
+  it('holds a neutral tile of the same size until the picture has loaded', async () => {
+    await render(<OptionObject objectKey="barbell" size={80} />)
+    expect(JSON.stringify(screen.toJSON())).toContain('"width":80')
+    expect(screen.queryByTestId('svg-fallback')).toBeNull()
+    expect(JSON.stringify(screen.toJSON())).toContain('rgba(127,127,127,0.12)')
+    await act(async () => { fireEvent(screen.getByTestId('option-object-image', HID), 'load') })
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)) })
+    expect(JSON.stringify(screen.toJSON())).not.toContain('rgba(127,127,127,0.12)')
+  })
+
+  it('draws an already-preloaded picture at full opacity with no tile and no fade', async () => {
+    jest.spyOn(preload, 'isObjectPreloaded').mockReturnValue(true)
+    await render(<OptionObject objectKey="barbell" size={80} />)
+    expect(JSON.stringify(screen.toJSON())).toContain('"opacity":1')
+    expect(JSON.stringify(screen.toJSON())).not.toContain('rgba(127,127,127,0.12)')
   })
 })
