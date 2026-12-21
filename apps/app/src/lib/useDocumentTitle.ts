@@ -5,6 +5,7 @@ import { useTranslation } from '@lyftr/shared'
 // Section titles by the first route segment under its group. Sub-screens (a workout, a
 // settings page) share their section's title.
 const SEGMENT_TITLE = {
+  welcome: 'auth.welcome.title',
   login: 'auth.login.submit',
   register: 'auth.register.heading',
   workouts: 'nav.workouts',

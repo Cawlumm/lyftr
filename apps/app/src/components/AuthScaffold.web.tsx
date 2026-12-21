@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
-import { ScrollView, Text, View, type ViewStyle } from 'react-native'
-import { LinearGradient } from 'expo-linear-gradient'
+import { Image, ScrollView, Text, View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { AuthStack } from './AuthStack'
-import { BarbellMark } from './Logo'
+import { BRAND_IMAGES } from './ui/brand'
 import { Icon } from './ui/Icon'
 import { Apple, Dumbbell, TrendingUp, type LucideIcon } from './ui/icons'
 import { useBreakpoint } from '../lib/useBreakpoint'
 import { useTheme } from '../theme/useTheme'
+
+const PANEL = '#1B2A4A'
 
 const FEATURES: { icon: LucideIcon; label: 'auth.hero.features.workouts' | 'auth.hero.features.food' | 'auth.hero.features.progress' }[] = [
   { icon: Dumbbell, label: 'auth.hero.features.workouts' },
@@ -15,16 +16,9 @@ const FEATURES: { icon: LucideIcon; label: 'auth.hero.features.workouts' | 'auth
   { icon: TrendingUp, label: 'auth.hero.features.progress' },
 ]
 
-// The two soft brand glows of the Vite sign-in panel. react-native-web passes backgroundImage
-// through to CSS; RN's types have no such key.
-const GLOWS = {
-  backgroundImage:
-    'radial-gradient(ellipse at 20% 30%, rgba(0,184,217,0.25) 0%, transparent 50%), radial-gradient(ellipse at 80% 70%, rgba(139,92,246,0.15) 0%, transparent 50%)',
-} as unknown as ViewStyle
-
 // From lg the sign-in screens are a split like the Vite pages: a brand panel on the left and the
-// form centred on the right. The panel is dark in both themes, so white text on it measures well
-// above AA, which the phone's cyan hero does not. Below lg it is the phone layout, minus nothing.
+// form centred on the right. The panel is navy in both themes, so white text on it measures well
+// above AA. Below lg it is the phone layout.
 export function AuthScaffold(props: { heading: string; subtitle: string; children: ReactNode }) {
   const { lg } = useBreakpoint()
   return lg ? <AuthSplit {...props} /> : <AuthStack {...props} />
@@ -37,42 +31,8 @@ function AuthSplit({ heading, subtitle, children }: { heading: string; subtitle:
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.base }}>
       <View role="complementary" aria-label={t('auth.tagline')} style={{ flex: 1, overflow: 'hidden' }}>
-        <LinearGradient
-          colors={['#030812', '#0a1b2e', '#081326']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1, padding: 48 }}
-        >
-          <View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, GLOWS]} />
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', right: -80, bottom: -40, opacity: 0.06, transform: [{ rotate: '-8deg' }] }}
-          >
-            <BarbellMark size={420} bar="#ffffff" plate="#ffffff" plateEdge="#ffffff" highlight={false} />
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-            <View
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 15,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(255,255,255,0.08)',
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.16)',
-              }}
-            >
-              <BarbellMark size={30} bar="#ffffff" />
-            </View>
-            <View>
-              <Text style={{ fontFamily: 'Outfit_800ExtraBold', fontSize: 26, letterSpacing: -0.5, color: '#fff' }}>lyftr</Text>
-              <Text style={{ fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>
-                {t('auth.tagline')}
-              </Text>
-            </View>
-          </View>
+        <View style={{ flex: 1, padding: 48, backgroundColor: PANEL }}>
+          <Image source={BRAND_IMAGES.wordmarkWhite} style={{ width: 106, height: 48 }} resizeMode="contain" accessibilityLabel={t('auth.welcome.logoLabel')} />
 
           <View style={{ flex: 1, justifyContent: 'center', gap: 28, maxWidth: 440, paddingVertical: 48 }}>
             <View>
@@ -98,7 +58,10 @@ function AuthSplit({ heading, subtitle, children }: { heading: string; subtitle:
             </View>
           </View>
 
-        </LinearGradient>
+          <View pointerEvents="none" style={{ position: 'absolute', right: 32, bottom: 24, width: 220, height: 220 }} aria-hidden>
+            <Image source={BRAND_IMAGES.mascotBuddyLift} style={{ width: 220, height: 220 }} resizeMode="contain" />
+          </View>
+        </View>
       </View>
 
       <ScrollView

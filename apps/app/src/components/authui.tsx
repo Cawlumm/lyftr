@@ -5,15 +5,14 @@ import {
   TextInput,
   TextInputProps,
   Pressable,
-  ActivityIndicator,
   Animated,
   Platform,
 } from 'react-native'
-import { LinearGradient } from 'expo-linear-gradient'
 import { DURATION } from '../theme/motion'
 import { useMotion } from '../lib/useMotion'
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor } from 'react-native-reanimated'
-import { AlertCircle, KeyRound, Mail, Lock, Eye, EyeOff, LogIn, Play } from './ui/icons'
+import { AlertCircle, ArrowRight, KeyRound, Mail, Lock, Eye, EyeOff, Play } from './ui/icons'
+import { Button } from './ui/Button'
 import { useTheme } from '../theme/useTheme'
 import { Link, type Href } from 'expo-router'
 import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, PRESS, WEB_REQUIRED, touchPad, touchTarget } from './ui/interaction'
@@ -43,7 +42,6 @@ export function IconInput({
   const focus = useSharedValue(0)
   const boxStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(focus.value, [0, 1], [colors.border, brand.cyan]),
-    shadowOpacity: focus.value * 0.25,
   }))
   const eye = touchTarget(19, 19)
   const Icon = icon === 'mail' ? Mail : icon === 'key' ? KeyRound : Lock
@@ -64,9 +62,6 @@ export function IconInput({
             borderRadius: 12,
             backgroundColor: colors.overlay,
             borderWidth: 1.5,
-            shadowColor: brand.cyan,
-            shadowOffset: { width: 0, height: 0 },
-            shadowRadius: 8,
           },
           boxStyle,
         ]}
@@ -131,9 +126,9 @@ export function AuthError({ message }: { message: string }) {
         gap: 10,
         padding: 14,
         borderRadius: 12,
-        backgroundColor: 'rgba(239,68,68,0.1)',
+        backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(239,68,68,0.08)',
         borderWidth: 1,
-        borderColor: 'rgba(239,68,68,0.2)',
+        borderColor: 'rgba(239,68,68,0.3)',
         opacity: anim,
         transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }],
       }}
@@ -146,87 +141,16 @@ export function AuthError({ message }: { message: string }) {
   )
 }
 
-export function GradientButton({
-  title,
-  onPress,
-  loading,
-  disabled,
-}: {
-  title: string
-  onPress?: () => void
-  loading?: boolean
-  disabled?: boolean
-}) {
-  const { brand } = useTheme()
+export function GradientButton({ title, onPress, loading, disabled }: { title: string; onPress?: () => void; loading?: boolean; disabled?: boolean }) {
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || loading}
-      accessibilityRole="button"
-      className={PRESS.control}
-      style={{
-        marginTop: 26,
-        borderRadius: 16,
-        shadowColor: brand.cyan,
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.4,
-        shadowRadius: 20,
-        elevation: 8,
-      }}
-    >
-      <LinearGradient
-        colors={[brand.cyan, brand.violet]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          height: 57,
-          borderRadius: 16,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 9,
-          opacity: disabled ? 0.5 : 1,
-        }}
-      >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <>
-            <Text style={{ fontFamily: FONT.btn, fontSize: 16.5, color: '#fff' }}>{title}</Text>
-            <LogIn size={18} color="#fff" strokeWidth={2.6} />
-          </>
-        )}
-      </LinearGradient>
-    </Pressable>
+    <View style={{ marginTop: 26 }}>
+      <Button size="pill" title={title} onPress={onPress} loading={loading} disabled={disabled} loadingTitle={title} trailingIcon={ArrowRight} />
+    </View>
   )
 }
 
-export function SecondaryButton({ title, hint, onPress, disabled }: { title: string; hint?: string; onPress?: () => void; disabled?: boolean }) {
-  const { colors, brand } = useTheme()
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityState={{ disabled: !!disabled }}
-      accessibilityRole={Platform.OS === 'web' ? 'button' : undefined}
-      className={PRESS.control}
-      style={{
-        height: 55,
-        borderRadius: 16,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 9,
-        backgroundColor: colors.raised,
-        borderWidth: 1.5,
-        borderColor: colors.border,
-      }}
-    >
-      <Play size={17} color={brand.cyan} strokeWidth={2.2} fill="rgba(0,184,217,0.18)" />
-      <Text style={{ fontFamily: FONT.btn, fontSize: 15, color: colors.txPrimary }}>{title}</Text>
-      {hint ? <Text style={{ fontFamily: FONT.body, fontSize: 12.5, color: colors.txMuted }}>{hint}</Text> : null}
-    </Pressable>
-  )
+export function SecondaryButton({ title, onPress, disabled }: { title: string; hint?: string; onPress?: () => void; disabled?: boolean }) {
+  return <Button variant="secondary" title={title} icon={Play} onPress={onPress} disabled={disabled} />
 }
 
 export function AuthDivider() {

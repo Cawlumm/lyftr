@@ -15,7 +15,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 import { Button, Field, IconButton, MonthBars, PasswordField, ProportionBar } from '.'
-import { GradientButton, IconInput } from '../authui'
+import { IconInput } from '../authui'
 
 // The screen-reader names and roles C11/C12 introduced. Pinned explicitly (not a snapshot) so
 // dropping one fails with the name of the thing that went missing. The language is en
@@ -61,15 +61,9 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByRole('button', { name: /show password/i })).toBeTruthy()
   })
 
-  it('Button and GradientButton are role=button', async () => {
-    await render(
-      <>
-        <Button title="Save" onPress={jest.fn()} />
-        <GradientButton title="Sign in" onPress={jest.fn()} />
-      </>,
-    )
+  it('Button is role=button', async () => {
+    await render(<Button title="Save" onPress={jest.fn()} />)
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 
   it('MonthBars is a single image with the sentence as its label', async () => {

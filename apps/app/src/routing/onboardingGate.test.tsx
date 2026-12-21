@@ -72,6 +72,7 @@ const routes = {
     const { Slot } = require('expo-router')
     return <Slot />
   },
+  '(auth)/welcome': () => <Text>WELCOME</Text>,
   '(auth)/login': () => <Text>LOGIN</Text>,
 }
 
@@ -231,9 +232,9 @@ describe('onboarding route gate', () => {
     expect(useSettingsStore.getState().debugReplayOnboarding).toBe(false)
   })
 
-  it('signed out reaches login, not onboarding', async () => {
+  it('signed out reaches welcome, not onboarding', async () => {
     seed({ authed: false })
     await renderRouter(routes, { initialUrl: '/' })
-    await waitFor(() => expect(screen.getByText('LOGIN')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('WELCOME')).toBeTruthy())
   })
 })

@@ -49,9 +49,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // login. Making the loop unrepresentable beats detecting it.
 //
 // redirectTo is explicit because SDK 58 renders a guarded screen as a redirect to it, and
-// the default is the navigator's anchor, which this stack does not have. Without it a
-// signed-out cold start at "/" (a fresh install, or relaunching after sign-out) landed on
-// "Unmatched Route" with no way into the login screen. Signed-in launches were unaffected.
+// the default is the navigator's anchor, which this stack does not have. Signed out it is
+// /welcome. Without it a signed-out cold start at "/" (a fresh install, or relaunching after
+// sign-out) landed on "Unmatched Route" with no way into the sign-in screens. Signed-in launches were unaffected.
 //
 // Onboarding is a second pair of complementary guards on the same principle. A new account
 // (settings say `onboarded_at: null`) can reach only /onboarding; everyone else can reach
@@ -61,7 +61,7 @@ function RootStack({ isAuthed, needsOnboarding }: { isAuthed: boolean; needsOnbo
   const inApp = isAuthed && !needsOnboarding
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/login'}>
+      <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/welcome'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
       </Stack.Protected>

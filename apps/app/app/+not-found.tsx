@@ -5,5 +5,5 @@ import { useAuthStore } from '../src/lib/lyftr'
 // loader until auth has hydrated, so the flag read here is settled.
 export default function NotFound() {
   const isAuthed = useAuthStore((s) => s.isAuthenticated)
-  return <Redirect href={isAuthed ? '/' : '/login'} />
+  return <Redirect href={isAuthed ? '/' : '/welcome'} />
 }
