@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native'
 import { needsOwnServerUrl, useTranslation } from '@lyftr/shared'
-import { ServerRow } from '../authui'
+import { ServerRow } from './ServerRow'
 import { IconTileGroup, type TileOption } from '../ui'
 import { Cloud, Server } from '../ui/icons'
 import { useServerStore } from '../../lib/lyftr'

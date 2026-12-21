@@ -855,6 +855,10 @@
       "storageBlocked": "No se pudo guardar la URL del servidor — este navegador está bloqueando el almacenamiento.",
       "connected": "Conectado · {{name}} {{version}}",
       "connectedTo": "Conectado a {{name}} v{{version}}"
+    },
+    "disclosure": {
+      "label": "¿Autoalojas? Usa tu propio servidor",
+      "using": "Usando {{host}}"
     }
   },
   "auth": {
@@ -931,6 +935,13 @@
       "privacyLink": "Política de privacidad",
       "consent": "Acepto los {{terms}} y la {{privacy}}, y que Lyftr almacene los datos de entrenamiento, comida y peso corporal que registro.",
       "signInLink": "Inicia sesión"
+    },
+    "welcome": {
+      "title": "Te damos la bienvenida",
+      "value": "Registra cada levantamiento. Mira tu progreso.",
+      "getStarted": "Empezar",
+      "haveAccount": "Ya tengo una cuenta",
+      "logoLabel": "Lyftr"
     }
   },
   "weight": {

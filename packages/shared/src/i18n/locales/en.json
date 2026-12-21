@@ -822,6 +822,10 @@
       "storageBlocked": "Couldn't save the server URL — this browser is blocking storage.",
       "connected": "Connected · {{name}} {{version}}",
       "connectedTo": "Connected to {{name}} v{{version}}"
+    },
+    "disclosure": {
+      "label": "Self-hosting? Use your own server",
+      "using": "Using {{host}}"
     }
   },
   "auth": {
@@ -896,6 +900,13 @@
       "privacyLink": "Privacy policy",
       "consent": "I agree to the {{terms}} and {{privacy}}, and to Lyftr storing the workout, food and body-weight data I log.",
       "signInLink": "Sign in"
+    },
+    "welcome": {
+      "title": "Welcome",
+      "value": "Log every lift. See your progress.",
+      "getStarted": "Get started",
+      "haveAccount": "I already have an account",
+      "logoLabel": "Lyftr"
     }
   },
   "weight": {
