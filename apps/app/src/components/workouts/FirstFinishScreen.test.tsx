@@ -1,0 +1,88 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { router } from 'expo-router'
+import { i18n, type ActiveSession, type OutboxEntry } from '@lyftr/shared'
+import { firstFinishOf, useFirstFinish } from '../../lib/firstFinish'
+import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { FirstFinishScreen } from './FirstFinishScreen'
+
+jest.mock('expo-router', () => {
+  const { Text } = jest.requireActual('react-native')
+  return { router: { dismissTo: jest.fn() }, Redirect: ({ href }: { href: string }) => <Text>{`redirect ${href}`}</Text> }
+})
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}))
+
+// 23:30 on Monday 2026-12-21 in New York; the UTC instant is already Tuesday.
+const STARTED = '2026-12-22T04:30:00.000Z'
+const set = (completed: boolean) => ({ set_number: 1, target_reps: 10, target_weight: 0, actual_reps: 10, actual_weight: 0, completed })
+const session = (sets: boolean[], over: Partial<ActiveSession> = {}) => ({
+  name: 'Starter plan', started_at: STARTED, tz_offset_minutes: -300, client_id: 'cid',
+  plan: { day_name: 'Full body A', next_day_name: 'Full body B' },
+  exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Leg Press' }, notes: '', sets: sets.map(set) }],
+  ...over,
+}) as unknown as ActiveSession
+const show = async (s: ActiveSession, minutes = 38) => {
+  useFirstFinish.getState().set(firstFinishOf(s, Date.parse(STARTED) + minutes * 60_000))
+  await render(<FirstFinishScreen />)
+}
+
+beforeEach(async () => {
+  jest.clearAllMocks()
+  jest.useFakeTimers({ now: new Date('2026-12-21T17:00:00.000Z') })
+  await i18n.changeLanguage('en')
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, days_per_week: 3 } }))
+  useWorkoutOutbox.setState({ entries: [] })
+})
+afterEach(async () => { await act(async () => useFirstFinish.getState().clear()); jest.useRealTimers() })
+
+describe('FirstFinishScreen', () => {
+  it('says what was done and what comes next, on the day the workout happened where it happened', async () => {
+    await show(session([true, true, true]))
+    expect(screen.getByText('First workout done!')).toBeTruthy()
+    expect(screen.getByLabelText('1 exercise')).toBeTruthy()
+    expect(screen.getByLabelText('3 sets')).toBeTruthy()
+    expect(screen.getByLabelText('38 minutes')).toBeTruthy()
+    expect(screen.getByText('Full body B')).toBeTruthy()
+    expect(screen.getByText('Wednesday')).toBeTruthy()
+    expect(screen.getByText('A rest day in between helps you recover.')).toBeTruthy()
+    expect(screen.queryByTestId('finish-queued')).toBeNull()
+    await fireEvent.press(screen.getByText('Done'))
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
+  })
+
+  it('does not call a few sets of a short one a whole workout', async () => {
+    await show(session([true, false, false]), 0)
+    expect(screen.getByText('You made a start')).toBeTruthy()
+    expect(screen.getByText('1 of 3 sets done. That counts.')).toBeTruthy()
+    expect(screen.getByLabelText('<1 minute')).toBeTruthy()
+  })
+
+  it('claims no rest day when the next one is tomorrow', async () => {
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, days_per_week: 5 } }))
+    await show(session([true]))
+    expect(screen.getByText('Tomorrow')).toBeTruthy()
+    expect(screen.queryByText('A rest day in between helps you recover.')).toBeNull()
+  })
+
+  it('a workout that was not from a plan still says when to come back', async () => {
+    await show(session([true], { plan: undefined }))
+    expect(screen.getByText('Your next workout')).toBeTruthy()
+  })
+
+  it('says it is on the phone while the upload waits, and stops once it lands', async () => {
+    useWorkoutOutbox.setState({ entries: [{ client_id: 'cid' } as OutboxEntry] })
+    await show(session([true]))
+    expect(screen.getByTestId('finish-queued')).toBeTruthy()
+    await act(async () => useWorkoutOutbox.setState({ entries: [] }))
+    expect(screen.queryByTestId('finish-queued')).toBeNull()
+  })
+
+  it('goes Home when opened by its address', async () => {
+    await render(<FirstFinishScreen />)
+    expect(screen.getByText('redirect /')).toBeTruthy()
+  })
+})

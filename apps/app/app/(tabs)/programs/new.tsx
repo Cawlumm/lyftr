@@ -72,6 +72,8 @@ export default function AddProgram() {
     set_number: s.set_number,
     target_reps: s.reps,
     target_weight: displayToLbs(s.weight, settings.weight_unit),
+    target_duration: s.duration ?? 0,
+    target_distance: s.distance ?? 0,
     })),
     })),
     })),

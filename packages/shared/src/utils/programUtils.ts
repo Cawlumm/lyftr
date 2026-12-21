@@ -1,6 +1,6 @@
 // Program day/cycle helpers. Ported verbatim from web/src/utils/programUtils.ts so
 // web and mobile share one implementation of the multi-day-program logic.
-import type { ActiveSessionExercise, Program, ProgramDay, ProgramExercise } from '../types'
+import type { ActiveSession, ActiveSessionExercise, Program, ProgramDay, ProgramExercise, SessionPlan } from '../types'
 import { i18n } from '../i18n'
 
 // Workout days only — rest days carry no exercises and can't be "started" or
@@ -29,6 +29,24 @@ export const isDayStartable = (day: ProgramDay | undefined): day is ProgramDay =
 // "Program — Day Label" once there's more than one day to distinguish between.
 export const sessionNameForDay = (program: Program, day: ProgramDay): string =>
   (program.days?.length ?? 0) > 1 ? `${program.name} — ${dayLabel(day, day.order_index)}` : program.name
+
+// The workout day after `day` in the cycle, wrapping, the way the server picks the due day: rest
+// days and days without exercises are passed over. Undefined when there is no other.
+export function dayAfter(program: Program, day: ProgramDay): ProgramDay | undefined {
+  const days = program.days ?? []
+  const at = days.findIndex((d) => (day.id != null ? d.id === day.id : d === day))
+  if (at < 0) return undefined
+  return [...days.slice(at + 1), ...days.slice(0, at)].find(isDayStartable)
+}
+
+export function sessionPlan(program: Program, day: ProgramDay): SessionPlan {
+  const next = dayAfter(program, day)
+  return { day_name: dayLabel(day, day.order_index), next_day_name: next ? dayLabel(next, next.order_index) : null }
+}
+
+// What a running workout is called on screen: the plan's own name for the day ("Full body A"). The
+// saved name keeps the program in front, which is what tells two programs' days apart in a history.
+export const sessionTitle = (session: Pick<ActiveSession, 'name' | 'plan'>): string => session.plan?.day_name || session.name
 
 // Flattened, so the auto-progression review banner surfaces a suggestion no matter
 // which day it landed on (the user may not have that day selected/expanded when it
@@ -62,6 +80,10 @@ export function activeSessionExercisesForDay(day: ProgramDay): ActiveSessionExer
       set_number: s.set_number,
       target_reps: s.target_reps,
       target_weight: s.target_weight,
+      // Not copied into the logged time: a stopwatch counts on from what the set already holds.
+      // A ticked set with no time of its own is saved as its target (buildPayload).
+      ...(s.target_duration ? { target_duration: s.target_duration } : {}),
+      ...(s.target_distance ? { target_distance: s.target_distance } : {}),
       actual_reps: s.target_reps,
       actual_weight: s.target_weight,
       completed: false,

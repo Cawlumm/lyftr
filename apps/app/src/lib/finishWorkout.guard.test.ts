@@ -12,3 +12,9 @@ it('both layouts finish through finishWorkout', () => {
   expect(callers.some((p) => /workouts[\\/]active\.tsx$/.test(p))).toBe(true)
   expect(callers.some((p) => /GymModeWorkout\.tsx$/.test(p))).toBe(true)
 })
+
+it('both layouts leave through leaveFinishedWorkout, so the first finish shows its screen in either', () => {
+  const callers = offenders([/leaveFinishedWorkout\(\)/])
+  expect(callers.some((p) => /workouts[\\/]active\.tsx$/.test(p))).toBe(true)
+  expect(callers.some((p) => /GymModeWorkout\.tsx$/.test(p))).toBe(true)
+})

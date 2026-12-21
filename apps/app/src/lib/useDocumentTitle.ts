@@ -22,6 +22,7 @@ export function titleKeyForSegments(segments: readonly string[]): TitleKey | nul
   const [group, section] = segments
   if (group === '(tabs)' && !section) return 'nav.home'
   if (group === 'onboarding') return 'nav.onboarding'
+  if (group === 'workout-done') return 'nav.workouts'
   if (group === 'year-review') return 'yearReview.title'
   return section ? SEGMENT_TITLE[section as keyof typeof SEGMENT_TITLE] ?? null : null
 }

@@ -1,6 +1,6 @@
-import { Pressable } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
-import { CheckCircle2 } from '../ui/icons'
+import { Check } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
 import { DURATION, EASING } from '../../theme/motion'
 import { useMotion } from '../../lib/useMotion'
@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/useTheme'
 
 interface Props {
   completed: boolean
-  /** The set to do next: its check is tinted. */
+  /** The set to do next: its ring is tinted. */
   next: boolean
   onPress: () => void
   label: string
@@ -40,12 +40,17 @@ export function SetCheck({ completed, next, onPress, label, narrow }: Props) {
   return (
     <Pressable
       onPress={press}
-      className={`h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${completed ? 'bg-primary' : next ? 'bg-brand-500/20' : ''} ${PRESS.control} ${interactive(completed ? 'hover:bg-primary-hover' : 'hover:bg-brand-500/30', { inset: true })}`}
+      className={`group/hit h-11 ${narrow ? 'w-11' : 'w-12'} items-center justify-center ${PRESS.control} ${interactive('rounded-xl', { inset: true })}`}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
       <Animated.View style={iconStyle}>
-        <CheckCircle2 size={24} color={completed ? '#ffffff' : next ? accent : colors.txMuted} />
+        <View
+          className={`h-8 w-8 items-center justify-center rounded-full ${completed ? 'bg-primary' : 'border-2 group-hover/hit:bg-brand-500/20'}`}
+          style={completed ? undefined : { borderColor: next ? accent : colors.txMuted }}
+        >
+          <Check size={16} color={completed ? '#ffffff' : next ? accent : colors.txMuted} strokeWidth={2.5} />
+        </View>
       </Animated.View>
     </Pressable>
   )

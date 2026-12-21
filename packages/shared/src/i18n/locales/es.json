@@ -503,11 +503,13 @@
       "monthYearLong": "MMMM 'de' yyyy",
       "monthShortYear": "MMM yyyy",
       "time": "H:mm",
-      "monthDayTime": "d MMM, H:mm"
+      "monthDayTime": "d MMM, H:mm",
+      "weekdayLong": "EEEE"
     },
     "day": {
       "today": "Hoy",
-      "yesterday": "Ayer"
+      "yesterday": "Ayer",
+      "tomorrow": "Mañana"
     },
     "cancel": "Cancelar",
     "tryAgain": "Intentar de nuevo",
@@ -952,7 +954,6 @@
       "trendFailed": "No se pudo cargar tu tendencia de peso.",
       "statsFailed": "No se pudieron cargar tus estadísticas de peso."
     },
-    "bodyweightShort": "P. corp.",
     "duplicateWarning": "Ya registraste tu peso el {{date}} ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
     "title": "Peso",
     "subtitle": "Registra la evolución de tu peso corporal",
@@ -1041,7 +1042,9 @@
       "deleteNamed": "Eliminar {{weight}} {{unit}}, {{date}}"
     },
     "notePlaceholder": "p. ej., por la mañana, después de entrenar",
-    "logAnyway": "Registrar igual"
+    "logAnyway": "Registrar igual",
+    "noTarget": "Sin peso fijado",
+    "bodyweightShort": "P. corp."
   },
   "programs": {
     "day": {
@@ -1565,7 +1568,20 @@
       },
       "markSetDone": "Serie {{number}}, marcar como hecha",
       "timeLabel": "Tiempo, {{set}}, {{name}}",
-      "distanceLabel": "Distancia, {{set}}, {{name}}"
+      "distanceLabel": "Distancia, {{set}}, {{name}}",
+      "exerciseOf": "Ejercicio {{current}} de {{total}}",
+      "addWeight": "Agregar",
+      "upNext": "Siguiente",
+      "doneRow": "Hecho",
+      "openExercise": "{{state}}, {{name}}",
+      "howTo": "Cómo se hace",
+      "howToLabel": "Cómo se hace, {{name}}",
+      "weightTip": {
+        "title": "¿No sabes qué peso usar?",
+        "body": "Elige uno con el que podrías hacer 2 o 3 repeticiones más al final."
+      },
+      "howToAll": "Ver todos los pasos",
+      "howToAllLabel": "Ver todos los pasos, {{name}}"
     },
     "reorder": {
       "title": "Reordenar ejercicios",
@@ -1654,6 +1670,27 @@
       "rpeValue": "RPE {{value}}",
       "rpeHint": "Qué tan dura se sintió, 10 = máximo",
       "rpeClear": "Quitar"
+    },
+    "finished": {
+      "title": "¡Primer entrenamiento hecho!",
+      "titleStart": "Ya has empezado",
+      "all": "El primero es el más difícil. Y viniste.",
+      "underOne": "<1",
+      "nextUp": "A continuación",
+      "nextWorkout": "Tu próximo entrenamiento",
+      "restHint": "Un día de descanso entre medias te ayuda a recuperarte.",
+      "partial_one": "{{done}} de {{n}} serie hecha. Eso cuenta.",
+      "partial_other": "{{done}} de {{n}} series hechas. Eso cuenta.",
+      "partial_many": "{{done}} de {{n}} de series hechas. Eso cuenta.",
+      "exercises_one": "ejercicio",
+      "exercises_other": "ejercicios",
+      "exercises_many": "ejercicios",
+      "sets_one": "serie",
+      "sets_other": "series",
+      "sets_many": "series",
+      "minutes_one": "minuto",
+      "minutes_other": "minutos",
+      "minutes_many": "minutos"
     }
   },
   "gym": {
@@ -2145,13 +2182,8 @@
     },
     "loadFailed": "No se pudo cargar tu panel",
     "header": {
-      "start": "Empezar",
-      "resume": "Continuar"
-    },
-    "upNext": {
-      "label": "A continuación · {{name}}",
-      "viewRoutine": "Ver {{name}}",
-      "start": "Empezar {{name}}"
+      "resume": "Continuar",
+      "start": "Empezar"
     },
     "kpi": {
       "week": "Semana",
@@ -2164,6 +2196,17 @@
     },
     "thisWeek": {
       "title": "Esta semana",
+      "day": {
+        "done": "{{day}}, entrenado",
+        "planned": "{{day}}, previsto",
+        "none": "{{day}}"
+      },
+      "of_one": "{{done}} de {{count}} entrenamiento",
+      "of_other": "{{done}} de {{count}} entrenamientos",
+      "of_many": "{{done}} de {{count}} de entrenamientos",
+      "count_one": "{{count}} entrenamiento",
+      "count_other": "{{count}} entrenamientos",
+      "count_many": "{{count}} de entrenamientos",
       "unit_one": "sesión",
       "unit_many": "sesiones",
       "unit_other": "sesiones"
@@ -2216,12 +2259,12 @@
       "title": "Peso",
       "view": "Ver",
       "loadFailed": "No se pudo cargar tu peso",
-      "logFirst": "Registra tu primer peso",
-      "logFirstHint": "Toca para empezar a registrar",
       "logAria": "Registrar peso",
       "noChange7d": "7 d · sin cambios",
       "trendDown": "7 d · ↓{{amount}} {{unit}}",
-      "trendUp": "7 d · ↑{{amount}} {{unit}}"
+      "trendUp": "7 d · ↑{{amount}} {{unit}}",
+      "logFirst": "Registra tu primer peso",
+      "logFirstHint": "Toca para empezar a registrar"
     },
     "muscleRoast": {
       "chest": "Todo pecho, nada de piernas. Un clásico.",
@@ -2267,6 +2310,45 @@
       "changeDateOrNote": "+ Cambiar la fecha o agregar una nota",
       "date": "Fecha",
       "note": "Nota"
+    },
+    "next": {
+      "first": "Tu primer entrenamiento",
+      "label": "Próximo entrenamiento",
+      "today": "Próximo entrenamiento, hoy",
+      "tomorrow": "Próximo entrenamiento, mañana",
+      "onDay": "Próximo entrenamiento, {{day}}",
+      "view": "Ver {{name}}",
+      "start": "Empezar ahora",
+      "startNamed": "Empezar {{name}} ahora",
+      "other": "Hacer otra cosa",
+      "live": "Entrenamiento en curso",
+      "freeTitle": "¿Listo para entrenar?",
+      "freeHint": "Empieza en blanco y agrega ejercicios sobre la marcha.",
+      "freeStart": "Empezar un entrenamiento",
+      "browse": "Ver programas"
+    },
+    "build": {
+      "label": "Tu plan",
+      "title": "Un plan hecho para ti",
+      "hint": "A partir de las respuestas que diste al registrarte.",
+      "hintAssumed": "Tres días por semana para alguien que empieza, sin equipo. Puedes editarlo después.",
+      "start": "Crear mi plan",
+      "busy": "Creando tu plan",
+      "failed": "No pudimos crear tu plan. Inténtalo de nuevo.",
+      "none": "No pudimos crear un plan con tus respuestas. Puedes elegir los ejercicios tú mismo."
+    },
+    "track": {
+      "both": "Registrar comida o peso corporal",
+      "food": "Registrar comida",
+      "weight": "Registrar peso corporal",
+      "hint": "Es opcional. Agrégalo cuando quieras.",
+      "logFood": "Registrar comida",
+      "logWeight": "Registrar peso corporal"
+    },
+    "upNext": {
+      "label": "A continuación · {{name}}",
+      "viewRoutine": "Ver {{name}}",
+      "start": "Empezar {{name}}"
     },
     "getStarted": {
       "title": "Empieza aquí",

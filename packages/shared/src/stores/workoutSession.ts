@@ -3,7 +3,7 @@ import * as types from '../types'
 import { StorageAdapter } from '../storage'
 import { moveItem, remapIndex } from '../utils/reorder'
 import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/supersets'
-import { isSetLogged, setInputs, trackingTypeOf } from '../utils/trackingType'
+import { isSetLogged, setInputs, trackingTypeOf, type TrackingType } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
 import { normaliseRpe } from '../utils/workoutSets'
 import { uuidV4 } from '../utils/uuid'
@@ -20,6 +20,20 @@ export const PARKED_SESSIONS_KEY = 'lyftr_parked_sessions'
 export const blankSessionSet = (setNumber: number): types.ActiveSessionSet => ({
   set_number: setNumber, target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false,
 })
+
+// A set's time and distance as they are saved: what was logged, else the target, because a ticked
+// set left empty means "did the target". Logging either one means the other was left out on purpose.
+export function sessionSetEffort(s: types.ActiveSessionSet, type: TrackingType): { duration?: number; distance?: number } {
+  const inputs = setInputs(type)
+  const empty = !s.duration && !s.distance
+  const duration = (empty && inputs.duration && s.target_duration) || s.duration
+  const distance = (empty && inputs.distance && s.target_distance) || s.distance
+  return { ...(duration != null && { duration }), ...(distance != null && { distance }) }
+}
+
+// Whether finishing saves this set: it is ticked, and a time or distance set says how much.
+export const isSetSaved = (s: types.ActiveSessionSet, type: TrackingType): boolean =>
+  s.completed && (setInputs(type).reps || isSetLogged(sessionSetEffort(s, type), type))
 
 export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'distance'
 
@@ -134,7 +148,7 @@ export interface WorkoutSessionStore {
   // hydrated: they are ephemeral by design.
   isHydrated: boolean
   hydrate: () => Promise<void>
-  startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number) => void
+  startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan) => void
   restoreSession: (session: types.ActiveSession) => void
   updateSet: (exIdx: number, setIdx: number, field: SetUpdateField, val: number) => void
   completeSet: (exIdx: number, setIdx: number) => void
@@ -196,6 +210,8 @@ const CLEARED_REST = {
 export interface WorkoutSessionDeps {
   // Who is signed in on which server; null while signed out or not yet known, which means "change nothing".
   owner?: () => types.SessionOwner | null
+  // How many workouts this account has finished, or null when that is not known yet.
+  finishedCount?: () => number | null
 }
 
 export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessionDeps = {}) {
@@ -324,8 +340,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ gymPhase, gymExIdx, gymSetIdx })
     },
 
-    startSession: (name, exercises, programId, programDayId) => {
+    startSession: (name, exercises, programId, programDayId, plan) => {
       const owner = deps.owner?.()
+      const finished = deps.finishedCount?.()
       const session: types.ActiveSession = {
         name,
         started_at: new Date().toISOString(),
@@ -334,6 +351,8 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         exercises,
         program_id: programId,
         program_day_id: programDayId,
+        ...(plan && { plan }),
+        ...(finished != null && { finished_before: finished }),
         ...(owner && { owner }),
       }
       saveLocal(session)
@@ -505,6 +524,8 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
             ...blankSessionSet(ex.sets.length + 1),
             target_reps: last?.target_reps ?? 0,
             target_weight: last?.target_weight ?? 0,
+            ...(last?.target_duration ? { target_duration: last.target_duration } : {}),
+            ...(last?.target_distance ? { target_distance: last.target_distance } : {}),
             actual_reps: last?.actual_reps ?? 0,
             actual_weight: last?.actual_weight ?? 0,
             is_warmup: false,
@@ -610,10 +631,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         exercises: normaliseSupersets(
           session.exercises
             .map(ex => {
-              const type = trackingTypeOf(ex.exercise)
-              // A ticked time or distance set with nothing logged says nothing, so it is not sent.
-              const sent = (s: types.ActiveSessionSet) => s.completed && (setInputs(type).reps || isSetLogged({ duration: s.duration, distance: s.distance }, type))
-              return { ex, done: (ex.sets ?? []).filter(sent) }
+              return { ex, done: (ex.sets ?? []).filter((s) => isSetSaved(s, trackingTypeOf(ex.exercise))) }
             })
             .filter(({ done }) => done.length > 0)
             .map(({ ex, done }) => ({ ex, done, superset_group: ex.superset_group ?? null })),
@@ -631,8 +649,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
               ...(inputs.weight && { weight: s.actual_weight || s.target_weight }),
               ...(s.is_warmup != null && { is_warmup: s.is_warmup }),
               ...(s.rpe && { rpe: s.rpe }),
-              ...(s.duration != null && { duration: s.duration }),
-              ...(s.distance != null && { distance: s.distance }),
+              ...sessionSetEffort(s, trackingTypeOf(ex.exercise)),
               program_set_id: s.program_set_id ?? null, // which routine target this set can progress (#40)
             })),
             }

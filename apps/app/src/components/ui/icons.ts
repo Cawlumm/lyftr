@@ -64,6 +64,7 @@ export { default as Languages } from 'lucide-react-native/dist/esm/icons/languag
 export { default as Layers } from 'lucide-react-native/dist/esm/icons/layers'
 export { default as LayoutList } from 'lucide-react-native/dist/esm/icons/layout-list'
 export { default as Library } from 'lucide-react-native/dist/esm/icons/library'
+export { default as Lightbulb } from 'lucide-react-native/dist/esm/icons/lightbulb'
 export { default as Link2 } from 'lucide-react-native/dist/esm/icons/link-2'
 export { default as List } from 'lucide-react-native/dist/esm/icons/list'
 export { default as Lock } from 'lucide-react-native/dist/esm/icons/lock'

@@ -6,7 +6,7 @@ import {
   Layers, Moon, Pencil, Play, TimerOff, TrendingUp, Trash2, X,
 } from '../../../src/components/ui/icons'
 import { useAsyncAction,
-  allExercises, dayLabel, displayWeight,
+  allExercises, dayLabel, displayWeight, formatSet, formatTarget,
   weightShort, type Program, type ProgramSet, formatDate, uiMessage, useTranslation, type UiMessage
 } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
@@ -45,8 +45,7 @@ function SetChip({ set, isBest, hasSuggestion, unit }: { set: ProgramSet; isBest
       }`}
     >
       <AppText variant="caption" color={hasSuggestion ? 'secondary' : isBest ? 'brand' : 'secondary'} style={{ fontVariant: ['tabular-nums'] }}>
-        {set.target_reps > 0 ? set.target_reps : '—'} ×{' '}
-        {set.target_weight > 0 ? `${displayWeight(set.target_weight, unit)} ${unit}` : t('weight.bodyweightShort')}
+        {formatTarget(set, { unit, t })}
       </AppText>
     </View>
   )
@@ -239,8 +238,8 @@ export default function ProgramDetail() {
         const repsChanged = sr !== s.target_reps
         let oldLabel: string, newLabel: string
         if (weightChanged && repsChanged) {
-          oldLabel = `${s.target_reps} × ${targetWeightLabel(s.target_weight, wUnit)}`
-          newLabel = `${sr} × ${targetWeightLabel(sw, wUnit)}`
+          oldLabel = formatTarget(s, { unit: wUnit, t })
+          newLabel = formatSet({ reps: sr, weight: sw }, { unit: wUnit, t })
         } else if (weightChanged) {
           oldLabel = targetWeightLabel(s.target_weight, wUnit)
           newLabel = targetWeightLabel(sw, wUnit)

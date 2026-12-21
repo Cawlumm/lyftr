@@ -113,6 +113,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const [exercise, setExercise] = useState<Exercise | null>(null)
   const [imgFailed, setImgFailed] = useState(false)
   const [loading, setLoading] = useState(true)
+  // Whether the server has answered (or failed to) for the exercise on screen.
+  const [answered, setAnswered] = useState(false)
   // A UiMessage rather than a sentence, so a failure already on screen follows a language switch.
   const [error, setError] = useState<UiMessage | null>(null)
   // Bumping this re-runs the load effect — three lines, rather than restructuring a
@@ -141,18 +143,22 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     const id = Number(exerciseId)
     if (!id) { goBack(); return }
 
+    // The running workout's copy stands in when the server cannot be reached. A catalog exercise's
+    // also shows at once, but it may have come without its steps, so the server is still asked. A
+    // custom one can be renamed or archived from this page, so its copy is only the fallback.
     const fromSession = session?.exercises.find((e) => e.exercise_id === id)?.exercise
-    // A custom exercise can be renamed or archived from this page while it sits in the session,
-    // so the session's copy of one is only the fallback when the server cannot be reached.
-    const exercisePromise = fromSession && !fromSession.is_custom
-      ? Promise.resolve(fromSession)
-      : client.exerciseAPI.get(id).catch((err) => { if (fromSession) return fromSession; throw err })
+    if (fromSession && !fromSession.is_custom) {
+      setExercise((shown) => (shown?.id === id ? shown : fromSession))
+      setLoading(false)
+    }
+    setAnswered(false)
+    const exercisePromise = client.exerciseAPI.get(id).catch((err) => { if (fromSession) return fromSession; throw err })
 
     let cancelled = false
     exercisePromise
       .then((ex) => { if (!cancelled) setExercise(ex) })
       .catch((err) => { if (!cancelled) setError({ key: 'errors.unknown', cause: err }) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .finally(() => { if (!cancelled) { setLoading(false); setAnswered(true) } })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exerciseId, retryKey])
@@ -418,9 +424,11 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const historyBlock = (
     <HistorySection exercise={exercise} unit={settings.weight_unit} listHref={`${detailPath(exercise.id)}/workouts`} />
   )
-  const instructionsCard = (
+  // While the running workout's copy stands in, missing steps are "not known yet", not "none".
+  const steps = exerciseSteps(exercise)
+  const instructionsCard = steps.length === 0 && !answered ? null : (
     <InstructionSteps
-      steps={exerciseSteps(exercise)}
+      steps={steps}
       numbered={!exercise.is_custom}
       addHref={showActions ? editPath : undefined}
       onAdd={showActions ? () => router.push(editPath as unknown as Href) : undefined}

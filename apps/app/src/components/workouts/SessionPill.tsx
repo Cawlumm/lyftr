@@ -5,7 +5,7 @@ import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useRestTimer } from '../../hooks/useRestTimer'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { interactive } from '../ui/interaction'
-import { fmtClock, formatElapsed, sessionProgress, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { fmtClock, formatElapsed, sessionProgress, sessionTitle, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 
 // Port of web Layout's ActiveSessionBar — the minimized session pill. Floats above the
 // tab bar on every screen except: the gym overlay (gym layout, open) and the active
@@ -61,7 +61,7 @@ export function SessionPill() {
           <Timer size={12} color="#ffffff" />
         </View>
         <View>
-          <Text className="font-sans-bold text-xs text-white" numberOfLines={1} style={{ maxWidth: 140 }}>{session.name}</Text>
+          <Text className="font-sans-bold text-xs text-white" numberOfLines={1} style={{ maxWidth: 140 }}>{sessionTitle(session)}</Text>
           <Text className="text-[11px] text-white/70">{t('workouts.active.setProgress', { done: completedSets, total: totalSets })} · {formatElapsed(elapsed)}</Text>
         </View>
         {resting ? (

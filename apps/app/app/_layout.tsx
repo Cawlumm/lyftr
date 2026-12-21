@@ -17,6 +17,7 @@ import { useNeedsOnboarding } from '../src/lib/useNeedsOnboarding'
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
+import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
 import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
@@ -66,6 +67,7 @@ function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: bo
       <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/welcome'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
+        <Stack.Screen name="workout-done" />
       </Stack.Protected>
       <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : '/'}>
         <Stack.Screen name="onboarding" />
@@ -95,6 +97,10 @@ export default function RootLayout() {
   const settingsLoaded = useSettingsStore((s) => s.loaded)
   const needsOnboarding = useNeedsOnboarding()
   const workoutRunning = useWorkoutSession((s) => s.session !== null)
+  // While onboarding is up, a session in the store is the first workout its last step just started.
+  useEffect(() => {
+    if (needsOnboarding) expectRedirectedStack(workoutRunning)
+  }, [needsOnboarding, workoutRunning])
   const { mode, isDark } = useTheme()
   useDocumentTitle(useSegments())
   // Warm the server-info cache while the session is restored, so screens that decide on a

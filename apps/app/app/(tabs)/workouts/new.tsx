@@ -90,7 +90,7 @@ export default function AddWorkout() {
         notes: ex.notes || '',
         rest_seconds: ex.rest_seconds ?? (settings.rest_seconds_default ?? 90),
         superset_group: ex.superset_group ?? null,
-        sets: (ex.sets || []).map((s) => apiSetToForm({ set_number: s.set_number, reps: s.target_reps, weight: s.target_weight }, settings.weight_unit)),
+        sets: (ex.sets || []).map((s) => apiSetToForm({ set_number: s.set_number, reps: s.target_reps, weight: s.target_weight, duration: s.target_duration || undefined, distance: s.target_distance || undefined }, settings.weight_unit)),
       }
     })
     setPickerExercises(newMap)

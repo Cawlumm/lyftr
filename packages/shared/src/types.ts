@@ -326,6 +326,9 @@ export interface ActiveSessionSet {
   set_number: number
   target_reps: number
   target_weight: number
+  // Seconds and meters, from the plan; absent or 0 is no target.
+  target_duration?: number
+  target_distance?: number
   actual_reps: number
   actual_weight: number
   completed: boolean
@@ -351,8 +354,20 @@ export interface ActiveSessionExercise {
   sets: ActiveSessionSet[]
 }
 
+// What the plan says about a session, copied when it starts so the workout and its finish screen
+// need no request.
+export interface SessionPlan {
+  /** The day being trained, as the plan names it. */
+  day_name: string
+  /** The workout day after it; null when the plan has no other. */
+  next_day_name: string | null
+}
+
 export interface ActiveSession {
   program_id?: number
+  plan?: SessionPlan
+  /** Workouts this account had finished when this one started; absent when that was not known. */
+  finished_before?: number
   // WHICH day of the program's cycle this session was started under — persisted on
   // the created workout so the server's due-day tracker follows what was actually
   // logged (not a blind count). Absent for freestyle sessions.

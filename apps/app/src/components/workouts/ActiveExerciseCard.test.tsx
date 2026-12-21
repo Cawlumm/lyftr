@@ -134,6 +134,66 @@ describe('ActiveExerciseCard superset member', () => {
   })
 })
 
+describe('ActiveExerciseCard help', () => {
+  const noop = () => {}
+  const steps = ['Sit down and put your feet on the platform, about as wide as your shoulders, toes slightly out.', 'Lower it.', 'Push.', 'Lock the pins.']
+  const leg = { ...exercise, exercise: { ...exercise.exercise, name: 'Leg Press', equipment: 'machine', instructions: steps }, sets: [1, 2].map((n) => ({ ...exercise.sets[0], set_number: n, target_weight: 0 })) } as unknown as ActiveSessionExercise
+  const card = (ex: ActiveSessionExercise, extra: object = {}) => (
+    <ActiveExerciseCard
+      index={0} ex={ex} isActive isLast wUnit="lb" weightUnit="lbs"
+      onCardLayout={noop} onRemoveExercise={noop} onNotesChange={noop} onAddSet={noop} onRemoveSet={noop} onSetWarmup={noop} onSetRpe={noop}
+      onUpdateSet={noop} onCompleteSet={noop} onJumpToExercise={noop} onRequestFinish={noop} {...extra}
+    />
+  )
+  beforeEach(() => i18n.changeLanguage('en'))
+
+  it('the how-to starts folded and opens on every step', async () => {
+    await render(card(leg))
+    expect(screen.queryByText('Lower it.')).toBeNull()
+    await fireEvent.press(screen.getByLabelText('How to do it, Leg Press'))
+    expect(screen.getByText('Lock the pins.')).toBeTruthy()
+    expect(screen.queryByText('Show every step')).toBeNull()
+  })
+
+  it('open from the start it shows the first steps, so the sets stay in reach', async () => {
+    await render(card(leg, { howToOpen: true }))
+    expect(screen.getByText('Push.')).toBeTruthy()
+    expect(screen.queryByText('Lock the pins.')).toBeNull()
+    await fireEvent.press(screen.getByText('Show every step'))
+    expect(screen.getByText('Lock the pins.')).toBeTruthy()
+  })
+
+  it('draws no how-to for an exercise that came without steps', async () => {
+    await render(card(exercise, { howToOpen: true }))
+    expect(screen.queryByTestId('how-to')).toBeNull()
+  })
+
+  it('invites a weight on the next set only, and not on a floor exercise', async () => {
+    const view = await render(card(leg))
+    expect(screen.getAllByPlaceholderText('Add')).toHaveLength(1)
+    await view.unmount()
+    await render(card({ ...leg, exercise: { ...leg.exercise, equipment: 'body-only' } }))
+    expect(screen.queryByPlaceholderText('Add')).toBeNull()
+  })
+
+  it('shows a timed target where the time goes', async () => {
+    await render(card({ ...leg, exercise: { ...leg.exercise, tracking_type: 'time' }, sets: [{ ...leg.sets[0], target_reps: 0, target_duration: 20 }] }))
+    expect(screen.getByPlaceholderText('0:20')).toBeTruthy()
+  })
+
+  it('guided: removing the exercise is in the menu, not one tap beside its name', async () => {
+    const onRemoveExercise = jest.fn()
+    const view = await render(card(leg, { onRemoveExercise, guided: true }))
+    expect(screen.queryByLabelText('Remove exercise')).toBeNull()
+    await fireEvent.press(screen.getByLabelText('More options'))
+    await fireEvent.press(await screen.findByText('Remove exercise'))
+    await waitFor(() => expect(onRemoveExercise).toHaveBeenCalledWith(0))
+    await view.unmount()
+    await render(card(leg))
+    expect(screen.getByLabelText('Remove exercise')).toBeTruthy()
+  })
+})
+
 describe('SupersetStatusToast', () => {
   it('lives in a polite status region and shows the message', async () => {
     await render(<SupersetStatusToast message="Bench done. Row is up, no rest." />)

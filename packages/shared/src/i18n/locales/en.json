@@ -475,11 +475,13 @@
       "monthYearLong": "MMMM yyyy",
       "monthShortYear": "MMM yyyy",
       "time": "h:mm a",
-      "monthDayTime": "MMM d, h:mm a"
+      "monthDayTime": "MMM d, h:mm a",
+      "weekdayLong": "EEEE"
     },
     "day": {
       "today": "Today",
-      "yesterday": "Yesterday"
+      "yesterday": "Yesterday",
+      "tomorrow": "Tomorrow"
     },
     "cancel": "Cancel",
     "tryAgain": "Try again",
@@ -917,7 +919,6 @@
       "trendFailed": "Couldn't load your weight trend.",
       "statsFailed": "Couldn't load your weight stats."
     },
-    "bodyweightShort": "BW",
     "duplicateWarning": "Already logged on {{date}} ({{weight}} {{unit}}). Log again anyway?",
     "title": "Weight",
     "subtitle": "Track your body weight over time",
@@ -1006,7 +1007,9 @@
       "deleteNamed": "Delete {{weight}} {{unit}}, {{date}}"
     },
     "notePlaceholder": "e.g., morning, post-workout",
-    "logAnyway": "Log anyway"
+    "logAnyway": "Log anyway",
+    "noTarget": "No weight set",
+    "bodyweightShort": "BW"
   },
   "programs": {
     "day": {
@@ -1520,7 +1523,20 @@
       },
       "markSetDone": "Set {{number}}, mark done",
       "timeLabel": "Time, {{set}}, {{name}}",
-      "distanceLabel": "Distance, {{set}}, {{name}}"
+      "distanceLabel": "Distance, {{set}}, {{name}}",
+      "exerciseOf": "Exercise {{current}} of {{total}}",
+      "addWeight": "Add",
+      "upNext": "Next",
+      "doneRow": "Done",
+      "openExercise": "{{state}}, {{name}}",
+      "howTo": "How to do it",
+      "howToLabel": "How to do it, {{name}}",
+      "weightTip": {
+        "title": "Not sure what weight?",
+        "body": "Pick one you could lift 2 or 3 more times at the end."
+      },
+      "howToAll": "Show every step",
+      "howToAllLabel": "Show every step, {{name}}"
     },
     "reorder": {
       "title": "Reorder exercises",
@@ -1608,6 +1624,23 @@
       "rpeValue": "RPE {{value}}",
       "rpeHint": "How hard it felt, 10 = max",
       "rpeClear": "Clear"
+    },
+    "finished": {
+      "title": "First workout done!",
+      "titleStart": "You made a start",
+      "all": "The first one is the hardest. You showed up.",
+      "underOne": "<1",
+      "nextUp": "Next up",
+      "nextWorkout": "Your next workout",
+      "restHint": "A rest day in between helps you recover.",
+      "partial_one": "{{done}} of {{n}} set done. That counts.",
+      "partial_other": "{{done}} of {{n}} sets done. That counts.",
+      "exercises_one": "exercise",
+      "exercises_other": "exercises",
+      "sets_one": "set",
+      "sets_other": "sets",
+      "minutes_one": "minute",
+      "minutes_other": "minutes"
     }
   },
   "gym": {
@@ -2084,13 +2117,8 @@
     },
     "loadFailed": "Couldn't load your dashboard",
     "header": {
-      "start": "Start",
-      "resume": "Resume"
-    },
-    "upNext": {
-      "label": "Up next · {{name}}",
-      "viewRoutine": "View {{name}} routine",
-      "start": "Start {{name}}"
+      "resume": "Resume",
+      "start": "Start"
     },
     "kpi": {
       "week": "Week",
@@ -2103,6 +2131,15 @@
     },
     "thisWeek": {
       "title": "This week",
+      "day": {
+        "done": "{{day}}, trained",
+        "planned": "{{day}}, planned",
+        "none": "{{day}}"
+      },
+      "of_one": "{{done}} of {{count}} workout",
+      "of_other": "{{done}} of {{count}} workouts",
+      "count_one": "{{count}} workout",
+      "count_other": "{{count}} workouts",
       "unit_one": "session",
       "unit_other": "sessions"
     },
@@ -2150,12 +2187,12 @@
       "title": "Weight",
       "view": "View",
       "loadFailed": "Couldn't load your weight",
-      "logFirst": "Log your first weight",
-      "logFirstHint": "Tap to start tracking",
       "logAria": "Log weight",
       "noChange7d": "7d · no change",
       "trendDown": "7d · ↓{{amount}} {{unit}}",
-      "trendUp": "7d · ↑{{amount}} {{unit}}"
+      "trendUp": "7d · ↑{{amount}} {{unit}}",
+      "logFirst": "Log your first weight",
+      "logFirstHint": "Tap to start tracking"
     },
     "muscleRoast": {
       "chest": "All chest, no legs. Classic bro.",
@@ -2201,6 +2238,45 @@
       "changeDateOrNote": "+ Change date or add a note",
       "date": "Date",
       "note": "Note"
+    },
+    "next": {
+      "first": "Your first workout",
+      "label": "Next workout",
+      "today": "Next workout, today",
+      "tomorrow": "Next workout, tomorrow",
+      "onDay": "Next workout, {{day}}",
+      "view": "View {{name}}",
+      "start": "Start now",
+      "startNamed": "Start {{name}} now",
+      "other": "Do something else",
+      "live": "Workout in progress",
+      "freeTitle": "Ready to train?",
+      "freeHint": "Start blank and add exercises as you go.",
+      "freeStart": "Start a workout",
+      "browse": "Browse programs"
+    },
+    "build": {
+      "label": "Your plan",
+      "title": "Get a plan made for you",
+      "hint": "Built from the answers you gave when you signed up.",
+      "hintAssumed": "Three days a week for a new lifter, with no equipment. You can edit it later.",
+      "start": "Build my plan",
+      "busy": "Building your plan",
+      "failed": "We couldn't build your plan. Try again.",
+      "none": "We couldn't make a plan from your answers. You can pick exercises yourself instead."
+    },
+    "track": {
+      "both": "Track food or body weight",
+      "food": "Track food",
+      "weight": "Track body weight",
+      "hint": "Optional. Add it whenever you like.",
+      "logFood": "Log food",
+      "logWeight": "Log body weight"
+    },
+    "upNext": {
+      "label": "Up next · {{name}}",
+      "viewRoutine": "View {{name}} routine",
+      "start": "Start {{name}}"
     },
     "getStarted": {
       "title": "Get started",

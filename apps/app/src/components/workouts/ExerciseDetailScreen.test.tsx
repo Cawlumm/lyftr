@@ -209,13 +209,26 @@ describe('ExerciseDetailScreen custom exercises', () => {
       expect(await screen.findByText('Offline Copy')).toBeTruthy()
     })
 
-    it('keeps using the session copy of a catalog exercise without a fetch', async () => {
-      inSession({ ...base, name: 'Catalog Copy' })
-      const get = jest.spyOn(client.exerciseAPI, 'get')
+    it('shows the copy of a catalog exercise at once, then the steps the server has', async () => {
+      inSession({ ...base, name: 'Catalog Copy', instructions: [], description: '' })
+      let answer: (ex: Exercise) => void = () => {}
+      jest.spyOn(client.exerciseAPI, 'get').mockReturnValue(new Promise((r) => { answer = r }))
       mockHistory()
       await render(<ExerciseDetailScreen backFallback="/workouts" />)
       expect(await screen.findByText('Catalog Copy')).toBeTruthy()
-      expect(get).not.toHaveBeenCalled()
+      // Missing steps are not known yet, so the page does not claim there are none.
+      expect(screen.queryByText('No instructions for this exercise yet.')).toBeNull()
+      await act(async () => answer({ ...base, name: 'Catalog Copy', instructions: ['Stand tall.'] }))
+      expect(await screen.findByText(/Stand tall\./)).toBeTruthy()
+    })
+
+    it('keeps the copy of a catalog exercise when the server cannot be reached', async () => {
+      inSession({ ...base, name: 'Catalog Copy', instructions: ['Stand tall.'] })
+      jest.spyOn(client.exerciseAPI, 'get').mockRejectedValue(new Error('offline'))
+      mockHistory()
+      await render(<ExerciseDetailScreen backFallback="/workouts" />)
+      expect(await screen.findByText('Catalog Copy')).toBeTruthy()
+      expect(screen.getByText(/Stand tall\./)).toBeTruthy()
     })
   })
 

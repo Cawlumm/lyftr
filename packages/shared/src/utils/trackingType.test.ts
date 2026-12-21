@@ -1,9 +1,9 @@
 import { i18n } from '../i18n'
 import {
-  TRACKING_TYPES, trackingTypeOf, setInputs, countsForWeightStats, isSetLogged, formatSet, paceLabel, bestSet, summarizeSets,
+  TRACKING_TYPES, trackingTypeOf, setInputs, countsForWeightStats, isSetLogged, formatSet, formatTarget, needsWeight, paceLabel, bestSet, summarizeSets,
 } from './trackingType'
 
-const t = (k: string) => (k === 'weight.bodyweightShort' ? 'BW' : k)
+const t = (k: string, o?: Record<string, unknown>) => (k === 'common.count.reps' ? `${o?.count} reps` : k === 'common.duration.seconds' ? `${o?.value}s` : k)
 
 describe('trackingTypeOf', () => {
   it('trackingTypeOf falls back to weight_reps for missing and unknown', () => {
@@ -71,9 +71,20 @@ describe('formatSet', () => {
     expect(formatSet({ weight: 44.1, duration: 60 }, { unit: 'lbs', t })).toBe('44.1 lbs · 1:00')
     expect(formatSet({ duration: 60 }, { unit: 'kg', t })).toBe('1:00')
     expect(formatSet({ reps: 8, weight: 60 }, { unit: 'lbs', t })).toBe('60 lbs × 8')
-    expect(formatSet({ reps: 8, weight: 0 }, { unit: 'lbs', t })).toBe('8 × BW')
+    expect(formatSet({ reps: 8, weight: 0 }, { unit: 'lbs', t })).toBe('8 reps')
     expect(formatSet({ reps: 0, weight: 0 }, { unit: 'lbs', t })).toBe('—')
     expect(formatSet({}, { unit: 'kg', t })).toBe('—')
+  })
+
+  it('formatTarget: no weight is not bodyweight, and a hold is in seconds', () => {
+    const o = { unit: 'lbs', t }
+    expect(formatTarget({ target_reps: 10, target_weight: 0 }, o)).toBe('10 reps')
+    expect(formatTarget({ target_reps: 10, target_weight: 50 }, o)).toBe('50 lbs × 10')
+    expect(formatTarget({ target_reps: 0, target_weight: 0, target_duration: 20 }, o)).toBe('20s')
+    expect(formatTarget({ target_reps: 0, target_weight: 25, target_duration: 45 }, o)).toBe('25 lbs · 45s')
+    expect(formatTarget({ target_duration: 1500, target_distance: 5000 }, { unit: 'kg', t })).toBe('5 km · 25:00')
+    expect(formatTarget({ target_reps: 0, target_weight: 50 }, o)).toBe('50 lbs')
+    expect(formatTarget({}, o)).toBe('—')
   })
 
   it('formatSet uses the reader notation (es: decimal comma)', async () => {
@@ -102,7 +113,7 @@ describe('paceLabel', () => {
 
 describe('bestSet and summarizeSets (en-US)', () => {
   const tr = (k: string, o?: Record<string, unknown>) =>
-    k === 'home.lastWorkout.setsBest' ? `${o?.count} sets · best ${o?.best}` : t(k)
+    k === 'home.lastWorkout.setsBest' ? `${o?.count} sets · best ${o?.best}` : t(k, o)
   const opts = { unit: 'lb', t: tr }
   const run = (distance: number, duration: number) => ({ distance, duration, reps: 0, weight: 0 })
 
@@ -112,8 +123,8 @@ describe('bestSet and summarizeSets (en-US)', () => {
     expect(summarizeSets(sets, 'weight_reps', opts)).toBe('3 sets · best 205 lb × 6')
   })
 
-  it('shows reps for a bodyweight set and a lone set without a count', () => {
-    expect(summarizeSets([{ weight: 0, reps: 12 }], 'reps', opts)).toBe('12 × BW')
+  it('shows reps alone for a set without a weight and a lone set without a count', () => {
+    expect(summarizeSets([{ weight: 0, reps: 12 }], 'reps', opts)).toBe('12 reps')
   })
 
   it('adds cardio up instead of repeating the first set', () => {
@@ -155,4 +166,11 @@ describe('summarizeSets (es)', () => {
       await i18n.changeLanguage('en')
     }
   })
+})
+
+it('needsWeight is for loaded exercises: a floor exercise typed weight_reps may stay empty', () => {
+  expect(needsWeight({ tracking_type: 'weight_reps', equipment: 'machine' })).toBe(true)
+  expect(needsWeight({ equipment: 'barbell' })).toBe(true)
+  expect(needsWeight({ tracking_type: 'weight_reps', equipment: 'body-only' })).toBe(false)
+  expect(needsWeight({ tracking_type: 'reps', equipment: 'dumbbell' })).toBe(false)
 })

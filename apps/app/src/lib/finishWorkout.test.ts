@@ -1,6 +1,9 @@
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { createWorkoutOutbox, type StorageAdapter } from '@lyftr/shared'
-import { runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
+import { useFirstFinish } from './firstFinish'
+import { useAuthStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { useWorkoutOutcome } from './workoutOutcome'
+import { finishWorkout, runFinish, FINISH_WAIT_MS, type FinishDeps } from './finishWorkout'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
@@ -123,5 +126,42 @@ describe('runFinish', () => {
     const t = make(async () => ({ outcome: 'retry', error: { response: { status: 502 } } }))
     await expect(runFinish(t.deps)).resolves.toBe('queued')
     expect(t.cancelSession).toHaveBeenCalled()
+  })
+})
+
+describe('the first finish', () => {
+  const start = (before: number | undefined, known: number | null) => {
+    useAuthStore.setState({ user: { id: 7, email: 'a@b.c', created_at: '' }, isAuthenticated: true })
+    useTrainingHistory.setState({ finished: known })
+    useFirstFinish.getState().clear()
+    const set = { set_number: 1, target_reps: 10, target_weight: 0, actual_reps: 10, actual_weight: 0, completed: true }
+    useWorkoutSession.setState({
+      session: {
+        name: 'P', client_id: 'cid-9', started_at: '2026-12-21T17:00:00.000Z', tz_offset_minutes: -300, finished_before: before,
+        plan: { day_name: 'A', next_day_name: 'B' }, exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'X' } as never, notes: '', sets: [set] }],
+      },
+    })
+    // No answer that settles it: the workout stays on the phone.
+    const attempt = jest.fn(async () => ({ outcome: 'retry', error: {} }))
+    useWorkoutOutbox.setState({ enqueue: async () => {}, attempt, remove: async () => {} } as never)
+  }
+
+  it('hands the screen what it shows from the phone alone, and drops the list\'s toast', async () => {
+    start(0, 0)
+    await expect(finishWorkout()).resolves.toBe('queued')
+    expect(useFirstFinish.getState().finish).toMatchObject({ day: '2026-12-21', nextDayName: 'B', clientId: 'cid-9', recap: { sets: 1, share: 'all' } })
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
+    expect(useTrainingHistory.getState().finished).toBe(1)
+  })
+
+  it.each([
+    ['the second', 1, 1],
+    ['one started first but finished after another', 0, 1],
+    ['an unknown history', undefined, null],
+  ])('%s keeps today\'s behaviour', async (_name, before, known) => {
+    start(before, known)
+    await finishWorkout()
+    expect(useFirstFinish.getState().finish).toBeNull()
+    expect(useWorkoutOutcome.getState().outcome).toMatchObject({ kind: 'queued' })
   })
 })
