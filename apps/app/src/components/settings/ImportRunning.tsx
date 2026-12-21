@@ -13,7 +13,7 @@ const PIECE = 0.35
 
 // There is no real progress to show (one request, up to three minutes), so the bar only says
 // "still working". It sweeps; under reduced motion it holds still.
-function IndeterminateBar() {
+export function IndeterminateBar() {
   const { reduced } = useMotion()
   const [w, setW] = useState(0)
   const t = useSharedValue(0)

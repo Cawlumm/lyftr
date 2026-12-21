@@ -9,6 +9,7 @@ import type { ParseKeys } from 'i18next'
 // by the onboarding screens only, never the app entry.
 
 export type Goal = 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
+export type WeightUnit = 'lbs' | 'kg'
 export type Experience = 'new' | 'some' | 'experienced'
 
 export interface ChoiceOption<T extends string> {
@@ -30,6 +31,12 @@ export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
   { value: 'new', objectKey: 'bodyweight', hue: 'mint', labelKey: 'onboarding.training.experience.new.label', detailKey: 'onboarding.training.experience.new.detail' },
   { value: 'some', objectKey: 'dumbbell', hue: 'peach', labelKey: 'onboarding.training.experience.some.label', detailKey: 'onboarding.training.experience.some.detail' },
   { value: 'experienced', objectKey: 'barbell', hue: 'sky', labelKey: 'onboarding.training.experience.experienced.label', detailKey: 'onboarding.training.experience.experienced.detail' },
+]
+
+// The units question: two rows, each with the scale that weighs in that unit.
+export const UNIT_OPTIONS: readonly ChoiceOption<WeightUnit>[] = [
+  { value: 'lbs', objectKey: 'scale', hue: 'peach', labelKey: 'onboarding.units.options.lbs.label', detailKey: 'onboarding.units.options.lbs.detail' },
+  { value: 'kg', objectKey: 'scale', hue: 'sky', labelKey: 'onboarding.units.options.kg.label', detailKey: 'onboarding.units.options.kg.detail' },
 ]
 
 // The CTA's words follow the goal picked: a key per goal, and one while none is.

@@ -1,12 +1,15 @@
 import { useCallback, useRef } from 'react'
 import { useAsyncAction, useTranslation, type UserSettingsPatch } from '@lyftr/shared'
 import { useSettingsStore } from '../../lib/lyftr'
+import type { WeightUnit } from './options'
 import type { SavePayload, StepKey } from './useOnboardingFlow'
 
 const FIELDS: Record<StepKey, readonly (keyof SavePayload)[]> = {
   goal: ['goal'],
   training: ['days_per_week', 'experience'],
   equipment: ['equipment'],
+  units: ['weight_unit'],
+  building: [],
   plan: [],
 }
 
@@ -17,6 +20,9 @@ export function stepPayload(step: StepKey, all: SavePayload): SavePayload {
   for (const f of FIELDS[step]) if (all[f] !== undefined) out[f] = all[f]
   return out as SavePayload
 }
+
+// The units step saves what its rows show, the device default included, so it is built from the unit and not from the answers.
+export const unitPayload = (unit: WeightUnit): SavePayload => ({ weight_unit: unit })
 
 // Saves a step through the settings store. A failure keeps the step (the caller moves on only
 // when `save` resolves true), says why in `error`, and `retry` runs the same save again. The

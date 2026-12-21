@@ -712,7 +712,8 @@
         "INSTRUCTIONS_TEXT_TOO_LONG": "Las instrucciones deben tener {{max}} caracteres o menos.",
         "INVALID_CLIENT_ID": "El identificador de la solicitud no es válido.",
         "WORKOUT_DELETED": "Ese entrenamiento se eliminó.",
-        "ENTRY_DELETED": "Esa entrada se eliminó."
+        "ENTRY_DELETED": "Esa entrada se eliminó.",
+        "STARTER_UNAVAILABLE": "No pudimos crear un plan inicial con los ejercicios disponibles. Puedes crear tu propio programa."
       },
       "fields": {
         "accept": "Aceptadas",
@@ -2531,7 +2532,38 @@
       "days": "Días de entrenamiento",
       "equipment": "Equipo",
       "none": "Sin elegir",
-      "cta": "Ir a Hoy"
+      "cta": "Ir a Hoy",
+      "program": {
+        "label": "Plan inicial",
+        "exercises_one": "{{count}} ejercicio",
+        "exercises_many": "{{count}} ejercicios",
+        "exercises_other": "{{count}} ejercicios"
+      }
+    },
+    "units": {
+      "title": "¿Qué unidades usas?",
+      "subtitle": "Puedes cambiarlo cuando quieras en Ajustes.",
+      "options": {
+        "lbs": {
+          "label": "Libras (lb)",
+          "detail": "Pesos en lb"
+        },
+        "kg": {
+          "label": "Kilogramos (kg)",
+          "detail": "Pesos en kg"
+        }
+      }
+    },
+    "building": {
+      "title": "Creando tu plan",
+      "subtitle": "Elegimos ejercicios según tu equipo.",
+      "steps": {
+        "split": "Eligiendo tu división semanal",
+        "match": "Ajustando a tu equipo",
+        "save": "Guardando tu plan"
+      },
+      "error": "No pudimos crear un plan ahora mismo.",
+      "skip": "Omitir. Crearé el mío más tarde"
     }
   }
 }

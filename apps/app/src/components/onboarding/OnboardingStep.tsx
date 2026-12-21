@@ -21,7 +21,10 @@ interface Props {
   onBack?: () => void
   /** Skip leaves the question unanswered and moves on. */
   onSkip?: () => void
-  cta: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; /** Shows the arrow after the label. */ arrow?: boolean }
+  /** Omit while the step is working on its own (the building step): there is nothing to press yet. */
+  cta?: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; /** Shows the arrow after the label. */ arrow?: boolean }
+  /** A quiet way out under the error, for a step that must never trap someone. */
+  escape?: { label: string; onPress: () => void }
   /** What the last save said, above the CTA it came from; Try again runs `onRetry`. */
   error?: string | null
   onRetry?: () => void
@@ -31,7 +34,7 @@ interface Props {
 // The one scaffold every onboarding step is drawn in: segmented progress with Back and Skip, the
 // question, a body that scrolls, and the pill call to action pinned above the keyboard. Copy comes
 // in as props; only the chrome's own words (Back, Skip, progress) are read here.
-export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, cta, error, onRetry, children }: Props) {
+export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, cta, escape, error, onRetry, children }: Props) {
   const { t } = useTranslation()
   const { isDark, colors, brand } = useTheme()
   // The pick's colour, the same token a chosen ChoiceRow uses; the unfilled rest is the muted ink, which holds 3:1 against the base in both themes (the border token is 1.3:1 on dark).
@@ -57,7 +60,7 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
               ))}
             </View>
             <View style={{ minWidth: 44 }} className="items-end">
-              {onSkip ? <Button variant="ghost" size="sm" title={t('onboarding.skip')} onPress={onSkip} disabled={cta.busy} /> : null}
+              {onSkip ? <Button variant="ghost" size="sm" title={t('onboarding.skip')} onPress={onSkip} disabled={cta?.busy} /> : null}
             </View>
           </View>
 
@@ -78,6 +81,7 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
                 {onRetry ? <Button variant="secondary" size="sm" title={t('common.tryAgain')} onPress={onRetry} /> : null}
               </View>
             ) : null}
+            {cta ? (
             <Button
               size="pill"
               title={cta.label}
@@ -88,6 +92,8 @@ export function OnboardingStep({ step, total, title, subtitle, onBack, onSkip, c
               numberOfLines={1}
               trailingIcon={cta.arrow === false ? undefined : ArrowRight}
             />
+            ) : null}
+            {escape ? <Button variant="ghost" size="sm" title={escape.label} onPress={escape.onPress} /> : null}
           </View>
         </KeyboardAvoid>
       </ContentColumn>

@@ -679,7 +679,8 @@
         "INSTRUCTIONS_TEXT_TOO_LONG": "Instructions must be {{max}} characters or fewer.",
         "INVALID_CLIENT_ID": "That request id isn't valid.",
         "WORKOUT_DELETED": "That workout was deleted.",
-        "ENTRY_DELETED": "That entry was deleted."
+        "ENTRY_DELETED": "That entry was deleted.",
+        "STARTER_UNAVAILABLE": "We couldn't build a starter plan from the exercises available. You can create your own program."
       },
       "fields": {
         "accept": "Accept",
@@ -2448,7 +2449,37 @@
       "days": "Training days",
       "equipment": "Equipment",
       "none": "Not chosen",
-      "cta": "Go to Today"
+      "cta": "Go to Today",
+      "program": {
+        "label": "Starter plan",
+        "exercises_one": "{{count}} exercise",
+        "exercises_other": "{{count}} exercises"
+      }
+    },
+    "units": {
+      "title": "Which units do you use?",
+      "subtitle": "You can change this any time in Settings.",
+      "options": {
+        "lbs": {
+          "label": "Pounds (lb)",
+          "detail": "Weights shown in lb"
+        },
+        "kg": {
+          "label": "Kilograms (kg)",
+          "detail": "Weights shown in kg"
+        }
+      }
+    },
+    "building": {
+      "title": "Building your plan",
+      "subtitle": "Matching exercises to what you have.",
+      "steps": {
+        "split": "Choosing your weekly split",
+        "match": "Matching your equipment",
+        "save": "Saving your plan"
+      },
+      "error": "We couldn't build a plan right now.",
+      "skip": "Skip. I'll build my own later"
     }
   }
 }

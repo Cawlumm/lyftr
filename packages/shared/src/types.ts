@@ -312,6 +312,16 @@ export interface Program {
   current_day_index: number
 }
 
+// What POST /programs/starter takes: the onboarding answers plus a client_id that makes a retry
+// return the program the first call built.
+export interface StarterPlanRequest {
+  client_id: string
+  goal: 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
+  days_per_week: number
+  experience: 'new' | 'some' | 'experienced'
+  equipment: string[]
+}
+
 export interface ActiveSessionSet {
   set_number: number
   target_reps: number

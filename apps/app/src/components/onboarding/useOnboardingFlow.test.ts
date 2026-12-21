@@ -1,12 +1,15 @@
 import { act, renderHook } from '@testing-library/react-native'
 import { buildSavePayload, canContinue, EMPTY_ANSWERS, flowReducer, initialFlow, STEPS, useOnboardingFlow, type FlowState } from './useOnboardingFlow'
-import { DAYS_OPTIONS, EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_CTA_KEYS, GOAL_OPTIONS } from './options'
+import type { Program } from '@lyftr/shared'
+import { DAYS_OPTIONS, UNIT_OPTIONS, EQUIPMENT_CHOICES, EXPERIENCE_OPTIONS, GOAL_CTA_KEYS, GOAL_OPTIONS } from './options'
 
-const at = (index: number, answers: Partial<FlowState['answers']> = {}): FlowState => ({ index, answers: { ...EMPTY_ANSWERS, ...answers }, touched: [] })
+const at = (index: number, answers: Partial<FlowState['answers']> = {}): FlowState => ({ index, answers: { ...EMPTY_ANSWERS, ...answers }, clientId: 'cid-1', program: null, touched: [] })
+const PROGRAM = { id: 9, name: 'Starter plan', created_at: '', days: [], current_day_index: 0 } as Program
+const LAST = STEPS.length - 1
 
 describe('flowReducer', () => {
-  it('steps run goal, training, equipment, plan', () => {
-    expect(STEPS).toEqual(['goal', 'training', 'equipment', 'plan'])
+  it('steps run goal, training, equipment, units, building, plan', () => {
+    expect(STEPS).toEqual(['goal', 'training', 'equipment', 'units', 'building', 'plan'])
     expect(initialFlow().index).toBe(0)
   })
 
@@ -18,15 +21,23 @@ describe('flowReducer', () => {
   it('later steps continue with no answers', () => {
     expect(flowReducer(at(1), { type: 'next' }).index).toBe(2)
     expect(flowReducer(at(2), { type: 'next' }).index).toBe(3)
+    expect(flowReducer(at(3), { type: 'next' }).index).toBe(4)
+    expect(flowReducer(at(4), { type: 'next' }).index).toBe(5)
   })
 
   it('next stops on the last step', () => {
-    expect(flowReducer(at(3), { type: 'next' }).index).toBe(3)
+    expect(flowReducer(at(LAST), { type: 'next' }).index).toBe(LAST)
   })
 
   it('back goes one step and stops at the first', () => {
     expect(flowReducer(at(2), { type: 'back' }).index).toBe(1)
     expect(flowReducer(at(0), { type: 'back' }).index).toBe(0)
+  })
+
+  it('back is refused on building and plan: the answers were consumed', () => {
+    expect(flowReducer(at(4), { type: 'back' }).index).toBe(4)
+    expect(flowReducer(at(LAST), { type: 'back' }).index).toBe(LAST)
+    expect(flowReducer(at(3), { type: 'back' }).index).toBe(2)
   })
 
   it('back keeps what was answered', () => {
@@ -38,12 +49,14 @@ describe('flowReducer', () => {
     expect(flowReducer(at(0), { type: 'skip' }).index).toBe(1)
     expect(flowReducer(at(1), { type: 'skip' }).index).toBe(2)
     expect(flowReducer(at(2), { type: 'skip' }).index).toBe(3)
-    expect(flowReducer(at(3), { type: 'skip' }).index).toBe(3)
+    expect(flowReducer(at(3), { type: 'skip' }).index).toBe(4)
+    expect(flowReducer(at(4), { type: 'skip' }).index).toBe(5)
+    expect(flowReducer(at(LAST), { type: 'skip' }).index).toBe(LAST)
   })
 
   it('skip clears this step\'s answers only', () => {
     const s = flowReducer(at(1, { goal: 'lose_weight', days_per_week: 3, experience: 'new', equipment: ['cable'] }), { type: 'skip' })
-    expect(s.answers).toEqual({ goal: 'lose_weight', days_per_week: null, experience: null, equipment: ['cable'] })
+    expect(s.answers).toEqual({ goal: 'lose_weight', days_per_week: null, experience: null, equipment: ['cable'], unit: null })
   })
 
   it('set merges answers', () => {
@@ -58,17 +71,41 @@ describe('flowReducer', () => {
     expect(flowReducer(b, { type: 'toggleEquipment', value: 'barbell' }).answers.equipment).toEqual(['cable'])
   })
 
+  it('built stores the program once and never replaces it', () => {
+    const built = flowReducer(at(4), { type: 'built', program: PROGRAM })
+    expect(built.program).toBe(PROGRAM)
+    expect(flowReducer(built, { type: 'built', program: { ...PROGRAM, id: 10 } }).program).toBe(PROGRAM)
+  })
+
+  it('skipping the building step leaves no program and keeps the client id', () => {
+    const s = flowReducer(at(4), { type: 'skip' })
+    expect(s).toMatchObject({ index: 5, program: null, clientId: 'cid-1' })
+  })
+
+  it('units answers set and are cleared by skip', () => {
+    const set = flowReducer(at(3), { type: 'set', patch: { unit: 'kg' } })
+    expect(set.answers.unit).toBe('kg')
+    expect(flowReducer(set, { type: 'skip' }).answers.unit).toBeNull()
+  })
+
+  it('initialFlow makes a client id per session, and keeps the one it is given', () => {
+    expect(initialFlow().clientId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(initialFlow().clientId).not.toBe(initialFlow().clientId)
+    expect(initialFlow({}, 'fixed').clientId).toBe('fixed')
+  })
+
   it('canContinue: only the goal is required', () => {
     expect(canContinue('goal', EMPTY_ANSWERS)).toBe(false)
     expect(canContinue('goal', { ...EMPTY_ANSWERS, goal: 'build_muscle' })).toBe(true)
-    for (const s of ['training', 'equipment', 'plan'] as const) expect(canContinue(s, EMPTY_ANSWERS)).toBe(true)
+    for (const s of ['training', 'equipment', 'units', 'building', 'plan'] as const) expect(canContinue(s, EMPTY_ANSWERS)).toBe(true)
   })
 })
 
 describe('buildSavePayload', () => {
   it('sends only answered fields', () => {
     expect(buildSavePayload(EMPTY_ANSWERS)).toEqual({})
-    expect(buildSavePayload({ goal: 'build_muscle', days_per_week: 3, experience: null, equipment: [] })).toEqual({ goal: 'build_muscle', days_per_week: 3 })
+    expect(buildSavePayload({ goal: 'build_muscle', days_per_week: 3, experience: null, equipment: [], unit: null })).toEqual({ goal: 'build_muscle', days_per_week: 3 })
+    expect(buildSavePayload({ ...EMPTY_ANSWERS, unit: 'kg' })).toEqual({ weight_unit: 'kg' })
   })
 
   it('adds onboarding_done when finishing', () => {
@@ -110,14 +147,25 @@ describe('useOnboardingFlow', () => {
     expect(result.current.step).toBe('equipment')
     await act(async () => result.current.toggleEquipment('barbell'))
     await act(async () => result.current.next())
+    expect(result.current.step).toBe('units')
+    await act(async () => result.current.setAnswer('unit', 'kg'))
+    await act(async () => result.current.next())
+    expect(result.current.step).toBe('building')
+    const id = result.current.clientId
+    await act(async () => result.current.built(PROGRAM))
+    await act(async () => result.current.next())
     expect(result.current.isLast).toBe(true)
-    expect(result.current.payload(true)).toEqual({ goal: 'get_stronger', equipment: ['barbell'], onboarding_done: true })
+    expect(result.current.program).toBe(PROGRAM)
+    expect(result.current.clientId).toBe(id)
+    expect(result.current.total).toBe(6)
+    expect(result.current.payload(true)).toEqual({ goal: 'get_stronger', equipment: ['barbell'], weight_unit: 'kg', onboarding_done: true })
     await act(async () => result.current.back())
-    expect(result.current.step).toBe('equipment')
+    expect(result.current.step).toBe('plan')
   })
 })
 
 describe('options', () => {
+  it('units offer lbs and kg', () => expect(UNIT_OPTIONS.map((o) => o.value)).toEqual(['lbs', 'kg']))
   it('every goal has a CTA key and a distinct value', () => {
     expect(GOAL_OPTIONS.map((o) => o.value).sort()).toEqual(Object.keys(GOAL_CTA_KEYS).sort())
   })

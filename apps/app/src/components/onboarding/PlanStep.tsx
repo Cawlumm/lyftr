@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
-import { useTranslation } from '@lyftr/shared'
+import { countParams, useTranslation, type Program } from '@lyftr/shared'
 import { AppText } from '../ui/Typography'
 import { HUES } from '../ui/objects/hues'
 import { useTheme } from '../../theme/useTheme'
@@ -16,6 +16,8 @@ interface Props extends StepFrame {
   goal: Goal | null
   days: Days | null
   equipment: readonly string[]
+  /** The plan the building step made; null when it was skipped or failed. */
+  program: Program | null
 }
 
 function SummaryRow({ label, value }: { label: string; value: string | null }) {
@@ -50,8 +52,34 @@ function GoalObject({ goal }: { goal: Goal }) {
   )
 }
 
-// The last step only reads back what was answered; a skipped question says "Not chosen".
-export function PlanStep({ goal, days, equipment, onContinue, busy, error, onRetry, ...frame }: Props) {
+// The workout days of the plan built, each with its name and how many exercises it holds. Rest
+// days are not listed: the plan is the days to train.
+function ProgramDays({ program }: { program: Program }) {
+  const { t } = useTranslation()
+  const workoutDays = (program.days ?? []).filter((d) => !d.is_rest_day)
+  return (
+    <View className="gap-3">
+      <AppText variant="heading" headingLevel={2} className="text-[17px]">{t('onboarding.plan.program.label')}</AppText>
+      <View accessibilityRole="list" className="gap-2">
+        {workoutDays.map((d, i) => {
+          const name = d.name?.trim() || t('programs.day.numbered', { number: d.order_index + 1 })
+          const count = (d.exercises ?? []).length
+          const exercises = t('onboarding.plan.program.exercises', countParams(count))
+          return (
+            <View key={d.id ?? i} accessible accessibilityRole="text" accessibilityLabel={`${name}: ${exercises}`} testID="plan-day" className="min-h-[56px] flex-row items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface-raised px-5 py-3">
+              <AppText variant="bodySemibold" className="flex-1" numberOfLines={2}>{name}</AppText>
+              <AppText variant="caption" color="secondary">{exercises}</AppText>
+            </View>
+          )
+        })}
+      </View>
+    </View>
+  )
+}
+
+// The last step shows the plan that was built; with none (skipped, or it failed) it only reads
+// back what was answered, and a skipped question says "Not chosen".
+export function PlanStep({ goal, days, equipment, program, onContinue, busy, error, onRetry, ...frame }: Props) {
   const { t } = useTranslation()
   const goalLabel = goal ? t(GOAL_OPTIONS.find((o) => o.value === goal)!.labelKey) : null
   const daysLabel = days ? t('onboarding.training.days.option', { count: days }) : null
@@ -67,9 +95,10 @@ export function PlanStep({ goal, days, equipment, onContinue, busy, error, onRet
     >
       <View className="gap-3">
         {goal ? <GoalObject goal={goal} /> : null}
-        <SummaryRow label={t('onboarding.plan.goal')} value={goalLabel} />
-        <SummaryRow label={t('onboarding.plan.days')} value={daysLabel} />
-        <SummaryRow label={t('onboarding.plan.equipment')} value={names.length > 0 ? names.join(', ') : null} />
+        {program ? <ProgramDays program={program} /> : null}
+        {program ? null : <SummaryRow label={t('onboarding.plan.goal')} value={goalLabel} />}
+        {program ? null : <SummaryRow label={t('onboarding.plan.days')} value={daysLabel} />}
+        {program ? null : <SummaryRow label={t('onboarding.plan.equipment')} value={names.length > 0 ? names.join(', ') : null} />}
       </View>
     </OnboardingStep>
   )
