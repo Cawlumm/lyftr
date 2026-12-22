@@ -122,7 +122,9 @@ export function AppText({
     ? { color: semanticInk[isDark ? 'dark' : 'light'][tone] }
     : undefined
   const styles = [variant === 'numeric' ? TABULAR : undefined, inkStyle, style].filter(Boolean)
-  const level = headingLevel ?? HEADING_LEVEL[variant]
+  // A caller that names a role of its own (none, for a figure inside a button) gets no level either:
+  // aria-level is only allowed on a heading.
+  const level = 'role' in rest && rest.role !== 'heading' ? undefined : headingLevel ?? HEADING_LEVEL[variant]
   const [face, size] = VARIANT[variant]
   return (
     <RNText

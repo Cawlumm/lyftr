@@ -76,6 +76,13 @@ async function openSheet(page: Page): Promise<Locator> {
   await entry.click()
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
+  // A phone's sheet slides up: a box measured on the way is not where the row ends up.
+  let at = NaN
+  await expect.poll(async () => {
+    const was = at
+    at = (await sheet.getByTestId('reorder-row-0').boundingBox())!.y
+    return at === was
+  }, { intervals: [100] }).toBe(true)
   return sheet
 }
 

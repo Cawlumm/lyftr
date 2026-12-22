@@ -174,7 +174,8 @@ export const weekdayOf = (day: string): number => {
  * in July keeps the summer offset even if it is saved in December.
  */
 export const utcOffsetMinutes = (iso?: string): number =>
-  -(iso ? new Date(iso) : new Date()).getTimezoneOffset()
+  // Subtracted from 0 rather than negated: in UTC, negating gives -0.
+  0 - (iso ? new Date(iso) : new Date()).getTimezoneOffset()
 
 /**
  * Attach the calendar day an entry belongs to, for diary writes (food, weight).

@@ -36,7 +36,7 @@ test.describe('Icon-only controls have accessible names', () => {
     await page.getByRole('button', { name: /add exercise/i }).click()
     await page.getByPlaceholder(/search exercises/i).fill('bench press')
     // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
-    await page.getByRole('button', { name: /^(?!Create a custom exercise).*bench press/i }).first().click()
+    await page.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*bench press/i }).first().click()
 
     // The Expo card names the exercise it removes ("Remove Bench Press with Chains"), which
     // is more specific than the Vite page's generic "Remove exercise".
@@ -253,7 +253,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           await signInAs(page, user)
           await page.goto('/')
           await expect(page.getByTestId('home-next').getByText(/^Your first workout\./)).toBeVisible()
-          await expect(page.getByTestId('home-track')).toBeVisible()
+          await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
           expect(await violations(page), 'Home').toEqual([])
 
           await page.getByRole('button', { name: /^Start / }).first().click()

@@ -80,7 +80,7 @@ test.describe('Workouts', () => {
     await expect(search).toBeVisible()
     await search.fill('bench press')
     // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
-    await page.getByRole('button', { name: /^(?!Create a custom exercise).*bench press/i }).first().click()
+    await page.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*bench press/i }).first().click()
 
     const reps = page.getByRole('textbox', { name: 'Set reps' }).first()
     const weight = page.getByRole('textbox', { name: 'Set weight' }).first()
@@ -416,7 +416,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await openGym(page)
     await expect(dialog(page).getByText('Reps').first()).toBeVisible()
 
-    await button(page, 'How to').click()
+    await dialog(page).getByRole('button', { name: 'How to', exact: true }).click()
     await expect(dialog(page).getByTestId('how-to-view')).toBeVisible()
     await button(page, 'Close').click()
     await expect(dialog(page).getByTestId('how-to-view')).toHaveCount(0)
@@ -493,7 +493,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await page.addInitScript(() => localStorage.setItem('lyftr_rest_enabled', 'true'))
     await openGym(page)
     await logButton(page).click()
-    await button(page, 'How to').click()
+    await dialog(page).getByRole('button', { name: 'How to', exact: true }).click()
 
     const skip = button(page, /^skip$/i)
     await expect(skip).toHaveCount(1)

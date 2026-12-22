@@ -205,7 +205,7 @@ test('keyboard only: create a workout from the name field to Save', async ({ pag
   await tabTo(page, search)
   await page.keyboard.type('squat')
   // Skip the Create row, which sits before or after the matches.
-  const result = dialog.getByRole('button', { name: /^(?!Create a custom exercise).*squat/i }).first()
+  const result = dialog.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*squat/i }).first()
   await expect(result).toBeVisible()
   await tabTo(page, result)
   await page.keyboard.press('Enter')

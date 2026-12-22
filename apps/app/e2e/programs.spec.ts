@@ -68,8 +68,10 @@ test.describe('Programs', () => {
     const search = page.getByPlaceholder(/search exercises/i)
     await expect(search).toBeVisible()
     await search.fill('squat')
+    // The search is debounced: a row clicked before the results land is replaced under the pointer.
+    await expect(page.getByRole('button', { name: /^How to, (?!.*squat)/i })).toHaveCount(0)
     // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
-    await page.getByRole('button', { name: /^(?!Create a custom exercise).*squat/i }).first().click()
+    await page.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*squat/i }).first().click()
 
     // A new set row starts empty: both inputs show the "0" placeholder.
     const reps = page.getByRole('textbox', { name: 'Set reps' }).first()
@@ -133,7 +135,7 @@ test.describe('Programs', () => {
     await page.getByRole('button', { name: /add workout day/i }).click()
     await page.getByRole('button', { name: /add exercise/i }).first().click()
     await page.getByPlaceholder(/search exercises/i).fill('deadlift')
-    const row = page.getByRole('button', { name: /^(?!Create a custom exercise).*deadlift/i }).first()
+    const row = page.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*deadlift/i }).first()
     await expect(row).toBeVisible()
     await row.click()
 

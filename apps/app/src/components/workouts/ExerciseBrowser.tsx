@@ -347,7 +347,9 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
       <Sky page />
-      {grid.wide ? <View className="mx-auto w-full max-w-6xl flex-1">{content}</View> : content}
+      <View role={Platform.OS === 'web' ? 'main' : undefined} className={grid.wide ? 'mx-auto w-full max-w-6xl flex-1' : 'flex-1'}>
+        {content}
+      </View>
     </SafeAreaView>
   )
 }

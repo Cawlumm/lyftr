@@ -64,8 +64,9 @@ function Grip({ label, value, ink, x, y, tall, up, onStep, onHold }: {
       onPressOut={stop}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={label}
+      // Native only: the web does not allow a value on a button, and the number is read between
+      // the two grips there.
       accessibilityValue={{ text: value }}
-      aria-valuetext={value}
       className="items-center justify-center rounded-[36px] active:bg-white/20"
       style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
     >

@@ -135,7 +135,9 @@ test('hover reveals the card actions, and so does keyboard focus', async ({ page
 
 test('the exercise browser is a three-column grid at 1280 and its rows are links', async ({ page }) => {
   await open(page, '/workouts/exercises', 1280)
-  const links = page.locator('a[href^="/workouts/exercise/"]').locator('visible=true')
+  // The catalog's rows: exercises of your own, which other specs leave on this worker's
+  // account, are a group of their own above the grid.
+  const links = page.locator('a[href^="/workouts/exercise/"]').filter({ hasNotText: 'Custom' }).locator('visible=true')
   await expect(links.first()).toBeVisible()
   const read = () => Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!))
   // The columns follow the measured width, so the first frame can still be one column.
