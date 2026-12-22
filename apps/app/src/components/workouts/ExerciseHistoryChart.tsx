@@ -72,6 +72,7 @@ export function ExerciseHistoryChart({
   hideBubble,
   pinned,
   integerTicks,
+  plain,
 }: {
   data: ChartPoint[]
   width: number
@@ -97,6 +98,8 @@ export function ExerciseHistoryChart({
   pinned?: number | null
   /** Whole-number y ticks, for counts. */
   integerTicks?: boolean
+  /** The line alone, its last value written at its end: no axis, grid or ground. */
+  plain?: boolean
 }) {
   const { colors, brand } = useTheme()
   const { t } = useTranslation()
@@ -122,8 +125,10 @@ export function ExerciseHistoryChart({
   // Reps get at least 4 of room, weights at least 5% of the value: small changes read as small.
   const { lo, hi, ticks } = niceScale(Math.min(...weights), top, 3, integerTicks, integerTicks ? 4 : Math.max(1, Math.abs(top) * 0.05))
   // Gutter for the Y labels: the longest one plus a 12px gap before the plot.
-  const padLeft = Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
-  const plotW = width - padLeft - padRight
+  const lastText = fmt(data[data.length - 1].weight)
+  const padLeft = plain ? 8 : Math.max(36, Math.ceil(Math.max(...ticks.map((v) => textWidth(fmt(v))))) + 12)
+  const padEnd = plain ? Math.ceil(textWidth(lastText) * 1.2) + 14 : padRight
+  const plotW = width - padLeft - padEnd
   const plotH = height - padTop - axisH
   const range = hi - lo || 1
   const stepX = data.length > 1 ? plotW / (data.length - 1) : 0
@@ -131,7 +136,7 @@ export function ExerciseHistoryChart({
   const yAt = (v: number) => padTop + (1 - (v - lo) / range) * plotH
   const pts = data.map((d, i) => ({ x: xAt(i), y: yAt(d.weight) }))
 
-  const xTicks = pickXTicks(pts.map((p) => p.x), data.map((d) => textWidth(d.date)), padLeft, width - padRight)
+  const xTicks = pickXTicks(pts.map((p) => p.x), data.map((d) => textWidth(d.date)), padLeft, width - padEnd)
   const hl = new Set(highlight ?? [])
 
   // The marker follows the pointer, else the pinned point; only a pointed-at one gets a tooltip.
@@ -153,29 +158,30 @@ export function ExerciseHistoryChart({
           </LinearGradient>
         </Defs>
         {/* Y-axis gridlines + weight tick labels */}
-        {ticks.map((t) => {
+        {(plain ? [] : ticks).map((t) => {
           const y = yAt(t)
           return (
-            <Line key={`grid-${t}`} x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke={colors.border} strokeWidth={1} opacity={0.5} />
+            <Line key={`grid-${t}`} x1={padLeft} y1={y} x2={width - padEnd} y2={y} stroke={colors.border} strokeWidth={1} opacity={0.5} />
           )
         })}
         {/* Value + unit (lb/kg) so the axis reads absolutely; the unit is driven by the
             weight_unit setting (values already converted upstream), so it updates on toggle.
             Right-aligned with a gap before the plot so the unit doesn't butt the line. */}
-        {ticks.map((t) => (
+        {(plain ? [] : ticks).map((t) => (
           <SvgText key={`yl-${t}`} x={padLeft - 12} y={yAt(t) + 3} fontSize={10} fill={colors.txMuted} textAnchor="end">
             {fmt(t)}
           </SvgText>
         ))}
 
         {/* Gradient area under the curve (drawn under the line). */}
-        <Path d={areaPath} fill="url(#exHistArea)" stroke="none" />
+        {plain ? <Line x1={padLeft} y1={baseline} x2={width - padEnd} y2={baseline} stroke={colors.border} strokeWidth={1.5} /> : <Path d={areaPath} fill="url(#exHistArea)" stroke="none" />}
         {/* Guide line to the selected point (drawn under the line + dots). */}
         {sel ? (
           <Line x1={sel.x} y1={padTop} x2={sel.x} y2={padTop + plotH} stroke={colors.txMuted} strokeWidth={1} opacity={0.5} />
         ) : null}
         <Path d={monotonePath(pts)} fill="none" stroke={STROKE} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => {
+          if (plain && !hl.has(i) && active !== i) return null
           if (hl.has(i)) {
             return (
               <Circle key={i} cx={p.x} cy={p.y} r={active === i ? 8 : 7}
@@ -200,6 +206,7 @@ export function ExerciseHistoryChart({
         {Platform.OS !== 'web' ? pts.map((p, i) => (
           <Circle
             key={`hit-${i}`}
+            testID={`chart-point-${i}`}
             cx={p.x}
             cy={p.y}
             r={Math.max(12, stepX / 2)}
@@ -211,6 +218,12 @@ export function ExerciseHistoryChart({
             }}
           />
         )) : null}
+        {plain ? (
+          <>
+            <Circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={5} fill={STROKE} />
+            <SvgText x={pts[pts.length - 1].x + 9} y={pts[pts.length - 1].y + 4} fontSize={12} fontWeight="700" fill={colors.txPrimary}>{lastText}</SvgText>
+          </>
+        ) : null}
         {/* x-axis date ticks */}
         {xTicks.map((i) => {
           const d = data[i]

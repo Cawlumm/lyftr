@@ -57,15 +57,9 @@ export const MuscleDiagram = memo(function MuscleDiagram({ exercise }: { exercis
           <AppText variant="caption" color="muted">{t('bodyMap.back')}</AppText>
         </View>
       </View>
-      <View className="mt-3 flex-row items-center justify-center gap-4">
-        <View className="flex-row items-center gap-1.5">
-          <View className="h-3 w-3 rounded-full" style={{ backgroundColor: figure.main }} />
-          <AppText variant="caption" color="muted">{t('exercises.detail.primary')}</AppText>
-        </View>
-        <View className="flex-row items-center gap-1.5">
-          <View className="h-3 w-3 rounded-full" style={{ backgroundColor: figure.also }} />
-          <AppText variant="caption" color="muted">{t('exercises.detail.secondary')}</AppText>
-        </View>
+      <View {...hidden} className="mt-3 items-center">
+        <AppText variant="subheading">{muscleChipLabel(exercise.muscle_group)}</AppText>
+        {secondaryNames.length > 0 ? <AppText variant="body" color="secondary" className="text-center">{t('exercises.detail.also', { list: secondaryNames.join(', ').toLocaleLowerCase() })}</AppText> : null}
       </View>
     </View>
   )

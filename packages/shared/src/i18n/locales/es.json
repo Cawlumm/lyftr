@@ -1729,7 +1729,21 @@
       "muscle": "Músculo",
       "equipment": "Equipo",
       "noMatchTitle": "Ningún ejercicio coincide",
-      "noMatchBody": "Prueba otra búsqueda o restablece los filtros."
+      "noMatchBody": "Prueba otra búsqueda o restablece los filtros.",
+      "yours": "Tuyos",
+      "all": "Todos",
+      "chips": "Qué ejercicios",
+      "show_one": "Ver {{count}}",
+      "show_many": "Ver {{count}}",
+      "show_other": "Ver {{count}}",
+      "showMore_one": "Ver {{count}}+",
+      "showMore_many": "Ver {{count}}+",
+      "showMore_other": "Ver {{count}}+",
+      "oneMuscle": "Un músculo de {{part}}",
+      "onlyMine": "Solo mis ejercicios",
+      "yoursMark": "Tuyo",
+      "bestRow": "tu mejor marca {{set}}, {{day}}",
+      "noSuchName": "Nada en la biblioteca se llama así"
     },
     "picker": {
       "catalogEmpty": {
@@ -1769,7 +1783,17 @@
       },
       "noInstructions": "Este ejercicio aún no tiene instrucciones.",
       "musclesWorkedLabel": "Trabaja {{primary}}; también {{secondary}}",
-      "musclesWorkedLabelOne": "Trabaja {{primary}}"
+      "musclesWorkedLabelOne": "Trabaja {{primary}}",
+      "muscles": "Músculos",
+      "howTo": "Cómo se hace",
+      "also": "también {{list}}",
+      "showMuscles": "Ver los músculos",
+      "addTo": "Añadir a {{day}}",
+      "added": "Añadido a {{day}}",
+      "addFailed": "No se pudo añadir a tu programa",
+      "addToProgram": "Añadir a un programa",
+      "log": "Qué apuntas: {{type}}",
+      "yours": "Tuyo"
     },
     "history": {
       "lastTime": "Última vez · {{when}}",
@@ -1864,7 +1888,9 @@
         "notYet": "Aún no",
         "bestSet": "Mejor serie",
         "mostTotal": "Más en total",
-        "heaviestAdded": "Más peso añadido"
+        "heaviestAdded": "Más peso añadido",
+        "heading": "Lo más pesado por número de reps",
+        "headingBw": "Tus máximas reps"
       },
       "recent": {
         "title": "Entrenamientos recientes",
@@ -1902,7 +1928,20 @@
         "addedWeight": "+{{value}} {{unit}}"
       },
       "loading": "Cargando tu historial",
-      "loadFailed": "No se pudo cargar tu historial"
+      "loadFailed": "No se pudo cargar tu historial",
+      "best": "tu mejor marca",
+      "repsWord_one": "rep",
+      "repsWord_many": "reps",
+      "repsWord_other": "reps",
+      "bestOn": "tu mejor marca, {{day}}",
+      "perSide": "{{plates}} por lado.",
+      "lastTimeRow": "La última vez, {{day}}",
+      "times": "Cada vez",
+      "all": "Las {{amount}}",
+      "moved": "Cómo ha cambiado",
+      "up": "{{amount}} más desde el {{date}}",
+      "down": "{{amount}} menos desde el {{date}}",
+      "same": "Igual que el {{date}}"
     },
     "custom": {
       "badge": "Personal",
@@ -2034,6 +2073,14 @@
       "scope": "Se aplica a las series que registres a partir de ahora, también en un entrenamiento en curso. Los entrenamientos pasados conservan los valores con los que se registraron.",
       "changed": "Seguimiento actualizado.",
       "changedInWorkout": "Seguimiento actualizado, también en tu entrenamiento en curso."
+    },
+    "part": {
+      "chest": "Pecho",
+      "back": "Espalda",
+      "shoulders": "Hombros",
+      "arms": "Brazos",
+      "legs": "Piernas",
+      "core": "Abdomen"
     }
   },
   "home": {

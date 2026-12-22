@@ -104,11 +104,13 @@ type OptionChipProps = Omit<PressableProps, 'children'> & {
   icon?: LucideIcon
   /** Drawn in place of the icon (a swatch). */
   lead?: ReactNode
+  /** False where the filled pill says enough by itself. */
+  check?: boolean
 }
 
 // One option pill: the chip look of IconTileGroup, also used where the semantics differ (the
 // filter sheet's toggle buttons), so every option chip has one size, ink and 44px target.
-export function OptionChip({ label, on, dim, locked, icon: Icon, lead, ...pressable }: OptionChipProps) {
+export function OptionChip({ label, on, dim, locked, icon: Icon, lead, check = true, ...pressable }: OptionChipProps) {
   const { colors } = useTheme()
   return (
     <Pressable
@@ -118,7 +120,7 @@ export function OptionChip({ label, on, dim, locked, icon: Icon, lead, ...pressa
         on ? 'border-cta bg-cta' : 'border-surface-border bg-surface-raised/70'
       } ${locked ? 'border-dashed' : interactive(on ? 'hover:bg-cta-hover' : 'hover:bg-surface-muted')} ${dim ? 'opacity-40' : ''}`}
     >
-      {lead ?? (Icon ? <Icon size={14} color={on ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} /> : on ? <Check size={14} color={colors.ctaInk} strokeWidth={3} /> : null)}
+      {lead ?? (Icon ? <Icon size={14} color={on ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} /> : on && check ? <Check size={14} color={colors.ctaInk} strokeWidth={3} /> : null)}
       <AppText variant="bodySemibold" color={on ? 'inverse' : 'primary'}>{label}</AppText>
     </Pressable>
   )

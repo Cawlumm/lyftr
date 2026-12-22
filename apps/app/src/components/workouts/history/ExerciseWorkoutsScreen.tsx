@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Platform, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
-import { apiErrorMessage, useServerList, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
-import { Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
+import { apiErrorMessage, formatDay, useServerList, workoutDay, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
+import { AppText, Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
 import { History } from '../../ui/icons'
 import { client, useSettingsStore } from '../../../lib/lyftr'
 import { useTabBarInset } from '../../shell/barLayout'
@@ -79,17 +79,25 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
               <EmptyState compact icon={History} title={t('exercises.history.empty.title')} subtitle={t('exercises.history.empty.body')} />
             </Card>
           ) : (
-            <Card className="rounded-2xl py-1">
-              {items.map((entry, i) => (
-                <WorkoutRow key={entry.workout_id} ref={(el) => { rowRefs.current[i] = el }} entry={entry} unit={unit} bodyweight={bodyweight} divider={i < items.length - 1 || hasMore || !!error} />
-              ))}
+            <View>
+              {items.map((entry, i) => {
+                const month = workoutDay(entry).slice(0, 7)
+                return (
+                  <Fragment key={entry.workout_id}>
+                    {i === 0 || workoutDay(items[i - 1]).slice(0, 7) !== month ? (
+                      <AppText variant="heading" headingLevel={2} className="pb-1 pt-3">{formatDay(workoutDay(entry), 'monthYearLong')}</AppText>
+                    ) : null}
+                    <WorkoutRow ref={(el) => { rowRefs.current[i] = el }} entry={entry} unit={unit} bodyweight={bodyweight} divider={i < items.length - 1 || hasMore || !!error} />
+                  </Fragment>
+                )
+              })}
               {error ? <ErrorState title={t('exercises.history.loadFailed')} message={error} onRetry={retry} /> : null}
               {hasMore && !error ? (
                 <View className="items-center py-3">
                   <Button title={t('exercises.history.list.loadMore')} variant="secondary" loading={loading} onPress={pressLoadMore} />
                 </View>
               ) : null}
-            </Card>
+            </View>
           )}
         </View>
       </ScrollView>

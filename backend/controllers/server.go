@@ -46,6 +46,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"workout_edits":          true,
 		"synced_preferences":     true,
 		"best_sets":              true,
+		"exercise_yours":         true,
 		"workout_summaries":      true,
 		"program_rounds":         true,
 	}

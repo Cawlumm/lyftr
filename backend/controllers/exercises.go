@@ -44,6 +44,7 @@ func (h *Handler) ListExercises(c *gin.Context) {
 		Limit:       100,
 		UserID:      middleware.UserID(c),
 		Mine:        c.Query("mine") == "true",
+		Yours:       c.Query("yours") == "true",
 	}
 	if l, err := strconv.Atoi(c.Query("limit")); err == nil && l > 0 && l <= 2000 {
 		f.Limit = l

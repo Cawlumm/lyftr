@@ -20,7 +20,7 @@ export function MetricChips<T extends string>({ label, options, value, onChange 
   onChange: (v: T) => void
 }) {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row gap-2">
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
       {options.map((o) => {
         const on = o.value === value
         return (
@@ -32,11 +32,11 @@ export function MetricChips<T extends string>({ label, options, value, onChange 
             onPress={() => onChange(o.value)}
             {...webToggle(on, () => onChange(o.value))}
             style={{ minHeight: TOUCH_MIN }}
-            className={`min-w-0 flex-1 items-center justify-center rounded-2xl border px-1 py-1.5 active:opacity-70 ${
-              on ? 'border-accent bg-brand-500/15' : 'border-surface-border bg-surface-muted'
-            } ${interactive('hover:bg-surface-border')}`}
+            className={`grow items-center justify-center rounded-full border px-3 py-1.5 active:opacity-70 ${
+              on ? 'border-cta bg-cta' : `border-surface-border bg-surface-raised ${interactive('hover:bg-surface-muted')}`
+            }`}
           >
-            <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} numberOfLines={2} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center" style={CHIP_TEXT}>{o.label}</AppText>
+            <AppText variant="bodySemibold" color={on ? 'inverse' : 'secondary'} numberOfLines={2} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} adjustsFontSizeToFit minimumFontScale={0.85} className="text-center" style={CHIP_TEXT}>{o.label}</AppText>
           </Pressable>
         )
       })}

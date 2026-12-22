@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Exercise list: your own history first, and a body part (additive)
+
+`GET /exercises?yours=true` lists only what the caller has logged or made (non-archived), the last logged first; a search orders as usual. `muscle_group` may be a comma-separated list and matches any of them. `GET /info`: `"exercise_yours": true` for both.
+
 ## Best sets, workout summaries and program rounds (additive)
 
 `GET /api/v1/stats/bests?date=YYYY-MM-DD` (the reader's today; without it the account's zone decides) answers `{"user_id", "date", "exercises"}`, one for every exercise with a working set that has reps: `{"exercise_id", "name", "equipment", "bodyweight", "best_set", "heaviest", "now"?, "ago_4"?, "ago_12"?, "ago_52"?, "sets_4", "sets_12", "sets_52"}`, each set `{"weight", "reps", "day"}` as lifted. Best is the exercise page's Best set; weights and estimates within 0.005 are the same. `now` is of the 28 days up to `date`; `ago_N` of the 28 days around the day N weeks before (14 before it to 13 after); `sets_N` counts the last N weeks. `GET /info`: `"best_sets": true`.

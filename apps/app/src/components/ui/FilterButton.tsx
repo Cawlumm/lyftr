@@ -8,12 +8,14 @@ interface Props {
   /** How many filters are on. Zero is the plain button; more lights it up with the count. */
   active: number
   onPress: () => void
+  /** Inside a search field: no edge of its own until something is on. */
+  bare?: boolean
 }
 
 // The button beside a search field that opens a FilterSheet. The count is on the button
 // itself so what is narrowing the list is visible without opening anything. Mirrors web
 // ui/FilterButton.
-export function FilterButton({ active, onPress }: Props) {
+export function FilterButton({ active, onPress, bare }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const on = active > 0
@@ -23,7 +25,7 @@ export function FilterButton({ active, onPress }: Props) {
       accessibilityLabel={on ? t('filters.buttonActive', { active }) : t('filters.button')}
       onPress={onPress}
       className={`h-11 w-11 items-center justify-center rounded-full border active:scale-95 ${
-        on ? 'border-cta bg-cta' : 'border-surface-border bg-surface-raised'
+        on ? 'border-cta bg-cta' : bare ? 'border-transparent' : 'border-surface-border bg-surface-raised'
       }`}
     >
       <SlidersHorizontal size={16} color={on ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} />

@@ -7,6 +7,7 @@ import { useTheme } from '../../theme/useTheme'
 import { useImageRetry } from '../../hooks/useImageRetry'
 import { useServerStore } from '../../lib/lyftr'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
+import { MOTION_SKY } from '../ui/objects/hues'
 
 type Size = 'row' | 'tile' | 'hero'
 
@@ -20,6 +21,8 @@ interface Props {
   fallback?: ReactNode
   /** A custom exercise's own picture. With a photoId it replaces `url`; without one nothing changes. */
   photo?: { exerciseId: number; photoId?: string }
+  /** In the sky's colours, as the movement on the exercise's page is. */
+  sky?: boolean
 }
 
 // Thumbnail URLs that already failed, for the life of the app: a server without the thumbs route
@@ -49,7 +52,8 @@ const BOX: Record<Size, { box: string; icon: number }> = {
 // An oedb image is drawn from the server's 192px thumbnail (exerciseThumbUrl). If that fails
 // once - a server older than the app has no such route - every row falls back to the original
 // for good, and the original gets useImageRetry's usual single retry.
-export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumbbell, fallback, photo }: Props) {
+export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumbbell, fallback, photo, sky }: Props) {
+  const { isDark } = useTheme()
   // Icon color is an SVG prop (documented className exception) — accent keeps the
   // cyan legible on both themes.
   const { accent } = useTheme()
@@ -68,7 +72,14 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
       <Fallback size={s.icon} color={accent} strokeWidth={2} />
     </View>
   )
-  const over = (picture: ReactNode) => (fallback ? <View className={s.box}>{fallback}<View className="absolute inset-0">{picture}</View></View> : picture)
+  // The photo gives only its light and dark to the sky behind it (ExerciseMotion does the same).
+  const tinted = (picture: ReactNode) => (sky && MOTION_SKY.tint ? (
+    <View className={`${s.box} overflow-hidden rounded-xl`} style={{ isolation: 'isolate', backgroundColor: MOTION_SKY[isDark ? 'dark' : 'light'].sky[isDark ? 0 : 1] }}>
+      <View style={{ mixBlendMode: 'luminosity' }}>{picture}</View>
+      <View pointerEvents="none" className="absolute inset-0" style={{ backgroundColor: MOTION_SKY[isDark ? 'dark' : 'light'].gloss }} />
+    </View>
+  ) : picture)
+  const over = (picture: ReactNode) => (fallback ? <View className={s.box}>{fallback}<View className="absolute inset-0">{tinted(picture)}</View></View> : tinted(picture))
   const ground = fallback ? '' : 'bg-surface-muted'
   if (photo?.photoId) {
     if (own.uri) {

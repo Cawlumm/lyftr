@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, type TextInputProps } from 'react-native'
+import type { ReactNode } from 'react'
+import { ActivityIndicator, Pressable, View, type TextInputProps } from 'react-native'
 import { Search, X } from './icons'
 import { useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
@@ -11,13 +12,15 @@ interface Props extends Omit<TextInputProps, 'value' | 'onChangeText'> {
       takes the trailing slot; otherwise a clear (×) button shows once there's text. */
   loading?: boolean
   placeholder?: string
+  /** A control of the list's own at the right end of the field (its filters). */
+  trailing?: ReactNode
 }
 
 // The app's standard search input: a Field with a leading search icon and a trailing
 // slot that is a spinner while `loading`, a clear (×) button when there's text, or
 // empty. Reusable across every searchable list (Workouts, Exercises, Food, …) so the
 // search affordance — icon, clear, loading — is identical everywhere.
-export function SearchField({ value, onChangeText, loading = false, placeholder, ...rest }: Props) {
+export function SearchField({ value, onChangeText, loading = false, placeholder, trailing, ...rest }: Props) {
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
   return (
@@ -31,7 +34,8 @@ export function SearchField({ value, onChangeText, loading = false, placeholder,
       autoCorrect={false}
       returnKeyType="search"
       rightSlot={
-        loading ? (
+        <View className="flex-row items-center gap-1">
+        {loading ? (
           <ActivityIndicator size="small" color={accent} />
         ) : value.length > 0 ? (
           <Pressable
@@ -43,7 +47,9 @@ export function SearchField({ value, onChangeText, loading = false, placeholder,
           >
             <X size={18} color={colors.txMuted} />
           </Pressable>
-        ) : null
+        ) : null}
+        {trailing}
+        </View>
       }
       {...rest}
     />

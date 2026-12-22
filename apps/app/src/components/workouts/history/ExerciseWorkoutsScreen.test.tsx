@@ -37,7 +37,7 @@ describe('ExerciseWorkoutsScreen', () => {
     await render(<ExerciseWorkoutsScreen backFallback="/workouts" />)
     expect(await screen.findByRole('heading', { name: 'Workouts with Landmine Press' })).toBeTruthy()
     expect(await screen.findByText('Workout 1')).toBeTruthy()
-    expect(screen.getByText('Record')).toBeTruthy()
+    expect(screen.getByLabelText(/^Workout 1, .*\. Record$/)).toBeTruthy()
     expect(screen.queryByText('Load more')).toBeNull()
     await fireEvent.press(screen.getByText('Workout 2'))
     expect(mockPush).toHaveBeenCalledWith('/workouts/2')
