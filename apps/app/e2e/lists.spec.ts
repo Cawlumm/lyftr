@@ -137,8 +137,10 @@ test('the exercise browser is a three-column grid at 1280 and its rows are links
   await open(page, '/workouts/exercises', 1280)
   const links = page.locator('a[href^="/workouts/exercise/"]').locator('visible=true')
   await expect(links.first()).toBeVisible()
-  const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!))
-  expect(Math.abs(boxes[0].y - boxes[2].y)).toBeLessThanOrEqual(1)
+  const read = () => Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!))
+  // The columns follow the measured width, so the first frame can still be one column.
+  await expect.poll(async () => { const b = await read(); return Math.abs(b[0].y - b[2].y) }).toBeLessThanOrEqual(1)
+  const boxes = await read()
   expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height)
 })
 

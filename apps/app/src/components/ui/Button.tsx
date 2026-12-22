@@ -54,13 +54,15 @@ const SM_LOOK: Record<ButtonVariant, { bg: string; hover: string }> = {
 // The small button's own padding.
 const SM_PAD = 14
 
+// Every full-size button has the same 2px border, clear where none shows: two that share a row are
+// then the same width (a border adds to a flex item's size).
 const VARIANT: Record<ButtonVariant, { bg: string; hover: string; text: string; tone?: SemanticTone }> = {
-  primary: { bg: 'bg-cta active:bg-cta-hover', hover: 'hover:bg-cta-hover', text: 'text-cta-ink' },
-  secondary: { bg: 'border-2 border-tx-primary', hover: 'hover:bg-surface-muted', text: 'text-tx-primary' },
-  ghost: { bg: '', hover: 'hover:bg-surface-muted', text: 'text-tx-secondary' },
+  primary: { bg: 'border-transparent bg-cta active:bg-cta-hover', hover: 'hover:bg-cta-hover', text: 'text-cta-ink' },
+  secondary: { bg: 'border-tx-primary', hover: 'hover:bg-surface-muted', text: 'text-tx-primary' },
+  ghost: { bg: 'border-transparent', hover: 'hover:bg-surface-muted', text: 'text-tx-secondary' },
   // Label colour comes from the theme: text-error-400 on this tint measures 2.4:1 on a
   // light surface, and light is this app's default.
-  danger: { bg: 'bg-error-500/10 border border-error-500/20', hover: 'hover:bg-error-500/20', text: '', tone: 'error' },
+  danger: { bg: 'bg-error-500/10 border-error-500/20', hover: 'hover:bg-error-500/20', text: '', tone: 'error' },
 }
 
 export function Button({
@@ -152,7 +154,7 @@ export function Button({
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
-          : `${pill ? 'min-h-14 px-6' : 'min-h-[52px] px-5'} rounded-full py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet || solidPill ? '' : v.bg} ${isDisabled && !quiet && !loading ? 'opacity-40' : ''} ${interactive(solidPill ? '' : v.hover, { disabled: isDisabled })} ${className}`
+          : `${pill ? 'min-h-14 px-6' : 'min-h-[52px] px-5'} rounded-full border-2 py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet || solidPill ? 'border-transparent' : v.bg} ${isDisabled && !quiet && !loading ? 'opacity-40' : ''} ${interactive(solidPill ? '' : v.hover, { disabled: isDisabled })} ${className}`
       }
     >
       {small ? (
