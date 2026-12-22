@@ -1,3 +1,4 @@
+import { workoutTitle } from './programUtils'
 import type { Workout, WorkoutSummary } from '../types'
 import type { LastTimes } from './lastSets'
 import { addDays, workoutDay } from './dateUtils'
@@ -19,6 +20,7 @@ export const holdExercises = (last: LastTimes): ReadonlySet<number> =>
 export function historyRow(summary: WorkoutSummary, holds: ReadonlySet<number>): HistoryRow {
   return {
     ...summary,
+    name: workoutTitle(summary),
     exercises: (summary.exercises ?? []).filter((e) => !holds.has(e.exercise_id)),
     holds: (summary.exercises ?? []).filter((e) => holds.has(e.exercise_id)),
     bests: summary.bests ?? [],
@@ -28,7 +30,7 @@ export function historyRow(summary: WorkoutSummary, holds: ReadonlySet<number>):
 /** A whole workout as a row: for a server without summaries, a search, and one still on the phone. */
 export function rowOfWorkout(w: Workout): HistoryRow {
   const row: HistoryRow = {
-    id: w.id, name: w.name, day: workoutDay(w), duration: w.duration ?? 0,
+    id: w.id, name: workoutTitle(w), day: workoutDay(w), duration: w.duration ?? 0,
     exercises: [], holds: [], volume_lbs: 0, cardio_seconds: 0, cardio_meters: 0, bests: [],
   }
   for (const ex of w.exercises ?? []) {

@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { countParams, dayLabel, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
+import { shortExerciseName, countParams, dayLabel, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
 import { AppText } from '../ui/Typography'
 import { CHOICE, ON_NAVY, PLAN_TILE } from '../ui/objects/hues'
 import { COLORS } from '../ui/lyftrBar/shape'
@@ -40,7 +40,7 @@ function ExerciseRow({ ex }: { ex: ProgramExercise }) {
         }
       />
       <View className="flex-1">
-        <AppText variant="bodySemibold" className="text-[15px] leading-[20px]" numberOfLines={2}>{ex.exercise?.name}</AppText>
+        <AppText variant="bodySemibold" className="text-[15px] leading-[20px]" numberOfLines={2}>{shortExerciseName(ex.exercise?.name ?? '')}</AppText>
         <AppText variant="caption" color="secondary" className="text-[13px] leading-[18px]">{line}</AppText>
       </View>
     </View>

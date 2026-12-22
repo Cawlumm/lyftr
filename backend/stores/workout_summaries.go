@@ -31,7 +31,7 @@ type WorkoutSummary struct {
 	ProgramID    *int64 `json:"program_id,omitempty"`
 	ProgramDayID *int64 `json:"program_day_id,omitempty"`
 	// Working sets of each exercise in the order done, distance work left out. The cardio totals are
-	// every working set's time and distance.
+	// the time and distance of that distance work only: a timed hold is one of the sets.
 	Exercises     []SummaryExercise `json:"exercises"`
 	VolumeLbs     float64           `json:"volume_lbs"`
 	CardioSeconds int               `json:"cardio_seconds,omitempty"`
@@ -167,15 +167,16 @@ func (s *WorkoutStore) fillSummaries(uid int64, workouts []WorkoutSummary, local
 			return err
 		}
 		w := at[wid]
-		// Time and distance are what the set holds, so they stay when the exercise's type changes.
-		w.CardioSeconds += seconds
-		w.CardioMeters += meters
+		// A distance is what the set holds, so it stays cardio when the exercise's type changes.
 		if tracking != TrackingDistanceTime && meters == 0 {
 			if weid != block {
 				block = weid
 				w.Exercises = append(w.Exercises, SummaryExercise{ExerciseID: eid})
 			}
 			w.Exercises[len(w.Exercises)-1].Sets++
+		} else {
+			w.CardioSeconds += seconds
+			w.CardioMeters += meters
 		}
 		if set.Reps < 1 {
 			continue

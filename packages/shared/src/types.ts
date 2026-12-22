@@ -915,7 +915,8 @@ export interface WorkoutSummary {
   duration: number // seconds
   program_id?: number
   program_day_id?: number
-  // Working sets of each exercise in the order done; distance work is only in the cardio totals.
+  // Working sets of each exercise in the order done; distance work is only in the cardio totals, and
+  // those hold nothing else (no timed hold).
   exercises: { exercise_id: number; sets: number }[]
   volume_lbs: number
   cardio_seconds?: number

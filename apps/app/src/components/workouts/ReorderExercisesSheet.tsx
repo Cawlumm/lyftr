@@ -4,7 +4,7 @@ import {
   type GestureResponderEvent, type PressableInstance, type ScrollViewInstance, type ViewInstance,
 } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { autoScrollSpeed, groupColorIndex, groupOf, moveItem, normaliseSupersets, useTranslation } from '@lyftr/shared'
+import { shortExerciseName, autoScrollSpeed, groupColorIndex, groupOf, moveItem, normaliseSupersets, useTranslation } from '@lyftr/shared'
 import { ArrowUpDown, ChevronDown, ChevronUp, GripVertical } from '../ui/icons'
 import { AppText, IconButton, Sheet, SheetButton, SheetHead } from '../ui'
 import { SR_ONLY, touchTarget } from '../ui/interaction'
@@ -547,7 +547,7 @@ function ReorderRow({
         <GripVertical size={16} color={gripColor} />
       </View>
       <AppText variant="bodySemibold" color="muted" style={{ fontVariant: ['tabular-nums'], minWidth: 18 }}>{index + 1}</AppText>
-      <AppText variant="body" numberOfLines={1} className="flex-1">{name}</AppText>
+      <AppText variant="body" numberOfLines={1} className="flex-1">{shortExerciseName(name)}</AppText>
       {marker ? <GroupChip {...marker} /> : null}
       <IconButton
         ref={upRef}

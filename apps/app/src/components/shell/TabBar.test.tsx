@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
 import { i18n } from '@lyftr/shared'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { NAV_TABS, navTabFor } from '../../lib/navTabs'
 import { resetTabToRoot } from '../../lib/tabStacks'
-import { TabBar } from './TabBar'
+import { TabBar, useBarPlacement } from './TabBar'
 
 let mockPath = '/'
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn() }, usePathname: () => mockPath }))
@@ -91,4 +91,19 @@ it('shows a running workout as a plate, everywhere but Home', async () => {
   await view.rerender(bar('nutrition'))
   await fireEvent.press(screen.getByRole('button', { name: /^Back to Push A, \d/ }))
   expect(router.navigate).toHaveBeenLastCalledWith('/workouts/active')
+})
+
+// The boards have no bar under a running workout; it is back the moment the workout is left.
+it('takes the bar away under a running workout, and only there', async () => {
+  useWorkoutSession.getState().startSession('Day', [])
+  mockPath = '/workouts/active'
+  const at = await renderHook(() => useBarPlacement())
+  expect(at.result.current).toMatchObject({ mode: 'hidden', inset: 0 })
+  mockPath = '/workouts'
+  await at.rerender(undefined)
+  expect(at.result.current.mode).toBe('floating')
+  mockPath = '/workouts/active'
+  await act(async () => useWorkoutSession.getState().cancelSession())
+  await at.rerender(undefined)
+  expect(at.result.current.mode).toBe('floating')
 })

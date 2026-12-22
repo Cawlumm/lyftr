@@ -145,8 +145,6 @@ export function GymModeWorkout() {
   const [supersetOpen, setSupersetOpen] = useState(false)
   // The list's own reorder: it has no sheet of exercises to go back to.
   const [reordering, setReordering] = useState(false)
-  // The neighbour a tap between two exercises offers to pair with.
-  const [preselect, setPreselect] = useState<number | undefined>(undefined)
   // On web, a jump unmounts the control focus would go back to, so focus is put on its
   // counterpart instead of falling to the page.
   const switcherRef = useRef<PressableInstance>(null)
@@ -248,6 +246,14 @@ export function GymModeWorkout() {
     />
   ) : null
 
+  const addSeveral = (exercises: Exercise[]) => {
+    const first = useWorkoutSession.getState().session!.exercises.length
+    for (const exercise of exercises) addExercise(newSessionExercise(exercise))
+    // On the first of them: they are done in this order.
+    setGymState('exercise', first, 0)
+    setShowPicker(false)
+  }
+
   const addExerciseFromPicker = (exercise: Exercise) => {
     addExercise(newSessionExercise(exercise))
     // Read afresh: a created exercise arrives here from another page.
@@ -295,6 +301,7 @@ export function GymModeWorkout() {
         <ExercisePicker
           selectedIds={session.exercises.map((e) => e.exercise_id)}
           onSelect={addExerciseFromPicker}
+          onSelectMany={addSeveral}
           howToAction={t('gym.plate.add')}
           onClose={() => setShowPicker(false)}
         />
@@ -328,10 +335,9 @@ export function GymModeWorkout() {
         currentName={session.exercises[activeIdx]?.exercise.name ?? ''}
         currentIndex={activeIdx}
         candidates={pairCandidates}
-        preselect={preselect}
         restLabel={restLabel(session.exercises[activeIdx]?.rest_seconds ?? settings.rest_seconds_default ?? 90)}
         onCreate={pairExercise}
-        onClose={() => { setSupersetOpen(false); setPreselect(undefined) }}
+        onClose={() => setSupersetOpen(false)}
       />
       {/* iOS Done bar above the numeric keyboard (the reps/weight NumberFields link it). */}
       <KeyboardDoneAccessory />
@@ -351,7 +357,6 @@ export function GymModeWorkout() {
   const pairExercise = (partner: number) => {
     const rows = session.exercises
     setSupersetOpen(false)
-    setPreselect(undefined)
     if (!pairLive(activeIdx, partner).length && groupOf(useWorkoutSession.getState().session!.exercises, activeIdx) == null) return
     announce(t('workouts.superset.linkedA11y', { a: rows[activeIdx].exercise.name, b: rows[partner].exercise.name }))
   }
@@ -399,7 +404,6 @@ export function GymModeWorkout() {
     onAddSet: (i) => { haptic.tap(); addSet(i) },
     onNote: (i) => { at(i); setNoteOpen(true) },
     onJump: () => setExercisesSheet('list'),
-    onPair: (i) => { at(i); setPreselect(i + 1); setSupersetOpen(true) },
     onAddExercise: () => setShowPicker(true),
     onReorder: () => setReordering(true),
     onDiscard: () => setConfirmCancel(true),

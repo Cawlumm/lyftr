@@ -2,7 +2,7 @@ import { Fragment, forwardRef, memo, useCallback, useEffect, useImperativeHandle
 import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
-import {
+import { shortExerciseName,
   displayToLbs, displayWeight, exerciseDone, formatDuration, formatRpe, groupColorIndex, groupOf, lastSetFor, lastTimeWords, metersToDisplay, needsWeight,
   currentRound, totalRounds, paceLabel, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
 } from '@lyftr/shared'
@@ -17,7 +17,7 @@ import { useLastTimes } from '../../../lib/useLastTime'
 import { useSessionLifter, useWeightTip } from '../../../lib/useSessionLifter'
 import { SetFields, WarmupMark, type SetField, type SetFieldsHandle } from '../SetFields'
 import { setOrdinalInline, setOrdinalLabel } from '../SetOptionsSheet'
-import { AddSupersetPill, SupersetBlock, SupersetConnector, SupersetRestFooter } from '../superset'
+import { SupersetBlock, SupersetConnector, SupersetRestFooter } from '../superset'
 import { HowToCard, WeightTip } from '../HowToCard'
 import { ExerciseQueueRow } from '../ExerciseQueueRow'
 import { useRevealNext } from '../useRevealNext'
@@ -42,7 +42,6 @@ export interface SetListActions {
   onNote: (exIdx: number) => void
   /** Every exercise in a sheet, to jump to one. */
   onJump: () => void
-  onPair: (exIdx: number) => void
   onAddExercise: () => void
   onReorder: () => void
   onDiscard: () => void
@@ -184,7 +183,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
 
 // One exercise: its name and menu, then its rows. It reads only what changes its own shape, so a
 // tick redraws the ticked row and not this.
-const Block = memo(function Block({ exIdx, unit, actions, register, onNext, currentRef, headerRef, guided, howToOpen, pills, tipFor }: {
+const Block = memo(function Block({ exIdx, unit, actions, register, onNext, currentRef, headerRef, guided, howToOpen, tipFor }: {
   exIdx: number
   unit: string
   actions: SetListActions
@@ -194,7 +193,6 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
   headerRef: RefObject<ViewRef | null>
   guided: boolean
   howToOpen: boolean
-  pills: boolean
   tipFor: ReturnType<typeof useWeightTip>
 }) {
   const { t } = useTranslation()
@@ -224,10 +222,9 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
   const tag = memberTag(rows, exIdx)
   const href = exerciseHref(row.exercise_id)
   const open = () => router.push(href as unknown as Href)
-  const next = rows[exIdx + 1]
   const each = lasts.split('|')
-  // Alike: said once, beside the name.
-  const once = each[0] && each.every((v) => v === each[0]) ? each[0] : ''
+  // Alike, or all but the last: said once, beside the name, and only the odd one says its own.
+  const once = each[0] && (each.length === 1 || each.slice(0, -1).every((v) => v === each[0])) ? each[0] : ''
 
   return (
     <View testID={`gym-list-exercise-${exIdx}`} className="pb-1">
@@ -237,7 +234,7 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
           {...(Platform.OS === 'web' ? linkProps(href, open) : { onPress: open, accessibilityRole: NAME_ROLE })}
           className="min-h-11 min-w-0 flex-1 justify-center active:opacity-60"
         >
-          <Text numberOfLines={2} maxFontSizeMultiplier={1.6} className="font-display text-lg text-tx-primary">{row.exercise.name}</Text>
+          <Text numberOfLines={2} maxFontSizeMultiplier={1.6} className="font-display text-lg text-tx-primary">{shortExerciseName(row.exercise.name)}</Text>
         </Pressable>
         {once ? <Text testID="last-time" numberOfLines={1} accessibilityLabel={t('gym.list.lastTime', { value: once })} className="shrink-0 font-sans text-[13px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{t('gym.list.lastTime', { value: once })}</Text> : null}
         <Pressable
@@ -259,7 +256,7 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
         </Pressable>
       ) : null}
       {Array.from({ length: count }, (_, setIdx) => (
-        <SetRow key={setIdx} exIdx={exIdx} setIdx={setIdx} unit={unit} actions={actions} register={register} onNext={onNext} currentRef={currentRef} last={once || each[setIdx] === each[setIdx - 1] ? '' : each[setIdx] ?? ''} />
+        <SetRow key={setIdx} exIdx={exIdx} setIdx={setIdx} unit={unit} actions={actions} register={register} onNext={onNext} currentRef={currentRef} last={each[setIdx] === (once || each[setIdx - 1]) ? '' : each[setIdx] ?? ''} />
       ))}
       <Pressable
         onPress={() => actions.onAddSet(exIdx)}
@@ -270,9 +267,6 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
         <Plus size={16} color={accent} />
         <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm" style={{ color: accent }}>{t('workouts.active.addSet')}</Text>
       </Pressable>
-      {next && pills && (!group || exIdx === group.end) ? (
-        <AddSupersetPill aName={row.exercise.name} bName={next.exercise.name} onPress={() => actions.onPair(exIdx)} />
-      ) : null}
       {!group ? <View className="mt-1 h-px" style={{ backgroundColor: ink.line }} /> : null}
     </View>
   )
@@ -355,8 +349,6 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
             headerRef={headerRef}
             guided={stage.guided}
             howToOpen={stage.howToOpen}
-            // Pairing is not for someone's first workouts; it stays in the exercise's menu.
-            pills={!stage.firstWorkouts}
             tipFor={tipFor}
           />
         ))
@@ -411,7 +403,7 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
         className="flex-row items-center gap-1 border-b border-surface-border bg-surface-base px-3 active:opacity-70"
         style={{ position: 'absolute', top: 0, left: 0, right: 0, height: PINNED }}
       >
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="shrink font-display text-lg text-tx-primary">{inHand}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="shrink font-display text-lg text-tx-primary">{shortExerciseName(inHand)}</Text>
         <ChevronDown size={16} color={colors.txSecondary} />
       </Pressable>
     ) : null}

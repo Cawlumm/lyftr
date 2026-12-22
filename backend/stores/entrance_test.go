@@ -71,6 +71,25 @@ func (f *hfix) bests(id int64) []SummaryBest {
 	return w.Bests
 }
 
+// A timed hold is a set of its exercise, not cardio: its time is in no cardio total.
+func TestSummaryCardioLeavesHoldsOut(t *testing.T) {
+	f := newHistFix(t, "barbell")
+	id := f.workout(day(2024, 1, 1, 12), 0, []hset{})
+	add := func(name, kind string, order, seconds int, meters float64) int64 {
+		ex := mustExec(t, f.conn, `INSERT INTO exercises (name, muscle_group, tracking_type) VALUES (?, 'core', ?)`, name, kind)
+		block := mustExec(t, f.conn, `INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, ?)`, id, ex, order)
+		mustExec(t, f.conn, `INSERT INTO sets (workout_exercise_id, set_number, duration, distance) VALUES (?, 1, ?, ?)`, block, seconds, meters)
+		return ex
+	}
+	plank := add("Plank", "time", 1, 180, 0)
+	add("Run", "distance_time", 2, 600, 2000)
+
+	w, err := f.s.Summary(f.uid, id, "")
+	if err != nil || w.CardioSeconds != 600 || w.CardioMeters != 2000 || !reflect.DeepEqual(w.Exercises, []SummaryExercise{{plank, 1}}) {
+		t.Fatalf("%+v %v", w, err)
+	}
+}
+
 func TestSummaries(t *testing.T) {
 	f := newHistFix(t, "barbell")
 	first := f.workout(day(2024, 1, 1, 12), 0, []hset{{100, 5, false}})

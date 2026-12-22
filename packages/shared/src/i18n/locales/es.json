@@ -1806,7 +1806,11 @@
       "loadFailed": "No se pudieron cargar los ejercicios",
       "loadMoreFailed": "No se pudieron cargar más ejercicios",
       "noMatch": "Ningún ejercicio coincide con «{{query}}»",
-      "allMuscles": "Ver todos los músculos"
+      "allMuscles": "Ver todos los músculos",
+      "tick": "Agregar {{name}} con otros",
+      "addCount_one": "Agregar {{count}} ejercicio",
+      "addCount_other": "Agregar {{count}} ejercicios",
+      "addCount_many": "Agregar {{count}} ejercicios"
     },
     "detail": {
       "loadFailed": "No se pudo cargar este ejercicio",

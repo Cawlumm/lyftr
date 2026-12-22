@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
-import { idempotentWorkouts, relativeDayLabel, rowOfWorkout, useAsyncAction, useTranslation, weightShort, type OutboxEntry } from '@lyftr/shared'
+import { workoutTitle, idempotentWorkouts, relativeDayLabel, rowOfWorkout, useAsyncAction, useTranslation, weightShort, type OutboxEntry } from '@lyftr/shared'
 import { ActionSheet, Alert, AppText, ConfirmSheet } from '../ui'
 import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
 import { WallBar } from '../train/WallBar'
@@ -24,6 +24,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
   const [confirming, setConfirming] = useState(false)
 
   const workout = pendingAsWorkout(entry)
+  const title = workoutTitle(workout)
   const rejected = entry.state === 'rejected'
   const elsewhere = entry.server_url !== serverUrl
   const waitsForUpdate = !rejected && !elsewhere && entry.attempts > 0 && info != null && !idempotentWorkouts(info)
@@ -72,7 +73,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
         unit={unit}
         width={width ?? window.width - GUTTER * 2}
         onPress={() => setMenuOpen(true)}
-        status={{ label: statusLabel, kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending', optionsLabel: t('workouts.card.optionsNamed', { name: workout.name }) }}
+        status={{ label: statusLabel, kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending', optionsLabel: t('workouts.card.optionsNamed', { name: title }) }}
       />
       {fix.error ? <Alert variant="error" size="compact">{fix.error}</Alert> : null}
       {upload.error ? <Alert variant="warning" size="compact">{upload.error}</Alert> : null}
@@ -81,7 +82,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
         open={menuOpen}
         header={
           <View className="gap-1">
-            <AppText variant="subheading" numberOfLines={2}>{workout.name}</AppText>
+            <AppText variant="subheading" numberOfLines={2}>{title}</AppText>
             {explanation ? <AppText variant="caption" color="secondary">{explanation}</AppText> : null}
             {rejected && !canFix ? <AppText variant="caption" color="secondary">{t('outbox.openToFixBlocked')}</AppText> : null}
           </View>
@@ -94,7 +95,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
         icon={Trash2}
         destructive
         title={t('outbox.deleteTitle')}
-        message={t('outbox.deleteMessage', { name: workout.name })}
+        message={t('outbox.deleteMessage', { name: title })}
         confirmLabel={t('outbox.deleteConfirm')}
         busy={remove.busy}
         error={remove.error}

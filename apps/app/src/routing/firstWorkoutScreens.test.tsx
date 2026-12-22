@@ -226,10 +226,12 @@ describe('the running workout', () => {
     expect(get).toHaveBeenCalledTimes(2)
   })
 
-  it('after the first few the superset buttons are back', async () => {
+  it('after the first few, pairing is in each exercise\'s menu and not between them', async () => {
     start(3, 'experienced')
     await render(<ActiveWorkout />)
-    expect(pills().length).toBeGreaterThan(0)
+    expect(pills()).toHaveLength(0)
+    await fireEvent.press(screen.getByLabelText('More, Leg Press'))
+    expect(screen.getByText('Superset with…')).toBeTruthy()
   })
 
   it('the count is taken at the start: an answer that comes later moves nothing', async () => {

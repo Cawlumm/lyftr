@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import {
+import { shortExerciseName, workoutTitle,
   apiErrorMessage, calcVolume, countWorkingSets, displayVolume, exerciseRows, fmtClock, formatDay, formatDistance, formatNumber,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, unlinkFromNext, 
   rowOfWorkout, sessionFromWorkout, trackingTypeOf, uiMessage, useAsyncAction, useTranslation, uuidV4, weightShort,
@@ -143,6 +143,7 @@ export function FinishedWorkout({ id }: { id: number }) {
       values: values ? { reps: values.reps, weight: values.weight, duration: values.duration ?? 0, distance: values.distance ?? 0, rpe: values.rpe ?? 0, is_warmup: !!values.is_warmup } : { reps: 0, weight: 0 },
     })
   }
+  const title = workoutTitle(workout)
   const addExercise = (exercise: Exercise) => {
     const key = uuidV4()
     setPicking(false)
@@ -178,7 +179,7 @@ export function FinishedWorkout({ id }: { id: number }) {
   }
 
   const again = () => {
-    if (!running) useWorkoutSession.getState().startSession(workout.name, sessionFromWorkout(workout))
+    if (!running) useWorkoutSession.getState().startSession(title, sessionFromWorkout(workout))
     router.navigate('/workouts/active')
   }
   const againButton = (
@@ -202,7 +203,7 @@ export function FinishedWorkout({ id }: { id: number }) {
             accessibilityLabel={name}
             className={`min-h-11 min-w-0 flex-1 flex-row items-center gap-1.5 active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
           >
-            <AppText variant="subheading" headingLevel={2} className="shrink text-[17px] leading-[22px]">{name}</AppText>
+            <AppText variant="subheading" headingLevel={2} className="shrink text-[17px] leading-[22px]">{shortExerciseName(name)}</AppText>
             <ChevronRight size={17} color={colors.txMuted} />
           </Pressable>
           {rest ? <AppText variant="caption">{rest}</AppText> : null}
@@ -229,11 +230,11 @@ export function FinishedWorkout({ id }: { id: number }) {
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('workouts.page.renameLabel', { name: workout.name })}
+        accessibilityLabel={t('workouts.page.renameLabel', { name: title })}
         onPress={editName}
         className={`min-h-11 justify-center active:opacity-60 ${interactive('hover:opacity-85', { inset: true })}`}
       >
-        <AppText variant="display" headingLevel={1} className="font-display text-[34px] leading-[39px]">{workout.name}</AppText>
+        <AppText variant="display" headingLevel={1} className="font-display text-[34px] leading-[39px]">{title}</AppText>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -283,7 +284,7 @@ export function FinishedWorkout({ id }: { id: number }) {
         {/* At its button on a wide window; a sheet on a phone. */}
         <Menu
           label={t('workouts.page.more')}
-          title={workout.name}
+          title={title}
           className={MENU_BOX}
           items={[
             { label: t('workouts.page.when'), icon: CalendarDays, onSelect: editWhen },
@@ -364,12 +365,12 @@ export function FinishedWorkout({ id }: { id: number }) {
       />
       {picking ? <ExercisePicker selectedIds={workout.exercises.map((e) => e.exercise_id)} onSelect={addExercise} onClose={() => setPicking(false)} /> : null}
       <ShareWorkout
-        open={sharing} onClose={() => setSharing(false)} name={workout.name} unit={unit} groups={groups}
+        open={sharing} onClose={() => setSharing(false)} name={title} unit={unit} groups={groups}
         line={[counted, length, newBests].filter(Boolean).join(', ')} best={bests[0]}
       />
       <ProgramDaySheet open={making} workout={workout} onClose={() => setMaking(false)} onAdded={setMade} />
       <ConfirmSheet
-        {...deleteConfirmProps({ title: t('workouts.deleteConfirmTitle'), name: workout.name })}
+        {...deleteConfirmProps({ title: t('workouts.deleteConfirmTitle'), name: title })}
         open={confirming}
         busy={remove.busy}
         error={remove.error}

@@ -1,6 +1,6 @@
 import {
   activeSessionExercisesForDay, allExercises, dayAfter, dayLabel, hasWorkoutExercises, isDayStartable, programExerciseCount,
-  programSetCount, sessionNameForDay, sessionPlan, todaysDay, workoutDays,
+  programSetCount, sessionNameForDay, sessionPlan, todaysDay, workoutDays, workoutTitle,
 } from './programUtils'
 import type { Program, ProgramDay } from '../types'
 
@@ -156,7 +156,7 @@ describe('sessionNameForDay', () => {
   it('appends the day label once a program has more than one day', () => {
     const d = day({ order_index: 1, name: 'Pull A' })
     const p = program([day({ order_index: 0 }), d])
-    expect(sessionNameForDay(p, d)).toBe('PPL — Pull A')
+    expect(sessionNameForDay(p, d)).toBe('Pull A')
   })
 })
 
@@ -202,4 +202,12 @@ it('a timed target is carried beside the logged time, not into it: a stopwatch w
   const [set] = activeSessionExercisesForDay(d)[0].sets
   expect(set.target_duration).toBe(20)
   expect(set.duration).toBeUndefined()
+})
+
+describe('workoutTitle', () => {
+  it('reads an old program workout as its day, and leaves every other name alone', () => {
+    expect(workoutTitle({ name: 'Push Pull Legs — Push A', program_id: 3 })).toBe('Push A')
+    expect(workoutTitle({ name: 'Legs — quads' })).toBe('Legs — quads')
+    expect(workoutTitle({ name: 'Push A', program_id: 3 })).toBe('Push A')
+  })
 })

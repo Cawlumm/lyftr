@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { ScrollView, View } from 'react-native'
-import { useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
+import { workoutTitle, useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
 import { Alert, DateInput, Field, Sheet, SheetHead } from '../../ui'
 import { NumberLine } from '../../ui/NumberLine'
 import { numberRule, type NumberRule } from '../../ui/numberLine'
@@ -46,7 +46,7 @@ function TextForm({ open, field, at, workout, onClose, onChange, onExercise }: F
   const { t } = useTranslation()
   const titleId = useId()
   const exercise = at ? workout.exercises.find((e) => e.key === at) : undefined
-  const was = field === 'name' ? workout.name : (at ? exercise?.notes : workout.notes) ?? ''
+  const was = field === 'name' ? workoutTitle(workout) : (at ? exercise?.notes : workout.notes) ?? ''
   const [text, setText] = useState(was)
   const [blank, setBlank] = useState(false)
   const done = () => {

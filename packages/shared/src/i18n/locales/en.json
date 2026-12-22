@@ -1746,7 +1746,10 @@
       "loadFailed": "Couldn't load exercises",
       "loadMoreFailed": "Couldn't load more exercises",
       "noMatch": "No exercises match “{{query}}”",
-      "allMuscles": "Show all muscles"
+      "allMuscles": "Show all muscles",
+      "tick": "Add {{name}} with others",
+      "addCount_one": "Add {{count}} exercise",
+      "addCount_other": "Add {{count}} exercises"
     },
     "detail": {
       "loadFailed": "Couldn't load this exercise",

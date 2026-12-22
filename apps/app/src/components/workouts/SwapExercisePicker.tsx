@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useTranslation } from '@lyftr/shared'
+import { shortExerciseName, useTranslation } from '@lyftr/shared'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { haptic } from '../../lib/haptics'
 import { ExercisePicker } from './ExercisePicker'
@@ -20,7 +20,7 @@ export function SwapExercisePicker({ exIdx, onClose, onSwapped }: {
   if (!row) return null
   return (
     <ExercisePicker
-      title={t('workouts.swap.title', { name: row.exercise.name })}
+      title={t('workouts.swap.title', { name: shortExerciseName(row.exercise.name) })}
       subtitle={t('workouts.swap.todayOnly')}
       muscle={row.exercise.muscle_group}
       howToAction={t('workouts.howTo.swapTo')}
