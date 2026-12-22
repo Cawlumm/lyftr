@@ -109,8 +109,12 @@ export function tabRouterOverride(original: Router<TabsState, NavigationAction>)
         const open = (nested(shown)?.routes ?? []) as { name: string }[]
         const routes = parts.map((part) => open.find((r) => r.name === part) ?? { name: part })
         const { params: _params, ...route } = shown
+        // The tab router only records a change of tab. A part above this folder's root is a visit of
+        // its own on the web too, so the browser's Back leaves it as the phone's does.
+        const deeper = state.routes[state.index]?.name === name && routes.length > (now?.length ?? 1)
         return {
           ...switched,
+          ...(deeper && { browserHistory: { type: 'push' as const } }),
           state: {
             ...switched.state,
             routes: switched.state.routes.map((r, i) => (i === at ? { ...route, state: { stale: true, routes, index: routes.length - 1 } } : r)) as TabRoute[],

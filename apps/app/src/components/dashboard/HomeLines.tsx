@@ -26,7 +26,7 @@ export function FigureLine({ value, unit, note, label, href, onOpen, add }: {
         className={`min-h-[50px] min-w-0 flex-1 flex-row flex-wrap items-center justify-between gap-x-3 rounded-xl ${PRESS.row} ${interactive('hover:opacity-80', { inset: true })}`}
       >
         <View className="flex-row items-baseline gap-1.5">
-          <AppText variant="heading" headingLevel={undefined} role={undefined} className="text-[23px] leading-[29px]" style={{ fontVariant: ['tabular-nums'] }}>{value}</AppText>
+          <AppText variant="heading" role={undefined} className="text-[23px] leading-[29px]" style={{ fontVariant: ['tabular-nums'] }}>{value}</AppText>
           <AppText variant="caption">{unit}</AppText>
         </View>
         {note ? <AppText variant="caption" style={{ fontVariant: ['tabular-nums'] }}>{note}</AppText> : null}
