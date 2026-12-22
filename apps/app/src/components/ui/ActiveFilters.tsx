@@ -16,7 +16,7 @@ interface Props {
 // ui/ActiveFilters.
 export function ActiveFilters({ groups, values, onRemove }: Props) {
   const { t } = useTranslation()
-  const { accent } = useTheme()
+  const { colors } = useTheme()
   const active = activeFilters(groups, values)
   if (active.length === 0) return null
   return (
@@ -39,10 +39,10 @@ export function ActiveFilters({ groups, values, onRemove }: Props) {
             accessibilityLabel={t('filters.remove', { label: f.label })}
             onPress={() => onRemove(f.key)}
             hitSlop={6}
-            className="flex-row items-center gap-1 rounded-full border border-brand-500/40 bg-brand-500/15 py-1.5 pl-3 pr-2 active:opacity-60"
+            className="flex-row items-center gap-1 rounded-full bg-cta py-1.5 pl-3 pr-2 active:opacity-60"
           >
-            <AppText variant="caption" color="brand">{f.label}</AppText>
-            <X size={12} color={accent} strokeWidth={2.4} />
+            <AppText variant="caption" color="inverse">{f.label}</AppText>
+            <X size={12} color={colors.ctaInk} strokeWidth={2.4} />
           </Pressable>
         </Animated.View>
       ))}

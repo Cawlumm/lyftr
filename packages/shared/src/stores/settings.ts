@@ -18,7 +18,8 @@ async function clientPrefs(storage: StorageAdapter): Promise<ClientPrefs> {
   const get = (key: string) => storage.get(key).catch(() => null)
   const [layout, restOn, restSec] = await Promise.all([get(LAYOUT_KEY), get(REST_ON_KEY), get(REST_SEC_KEY)])
   return {
-    workout_layout: (layout as 'list' | 'gym') ?? 'list',
+    // One set at a time unless the list was picked: only a person's own tap stores a value.
+    workout_layout: layout === 'list' ? 'list' : 'gym',
     rest_enabled: restOn !== 'false', // default on
     rest_seconds_default: Number(restSec) || 90,
   }
@@ -31,7 +32,7 @@ const BASE_DEFAULTS: types.UserSettings = {
   protein_target: 150,
   carb_target: 250,
   fat_target: 65,
-  workout_layout: 'list',
+  workout_layout: 'gym',
   rest_enabled: true,
   rest_seconds_default: 90,
   timezone: 'UTC',

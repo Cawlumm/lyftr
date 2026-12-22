@@ -68,7 +68,9 @@ beforeEach(async () => {
   useUnitAsk.getState().ask(false)
   useWorkoutSession.getState().cancelSession()
   // A read that failed and nothing kept: the defaults are standing.
-  useSettingsStore.setState({ loaded: true, loadFailed: true })
+  // The list's own fields: a phone that chose it.
+  await mockAsyncStorage.setItem('lyftr_workout_layout', 'list')
+  useSettingsStore.setState(({ settings }) => ({ loaded: true, loadFailed: true, settings: { ...settings, workout_layout: 'list' } }))
   jest.spyOn(client.userAPI, 'getSettings').mockImplementation(() => new Promise(() => {}))
   jest.spyOn(client.weightAPI, 'list').mockResolvedValue([] as never)
   jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries: 0 } as never)

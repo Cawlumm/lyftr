@@ -23,7 +23,7 @@ export function SectionHeader({ icon: Icon, title, right, className = '' }: Prop
     <View className={`z-10 flex-row items-center justify-between ${className}`}>
       <View className="flex-row items-center gap-2">
         {Icon ? <Icon size={15} color={accent} strokeWidth={2.2} /> : null}
-        <AppText variant="subheading">{title}</AppText>
+        <AppText variant="subheading" className="text-[18px] leading-[23px]">{title}</AppText>
       </View>
       {right ? <View>{right}</View> : null}
     </View>

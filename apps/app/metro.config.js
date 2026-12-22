@@ -35,6 +35,13 @@ const config = getDefaultConfig(projectRoot)
 // already, so this override is scoped to platform === 'web'.
 const defaultResolveRequest = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // WEB-ONLY: the muscle diagram never passes `gender`, so the library's female figure is dead
+  // weight in the export (about 20 kB gzipped against perf-budget.json). Pass it anywhere and
+  // this has to go; bodyFigureWeb.test.ts holds that.
+  if (platform === 'web' && /\/(bodyFemale(Front|Back)|SvgFemaleWrapper)$/.test(moduleName)
+    && context.originModulePath.includes('react-native-body-highlighter')) {
+    return { type: 'empty' }
+  }
   if (platform === 'web' && (moduleName === 'zustand' || moduleName.startsWith('zustand/'))) {
     const sub = moduleName === 'zustand' ? 'index' : moduleName.slice('zustand/'.length)
     return {

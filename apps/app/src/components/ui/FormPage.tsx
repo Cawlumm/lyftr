@@ -12,6 +12,7 @@ import { ConfirmSheet } from './ConfirmSheet'
 import { ContentColumn } from './ContentColumn'
 import { IconButton } from './IconButton'
 import { KeyboardAvoid, useKeyboardUp } from './KeyboardAvoid'
+import { Sky } from './Sky'
 import { KEYBOARD_DONE_ID, KeyboardDoneAccessory } from './KeyboardDoneAccessory'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useSessionPillInset } from '../workouts/SessionPill'
@@ -116,6 +117,7 @@ export function FormPage({
   return (
     <KeyboardIdContext.Provider value={keyboardId}>
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+      <Sky page />
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="medium">
         <KeyboardAvoid>
           <ScrollView

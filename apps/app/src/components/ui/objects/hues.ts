@@ -36,3 +36,5 @@ export const PLATE = {
   light: { text: '#0F172A', quiet: '#334A6B', on: '#0F172A', ghost: '#6E93B6', fill: 'rgba(255,255,255,0.75)', bar: '#2C4488', line: 'rgba(20,60,110,0.14)' },
   dark: { text: '#F1F5F9', quiet: '#B9C7DC', on: '#F1F5F9', ghost: '#5F83B3', fill: 'rgba(20,48,90,0.6)', bar: '#6C86C8', line: 'rgba(148,190,235,0.16)' },
 } as const
+// The toast: a navy pill over the page in both themes, with its own inks.
+export const TOAST = { light: '#0F172A', dark: '#24385F', ink: '#FFFFFF', quiet: '#C3D0E4', act: '#7AE7FD' } as const

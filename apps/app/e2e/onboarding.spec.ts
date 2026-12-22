@@ -13,6 +13,10 @@ import { isHome, isOnboarding, registerFreshUser, signInAs, submitRegister } fro
 // is the oedb stub: a few dozen exercises, enough for a plan from any answer, floor moves included, so a
 // failed build is made by answering the request here.
 test.use({ storageState: { cookies: [], origins: [] } })
+// These walk the list: a new account's workout shows one set at a time unless the list was picked.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lyftr_workout_layout', 'list'))
+})
 
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
 const radio = (page: Page, label: RegExp) => page.getByRole('radio', { name: label })

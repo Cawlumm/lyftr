@@ -43,7 +43,7 @@ test('keyboard focus draws the ring on a Button and a row', async ({ page }) => 
 
 test('a mouse click focuses without a ring', async ({ page }) => {
   // The selected segment ignores presses, so clicking it changes nothing but focus.
-  const segment = page.getByRole('button', { name: 'List', exact: true })
+  const segment = page.getByRole('button', { name: 'A list', exact: true })
   await segment.click()
   expect(await segment.evaluate(el => el === document.activeElement)).toBe(true)
   expect((await outline(segment)).style).toBe('none')

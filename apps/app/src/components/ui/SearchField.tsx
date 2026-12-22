@@ -22,6 +22,7 @@ export function SearchField({ value, onChangeText, loading = false, placeholder,
   const { accent, colors } = useTheme()
   return (
     <Field
+      round
       leftIcon={Search}
       value={value}
       onChangeText={onChangeText}

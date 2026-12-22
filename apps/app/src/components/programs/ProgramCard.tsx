@@ -176,7 +176,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
 
   return (
     <Pressable accessibilityRole="button" onPress={onPress} className={PRESS.card}>
-      <Card className="flex-row items-center gap-3 rounded-2xl">
+      <Card row className="flex-row items-center gap-3">
         {body}
         {startButton}
         <IconButton

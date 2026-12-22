@@ -39,7 +39,7 @@ export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, sea
         <PageHeader title={title} subtitle={subtitle} action={action} />
         {above}
         {statCount > 0 ? <SkeletonStatRow count={statCount} /> : null}
-        {search ? <Skeleton height={48} radius={8} /> : null}
+        {search ? <Skeleton height={52} radius={26} /> : null}
       </View>
       <SkeletonList count={rows} />
       </View>

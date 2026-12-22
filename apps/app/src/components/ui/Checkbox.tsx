@@ -24,7 +24,7 @@ interface Props {
 // out around the 24px square); the sentence sits beside it, outside the checkbox element, so a
 // link in it is not an interactive control nested inside another.
 export function Checkbox({ checked, onChange, accessibilityLabel, children, disabled }: Props) {
-  const { accent, colors } = useTheme()
+  const { colors } = useTheme()
   const toggle = () => { if (!disabled) onChange(!checked) }
   return (
     <View className="flex-row items-start gap-1">
@@ -48,12 +48,12 @@ export function Checkbox({ checked, onChange, accessibilityLabel, children, disa
             alignItems: 'center',
             justifyContent: 'center',
             // Both states hold 3:1 (WCAG 1.4.11) against the page in either theme: the empty box
-            // is outlined in the secondary text colour, the filled one in the accent.
-            borderColor: checked ? accent : colors.txSecondary,
-            backgroundColor: checked ? accent : colors.overlay,
+            // is outlined in the secondary text colour, the filled one in the main button's.
+            borderColor: checked ? colors.cta : colors.txSecondary,
+            backgroundColor: checked ? colors.cta : colors.raised,
           }}
         >
-          {checked ? <Check size={15} color={colors.txInverse} strokeWidth={3.5} /> : null}
+          {checked ? <Check size={15} color={colors.ctaInk} strokeWidth={3.5} /> : null}
         </View>
       </Pressable>
       {/* The box is the control and carries the whole sentence as its name. On web the sentence

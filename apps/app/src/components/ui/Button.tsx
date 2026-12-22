@@ -23,8 +23,8 @@ interface Props {
   disabled?: boolean
   /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
   onDisabledPress?: () => void
-  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. `pill` is the 56px full-width
-   *  rounded call to action that closes a step; disabled it goes quiet (muted fill) instead of faded. */
+  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. `pill` is the 56px call to
+   *  action that closes a step. A main button that cannot be pressed goes quiet (muted fill) instead of faded. */
   size?: ButtonSize
   /** A 16px glyph left of the label, in the label's colour. */
   icon?: LucideIcon
@@ -45,19 +45,19 @@ interface Props {
 // The small button's look lives on an inner box (its pressable is padded out to the tap area),
 // so press and hover come from the pressable's `hit` group instead of the element itself.
 const SM_LOOK: Record<ButtonVariant, { bg: string; hover: string }> = {
-  primary: { bg: 'bg-primary group-active/hit:bg-primary-pressed', hover: 'group-hover/hit:bg-primary-hover' },
-  secondary: { bg: 'bg-surface-muted border border-surface-border', hover: 'group-hover/hit:bg-surface-border' },
+  primary: { bg: 'bg-cta group-active/hit:bg-cta-hover', hover: 'group-hover/hit:bg-cta-hover' },
+  secondary: { bg: 'bg-surface-muted', hover: 'group-hover/hit:bg-surface-border' },
   ghost: { bg: '', hover: 'group-hover/hit:bg-surface-muted' },
   danger: { bg: 'bg-error-500/10 border border-error-500/20', hover: 'group-hover/hit:bg-error-500/20' },
 }
 
-// px-3, the small button's own padding.
-const SM_PAD = 12
+// The small button's own padding.
+const SM_PAD = 14
 
 const VARIANT: Record<ButtonVariant, { bg: string; hover: string; text: string; tone?: SemanticTone }> = {
-  primary: { bg: 'bg-primary active:bg-primary-pressed', hover: 'hover:bg-primary-hover', text: 'text-white' },
-  secondary: { bg: 'bg-surface-muted border border-surface-border', hover: 'hover:bg-surface-border', text: 'text-tx-primary' },
-  ghost: { bg: '', hover: 'hover:bg-surface-muted', text: 'text-tx-muted' },
+  primary: { bg: 'bg-cta active:bg-cta-hover', hover: 'hover:bg-cta-hover', text: 'text-cta-ink' },
+  secondary: { bg: 'border-2 border-tx-primary', hover: 'hover:bg-surface-muted', text: 'text-tx-primary' },
+  ghost: { bg: '', hover: 'hover:bg-surface-muted', text: 'text-tx-secondary' },
   // Label colour comes from the theme: text-error-400 on this tint measures 2.4:1 on a
   // light surface, and light is this app's default.
   danger: { bg: 'bg-error-500/10 border border-error-500/20', hover: 'hover:bg-error-500/20', text: '', tone: 'error' },
@@ -81,20 +81,22 @@ export function Button({
   flushEnd = false,
   className = '',
 }: Props) {
-  const { accent, isDark, colors, brand } = useTheme()
+  const { accent, isDark, colors } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
   const small = size === 'sm'
   const pill = size === 'pill'
-  const quiet = pill && isDisabled && !loading
+  const main = variant === 'primary'
+  const quiet = main && !small && isDisabled && !loading
+  // The step-closing call to action takes its fill from the theme object, so it is one value on
+  // both platforms; every other main button gets it from its classes, which also carry hover.
+  const solidPill = pill && main && !quiet
   const hit = touchTarget(44, 36, { disabled: isDisabled })
-  // The pill call to action is navy with a white label on light and brand cyan with dark ink on dark: the
-  // surface's own strongest text and inverse tokens, so a theme change moves it. Only a primary pill.
-  const solidPill = pill && variant === 'primary' && !quiet
-  const pillFill = isDark ? brand.cyanLight : colors.txPrimary
-  const labelColor = quiet ? colors.txMuted : solidPill ? colors.txInverse : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? (onSky ? colors.txSecondary : colors.txMuted) : colors.txPrimary)
-  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : pill ? 'text-base' : 'text-sm'} ${quiet || solidPill ? '' : v.text}`
+  // Kept waiting on the sky, the muted surface is lost: onboarding's quiet fill.
+  const quietFill = QUIET_PILL[isDark ? 'dark' : 'light']
+  const labelColor = quiet ? colors.txSecondary : toneColor ?? (main ? colors.ctaInk : variant === 'ghost' ? colors.txSecondary : colors.txPrimary)
+  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[14px]' : pill ? 'text-[17px]' : 'text-[16px]'} ${quiet ? '' : v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
   // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
@@ -119,13 +121,13 @@ export function Button({
     // White only sits on the brand-filled primary; other variants keep the surface
     // background, where a white spinner would vanish on the light theme.
     <>
-      <ActivityIndicator color={solidPill ? colors.txInverse : variant === 'primary' ? '#fff' : accent} />
-      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={solidPill ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+      <ActivityIndicator color={main ? colors.ctaInk : accent} />
+      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
     </>
   ) : (
     <>
       {icon ? <Icon icon={icon} size={16} color={labelColor} /> : null}
-      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet || solidPill || onSky ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet || solidPill || toneColor ? { color: labelColor } : undefined}>{title}</Text>
       {trailingIcon ? <Icon icon={trailingIcon} size={18} color={labelColor} /> : null}
     </>
   )
@@ -146,15 +148,15 @@ export function Button({
       // centred button with none had its text touching both edges.
       // The small pill stretches across its pressable (no items-center), so a button given flex-1
       // or a width shows that width; one that sizes to its label is the pill's width anyway.
-      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: pillFill } : quiet ? { backgroundColor: QUIET_PILL[isDark ? 'dark' : 'light'] } : undefined}
+      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: colors.cta } : quiet ? { backgroundColor: quietFill } : undefined}
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
-          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet || solidPill ? '' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${solidPill ? '' : interactive(v.hover, { disabled: isDisabled })} ${className}`
+          : `${pill ? 'min-h-14 px-6' : 'min-h-[52px] px-5'} rounded-full py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet || solidPill ? '' : v.bg} ${isDisabled && !quiet && !loading ? 'opacity-40' : ''} ${interactive(solidPill ? '' : v.hover, { disabled: isDisabled })} ${className}`
       }
     >
       {small ? (
-        <View style={flushEnd ? { transform: [{ translateX: SM_PAD }] } : undefined} className={`min-h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl px-3 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
+        <View style={flushEnd ? { transform: [{ translateX: SM_PAD }] } : undefined} className={`min-h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-full px-4 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
           {content}
         </View>
       ) : (

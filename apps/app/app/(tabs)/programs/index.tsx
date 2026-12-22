@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router'
 import { BookOpen, Plus } from '../../../src/components/ui/icons'
 import type { Program } from '@lyftr/shared'
 import { programExerciseCount, useTranslation } from '@lyftr/shared'
-import { AppText, Button, Card, EmptyState, ErrorState, IconButton, Label, PageHeader, Screen, scrollBleed, SearchField, StatFailure, linkProps, useCardGrid } from '../../../src/components/ui'
+import { Button, EmptyState, ErrorState, IconButton, StatRow, type StatItem, PageHeader, Screen, scrollBleed, SearchField, linkProps, useCardGrid } from '../../../src/components/ui'
 import { ProgramCard } from '../../../src/components/programs/ProgramCard'
 import { ProgramsSkeleton } from '../../../src/components/programs/ProgramsSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
@@ -12,11 +12,6 @@ import { client } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
-
-// Module-level so a render does not make a new component type (an inline one rebuilt every gap).
-const CardGap = memo(function CardGap() {
-  return <View className="h-3" />
-})
 
 // Memoised with stable callbacks: typing in the search box re-rendered every card before.
 const ProgramRow = memo(function ProgramRow({ program, dim, cellStyle, onOpen, onDeleted }: {
@@ -164,7 +159,6 @@ export default function Programs() {
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={onPullRefresh} tintColor={accent} colors={[accent]} />
         }
-        ItemSeparatorComponent={CardGap}
         ListHeaderComponent={
           <View className="gap-5 py-4">
             <PageHeader
@@ -181,21 +175,10 @@ export default function Programs() {
               }
             />
 
-            {/* Summary — web's 2-card grid, grayed out during a full (re)load. */}
-            <View className="flex-row gap-3" style={{ opacity: dim ? 0.5 : 1 }}>
-              {stats.map((s) => (
-                <Card key={s.label} className="flex-1 rounded-2xl">
-                  <Label className="mb-2" numberOfLines={1}>{s.label}</Label>
-                  {countsUnknown ? (
-                    <StatFailure label={s.failed} />
-                  ) : (
-                  <View className="flex-row items-end gap-1">
-                    <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{s.value}</AppText>
-                    <AppText variant="caption" color="muted" className="mb-0.5" numberOfLines={1}>{s.unit}</AppText>
-                  </View>
-                  )}
-                </Card>
-              ))}
+            <View style={{ opacity: dim ? 0.5 : 1 }}>
+              <StatRow
+                items={stats.map((s) => ({ label: s.label, value: s.value, unit: s.unit, failed: countsUnknown ? s.failed : undefined })) as [StatItem, StatItem]}
+              />
             </View>
 
             <View>

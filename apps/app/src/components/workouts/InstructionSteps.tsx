@@ -17,7 +17,7 @@ export function InstructionSteps({ steps, numbered = true, addHref, onAdd, headi
   const { t } = useTranslation()
   return (
     <View className="rounded-2xl border border-surface-border bg-surface-raised p-4">
-      <AppText variant="label" color="muted" className="mb-3 uppercase" headingLevel={heading ? 2 : undefined}>{t('exercises.detail.instructions')}</AppText>
+      <AppText variant="label" color="muted" className="mb-3" headingLevel={heading ? 2 : undefined}>{t('exercises.detail.instructions')}</AppText>
       {steps.length > 0 ? (
         <View className="gap-2.5">
           {steps.map((step, i) => (

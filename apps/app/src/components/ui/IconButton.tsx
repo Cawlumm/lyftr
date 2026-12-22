@@ -24,19 +24,19 @@ interface Props {
 }
 
 const BOX: Record<IconSize, { px: number; cls: string }> = {
-  sm: { px: 32, cls: 'w-8 h-8 rounded-xl' },
-  md: { px: 40, cls: 'w-10 h-10 rounded-xl' },
-  lg: { px: 48, cls: 'w-12 h-12 rounded-xl' },
+  sm: { px: 32, cls: 'w-8 h-8 rounded-full' },
+  md: { px: 40, cls: 'w-10 h-10 rounded-full' },
+  lg: { px: 48, cls: 'w-12 h-12 rounded-full' },
 }
 
 const SKY_GLYPH = 24
 
 const VARIANT: Record<IconButtonVariant, { bg: string; hover: string }> = {
-  brand: { bg: 'bg-brand-500/10 border border-brand-500/20', hover: 'group-hover/hit:bg-brand-500/20' },
+  brand: { bg: 'bg-surface-muted', hover: 'group-hover/hit:bg-surface-border' },
   danger: { bg: '', hover: 'group-hover/hit:bg-error-500/10' },
   ghost: { bg: '', hover: 'group-hover/hit:bg-surface-muted' },
-  secondary: { bg: 'bg-surface-muted border border-surface-border', hover: 'group-hover/hit:bg-surface-border' },
-  solid: { bg: 'bg-primary', hover: 'group-hover/hit:bg-primary-hover' },
+  secondary: { bg: 'bg-surface-muted', hover: 'group-hover/hit:bg-surface-border' },
+  solid: { bg: 'bg-cta', hover: 'group-hover/hit:bg-cta-hover' },
 }
 
 // Mirrors web ui/IconButton (same variants/sizes; onPress + accessibilityLabel
@@ -58,9 +58,9 @@ export function IconButton({
     brand: accent,
     // errorSoft reads well on dark but washes out on light — same split as AuthError.
     danger: isDark ? brand.errorSoft : brand.error,
-    ghost: onSky ? colors.txSecondary : colors.txMuted,
+    ghost: onSky ? colors.txSecondary : colors.txPrimary,
     secondary: colors.txPrimary,
-    solid: '#ffffff',
+    solid: colors.ctaInk,
   }
   const box = BOX[size]
   const hit = touchTarget(box.px, box.px, { disabled })

@@ -287,11 +287,11 @@ export default function SettingsScreen() {
               label={t('settings.workout.defaultView.label')}
               below={
                 <SegmentedControl
-                  value={settings.workout_layout ?? 'list'}
+                  value={settings.workout_layout ?? 'gym'}
                   onChange={setWorkoutLayout}
                   options={[
-                    { value: 'list', label: t('settings.workout.layout.list') },
                     { value: 'gym', label: t('settings.workout.layout.gym') },
+                    { value: 'list', label: t('settings.workout.layout.list') },
                   ]}
                 />
               }

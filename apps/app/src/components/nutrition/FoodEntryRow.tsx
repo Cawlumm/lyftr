@@ -136,7 +136,7 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
     // The row's tap is laid over it and the menu sits above as a sibling, as the workout card
     // does: a button inside a button is invalid on the web.
     return (
-      <View className={`flex-row items-center gap-3 px-4 py-3 ${first ? '' : 'border-t border-surface-border'}`}>
+      <View className={`flex-row items-center gap-3 py-3 ${first ? '' : 'border-t border-surface-border'}`}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${entry.name}, ${status.label}`}
@@ -166,7 +166,7 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
   // link is invalid.
   if (Platform.OS === 'web') {
     return (
-      <View className={`flex-row items-center gap-3 px-4 py-3 hover:bg-surface-muted/50 ${first ? '' : 'border-t border-surface-border'}`}>
+      <View className={`flex-row items-center gap-3 py-3 hover:bg-surface-muted/50 ${first ? '' : 'border-t border-surface-border'}`}>
         <Pressable
           {...linkProps(`/nutrition/${entry.id}`, onPress)}
           accessibilityLabel={entry.name}
@@ -188,7 +188,7 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
   return (
     <Pressable
       onPress={onPress}
-      className={`flex-row items-center gap-3 px-4 py-3 ${PRESS.row} ${first ? '' : 'border-t border-surface-border'}`}
+      className={`flex-row items-center gap-3 py-3 ${PRESS.row} ${first ? '' : 'border-t border-surface-border'}`}
     >
       {info}
       {options}

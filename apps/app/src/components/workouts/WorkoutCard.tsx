@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
 import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, type UploadStatus } from '../ui'
+import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { client } from '../../lib/lyftr'
 import { ExerciseImage } from './ExerciseImage'
@@ -134,13 +135,13 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
     // The row's tap is laid over the card and its menu sits above as a sibling, as LinkCard
     // does: a button inside a button is invalid on the web.
     return (
-      <Card className="flex-row items-center gap-3 rounded-2xl">
+      <Card row className="flex-row items-center gap-3">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${workout.name}, ${status.label}`}
           onPress={status.onPress}
           style={StyleSheet.absoluteFill}
-          className="rounded-2xl active:bg-surface-muted/40"
+          className="active:bg-surface-muted/40"
         />
         <View style={{ pointerEvents: 'none' }} className="flex-1 flex-row items-center gap-3">
           {body}
@@ -185,8 +186,8 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
   }
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} className="active:scale-[0.99]">
-      <Card className="flex-row items-center gap-3 rounded-2xl">
+    <Pressable accessibilityRole="button" onPress={onPress} className={PRESS.card}>
+      <Card row className="flex-row items-center gap-3">
         {body}
         {/* Kebab (⋮) options menu — the native pattern other apps use. A muted glyph
             keeps the row reading as tap-to-open media; the ActionSheet holds Edit +
