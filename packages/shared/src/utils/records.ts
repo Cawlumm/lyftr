@@ -17,14 +17,14 @@ interface Lift { weight: number; reps: number }
 const liftOf = (s: ActiveSessionSet): Lift => ({ weight: s.actual_weight || s.target_weight, reps: s.actual_reps || s.target_reps })
 
 // What Best set is chosen by, most telling first: a set with an estimate outranks one without.
-function rank({ weight, reps }: Lift, bodyweight: boolean): number[] {
+export function rankSet({ weight, reps }: Lift, bodyweight: boolean): number[] {
   if (bodyweight) return [reps, weight]
   return weight > 0 && reps <= EPLEY_MAX_REPS ? [1, epley(weight, reps), weight] : [0, weight, reps]
 }
 
-function beats(a: Lift, b: Lift, bodyweight: boolean): boolean {
-  const x = rank(a, bodyweight)
-  const y = rank(b, bodyweight)
+export function beatsSet(a: Lift, b: Lift, bodyweight: boolean): boolean {
+  const x = rankSet(a, bodyweight)
+  const y = rankSet(b, bodyweight)
   const i = x.findIndex((n, k) => Math.abs(n - y[k]) > 0.005)
   return i >= 0 && x[i] > y[i]
 }
@@ -50,8 +50,8 @@ export function isBest(
   const matched = exercises
     .filter((ex) => ex.exercise_id === row.exercise_id)
     .flatMap((ex) => ex.sets)
-    .some((s) => s !== set && s.completed && countsForWeightStats({ reps: liftOf(s).reps, is_warmup: s.is_warmup }) && !beats(lift, liftOf(s), bodyweight))
+    .some((s) => s !== set && s.completed && countsForWeightStats({ reps: liftOf(s).reps, is_warmup: s.is_warmup }) && !beatsSet(lift, liftOf(s), bodyweight))
   if (matched) return 'no'
   if (!known?.best_set) return 'unknown'
-  return beats(lift, known.best_set, bodyweight) ? 'best' : 'no'
+  return beatsSet(lift, known.best_set, bodyweight) ? 'best' : 'no'
 }

@@ -9,18 +9,21 @@ export interface PreparedImage {
 }
 
 export interface ShareImageInfo {
-  year: number
+  year?: number
   kind: string
+  /** The PNG's size, 1080x1920 when not said. */
+  width?: number
+  height?: number
 }
 
 // Native half; shareImage.web.ts is the browser's. The target is the ref of the on-screen View
 // holding the card (collapsable={false}, or Android flattens it away and there is nothing to capture).
-export async function prepareCardImage(target: unknown, _info?: ShareImageInfo): Promise<PreparedImage> {
+export async function prepareCardImage(target: unknown, info?: ShareImageInfo): Promise<PreparedImage> {
   const uri = await captureRef(target as Parameters<typeof captureRef>[0], {
     format: 'png',
     result: 'tmpfile',
-    width: SHARE_WIDTH,
-    height: SHARE_HEIGHT,
+    width: info?.width ?? SHARE_WIDTH,
+    height: info?.height ?? SHARE_HEIGHT,
   })
   return { uri }
 }

@@ -123,15 +123,16 @@ test.describe('at 1280px', () => {
     await expect(list.getByRole('listitem').filter({ hasText: `${OLDEST.lbs} lb` })).toHaveCount(1)
   })
 
-  test('the progress volume chart reads its bars', async ({ page }, testInfo) => {
+  test('the progress rack is read as numbers and its picture can be sent', async ({ page }, testInfo) => {
     await page.goto('/progress')
-    const chart = page.getByRole('img', { name: 'Volume trend' })
-    await expect(chart).toBeVisible()
-    await tabTo(page, chart)
-    await page.keyboard.press('End')
-    await expect(tip(page)).toContainText(WORKOUT)
-    await expect(tip(page)).toContainText('2,160 lb')
-    await testInfo.attach('volume-tooltip-1280.png', { body: await page.screenshot(), contentType: 'image/png' })
+    const rack = page.getByTestId('lift-rack')
+    // Each lift is one link saying its name, the weight really lifted and the reps.
+    await expect(rack.getByRole('link', { name: /, [\d.,]+ lb, \d+ reps?$/ }).first()).toBeVisible()
+    await expect(page.getByText('And all of it, stacked')).toBeVisible()
+    await testInfo.attach('progress-1280.png', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: 'Share your bars' }).click()
+    await expect(page.getByRole('img', { name: /^My bars, / })).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Show weights' })).toBeVisible()
   })
 
   test('an open tooltip passes axe', async ({ page }) => {

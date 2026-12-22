@@ -447,7 +447,8 @@
       "monthShortYear": "MMM yyyy",
       "time": "H:mm",
       "monthDayTime": "d MMM, H:mm",
-      "weekdayLong": "EEEE"
+      "weekdayLong": "EEEE",
+      "monthDayLong": "d 'de' MMMM"
     },
     "day": {
       "today": "Hoy",
@@ -2047,14 +2048,6 @@
     }
   },
   "home": {
-    "heatmap": {
-      "workouts_one": "{{date}} · {{count}} entrenamiento",
-      "workouts_many": "{{date}} · {{count}} de entrenamientos",
-      "workouts_other": "{{date}} · {{count}} entrenamientos",
-      "restDay": "{{date}} · día de descanso",
-      "less": "Menos",
-      "more": "Más"
-    },
     "greeting": {
       "morning": "Buenos días, {{name}}",
       "morning_anonymous": "Buenos días",
@@ -2070,74 +2063,15 @@
     "thisWeek": {
       "title": "Esta semana"
     },
-    "volume": {
-      "title": "Tendencia de volumen",
-      "empty": "Registra entrenamientos para ver tendencias"
-    },
-    "consistency": {
-      "title": "Constancia",
-      "range": "12 semanas",
-      "empty": "Empieza a entrenar para construir tu racha"
-    },
     "lastWorkout": {
       "title": "Último entrenamiento",
       "setsBest_one": "{{count}} serie · mejor {{best}}",
       "setsBest_many": "{{count}} de series · mejor {{best}}",
       "setsBest_other": "{{count}} series · mejor {{best}}"
     },
-    "muscle": {
-      "title": "Equilibrio muscular",
-      "workouts_one": "{{count}} entrenamiento",
-      "workouts_many": "{{count}} de entrenamientos",
-      "workouts_other": "{{count}} entrenamientos",
-      "empty": "Registra entrenamientos para ver qué músculos entrenas más.",
-      "noData": "Aún no hay datos de entrenamientos",
-      "top": "principal",
-      "tooltip_one": "{{count}} serie ({{percent}}%)",
-      "tooltip_many": "{{count}} de series ({{percent}}%)",
-      "tooltip_other": "{{count}} series ({{percent}}%)",
-      "donutSets": "series"
-    },
     "weight": {
       "title": "Peso",
       "logAria": "Registrar peso"
-    },
-    "muscleRoast": {
-      "chest": "Todo pecho, nada de piernas. Un clásico.",
-      "back": "Con espalda de refrigerador. Respeto.",
-      "shoulders": "No cabes por las puertas. Bien.",
-      "biceps": "Cargando selfis frente al espejo…",
-      "triceps": "Tríceps de herradura. Tus apretones de manos deben dar miedo.",
-      "legs": "Entrenas piernas de verdad. Eres un unicornio.",
-      "quadriceps": "Cuádriceps de sobra. Los jeans no tienen ninguna oportunidad.",
-      "hamstrings": "Guerrero de la cadena posterior. Se viene un dios del peso muerto.",
-      "glutes": "Fan de los glúteos. Respetamos el compromiso.",
-      "calves": "Rey o reina de las pantorrillas. El levantador más raro de todos.",
-      "core": "Listo para la playa los 365 días del año.",
-      "abs": "Se viene el six pack. O ya está aquí. Da igual.",
-      "forearms": "Llamó Popeye. Quiere sus brazos de vuelta.",
-      "traps": "Sin cuello, sin problema.",
-      "lats": "Caminas como una cobra. Alas desplegadas.",
-      "full-body": "Todo un todoterreno. O solo hiciste burpees.",
-      "fallback": "Patrones de entrenamiento misteriosos. Lo respetamos."
-    },
-    "quip": {
-      "barDoesNotCare": "A la barra no le importa cómo te sientas.",
-      "progressiveOverload": "Sobrecarga progresiva: el único esquema piramidal que funciona.",
-      "warmUp": "Nadie se ha arrepentido jamás de calentar.",
-      "couch": "La repetición más difícil es la que te levanta del sofá.",
-      "formFirst": "Primero la técnica. Los levantamientos de ego son para el estacionamiento.",
-      "legs": "Las piernas no son opcionales. Solo son impopulares.",
-      "chalk": "La magnesia no es una personalidad. Aunque ayuda.",
-      "unfilledLog": "No hay entrenamiento que compense un registro que nunca llenas.",
-      "deload": "Las semanas de descarga cuentan. A regañadientes.",
-      "mirror": "El espejo, después. La barra, ahora.",
-      "halfReps": "Medias repeticiones, mentiras enteras.",
-      "badSet": "La única serie mala es la que te convenciste de no hacer.",
-      "squatRack": "En algún lugar, un rack de sentadillas está sosteniendo un abrigo. No el tuyo.",
-      "showingUp": "Presentarse es la parte que la mayoría se salta.",
-      "proteinSleep": "La proteína no es opcional. El sueño tampoco.",
-      "rest": "El descanso es parte del plan, no un hueco en él."
     },
     "quickWeighIn": {
       "title": "Registrar peso",
@@ -2555,6 +2489,111 @@
       "days_many": "{{count}} días por semana",
       "days_other": "{{count}} días por semana",
       "ownEquipment": "Tu equipo"
+    }
+  },
+  "training": {
+    "say": {
+      "first": "Tus primeras barras.",
+      "firstSub": "En unas semanas podrás comparar desde aquí.",
+      "upSome_one": "{{up}} de {{total}} ha subido.",
+      "upSome_many": "{{up}} de {{total}} han subido.",
+      "upSome_other": "{{up}} de {{total}} han subido.",
+      "reps": "Más reps, mismo peso.",
+      "plain": "Tus barras ahora.",
+      "moreReps_one": "Y más reps en {{number}}, {{since}}.",
+      "moreReps_many": "Y más reps en {{number}}, {{since}}.",
+      "moreReps_other": "Y más reps en {{number}}, {{since}}.",
+      "since": "desde {{month}}",
+      "sinceLast": "desde {{month}} del año pasado",
+      "upOne": "Ha subido.",
+      "upAll": "Las {{number}} han subido."
+    },
+    "number": {
+      "1": "una",
+      "2": "dos",
+      "3": "tres",
+      "4": "cuatro"
+    },
+    "ago": {
+      "m": "Hace cuatro semanas",
+      "t": "Hace doce semanas",
+      "y": "Hace un año",
+      "weekOf": "Semana del {{day}}"
+    },
+    "look": {
+      "y": "1 año",
+      "t": "12 sem",
+      "m": "4 sem",
+      "now": "Ahora"
+    },
+    "lifts": {
+      "title": "Tus levantamientos",
+      "label": "{{name}}, {{set}}",
+      "none": "{{name}}, sin series entonces"
+    },
+    "count": {
+      "workouts_one": "{{count}} entreno",
+      "workouts_many": "{{count}} entrenos",
+      "workouts_other": "{{count}} entrenos"
+    },
+    "span": {
+      "m": "4 semanas",
+      "t": "12 semanas",
+      "y": "un año",
+      "first_one": "tu primer entreno",
+      "first_many": "tus primeros {{count}} entrenos",
+      "first_other": "tus primeros {{count}} entrenos"
+    },
+    "before": {
+      "m": "4 semanas",
+      "t": "12 semanas",
+      "y": "año"
+    },
+    "tower": {
+      "title": "Y todo, apilado",
+      "total": "{{weight}} {{unit}} levantados, {{span}}",
+      "before": "las {{span}} anteriores",
+      "thisWeek": "Esta semana",
+      "like": "Más o menos lo que pesa {{object}}",
+      "eachWorkout": "Un disco es un entreno. Cuanto más ancho, más peso movido.",
+      "eachWeek_one": "Un disco es una semana con entreno, {{count}} de 52.",
+      "eachWeek_many": "Un disco es una semana con entreno, {{count}} de 52.",
+      "eachWeek_other": "Un disco es una semana con entreno, {{count}} de 52.",
+      "none": "No hay entrenos en este periodo."
+    },
+    "bests": {
+      "title": "Nuevas marcas",
+      "label": "Nueva marca: {{name}}, {{set}}, {{day}}"
+    },
+    "muscles": {
+      "title": "Lo que trabajaste",
+      "most": "Más: {{muscle}}, {{sets}}.",
+      "least": "Menos: {{muscle}}, {{sets}}."
+    },
+    "week": {
+      "title": "{{n}} entrenos por semana",
+      "sub": "Cada semana, en el historial"
+    },
+    "all": {
+      "title": "Todos tus ejercicios",
+      "sub_one": "{{count}}, con su curva",
+      "sub_many": "{{count}}, cada uno con su curva",
+      "sub_other": "{{count}}, cada uno con su curva"
+    },
+    "share": {
+      "bars": "Compartir tus barras",
+      "tower": "Compartir la torre",
+      "sheet": "Compartir",
+      "send": "Compartir imagen",
+      "weights": "Mostrar pesos",
+      "barsTitle": "Mis barras, {{month}}",
+      "towerTitle": "{{weight}} en {{span}}",
+      "towerHidden": "{{workouts}} en {{span}}"
+    },
+    "empty": {
+      "title": "Aquí colgarán tus barras",
+      "sub": "Termina un entreno y esta página empezará a llenarse.",
+      "go": "Empezar un entreno"
     }
   }
 }

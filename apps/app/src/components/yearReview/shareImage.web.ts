@@ -7,8 +7,12 @@ export interface PreparedImage {
 }
 
 export interface ShareImageInfo {
-  year: number
+  /** The file is `lyftr-<year>-<kind>.png`; a card of no year leaves it out. */
+  year?: number
   kind: string
+  /** The PNG's size, 1080x1920 when not said. */
+  width?: number
+  height?: number
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -23,14 +27,40 @@ const findSvg = (target: unknown): SVGSVGElement => {
   throw new Error('share card not rendered')
 }
 
-// The card is pure SVG with no external images, so the serialized markup draws to a canvas without
-// tainting it. Size and namespace are set on a clone: a standalone SVG document has neither.
-const serialize = (svg: SVGSVGElement): string => {
+const dataUrl = async (url: string): Promise<string> => {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error('share card picture did not load')
+  const blob = await res.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('share card picture unreadable'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+// An SVG drawn as an image loads nothing from outside itself, so each picture goes in as data.
+const inlinePictures = async (svg: SVGSVGElement): Promise<void> => {
+  const pictures = Array.from(svg.querySelectorAll?.('image') ?? [])
+  const read = new Map<string, Promise<string>>()
+  await Promise.all(pictures.map(async (p) => {
+    const href = p.getAttribute('href') ?? p.getAttribute('xlink:href')
+    if (!href || href.startsWith('data:')) return
+    if (!read.has(href)) read.set(href, dataUrl(href))
+    p.removeAttribute('xlink:href')
+    p.setAttribute('href', await read.get(href)!)
+  }))
+}
+
+// Every picture is inside the markup, so it draws to a canvas without tainting it. Size and
+// namespace are set on a clone: a standalone SVG document has neither.
+const serialize = async (svg: SVGSVGElement, width: number, height: number): Promise<string> => {
   const clone = svg.cloneNode(true) as SVGSVGElement
   clone.setAttribute('xmlns', SVG_NS)
-  clone.setAttribute('width', String(SHARE_WIDTH))
-  clone.setAttribute('height', String(SHARE_HEIGHT))
+  clone.setAttribute('width', String(width))
+  clone.setAttribute('height', String(height))
   clone.removeAttribute('style')
+  await inlinePictures(clone)
   return new XMLSerializer().serializeToString(clone)
 }
 
@@ -43,19 +73,20 @@ const loadImage = (url: string): Promise<HTMLImageElement> =>
   })
 
 export async function prepareCardImage(target: unknown, info: ShareImageInfo): Promise<PreparedImage> {
-  const markup = serialize(findSvg(target))
+  const { width = SHARE_WIDTH, height = SHARE_HEIGHT } = info
+  const markup = await serialize(findSvg(target), width, height)
   const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }))
   try {
     const img = await loadImage(url)
     const canvas = document.createElement('canvas')
-    canvas.width = SHARE_WIDTH
-    canvas.height = SHARE_HEIGHT
+    canvas.width = width
+    canvas.height = height
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('canvas unavailable')
-    ctx.drawImage(img, 0, 0, SHARE_WIDTH, SHARE_HEIGHT)
+    ctx.drawImage(img, 0, 0, width, height)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('png encoding failed')
-    return { blob, fileName: `lyftr-${info.year}-${info.kind}.png` }
+    return { blob, fileName: `${['lyftr', info.year, info.kind].filter(Boolean).join('-')}.png` }
   } finally {
     URL.revokeObjectURL(url)
   }
