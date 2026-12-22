@@ -266,6 +266,39 @@ func alterMigrations() {
 	onboardingMigration()
 	programClientIDMigration()
 	setsByExerciseIndexMigration()
+	exerciseImageEndMigration()
+}
+
+// exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
+// that finds its manifest unchanged writes nothing, and a restart inside the interval does not
+// sync at all, so the boot that adds the column also forgets when the last pass was clean: the
+// next one runs at once and imports. The snapshot's own stamp stays, so an older copy is still
+// refused. Both happen in one transaction, so a crash in between redoes both.
+func exerciseImageEndMigration() {
+	has, err := hasColumn("exercises", "image_url_end")
+	if err != nil {
+		log.Fatalf("check exercises.image_url_end: %v", err)
+	}
+	if has {
+		return
+	}
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("image_url_end migration: %v", err)
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`ALTER TABLE exercises ADD COLUMN image_url_end TEXT NOT NULL DEFAULT ''`,
+		`UPDATE catalog_sync SET last_synced_at = NULL`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			log.Fatalf("image_url_end migration: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("image_url_end migration commit: %v", err)
+	}
+	log.Println("migration: added exercises.image_url_end")
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work

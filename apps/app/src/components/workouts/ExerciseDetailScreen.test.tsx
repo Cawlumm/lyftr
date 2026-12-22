@@ -240,6 +240,18 @@ describe('ExerciseDetailScreen custom exercises', () => {
   })
 })
 
+describe('ExerciseDetailScreen large picture', () => {
+  const pictured: Exercise = { ...base, image_url: 'https://c.test/a.jpg', image_url_end: 'https://c.test/b.jpg' }
+
+  it('hands a catalog exercise both pictures', async () => {
+    await load(pictured)
+    await fireEvent(screen.getByTestId('exercise-picture'), 'load')
+    await fireEvent(screen.getByTestId('exercise-picture-end', { includeHiddenElements: true }), 'load')
+    expect(screen.getByRole('button', { name: 'Pause the movement' })).toBeTruthy()
+  })
+
+})
+
 describe('ExerciseDetailScreen history', () => {
   it('shows how to do it and what it works before the lifter\'s own history', async () => {
     await load(base)

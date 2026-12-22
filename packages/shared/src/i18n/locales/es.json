@@ -1658,6 +1658,12 @@
     }
   },
   "exercises": {
+    "motion": {
+      "pause": "Pausar el movimiento",
+      "play": "Reproducir el movimiento",
+      "showStart": "Mostrar la posición inicial",
+      "showEnd": "Mostrar la posición final"
+    },
     "equipment": {
       "body-only": "Peso corporal",
       "barbell": "Barra",

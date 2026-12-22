@@ -55,6 +55,9 @@ export interface Exercise {
   // The steps, one per entry. Absent from a server older than the list: see exerciseSteps.
   instructions?: string[]
   image_url?: string
+  // The catalog's picture of the movement's end; image_url is its start. Absent for custom
+  // exercises, from lists that show thumbnails only, and from older servers.
+  image_url_end?: string
   video_url?: string
   // Created by the signed-in user and visible to them alone. Absent from servers older
   // than custom exercises, which is the same as false.

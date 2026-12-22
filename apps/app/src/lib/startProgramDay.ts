@@ -16,8 +16,12 @@ async function fetchSteps(programId: number): Promise<void> {
   try {
     const { days } = await client.programAPI.get(programId)
     const steps = new Map<number, string[]>()
-    for (const d of days ?? []) for (const ex of d.exercises ?? []) steps.set(ex.exercise_id, ex.exercise?.instructions ?? [])
-    useWorkoutSession.getState().fillInstructions(steps)
+    const ends = new Map<number, string>()
+    for (const d of days ?? []) for (const ex of d.exercises ?? []) {
+      steps.set(ex.exercise_id, ex.exercise?.instructions ?? [])
+      if (ex.exercise?.image_url_end) ends.set(ex.exercise_id, ex.exercise.image_url_end)
+    }
+    useWorkoutSession.getState().fillInstructions(steps, ends)
   } catch {
     // Each exercise's own page asks again.
   }

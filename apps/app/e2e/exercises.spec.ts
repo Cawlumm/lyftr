@@ -87,6 +87,13 @@ test.describe('Exercise Detail', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Workouts with')
   })
 
+  // The stub publishes two pictures for every exercise, as the catalog does.
+  test('the large picture moves, and can be paused', async ({ page }) => {
+    await page.goto(`/workouts/exercise/${exerciseId}`)
+    await page.getByRole('button', { name: 'Pause the movement' }).click()
+    await expect(page.getByRole('button', { name: 'Play the movement' })).toBeVisible()
+  })
+
   test('muscle diagram renders', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
     await expect(page.getByText('Muscles worked')).toBeVisible()

@@ -1605,6 +1605,12 @@
     }
   },
   "exercises": {
+    "motion": {
+      "pause": "Pause the movement",
+      "play": "Play the movement",
+      "showStart": "Show the start position",
+      "showEnd": "Show the end position"
+    },
     "equipment": {
       "body-only": "Bodyweight",
       "barbell": "Barbell",

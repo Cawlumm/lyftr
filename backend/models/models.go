@@ -84,11 +84,14 @@ type Exercise struct {
 	Description      string   `json:"description" db:"description"`
 	Instructions     []string `json:"instructions" db:"-"` // never null; decoded from the JSON column
 	ImageURL         string   `json:"image_url,omitempty" db:"image_url"`
-	VideoURL         string   `json:"video_url,omitempty" db:"video_url"`
-	IsCustom         bool     `json:"is_custom"`
-	Archived         bool     `json:"archived"`
-	MergedIntoID     *int64   `json:"merged_into_id,omitempty"`
-	PhotoID          string   `json:"photo_id,omitempty"`
+	// ImageURLEnd is the catalog's picture of the movement's end. Sent only where a large picture
+	// can be shown or a workout can start from the answer; custom exercises have none.
+	ImageURLEnd  string `json:"image_url_end,omitempty" db:"image_url_end"`
+	VideoURL     string `json:"video_url,omitempty" db:"video_url"`
+	IsCustom     bool   `json:"is_custom"`
+	Archived     bool   `json:"archived"`
+	MergedIntoID *int64 `json:"merged_into_id,omitempty"`
+	PhotoID      string `json:"photo_id,omitempty"`
 	// TrackingType is what a set of this exercise asks for, as the caller sees it: their override
 	// on a catalog row if they set one, else the row's own. Old clients ignore it.
 	TrackingType           string `json:"tracking_type"`
