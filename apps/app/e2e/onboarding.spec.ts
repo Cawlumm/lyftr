@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
 import { isHome, isOnboarding, registerFreshUser, signInAs } from './onboardingHelpers'
 
@@ -9,8 +10,8 @@ import { isHome, isOnboarding, registerFreshUser, signInAs } from './onboardingH
 // Five steps: goal, days and experience, place, building, the first workout. The goal and the place
 // have to be picked or skipped. Building is not a question: it asks the server for a starter plan and
 // moves on by itself, so assertions wait on headings, never on its captions. The e2e stack's catalog
-// is the oedb stub: only barbell, or barbell and dumbbell, builds a plan (3 days), so a plan is asked
-// for through "Let me choose".
+// is the oedb stub: a few dozen exercises, enough for a plan from any answer, floor moves included, so a
+// failed build is made by answering the request here.
 test.use({ storageState: { cookies: [], origins: [] } })
 
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name })
@@ -37,7 +38,7 @@ async function toPlace(page: Page) {
   await expect(title(page, PLACE)).toBeVisible()
 }
 
-// The list behind "Let me choose", with the two the stub can build from.
+// The list behind "Let me choose", with two picked.
 async function chooseEquipment(page: Page) {
   await radio(page, /^Let me choose/).click()
   await press(page, 'Choose equipment')
@@ -138,6 +139,33 @@ test.describe('with an account that has not onboarded', () => {
     await expect(title(page, GOAL)).toBeVisible()
     await expect(radio(page, /^Get stronger/)).toBeChecked()
     expect(isOnboarding(page.url())).toBe(true)
+  })
+
+  // A common way through, and the answers it leaves are the ones with the least to build from.
+  test('skipping every question still ends on a first workout', async ({ page, request }) => {
+    await page.goto('/onboarding')
+    for (const step of [GOAL, DAYS, PLACE]) {
+      await expect(title(page, step)).toBeVisible(SLOW)
+      await press(page, 'Skip')
+    }
+    await expectFirstWorkout(page)
+    await expect(page.getByText('Made for a new lifter with no equipment.', { exact: false })).toBeVisible()
+
+    // Reloading here keeps the plan and never asks for a second one.
+    const first = await page.getByTestId('plan-exercise').first().getAttribute('aria-label')
+    await page.reload()
+    await expectFirstWorkout(page)
+    await expect(page.getByTestId('plan-exercise').first()).toHaveAttribute('aria-label', first!)
+    const headers = { Authorization: `Bearer ${user.token}` }
+    expect((await (await request.get(`${API_BASE}/programs`, { headers })).json()).data).toHaveLength(1)
+
+    // The unit follows the browser's region until it is changed here.
+    await expect(page.getByText('Weights in lb', { exact: true })).toBeVisible()
+    await press(page, 'Change weights to kg')
+    await expect(page.getByText('Weights in kg', { exact: true })).toBeVisible()
+    await press(page, 'Not now')
+    await expect.poll(() => isHome(page.url()), SLOW).toBe(true)
+    expect((await (await request.get(`${API_BASE}/settings`, { headers })).json()).data.weight_unit).toBe('kg')
   })
 
   test('a plan that cannot be built keeps the answers, and nobody is stuck', async ({ page }) => {

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
-import { registerFreshUser, signInAs } from './onboardingHelpers'
+import { registerFreshUser, signInAs, startNewLifter } from './onboardingHelpers'
 
 // Touch targets: on a phone every control a thumb can land on has a hit box of at least
 // 44x44 (Apple HIG 44pt, WCAG 2.2 SC 2.5.5 AAA 44px; Material asks 48dp). The box is the
@@ -95,13 +95,18 @@ async function check(page: Page, path: string) {
   // Tall, so the whole page is on screen and every control can be hit-tested.
   await page.setViewportSize({ width: 390, height: 2400 })
   await page.goto(path)
+  await checkHere(page, path)
+}
+
+// Soft, so one run names everything that is wrong with a screen.
+async function checkHere(page: Page, path: string) {
   await expect(page.getByRole('heading').locator('visible=true').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   const { small, unreachable, overlaps } = await scan(page)
   const keep = (s: string) => !EXEMPT.some((re) => re.test(s))
-  expect(small.filter(keep), `${path}: controls under ${MIN}x${MIN}`).toEqual([])
-  expect(unreachable, `${path}: part of a hit box does not reach the control`).toEqual([])
-  expect(overlaps.filter((s) => !EXEMPT_OVERLAP.some((re) => re.test(s))), `${path}: overlapping hit areas`).toEqual([])
+  expect.soft(small.filter(keep), `${path}: controls under ${MIN}x${MIN}`).toEqual([])
+  expect.soft(unreachable, `${path}: part of a hit box does not reach the control`).toEqual([])
+  expect.soft(overlaps.filter((s) => !EXEMPT_OVERLAP.some((re) => re.test(s))), `${path}: overlapping hit areas`).toEqual([])
 }
 
 let token: string
@@ -223,6 +228,24 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
     test('onboarding', async ({ page, request }) => {
       await signInAs(page, await registerFreshUser(request, 'touch'))
       await check(page, '/onboarding')
+    })
+
+    // Home before anything is logged, a new lifter's running workout, and the screen after it.
+    test('the first workout', async ({ page, request }) => {
+      const user = await registerFreshUser(request, 'touch')
+      await startNewLifter(request, user.token)
+      await signInAs(page, user)
+      await check(page, '/')
+      await page.getByRole('button', { name: /^Start .+ now$/ }).click()
+      await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
+      // Loaded afresh, like every other screen here: the tab the workout was started from stays laid
+      // out behind it, and its controls would be scanned with these.
+      await check(page, '/workouts/active')
+      await page.getByRole('button', { name: /^Complete set 1, / }).click()
+      await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
+      await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+      await expect(page.getByTestId('finish-next')).toBeVisible()
+      await checkHere(page, 'the first finish')
     })
   })
 })

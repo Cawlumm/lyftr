@@ -30,7 +30,7 @@ test.describe('A failing request does not end the session', () => {
     // bounced to the login screen. Asserting the nav rather than the URL because a URL
     // assertion passes on the first tick and would not catch a redirect that lands late.
     await expect(page.getByRole('navigation')).toBeVisible()
-    expect(page.url()).not.toContain('/login')
+    expect(page.url()).not.toMatch(/\/(login|welcome)$/)
 
     const token = await page.evaluate(() => window.localStorage.getItem('access_token'))
     expect(token).toBeTruthy()
@@ -45,11 +45,11 @@ test.describe('A failing request does not end the session', () => {
     // The server revoked it — the one answer that may end a session.
     //
     // onAuthFailure calls useAuthStore.logout(), which clears the tokens and flips
-    // isAuthenticated; the layout gate then routes to /login client-side (no reload).
+    // isAuthenticated; the layout gate then routes to /welcome client-side (no reload).
     // So wait on what the user ends up looking at, then poll the token rather than
     // reading it once - the gate's redirect and the storage clear are separate steps.
-    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible()
-    expect(page.url()).toContain('/login')
+    await expect(page.getByRole('link', { name: 'I already have an account' })).toBeVisible()
+    expect(page.url()).toContain('/welcome')
     await expect
       .poll(() => page.evaluate(() => window.localStorage.getItem('access_token')))
       .toBeFalsy()

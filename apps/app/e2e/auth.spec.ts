@@ -209,7 +209,7 @@ test('changes the account email and signs in with the new address', async ({ pag
   await expect(page.getByText(/other devices are signed out/i)).toBeVisible()
 
   await page.goto('/settings')
-  await expect(page.getByText(moved)).toBeVisible()
+  await expect(page.getByRole('main').getByText(moved)).toBeVisible()
 
   // This device stays signed in: the client swapped in the pair the server returned. The
   // other devices are the ones signed out (covered by the backend tests).

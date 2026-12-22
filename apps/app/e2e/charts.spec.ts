@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { AxeBuilder } from '@axe-core/playwright'
 import { test, expect } from './fixtures'
 import { API_BASE } from './config'
+import { trainedBefore } from './seedHelpers'
 
 // C22: the react-native-svg charts read on web through ChartTooltip. The pointer selects the
 // nearest point, the chart takes focus and arrow keys step through its points, Escape dismisses
@@ -30,6 +31,8 @@ test.beforeAll(async ({ request, workerAuth }) => {
     })
     expect(food.ok()).toBeTruthy()
   }
+  // Home draws the volume trend from the third workout on.
+  await trainedBefore(request, workerAuth.token)
   const workouts = (await (await request.get(`${API_BASE}/workouts?limit=100`, { headers })).json()).data ?? []
   if (workouts.some((w: { name: string }) => w.name === WORKOUT)) return
   const exId = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers })).json()).data[0].id

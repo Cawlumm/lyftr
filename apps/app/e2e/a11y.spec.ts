@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { AxeBuilder } from '@axe-core/playwright'
 import { API_BASE } from './config'
-import { registerFreshUser, signInAs } from './onboardingHelpers'
+import { registerFreshUser, signInAs, startNewLifter } from './onboardingHelpers'
+import { trainedBefore } from './seedHelpers'
 
 // Ports web/e2e/a11y.spec.ts test for test. Icon-only controls had no accessible name: a
 // screen reader announced "button", and nothing else. The fix is one attribute per control,
@@ -114,7 +115,7 @@ test.describe('the page language follows the app language', () => {
 // Colour contrast in both themes, on every top-level screen and the login screen. The web lifts
 // muted text, solid brand fills and a few literal inks to AA (useDocumentChrome, theme.ts);
 // native keeps the shared palette. The scanned account is populated: an empty one renders no
-// muscle chips, no TODAY / UP NEXT tag, no weight delta and no meal pills, which is where the
+// muscle chips, no TODAY tag or next workout, no weight delta and no meal pills, which is where the
 // contrast failures were. Each scan first waits for the seeded thing it exists to measure, so it
 // cannot pass by scanning an empty screen.
 const SEED_WORKOUT = 'E2E Contrast Workout'
@@ -133,6 +134,9 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
       return row
     }
 
+    // Home shows its trends, and their colours, from the third workout on.
+    await trainedBefore(request, workerAuth.token)
+
     // One exercise per muscle group: the first twelve groups the catalogue has.
     const catalogue: { id: number; muscle_group: string }[] =
       (await (await request.get(`${API_BASE}/exercises?limit=500`, { headers })).json()).data ?? []
@@ -150,7 +154,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
       })),
     })).id
 
-    // Seven working days: whichever one is current, TODAY and UP NEXT render.
+    // Seven working days: whichever one is current, TODAY and Home's next workout render.
     seeded.programId = (await post('/programs', {
       name: SEED_PROGRAM, notes: '',
       days: Array.from({ length: 7 }, (_, i) => ({
@@ -182,7 +186,8 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     '/': {
       path: () => '/',
       ready: async page => {
-        await expect(page.getByText(/^Up next/i).first()).toBeVisible()
+        await expect(page.getByTestId('home-next').getByText(/^Next workout/)).toBeVisible()
+        await expect(page.getByText('Muscle balance', { exact: true })).toBeVisible()
         await expect(page.getByText(/7d · ↓/).first()).toBeVisible()
       },
     },
@@ -237,6 +242,32 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           }
         })
       }
+
+      // Screens only a new lifter sees: Home with nothing on it, the guided workout, the first finish.
+      // Every rule, not contrast alone: no other scan reaches them.
+      test.describe('a new lifter', () => {
+        test.use({ storageState: { cookies: [], origins: [] } })
+        test('Home, the first workout and its finish', async ({ page, request }) => {
+          const user = await registerFreshUser(request, 'a11y')
+          await startNewLifter(request, user.token)
+          await signInAs(page, user)
+          await page.goto('/')
+          await expect(page.getByTestId('home-next').getByText('Your first workout')).toBeVisible()
+          await expect(page.getByTestId('home-track')).toBeVisible()
+          expect(await violations(page), 'Home').toEqual([])
+
+          await page.getByRole('button', { name: /^Start .+ now$/ }).click()
+          await expect(page.getByRole('button', { name: /^How to do it, / })).toBeVisible()
+          await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
+          expect(await violations(page), 'the running workout').toEqual([])
+
+          await page.getByRole('button', { name: /^Complete set 1, / }).click()
+          await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
+          await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+          await expect(page.getByTestId('finish-next')).toBeVisible()
+          expect(await violations(page), 'the first finish').toEqual([])
+        })
+      })
 
       test.describe('signed out', () => {
         test.use({ storageState: { cookies: [], origins: [] } })

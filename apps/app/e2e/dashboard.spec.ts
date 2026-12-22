@@ -3,20 +3,34 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { test, expect } from './fixtures'
 import { API_BASE } from './config'
 import { blackhole } from './faults'
+import { trainedBefore } from './seedHelpers'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
-// The dashboard's wide layout (C21): at lg and up on web it is three stat tiles, last workout
+// The dashboard's wide layout (C21): at lg and up on web it is the next workout, three stat tiles, last workout
 // beside nutrition, muscle balance beside volume and weight, then the heatmap at full width.
 // Below lg it is the phone's single column, unchanged. The account is seeded with one of
 // everything so every card has content and every link exists.
 const WORKOUT = 'E2E Dashboard Pull'
+let planId = 0
 
 test.beforeAll(async ({ request, workerAuth }) => {
   const headers = { Authorization: `Bearer ${workerAuth.token}` }
+  // The trend cards wait for the third workout.
+  await trainedBefore(request, workerAuth.token)
+  const exId = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers })).json()).data[0].id
+  // With a plan, the first card starts its next day.
+  const plan = await request.post(`${API_BASE}/programs`, {
+    headers,
+    data: {
+      name: 'E2E Dashboard Plan', notes: '',
+      days: [{ order_index: 0, is_rest_day: false, name: 'Pull day', exercises: [{ exercise_id: exId, notes: '', rest_seconds: 90, sets: [{ set_number: 1, target_reps: 8, target_weight: 100 }] }] }],
+    },
+  })
+  expect(plan.ok()).toBeTruthy()
+  planId = (await plan.json()).data.id
   const list = await (await request.get(`${API_BASE}/workouts?limit=100`, { headers })).json()
   if ((list.data ?? []).some((w: { name: string }) => w.name === WORKOUT)) return
 
-  const exId = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers })).json()).data[0].id
   for (const daysAgo of [1, 3]) {
     const res = await request.post(`${API_BASE}/workouts`, {
       headers,
@@ -40,6 +54,11 @@ test.beforeAll(async ({ request, workerAuth }) => {
     headers, data: { name: 'E2E Dashboard Oats', meal: 'breakfast', calories: 600, protein: 40, carbs: 70, fat: 12, logged_at: new Date().toISOString() },
   })
   expect(food.ok()).toBeTruthy()
+})
+
+// Other files on this worker read Home's next workout too; the plan is this file's own.
+test.afterAll(async ({ request, workerAuth }) => {
+  if (planId) await request.delete(`${API_BASE}/programs/${planId}`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })
 })
 
 async function openDashboard(page: Page, width: number, height = 900) {
@@ -70,9 +89,12 @@ for (const widths of WIDTH_GROUPS) {
 
 test('at 1280 the cards sit in rows: stat tiles, workout beside nutrition, a full-width heatmap', async ({ page }) => {
   await openDashboard(page, 1280)
+  // One thing to do first, above everything there is to read.
+  const start = await page.getByTestId('home-next').getByRole('button', { name: /^Start .+ now$/ }).boundingBox()
   const week = await box(page, 'This week')
   const calories = await box(page, 'Calories')
   const protein = await box(page, 'Protein')
+  expect(start!.y + start!.height).toBeLessThan(week.y)
   expect(Math.abs(calories.y - week.y)).toBeLessThanOrEqual(2)
   expect(Math.abs(protein.y - week.y)).toBeLessThanOrEqual(2)
   expect(calories.x).toBeGreaterThan(week.x)
@@ -110,7 +132,7 @@ test('at 390 the dashboard is one column with no stat tiles @mobile', async ({ p
 test('keyboard: Tab reaches every card link on the wide layout', async ({ page }) => {
   await openDashboard(page, 1280)
   // No Settings avatar here: beside the sidebar its user menu is the one way in (P18).
-  const want = ['Start', WORKOUT, 'All', 'View', 'Log weight']
+  const want = [' now', 'Do something else', WORKOUT, 'All', 'View', 'Log weight']
   const seen = new Set<string>()
   // Generous bound: the heatmap's 84 day cells are each a stop before the last cards.
   for (let i = 0; i < 160 && want.some(w => !seen.has(w)); i++) {

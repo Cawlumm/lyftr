@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
@@ -9,10 +10,14 @@ import { recordCreatedUser } from './userRegistry'
 export const isOnboarding = (u: URL | string) => new URL(u).pathname === '/onboarding'
 export const isHome = (u: URL | string) => new URL(u).pathname === '/'
 
+//
+// It answers "experienced": a new lifter's first workouts look different (one exercise at a time, the
+// how-to open), and how many workouts a worker's account holds depends on which files ran before.
+// The new lifter's screens are walked by first-workout.spec.ts on accounts of its own.
 export async function finishOnboarding(request: APIRequestContext, token: string): Promise<void> {
   const res = await request.put(`${API_BASE}/settings`, {
     headers: { Authorization: `Bearer ${token}` },
-    data: { onboarding_done: true },
+    data: { experience: 'experienced', onboarding_done: true },
   })
   if (!res.ok()) throw new Error(`could not finish onboarding (${res.status()}): ${await res.text()}`)
 }
@@ -50,6 +55,17 @@ export async function registerFreshUser(request: APIRequestContext, label = 'onb
     token: auth.token, email, password,
     state: { access_token: auth.token, refresh_token: auth.refresh_token, user: auth.user },
   }
+}
+
+// Onboarding as a new lifter leaves it, through the API: three days a week, nothing but a floor, and
+// the starter plan those answers build. Home then offers the first workout.
+export async function startNewLifter(request: APIRequestContext, token: string): Promise<void> {
+  const headers = { Authorization: `Bearer ${token}` }
+  const answers = { goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: ['body-only'] }
+  const plan = await request.post(`${API_BASE}/programs/starter`, { headers, data: { client_id: randomUUID(), ...answers } })
+  if (!plan.ok()) throw new Error(`no starter plan (${plan.status()}): ${await plan.text()}`)
+  const res = await request.put(`${API_BASE}/settings`, { headers, data: { ...answers, onboarding_done: true } })
+  if (!res.ok()) throw new Error(`could not finish onboarding (${res.status()}): ${await res.text()}`)
 }
 
 // Signs the page in as `user` before its first load, the same three keys the app writes itself.

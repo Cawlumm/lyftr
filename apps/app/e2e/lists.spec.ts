@@ -199,6 +199,8 @@ test.describe('exercise browser URL', () => {
 
 for (const [screen, path] of Object.entries(SCREENS)) {
   test(`axe: the wide ${screen} screen has no structural violations`, async ({ page }) => {
+    // Rows still fading in have partial opacity, which axe measures as low contrast.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page, path, 1280)
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
