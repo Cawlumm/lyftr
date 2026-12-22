@@ -55,27 +55,29 @@ describe('Home', () => {
   it('opens for an account with nothing in it: the workout, the week, and no numbers nobody set', async () => {
     serve()
     await render(<Home />)
-    expect(await screen.findByText('Full body A')).toBeTruthy()
-    expect(screen.getAllByText('Start now')).toHaveLength(1)
-    expect(screen.getByText('0 of 3 workouts')).toBeTruthy()
-    expect(screen.getByText('Track food or body weight')).toBeTruthy()
-    for (const gone of ["Today's nutrition", 'Volume trend', 'Consistency', 'Weight']) expect(screen.queryByText(gone)).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Full body A' })).toBeTruthy()
+    expect(screen.getAllByText('Start Full body A')).toHaveLength(1)
+    expect(screen.getByLabelText('Today, 3 sets planned')).toBeTruthy()
+    expect(screen.getByText('Track food')).toBeTruthy()
+    expect(screen.getByText('Track body weight')).toBeTruthy()
+    expect(screen.queryByText('kcal')).toBeNull()
     expect(useTrainingHistory.getState().finished).toBe(0)
   })
 
-  it('keeps everything for someone who trains and logs food, before breakfast too', async () => {
+  it('keeps the food line for someone who logs food, before breakfast too, with no target of theirs to miss', async () => {
+    settings({ calorie_target: 2000 })
     serve({ workouts: [1, 2, 3].map(done), ate: [{ date: daysAgoStr(1) }] })
     await render(<Home />)
-    for (const card of ["Today's nutrition", 'Volume trend', 'Consistency', 'Muscle balance', 'Last workout', 'Track body weight']) {
-      expect(await screen.findByText(card)).toBeTruthy()
-    }
+    expect(await screen.findByText('kcal')).toBeTruthy()
+    expect(screen.getByText('Today')).toBeTruthy()
+    expect(screen.getByText('Track body weight')).toBeTruthy()
   })
 
-  it('shows nutrition to someone who set a target', async () => {
+  it('shows what is left to someone who set a target', async () => {
     settings({ calorie_target: 2600 })
     serve()
     await render(<Home />)
-    expect(await screen.findByText("Today's nutrition")).toBeTruthy()
+    expect(await screen.findByText('2,600 left')).toBeTruthy()
   })
 })
 
@@ -102,10 +104,13 @@ describe('Home and a workout on its way to the server', () => {
     jest.spyOn(client.weightAPI, 'stats').mockResolvedValue(null as never)
   })
   afterEach(() => queue([]))
+  // Trained once, today: the week has one peg and the plan has moved on to the second day.
+  const counted = () => screen.getByLabelText(/^Today, trained/)
   const oneDone = () => {
-    expect(screen.getByText('1 of 3 workouts')).toBeTruthy()
-    expect(screen.getByText('Full body B')).toBeTruthy()
-    expect(screen.queryByText('Your first workout')).toBeNull()
+    expect(counted()).toBeTruthy()
+    expect(screen.getAllByLabelText(/, trained/)).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Done for today' })).toBeTruthy()
+    expect(screen.getByText(/^Full body B is next/)).toBeTruthy()
   }
 
   it('a first load that fails after a finish says so and offers a retry that works', async () => {
@@ -116,13 +121,13 @@ describe('Home and a workout on its way to the server', () => {
     expect(await screen.findByText("Couldn't load your dashboard")).toBeTruthy()
     lists.workouts.mockResolvedValue([listed])
     await fireEvent.press(screen.getByText('Try again'))
-    expect(await screen.findByText('1 of 3 workouts')).toBeTruthy()
+    expect(await screen.findByLabelText(/^Today, trained/)).toBeTruthy()
   })
 
   it('an upload keeps the workout counted while Home reads the list it is now in', async () => {
     await queue([entry])
     await render(<Home />)
-    await screen.findByText('1 of 3 workouts')
+    await screen.findByLabelText(/^Today, trained/)
     oneDone()
     let answer: (w: Workout[]) => void = () => {}
     lists.workouts.mockReturnValue(new Promise((r) => { answer = r }))
@@ -137,7 +142,7 @@ describe('Home and a workout on its way to the server', () => {
   it('a read that fails after the upload does not take the workout back', async () => {
     await queue([entry])
     await render(<Home />)
-    await screen.findByText('1 of 3 workouts')
+    await screen.findByLabelText(/^Today, trained/)
     lists.workouts.mockRejectedValue(new Error('offline'))
     await queue([])
     oneDone()
@@ -148,7 +153,7 @@ describe('Home and a workout on its way to the server', () => {
     lists.programs.mockResolvedValue([{ ...two, current_day_index: 1 }])
     await queue([entry])
     await render(<Home />)
-    await screen.findByText('1 of 3 workouts')
+    await screen.findByLabelText(/^Today, trained/)
     oneDone()
   })
 })

@@ -21,7 +21,7 @@ import { useTheme } from '../../../src/theme/useTheme'
 import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
 import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
 import { targetWeightLabel } from '@lyftr/shared'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // Exercise-detail leaf, routed INSIDE the Programs stack (programs/exercise/[exerciseId])
@@ -79,7 +79,7 @@ function DayStrip({ wide, children }: { wide: boolean; children: ReactNode }) {
 const dayHit = touchTarget(77, 38)
 
 export default function ProgramDetail() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const cardLabel = useSupersetCardLabel()
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -263,7 +263,7 @@ export default function ProgramDetail() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className="gap-5 py-4">
           <PageHeader
             back={{ onPress: goBack, label: t('programs.detail.backToPrograms') }}

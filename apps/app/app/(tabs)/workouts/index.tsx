@@ -1,11 +1,12 @@
 import { memo, useCallback, useMemo, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
-import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
-import { format } from 'date-fns'
+import { Award, CheckCircle2, Dumbbell, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
+import { format } from 'date-fns/format'
 import { weightShort, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
-import { AppText, Button, EmptyState, ErrorState, IconButton, StatRow, type StatItem, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
+import { AppText, Button, EmptyState, ErrorState, IconButton, StatRow, type StatItem, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
 import { PRESS } from '../../../src/components/ui/interaction'
+import { TrainHeader } from '../../../src/components/shell/TabHeader'
 import { PendingWorkoutRow, PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutRow'
 import { WorkoutCard } from '../../../src/components/workouts/WorkoutCard'
 import { WorkoutsSkeleton } from '../../../src/components/workouts/WorkoutsSkeleton'
@@ -14,7 +15,7 @@ import { client, flushOutbox, useSettingsStore, useWorkoutSession } from '../../
 import { usePendingUploads } from '../../../src/lib/pendingUploads'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
 import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
@@ -43,7 +44,7 @@ const WorkoutRow = memo(function WorkoutRow({ workout, unit, dim, cellStyle, onO
 })
 
 export default function Workouts() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -221,7 +222,7 @@ export default function Workouts() {
     return (
       <Screen>
         <View className="flex-1 gap-5 py-4">
-          <PageHeader title={t('workouts.list.title')} subtitle={t('workouts.list.subtitle')} />
+          <TrainHeader part="history" />
           <PendingWorkouts />
           <ErrorState size="page" title={t('workouts.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
         </View>
@@ -267,23 +268,6 @@ export default function Workouts() {
     },
   ]
 
-  const browseRow = (
-    <Pressable
-      {...linkProps('/workouts/exercises', () => router.push('/workouts/exercises'))}
-      accessibilityLabel={t('workouts.list.browseExercises')}
-      className={`flex-row items-center gap-3 border-b border-surface-border py-2 ${PRESS.row} ${grid.wide ? 'flex-1' : ''} ${interactive('hover:bg-surface-muted/50', { inset: true })}`}
-    >
-      <View className="h-10 w-10 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
-        <Library size={20} color={accent} strokeWidth={2} />
-      </View>
-      <View className="flex-1">
-        <AppText variant="bodySemibold">{t('workouts.list.browseExercises')}</AppText>
-        <AppText variant="caption" color="muted" numberOfLines={1}>{t('exercises.browse.subtitle')}</AppText>
-      </View>
-      <ChevronRight size={16} color={colors.txMuted} />
-    </Pressable>
-  )
-
   // The stats summarize the loaded items, so they're stale mid-search — fading them (and the rows
   // below) signals "updating" without a blank flash.
   const statTrio = (
@@ -301,7 +285,7 @@ export default function Workouts() {
         data={queryAnswered ? rows : []}
         keyExtractor={(i) => (i.kind === 'pending' ? i.entry.client_id : String(i.workout.id))}
         style={scrollBleed} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 + pillInset }}
+        contentContainerStyle={{ paddingBottom: 32 + barInset }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         // IntersectionObserver-sentinel replacement: fetch the next page as the user
@@ -313,9 +297,8 @@ export default function Workouts() {
         }
         ListHeaderComponent={
           <View className="gap-5 py-4">
-            <PageHeader
-              title={t('workouts.list.title')}
-              subtitle={t('workouts.list.subtitle')}
+            <TrainHeader
+              part="history"
               action={
                 <IconButton
                   icon={Plus}
@@ -327,24 +310,9 @@ export default function Workouts() {
               }
             />
 
-            {/* A labelled row, not a header icon: the exercise library is a place to go, and an
-                unlabelled glyph beside the plus did not say where. On a wide screen it takes the
-                first of four columns beside the stat tiles. */}
-            {grid.wide ? (
-              <View className="flex-row gap-3">
-                {browseRow}
-                <View style={{ flex: 3, opacity: refreshing ? 0.5 : 1 }}>
-                  {statTrio}
-                </View>
-              </View>
-            ) : (
-              <>
-                {browseRow}
-                <View style={{ opacity: refreshing ? 0.5 : 1 }}>
-                  {statTrio}
-                </View>
-              </>
-            )}
+            <View style={{ opacity: refreshing ? 0.5 : 1 }}>
+              {statTrio}
+            </View>
 
             {/* Reusable SearchField: leading search icon + a trailing slot that is a
                 spinner while a new query fetches (previous results stay on screen and

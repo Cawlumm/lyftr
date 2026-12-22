@@ -116,15 +116,16 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
 
   await press(page, 'Done')
   await expect.poll(() => isHome(page.url())).toBe(true)
+  // Trained today, so Home says so and names what comes; the day is on the rack.
   const homeSaysNext = async () => {
-    await expect(next(page).getByRole('heading', { name: nextDay })).toBeVisible(SLOW)
-    await expect(next(page)).toContainText(`Next workout, ${when}`)
-    await expect(next(page).getByRole('button', { name: `Start ${nextDay} now` })).toBeVisible()
-    await expect(page.getByTestId('home-week')).toContainText('1 of 3 workouts')
+    await expect(next(page).getByRole('heading', { name: 'Done for today' })).toBeVisible(SLOW)
+    await expect(next(page)).toContainText(`${nextDay} is next`)
+    await expect(next(page).getByRole('button', { name: 'Train anyway' })).toBeVisible()
+    await expect(next(page).getByLabel(/^Today, trained/)).toBeVisible()
   }
   await homeSaysNext()
   // The finish opened over the workout; the tab behind it is back on its list, not on the workout left.
-  await page.getByRole('navigation', { name: 'Primary' }).getByText('Workouts', { exact: true }).click()
+  await page.getByRole('navigation', { name: 'Primary' }).getByText('Train', { exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/workouts')
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(day) })).toBeVisible()
   // From the server too, not only from what the phone remembered.
@@ -163,10 +164,10 @@ test('the first finish with no answer from the server says the same, and uploads
   signal()
   await page.reload()
   await expect.poll(async () => (await list(request, user.token, '/workouts?limit=10')).length, SLOW).toBe(1)
-  await expect(next(page).getByRole('heading', { name: nextDay })).toBeVisible(SLOW)
-  await expect(page.getByTestId('home-week')).toContainText('1 of 3 workouts')
+  await expect(next(page)).toContainText(`${nextDay} is next`, SLOW)
+  await expect(next(page).getByLabel(/^Today, trained/)).toBeVisible()
   await page.reload()
-  await expect(next(page).getByRole('heading', { name: nextDay })).toBeVisible(SLOW)
+  await expect(next(page)).toContainText(`${nextDay} is next`, SLOW)
   expect(await list(request, user.token, '/workouts?limit=10')).toHaveLength(1)
 })
 
@@ -179,13 +180,12 @@ test('Home builds the plan that onboarding did not', async ({ page, request }) =
   await page.goto('/')
   await expect(next(page).getByRole('heading', { name: 'Get a plan made for you' })).toBeVisible(SLOW)
   await expect(page.getByText('kcal', { exact: false })).toHaveCount(0)
-  await expect(page.getByText('Muscle balance', { exact: true })).toHaveCount(0)
-  await expect(page.getByTestId('home-track')).toContainText('Track food or body weight')
+  await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
 
   await press(page, 'Build my plan')
-  await expect(next(page)).toContainText('Your first workout', SLOW)
+  await expect(next(page)).toContainText('Your first workout.', SLOW)
   const programs = await list<{ days: { name: string }[] }>(request, user.token, '/programs')
   expect(programs).toHaveLength(1)
-  await page.getByRole('button', { name: `Start ${programs[0].days[0].name} now` }).click()
+  await page.getByRole('button', { name: `Start ${programs[0].days[0].name}`, exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/workouts/active')
 })

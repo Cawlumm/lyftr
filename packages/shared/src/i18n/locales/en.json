@@ -839,8 +839,6 @@
       "statsFailed": "Couldn't load your weight stats."
     },
     "duplicateWarning": "Already logged on {{date}} ({{weight}} {{unit}}). Log again anyway?",
-    "title": "Weight",
-    "subtitle": "Track your body weight over time",
     "loadFailed": "Couldn't load your weight",
     "deleteTitle": "Delete entry?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
@@ -930,8 +928,6 @@
       "numbered": "Day {{number}}"
     },
     "createdOn": "Created {{date}}",
-    "title": "Programs",
-    "subtitle": "Reusable workout templates",
     "newProgram": "New program",
     "deleteConfirmTitle": "Delete program?",
     "deleteFailed": "Failed to delete program",
@@ -1083,10 +1079,6 @@
       "meal": "Meal",
       "optionsNamed": "{{name}} options"
     },
-    "page": {
-      "title": "Nutrition",
-      "subtitle": "Macros & meals"
-    },
     "meal": {
       "breakfast": "Breakfast",
       "lunch": "Lunch",
@@ -1204,10 +1196,7 @@
       "avgTimeFailed": "Couldn't load avg time"
     },
     "list": {
-      "title": "Workouts",
-      "subtitle": "Track and review your training sessions",
       "logWorkout": "Log workout",
-      "browseExercises": "Browse exercises",
       "searchPlaceholder": "Search workouts…",
       "empty": {
         "titleNone": "No workouts yet",
@@ -1987,26 +1976,11 @@
       "evening_anonymous": "Good evening"
     },
     "loadFailed": "Couldn't load your dashboard",
-    "header": {
-      "resume": "Resume"
-    },
     "kpi": {
-      "caloriesFailed": "Couldn't load today's calories",
-      "proteinFailed": "Couldn't load today's protein",
-      "calories": "Calories",
-      "protein": "Protein"
+      "calories": "Calories"
     },
     "thisWeek": {
-      "title": "This week",
-      "day": {
-        "done": "{{day}}, trained",
-        "planned": "{{day}}, planned",
-        "none": "{{day}}"
-      },
-      "of_one": "{{done}} of {{count}} workout",
-      "of_other": "{{done}} of {{count}} workouts",
-      "count_one": "{{count}} workout",
-      "count_other": "{{count}} workouts"
+      "title": "This week"
     },
     "volume": {
       "title": "Volume trend",
@@ -2019,19 +1993,8 @@
     },
     "lastWorkout": {
       "title": "Last workout",
-      "all": "All",
-      "minutes": "{{mins}} min",
-      "moreExercises_one": "+{{count}} more exercise",
-      "moreExercises_other": "+{{count}} more exercises",
       "setsBest_one": "{{count}} set · best {{best}}",
       "setsBest_other": "{{count}} sets · best {{best}}"
-    },
-    "nutrition": {
-      "title": "Today's nutrition",
-      "loadFailed": "Couldn't load today's food"
-    },
-    "macro": {
-      "carbs": "Carbs"
     },
     "muscle": {
       "title": "Muscle balance",
@@ -2046,12 +2009,7 @@
     },
     "weight": {
       "title": "Weight",
-      "view": "View",
-      "loadFailed": "Couldn't load your weight",
-      "logAria": "Log weight",
-      "noChange7d": "7d · no change",
-      "trendDown": "7d · ↓{{amount}} {{unit}}",
-      "trendUp": "7d · ↑{{amount}} {{unit}}"
+      "logAria": "Log weight"
     },
     "muscleRoast": {
       "chest": "All chest, no legs. Classic bro.",
@@ -2099,23 +2057,13 @@
       "note": "Note"
     },
     "next": {
-      "first": "Your first workout",
-      "label": "Next workout",
-      "today": "Next workout, today",
-      "tomorrow": "Next workout, tomorrow",
-      "onDay": "Next workout, {{day}}",
-      "view": "View {{name}}",
-      "start": "Start now",
-      "startNamed": "Start {{name}} now",
       "other": "Do something else",
-      "live": "Workout in progress",
       "freeTitle": "Ready to train?",
       "freeHint": "Start blank and add exercises as you go.",
       "freeStart": "Start a workout",
       "browse": "Browse programs"
     },
     "build": {
-      "label": "Your plan",
       "title": "Get a plan made for you",
       "hint": "Built from the answers you gave when you signed up.",
       "hintAssumed": "Three days a week for a new lifter, with no equipment. You can edit it later.",
@@ -2124,12 +2072,45 @@
       "failed": "We couldn't build your plan. Try again."
     },
     "track": {
-      "both": "Track food or body weight",
       "food": "Track food",
       "weight": "Track body weight",
-      "hint": "Optional. Add it whenever you like.",
-      "logFood": "Log food",
-      "logWeight": "Log body weight"
+      "logFood": "Log food"
+    },
+    "day": {
+      "start": "Start {{name}}",
+      "back": "Back to {{name}}, {{time}}",
+      "counts": "{{exercises}}, {{sets}}.",
+      "summary": "{{exercises}}, {{sets}}. {{first}} first.",
+      "first": "Your first workout. {{exercises}}, {{sets}}.",
+      "off": "Day off",
+      "done": "Done for today",
+      "weekDone_one": "Week done",
+      "weekDone_other": "All {{count}} done",
+      "onTheRack": "The week is on the rack.",
+      "next": "{{next}} is next.",
+      "nextTomorrow": "{{next}} is next, tomorrow.",
+      "nextOn": "{{next}} is next, on {{day}}.",
+      "extra": "Do an extra workout",
+      "anyway": "Train anyway"
+    },
+    "line": {
+      "kcal": "kcal",
+      "left": "{{amount}} left",
+      "over": "{{amount}} over",
+      "down": "−{{amount}} in 7 days",
+      "up": "+{{amount}} in 7 days",
+      "noChange": "No change in 7 days"
+    },
+    "missing": {
+      "programs": "Your programs did not come",
+      "food": "Food did not come",
+      "weight": "Body weight did not come"
+    },
+    "rack": {
+      "done": "{{day}}, trained, {{sets}}",
+      "doneQueued": "{{day}}, trained, {{sets}}, not uploaded yet",
+      "planned": "{{day}}, {{sets}} planned",
+      "none": "{{day}}, no workout"
     }
   },
   "yearReview": {
@@ -2244,10 +2225,6 @@
   },
   "nav": {
     "home": "Home",
-    "workouts": "Workouts",
-    "programs": "Programs",
-    "nutrition": "Nutrition",
-    "weight": "Weight",
     "onboarding": "Welcome",
     "primary": "Primary",
     "skipToContent": "Skip to content",
@@ -2257,7 +2234,19 @@
     "darkMode": "Dark mode",
     "signOut": "Sign out",
     "session": {
-      "rest": "Rest"
+      "rest": "rest",
+      "back": "Back to {{name}}, {{time}}",
+      "backResting": "Back to {{name}}, {{word}}, {{time}}"
+    },
+    "train": "Train",
+    "food": "Food",
+    "progress": "Progress",
+    "part": {
+      "plan": "Plan",
+      "history": "History",
+      "exercises": "Exercises",
+      "training": "Training",
+      "body": "Body weight"
     }
   },
   "app": {

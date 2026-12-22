@@ -7,7 +7,9 @@ import { useCardGrid } from './useCardGrid'
 
 interface Props {
   /** Real page title — the header is a live control, not a placeholder. */
-  title: string
+  title?: string
+  /** A header of the page's own, in place of the title row. */
+  header?: ReactNode
   subtitle?: string
   /** Real header action (e.g. the New/Log IconButton) — live immediately. */
   action?: ReactNode
@@ -28,7 +30,7 @@ interface Props {
 // data-shaped regions — stat row, search bar, card list — are placeholders, laid out
 // 1:1 with the real screen so content fills in rather than popping after a blank
 // spinner. Per-screen skeletons are thin wrappers that pass their own title/stats.
-export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, search = true, rows = 6, above, overlay }: Props) {
+export function ListScreenSkeleton({ header, title, subtitle, action, statCount = 3, search = true, rows = 6, above, overlay }: Props) {
   // The same column and search width as the loaded list on a wide screen, so it does not jump.
   const { wide } = useCardGrid({ lg: 2 })
   return (
@@ -36,7 +38,7 @@ export function ListScreenSkeleton({ title, subtitle, action, statCount = 3, sea
       {/* Clipped to the screen so an overlay docks at the viewport's bottom, not the placeholders'. */}
       <View className="flex-1 overflow-hidden">
       <View className="gap-5 py-4">
-        <PageHeader title={title} subtitle={subtitle} action={action} />
+        {header ?? <PageHeader title={title} subtitle={subtitle} action={action} />}
         {above}
         {statCount > 0 ? <SkeletonStatRow count={statCount} /> : null}
         {search ? <Skeleton height={52} radius={26} /> : null}

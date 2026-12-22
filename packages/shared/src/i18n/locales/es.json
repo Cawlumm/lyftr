@@ -873,8 +873,6 @@
       "statsFailed": "No se pudieron cargar tus estadísticas de peso."
     },
     "duplicateWarning": "Ya registraste tu peso el {{date}} ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
-    "title": "Peso",
-    "subtitle": "Registra la evolución de tu peso corporal",
     "loadFailed": "No se pudo cargar tu peso",
     "deleteTitle": "¿Eliminar registro?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
@@ -964,8 +962,6 @@
       "numbered": "Día {{number}}"
     },
     "createdOn": "Creado el {{date}}",
-    "title": "Programas",
-    "subtitle": "Plantillas de entrenamiento reutilizables",
     "newProgram": "Nuevo programa",
     "deleteConfirmTitle": "¿Eliminar programa?",
     "deleteFailed": "No se pudo eliminar el programa",
@@ -1120,10 +1116,6 @@
       "meal": "Comida",
       "optionsNamed": "Opciones de {{name}}"
     },
-    "page": {
-      "title": "Nutrición",
-      "subtitle": "Macros y comidas"
-    },
     "meal": {
       "breakfast": "Desayuno",
       "lunch": "Almuerzo",
@@ -1243,10 +1235,7 @@
       "avgTimeFailed": "No se pudo cargar el tiempo promedio"
     },
     "list": {
-      "title": "Entrenamientos",
-      "subtitle": "Registra y revisa tus sesiones de entrenamiento",
       "logWorkout": "Registrar entrenamiento",
-      "browseExercises": "Explorar ejercicios",
       "searchPlaceholder": "Buscar entrenamientos…",
       "empty": {
         "titleNone": "Aún no hay entrenamientos",
@@ -2054,28 +2043,11 @@
       "evening_anonymous": "Buenas noches"
     },
     "loadFailed": "No se pudo cargar tu panel",
-    "header": {
-      "resume": "Continuar"
-    },
     "kpi": {
-      "caloriesFailed": "No se pudieron cargar las calorías de hoy",
-      "proteinFailed": "No se pudo cargar la proteína de hoy",
-      "calories": "Calorías",
-      "protein": "Proteína"
+      "calories": "Calorías"
     },
     "thisWeek": {
-      "title": "Esta semana",
-      "day": {
-        "done": "{{day}}, entrenado",
-        "planned": "{{day}}, previsto",
-        "none": "{{day}}"
-      },
-      "of_one": "{{done}} de {{count}} entrenamiento",
-      "of_other": "{{done}} de {{count}} entrenamientos",
-      "of_many": "{{done}} de {{count}} de entrenamientos",
-      "count_one": "{{count}} entrenamiento",
-      "count_other": "{{count}} entrenamientos",
-      "count_many": "{{count}} de entrenamientos"
+      "title": "Esta semana"
     },
     "volume": {
       "title": "Tendencia de volumen",
@@ -2088,21 +2060,9 @@
     },
     "lastWorkout": {
       "title": "Último entrenamiento",
-      "all": "Todos",
-      "minutes": "{{mins}} min",
-      "moreExercises_one": "+{{count}} ejercicio más",
-      "moreExercises_many": "+{{count}} de ejercicios más",
-      "moreExercises_other": "+{{count}} ejercicios más",
       "setsBest_one": "{{count}} serie · mejor {{best}}",
       "setsBest_many": "{{count}} de series · mejor {{best}}",
       "setsBest_other": "{{count}} series · mejor {{best}}"
-    },
-    "nutrition": {
-      "title": "Nutrición de hoy",
-      "loadFailed": "No se pudo cargar la comida de hoy"
-    },
-    "macro": {
-      "carbs": "Carbohidratos"
     },
     "muscle": {
       "title": "Equilibrio muscular",
@@ -2119,12 +2079,7 @@
     },
     "weight": {
       "title": "Peso",
-      "view": "Ver",
-      "loadFailed": "No se pudo cargar tu peso",
-      "logAria": "Registrar peso",
-      "noChange7d": "7 d · sin cambios",
-      "trendDown": "7 d · ↓{{amount}} {{unit}}",
-      "trendUp": "7 d · ↑{{amount}} {{unit}}"
+      "logAria": "Registrar peso"
     },
     "muscleRoast": {
       "chest": "Todo pecho, nada de piernas. Un clásico.",
@@ -2172,23 +2127,13 @@
       "note": "Nota"
     },
     "next": {
-      "first": "Tu primer entrenamiento",
-      "label": "Próximo entrenamiento",
-      "today": "Próximo entrenamiento, hoy",
-      "tomorrow": "Próximo entrenamiento, mañana",
-      "onDay": "Próximo entrenamiento, {{day}}",
-      "view": "Ver {{name}}",
-      "start": "Empezar ahora",
-      "startNamed": "Empezar {{name}} ahora",
       "other": "Hacer otra cosa",
-      "live": "Entrenamiento en curso",
       "freeTitle": "¿Listo para entrenar?",
       "freeHint": "Empieza en blanco y agrega ejercicios sobre la marcha.",
       "freeStart": "Empezar un entrenamiento",
       "browse": "Ver programas"
     },
     "build": {
-      "label": "Tu plan",
       "title": "Un plan hecho para ti",
       "hint": "A partir de las respuestas que diste al registrarte.",
       "hintAssumed": "Tres días por semana para alguien que empieza, sin equipo. Puedes editarlo después.",
@@ -2197,12 +2142,46 @@
       "failed": "No pudimos crear tu plan. Inténtalo de nuevo."
     },
     "track": {
-      "both": "Registrar comida o peso corporal",
       "food": "Registrar comida",
       "weight": "Registrar peso corporal",
-      "hint": "Es opcional. Agrégalo cuando quieras.",
-      "logFood": "Registrar comida",
-      "logWeight": "Registrar peso corporal"
+      "logFood": "Registrar comida"
+    },
+    "day": {
+      "start": "Empezar {{name}}",
+      "back": "Volver a {{name}}, {{time}}",
+      "counts": "{{exercises}}, {{sets}}.",
+      "summary": "{{exercises}}, {{sets}}. Primero, {{first}}.",
+      "first": "Tu primer entrenamiento. {{exercises}}, {{sets}}.",
+      "off": "Día libre",
+      "done": "Hecho por hoy",
+      "weekDone_one": "Semana hecha",
+      "weekDone_many": "Los {{count}} hechos",
+      "weekDone_other": "Los {{count}} hechos",
+      "onTheRack": "La semana está en el soporte.",
+      "next": "Sigue {{next}}.",
+      "nextTomorrow": "Sigue {{next}}, mañana.",
+      "nextOn": "Sigue {{next}}, el {{day}}.",
+      "extra": "Hacer un entrenamiento extra",
+      "anyway": "Entrenar igualmente"
+    },
+    "line": {
+      "kcal": "kcal",
+      "left": "quedan {{amount}}",
+      "over": "{{amount}} de más",
+      "down": "−{{amount}} en 7 días",
+      "up": "+{{amount}} en 7 días",
+      "noChange": "Sin cambios en 7 días"
+    },
+    "missing": {
+      "programs": "No llegaron tus programas",
+      "food": "No llegó la comida",
+      "weight": "No llegó el peso corporal"
+    },
+    "rack": {
+      "done": "{{day}}, entrenado, {{sets}}",
+      "doneQueued": "{{day}}, entrenado, {{sets}}, sin subir",
+      "planned": "{{day}}, {{sets}} planeadas",
+      "none": "{{day}}, sin entrenamiento"
     }
   },
   "yearReview": {
@@ -2331,10 +2310,6 @@
   },
   "nav": {
     "home": "Inicio",
-    "workouts": "Entrenos",
-    "programs": "Programas",
-    "nutrition": "Nutrición",
-    "weight": "Peso",
     "onboarding": "Bienvenida",
     "primary": "Principal",
     "skipToContent": "Saltar al contenido",
@@ -2344,7 +2319,19 @@
     "darkMode": "Modo oscuro",
     "signOut": "Cerrar sesión",
     "session": {
-      "rest": "Descanso"
+      "rest": "pausa",
+      "back": "Volver a {{name}}, {{time}}",
+      "backResting": "Volver a {{name}}, {{word}}, {{time}}"
+    },
+    "train": "Entrenar",
+    "food": "Comida",
+    "progress": "Progreso",
+    "part": {
+      "plan": "Plan",
+      "history": "Historial",
+      "exercises": "Ejercicios",
+      "training": "Entreno",
+      "body": "Peso corporal"
     }
   },
   "app": {

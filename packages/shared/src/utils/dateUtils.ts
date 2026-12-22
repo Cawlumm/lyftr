@@ -1,4 +1,5 @@
-import { format } from 'date-fns'
+// One module per function: the package's index brings all of its functions into the web bundle.
+import { format } from 'date-fns/format'
 import { es } from 'date-fns/locale/es'
 import type { Locale } from 'date-fns'
 import type en from '../i18n/locales/en.json'

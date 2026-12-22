@@ -123,8 +123,8 @@ test.describe('at 1280px', () => {
     await expect(list.getByRole('listitem').filter({ hasText: `${OLDEST.lbs} lb` })).toHaveCount(1)
   })
 
-  test('the dashboard volume chart reads its bars', async ({ page }, testInfo) => {
-    await page.goto('/')
+  test('the progress volume chart reads its bars', async ({ page }, testInfo) => {
+    await page.goto('/progress')
     const chart = page.getByRole('img', { name: 'Volume trend' })
     await expect(chart).toBeVisible()
     await tabTo(page, chart)

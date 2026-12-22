@@ -35,7 +35,7 @@ import { usePhotoPicker } from '../../hooks/usePhotoPicker'
 import { useTheme } from '../../theme/useTheme'
 import { equipmentLabel, categoryLabel } from '../../utils/exerciseUtils'
 import { MuscleBadge } from './MuscleBadge'
-import { useSessionPillInset } from './SessionPill'
+import { useTabBarInset } from '../shell/barLayout'
 import { CustomBadge } from './CustomBadge'
 import { ExerciseImage } from './ExerciseImage'
 import { ExerciseMotion } from './ExerciseMotion'
@@ -96,7 +96,7 @@ function LoadingPulse() {
 }
 
 export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { exerciseId, merged } = useLocalSearchParams<{ exerciseId: string; merged?: string }>()
   const session = useWorkoutSession((s) => s.session)
@@ -445,7 +445,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
         <Sky page />
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 + pillInset }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 + barInset }}>
           <View className="mx-auto w-full max-w-6xl gap-6 px-5 py-6">
             <View className="flex-row items-start gap-3">
               <View className="pt-1">{backButton}</View>
@@ -476,7 +476,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
       <Sky page />
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         {/* Hero image — full-bleed, with an overlaid back button (mirrors the gym
             exercise-info treatment). Falls back to a plain back row when there's no photo. */}
         {hasImage ? (

@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { Plus } from '../ui/icons'
 import { IconButton, ListScreenSkeleton } from '../ui'
+import { TrainHeader } from '../shell/TabHeader'
 
 // Initial-load skeleton for the Programs list — a thin wrapper over the shared
 // ListScreenSkeleton (header · 2 stats · search · card rows), matching the Programs
@@ -12,10 +13,8 @@ export function ProgramsSkeleton() {
   const { t } = useTranslation()
   return (
     <ListScreenSkeleton
-      title={t('programs.title')}
-      subtitle={t('programs.subtitle')}
       statCount={2}
-      action={
+      header={<TrainHeader part="plan" action={
         <IconButton
           icon={Plus}
           label={t('programs.newProgram')}
@@ -23,7 +22,7 @@ export function ProgramsSkeleton() {
           size="md"
           onPress={() => router.push('/programs/new')}
         />
-      }
+      } />}
     />
   )
 }

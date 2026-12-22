@@ -11,7 +11,7 @@ import { KeepAwakeNotice } from './KeepAwakeNotice'
 // minimizes. From lg it is a centred panel rather than a phone screen stretched across a desktop.
 //
 // Back policy: browser Back leaves gym mode exactly as Minimize does. The session lives in the
-// store, not the route, and the session pill resumes it. Back either pops /workouts/active off
+// store, not the route, and the bar's plate resumes it. Back either pops /workouts/active off
 // the workouts stack (unmounting this) or, when the pill brought you across tabs, refocuses the
 // previous tab while this screen stays mounted. Tab screens are not unmounted on blur
 // (https://reactnavigation.org/docs/navigation-lifecycle/) and a Modal portals to the body, so

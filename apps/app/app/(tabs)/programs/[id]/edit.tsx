@@ -15,6 +15,7 @@ import { useTheme } from '../../../../src/theme/useTheme'
 import type { DayDraft } from '../../../../src/components/programs/types'
 import { FieldHeader, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { useDisplayUnit } from '../../../../src/lib/useUnitKnown'
+import { useTabBarInset } from '../../../../src/components/shell/barLayout'
 
 interface ProgramFormData {
   name: string
@@ -28,6 +29,7 @@ const KEYPAD_DONE_ID = 'program-edit-keypad-done'
 
 
 export default function EditProgram() {
+  const barInset = useTabBarInset()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
@@ -239,7 +241,7 @@ export default function EditProgram() {
         </View>
       </ScrollView>
 
-      <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`}>
+      <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`} style={{ marginBottom: barInset }}>
         <Button title={t('common.cancel')} variant="secondary" className={wide ? 'min-w-32' : 'flex-1'} onPress={goBack} />
         <Button title={t('common.saveChanges')} className={wide ? 'min-w-40' : 'flex-1'} onPress={handleSubmit} loading={save.busy} />
       </View>

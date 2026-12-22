@@ -14,14 +14,14 @@ import { MealChip } from '../../../src/components/nutrition/FoodEntryRow'
 import { FavoriteStar } from '../../../src/components/nutrition/FoodResultRow'
 import { client } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 // Read-only view of a logged food entry, matching the weight/[id] · workouts/[id] idiom:
 // back-nav on the left, Edit (pencil) + Delete (trash) icons top-right. Edit hands off to
 // the shared log flow in edit mode; Delete routes through the ConfirmSheet. The dashboard
 // refetches on focus, so a delete/edit here is reflected when we pop back.
 export default function NutritionDetail() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { id } = useLocalSearchParams<{ id: string }>()
   const { colors, mode } = useTheme()
@@ -116,7 +116,7 @@ export default function NutritionDetail() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className="gap-5 py-4">
           <PageHeader
             back={{ onPress: goBack, label: t('food.entry.backToNutrition') }}

@@ -8,10 +8,11 @@ const SEGMENT_TITLE = {
   welcome: 'auth.welcome.title',
   login: 'auth.login.submit',
   register: 'auth.register.heading',
-  workouts: 'nav.workouts',
-  programs: 'nav.programs',
-  nutrition: 'nav.nutrition',
-  weight: 'nav.weight',
+  workouts: 'nav.train',
+  programs: 'nav.train',
+  nutrition: 'nav.food',
+  progress: 'nav.progress',
+  weight: 'nav.progress',
   settings: 'nav.settings',
   onboarding: 'nav.onboarding',
 } as const
@@ -22,7 +23,7 @@ export function titleKeyForSegments(segments: readonly string[]): TitleKey | nul
   const [group, section] = segments
   if (group === '(tabs)' && !section) return 'nav.home'
   if (group === 'onboarding') return 'nav.onboarding'
-  if (group === 'workout-done') return 'nav.workouts'
+  if (group === 'workout-done') return 'nav.train'
   if (group === 'year-review') return 'yearReview.title'
   return section ? SEGMENT_TITLE[section as keyof typeof SEGMENT_TITLE] ?? null : null
 }

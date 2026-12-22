@@ -16,7 +16,7 @@ import { useTheme } from '../../../src/theme/useTheme'
 import { SetChip } from '../../../src/components/workouts/SetChip'
 import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
 import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // Exercise-detail leaf (workouts/exercise/[exerciseId]) — 1:1 port of web ExerciseDetail.
@@ -24,7 +24,7 @@ const exercisePath = (exerciseId: number) => `/workouts/exercise/${exerciseId}`
 
 
 export default function WorkoutDetail() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const bp = useBreakpoint()
   const { t } = useTranslation()
   const cardLabel = useSupersetCardLabel()
@@ -116,7 +116,7 @@ export default function WorkoutDetail() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className="gap-5 py-4">
           <PageHeader
             back={{ onPress: goBack, label: t('common.back') }}

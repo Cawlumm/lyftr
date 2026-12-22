@@ -15,7 +15,7 @@ export function NutritionSkeleton() {
   return (
     <Screen>
       <View className="gap-4 py-4">
-        <PageHeader title={t('food.page.title')} subtitle={t('food.page.subtitle')} action={<Skeleton width={92} height={32} radius={10} />} />
+        <PageHeader title={t('nav.food')} action={<Skeleton width={92} height={32} radius={10} />} />
 
         {/* Diary / Trends switch */}
         <Skeleton height={44} radius={12} />
@@ -42,7 +42,7 @@ function WideNutritionSkeleton() {
   return (
     <Screen maxWidth="wide">
       <View className="gap-6 pt-4">
-        <PageHeader title={t('food.page.title')} subtitle={t('food.page.subtitle')} action={<Skeleton width={40} height={40} radius={12} />} />
+        <PageHeader title={t('nav.food')} action={<Skeleton width={40} height={40} radius={12} />} />
         <View className="flex-row items-center justify-between gap-6">
           <View style={{ width: 288 }}><Skeleton height={44} radius={12} /></View>
           <View style={{ width: 360 }}><DateNavPlaceholder /></View>

@@ -15,7 +15,7 @@ import { KeyboardAvoid, useKeyboardUp } from './KeyboardAvoid'
 import { Sky } from './Sky'
 import { KEYBOARD_DONE_ID, KeyboardDoneAccessory } from './KeyboardDoneAccessory'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { useSessionPillInset } from '../workouts/SessionPill'
+import { useTabBarInset } from '../shell/barLayout'
 
 const KeyboardIdContext = createContext(KEYBOARD_DONE_ID)
 
@@ -98,7 +98,7 @@ export function FormPage({
       onDisabledPress={primary.onDisabledPress}
     />
   )
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const keyboardUp = useKeyboardUp()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const keyboardId = `form-done-${useId()}`
@@ -145,7 +145,7 @@ export function FormPage({
             </View>
           </ScrollView>
 
-          <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : pillInset }}>
+          <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : barInset }}>
             {error ? (
               <Alert variant="error" size="compact">{error}</Alert>
             ) : hint ? (
