@@ -59,11 +59,11 @@
       "title": "Entrenamiento",
       "footnote": "El descanso predeterminado se aplica a los ejercicios nuevos · el descanso de cada ejercicio lo reemplaza.",
       "layout": {
-        "list": "Lista",
-        "gym": "Modo gimnasio"
+        "list": "Una lista",
+        "gym": "Una serie"
       },
       "defaultView": {
-        "label": "Vista de entrenamiento predeterminada"
+        "label": "El entrenamiento muestra"
       },
       "restTimer": {
         "label": "Temporizador de descanso",
@@ -1541,6 +1541,11 @@
       "reviewCount_one": "{{count}} serie por revisar en tu plan",
       "reviewCount_other": "{{count}} series por revisar en tu plan",
       "reviewCount_many": "{{count}} de series por revisar en tu plan"
+    },
+    "swap": {
+      "action": "Cambiar ejercicio",
+      "title": "Cambiar {{name}}",
+      "todayOnly": "Solo por hoy. Tu programa no cambia."
     }
   },
   "gym": {
@@ -1557,7 +1562,6 @@
       "more": "Más opciones",
       "addExercise": "Agregar ejercicio",
       "allExercises": "Todos los ejercicios",
-      "overview": "Resumen del entrenamiento",
       "subtitle": "{{name}} · {{sets}}"
     },
     "exercises": {
@@ -1575,21 +1579,12 @@
       "time": "Tiempo",
       "timeName": "tiempo",
       "distance": "Distancia",
-      "distanceName": "distancia",
-      "timeFormat": "130 = 1:30"
-    },
-    "overview": {
-      "exercises": "Ejercicios",
-      "totalSets": "Series totales",
-      "muscles": "Músculos",
-      "empty": "Aún no has agregado ejercicios",
-      "startWorkout": "Empezar entrenamiento",
-      "continueWorkout": "Continuar entrenamiento"
+      "distanceName": "distancia"
     },
     "info": {
       "restTitle": "Descanso entre series",
       "restHint": "Se inicia automáticamente al completar una serie",
-      "begin": "Empezar ejercicio"
+      "back": "Volver a tu serie"
     },
     "set": {
       "chip": "{{set}}",
@@ -1610,8 +1605,7 @@
       "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
       "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
       "roundDone": "Ronda {{n}} de {{total}} completada",
-      "next": "Siguiente: {{name}}, {{set}}",
-      "upNextTitle": "{{name}} · {{set}}"
+      "next": "Siguiente: {{name}}, {{set}}"
     },
     "timer": {
       "start": "Iniciar temporizador",
@@ -1654,7 +1648,13 @@
       "allDone": "Todas las series hechas",
       "then": "luego {{name}}",
       "thenRest": "luego descanso",
-      "undone": "{{set}} de {{name}} deshecha"
+      "undone": "{{set}} de {{name}} deshecha",
+      "swap": "Cambiar"
+    },
+    "view": {
+      "list": "Ver como lista",
+      "plate": "Ver serie por serie",
+      "short": "Lista"
     }
   },
   "exercises": {
@@ -1735,7 +1735,8 @@
       "close": "Cerrar selector de ejercicios",
       "loadFailed": "No se pudieron cargar los ejercicios",
       "loadMoreFailed": "No se pudieron cargar más ejercicios",
-      "noMatch": "Ningún ejercicio coincide con «{{query}}»"
+      "noMatch": "Ningún ejercicio coincide con «{{query}}»",
+      "allMuscles": "Ver todos los músculos"
     },
     "detail": {
       "loadFailed": "No se pudo cargar este ejercicio",

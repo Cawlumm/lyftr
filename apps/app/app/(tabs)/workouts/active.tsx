@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
 import { router, useNavigation } from 'expo-router'
-import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
+import { CheckCircle2, CircleDot, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
 import { currentRound, exerciseDone, sessionProgress, sessionTitle, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive, touchTarget } from '../../../src/components/ui/interaction'
@@ -30,6 +30,7 @@ import { pairLive } from '../../../src/lib/pairLiveSession'
 import { finishConfirmCopy } from '../../../src/lib/finishConfirm'
 import { finishWorkout } from '../../../src/lib/finishWorkout'
 import { newSessionExercise } from '../../../src/lib/sessionExercise'
+import { SwapExercisePicker } from '../../../src/components/workouts/SwapExercisePicker'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { markRedirectedStack, resetTabToRoot } from '../../../src/lib/tabStacks'
 import { haptic } from '../../../src/lib/haptics'
@@ -85,6 +86,10 @@ export default function ActiveWorkout() {
   const [activeExIdx, setActiveExIdx] = useState(() => firstOpenExercise(useWorkoutSession.getState().session?.exercises ?? []))
   const [showPicker, setShowPicker] = useState(false)
   const [showReorder, setShowReorder] = useState(false)
+  const [swapFor, setSwapFor] = useState<number | null>(null)
+  const setWorkoutLayout = useSettingsStore((s) => s.setWorkoutLayout)
+  // The exercise the list is to scroll to once it has been drawn, after a switch from the plate.
+  const scrollToExercise = useRef<number | null>(null)
 
   const scrollRef = useRef<ScrollViewInstance>(null)
   // Heights by exercise rather than y by slot: react-native-web reports onLayout only when a
@@ -225,6 +230,23 @@ export default function ActiveWorkout() {
   })
 
   const openPairSheet = useStableCallback((i: number) => setSheet({ index: i }))
+  const openSwap = useStableCallback((i: number) => setSwapFor(i))
+
+  // Both views are of the same workout: the switch keeps the exercise, and is remembered.
+  const showList = () => {
+    const at = useWorkoutSession.getState().gymExIdx
+    setActiveExIdx(at)
+    scrollToExercise.current = at
+    void setWorkoutLayout('list')
+  }
+  const showPlate = () => {
+    const st = useWorkoutSession.getState()
+    const rows = st.session?.exercises ?? []
+    const at = Math.max(0, Math.min(activeExIdx, rows.length - 1))
+    if (at !== st.gymExIdx || st.gymPhase !== 'exercise') st.setGymState('exercise', at, Math.max(0, rows[at]?.sets.findIndex((s) => !s.completed) ?? 0))
+    openGym()
+    void setWorkoutLayout('gym')
+  }
 
   const removeFromSuperset = useStableCallback((i: number) => {
     const rows = () => useWorkoutSession.getState().session?.exercises ?? []
@@ -259,7 +281,7 @@ export default function ActiveWorkout() {
   // can't flash through on the gym exit: react-native-screens freezes this screen's
   // snapshot at router.replace() time (before React commits session=null), and a blank
   // one never slides out during the transition.
-  if (settings.workout_layout === 'gym') return session ? <GymModeWorkout /> : <View className="flex-1 bg-surface-base" />
+  if (settings.workout_layout === 'gym') return session ? <GymModeWorkout onList={showList} /> : <View className="flex-1 bg-surface-base" />
 
   // The page that is about to open over this one starts under the same sky, and keeps it while leaving.
   if (!session && (firstDone || covered.current)) return <View className="flex-1 bg-surface-base"><Sky tall /></View>
@@ -316,6 +338,14 @@ export default function ActiveWorkout() {
             <SetsBar id={`${openIdx}:${session.exercises[openIdx].exercise_id}`} sets={session.exercises[openIdx].sets} />
           ) : null}
           <Pressable
+            onPress={showPlate}
+            accessibilityRole={WEB_BUTTON}
+            accessibilityLabel={t('gym.view.plate')}
+            className={`h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}
+          >
+            <CircleDot size={20} color={colors.txMuted} />
+          </Pressable>
+          <Pressable
             onPress={() => setConfirmFinish(true)}
             accessibilityRole={WEB_BUTTON}
             className={`min-h-11 flex-shrink-0 flex-row items-center gap-2 rounded-xl px-4 py-2.5 active:scale-95 ${allComplete ? 'bg-primary' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allComplete ? 'hover:bg-primary-hover' : 'hover:bg-brand-500/20')}`}
@@ -369,6 +399,12 @@ export default function ActiveWorkout() {
         contentContainerStyle={{ paddingBottom: 40, paddingTop: CARD_GAP, gap: CARD_GAP }}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          const at = scrollToExercise.current
+          if (at == null) return
+          scrollToExercise.current = null
+          jumpToExercise(at)
+        }}
       >
         <View ref={topRef} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }} />
         {session.exercises.length === 0 ? (
@@ -414,6 +450,7 @@ export default function ActiveWorkout() {
                 supersetColorIndex={g ? groupColorIndex(rows, exIdx) : undefined}
                 upNext={upNext}
                 onPairWith={rows.length > 1 ? openPairSheet : undefined}
+                onSwap={openSwap}
                 onRemoveFromSuperset={removeFromSuperset}
                 guided={guided}
                 howToOpen={stage.howToOpen}
@@ -516,6 +553,7 @@ export default function ActiveWorkout() {
       )}
       </KeyboardAvoid>
 
+      {swapFor != null ? <SwapExercisePicker exIdx={swapFor} onClose={() => setSwapFor(null)} onSwapped={setActiveExIdx} /> : null}
       <UnitAsk />
 
       {/* Finish confirm */}

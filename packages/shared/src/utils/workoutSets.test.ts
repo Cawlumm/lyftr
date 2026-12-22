@@ -1,18 +1,4 @@
-import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, exerciseFractions, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe, normaliseRpe, setFormSetWarmup, setFormSetRpe, type FormSet } from './workoutSets'
-
-describe('exerciseFractions', () => {
-  const sets = (...done: boolean[]) => ({ sets: done.map((completed) => ({ completed })) })
-  it('gives each exercise the share of its sets completed', () => {
-    expect(exerciseFractions([sets(true, true, true), sets(true, false, false), sets(false, false)]))
-      .toEqual([1, 1 / 3, 0])
-  })
-  it('treats an exercise with no sets as empty, not NaN', () => {
-    expect(exerciseFractions([{ sets: [] }])).toEqual([0])
-  })
-  it('is empty for no exercises', () => {
-    expect(exerciseFractions([])).toEqual([])
-  })
-})
+import { apiSetToForm, formSetToReq, newFormSet, removeFormSet, formSummary, fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe, normaliseRpe, setFormSetWarmup, setFormSetRpe, type FormSet } from './workoutSets'
 
 describe('fmtClock', () => {
   it('formats seconds as m:ss with zero-padding', () => {
@@ -196,9 +182,6 @@ describe('set counting with warm-ups', () => {
     expect(sessionProgress([{ sets: [w(true), s(true), s(false)] }, { sets: [s(true)] }, { sets: [w(true)] }])).toEqual({ done: 2, total: 3 })
   })
 
-  it('exerciseFractions ignores warm-ups unless that is all there is', () => {
-    expect(exerciseFractions([{ sets: [w(true), s(true), s(false)] }, { sets: [w(true), w(false)] }, { sets: [] }])).toEqual([0.5, 0.5, 0])
-  })
 })
 
 describe('RPE', () => {

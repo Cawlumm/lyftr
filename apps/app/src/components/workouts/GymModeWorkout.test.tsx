@@ -16,6 +16,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 
 const session = (): ActiveSession => ({
@@ -93,10 +94,10 @@ describe('top bar', () => {
     await fireEvent.press(screen.getByLabelText('2. Squat, 1/3 sets done'))
     const state = useWorkoutSession.getState()
     // Squat's set 1 is logged, so it opens on set 2.
-    expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise-info', 1, 1])
+    // Straight to its plate.
+    expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise', 1, 1])
     expect(screen.queryByLabelText(/^1\. Bench Press/)).toBeNull()
-    // The info phase's title is the same switcher, so the way back is the sheet.
-    expect(screen.getByRole('button', { name: 'Exercises, 2 of 2, Squat, chest, Barbell, strength' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Exercises, 2 of 2, Squat, chest, 1/3 sets done' })).toBeTruthy()
     await view.unmount()
   })
 
@@ -132,7 +133,7 @@ describe('top bar', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    const labels = ['Add exercise', 'Reorder exercises', 'All exercises', 'Workout overview', 'Discard workout']
+    const labels = ['Add exercise', 'Reorder exercises', 'All exercises', 'Swap exercise', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
     expect(screen.getByText('Workout · 2/6 sets')).toBeTruthy()
     await fireEvent.press(screen.getByText('Discard workout'))
@@ -154,16 +155,20 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('reaches the overview from the menu', async () => {
+  it('adds an exercise from the sheet under the name, once the sheet has gone', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    await fireEvent.press(screen.getByText('Workout overview'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Exercises, 1 of 2, Bench Press, chest, 1/3 sets done' }))
+    await fireEvent.press(screen.getByText('Add exercise'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(useWorkoutSession.getState().gymPhase).toBe('overview')
-    // Sets are logged, so it continues where the workout is rather than restarting at 1.
-    await fireEvent.press(screen.getByText('Continue workout'))
-    const state = useWorkoutSession.getState()
-    expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise-info', 0, 1])
+    expect(screen.getByLabelText('Search exercises…')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('switches to the list from the button beside Finish', async () => {
+    const onList = jest.fn()
+    const view = await render(<GymModeWorkout onList={onList} />)
+    await fireEvent.press(screen.getByLabelText('Show as a list'))
+    expect(onList).toHaveBeenCalled()
     await view.unmount()
   })
 
@@ -218,15 +223,6 @@ describe('top bar', () => {
     expect(screen.getByText('W')).toBeTruthy()
     expect(screen.getByTestId('gym-plate-cream')).toBeTruthy()
     expect(screen.getByText('Warm-up done')).toBeTruthy()
-    await view.unmount()
-  })
-
-  it('draws one progress segment per exercise, on the info screen', async () => {
-    useWorkoutSession.setState({ gymPhase: 'exercise-info' })
-    const view = await render(<GymModeWorkout />)
-    expect(screen.getByTestId('gym-progress-seg-0', { includeHiddenElements: true })).toBeTruthy()
-    expect(screen.getByTestId('gym-progress-seg-1', { includeHiddenElements: true })).toBeTruthy()
-    expect(screen.queryByTestId('gym-progress-seg-2', { includeHiddenElements: true })).toBeNull()
     await view.unmount()
   })
 
@@ -376,7 +372,7 @@ describe('supersets', () => {
     await fireEvent.press(screen.getByRole('button', { name: /^Exercises, 1 of 2, Bench Press/ }))
     await fireEvent.press(screen.getByLabelText(/^2\. Row/))
     const st = useWorkoutSession.getState()
-    expect([st.gymPhase, st.gymExIdx, st.gymSetIdx]).toEqual(['exercise-info', 1, 0])
+    expect([st.gymPhase, st.gymExIdx, st.gymSetIdx]).toEqual(['exercise', 1, 0])
     expect(s.exercises).toHaveLength(2)
     await view.unmount()
   })
@@ -480,12 +476,23 @@ describe('opening the gym screen', () => {
     expect(firstOpenExercise([])).toBe(0)
   })
 
-  it('Continue workout opens the first exercise still to do, not the last one added', async () => {
+  it('a workout with no exercises opens on adding one', async () => {
     useWorkoutSession.getState().clearRest()
-    useWorkoutSession.setState({ session: three(), gymPhase: 'overview', gymExIdx: 2, gymSetIdx: 0 })
+    useWorkoutSession.setState({ session: { ...session(), exercises: [] }, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Continue workout'))
-    expect(useWorkoutSession.getState()).toMatchObject({ gymPhase: 'exercise-info', gymExIdx: 1, gymSetIdx: 0 })
+    expect(screen.getByText('Add exercise')).toBeTruthy()
+    expect(screen.queryByLabelText('Search exercises…')).toBeNull()
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    expect(screen.getByLabelText('Search exercises…')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('How to leads back to the plate, on the same set', async () => {
+    useWorkoutSession.getState().clearRest()
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText('How to'))
+    await fireEvent.press(screen.getByText('Back to your set'))
+    expect(useWorkoutSession.getState()).toMatchObject({ gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 1 })
     await view.unmount()
   })
 })

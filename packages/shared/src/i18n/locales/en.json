@@ -59,11 +59,11 @@
       "title": "Workout",
       "footnote": "Default rest seeds new exercises · a per-exercise rest overrides it.",
       "layout": {
-        "list": "List",
-        "gym": "Gym Mode"
+        "list": "A list",
+        "gym": "One set"
       },
       "defaultView": {
-        "label": "Default workout view"
+        "label": "Workout shows"
       },
       "restTimer": {
         "label": "Rest timer",
@@ -1491,6 +1491,11 @@
       "review": "Use today's numbers next time",
       "reviewCount_one": "{{count}} set to check in your plan",
       "reviewCount_other": "{{count}} sets to check in your plan"
+    },
+    "swap": {
+      "action": "Swap exercise",
+      "title": "Swap {{name}}",
+      "todayOnly": "For today only. Your program stays as it is."
     }
   },
   "gym": {
@@ -1507,7 +1512,6 @@
       "more": "More options",
       "addExercise": "Add exercise",
       "allExercises": "All exercises",
-      "overview": "Workout overview",
       "subtitle": "{{name}} · {{sets}}"
     },
     "exercises": {
@@ -1525,21 +1529,12 @@
       "time": "Time",
       "timeName": "time",
       "distance": "Distance",
-      "distanceName": "distance",
-      "timeFormat": "130 = 1:30"
-    },
-    "overview": {
-      "exercises": "Exercises",
-      "totalSets": "Total sets",
-      "muscles": "Muscles",
-      "empty": "No exercises added yet",
-      "startWorkout": "Start workout",
-      "continueWorkout": "Continue workout"
+      "distanceName": "distance"
     },
     "info": {
       "restTitle": "Rest between sets",
       "restHint": "Auto-starts when you complete a set",
-      "begin": "Begin exercise"
+      "back": "Back to your set"
     },
     "set": {
       "chip": "{{set}}",
@@ -1559,8 +1554,7 @@
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
       "thenStraight": "Straight to {{name}} · {{set}}, no rest",
       "roundDone": "Round {{n}} of {{total}} done",
-      "next": "Next: {{name}}, {{set}}",
-      "upNextTitle": "{{name}} · {{set}}"
+      "next": "Next: {{name}}, {{set}}"
     },
     "timer": {
       "start": "Start timer",
@@ -1601,7 +1595,13 @@
       "allDone": "All sets done",
       "then": "then {{name}}",
       "thenRest": "then rest",
-      "undone": "{{set}} of {{name}} taken back"
+      "undone": "{{set}} of {{name}} taken back",
+      "swap": "Swap"
+    },
+    "view": {
+      "list": "Show as a list",
+      "plate": "Show one set at a time",
+      "short": "List"
     }
   },
   "exercises": {
@@ -1682,7 +1682,8 @@
       "close": "Close exercise picker",
       "loadFailed": "Couldn't load exercises",
       "loadMoreFailed": "Couldn't load more exercises",
-      "noMatch": "No exercises match “{{query}}”"
+      "noMatch": "No exercises match “{{query}}”",
+      "allMuscles": "Show all muscles"
     },
     "detail": {
       "loadFailed": "Couldn't load this exercise",

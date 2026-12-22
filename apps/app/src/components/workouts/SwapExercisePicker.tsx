@@ -1,0 +1,35 @@
+import { useState } from 'react'
+import { useTranslation } from '@lyftr/shared'
+import { useWorkoutSession } from '../../lib/lyftr'
+import { haptic } from '../../lib/haptics'
+import { ExercisePicker } from './ExercisePicker'
+
+// Another exercise for what is left of one, for today: the plate and the list both open this.
+export function SwapExercisePicker({ exIdx, onClose, onSwapped }: {
+  exIdx: number
+  onClose: () => void
+  /** The row the new exercise stands in. */
+  onSwapped?: (at: number) => void
+}) {
+  const { t } = useTranslation()
+  // As it was when this opened: the swap moves rows about.
+  const [{ row, taken }] = useState(() => {
+    const rows = useWorkoutSession.getState().session?.exercises ?? []
+    return { row: rows[exIdx], taken: rows.map((r) => r.exercise_id) }
+  })
+  if (!row) return null
+  return (
+    <ExercisePicker
+      title={t('workouts.swap.title', { name: row.exercise.name })}
+      subtitle={t('workouts.swap.todayOnly')}
+      muscle={row.exercise.muscle_group}
+      selectedIds={taken}
+      onClose={onClose}
+      onSelect={(exercise) => {
+        const at = useWorkoutSession.getState().swapExercise(exIdx, exercise)
+        if (at != null) { haptic.tap(); onSwapped?.(at) }
+        onClose()
+      }}
+    />
+  )
+}

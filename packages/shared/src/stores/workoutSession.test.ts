@@ -396,7 +396,7 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
     const s = store()
     expect(s.isHydrated).toBe(true)
     expect(s.session).toBeNull()
-    expect(s.gymPhase).toBe('overview')
+    expect(s.gymPhase).toBe('exercise')
   })
 
   // Valid JSON of the WRONG SHAPE used to sail past the JSON.parse try/catch and kill
@@ -449,8 +449,8 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
   // Each bad field falls back on its own — an unreadable phase does not discard indices
   // that were perfectly good, which is what makes this a fallback and not a reset.
   it.each([
-    ['a bare string', '"hello"', 'overview', 0, 0],
-    ['an unknown phase', '{"phase":"nope","exIdx":2,"setIdx":1}', 'overview', 2, 1],
+    ['a bare string', '"hello"', 'exercise', 0, 0],
+    ['an unknown phase', '{"phase":"nope","exIdx":2,"setIdx":1}', 'exercise', 2, 1],
     ['a non-integer index', '{"phase":"exercise","exIdx":1.5,"setIdx":-3}', 'exercise', 0, 0],
   ])('hydrate() falls back on gym UI that is %s', async (_l, raw, phase, exIdx, setIdx) => {
     const { store } = setup({ [GYM_UI_KEY]: raw })

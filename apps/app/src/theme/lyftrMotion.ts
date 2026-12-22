@@ -159,7 +159,9 @@ export const FINISH_MOTION = {
 // the big plate dips. 250 ms, and nothing waits for it.
 export const GYM_SET = {
   dropPx: 24, dropMs: 110,
-  barDip: 3.5, dipInMs: 40, barSpring: spring(900, 40),
+  // The workout's first set and an exercise's last: the plate flies up from the big one, larger.
+  flightMs: 300, flightPx: 96, flightGrow: 0.7,
+  barDip: 3.5, lastDip: 6, dipInMs: 40, barSpring: spring(900, 40),
   /** How far the big plate shrinks as it takes the tap; less when sets follow each other at once. */
   press: 0.975, quickPress: 0.985, pressMs: 50, pressSpring: spring(900, 42),
   // Holding a grip: it starts after this, then steps this often, in double steps after a dozen.

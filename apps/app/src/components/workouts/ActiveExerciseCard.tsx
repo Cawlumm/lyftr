@@ -1,7 +1,7 @@
 import { memo, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Trash2, Unlink2, X } from '../ui/icons'
+import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Trash2, Unlink2, X, Repeat } from '../ui/icons'
 import { displayToLbs, displayWeight, exerciseDone, exerciseSteps, formatDuration, formatRpe, lastSetFor, lastTimeWords, setsBefore, shownTarget, metersToDisplay, needsWeight, paceLabel, setOrdinals, setProgress, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
 import { Icon } from '../ui/Icon'
@@ -56,6 +56,7 @@ interface Props {
   /** Both menu callbacks are stable, so the memo holds. Without onPairWith there is no menu. */
   onPairWith?: (index: number) => void
   onRemoveFromSuperset?: (index: number) => void
+  onSwap?: (index: number) => void
   /** A new lifter's first workouts: the how-to and the sets lead, removing and notes step back. */
   guided?: boolean
   /** Where the how-to starts; it folds from there. */
@@ -98,7 +99,7 @@ function ActiveExerciseCardBase({
   index, ex, isActive, isLast, wUnit, weightUnit,
   onCardLayout, onRemoveExercise, onNotesChange, onAddSet, onRemoveSet, onSetWarmup, onSetRpe, onUpdateSet, onCompleteSet,
   onJumpToExercise, onRequestFinish, supersetLetter, supersetPosition, supersetTotal,
-  supersetColorIndex = 0, upNext = false, onPairWith, onRemoveFromSuperset, guided = false, howToOpen = false, weightTip = false, nextRef,
+  supersetColorIndex = 0, upNext = false, onPairWith, onRemoveFromSuperset, guided = false, howToOpen = false, weightTip = false, nextRef, onSwap,
 }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
@@ -121,6 +122,7 @@ function ActiveExerciseCardBase({
           ? { label: t('workouts.superset.menuRemove', { letter: supersetLetter }), icon: Unlink2, onSelect: () => onRemoveFromSuperset(index) }
           : { label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => onPairWith(index) }]
       : []),
+    ...(onSwap && !allSetsComplete ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => onSwap(index) }] : []),
     // Beside the name, one stray tap would drop the exercise from someone's first workout.
     ...(guided ? [{ label: t('workouts.active.removeExercise'), icon: Trash2, destructive: true, onSelect: () => onRemoveExercise(index) }] : []),
   ]

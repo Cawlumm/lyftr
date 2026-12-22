@@ -12,6 +12,10 @@ import { sweepWidths } from './widths'
 //
 // Nothing waits on an animation: every step waits for what the screen then says.
 test.use({ storageState: { cookies: [], origins: [] } })
+// These walk the list: a new account's workout shows one set at a time unless the list was picked.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lyftr_workout_layout', 'list'))
+})
 
 const SLOW = { timeout: 20_000 }
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true })

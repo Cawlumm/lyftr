@@ -15,6 +15,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 
 const sets = (n: number, over: Partial<ActiveSessionSet> = {}): ActiveSessionSet[] =>
@@ -124,10 +125,9 @@ describe('the row under it', () => {
     expect(screen.getByText('Set 2 done')).toBeTruthy()
   })
 
-  it('has nothing to undo before a set, and no button for what is not built', async () => {
+  it('has nothing to undo before a set', async () => {
     await two()
     expect(screen.getByLabelText('Undo').props.accessibilityState.disabled).toBe(true)
-    expect(screen.queryByText('Swap')).toBeNull()
     await fireEvent.press(screen.getByLabelText('Add set'))
     expect(done()).toHaveLength(5)
     await fireEvent.press(screen.getByLabelText('How to'))
@@ -145,6 +145,21 @@ describe('the row under it', () => {
     await press()
     expect(store().session!.exercises[0].sets.map((s) => [s.actual_reps, s.completed])).toEqual([[8, true], [9, true], [8, true], [8, false]])
     expect(screen.getByText('Set 4 done')).toBeTruthy()
+  })
+})
+
+describe('swap', () => {
+  it('opens the picker on the same muscle, for today only', async () => {
+    await two()
+    await fireEvent.press(screen.getByLabelText('Swap exercise'))
+    expect(screen.getByText('Swap Bench Press')).toBeTruthy()
+    expect(screen.getByText('For today only. Your program stays as it is.')).toBeTruthy()
+    expect(screen.getByTestId('exercise-picker-muscle').props.accessibilityLabel).toBe('Chest. Show all muscles')
+  })
+
+  it('has nothing to swap once every set is done', async () => {
+    await open(exercise(1, 'Bench Press', sets(2, { completed: true })))
+    expect(screen.getByLabelText('Swap exercise').props.accessibilityState.disabled).toBe(true)
   })
 })
 

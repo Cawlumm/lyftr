@@ -12,7 +12,7 @@ import { EDGE } from './art'
 import { barSteps, memberTag, plateColour, type Step } from './model'
 
 /** The set just logged: `n` counts them, `key` is its place, `quick` is two in one breath. */
-export interface Landing { n: number; key: string; quick: boolean }
+export interface Landing { n: number; key: string; quick: boolean; flight?: 'first' | 'last' }
 export const stepKey = (s: Step) => `${s.exIdx}:${s.setIdx}`
 
 const web = Platform.OS === 'web'
@@ -20,18 +20,22 @@ const web = Platform.OS === 'web'
 const APART = 6
 const TARGET = 44
 
-// A plate that has just been logged drops onto the bar. It is already there for everything but the eye.
-function Edge({ source, drop, small, left }: { source: number; drop: boolean; small: boolean; left?: number }) {
+// A plate that has just been logged drops onto the bar, or for a moment worth marking flies to it from
+// the big plate. It is already there for everything but the eye.
+function Edge({ source, arrive, small, left }: { source: number; arrive?: 'drop' | 'fly'; small: boolean; left?: number }) {
   const { reduced } = useMotion()
   const fall = useSharedValue(0)
   useEffect(() => {
-    if (!drop || reduced) return
+    if (!arrive || reduced) return
     fall.value = 1
-    fall.value = withTiming(0, { duration: M.dropMs })
+    fall.value = withTiming(0, { duration: arrive === 'fly' ? M.flightMs : M.dropMs })
     // Only as it mounts: a later logging is another plate's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -M.dropPx * fall.value }], opacity: 1 - 0.6 * fall.value }))
+  const fly = arrive === 'fly'
+  const style = useAnimatedStyle(() => (fly
+    ? { transform: [{ translateY: M.flightPx * fall.value }, { scale: 1 + M.flightGrow * fall.value }] }
+    : { transform: [{ translateY: -M.dropPx * fall.value }], opacity: 1 - 0.6 * fall.value }))
   const w = small ? 17 : 22
   const h = small ? 48 : 66
   return (
@@ -80,7 +84,8 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const dip = useSharedValue(0)
   useEffect(() => {
     if (!landing || landing.quick || reduced) return
-    dip.value = withDelay(M.dropMs, withSequence(withTiming(M.barDip, { duration: M.dipInMs }), withSpring(0, M.barSpring)))
+    const depth = landing.flight === 'last' ? M.lastDip : M.barDip
+    dip.value = withDelay(landing.flight ? M.flightMs : M.dropMs, withSequence(withTiming(depth, { duration: M.dipInMs }), withSpring(0, M.barSpring)))
     // Only a new logging moves it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landing?.n])
@@ -106,6 +111,8 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className={`absolute bottom-0 left-0 right-0 text-center ${on ? 'font-sans-bold' : 'font-sans-semibold'}`} style={labelStyle(on)}>{text}</Text>
   )
 
+  const arrival = (s: Step) => (landing?.key === stepKey(s) && !landing.quick ? (landing.flight ? 'fly' : 'drop') : undefined)
+
   const slot = (s: Step, left: number, w: number) => {
     const on = at >= 0 && stepKey(s) === stepKey(steps[at])
     return (
@@ -121,7 +128,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
       >
         {on && editing ? <View style={{ position: 'absolute', top: -2, bottom: -2, left: w / 2 - 18, width: 36, borderRadius: 15, borderWidth: 2.5, borderColor: ink.on }} /> : null}
         {set(s).completed
-          ? <Edge source={source(s)} small={small} drop={landing?.key === stepKey(s) && !landing.quick} />
+          ? <Edge source={source(s)} small={small} arrive={arrival(s)} />
           : <Hollow current={on} small={small} />}
         {label(shortName(s), on)}
       </Pressable>
@@ -154,7 +161,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
           style={{ position: 'absolute', top: 0, left: end, width: w, height }}
         >
           {list.map((s, i) => (set(s).completed
-            ? <Edge key={stepKey(s)} left={off + i * gap} source={source(s)} small={small} drop={landing?.key === stepKey(s) && !landing.quick} />
+            ? <Edge key={stepKey(s)} left={off + i * gap} source={source(s)} small={small} arrive={arrival(s)} />
             : <Hollow key={stepKey(s)} left={off + i * gap} current={false} small={small} />))}
           {label(name, false)}
         </Pressable>,
