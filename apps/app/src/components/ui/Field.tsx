@@ -98,7 +98,7 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
         {rightSlot ? <View style={{ marginLeft: 8 }}>{rightSlot}</View> : null}
       </Reanimated.View>
       </View>
-      {error ? <AppText variant="caption" color="error">{error}</AppText> : null}
+      {error ? <View role="alert"><AppText variant="caption" color="error">{error}</AppText></View> : null}
       {footer}
     </View>
   )

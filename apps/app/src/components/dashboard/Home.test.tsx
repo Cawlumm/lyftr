@@ -32,7 +32,7 @@ function server({ workouts = [] as Workout[], programs = [plan], stats = food as
   jest.spyOn(client.weightAPI, 'stats').mockResolvedValue(null as never)
 }
 const settings = (over: object = {}) => useSettingsStore.setState((s) => ({
-  settings: { ...s.settings, weight_unit: 'lbs', days_per_week: 3, calorie_target: 2300, onboarded_at: 'x', ...over },
+  settings: { ...s.settings, weight_unit: 'lbs', days_per_week: 3, food_hidden: false, calorie_target: 2300, onboarded_at: 'x', ...over },
   loaded: true, fetch: async () => {},
 }))
 const home = async () => {
@@ -66,6 +66,16 @@ it('something else, and a food line with its quick add', async () => {
   expect(screen.getByText('1,640')).toBeTruthy()
   await fireEvent.press(screen.getByRole('button', { name: 'Log food' }))
   expect(router.navigate).toHaveBeenLastCalledWith('/nutrition/log')
+  expect(screen.getByText('Track body weight')).toBeTruthy()
+})
+
+it('food not tracked: no food line, nor an offer to track it', async () => {
+  settings({ food_hidden: true })
+  server()
+  await home()
+  expect(screen.queryByText('1,640')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Log food' })).toBeNull()
+  expect(screen.queryByText('Track food')).toBeNull()
   expect(screen.getByText('Track body weight')).toBeTruthy()
 })
 

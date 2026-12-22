@@ -20,9 +20,6 @@ const EXEMPT: RegExp[] = [
   // The two arrows that reorder a program day are 16px glyphs stacked flush: 44 tall each would
   // overlap. Each gets 44 wide x 22 tall instead (see ProgramDaysEditor).
   /^Move day \d+ (up|down) 44x22$/,
-  // A platform switch: react-native-web draws the <input> at 2:1 of its 20px height, and there
-  // is no way to enlarge its hit box short of enlarging the control itself.
-  /^(Dark mode|Rest timer) 40x20$/,
 ]
 
 // Overlaps that were there before the padding. The day-name input is wider than its column and

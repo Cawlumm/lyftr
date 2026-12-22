@@ -4,7 +4,7 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs'
 import { useTranslation } from '@lyftr/shared'
 import { BarbellMark } from '../Logo'
 import { AppText, Icon, interactive, isPlainClick, type Click } from '../ui'
-import { NAV_TABS } from '../../lib/navTabs'
+import { useNavTabs } from '../../lib/navTabs'
 import { LiveWorkout } from './LiveWorkout'
 import { useTabPress } from './useTabPress'
 import { useTheme } from '../../theme/useTheme'
@@ -21,6 +21,7 @@ const navLinkProps = (href: string, current: boolean) => ({ href, 'aria-current'
 // the default bar does: emit tabPress (a focused stack pops to its root on it), then switch tab.
 // Following the href instead would rebuild the tab's stack from the URL and drop its history.
 export function Sidebar(props: BottomTabBarProps) {
+  const tabs = useNavTabs()
   const { t } = useTranslation()
   const { lit, press } = useTabPress(props)
   const { colors, accent } = useTheme()
@@ -40,7 +41,7 @@ export function Sidebar(props: BottomTabBarProps) {
         <Text className="font-display-heavy text-[22px] text-tx-primary" style={{ letterSpacing: -0.4 }}>lyftr</Text>
       </View>
       <View role="navigation" aria-label={t('nav.primary')} className="flex-1 gap-1">
-        {NAV_TABS.map((item) => {
+        {tabs.map((item) => {
           const focused = item.key === lit
           const onPress = (e: Click) => {
             if (!isPlainClick(e)) return

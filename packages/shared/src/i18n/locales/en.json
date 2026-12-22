@@ -5,7 +5,6 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Preferences and account configuration",
     "language": {
       "label": "Language",
       "systemChoice": "System ({{name}})",
@@ -13,7 +12,6 @@
       "noMatches": "No languages match"
     },
     "account": {
-      "title": "Account",
       "name": {
         "label": "Name",
         "title": "Name",
@@ -34,9 +32,6 @@
         "signedOutElsewhere": "You stay signed in here; your other devices are signed out.",
         "changeFailed": "Couldn't change your email. Please try again."
       },
-      "memberSince": {
-        "label": "Member since"
-      },
       "password": {
         "label": "Password",
         "description": "Changing it signs you out on your other devices",
@@ -50,18 +45,10 @@
         "changedBody": "You are still signed in here. Every other device has been signed out and will need the new password.",
         "changeFailed": "Couldn't change your password. Please try again."
       },
-      "backToSettings": "Back to settings"
-    },
-    "appearance": {
-      "title": "Appearance",
-      "darkMode": {
-        "label": "Dark mode",
-        "description": "Use the dark color scheme"
-      }
+      "backToSettings": "Back to settings",
+      "since": "With Lyftr since {{when}}"
     },
     "workout": {
-      "title": "Workout",
-      "footnote": "Default rest seeds new exercises · a per-exercise rest overrides it.",
       "layout": {
         "list": "A list",
         "gym": "One set"
@@ -75,10 +62,7 @@
       },
       "defaultRest": {
         "label": "Default rest",
-        "preset": "{{seconds}}s",
-        "customLabel": "Custom rest seconds",
-        "decrease": "Decrease rest by 5 seconds",
-        "increase": "Increase rest by 5 seconds"
+        "other": "Other"
       },
       "lessMotion": {
         "label": "Less movement in workouts",
@@ -105,22 +89,13 @@
       },
       "save": "Save targets",
       "saveFailed": "Could not save targets",
-      "title": "Units & targets",
-      "footnote": "Weight unit applies instantly across the app. Nutrition targets power the dashboard rings.",
       "loadFailedHint": "These are your saved targets and units, so we won't guess at them. Everything else here still works.",
       "saved": "Targets saved",
       "loadFailed": "Couldn't load your goals"
     },
     "data": {
-      "group": "Data",
-      "title": "Import & export",
       "subtitle": "Your data is yours to take",
-      "row": {
-        "label": "Import & export",
-        "description": "Download your workouts, weight and food"
-      },
       "export": {
-        "title": "Export",
         "footnote": "JSON is the exact copy of your data. CSV is workouts only, and Lyftr can import it again. Exercise photos are not included.",
         "json": {
           "label": "Export everything (JSON)",
@@ -133,15 +108,10 @@
         "busy": "Preparing your export",
         "failed": "Couldn't export your data. Try again.",
         "shareTitle": "Your Lyftr export",
-        "saved": "Saved {{name}}"
+        "saved": "Saved {{name}}",
+        "takeOut": "Take everything out"
       },
       "import": {
-        "section": {
-          "title": "Import",
-          "footnote": "A CSV with one row per set. Workouts already in Lyftr are skipped.",
-          "label": "Import workouts (CSV)",
-          "description": "Bring in your history from a CSV"
-        },
         "busy": "Reading your file",
         "previewFailed": "Couldn't read that file. Try again.",
         "failed": "Couldn't import that file. Try again.",
@@ -311,6 +281,15 @@
           "elapsedAnnounce": "Still importing after {{minutes}} min",
           "leaveNote": "The import is still running. Stay on this page until it finishes.",
           "busy": "Importing…"
+        },
+        "bring": {
+          "title": "Bring workouts in",
+          "subtitle": "From a CSV file with one row per set.",
+          "skipped": "What is already here is skipped",
+          "skippedHint": "You can do it twice without doubles.",
+          "seeFirst": "You see everything first",
+          "seeFirstHint": "Nothing is written before you say so.",
+          "choose": "Choose the file"
         }
       }
     },
@@ -338,7 +317,10 @@
         "testAndSave": "Test & save"
       },
       "connected": "Connected · {{name}} v{{version}}",
-      "savedWithWarning": "Saved — {{message}}"
+      "savedWithWarning": "Saved — {{message}}",
+      "subtitle": "The machine this app talks to.",
+      "live": "connected",
+      "unencrypted": "not encrypted"
     },
     "library": {
       "title": "Exercise library",
@@ -373,12 +355,10 @@
       "label": "Sign out"
     },
     "privacy": {
-      "label": "Privacy policy",
-      "description": "What Lyftr does with your data"
+      "label": "Privacy policy"
     },
     "deleteAccount": {
       "label": "Delete account",
-      "description": "Permanently delete all your data",
       "sheetTitle": "Delete account?",
       "sheetMessage": "This permanently deletes your account and all of your data. This can't be undone. Enter your password to confirm.",
       "confirm": "Delete account",
@@ -390,6 +370,39 @@
         "label": "Replay onboarding",
         "detail": "Run the new-account flow again. Your saved answers are overwritten when you finish."
       }
+    },
+    "saveFailed": "That was not saved",
+    "saveFailedHint": "The setting is as it was.",
+    "training": {
+      "title": "Training",
+      "weightsIn": "Weights in",
+      "unitChanged": "Weights show in {{unit}} everywhere"
+    },
+    "food": {
+      "title": "Food",
+      "track": "Track food",
+      "hidden": "Hidden everywhere. Nothing is deleted.",
+      "targets": "Targets for a day"
+    },
+    "look": {
+      "title": "Look",
+      "colours": "Colours",
+      "system": "As the phone",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "yourData": {
+      "title": "Your data"
+    },
+    "about": {
+      "title": "About"
+    },
+    "plates": {
+      "title": "Plates I own",
+      "subtitle": "The buttons step by what you can really put on the bar, and the bars are drawn with these.",
+      "bar": "The bar",
+      "hint": "Untick what your gym does not have. Weights are in {{unit}}.",
+      "loadFailed": "Couldn't load your plates"
     }
   },
   "filters": {
@@ -795,16 +808,6 @@
       "notice": "This server is not accepting new accounts."
     },
     "tagline": "TRAIN · TRACK · PROGRESS",
-    "hero": {
-      "headline": "Log. Lift.",
-      "headlineAccent": "Progress.",
-      "description": "Your self-hosted fitness tracker. Track workouts, log food, monitor weight — all under your control, running on your own server.",
-      "features": {
-        "workouts": "Track workouts",
-        "food": "Log food + macros",
-        "progress": "See progress"
-      }
-    },
     "login": {
       "heading": "Welcome back",
       "subtitle": "Sign in to continue training.",

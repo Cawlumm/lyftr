@@ -16,7 +16,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 import { Button, Field, IconButton, MonthBars, PasswordField, ProportionBar } from '.'
-import { IconInput } from '../authui'
+import { AuthField } from '../authui'
 
 // The screen-reader names and roles C11/C12 introduced. Pinned explicitly (not a snapshot) so
 // dropping one fails with the name of the thing that went missing. The language is en
@@ -51,13 +51,13 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByPlaceholderText('Search').props.accessibilityLabel).toBeUndefined()
   })
 
-  it('IconInput names its TextInput from the label, not the upper-cased copy', async () => {
-    await render(<IconInput label="Email" icon="mail" value="" onChangeText={jest.fn()} />)
+  it('AuthField names its TextInput from the label, not the upper-cased copy', async () => {
+    await render(<AuthField label="Email" value="" onChangeText={jest.fn()} />)
     expect(screen.getByLabelText('Email')).toBeTruthy()
   })
 
-  it('IconInput fills its box, so iOS cannot clip the characters and the whole box takes the tap', async () => {
-    await render(<IconInput label="Confirm password" icon="lock" password value="" onChangeText={jest.fn()} />)
+  it('AuthField fills its box, so iOS cannot clip the characters and the whole box takes the tap', async () => {
+    await render(<AuthField label="Confirm password" password value="" onChangeText={jest.fn()} />)
     expect(StyleSheet.flatten(screen.getByLabelText('Confirm password').props.style).height).toBeGreaterThanOrEqual(44)
   })
 

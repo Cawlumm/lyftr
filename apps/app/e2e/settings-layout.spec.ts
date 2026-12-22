@@ -6,7 +6,7 @@ import { WIDTH_GROUPS, sweepWidths } from './widths'
 
 // Settings and the sign-in screens on wide web (C32). Settings is a centred max-w-2xl column of
 // grouped rows whose drill-ins are real links, with the web-only exercise-cache admin. Sign in
-// and register split at lg into a brand panel and the form; below lg they are the phone layout.
+// and register are one centred column at every width.
 const SIDEBAR = 240
 const SYNC = '**/api/v1/admin/sync-exercises**'
 
@@ -173,8 +173,6 @@ test.describe('settings', () => {
 test.describe('sign in and register', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  const brand = (page: Page) => page.getByText('Track workouts', { exact: true }).locator('visible=true')
-
   for (const widths of WIDTH_GROUPS) {
     test(`sign in and register do not scroll horizontally at ${widths.join('/')}px`, async ({ page }, testInfo) => {
       for (const path of ['/login', '/register']) {
@@ -184,37 +182,25 @@ test.describe('sign in and register', () => {
     })
   }
 
-  for (const width of [1024, 1280, 1920]) {
-    test(`at ${width} sign in is a split: the brand panel left, the form right`, async ({ page }) => {
-      await open(page, '/login', width)
+  for (const width of [768, 1024, 1280, 1920]) {
+    test(`at ${width} sign in is one centred 576px column @mobile`, async ({ page }) => {
+      await open(page, '/login', width, 844)
+      const main = await box(page.getByRole('main'))
+      expect(main.width).toBeLessThanOrEqual(576)
+      expect(main.width).toBeGreaterThanOrEqual(560)
+      expect(Math.abs(main.x + main.width / 2 - width / 2)).toBeLessThanOrEqual(2)
       const heading = await box(page.getByRole('heading', { level: 1 }))
-      const panel = await box(brand(page))
-      expect(panel.x + panel.width).toBeLessThan(width / 2)
-      expect(heading.x).toBeGreaterThan(width / 2)
-      expect((await box(page.getByRole('main'))).width).toBeLessThanOrEqual(400)
+      expect(heading.x).toBeGreaterThanOrEqual(main.x)
+      expect(heading.x + heading.width).toBeLessThanOrEqual(main.x + main.width)
     })
   }
 
   test('at 390 sign in is the phone layout: the column fills the window @mobile', async ({ page }) => {
     await open(page, '/login', 390, 844)
-    await expect(brand(page)).toHaveCount(0)
     const main = await box(page.getByRole('main'))
     expect(main.x).toBeLessThanOrEqual(1)
     expect(main.width).toBeGreaterThanOrEqual(388)
     expect((await box(page.getByRole('heading', { level: 1 }))).x).toBeLessThan(60)
-  })
-
-  // Below lg there is no panel: the form sits in the narrow (max-w-xl, 576px) column, centred.
-  test('at 768 sign in is a centred 576px column, no brand panel @mobile', async ({ page }) => {
-    await open(page, '/login', 768, 844)
-    await expect(brand(page)).toHaveCount(0)
-    const main = await box(page.getByRole('main'))
-    expect(main.width).toBeLessThanOrEqual(576)
-    expect(main.width).toBeGreaterThanOrEqual(560)
-    expect(Math.abs(main.x + main.width / 2 - 384)).toBeLessThanOrEqual(2)
-    const heading = await box(page.getByRole('heading', { level: 1 }))
-    expect(heading.x).toBeGreaterThanOrEqual(main.x)
-    expect(heading.x + heading.width).toBeLessThanOrEqual(main.x + main.width)
   })
 
   test('the fields carry browser autofill tokens', async ({ page }) => {
@@ -237,11 +223,11 @@ test.describe('sign in and register', () => {
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeFocused()
   })
 
-  test('the register link on the split goes to register, and Back returns', async ({ page }) => {
+  test('the register link goes to register, and Back returns', async ({ page }) => {
     await open(page, '/login', 1280)
     await page.getByRole('link', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/register$/)
-    await expect(brand(page)).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 }).locator('visible=true')).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/login$/)
   })
@@ -256,7 +242,7 @@ test.describe('sign in and register', () => {
   test.describe('reduced motion', () => {
     test.use({ reducedMotion: 'reduce' })
 
-    test('the split sign-in holds still', async ({ page }) => {
+    test('sign in holds still', async ({ page }) => {
       await open(page, '/login', 1280)
       expect(await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length)).toBe(0)
     })

@@ -1,6 +1,7 @@
 // The buttons of the bar and which folders under app/(tabs) light each one. The one place that knows
 // it: folders and addresses stayed when five tabs became four (programs and weight are their own
 // stacks without a button), so "which button is this" is asked here and nowhere else.
+import { useSettingsStore } from './lyftr'
 import { Apple, ChartLine, Dumbbell, House, type LucideIcon } from '../components/ui/icons'
 
 export type NavKey = 'home' | 'train' | 'food' | 'progress'
@@ -15,13 +16,20 @@ export interface NavTab {
   routes: readonly [string, ...string[]]
 }
 
-// Hiding food one day is a filter over this list; the bar shares its width among what is left.
 export const NAV_TABS: readonly NavTab[] = [
   { key: 'home', label: 'nav.home', icon: House, href: '/', routes: ['index'] },
   { key: 'train', label: 'nav.train', icon: Dumbbell, href: '/programs', routes: ['programs', 'workouts'] },
   { key: 'food', label: 'nav.food', icon: Apple, href: '/nutrition', routes: ['nutrition'] },
   { key: 'progress', label: 'nav.progress', icon: ChartLine, href: '/progress', routes: ['progress', 'weight'] },
 ]
+
+// With food not tracked its button goes, and the bar shares its width among what is left. The pages
+// stay where they are, and so does everything logged.
+export function useNavTabs(): readonly NavTab[] {
+  const hidden = useSettingsStore((s) => !!s.settings.food_hidden)
+  return hidden ? WITHOUT_FOOD : NAV_TABS
+}
+const WITHOUT_FOOD = NAV_TABS.filter((tab) => tab.key !== 'food')
 
 export const navTabFor = (route: string): NavTab | undefined => NAV_TABS.find((tab) => tab.routes.includes(route))
 

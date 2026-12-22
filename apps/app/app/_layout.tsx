@@ -1,7 +1,7 @@
 import '../src/lib/polyfills'
 import '../global.css'
 import { useEffect, useRef } from 'react'
-import { View } from 'react-native'
+import { Platform, useColorScheme, View } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -23,7 +23,7 @@ import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
 import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
-import { Loading } from '../src/components/ui'
+import { LaunchScreen } from '../src/components/auth/LaunchScreen'
 import { KeyboardRoot } from '../src/components/ui/KeyboardAvoid'
 import { WorkoutSessionLayer } from '../src/components/workouts/WorkoutSessionLayer'
 
@@ -114,6 +114,9 @@ export default function RootLayout() {
     if (needsOnboarding) expectRedirectedStack(workoutRunning)
   }, [needsOnboarding, workoutRunning])
   const { mode, isDark, colors } = useTheme()
+  const themeChoice = useThemeStore((s) => s.choice)
+  const setDeviceScheme = useThemeStore((s) => s.setDevice)
+  const deviceScheme = useColorScheme()
   useDocumentTitle(useSegments())
   // Warm the server-info cache while the session is restored, so screens that decide on a
   // server flag in their first render (the year-review banner) usually have it by then.
@@ -180,9 +183,14 @@ export default function RootLayout() {
 
   // Drive NativeWind's className theming from the same store the inline-styled
   // screens read, so `dark:`/CSS-var tokens flip together with useTheme().
+  // As the phone: NativeWind must be told so, or it keeps overriding the device's own setting and
+  // the app would only ever read its own choice back. The web has a class, which takes the mode.
   useEffect(() => {
-    colorScheme.set(mode)
-  }, [mode])
+    colorScheme.set(themeChoice === 'system' && Platform.OS !== 'web' ? 'system' : mode)
+  }, [mode, themeChoice])
+  useEffect(() => {
+    if (themeChoice === 'system' && (deviceScheme === 'light' || deviceScheme === 'dark')) setDeviceScheme(deviceScheme)
+  }, [themeChoice, deviceScheme, setDeviceScheme])
 
   return (
     <SafeAreaProvider>
@@ -200,7 +208,7 @@ export default function RootLayout() {
             <RootStack isAuthed={isAuthed && !undecided} needsOnboarding={needsOnboarding} workoutRunning={workoutRunning} />
           </View>
         ) : (
-          <Loading />
+          <LaunchScreen />
         )}
         {/* Always-mounted session UI (gym overlay + minimized pill), above the tabs so it
             covers the tab bar — mirrors web's Layout. Self-hides when authed/no session. */}

@@ -28,6 +28,8 @@ interface Props {
   onPress?: () => void
   /** The page a drill-in row opens: a real link on web, the same button on native. */
   href?: string
+  /** Said by a screen reader after the name, for a value drawn as pictures. */
+  accessibilityValue?: string
   /** Drill-in affordance. */
   chevron?: boolean
   /** Red label + red icon for delete/reset-style actions. */
@@ -57,6 +59,7 @@ export function SettingsRow({
   onPress,
   href,
   chevron,
+  accessibilityValue,
   destructive,
   divider,
 }: Props) {
@@ -97,7 +100,7 @@ export function SettingsRow({
   return (
     <View className={divider ? 'border-t border-surface-border' : ''}>
       {onPress ? (
-        <Pressable accessibilityRole="button" {...press} className={`rounded-lg ${PRESS.row} ${interactive('hover:bg-surface-muted', { inset: true })}`}>
+        <Pressable accessibilityRole="button" accessibilityLabel={accessibilityValue ? `${label}, ${accessibilityValue}` : undefined} {...press} className={`rounded-lg ${PRESS.row} ${interactive('hover:bg-surface-muted', { inset: true })}`}>
           {line}
         </Pressable>
       ) : (

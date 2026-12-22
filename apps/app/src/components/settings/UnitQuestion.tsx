@@ -2,10 +2,11 @@ import { useEffect, useId, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useTranslation, weightShort } from '@lyftr/shared'
+import * as Haptics from 'expo-haptics'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useUnitAsk, useUnitKnown } from '../../lib/useUnitKnown'
 import { Sheet, SheetHead } from '../ui/Sheet'
-import { SheetButton } from '../ui/SheetButton'
+import { interactive } from '../ui/interaction'
 import { AppText } from '../ui/Typography'
 
 // "Do you lift in kg or lb?", for a weight field that would otherwise guess. The answer is kept on
@@ -20,9 +21,14 @@ export function UnitQuestion({ titleId }: { titleId?: string }) {
         <AppText variant="body" color="secondary" className="mb-4">{t('unitQuestion.body')}</AppText>
         <View className="flex-row gap-3">
           {(['kg', 'lbs'] as const).map((unit) => (
-            <View key={unit} className="flex-1">
-              <SheetButton label={weightShort(unit)} variant="brandOutline" onPress={() => assumeUnit(unit)} />
-            </View>
+            <Pressable
+              key={unit}
+              accessibilityRole="button"
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); assumeUnit(unit) }}
+              className={`min-h-[96px] flex-1 items-center justify-center rounded-3xl bg-brand-500/10 active:opacity-70 ${interactive('hover:bg-brand-500/20')}`}
+            >
+              <AppText variant="title">{weightShort(unit)}</AppText>
+            </Pressable>
           ))}
         </View>
       </View>

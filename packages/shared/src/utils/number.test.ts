@@ -178,3 +178,20 @@ describe('formatNumber', () => {
     expect(formatNumber(80.26, { decimals: 0 })).toBe('80')
   })
 })
+
+describe('setStep with the plates owned', () => {
+  const step = (equipment: string, unit: string, sizes: number[]) => setStep('weight', { equipment, unit, plates: { bar: 45, sizes } })
+
+  it('a bar moves by a pair of the smallest plate', () => {
+    expect(step('barbell', 'lbs', [45, 25, 10])).toBe(20)
+    expect(step('barbell', 'lbs', [45, 2.5, 1.25])).toBe(2.5)
+    expect(step('e-z curl bar', 'kg', [20, 5])).toBe(10)
+  })
+
+  it('leaves what is not loaded with plates, and a set with none, as they were', () => {
+    expect(step('dumbbell', 'lbs', [10])).toBe(5)
+    expect(step('cable', 'kg', [10])).toBe(2.5)
+    expect(step('barbell', 'lbs', [])).toBe(5)
+    expect(step('barbell', 'kg', [])).toBe(2.5)
+  })
+})

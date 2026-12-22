@@ -5,7 +5,6 @@
   },
   "settings": {
     "title": "Ajustes",
-    "subtitle": "Preferencias y configuración de la cuenta",
     "language": {
       "label": "Idioma",
       "systemChoice": "Sistema ({{name}})",
@@ -13,7 +12,6 @@
       "noMatches": "Ningún idioma coincide"
     },
     "account": {
-      "title": "Cuenta",
       "name": {
         "label": "Nombre",
         "title": "Nombre",
@@ -34,9 +32,6 @@
         "signedOutElsewhere": "Aquí sigues con la sesión iniciada; en tus otros dispositivos se cerró la sesión.",
         "changeFailed": "No se pudo cambiar tu correo. Inténtalo de nuevo."
       },
-      "memberSince": {
-        "label": "Miembro desde"
-      },
       "password": {
         "label": "Contraseña",
         "description": "Al cambiarla, se cierra tu sesión en tus otros dispositivos",
@@ -50,18 +45,10 @@
         "changedBody": "Sigues con la sesión iniciada aquí. Se cerró la sesión en todos los demás dispositivos y necesitarán la contraseña nueva.",
         "changeFailed": "No se pudo cambiar tu contraseña. Inténtalo de nuevo."
       },
-      "backToSettings": "Volver a Ajustes"
-    },
-    "appearance": {
-      "title": "Apariencia",
-      "darkMode": {
-        "label": "Modo oscuro",
-        "description": "Usar el esquema de color oscuro"
-      }
+      "backToSettings": "Volver a Ajustes",
+      "since": "Con Lyftr desde {{when}}"
     },
     "workout": {
-      "title": "Entrenamiento",
-      "footnote": "El descanso predeterminado se aplica a los ejercicios nuevos · el descanso de cada ejercicio lo reemplaza.",
       "layout": {
         "list": "Una lista",
         "gym": "Una serie"
@@ -75,10 +62,7 @@
       },
       "defaultRest": {
         "label": "Descanso predeterminado",
-        "preset": "{{seconds}} s",
-        "customLabel": "Segundos de descanso personalizados",
-        "decrease": "Reducir el descanso en 5 segundos",
-        "increase": "Aumentar el descanso en 5 segundos"
+        "other": "Otro"
       },
       "lessMotion": {
         "label": "Menos movimiento al entrenar",
@@ -105,22 +89,13 @@
       },
       "save": "Guardar objetivos",
       "saveFailed": "No se pudieron guardar los objetivos",
-      "title": "Unidades y objetivos",
-      "footnote": "La unidad de peso se aplica al instante en toda la app. Los objetivos de nutrición determinan los anillos del panel.",
       "loadFailedHint": "Son tus objetivos y unidades guardados, así que no los adivinaremos. Todo lo demás aquí sigue funcionando.",
       "saved": "Objetivos guardados",
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
     "data": {
-      "group": "Datos",
-      "title": "Importar y exportar",
       "subtitle": "Tus datos son tuyos",
-      "row": {
-        "label": "Importar y exportar",
-        "description": "Descarga tus entrenos, peso y comidas"
-      },
       "export": {
-        "title": "Exportar",
         "footnote": "El JSON es la copia exacta de tus datos. El CSV solo incluye entrenos, y Lyftr puede volver a importarlo. Las fotos de ejercicios no se incluyen.",
         "json": {
           "label": "Exportar todo (JSON)",
@@ -133,15 +108,10 @@
         "busy": "Preparando tu exportación",
         "failed": "No se pudieron exportar tus datos. Inténtalo de nuevo.",
         "shareTitle": "Tu exportación de Lyftr",
-        "saved": "Guardado {{name}}"
+        "saved": "Guardado {{name}}",
+        "takeOut": "Llevarme todo"
       },
       "import": {
-        "section": {
-          "title": "Importar",
-          "footnote": "Un CSV con una fila por serie. Los entrenos que ya están en Lyftr se omiten.",
-          "label": "Importar entrenos (CSV)",
-          "description": "Trae tu historial desde un CSV"
-        },
         "busy": "Leyendo tu archivo",
         "previewFailed": "No se pudo leer ese archivo. Inténtalo de nuevo.",
         "failed": "No se pudo importar ese archivo. Inténtalo de nuevo.",
@@ -336,6 +306,15 @@
           "elapsedAnnounce": "Sigue importando, van {{minutes}} min",
           "leaveNote": "La importación sigue en curso. Quédate en esta página hasta que termine.",
           "busy": "Importando…"
+        },
+        "bring": {
+          "title": "Traer entrenos",
+          "subtitle": "Desde un archivo CSV con una fila por serie.",
+          "skipped": "Lo que ya está aquí se salta",
+          "skippedHint": "Puedes hacerlo dos veces sin duplicados.",
+          "seeFirst": "Primero lo ves todo",
+          "seeFirstHint": "No se escribe nada hasta que lo digas.",
+          "choose": "Elegir el archivo"
         }
       }
     },
@@ -363,7 +342,10 @@
         "testAndSave": "Probar y guardar"
       },
       "connected": "Conectado · {{name}} v{{version}}",
-      "savedWithWarning": "Guardado — {{message}}"
+      "savedWithWarning": "Guardado — {{message}}",
+      "subtitle": "La máquina con la que habla esta app.",
+      "live": "conectado",
+      "unencrypted": "sin cifrar"
     },
     "library": {
       "title": "Biblioteca de ejercicios",
@@ -400,12 +382,10 @@
       "label": "Cerrar sesión"
     },
     "privacy": {
-      "label": "Política de privacidad",
-      "description": "Qué hace Lyftr con tus datos"
+      "label": "Política de privacidad"
     },
     "deleteAccount": {
       "label": "Eliminar cuenta",
-      "description": "Elimina permanentemente todos tus datos",
       "sheetTitle": "¿Eliminar la cuenta?",
       "sheetMessage": "Esto elimina permanentemente tu cuenta y todos tus datos. No se puede deshacer. Escribe tu contraseña para confirmar.",
       "confirm": "Eliminar cuenta",
@@ -417,6 +397,39 @@
         "label": "Repetir la introducción",
         "detail": "Vuelve a ejecutar el flujo de cuenta nueva. Tus respuestas guardadas se sobrescriben al terminar."
       }
+    },
+    "saveFailed": "No se ha guardado",
+    "saveFailedHint": "El ajuste sigue como estaba.",
+    "training": {
+      "title": "Entreno",
+      "weightsIn": "Pesos en",
+      "unitChanged": "Los pesos se ven en {{unit}} en todas partes"
+    },
+    "food": {
+      "title": "Comida",
+      "track": "Registrar comida",
+      "hidden": "Oculta en todas partes. No se borra nada.",
+      "targets": "Metas del día"
+    },
+    "look": {
+      "title": "Aspecto",
+      "colours": "Colores",
+      "system": "Como el teléfono",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "yourData": {
+      "title": "Tus datos"
+    },
+    "about": {
+      "title": "Acerca de"
+    },
+    "plates": {
+      "title": "Mis discos",
+      "subtitle": "Los botones avanzan según lo que de verdad puedes poner en la barra, y las barras se dibujan con estos.",
+      "bar": "La barra",
+      "hint": "Desmarca lo que tu gimnasio no tiene. Los pesos están en {{unit}}.",
+      "loadFailed": "No se han podido cargar tus discos"
     }
   },
   "filters": {
@@ -829,16 +842,6 @@
       "notice": "Este servidor no acepta cuentas nuevas."
     },
     "tagline": "ENTRENA · REGISTRA · PROGRESA",
-    "hero": {
-      "headline": "Registra. Levanta.",
-      "headlineAccent": "Progresa.",
-      "description": "Tu app de fitness autoalojada. Registra entrenamientos, comidas y peso — todo bajo tu control, en tu propio servidor.",
-      "features": {
-        "workouts": "Registra entrenamientos",
-        "food": "Registra comidas + macros",
-        "progress": "Mira tu progreso"
-      }
-    },
     "login": {
       "heading": "Hola de nuevo",
       "subtitle": "Inicia sesión para seguir entrenando.",

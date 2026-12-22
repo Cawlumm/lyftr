@@ -83,7 +83,7 @@ test.describe('axe: no structural violations', () => {
     })
   })
 
-  for (const path of ['/', '/workouts', '/settings', '/settings/password']) {
+  for (const path of ['/', '/workouts', '/settings', '/settings/password', '/settings/plates', '/settings/server']) {
     test(`${path}`, async ({ page }) => {
       await page.goto(path)
       expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
