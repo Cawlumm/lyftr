@@ -29,8 +29,8 @@ import {
   type LastTimes,
   type OutboxEntry,
   type SessionOwner,
-  applyProgramOp, applyWorkoutChange, createEditQueues, sameProgramRow, sameWorkoutRow, sendProgramOp, sendWorkoutChange,
-  type ProgramEditApi,
+  applyProgramOp, applyWorkoutChange, createEditQueues, sameProgramRow, sameWorkoutRow, savesWhole, sendProgramOp, sendWorkoutChange,
+  type ProgramEditApi, type ProgramOp,
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -226,11 +226,24 @@ export const editQueues = createEditQueues({
   storage,
   // Nobody signed in is an owner of its own (0), so a page always has a queue and no one's is it.
   owner: () => ({ user_id: useAuthStore.getState().user?.id ?? 0, server_url: useServerStore.getState().serverUrl }),
+  ask: async (kind) => {
+    const answer = await testServerConnection(useServerStore.getState().serverUrl)
+    return answer.ok ? !!answer.info[kind === 'program' ? 'program_edits' : 'workout_edits'] : undefined
+  },
   kinds: {
-    workout: { apply: applyWorkoutChange, same: sameWorkoutRow, send: (doc, change, parts) => sendWorkoutChange(client.workoutAPI, doc, change, parts) },
-    program: { apply: applyProgramOp, same: sameProgramRow, send: (doc, op, parts) => sendProgramOp(client.programAPI as ProgramEditApi, doc, op, parts) },
+    workout: { apply: applyWorkoutChange, same: sameWorkoutRow, whole: savesWhole, send: (doc, change, parts) => sendWorkoutChange(client.workoutAPI, doc, change, parts) },
+    program: { apply: applyProgramOp, same: sameProgramRow, whole: (op: ProgramOp, parts) => !parts && op.t !== 'resolve', send: (doc, op, parts) => sendProgramOp(client.programAPI as ProgramEditApi, doc, op, parts) },
   },
 })
+// Deleted from wherever it was: what waited for it goes too.
+for (const [kind, api] of [['program', client.programAPI], ['workout', client.workoutAPI]] as const) {
+  const remove = api.delete
+  api.delete = async (id: number) => {
+    const answer = await remove(id)
+    await editQueues.remove(kind, id)
+    return answer
+  }
+}
 
 // The one way the app asks the outboxes to try now (triggers, pull-to-refresh, Upload now).
 // Safe to call at any time: signed out or empty it returns without a request, and a flush

@@ -39,11 +39,12 @@ export function useUploadCounts() {
   const edits = useSyncExternalStore(editQueues.subscribe, editQueues.pending, editQueues.pending)
   const workouts = usePendingUploads()
   const logs = useLogUploads()
+  const refused = useSyncExternalStore(editQueues.subscribe, editQueues.refused, editQueues.refused).length
   const serverUrl = useServerStore((s) => s.serverUrl)
   return useMemo(() => {
     const { waiting, needsFix } = countUploads([...workouts, ...logs], serverUrl)
-    return { waiting: waiting + edits, needsFix }
-  }, [workouts, logs, serverUrl, edits])
+    return { waiting: waiting + edits, needsFix: needsFix + refused }
+  }, [workouts, logs, serverUrl, edits, refused])
 }
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)

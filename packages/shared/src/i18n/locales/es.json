@@ -517,7 +517,15 @@
       "moreLabel": "Mostrar {{count}} más",
       "less": "Mostrar menos"
     },
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "edits": {
+      "row": "Lo que cambiaste ya no está, así que ese cambio no se guardó.",
+      "signal": "Ese cambio necesita señal. No se cambió nada.",
+      "deleted": "Se eliminó en otro lugar, así que sus cambios no se guardaron.",
+      "unsaved": "Aún sin enviar, y este teléfono no pudo guardarlo. Deja la app abierta hasta que se envíe.",
+      "discard": "Descartar estos cambios",
+      "refused": "{{name}}: un cambio no se guardó"
+    }
   },
   "bodyMap": {
     "map": "Mapa",
@@ -1027,7 +1035,7 @@
       "useAll": "Usar todos",
       "keepAll": "Mantener los pesos anteriores",
       "later": "Luego",
-      "waiting": "Sin señal. Los cambios de este programa esperan en este teléfono. Copiarlo o eliminarlo necesita conexión.",
+      "waiting": "Aún sin enviar. Los cambios de este programa esperan en este teléfono. Copiarlo o eliminarlo necesita conexión.",
       "start": "Empezar {{name}}",
       "undo": {
         "info": "Programa cambiado",
@@ -1578,7 +1586,7 @@
       "setRemoved": "Serie quitada",
       "exerciseAdded": "Ejercicio agregado",
       "exerciseRemoved": "Ejercicio quitado",
-      "waiting": "El servidor no responde. Tus cambios esperan en este teléfono. Para eliminar hace falta señal.",
+      "waiting": "Aún sin enviar. Tus cambios esperan en este teléfono. Para eliminar hace falta señal.",
       "share": "Compartir",
       "shareImage": "Compartir imagen",
       "saveImage": "Guardar imagen",

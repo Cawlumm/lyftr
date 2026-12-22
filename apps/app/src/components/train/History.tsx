@@ -15,6 +15,7 @@ import { PendingWorkoutRow, PendingWorkouts } from '../workouts/PendingWorkoutRo
 import { WorkoutsSkeleton } from '../workouts/WorkoutsSkeleton'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
 import { useStableCallback } from '../../hooks/useStableCallback'
+import { EditNotices } from './EditNotices'
 import { flushOutbox, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { pendingAsWorkout, usePendingUploads } from '../../lib/pendingUploads'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
@@ -270,6 +271,7 @@ export function History() {
   const header = (
     <View className="gap-3 pt-4">
       <TrainHeader part="history" action={actions} />
+      <EditNotices />
       {searching ? (
         <SearchField autoFocus value={search} onChangeText={setSearch} loading={refreshing} placeholder={t('workouts.list.searchPlaceholder')} />
       ) : null}

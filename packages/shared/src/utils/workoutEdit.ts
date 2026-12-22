@@ -1,5 +1,6 @@
 import type { ActiveSessionExercise, Set as WorkoutSet, UpdateWorkoutInfoRequest, Workout, WorkoutExercise, WorkoutSets } from '../types'
 import { workoutDay } from './dateUtils'
+import { EditError, rowKeys } from './rowKeys'
 import { normaliseSupersets } from './supersets'
 import { uuidV4 } from './uuid'
 
@@ -25,20 +26,38 @@ export type WorkoutChange =
   | { t: 'rows'; rows: { key: string; group: number | null }[] }
   | { t: 'exercise'; ex: string; patch: { notes?: string; rest_seconds?: number } }
 
-/** `held`: the copy already open, whose rows keep the keys a change may be naming them by: by id,
- *  and by place where a save of the whole workout gave a row a new one. */
-export const editableWorkout = (w: Workout, held?: EditableWorkout): EditableWorkout => ({
-  ...w,
-  exercises: (w.exercises ?? []).map((ex, i) => {
-    const was = held?.exercises.find((e) => e.id === ex.id)
-      ?? (held?.exercises[i]?.exercise_id === ex.exercise_id ? held.exercises[i] : undefined)
-    return {
+/** `held`: the copy already open, whose rows keep their names (by id or client_id, never by place). */
+export const editableWorkout = (w: Workout, held?: EditableWorkout): EditableWorkout => {
+  const key = rowKeys((held?.exercises ?? []).flatMap((e) => [['e', e] as const, ...e.sets.map((s) => ['s', s] as const)]))
+  return {
+    ...w,
+    exercises: (w.exercises ?? []).map((ex) => ({ ...ex, key: key('e', ex), sets: (ex.sets ?? []).map((s) => ({ ...s, key: key('s', s) })) })),
+  }
+}
+
+// The answer to a save of the whole of `sent`: the same rows in the same places, under new ids.
+const answered = (w: Workout, sent: EditableWorkout): EditableWorkout => {
+  const read = editableWorkout(w, sent)
+  return {
+    ...read,
+    exercises: read.exercises.map((ex, i) => ({
       ...ex,
-      key: was?.key ?? `e${ex.id ?? i}`,
-      sets: (ex.sets ?? []).map((s, j) => ({ ...s, key: (was?.sets.find((o) => o.id === s.id) ?? was?.sets[j])?.key ?? `s${s.id ?? `${i}.${j}`}` })),
-    }
-  }),
-})
+      key: sent.exercises[i]?.key ?? ex.key,
+      sets: ex.sets.map((s, j) => ({ ...s, key: sent.exercises[i]?.sets[j]?.key ?? s.key })),
+    })),
+  }
+}
+
+// Whether what a change is about is still there. A removal of what is gone has nothing left to do.
+function lacks(w: EditableWorkout, c: WorkoutChange): boolean {
+  if (c.t !== 'set' && c.t !== 'addSet' && c.t !== 'exercise') return false
+  const block = w.exercises.find((ex) => ex.key === c.ex)
+  return !block || (c.t === 'set' && !block.sets.some((s) => s.key === c.set))
+}
+
+/** Changes no server makes on their own, and every change on an older one: the whole workout is saved. */
+export const savesWhole = (c: WorkoutChange, parts: boolean): boolean =>
+  !parts || c.t === 'addExercise' || c.t === 'removeExercise' || c.t === 'rows' || c.t === 'exercise'
 
 /** Whether `next` changes what `was` did. */
 export const sameWorkoutRow = (was: WorkoutChange, next: WorkoutChange): boolean => {
@@ -137,10 +156,8 @@ export const workoutUpdateRequest = (w: EditableWorkout) => ({
   })),
 })
 
-// The answer's rows under the keys they had.
-const keyed = (sets: WorkoutSet[], were: EditSet[]): EditSet[] => sets.map((s, i) => ({ ...s, key: were[i]?.key ?? `s${s.id}` }))
-
 export interface WorkoutWrites {
+  get: (id: number) => Promise<Workout>
   updateInfo: (id: number, data: UpdateWorkoutInfoRequest) => Promise<Omit<Workout, 'exercises'>>
   addSet: (id: number, workoutExerciseId: number, data: SetPatch & { client_id?: string; set_number?: number }) => Promise<WorkoutSets>
   updateSet: (id: number, setId: number, data: SetPatch) => Promise<WorkoutSets>
@@ -149,39 +166,35 @@ export interface WorkoutWrites {
 }
 
 /** Sends one change and answers the server's workout after it. `parts`: the server changes one part
- *  at a time (/info `workout_edits`); without it, and for a whole exercise, everything is sent. */
+ *  at a time (/info `workout_edits`). A whole save is made of what the server holds now, read first,
+ *  so nothing changed elsewhere is written over with an old value. */
 export async function sendWorkoutChange(api: WorkoutWrites, confirmed: EditableWorkout, c: WorkoutChange, parts: boolean): Promise<EditableWorkout> {
-  const next = applyWorkoutChange(confirmed, c)
-  if (!parts || c.t === 'addExercise' || c.t === 'removeExercise' || c.t === 'rows' || c.t === 'exercise') {
-    const saved = await api.update(confirmed.id, workoutUpdateRequest(next))
-    return {
-      ...saved,
-      exercises: (saved.exercises ?? []).map((ex, i) => ({
-        ...ex,
-        key: next.exercises[i]?.key ?? `e${ex.id}`,
-        sets: keyed(ex.sets ?? [], next.exercises[i]?.sets ?? []),
-      })),
-    }
-  }
+  const whole = savesWhole(c, parts)
+  const now = whole ? editableWorkout(await api.get(confirmed.id), confirmed) : confirmed
+  if (lacks(now, c)) throw new EditError('row')
+  const next = applyWorkoutChange(now, c)
+  if (whole) return answered(await api.update(now.id, workoutUpdateRequest(next)), next)
   if (c.t === 'info') {
-    const { exercises: _none, ...saved } = await api.updateInfo(confirmed.id, {
+    const { exercises: _none, ...saved } = await api.updateInfo(now.id, {
       ...c.patch,
-      ...(c.patch.started_at && confirmed.tz_offset_minutes != null ? { tz_offset_minutes: confirmed.tz_offset_minutes } : {}),
+      ...(c.patch.started_at && now.tz_offset_minutes != null ? { tz_offset_minutes: now.tz_offset_minutes } : {}),
     }) as Workout
     return { ...next, ...saved, exercises: next.exercises }
   }
-  const block = confirmed.exercises.find((ex) => ex.key === c.ex)
+  if (c.t !== 'set' && c.t !== 'addSet' && c.t !== 'removeSet') return next
+  const block = now.exercises.find((ex) => ex.key === c.ex)
   const set = c.t === 'addSet' ? undefined : block?.sets.find((s) => s.key === c.set)
-  // Its row never reached the server (the change that made it was refused).
-  if (!block?.id || (c.t !== 'addSet' && !set?.id)) return confirmed
+  // Gone already, or never there: nothing to remove.
+  if (c.t === 'removeSet' && !set?.id) return next
+  if (!block?.id || (c.t === 'set' && !set?.id)) throw new EditError('row')
   const answer = c.t === 'addSet'
-    ? await api.addSet(confirmed.id, block.id, { ...c.values, client_id: c.key, set_number: c.at + 1 })
+    ? await api.addSet(now.id, block.id, { ...c.values, client_id: c.key, set_number: c.at + 1 })
     : c.t === 'set'
-      ? await api.updateSet(confirmed.id, set!.id!, c.patch)
-      : await api.removeSet(confirmed.id, set!.id!)
+      ? await api.updateSet(now.id, set!.id!, c.patch)
+      : await api.removeSet(now.id, set!.id!)
   if (!answer.workout_exercise_id) return next
-  const were = next.exercises.find((ex) => ex.key === c.ex)!.sets
-  return onExercise(next, c.ex, (ex) => ({ ...ex, sets: keyed(answer.sets ?? [], were) }))
+  const key = rowKeys(next.exercises.find((ex) => ex.key === c.ex)!.sets.map((s) => ['s', s] as const))
+  return onExercise(next, c.ex, (ex) => ({ ...ex, sets: (answer.sets ?? []).map((s) => ({ ...s, key: key('s', s) })) }))
 }
 
 /** A finished workout as one to do now: the same exercises and sets, nothing ticked. */

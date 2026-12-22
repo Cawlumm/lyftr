@@ -12,7 +12,7 @@ export function useWorkoutEdits(id: number) {
   const edits = useQueuedEdits<EditableWorkout, WorkoutChange>('workout', id, {
     read: async (held) => editableWorkout(await client.workoutAPI.get(id), held),
     undoOf: undoOfWorkoutChange,
-    parts: !!info?.workout_edits,
+    parts: info ? !!info.workout_edits : undefined,
   })
   const [summary, setSummary] = useState<WorkoutSummary | null>(null)
 

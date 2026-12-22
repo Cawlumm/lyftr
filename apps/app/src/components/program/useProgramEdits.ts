@@ -8,7 +8,7 @@ export function useProgramEdits(id: number) {
   const edits = useQueuedEdits<EditableProgram, ProgramOp>('program', id, {
     read: async (held) => editableProgram(await client.programAPI.get(id), held),
     undoOf: undoOfProgramOp,
-    parts: !!info?.program_edits,
+    parts: info ? !!info.program_edits : undefined,
   })
   return { ...edits, program: edits.doc }
 }

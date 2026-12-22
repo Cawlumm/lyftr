@@ -33,7 +33,7 @@ import {
   type ToastVariant,
 } from '../../../src/components/ui'
 import { TargetsSheet } from '../../../src/components/food/TargetsSheet'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useServerStore, useThemeStore, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../../../src/lib/lyftr'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useServerStore, useThemeStore, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession, editQueues } from '../../../src/lib/lyftr'
 import { serverHost } from '../../../src/lib/pendingUploads'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
@@ -145,6 +145,7 @@ export default function SettingsScreen() {
       await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
       await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
       await useSettingsStore.getState().dropOnboarding()
+      await editQueues.removeForUser(user.id)
     }
     // Their workout in progress is theirs alone and can never be finished now.
     useWorkoutSession.getState().cancelSession()

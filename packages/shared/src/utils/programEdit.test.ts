@@ -1,9 +1,9 @@
 import type { Program, ProgramChange } from '../types'
 import {
-  applyProgramOp, editableProgram, sendProgramOp, undoOfProgramOp,
+  applyProgramOp, editableProgram, sameProgramRow, sendProgramOp, undoOfProgramOp,
   type EditableProgram, type ProgramEditApi, type ProgramOp,
 } from './programEdit'
-import { createWriteQueue } from './writeQueue'
+import { createEditQueues, type EditQueue } from '../stores/editQueues'
 
 const ex = (id: number, name: string) => ({ id, name, muscle_group: 'chest', tracking_type: 'weight_reps' })
 const set = (id: number, weight = 100) => ({ id, set_number: 1, target_reps: 8, target_weight: weight })
@@ -60,9 +60,21 @@ function fakeServer() {
   return { api, calls, now: () => p }
 }
 
-const queueOf = (api: ProgramEditApi, parts: boolean) => createWriteQueue<EditableProgram, ProgramOp>({
-  doc: editableProgram(program()), apply: applyProgramOp, send: (doc, op) => sendProgramOp(api, doc, op, parts),
-})
+const phone = () => {
+  let kept: string | null = null
+  return { get: async () => kept, set: async (_k: string, v: string) => { kept = v }, remove: async () => { kept = null } }
+}
+const me = { user_id: 1, server_url: '' }
+
+function queueOf(api: ProgramEditApi, parts: boolean): EditQueue<EditableProgram, ProgramOp> {
+  const queues = createEditQueues({
+    storage: phone(),
+    owner: () => me,
+    kinds: { program: { apply: applyProgramOp, same: sameProgramRow, whole: () => !parts, send: (doc: EditableProgram, op: ProgramOp) => sendProgramOp(api, doc, op, parts) } },
+  })
+  return queues.open<EditableProgram, ProgramOp>('program', 3, editableProgram(program()), parts)!
+}
+
 const names = (p: EditableProgram, d = 0) => p.days[d].exercises.map((r) => r.exercise_id)
 const reps = (p: EditableProgram, at: number, value: number): ProgramOp => ({
   t: 'row', day: p.days[0].key, row: p.days[0].exercises[at].key,
@@ -96,13 +108,13 @@ describe('a program changed one part at a time', () => {
 
   it('puts a refused change back and says why', async () => {
     const { api } = fakeServer()
-    const refused = { response: { status: 422 } }
+    const refused = { response: { status: 422, data: { error: 'no', code: 'INVALID' } } }
     api.updateExercise = async () => { throw refused }
     const q = queueOf(api, true)
     q.push(reps(q.state().view, 1, 3))
     await q.settled()
     expect(q.state().view.days[0].exercises[1].sets[0].target_reps).toBe(8)
-    expect(q.state().failure).toBe(refused)
+    expect(q.state().failure).toEqual(refused)
   })
 
   it('keeps changes without signal and sends them in order when it is back', async () => {

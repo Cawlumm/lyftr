@@ -55,16 +55,21 @@ it("moves a workout by days from its own day, whoever is reading", () => {
   expect(movedToDay(raw, '2026-03-08')).toBe('2026-03-08T23:30:00.000Z')
 })
 
-const api = () => ({
+// The server keeps what was last saved, and names an added set by the id it was sent with.
+const api = () => {
+  let held: unknown = raw
+  return ({
+  get: jest.fn(async () => held),
   updateInfo: jest.fn(async (_id, data) => ({ ...raw, exercises: undefined, ...data })),
-  addSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 1, sets: [set(101, 185.188), set(300, 100), set(102, 190)] })),
+  addSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 1, sets: [set(101, 185.188), { ...set(300, 100), client_id: 'new' }, set(102, 190)] })),
   updateSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 1, sets: [set(101, 200), set(102, 190)] })),
   removeSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 0, sets: [] })),
-  update: jest.fn(async (_id, data) => ({
+  update: jest.fn(async (_id, data) => (held = {
     ...raw, ...data,
     exercises: data.exercises.map((e: any, i: number) => ({ ...e, id: 900 + i, exercise: {}, sets: e.sets.map((s: any, j: number) => ({ ...s, id: 1000 + i * 10 + j })) })),
   })),
 }) as any
+}
 
 it('asks for one part where the server can, and keeps each row its key', async () => {
   const a = api()
@@ -93,10 +98,10 @@ it('adds or removes a whole exercise through the full update even where parts ar
   expect(a.update.mock.calls[0][1].exercises).toHaveLength(1)
 })
 
-it('sends nothing for a row that never reached the server', async () => {
+it('says so, and sends nothing, for a row that is not there', async () => {
   const a = api()
   const start = doc()
-  expect(await sendWorkoutChange(a, start, { t: 'set', ex: 'e1', set: 'gone', patch: { reps: 1 } }, true)).toBe(start)
+  await expect(sendWorkoutChange(a, start, { t: 'set', ex: 'e1', set: 'gone', patch: { reps: 1 } }, true)).rejects.toMatchObject({ edit: 'row' })
   expect(a.updateSet).not.toHaveBeenCalled()
 })
 
@@ -117,11 +122,12 @@ it('sends a new order, superset, rest or note with everything, having no request
   expect(a.update.mock.calls[1][1].exercises[1]).toMatchObject({ exercise_id: 11, rest_seconds: 45 })
 })
 
-it('keeps the keys of the copy already open when a read lands', () => {
+it('keeps the names of rows by id when a read lands, and never hands one to another row', () => {
   const read = (first: number) => ({ id: 1, exercises: [{ id: first, exercise_id: 7, sets: [{ id: first + 1, set_number: 1, reps: 5, weight: 100 }] }] }) as never
   const held = editableWorkout(read(10))
-  // A save of the whole workout gave every row a new id.
+  expect(editableWorkout(read(10), held).exercises[0].sets[0].key).toBe(held.exercises[0].sets[0].key)
+  // Saved whole by another device: other rows, so other names.
   const again = editableWorkout(read(20), held)
-  expect(again.exercises[0].key).toBe(held.exercises[0].key)
-  expect(again.exercises[0].sets[0].key).toBe(held.exercises[0].sets[0].key)
+  expect(again.exercises[0].key).toBe('e20')
+  expect(again.exercises[0].sets[0].key).toBe('s21')
 })
