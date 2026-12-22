@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated as RNAnimated, Modal, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderHandlers } from 'react-native'
-import Animated, { Keyframe, SlideInDown } from 'react-native-reanimated'
+import Animated, { Keyframe } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import * as Haptics from 'expo-haptics'
@@ -98,7 +98,9 @@ export function Sheet({
   // Swipe down on the grabber to dismiss. PanResponder rather than gesture-handler: a Modal is
   // its own native root, and gesture-handler needs a root view inside it to receive touches.
   // Only the grabber zone listens, so a ScrollView inside the sheet keeps its own scrolling.
-  const dragY = useRef(new RNAnimated.Value(0)).current
+  // It carries the way in and out as well: a second animation library on the same view lost the sheet
+  // below the screen on an iPhone when its frame changed on the way in.
+  const dragY = useRef(new RNAnimated.Value(windowHeight)).current
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const durationRef = useRef(duration)
@@ -130,12 +132,14 @@ export function Sheet({
     const to = (value: RNAnimated.Value, toValue: number) =>
       RNAnimated.timing(value, { toValue, duration: durationRef.current(SHEET.close), useNativeDriver: nativeDriver() })
     if (open) {
-      dragY.setValue(0)
+      if (reduced) dragY.setValue(0)
+      else RNAnimated.timing(dragY, { toValue: 0, duration: SHEET.open, easing: EASING.enter, useNativeDriver: nativeDriver() }).start()
       to(veil, 1).start()
       return
     }
     if (reduced) {
       veil.setValue(0)
+      dragY.setValue(sheetHeight.current)
       setShown(false)
       return
     }
@@ -233,26 +237,24 @@ export function Sheet({
               </View>
             </RNAnimated.View>
           ) : (
-            <Animated.View style={{ flexShrink: 1 }} entering={reduced ? undefined : SlideInDown.duration(SHEET.open).easing(EASING.enter)}>
-              <RNAnimated.View
-                onLayout={(e) => {
-                  sheetHeight.current = e.nativeEvent.layout.height
-                  onHeight?.(e.nativeEvent.layout.height)
-                }}
-                style={{ flexShrink: 1, transform: [{ translateY: dragY }] }}
+            <RNAnimated.View
+              onLayout={(e) => {
+                sheetHeight.current = e.nativeEvent.layout.height
+                onHeight?.(e.nativeEvent.layout.height)
+              }}
+              style={{ flexShrink: 1, transform: [{ translateY: dragY }] }}
+            >
+              <SheetSurface
+                style={{ paddingBottom: insets.bottom + bottomInset, backgroundColor: sky[2], maxHeight: windowHeight * 0.94, flexShrink: 1 }}
+                className="overflow-hidden rounded-t-[34px] pt-[22px]"
               >
-                <SheetSurface
-                  style={{ paddingBottom: insets.bottom + bottomInset, backgroundColor: sky[2], maxHeight: windowHeight * 0.94, flexShrink: 1 }}
-                  className="overflow-hidden rounded-t-[34px] pt-[22px]"
-                >
-                  {/* Grabber — signals a dismissible sheet, and is the handle you swipe down. */}
-                  <View testID="sheet-grabber" {...pan.panHandlers} className="absolute left-0 right-0 top-0 z-10 h-[22px] items-center pt-2">
-                    <View className="h-[5px] w-[38px] rounded-full bg-tx-muted/40" />
-                  </View>
-                  {surface}
-                </SheetSurface>
-              </RNAnimated.View>
-            </Animated.View>
+                {/* Grabber — signals a dismissible sheet, and is the handle you swipe down. */}
+                <View testID="sheet-grabber" {...pan.panHandlers} className="absolute left-0 right-0 top-0 z-10 h-[22px] items-center pt-2">
+                  <View className="h-[5px] w-[38px] rounded-full bg-tx-muted/40" />
+                </View>
+                {surface}
+              </SheetSurface>
+            </RNAnimated.View>
           )}
         </SheetBackdrop>
       </KeyboardAvoid>
