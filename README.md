@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Lyftr: workout and nutrition tracking on your own server, shown on a phone and a desktop browser" width="100%" />
+  <img src="docs/banner.png" alt="The word lyftr beside the kettlebell mascot holding a loaded barbell" width="100%" />
 </p>
 
 <p align="center">
@@ -36,6 +36,9 @@ with a rest timer, and keep nutrition and bodyweight next to your training. Ever
 lives in a single SQLite file on your server.
 
 No subscription, no cloud account. The database is already yours, and Settings can export it all as JSON or your workouts as a CSV with one row per set.
+Settings can also import workout history from a CSV with one row per set. It takes in workouts only, and the JSON export cannot be loaded back in yet.
+
+A new account answers three questions and gets a first plan to start from.
 
 <p align="center">
   <img src="docs/media/tour-desktop.gif" alt="A 14-second tour of Lyftr in a desktop browser: the dashboard and its charts, a push/pull/legs program, logging a set in Gym Mode with the rest timer counting down, the nutrition diary, and the bodyweight trend chart" width="100%" />
@@ -45,7 +48,7 @@ No subscription, no cloud account. The database is already yours, and Settings c
 
 | | |
 |---|---|
-| **Workouts** | Exercise library of 800+ exercises with photos and instructions, from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db), a program builder, and set-by-set logging with a rest timer |
+| **Workouts** | Exercise library of 800+ exercises with photos and instructions, from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db), a program builder, your own exercises, and set-by-set logging with supersets, cardio and timed sets, RPE and a rest timer. A workout finished without signal is saved on the phone and sent later |
 | **Gym Mode** | One exercise at a time with large controls; a focused dialog on desktop, full screen on a phone |
 | **Progress** | Personal bests and a weight-progression chart per exercise, a muscle diagram, and a dashboard with volume trend, muscle balance and a 12-week consistency heatmap |
 | **Nutrition** | Calories and macros against your own targets, food search and barcode scanning (via Open Food Facts), macro trends |
@@ -55,7 +58,7 @@ No subscription, no cloud account. The database is already yours, and Settings c
 
 ## Quick start
 
-No clone, no build, just Docker:
+No clone, no build, just Docker. Two downloads, one edit and two commands:
 
 ```bash
 curl -o docker-compose.yml https://raw.githubusercontent.com/Cawlumm/lyftr/main/docker-compose.yml
@@ -80,9 +83,7 @@ https://raw.githubusercontent.com/Cawlumm/lyftr/main/deploy/portainer/templates.
 and save. **Lyftr** then appears under **App Templates**: fill in a JWT secret and deploy. The
 stack ([`deploy/portainer/docker-compose.yml`](deploy/portainer/docker-compose.yml)) keeps its
 data in the `lyftr-data` volume, publishes the web app on port 8080, starts with registration
-limited to the first user, and pulls the `stable` image tag, which follows releases. `stable`
-is published from the first release after v0.1.0-beta.9; before that, set the image tag field
-to `v0.1.0-beta.9`.
+limited to the first user, and pulls the `stable` image tag, which follows releases.
 
 The [docs](https://lyftr-app.pages.dev) cover the rest:
 [configuration](https://lyftr-app.pages.dev/configuration/),

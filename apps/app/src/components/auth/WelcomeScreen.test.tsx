@@ -16,8 +16,16 @@ jest.mock('../../lib/haptics', () => ({ haptic: { tap: () => mockTap() } }))
 let mockReduced = false
 jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useReducedMotion: () => mockReduced }))
 
+let mockDemo = false
+const mockLogin = jest.fn()
+jest.mock('../../lib/lyftr', () => ({
+  ...jest.requireActual('../../lib/lyftr'),
+  useServerInfo: () => (mockDemo ? { name: 'lyftr', demo_mode: true } : null),
+  useAuthStore: (sel: (s: unknown) => unknown) => sel({ login: mockLogin }),
+}))
+
 // Every visit but the first: his entrance has its own test (entrance/Entrance.test.tsx).
-beforeEach(async () => { mockNavigate.mockReset(); mockTap.mockReset(); mockReduced = false; await AsyncStorage.setItem('entrance_unfinished', '2') })
+beforeEach(async () => { mockNavigate.mockReset(); mockTap.mockReset(); mockReduced = false; mockDemo = false; mockLogin.mockReset(); await AsyncStorage.setItem('entrance_unfinished', '2') })
 
 describe('WelcomeScreen', () => {
   it('has one h1 with the value line', async () => {
@@ -41,6 +49,17 @@ describe('WelcomeScreen', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('/register')
     await fireEvent.press(screen.getByRole('button', { name: 'I already have an account' }))
     expect(mockNavigate).toHaveBeenLastCalledWith('/login')
+  })
+
+  // Jest runs as native, where the button opens the hosted demo; signing in is DemoButton's own test.
+  it('offers the demo only when the server says it is one', async () => {
+    const view = await render(<WelcomeScreen />)
+    expect(screen.queryByRole('button', { name: 'Try demo account' })).toBeNull()
+    await view.unmount()
+    mockDemo = true
+    await render(<WelcomeScreen />)
+    expect(screen.getByRole('button', { name: 'Try demo account' })).toBeTruthy()
+    for (const name of ['Get started', 'I already have an account']) expect(screen.getByRole('button', { name })).toBeTruthy()
   })
 
   it('has the one-line subline and keeps the mascot out of the accessibility tree', async () => {

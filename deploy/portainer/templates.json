@@ -40,7 +40,7 @@
           "name": "LYFTR_VERSION",
           "label": "Image tag",
           "default": "stable",
-          "description": "stable follows releases; a version tag such as v0.1.0-beta.9 pins one; latest follows the main branch."
+          "description": "stable follows releases; a version tag such as vX.Y.Z pins one; latest follows the main branch."
         }
       ]
     }
