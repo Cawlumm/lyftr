@@ -223,7 +223,6 @@ function ActiveExerciseCardBase({
               <SetFields
                 ref={(r) => { rowRefs.current[setIdx] = r }}
                 type={type}
-                variant="row"
                 unit={wUnit}
                 disabled={set.completed}
                 value={{
