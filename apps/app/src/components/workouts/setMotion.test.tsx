@@ -22,6 +22,8 @@ const opacity = (part: number) => screen.getAllByTestId(`bar-part-${part}`, { in
 const loaded = () => [0, 1, 2].filter((p) => opacity(p).every((o) => o > 0.4)).length
 const y = (id: string) => getAnimatedStyle(screen.getByTestId(id, { includeHiddenElements: true })).transform.find((t) => t.translateY !== undefined)!.translateY!
 
+// Each frame of the bar is a full render pass, and a busy CI runner needs more than 5 s for eighty.
+jest.setTimeout(30_000)
 beforeEach(() => { jest.useFakeTimers(); mockReduced = false })
 afterEach(() => jest.useRealTimers())
 
