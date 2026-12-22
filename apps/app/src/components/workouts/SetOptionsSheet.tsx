@@ -41,7 +41,7 @@ export function SetOptionsSheet({
     <Sheet open={open} onClose={onClose} onClosed={closed} haptic="selection" labelledBy={headingId} width="sm">
       <View className="gap-4 px-6">
         <View nativeID={headingId} className="items-center">
-          <AppText variant="label" color="muted" className="uppercase" numberOfLines={1} style={{ letterSpacing: 1.5 }}>{exerciseName}</AppText>
+          <AppText variant="label" color="muted" numberOfLines={1}>{exerciseName}</AppText>
           <AppText variant="heading" className="mt-0.5 text-center">{setLabel}</AppText>
         </View>
 

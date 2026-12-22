@@ -23,7 +23,7 @@ interface Props {
 //  • neutral      — gray fill, primary label + brand icon (a normal menu action)
 //  • brandOutline — brand-tinted fill + border + accent label/icon (matches the
 //                   detail screen's Edit pill)
-//  • primary      — solid brand, white (the positive commit)
+//  • primary      — the main button's fill (the positive commit)
 //  • destructive  — solid red, white (delete)
 //
 // Polish that makes them feel native: a light haptic + a subtle press-scale on tap,
@@ -32,7 +32,7 @@ const FILL: Record<Variant, string> = {
   muted: 'bg-surface-muted active:opacity-70',
   neutral: 'bg-surface-muted active:opacity-80',
   brandOutline: 'bg-brand-500/10 border border-brand-500/20 active:opacity-70',
-  primary: 'bg-primary active:opacity-90',
+  primary: 'bg-cta active:opacity-90',
   destructive: 'bg-error-600 active:opacity-90',
 }
 
@@ -44,12 +44,14 @@ export function SheetButton({
     variant === 'muted' ? colors.txSecondary
     : variant === 'neutral' ? colors.txPrimary
     : variant === 'brandOutline' ? accent
+    : variant === 'primary' ? colors.ctaInk
     : '#ffffff'
   // Brand/neutral actions carry the accent glyph; filled variants carry white;
   // muted's icon (rare) matches its secondary label.
   const iconColor =
     variant === 'brandOutline' || variant === 'neutral' ? accent
     : variant === 'muted' ? colors.txSecondary
+    : variant === 'primary' ? colors.ctaInk
     : '#ffffff'
 
   // Solid variants lift off the sheet with a soft shadow tinted to their own colour;
@@ -57,7 +59,7 @@ export function SheetButton({
   const filled = variant === 'primary' || variant === 'destructive'
   const shadow = filled
     ? {
-        shadowColor: variant === 'destructive' ? brand.error : brand.primary,
+        shadowColor: variant === 'destructive' ? brand.error : colors.cta,
         shadowOpacity: 0.3,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 5 },

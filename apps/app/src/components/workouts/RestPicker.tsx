@@ -50,10 +50,10 @@ export function RestPicker({ value, onChange }: Props) {
   // RN has no divide-x: every segment but the last carries a right border.
   const seg = (active: boolean, last = false) =>
     `flex-1 items-center justify-center gap-1 py-2 ${last ? '' : 'border-r border-surface-border'} ${
-      active ? 'bg-primary' : 'bg-surface-muted'
+      active ? 'bg-cta' : 'bg-surface-muted'
     } ${interactive(active ? '' : 'hover:bg-surface-border', { inset: true })}`
   const segText = (active: boolean) =>
-    `font-sans-semibold text-[11px] ${active ? 'text-white' : 'text-tx-secondary'}`
+    `font-sans-semibold text-[11px] ${active ? 'text-cta-ink' : 'text-tx-secondary'}`
 
   return (
     <View>
@@ -68,7 +68,7 @@ export function RestPicker({ value, onChange }: Props) {
               onPress={() => pick(v)}
               className={seg(active)}
             >
-              <Icon size={13} color={active ? '#ffffff' : colors.txSecondary} strokeWidth={2.2} />
+              <Icon size={13} color={active ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} />
               <Text className={segText(active)}>{v === 0 ? t('workouts.rest.off') : t('common.duration.seconds', { value: v })}</Text>
             </Pressable>
           )
@@ -82,7 +82,7 @@ export function RestPicker({ value, onChange }: Props) {
           }}
           className={seg(customActive, true)}
         >
-          <Pencil size={13} color={customActive ? '#ffffff' : colors.txSecondary} strokeWidth={2.2} />
+          <Pencil size={13} color={customActive ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} />
           <Text className={segText(customActive)}>{isCustom ? t('common.duration.seconds', { value }) : t('workouts.rest.custom')}</Text>
         </Pressable>
       </View>

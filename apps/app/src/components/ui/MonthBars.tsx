@@ -1,5 +1,4 @@
 import { Platform, View } from 'react-native'
-import { palette } from '@lyftr/shared'
 import { AppText } from './Typography'
 import { useTheme } from '../../theme/useTheme'
 
@@ -25,13 +24,12 @@ const HIDDEN =
     ? { 'aria-hidden': true }
     : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
 
-// Counts per month as thin bars in one hue (brand-600 on light, brand-400 on dark: both clear
-// 3:1 against the card), the year printed under the run of bars it covers, no gridlines. A month
+// Counts per month as thin bars in the charts' one hue (3:1+ against the page in both themes), the year printed under the run of bars it covers, no gridlines. A month
 // with nothing keeps a 2px stub so a gap in the history reads as a gap, not as a missing bar.
 // Plain Views: no SVG, so it scales with the card and needs no measuring. The chart is one image
 // to a screen reader, named by `label`.
 export function MonthBars({ months, label, height = 52 }: Props) {
-  const { isDark } = useTheme()
+  const { colors } = useTheme()
   const peak = Math.max(1, ...months.map((m) => m.amount))
   const runs: { year: string; count: number }[] = []
   for (const m of months) {
@@ -39,7 +37,6 @@ export function MonthBars({ months, label, height = 52 }: Props) {
     if (runs[runs.length - 1]?.year === year) runs[runs.length - 1].count++
     else runs.push({ year, count: 1 })
   }
-  const fill = isDark ? palette.brand[400] : palette.brand[600]
   const gap = months.length > 36 ? 1 : 2
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label}>
@@ -48,7 +45,7 @@ export function MonthBars({ months, label, height = 52 }: Props) {
           <View
             key={m.month}
             className="flex-1 rounded-t-sm"
-            style={{ height: Math.max(2, Math.round((m.amount / peak) * height)), backgroundColor: fill }}
+            style={{ height: Math.max(2, Math.round((m.amount / peak) * height)), backgroundColor: colors.series }}
           />
         ))}
       </View>

@@ -2,6 +2,7 @@ import { ReactNode } from 'react'
 import { Platform } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ColumnWidth, ContentColumn } from './ContentColumn'
+import { Sky } from './Sky'
 
 interface Props {
   children: ReactNode
@@ -15,6 +16,7 @@ interface Props {
 export function Screen({ children, className = '', maxWidth }: Props) {
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+      <Sky page />
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth={maxWidth} className={className}>
         {children}
       </ContentColumn>

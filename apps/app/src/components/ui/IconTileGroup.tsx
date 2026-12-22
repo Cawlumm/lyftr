@@ -109,17 +109,17 @@ type OptionChipProps = Omit<PressableProps, 'children'> & {
 // One option pill: the chip look of IconTileGroup, also used where the semantics differ (the
 // filter sheet's toggle buttons), so every option chip has one size, ink and 44px target.
 export function OptionChip({ label, on, dim, locked, icon: Icon, lead, ...pressable }: OptionChipProps) {
-  const { accent, colors } = useTheme()
+  const { colors } = useTheme()
   return (
     <Pressable
       {...pressable}
       style={{ minHeight: TOUCH_MIN }}
-      className={`flex-row items-center justify-center gap-1.5 rounded-full border px-3.5 active:opacity-70 ${
-        on ? 'border-accent bg-brand-500/15' : 'border-surface-border bg-surface-muted'
-      } ${locked ? 'border-dashed' : interactive('hover:bg-surface-border')} ${dim ? 'opacity-40' : ''}`}
+      className={`flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-70 ${
+        on ? 'border-cta bg-cta' : 'border-surface-border bg-surface-raised/70'
+      } ${locked ? 'border-dashed' : interactive(on ? 'hover:bg-cta-hover' : 'hover:bg-surface-muted')} ${dim ? 'opacity-40' : ''}`}
     >
-      {lead ?? (Icon ? <Icon size={14} color={on ? accent : colors.txMuted} strokeWidth={2.2} /> : on ? <Check size={14} color={accent} strokeWidth={3} /> : null)}
-      <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} className="text-[13px]">{label}</AppText>
+      {lead ?? (Icon ? <Icon size={14} color={on ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} /> : on ? <Check size={14} color={colors.ctaInk} strokeWidth={3} /> : null)}
+      <AppText variant="bodySemibold" color={on ? 'inverse' : 'primary'}>{label}</AppText>
     </Pressable>
   )
 }

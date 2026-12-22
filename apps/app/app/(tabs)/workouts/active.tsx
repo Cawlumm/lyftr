@@ -272,8 +272,8 @@ export default function ActiveWorkout() {
           </View>
           <AppText variant="bodySemibold">{t('workouts.active.noWorkout.title')}</AppText>
           <AppText variant="caption" color="muted">{t('workouts.active.noWorkout.hintTab')}</AppText>
-          <Pressable onPress={goHome} accessibilityRole={WEB_BUTTON} className={`mt-2 rounded-xl bg-primary px-4 py-2.5 active:scale-95 ${interactive('hover:bg-primary-hover')}`}>
-            <AppText variant="bodySemibold" color="white">{t('workouts.active.noWorkout.goWorkouts')}</AppText>
+          <Pressable onPress={goHome} accessibilityRole={WEB_BUTTON} className={`mt-2 min-h-11 justify-center rounded-full bg-cta px-5 py-2.5 active:scale-95 ${interactive('hover:bg-cta-hover')}`}>
+            <AppText variant="bodySemibold" className="text-cta-ink">{t('workouts.active.noWorkout.goWorkouts')}</AppText>
           </Pressable>
         </View>
       </Screen>
@@ -318,10 +318,10 @@ export default function ActiveWorkout() {
           <Pressable
             onPress={() => setConfirmFinish(true)}
             accessibilityRole={WEB_BUTTON}
-            className={`min-h-11 flex-shrink-0 flex-row items-center gap-2 rounded-xl px-4 py-2.5 active:scale-95 ${allComplete ? 'bg-primary' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allComplete ? 'hover:bg-primary-hover' : 'hover:bg-brand-500/20')}`}
+            className={`min-h-11 flex-shrink-0 flex-row items-center gap-2 rounded-xl px-4 py-2.5 active:scale-95 ${allComplete ? 'bg-cta' : 'border border-brand-500/30 bg-brand-500/10'} ${interactive(allComplete ? 'hover:bg-cta-hover' : 'hover:bg-brand-500/20')}`}
           >
-            <Flag size={16} color={allComplete ? '#ffffff' : accent} />
-            <Text className={`font-sans-bold text-sm ${allComplete ? 'text-white' : ''}`} style={allComplete ? undefined : { color: accent }}>{t('workouts.active.finish')}</Text>
+            <Flag size={16} color={allComplete ? colors.ctaInk : accent} />
+            <Text className={`font-sans-bold text-sm ${allComplete ? 'text-cta-ink' : ''}`} style={allComplete ? undefined : { color: accent }}>{t('workouts.active.finish')}</Text>
           </Pressable>
         </View>
         {/* progress bar */}

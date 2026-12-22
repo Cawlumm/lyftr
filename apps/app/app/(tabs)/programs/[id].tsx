@@ -469,23 +469,23 @@ export default function ProgramDetail() {
                       // grow: the pills stretch to the tallest (today's carries a chip), and the box must fill.
                       className={`grow flex-row items-center gap-1.5 rounded-xl border px-3 py-2 ${dayHit.inner} ${isSelected ? '' : 'group-hover/hit:border-brand-500/40'} ${
                         isSelected
-                          ? 'bg-primary border-primary'
+                          ? 'bg-cta border-cta'
                           : day.is_rest_day
                             ? 'bg-surface-muted/40 border-surface-border'
                             : 'bg-surface-raised border-surface-border'
                       }`}
                     >
                     {day.is_rest_day
-                      ? <Moon size={14} color={isSelected ? '#ffffff' : colors.txMuted} />
-                      : <Dumbbell size={14} color={isSelected ? '#ffffff' : accent} />}
-                    <AppText variant="label" style={{ color: isSelected ? '#ffffff' : (day.is_rest_day ? colors.txMuted : colors.txSecondary) }} numberOfLines={1}>
+                      ? <Moon size={14} color={isSelected ? colors.ctaInk : colors.txMuted} />
+                      : <Dumbbell size={14} color={isSelected ? colors.ctaInk : accent} />}
+                    <AppText variant="label" style={{ color: isSelected ? colors.ctaInk : (day.is_rest_day ? colors.txMuted : colors.txSecondary) }} numberOfLines={1}>
                       {dayLabel(day, day.order_index)}
                     </AppText>
                     {/* Textual chip, not a bare dot — a color-only marker isn't
                         distinguishable by shape/text (a11y) and reads as decoration. */}
                     {isToday ? (
-                      <View className={`rounded-full px-1.5 py-0.5 ${isSelected ? 'bg-black/20' : 'bg-brand-500/15'}`}>
-                        <AppText variant="caption" style={{ color: isSelected ? '#ffffff' : accent, letterSpacing: 0.5 }}>{t('common.todayChip')}</AppText>
+                      <View className={`rounded-full px-1.5 py-0.5 ${isSelected ? 'bg-cta-ink/20' : 'bg-brand-500/15'}`}>
+                        <AppText variant="caption" style={{ color: isSelected ? colors.ctaInk : accent, letterSpacing: 0.5 }}>{t('common.todayChip')}</AppText>
                       </View>
                     ) : null}
                     </View>

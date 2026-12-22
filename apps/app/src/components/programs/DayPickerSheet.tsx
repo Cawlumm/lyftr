@@ -45,7 +45,7 @@ export function DayPickerSheet({ program, onSelect, onClose }: Props) {
     <Sheet open onClose={onClose} haptic="selection" labelledBy={titleId}>
       <View className="px-6">
         <View className="items-center pb-4">
-          <AppText variant="label" color="muted" className="uppercase" style={{ letterSpacing: 1.5 }}>
+          <AppText variant="label" color="muted">
             {program.name}
           </AppText>
           <AppText nativeID={titleId} variant="heading" className="mt-0.5">{t('programs.form.dayPicker.title')}</AppText>

@@ -11,14 +11,19 @@
   :root {
     --surface-base:    248 250 252;
     --surface-raised:  255 255 255;
-    --surface-overlay: 241 245 249;
-    --surface-border:  226 232 240;
-    --surface-muted:   241 245 249;
+    --surface-overlay: 240 246 252;
+    --surface-border:  221 229 238;
+    --surface-muted:   234 242 250;
 
     --tx-primary:   15 23 42;
     --tx-secondary: 71 85 105;
-    --tx-muted:     95 107 127;
+    --tx-muted:     71 85 105;
     --tx-inverse:   255 255 255;
+
+    /* The main button and whatever is picked. */
+    --cta:       15 23 42;
+    --cta-hover: 30 41 59;
+    --cta-ink:   255 255 255;
 
     /* Keyboard focus ring (web only). brand-700: 4.0:1 or better against every light
        surface, above WCAG 1.4.11's 3:1. */
@@ -28,14 +33,18 @@
   .dark:root {
     --surface-base:    7 13 26;
     --surface-raised:  13 22 41;
-    --surface-overlay: 17 30 53;
-    --surface-border:  28 47 80;
-    --surface-muted:   22 34 64;
+    --surface-overlay: 16 28 51;
+    --surface-border:  31 44 69;
+    --surface-muted:   19 33 61;
 
     --tx-primary:   241 245 249;
-    --tx-secondary: 148 163 184;
-    --tx-muted:     131 145 167;
+    --tx-secondary: 166 180 201;
+    --tx-muted:     166 180 201;
     --tx-inverse:   15 23 42;
+
+    --cta:       56 216 251;
+    --cta-hover: 122 231 253;
+    --cta-ink:   15 23 42;
 
     /* brand-400: 7.1:1 or better against every dark surface. */
     --focus-ring:   14 206 247;

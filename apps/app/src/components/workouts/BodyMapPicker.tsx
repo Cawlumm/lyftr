@@ -9,7 +9,7 @@ import { IconTileGroup } from '../ui/IconTileGroup'
 import { CollapsibleChips } from '../ui/CollapsibleChips'
 import { interactive, TOUCH_MIN } from '../ui/interaction'
 import { Swatch } from '../ui/Swatch'
-import { BODY_COLORS, BODY_MAIN_COLOR, BODY_SECONDARY_COLOR, bodyFill } from './bodyFigure'
+import { bodyFigure, withRest } from './bodyFigure'
 import { useTheme } from '../../theme/useTheme'
 import { bodySlugToMuscle, muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
 
@@ -78,7 +78,7 @@ function Figures({ main, others, onPick, width, dim }: { main: string | null; ot
         <View key={side} className="items-center gap-1">
           <View style={dim ? { opacity: 0.35 } : undefined}>
             <Body
-              data={data} side={side} scale={scale} colors={BODY_COLORS} defaultFill={bodyFill(isDark)} border="none"
+              data={withRest(data, bodyFigure(isDark).rest)} side={side} scale={scale} colors={bodyFigure(isDark).colors} defaultFill={bodyFigure(isDark).rest} border="none"
               disabledParts={INERT}
               onBodyPartPress={(part) => { if (part.slug) pick(part.slug) }}
             />
@@ -110,7 +110,8 @@ function webRegionClick(pick: (slug: string) => void): object {
 export function BodyMapPicker(props: Props) {
   const { groups } = props
   const { t } = useTranslation()
-  const { accent, colors } = useTheme()
+  const { accent, colors, isDark } = useTheme()
+  const figure = bodyFigure(isDark)
   const [view, setView] = useState<'map' | 'list'>('map')
   const [width, setWidth] = useState(280)
   const [note, setNote] = useState('')
@@ -155,13 +156,13 @@ export function BodyMapPicker(props: Props) {
 
   const listGroups = groups.map((g) => (
     <View key={g.key} className="gap-1.5">
-      <AppText variant="label" color="muted" className="uppercase" headingLevel={3}>{g.label}</AppText>
+      <AppText variant="label" color="muted" headingLevel={3}>{g.label}</AppText>
       {props.mode === 'multi' ? (
         <IconTileGroup
           multiple
           max={props.max}
           label={g.label}
-          options={g.muscles.map((o) => (o.value === main ? { ...o, label: t('bodyMap.mainOption', { muscle: o.label }), locked: { swatch: BODY_MAIN_COLOR } } : o))}
+          options={g.muscles.map((o) => (o.value === main ? { ...o, label: t('bodyMap.mainOption', { muscle: o.label }), locked: { swatch: figure.main } } : o))}
           value={props.value}
           onChange={(v) => { setNote(''); props.onChange(v) }}
         />
@@ -177,7 +178,7 @@ export function BodyMapPicker(props: Props) {
     <View className="gap-2">
       {main ? (
         <View className="flex-row items-center gap-2">
-          <Swatch color={BODY_MAIN_COLOR} />
+          <Swatch color={figure.main} />
           <AppText variant="caption" color="muted">{t('bodyMap.mainIs', { muscle: muscleChipLabel(main) })}</AppText>
         </View>
       ) : null}
@@ -195,7 +196,7 @@ export function BodyMapPicker(props: Props) {
                 style={{ minHeight: TOUCH_MIN }}
                 className={`flex-row items-center gap-1.5 rounded-full border border-surface-border bg-surface-muted pl-3 pr-2.5 active:opacity-70 ${interactive('hover:bg-surface-border')}`}
               >
-                <Swatch color={BODY_SECONDARY_COLOR} />
+                <Swatch color={figure.also} />
                 <AppText variant="bodySemibold" className="text-[13px]">{muscleChipLabel(m)}</AppText>
                 <X size={14} color={colors.txMuted} strokeWidth={2.5} />
               </Pressable>
