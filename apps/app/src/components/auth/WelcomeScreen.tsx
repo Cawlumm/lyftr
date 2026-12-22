@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Image, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { Image, ScrollView, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
@@ -11,6 +11,7 @@ import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from '.
 import { Button } from '../ui/Button'
 import { HIDDEN } from '../ui/hidden'
 import { ArrowRight } from '../ui/icons'
+import { COMPACT_MAX_FONT_SCALE } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { AppText } from '../ui/Typography'
 import { AuthBrand } from './AuthBrand'
@@ -100,36 +101,41 @@ export function WelcomeScreen() {
 
   return (
     <AuthFrame hero>
-      <View className="flex-1 pb-5 pt-8">
-        {/* Above the picture, whose glow reaches the top of a short screen. */}
-        <View style={{ zIndex: 1 }}>
-          <AuthBrand variant="wordmark" height={44} />
+      {/* It fills the screen, and scrolls only when large text needs more than the screen has: the picture
+          gives up its room first. The margins let his light and his arms reach the window's edges. */}
+      <ScrollView testID="welcome-scroll" className="-mx-5 flex-1" contentContainerClassName="px-5" contentContainerStyle={{ flexGrow: 1, overflow: 'hidden' }} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
+        <View className="grow pb-5 pt-8">
+          {/* Above the picture, whose glow reaches the top of a short screen. */}
+          <View style={{ zIndex: 1 }}>
+            <AuthBrand variant="wordmark" height={44} />
+          </View>
+          <View className="mt-2" style={{ flex: 1, minHeight: 0 }} onLayout={onSlot} pointerEvents="none" {...HIDDEN}>
+            {slot && size > 0 ? (
+              <>
+                <SoftEllipse
+                  width={glow}
+                  height={glow}
+                  color={isDark ? '#22B8CF' : '#FFFFFF'}
+                  opacity={isDark ? 0.2 : 0.6}
+                  style={{ left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2 }}
+                />
+                <View style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>
+                  <HeroBuddy size={size} isDark={isDark} />
+                </View>
+              </>
+            ) : null}
+          </View>
+          <View className="gap-1 pb-6">
+            {/* Already as large as large text; past this its longest word breaks in the middle. */}
+            <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: fontSize + 4, letterSpacing: -0.3 }}>{lines}</AppText>
+            <AppText variant="body" color="secondary" className="mt-2 text-base">{t('auth.welcome.subline')}</AppText>
+          </View>
+          <View className="gap-1">
+            <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
+            <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />
+          </View>
         </View>
-        <View className="mt-2" style={{ flex: 1, minHeight: 0 }} onLayout={onSlot} pointerEvents="none" {...HIDDEN}>
-          {slot && size > 0 ? (
-            <>
-              <SoftEllipse
-                width={glow}
-                height={glow}
-                color={isDark ? '#22B8CF' : '#FFFFFF'}
-                opacity={isDark ? 0.2 : 0.6}
-                style={{ left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2 }}
-              />
-              <View style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>
-                <HeroBuddy size={size} isDark={isDark} />
-              </View>
-            </>
-          ) : null}
-        </View>
-        <View className="gap-1 pb-6">
-          <AppText variant="title" headingLevel={1} style={{ fontSize, lineHeight: fontSize + 4, letterSpacing: -0.3 }}>{lines}</AppText>
-          <AppText variant="body" color="secondary" className="mt-2 text-base">{t('auth.welcome.subline')}</AppText>
-        </View>
-        <View className="gap-1">
-          <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
-          <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />
-        </View>
-      </View>
+      </ScrollView>
     </AuthFrame>
   )
 }

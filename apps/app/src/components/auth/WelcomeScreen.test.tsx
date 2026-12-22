@@ -1,5 +1,5 @@
 import { i18n } from '@lyftr/shared'
-import { render, screen, fireEvent } from '@testing-library/react-native'
+import { render, screen, fireEvent, within } from '@testing-library/react-native'
 import { WelcomeScreen } from './WelcomeScreen'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -19,6 +19,15 @@ describe('WelcomeScreen', () => {
     await render(<WelcomeScreen />)
     expect(screen.getAllByRole('heading')).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Log every lift. See your progress.' })).toBeTruthy()
+  })
+
+  // Large text takes more than the screen: whatever does not fit has to be reachable.
+  it('scrolls, and fills the screen while it fits', async () => {
+    await render(<WelcomeScreen />)
+    const page = screen.getByTestId('welcome-scroll')
+    for (const name of ['Get started', 'I already have an account']) expect(within(page).getByRole('button', { name })).toBeTruthy()
+    expect(within(page).getByRole('heading', { name: 'Log every lift. See your progress.' })).toBeTruthy()
+    expect(page.props.contentContainerStyle).toMatchObject({ flexGrow: 1 })
   })
 
   it('offers sign-up and sign-in', async () => {
