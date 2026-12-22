@@ -542,6 +542,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
             target_weight: last?.target_weight ?? 0,
             ...(last?.target_duration ? { target_duration: last.target_duration } : {}),
             ...(last?.target_distance ? { target_distance: last.target_distance } : {}),
+            ...(last?.target_from_last ? { target_from_last: true } : {}),
             actual_reps: last?.actual_reps ?? 0,
             actual_weight: last?.actual_weight ?? 0,
             is_warmup: false,

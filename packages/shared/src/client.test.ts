@@ -1318,3 +1318,22 @@ describe('programAPI.createStarter', () => {
     expect((await run(200)).program).toEqual((await run(201)).program)
   })
 })
+
+describe('onHistoryChanged', () => {
+  it('fires for writes that change what was logged, and no others', async () => {
+    const heard = jest.fn()
+    const client = createClient(memStorage(), { onHistoryChanged: heard })
+    client.api.defaults.adapter = async (config: any) => ({ data: { data: [] }, status: 200, statusText: '', headers: {}, config })
+    await client.workoutAPI.list()
+    await client.api.post('/import/preview')
+    await client.api.put('/settings')
+    await client.exerciseAPI.lastSets([1, 2])
+    expect(heard).not.toHaveBeenCalled()
+    await client.workoutAPI.create({})
+    await client.workoutAPI.update(1, {})
+    await client.workoutAPI.delete(1)
+    await client.api.post('/import')
+    await client.api.post('/exercises/3/merge')
+    expect(heard).toHaveBeenCalledTimes(5)
+  })
+})

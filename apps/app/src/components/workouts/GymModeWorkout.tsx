@@ -9,9 +9,9 @@ import {
   LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, sessionTitle, setOrdinals, shownWeight, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  useAsyncAction, displayToLbs, lastSetFor, lastTimeWords, planTarget, exerciseDone, sessionProgress, sessionTitle, setOrdinals, shownWeight, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
   formatSet, formatTarget, sessionSetEffort, setInputs, trackingTypeOf, type ActiveSessionSet,
-  exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
+  exerciseSteps, formatDuration, metersToDisplay, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
@@ -46,6 +46,7 @@ import { MuscleBadge } from './MuscleBadge'
 import { SupersetMarker } from './SupersetMarker'
 import { ExerciseThumb, SupersetSheet, useGroupColors } from './superset'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useLastTimes } from '../../lib/useLastTime'
 
 const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => {
   const g = groupOf(rows, i)
@@ -285,6 +286,7 @@ export function GymModeWorkout() {
   // Also re-renders on a language switch for the labels read from the catalog.
   const plate = usePlateTurn()
   const narrow = useNarrow()
+  const lastTimes = useLastTimes()
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
   const minimizeGym = useWorkoutSession((s) => s.minimizeGym)
@@ -709,7 +711,7 @@ export function GymModeWorkout() {
     const equipLabel = equipmentLabel(exercise.equipment)
     const descLines = exerciseSteps(exercise)
     const repsVals = ex.sets.map((s) => s.target_reps).filter((r) => r > 0)
-    const durVals = inputs.duration ? ex.sets.map((s) => s.target_duration ?? 0).filter((d) => d > 0) : []
+    const durVals = inputs.duration ? ex.sets.map((s) => planTarget(s).target_duration ?? 0).filter((d) => d > 0) : []
     const wtVals = ex.sets.map((s) => displayWeight(s.target_weight, wUnit)).filter((w) => w > 0)
     const infoDetails = [
       muscleLabel(exercise.muscle_group),
@@ -838,6 +840,8 @@ export function GymModeWorkout() {
   }
 
   if (!set) return null
+  const target = planTarget(set)
+  const last = lastTimeWords(lastSetFor(lastTimes, ex.exercise_id, ex.sets, clampedSetIdx), { unit: wUnit, t })
 
   const restingHere = restExIdx === activeIdx
   const restGroup = restShown && restExIdx != null && restSetIdx != null ? groupOf(session.exercises, restExIdx) : null
@@ -923,11 +927,12 @@ export function GymModeWorkout() {
           </View>
 
           {/* target reference */}
-          {set.target_reps > 0 || set.target_weight > 0 || set.target_duration || set.target_distance ? (
+          {target.target_reps > 0 || target.target_weight > 0 || target.target_duration || target.target_distance ? (
             <AppText variant="body" color="muted" className="text-center">
-              {t('gym.target.label')}{' '}<Text className="font-sans-semibold" style={{ color: colors.txSecondary, fontVariant: ['tabular-nums'] }}>{formatTarget(set, { unit: wUnit, t })}</Text>
+              {t('gym.target.label')}{' '}<Text className="font-sans-semibold" style={{ color: colors.txSecondary, fontVariant: ['tabular-nums'] }}>{formatTarget(target, { unit: wUnit, t })}</Text>
             </AppText>
           ) : null}
+          {last ? <AppText variant="caption" color="muted" testID="last-time" accessibilityLabel={last.label} className="-mt-4 text-center" style={{ fontVariant: ['tabular-nums'] }}>{last.text}</AppText> : null}
 
           {weightTip(ex) ? <WeightTip /> : null}
 
@@ -948,6 +953,7 @@ export function GymModeWorkout() {
               reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
               weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : undefined,
               duration: set.target_duration ? formatDuration(set.target_duration) : undefined,
+              distance: set.target_distance ? String(Math.round(metersToDisplay(set.target_distance, wUnit) * 100) / 100) : undefined,
             }}
             inputAccessoryViewID={KEYBOARD_DONE_ID}
             resetKey={`${activeIdx}-${clampedSetIdx}`}

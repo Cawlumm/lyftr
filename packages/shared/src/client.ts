@@ -255,6 +255,9 @@ export const outboxVerdict = (err: any): OutboxVerdict => {
   return status === 410 ? 'gone' : 'rejected'
 }
 
+// The writes that change what was logged.
+const CHANGES_HISTORY = /^\/(workouts(\/\d+)?|import|exercises\/\d+\/merge)$/
+
 // Build a fully-wired API client bound to a platform storage adapter. All token
 // reads/writes and the base-URL resolution go through `storage`, so the same code
 // runs on web (localStorage) and mobile (SecureStore/AsyncStorage).
@@ -280,6 +283,9 @@ export function createClient(
     // Called after a request the server answered with success, at most once per
     // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
     onReachable?: () => void
+    // Called after the server accepted a change to the logged workouts: saved, edited, deleted,
+    // imported or moved by an exercise merge.
+    onHistoryChanged?: () => void
     // The language exercise names should come back in. Resolved per request, like the
     // server URL, so a language switch applies to the next call. Nothing is sent when it
     // yields nothing, and the backend answers in English then.
@@ -364,6 +370,10 @@ export function createClient(
   let lastReachable = 0
   api.interceptors.response.use(
     (response) => {
+      const { method, url = '' } = response.config ?? {}
+      if (opts.onHistoryChanged && method !== 'get' && CHANGES_HISTORY.test(url)) {
+        try { opts.onHistoryChanged() } catch { /* as below */ }
+      }
       const now = Date.now()
       if (opts.onReachable && now - lastReachable >= REACHABLE_DEBOUNCE_MS) {
         lastReachable = now
@@ -576,6 +586,9 @@ export function createClient(
   const DEFAULT_EXERCISE_PAGE_SIZE = 50
 
   const exerciseAPI = {
+    // "Last time" for every exercise the user has logged, or for the ones given.
+    lastSets: (ids?: number[]) =>
+      api.get<{ data: types.LastTime[] }>('/exercises/last-sets', { params: ids && { ids: ids.join(',') } }).then(unwrap),
     // Every call goes to the server, which searches its copy of the catalog and returns one
     // page. There is deliberately no client-side catalog here: the previous version
     // fetched all ~873 rows once and filtered them in memory, which made every app

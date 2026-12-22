@@ -322,6 +322,24 @@ export interface StarterPlanRequest {
   equipment: string[]
 }
 
+// An exercise's "last time": the working sets of the newest workout that has one (GET
+// /exercises/last-sets). Weight in lbs, seconds, meters.
+export interface LastSet {
+  reps: number
+  weight: number
+  duration: number
+  distance: number
+}
+
+export interface LastTime {
+  exercise_id: number
+  /** Absent for a workout this phone sent or still has to send. */
+  workout_id?: number
+  started_at: string
+  tz_offset_minutes?: number
+  sets: LastSet[]
+}
+
 export interface ActiveSessionSet {
   set_number: number
   target_reps: number
@@ -329,6 +347,8 @@ export interface ActiveSessionSet {
   // Seconds and meters, from the plan; absent or 0 is no target.
   target_duration?: number
   target_distance?: number
+  // Set when the time or distance above is last time's, not the plan's (fillFromLast).
+  target_from_last?: boolean
   actual_reps: number
   actual_weight: number
   completed: boolean

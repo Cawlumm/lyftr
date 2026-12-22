@@ -2,7 +2,7 @@ import { memo, useRef, useState, type ComponentRef, type RefObject } from 'react
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Trash2, Unlink2, X } from '../ui/icons'
-import { displayToLbs, displayWeight, exerciseDone, exerciseSteps, formatDuration, formatRpe, metersToDisplay, needsWeight, paceLabel, setOrdinals, setProgress, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
+import { displayToLbs, displayWeight, exerciseDone, exerciseSteps, formatDuration, formatRpe, lastSetFor, lastTimeWords, metersToDisplay, needsWeight, paceLabel, setOrdinals, setProgress, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
 import { Icon } from '../ui/Icon'
 import { TOUCH_MIN, WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
@@ -16,6 +16,7 @@ import { FinishHop } from './setMotion'
 import { MuscleBadge } from './MuscleBadge'
 import { ExerciseThumb, UpNextPill } from './superset'
 import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
+import { useLastTimes } from '../../lib/useLastTime'
 
 const exerciseHref = (id: number) => `/workouts/exercise/${id}` as unknown as Href
 
@@ -103,6 +104,7 @@ function ActiveExerciseCardBase({
   const type = trackingTypeOf(ex.exercise)
   const columns = setFieldColumns(type)
   const narrow = useNarrow()
+  const lastTimes = useLastTimes()
   const removeHit = touchTarget(36, 36)
   // The last field's "next" key lands on the next row's first input.
   const rowRefs = useRef<(SetFieldsHandle | null)[]>([])
@@ -204,6 +206,7 @@ function ActiveExerciseCardBase({
           const asksWeight = isNextSet && !(set.target_weight > 0) && needsWeight(ex.exercise)
           const ord = ordinals[setIdx]
           const labelArgs = { set: setOrdinalInline(t, ord), name: ex.exercise.name }
+          const last = lastTimeWords(lastSetFor(lastTimes, ex.exercise_id, ex.sets, setIdx), { unit: wUnit, t })
           const caption = [
             type === 'distance_time' ? paceLabel(set.distance ?? 0, set.duration ?? 0, wUnit) : '',
             set.rpe ? t('workouts.set.rpeValue', { value: formatRpe(set.rpe) }) : '',
@@ -273,6 +276,9 @@ function ActiveExerciseCardBase({
               />
               </View>
             </View>
+            {last ? (
+              <AppText variant="caption" color="muted" testID="last-time" accessibilityLabel={last.label} className={`px-3 ${caption || type === 'distance_time' ? '' : 'pb-2'}`} style={{ fontVariant: ['tabular-nums'] }}>{last.text}</AppText>
+            ) : null}
             {caption || type === 'distance_time' ? (
               // Pace appears as soon as distance and time are both typed; its line is held from the
               // start so the row does not grow under the finger mid-entry.

@@ -15,6 +15,7 @@ import {
   createWorkoutSession,
   createWorkoutOutbox,
   createLogOutbox,
+  createLastSetsStore,
   createTrainingHistory,
   i18n,
   testServerConnection,
@@ -47,6 +48,7 @@ export const client = createClient(storage, {
   getLocale: () => i18n.resolvedLanguage,
   // Any answer from the server is the cue that queued workouts can try again.
   onReachable: () => { void flushOutbox() },
+  onHistoryChanged: () => useLastSets.getState().changed(),
 })
 
 export const useAuthStore = createAuthStore(client, storage)
@@ -72,6 +74,7 @@ useAuthStore.subscribe((now, before) => {
   const left = before.isAuthenticated && !now.isAuthenticated
   const switched = !!before.user && !!now.user && before.user.id !== now.user.id
   if (left || switched) useSettingsStore.getState().reset()
+  if (left || switched) useLastSets.getState().forget()
 })
 // The session outlives a change of server address (the same instance by another name, or one that
 // is briefly unreachable), but what was read from the last address does not come along. A server
@@ -117,6 +120,8 @@ useSettingsStore.subscribe((now, before) => {
   const { onboarded_at, experience } = now.settings
   if (onboarded_at === null || experience === 'new') void useTrainingHistory.getState().refresh()
 })
+// "Last time" for each exercise, kept for when there is no signal (useLastTime.ts).
+export const useLastSets = createLastSetsStore(client, storage, signedInAs)
 // The pending toast goes too: its "Tap to undo" holds the last account's discarded workout.
 let historyOf: string | null = null
 const followAccount = () => {
@@ -125,6 +130,7 @@ const followAccount = () => {
   if (account !== historyOf) {
     historyOf = account
     useTrainingHistory.getState().reset()
+    useLastSets.getState().follow()
   }
   useWorkoutOutcome.getState().clear()
   void useWorkoutSession.getState().syncOwner()
@@ -156,6 +162,7 @@ export const refreshServerInfo = () =>
 export const useWorkoutOutbox = createWorkoutOutbox(storage, {
   send: async (payload) => {
     const created = await client.workoutAPI.create(payload)
+    useLastSets.getState().learn(payload)
     useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
     return created
   },
@@ -180,6 +187,7 @@ export const flushOutbox = async (manual = false) => {
   if (!useAuthStore.getState().isAuthenticated) return null
   // Settings owe a send or a read of their own. Not awaited: Upload now does not wait on them.
   void useSettingsStore.getState().sync().catch(() => {})
+  void useLastSets.getState().sync()
   const workouts = await useWorkoutOutbox.getState().flush({ manual }).catch(() => null)
   const logs = await useLogOutbox.getState().flush({ manual }).catch(() => null)
   // Finished onboarding not yet saved counts as still failing, so the retries back off.
