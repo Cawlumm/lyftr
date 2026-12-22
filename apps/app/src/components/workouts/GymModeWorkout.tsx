@@ -9,7 +9,7 @@ import {
   LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, lastSetFor, lastTimeWords, planTarget, exerciseDone, sessionProgress, sessionTitle, setOrdinals, shownWeight, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  useAsyncAction, displayToLbs, lastSetFor, lastTimeWords, planTarget, setsBefore, shownTarget, exerciseDone, sessionProgress, sessionTitle, setOrdinals, shownWeight, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
   formatSet, formatTarget, sessionSetEffort, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, formatDuration, metersToDisplay, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
@@ -841,7 +841,8 @@ export function GymModeWorkout() {
 
   if (!set) return null
   const target = planTarget(set)
-  const last = lastTimeWords(lastSetFor(lastTimes, ex.exercise_id, ex.sets, clampedSetIdx), { unit: wUnit, t })
+  const last = lastTimeWords(lastSetFor(lastTimes, ex.exercise_id, ex.sets, clampedSetIdx, setsBefore(session.exercises, activeIdx)), { unit: wUnit, t })
+  const planned = shownTarget(set)
 
   const restingHere = restExIdx === activeIdx
   const restGroup = restShown && restExIdx != null && restSetIdx != null ? groupOf(session.exercises, restExIdx) : null
@@ -952,8 +953,8 @@ export function GymModeWorkout() {
             placeholders={{
               reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
               weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : undefined,
-              duration: set.target_duration ? formatDuration(set.target_duration) : undefined,
-              distance: set.target_distance ? String(Math.round(metersToDisplay(set.target_distance, wUnit) * 100) / 100) : undefined,
+              duration: planned.target_duration ? formatDuration(planned.target_duration) : undefined,
+              distance: planned.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, wUnit) * 100) / 100) : undefined,
             }}
             inputAccessoryViewID={KEYBOARD_DONE_ID}
             resetKey={`${activeIdx}-${clampedSetIdx}`}

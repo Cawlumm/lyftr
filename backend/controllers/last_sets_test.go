@@ -9,12 +9,16 @@ import (
 	"github.com/Cawlumm/lyftr-backend/db"
 )
 
-func lastSets(t *testing.T, uid int64, query string) []map[string]any {
+func lastSets(t *testing.T, uid int64) []map[string]any {
 	t.Helper()
-	c, w := newContext(uid, http.MethodGet, "/api/v1/exercises/last-sets"+query, nil)
+	c, w := newContext(uid, http.MethodGet, "/api/v1/exercises/last-sets", nil)
 	th.GetLastSets(c)
 	var out []map[string]any
-	for _, e := range historyDataOf(t, w).([]any) {
+	data := historyDataOf(t, w).(map[string]any)
+	if int64(data["user_id"].(float64)) != uid {
+		t.Fatalf("whose answer: %v", data["user_id"])
+	}
+	for _, e := range data["exercises"].([]any) {
 		out = append(out, e.(map[string]any))
 	}
 	return out
@@ -37,7 +41,7 @@ func TestGetLastSets_newestWorkoutPerExerciseWorkingSetsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	other, _ := res.LastInsertId()
-	bench, squat, unused := namedExercise(t, "Bench last"), namedExercise(t, "Squat last"), namedExercise(t, "Curl last")
+	bench, squat := namedExercise(t, "Bench last"), namedExercise(t, "Squat last")
 
 	day := time.Date(2026, 3, 1, 23, 30, 0, 0, time.UTC)
 	seedHistoryWorkout(t, uid, bench, day, 0, histSet{90, 5})
@@ -51,7 +55,7 @@ func TestGetLastSets_newestWorkoutPerExerciseWorkingSetsOnly(t *testing.T) {
 	// Another account's later workout never shows.
 	seedHistoryWorkout(t, other, bench, day.AddDate(0, 0, 9), 0, histSet{999, 1})
 
-	all := lastSets(t, uid, "")
+	all := lastSets(t, uid)
 	if len(all) != 2 {
 		t.Fatalf("want bench and squat, got %v", all)
 	}
@@ -61,23 +65,44 @@ func TestGetLastSets_newestWorkoutPerExerciseWorkingSetsOnly(t *testing.T) {
 		t.Fatalf("bench: %v", first)
 	}
 
-	one := lastSets(t, uid, fmt.Sprintf("?ids=%d,%d", squat, unused))
-	if len(one) != 1 || repsOf(one[0]) != "140x3 " {
-		t.Fatalf("by ids: %v", one)
-	}
-	if none := lastSets(t, uid, "?ids="); len(none) != 0 {
-		t.Fatalf("empty ids: %v", none)
-	}
-	if got := lastSets(t, other, fmt.Sprintf("?ids=%d,%d", bench, squat)); len(got) != 1 || repsOf(got[0]) != "999x1 " {
+	if got := lastSets(t, other); len(got) != 1 || repsOf(got[0]) != "999x1 " {
 		t.Fatalf("other user: %v", got)
 	}
 }
 
-func TestGetLastSets_badIDIs400(t *testing.T) {
+// By when the workout was, not when it was typed in; the same start twice goes to the later row.
+func TestGetLastSets_backdatedAndSameStart(t *testing.T) {
 	setupTestDB(t)
-	c, w := newContext(createTestUser(t), http.MethodGet, "/api/v1/exercises/last-sets?ids=1,x", nil)
-	th.GetLastSets(c)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status %d", w.Code)
+	uid, bench := createTestUser(t), namedExercise(t, "Bench order")
+	day := time.Date(2026, 3, 10, 8, 0, 0, 0, time.UTC)
+	seedHistoryWorkout(t, uid, bench, day, 0, histSet{100, 5})
+	seedHistoryWorkout(t, uid, bench, day.AddDate(0, 0, -5), 0, histSet{60, 5})
+	if got := repsOf(lastSets(t, uid)[0]); got != "100x5 " {
+		t.Fatalf("backdated: %s", got)
+	}
+	seedHistoryWorkout(t, uid, bench, day, 0, histSet{110, 5})
+	if got := repsOf(lastSets(t, uid)[0]); got != "110x5 " {
+		t.Fatalf("same start: %s", got)
+	}
+}
+
+// Two blocks of one exercise follow each other in the order done, which is not the order stored.
+func TestGetLastSets_twoBlocks(t *testing.T) {
+	setupTestDB(t)
+	uid, bench := createTestUser(t), namedExercise(t, "Bench blocks")
+	wid := seedHistoryWorkout(t, uid, bench, time.Date(2026, 3, 10, 8, 0, 0, 0, time.UTC), 0, histSet{80, 5})
+	if _, err := db.DB.Exec(`UPDATE workout_exercises SET order_index = 2 WHERE workout_id = ?`, wid); err != nil {
+		t.Fatal(err)
+	}
+	res, err := db.DB.Exec(`INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, 0)`, wid, bench)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := res.LastInsertId()
+	if _, err := db.DB.Exec(`INSERT INTO sets (workout_exercise_id, set_number, reps, weight) VALUES (?, 1, 5, 70)`, block); err != nil {
+		t.Fatal(err)
+	}
+	if got := repsOf(lastSets(t, uid)[0]); got != "70x5 80x5 " {
+		t.Fatalf("blocks: %s", got)
 	}
 }

@@ -340,6 +340,12 @@ export interface LastTime {
   sets: LastSet[]
 }
 
+// GET /exercises/last-sets. It says whose it is (see lastSets.ts).
+export interface LastSetsAnswer {
+  user_id: number
+  exercises: LastTime[]
+}
+
 export interface ActiveSessionSet {
   set_number: number
   target_reps: number

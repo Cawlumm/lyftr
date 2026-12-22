@@ -265,7 +265,8 @@ const CHANGES_HISTORY = /^\/(workouts(\/\d+)?|import|exercises\/\d+\/merge)$/
 // names inside workouts, programs and the year recap, and Open Food Facts product names. Listing them
 // here keeps `locale` off every other request, so a URL a test or proxy matches on is
 // the one the API method wrote.
-const LOCALIZED_PATH = /^\/(exercises|workouts|programs|stats\/year|food\/(search|barcode))(\/|$)/
+// /exercises/last-sets is numbers only.
+const LOCALIZED_PATH = /^\/(exercises(?!\/last-sets)|workouts|programs|stats\/year|food\/(search|barcode))(\/|$)/
 
 export function createClient(
   storage: StorageAdapter,
@@ -284,8 +285,8 @@ export function createClient(
     // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
     onReachable?: () => void
     // Called after the server accepted a change to the logged workouts: saved, edited, deleted,
-    // imported or moved by an exercise merge.
-    onHistoryChanged?: () => void
+    // imported or moved by an exercise merge. An edit or delete names its workout.
+    onHistoryChanged?: (workoutId?: number) => void
     // The language exercise names should come back in. Resolved per request, like the
     // server URL, so a language switch applies to the next call. Nothing is sent when it
     // yields nothing, and the backend answers in English then.
@@ -372,7 +373,8 @@ export function createClient(
     (response) => {
       const { method, url = '' } = response.config ?? {}
       if (opts.onHistoryChanged && method !== 'get' && CHANGES_HISTORY.test(url)) {
-        try { opts.onHistoryChanged() } catch { /* as below */ }
+        const touched = /^\/workouts\/(\d+)$/.exec(url)
+        try { opts.onHistoryChanged(touched ? Number(touched[1]) : undefined) } catch { /* as below */ }
       }
       const now = Date.now()
       if (opts.onReachable && now - lastReachable >= REACHABLE_DEBOUNCE_MS) {
@@ -586,9 +588,8 @@ export function createClient(
   const DEFAULT_EXERCISE_PAGE_SIZE = 50
 
   const exerciseAPI = {
-    // "Last time" for every exercise the user has logged, or for the ones given.
-    lastSets: (ids?: number[]) =>
-      api.get<{ data: types.LastTime[] }>('/exercises/last-sets', { params: ids && { ids: ids.join(',') } }).then(unwrap),
+    // "Last time" for every exercise the user has logged.
+    lastSets: () => api.get<{ data: types.LastSetsAnswer }>('/exercises/last-sets').then(unwrap),
     // Every call goes to the server, which searches its copy of the catalog and returns one
     // page. There is deliberately no client-side catalog here: the previous version
     // fetched all ~873 rows once and filtered them in memory, which made every app

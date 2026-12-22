@@ -1059,6 +1059,12 @@ describe('getLocale adds locale to the endpoints that answer in the reader langu
     expect(seen[1].params).toEqual({ locale: 'es' })
   })
 
+  it('leaves the URL of "last time" as written: it answers with numbers only', async () => {
+    const { client, seen } = localizedClient(() => 'es')
+    await client.exerciseAPI.lastSets()
+    expect(seen[0]).toEqual({ url: '/exercises/last-sets', params: undefined })
+  })
+
   // Open Food Facts names a product in the language it was entered in; the server asks
   // for the reader's, so food search and barcode lookups carry it too.
   it('sends locale on food search and barcode lookup', async () => {
@@ -1327,13 +1333,13 @@ describe('onHistoryChanged', () => {
     await client.workoutAPI.list()
     await client.api.post('/import/preview')
     await client.api.put('/settings')
-    await client.exerciseAPI.lastSets([1, 2])
+    await client.exerciseAPI.lastSets()
     expect(heard).not.toHaveBeenCalled()
     await client.workoutAPI.create({})
     await client.workoutAPI.update(1, {})
     await client.workoutAPI.delete(1)
     await client.api.post('/import')
     await client.api.post('/exercises/3/merge')
-    expect(heard).toHaveBeenCalledTimes(5)
+    expect(heard.mock.calls).toEqual([[undefined], [1], [1], [undefined], [undefined]])
   })
 })

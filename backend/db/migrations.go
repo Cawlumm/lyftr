@@ -265,6 +265,7 @@ func alterMigrations() {
 	userConsentMigration()
 	onboardingMigration()
 	programClientIDMigration()
+	setsByExerciseIndexMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1428,4 +1429,11 @@ func onboardingMigration() {
 	if err := tx.Commit(); err != nil {
 		log.Fatalf("onboarding migration commit: %v", err)
 	}
+}
+
+// setsByExerciseIndexMigration indexes the two columns that lead from a workout to its sets.
+// Without both, "last time" (and every history read) walks every account's sets to find one's.
+func setsByExerciseIndexMigration() {
+	ensureIndex("idx_workout_exercises_workout", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_workout ON workout_exercises(workout_id)`)
+	ensureIndex("idx_sets_workout_exercise", `CREATE INDEX IF NOT EXISTS idx_sets_workout_exercise ON sets(workout_exercise_id)`)
 }

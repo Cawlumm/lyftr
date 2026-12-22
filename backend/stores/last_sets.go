@@ -2,7 +2,6 @@ package stores
 
 import (
 	"database/sql"
-	"encoding/json"
 	"time"
 )
 
@@ -26,18 +25,8 @@ type LastTime struct {
 	Sets []LastSet `json:"sets"`
 }
 
-// LastSets answers for the given exercises, or for every exercise the user has logged when ids
-// is nil. An exercise never logged is absent from the answer.
-func (s *WorkoutStore) LastSets(uid int64, ids []int64) ([]LastTime, error) {
-	filter, args := "", []any{uid}
-	if ids != nil {
-		raw, err := json.Marshal(ids)
-		if err != nil {
-			return nil, err
-		}
-		filter = ` AND we.exercise_id IN (SELECT value FROM json_each(?))`
-		args = append(args, string(raw))
-	}
+// LastSets answers for every exercise the user has logged. One never logged is absent.
+func (s *WorkoutStore) LastSets(uid int64) ([]LastTime, error) {
 	rows, err := s.db.Query(`
 		SELECT exercise_id, workout_id, started_at, tz_offset_minutes, reps, weight, duration, distance
 		FROM (
@@ -48,10 +37,10 @@ func (s *WorkoutStore) LastSets(uid int64, ids []int64) ([]LastTime, error) {
 			FROM workouts w
 			JOIN workout_exercises we ON we.workout_id = w.id
 			JOIN sets s ON s.workout_exercise_id = we.id
-			WHERE w.user_id = ? AND s.is_warmup = 0 AND (s.reps > 0 OR s.duration > 0 OR s.distance > 0)`+filter+`
+			WHERE w.user_id = ? AND s.is_warmup = 0 AND (s.reps > 0 OR s.duration > 0 OR s.distance > 0)
 		)
 		WHERE nth = 1
-		ORDER BY exercise_id, order_index, block_id, set_number, set_id`, args...)
+		ORDER BY exercise_id, order_index, block_id, set_number, set_id`, uid)
 	if err != nil {
 		return nil, err
 	}

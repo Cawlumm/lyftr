@@ -16,11 +16,16 @@ import {
   createWorkoutOutbox,
   createLogOutbox,
   createLastSetsStore,
+  fillFromLast,
+  lastTimesOfPayload,
+  mergeLastTimes,
   createTrainingHistory,
   i18n,
   testServerConnection,
   useServerInfoFor,
   refreshServerInfoFor,
+  type LastTimes,
+  type OutboxEntry,
   type SessionOwner,
 } from '@lyftr/shared'
 import { storage } from './storage'
@@ -48,7 +53,7 @@ export const client = createClient(storage, {
   getLocale: () => i18n.resolvedLanguage,
   // Any answer from the server is the cue that queued workouts can try again.
   onReachable: () => { void flushOutbox() },
-  onHistoryChanged: () => useLastSets.getState().changed(),
+  onHistoryChanged: (workoutId) => useLastSets.getState().changed(workoutId),
 })
 
 export const useAuthStore = createAuthStore(client, storage)
@@ -100,6 +105,7 @@ export const useLanguageStore = createLanguageStore(storage, detectLanguages)
 //
 export const useWorkoutSession = createWorkoutSession(storage, {
   owner: signedInAs,
+  lastTimes: () => lastTimesNow(),
   lifter: () => {
     const { settings, loaded, loadFailed } = useSettingsStore.getState()
     return { finished: useTrainingHistory.getState().finished, experience: loaded && !loadFailed ? settings.experience ?? '' : undefined }
@@ -121,7 +127,22 @@ useSettingsStore.subscribe((now, before) => {
   if (onboarded_at === null || experience === 'new') void useTrainingHistory.getState().refresh()
 })
 // "Last time" for each exercise, kept for when there is no signal (useLastTime.ts).
-export const useLastSets = createLastSetsStore(client, storage, signedInAs)
+export const useLastSets = createLastSetsStore(client, storage, signedInAs, () => {
+  // A workout started before there was anything to start it from: its blank sets are filled now.
+  const { session, restoreSession } = useWorkoutSession.getState()
+  if (!session) return
+  const exercises = fillFromLast(session.exercises, lastTimesNow())
+  if (JSON.stringify(exercises) !== JSON.stringify(session.exercises)) restoreSession({ ...session, exercises })
+})
+// What the server last said, under what this phone has finished and not yet uploaded.
+export function withQueued(last: LastTimes, entries: OutboxEntry[], userId: number | undefined, serverUrl: string): LastTimes {
+  const queued = entries.filter((e) => e.state === 'pending' && e.user_id === userId && e.server_url === serverUrl)
+  return mergeLastTimes(last, queued.flatMap((e) => lastTimesOfPayload(e.payload)))
+}
+// "Last time" as of this moment.
+export const lastTimesNow = (): LastTimes =>
+  withQueued(useLastSets.getState().last, useWorkoutOutbox.getState().entries,
+    useAuthStore.getState().user?.id, useServerStore.getState().serverUrl)
 // The pending toast goes too: its "Tap to undo" holds the last account's discarded workout.
 let historyOf: string | null = null
 const followAccount = () => {
@@ -161,8 +182,10 @@ export const refreshServerInfo = () =>
 // app points at, and shows the saved/PR toast when an upload lands after Finish gave up waiting.
 export const useWorkoutOutbox = createWorkoutOutbox(storage, {
   send: async (payload) => {
+    // Whose it is, asked before the wait: the answer can outlive the sign-in.
+    const from = signedInAs()
     const created = await client.workoutAPI.create(payload)
-    useLastSets.getState().learn(payload)
+    useLastSets.getState().learn(payload, from, created?.id)
     useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
     return created
   },

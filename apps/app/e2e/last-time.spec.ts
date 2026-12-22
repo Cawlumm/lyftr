@@ -74,8 +74,9 @@ test.describe('Last time', () => {
     await page.goto(`/programs/${programId}`)
     await read
     await expect.poll(() => page.evaluate(() => localStorage.getItem('lyftr_last_sets'))).toContain('185')
-    // Every later answer is swallowed; the program page is already on screen.
-    await blackholeUntilSignal(page, '**/api/v1/**')
+    // The read gets no answer from here on, so after a reload only the phone's copy can know.
+    await blackholeUntilSignal(page, '**/api/v1/exercises/last-sets')
+    await page.reload()
     await page.getByRole('button', { name: 'Start workout' }).click()
     await page.waitForURL('**/workouts/active')
     await expectLastTime(page)

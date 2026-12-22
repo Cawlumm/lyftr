@@ -2,7 +2,7 @@ import { i18n } from '../i18n'
 import type { ActiveSessionExercise, LastTime, LastSet } from '../types'
 import { blankSessionSet, createWorkoutSession } from '../stores/workoutSession'
 import { createMemoryStorage } from '../testing/memoryStorage'
-import { fillFromLast, lastSetFor, lastTimesOfPayload, lastTimeWords, mergeLastTimes, planTarget } from './lastSets'
+import { fillFromLast, lastSetFor, lastTimesOfPayload, lastTimeWords, mergeLastTimes, planTarget, savesUnseenFigure, shownTarget } from './lastSets'
 
 const set = (p: Partial<LastSet>): LastSet => ({ reps: 0, weight: 0, duration: 0, distance: 0, ...p })
 const time = (sets: LastSet[], started_at = '2026-03-01T10:00:00Z', exercise_id = 1): LastTime => ({ exercise_id, started_at, sets })
@@ -105,4 +105,83 @@ it('an added set keeps the mark, so last time is never called the target', () =>
   session.getState().startSession('A', fillFromLast([exercise('time', {})], { 1: time([set({ duration: 30 })]) }))
   session.getState().addSet(0)
   expect(session.getState().session!.exercises[0].sets[1]).toMatchObject({ target_duration: 30, target_from_last: true })
+})
+
+// A session with these exercises, and "Add set" reading this last time.
+const running = (ex: ActiveSessionExercise[], sets: LastSet[]) => {
+  const last = { 1: time(sets) }
+  const session = createWorkoutSession(createMemoryStorage(), { lastTimes: () => last })
+  session.getState().startSession('A', fillFromLast(ex, last))
+  return session
+}
+const rows = (s: ReturnType<typeof running>, i = 0) => s.getState().session!.exercises[i].sets
+const ramp = [set({ weight: 135, reps: 5 }), set({ weight: 185, reps: 4 }), set({ weight: 205, reps: 3 })]
+
+describe('Add set', () => {
+  it('takes last time\'s set at its own position, then copies past the end', () => {
+    const s = running([exercise('weight_reps', {})], ramp)
+    for (let i = 0; i < 3; i++) s.getState().addSet(0)
+    expect(rows(s).map((r) => [r.actual_weight, r.actual_reps])).toEqual([[135, 5], [185, 4], [205, 3], [205, 3]])
+  })
+
+  it('copies a row the person changed', () => {
+    const s = running([exercise('weight_reps', {})], ramp)
+    s.getState().updateSet(0, 0, 'actual_weight', 140)
+    s.getState().addSet(0)
+    expect(rows(s)[1].actual_weight).toBe(140)
+  })
+
+  it('does the same for holds and runs, and copies once one is logged', () => {
+    const holds = running([exercise('time', {})], [set({ duration: 30 }), set({ duration: 60 })])
+    holds.getState().addSet(0)
+    expect(rows(holds)[1]).toMatchObject({ target_duration: 60, target_from_last: true })
+    const runs = running([exercise('distance_time', {})], [set({ distance: 1000, duration: 300 }), set({ distance: 2000, duration: 700 })])
+    runs.getState().addSet(0)
+    expect(rows(runs)[1]).toMatchObject({ target_distance: 2000, target_duration: 700 })
+    const logged = running([exercise('time', {})], [set({ duration: 30 }), set({ duration: 60 })])
+    logged.getState().updateSet(0, 0, 'duration', 45)
+    logged.getState().addSet(0)
+    expect(rows(logged)[1].target_duration).toBe(30)
+  })
+
+  it('keeps a program target and takes only what it leaves open from the next position', () => {
+    const s = running([exercise('weight_reps', { target_reps: 10, actual_reps: 10 })], ramp)
+    s.getState().addSet(0)
+    expect(rows(s)[1]).toMatchObject({ target_reps: 10, actual_reps: 10, actual_weight: 185 })
+  })
+})
+
+it('a second block of an exercise carries on after the first', () => {
+  const block = () => exercise('weight_reps', { is_warmup: true }, {})
+  const out = fillFromLast([block(), block()], { 1: time(ramp) })
+  expect(out.map((e) => e.sets[1].actual_weight)).toEqual([135, 185])
+  const s = running([exercise('weight_reps', {}), exercise('weight_reps', {})], ramp)
+  s.getState().addSet(1)
+  expect(rows(s, 1).map((r) => r.actual_weight)).toEqual([185, 205])
+})
+
+it('saves what was filled in, and only that', () => {
+  const s = running([exercise('weight_reps', {})], ramp)
+  s.getState().completeSet(0, 0)
+  expect(s.getState().buildPayload().exercises[0].sets[0]).toMatchObject({ weight: 135, reps: 5 })
+  const holds = running([exercise('time', {})], [set({ duration: 30 })])
+  holds.getState().completeSet(0, 0)
+  expect(holds.getState().buildPayload().exercises[0].sets[0]).toMatchObject({ duration: 30 })
+})
+
+it('stops showing last time\'s other figure once one of the pair is logged', () => {
+  const [run] = filled(exercise('distance_time', {}), [set({ duration: 600, distance: 2000 })])
+  expect(shownTarget(run).target_distance).toBe(2000)
+  expect(shownTarget({ ...run, duration: 500 }).target_distance).toBeUndefined()
+  expect(shownTarget({ ...blankSessionSet(1), target_distance: 5000, duration: 500 }).target_distance).toBe(5000)
+})
+
+it('knows a set that would save a figure nobody saw', () => {
+  const one = (type: string, held: Partial<LastSet>) => filled(exercise(type, {}), [set(held)])[0]
+  expect(savesUnseenFigure(one('weight_reps', { weight: 100, reps: 5 }))).toBe(true)
+  expect(savesUnseenFigure(one('distance_time', { distance: 1000 }))).toBe(true)
+  expect(savesUnseenFigure({ ...one('distance_time', { distance: 1000 }), duration: 60 })).toBe(false)
+  expect(savesUnseenFigure(one('time', { duration: 30 }))).toBe(false)
+  expect(savesUnseenFigure(one('reps', { reps: 5 }))).toBe(false)
+  expect(savesUnseenFigure({ ...blankSessionSet(1), target_weight: 100, actual_weight: 100 })).toBe(false)
 })
