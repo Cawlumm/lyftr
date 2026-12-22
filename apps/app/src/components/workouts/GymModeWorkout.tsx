@@ -729,7 +729,7 @@ export function GymModeWorkout() {
         {topBar}
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 20 }}>
           {exercise.image_url && !imgFailed ? (
-            <ExerciseMotion source={{ uri: exercise.image_url }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setImgFailed(true)} className="h-52 w-full bg-surface-muted" />
+            <ExerciseMotion source={{ uri: exercise.image_url }} endUrl={exercise.image_url_end} onError={() => setImgFailed(true)} className="h-52 w-full bg-surface-muted" />
           ) : null}
           <View className="gap-5 px-5 pb-4 pt-5">
             {/* The negative margin puts the button's padding in this view's padding, so the text
