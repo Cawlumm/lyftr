@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, T
 import { displayToLbs, displayWeight, exerciseDone, exerciseSteps, formatDuration, formatRpe, metersToDisplay, needsWeight, paceLabel, setOrdinals, setProgress, trackingTypeOf, useTranslation, type ActiveSessionExercise, type SetUpdateField } from '@lyftr/shared'
 import { AppText, Menu, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
 import { Icon } from '../ui/Icon'
-import { WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
+import { TOUCH_MIN, WEB_BUTTON, interactive, touchTarget } from '../ui/interaction'
 import { linkProps } from '../ui/link'
 import { ExerciseImage } from './ExerciseImage'
 import { SetFields, WarmupMark, setColumnFlex, setColumnLabel, setFieldColumns, useNarrow, type SetField, type SetFieldsHandle } from './SetFields'
@@ -148,7 +148,7 @@ function ActiveExerciseCardBase({
         {inSuperset
           ? <ExerciseThumb url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} tag={`${supersetLetter}${supersetPosition}`} colorIndex={supersetColorIndex} />
           : <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />}
-        <Pressable className={`min-w-0 flex-1 ${interactive('rounded-lg hover:opacity-80')}`} {...(Platform.OS === 'web' ? linkProps(`/workouts/exercise/${ex.exercise_id}`, () => router.push(exerciseHref(ex.exercise_id))) : { onPress: () => router.push(exerciseHref(ex.exercise_id)) })}>
+        <Pressable style={{ minHeight: TOUCH_MIN }} className={`min-w-0 flex-1 ${interactive('rounded-lg hover:opacity-80')}`} {...(Platform.OS === 'web' ? linkProps(`/workouts/exercise/${ex.exercise_id}`, () => router.push(exerciseHref(ex.exercise_id))) : { onPress: () => router.push(exerciseHref(ex.exercise_id)) })}>
           <AppText variant="bodySemibold" numberOfLines={2}>{ex.exercise.name}</AppText>
           <View className={narrow ? 'mt-1 items-start gap-1' : 'mt-1 flex-row items-center gap-2'}>
             <MuscleBadge muscle={ex.exercise.muscle_group} />
