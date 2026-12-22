@@ -1,11 +1,11 @@
 import { act, render } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { preloadFirstFinish } from '../../lib/preloadRoutes'
+import { preloadFinish } from '../../lib/preloadRoutes'
 import { useTrainingHistory, useWorkoutSession } from '../../lib/lyftr'
 import { WorkoutSessionLayer } from './WorkoutSessionLayer'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
-jest.mock('../../lib/preloadRoutes', () => ({ preloadFirstFinish: jest.fn() }))
+jest.mock('../../lib/preloadRoutes', () => ({ preloadFinish: jest.fn() }))
 jest.mock('../../lib/keepAwake', () => ({ useSessionKeepAwake: () => false }))
 jest.mock('./KeepAwakeNotice', () => ({ KeepAwakeNotice: () => null, publishKeepAwake: () => {} }))
 
@@ -24,17 +24,17 @@ describe('the finish screen\'s pictures', () => {
   it('are asked for at the first ticked set of a first workout, not when it starts', async () => {
     await render(<WorkoutSessionLayer />)
     await act(async () => start(0))
-    expect(preloadFirstFinish).not.toHaveBeenCalled()
+    expect(preloadFinish).not.toHaveBeenCalled()
     await act(async () => useWorkoutSession.getState().completeSet(0, 0))
-    expect(preloadFirstFinish).toHaveBeenCalledTimes(1)
+    expect(preloadFinish).toHaveBeenCalledTimes(1)
     await act(async () => useWorkoutSession.getState().completeSet(0, 1))
-    expect(preloadFirstFinish).toHaveBeenCalledTimes(1)
+    expect(preloadFinish).toHaveBeenCalledTimes(1)
   })
 
-  it('are not asked for after the first workout', async () => {
+  it('are asked for in every workout: each one ends on the page', async () => {
     await render(<WorkoutSessionLayer />)
     await act(async () => start(3))
     await act(async () => useWorkoutSession.getState().completeSet(0, 0))
-    expect(preloadFirstFinish).not.toHaveBeenCalled()
+    expect(preloadFinish).toHaveBeenCalledTimes(1)
   })
 })

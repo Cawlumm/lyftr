@@ -12,7 +12,7 @@ import {
   groupColorIndex, restLabel,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetHead, type MenuItem } from '../ui'
+import { ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
 import { RestSheet } from './gym/RestSheet'
@@ -126,7 +126,8 @@ export function GymModeWorkout() {
   const pathname = usePathname()
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const [confirmRemove, setConfirmRemove] = useState<number | null>(null)
+  // What was just removed, while it can still be put back.
+  const [removed, setRemoved] = useState<{ n: number; name: string; undo: () => void } | null>(null)
   const [showPicker, setShowPicker] = useState(false)
   const [swapFor, setSwapFor] = useState<number | null>(null)
   // Set by the exercises sheet's Add, and acted on once the sheet has gone.
@@ -209,7 +210,14 @@ export function GymModeWorkout() {
 
   const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allDone = completedSets === totalSets && totalSets > 0
-  const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
+  const ticked = session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0)
+  const finishCopy = finishConfirmCopy(t, completedSets, totalSets, ticked, sessionTitle(session))
+  // Asked only when sets are open. With all done it saves at the tap; the sheet shows it saving, and
+  // stays with the reason if that fails.
+  const requestFinish = () => {
+    setConfirmFinish(true)
+    if (allDone && !finish.busy) void finish.run()
+  }
 
 
   const handleMinimize = () => {
@@ -218,11 +226,27 @@ export function GymModeWorkout() {
     if (pathname === '/workouts/active') router.replace('/workouts')
   }
 
-  const handleRemoveExercise = (i: number) => {
-    removeExercise(i)
+  // At once, with Undo: no question first.
+  const removeAt = (i: number) => {
+    const name = session.exercises[i]?.exercise.name ?? ''
+    const undo = removeExercise(i)
+    if (!undo) return
     setGymState('exercise', Math.max(0, Math.min(i < activeIdx ? activeIdx - 1 : activeIdx, session.exercises.length - 2)), 0)
+    setRemoved((was) => ({ n: (was?.n ?? 0) + 1, name, undo: () => { undo(); openAt(i) } }))
+    announce(t('gym.list.removed', { name }))
   }
-  const askRemove = (i: number) => (session.exercises[i]?.sets.some((s) => s.completed) ? setConfirmRemove(i) : handleRemoveExercise(i))
+  const openAt = (i: number) => {
+    const rows = useWorkoutSession.getState().session?.exercises ?? []
+    setGymState('exercise', i, cursorSet(rows[i]?.sets ?? []))
+  }
+  const notice = removed ? (
+    <Toast
+      key={removed.n}
+      title={t('gym.list.removed', { name: removed.name })}
+      action={{ label: t('gym.plate.undo'), onPress: removed.undo }}
+      onDismiss={() => setRemoved(null)}
+    />
+  ) : null
 
   const addExerciseFromPicker = (exercise: Exercise) => {
     addExercise(newSessionExercise(exercise))
@@ -250,9 +274,9 @@ export function GymModeWorkout() {
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
         destructive={finishCopy.nothingToSave}
         title={finishCopy.title}
-        summary={confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, shownUnit) || undefined : undefined}
-        message={finishCopy.message}
-        confirmLabel={finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy}
+        summary={confirmFinish && allDone ? sessionFinishLine(t, session, shownUnit) || undefined : undefined}
+        message={finish.error && allDone ? '' : finishCopy.message}
+        confirmLabel={finish.error ? t('common.tryAgain') : finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy}
         error={finish.error}
         onConfirm={() => {
           if (finishCopy.nothingToSave) { setOutcome({ kind: 'discarded', session }); cancelSession(); handleMinimize() } else void finish.run()
@@ -262,19 +286,10 @@ export function GymModeWorkout() {
         open={confirmCancel}
         icon={Trash2} destructive
         title={t('gym.discard.title')}
-        message={t('gym.discard.message')}
+        message={ticked ? t('gym.discard.message', { count: ticked }) : t('gym.discard.nothing')}
         confirmLabel={t('gym.discard.confirm')} cancelLabel={t('workouts.active.keepGoing')}
         onConfirm={() => { setOutcome({ kind: 'discarded', session }); cancelSession(); handleMinimize() }}
         onCancel={() => setConfirmCancel(false)}
-      />
-      <ConfirmSheet
-        open={confirmRemove != null}
-        icon={Trash2} destructive
-        title={t('gym.removeConfirm.title')}
-        message={t('gym.removeConfirm.message', { name: session.exercises[confirmRemove ?? activeIdx]?.exercise.name ?? '', count: session.exercises[confirmRemove ?? activeIdx]?.sets.filter((st) => st.completed).length ?? 0 })}
-        confirmLabel={t('gym.removeConfirm.confirm')} cancelLabel={t('workouts.active.keepGoing')}
-        onConfirm={() => { const i = confirmRemove; setConfirmRemove(null); if (i != null) handleRemoveExercise(i) }}
-        onCancel={() => setConfirmRemove(null)}
       />
       {showPicker ? (
         <ExercisePicker
@@ -368,6 +383,7 @@ export function GymModeWorkout() {
       if (!item) return []
       const group = groupOf(session.exercises, i)
       return [
+        { label: t('gym.plate.note'), icon: StickyNote, onSelect: () => { at(i); setNoteOpen(true) } },
         { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: () => { at(i); setRestFor(roundRest(session.exercises, i, 0).sourceExIdx) } },
         ...(group
           ? [{ label: t('workouts.superset.menuRemove', { letter: group.letter }), icon: Unlink2, onSelect: () => removeFromSuperset(i) }]
@@ -375,13 +391,14 @@ export function GymModeWorkout() {
             ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { at(i); setSupersetOpen(true) } }]
             : []),
         ...(item.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(i) }] : []),
-        { label: t('gym.removeExercise'), icon: Trash2, destructive: true, separated: true, onSelect: () => askRemove(i) },
+        { label: t('gym.removeExercise'), icon: Trash2, destructive: true, separated: true, onSelect: () => removeAt(i) },
       ]
     },
     onHowTo: (i) => { at(i); setGymState('exercise-info', i, useWorkoutSession.getState().gymSetIdx) },
     onOpen: (i) => at(i),
     onAddSet: (i) => { haptic.tap(); addSet(i) },
-    onRemoveExercise: askRemove,
+    onNote: (i) => { at(i); setNoteOpen(true) },
+    onJump: () => setExercisesSheet('list'),
     onPair: (i) => { at(i); setPreselect(i + 1); setSupersetOpen(true) },
     onAddExercise: () => setShowPicker(true),
     onReorder: () => setReordering(true),
@@ -390,6 +407,7 @@ export function GymModeWorkout() {
   const resting = restFor == null ? undefined : session.exercises[restFor]
 
   const some = session.exercises.length > 0
+  const openSwitcher = () => setExercisesSheet('list')
   const menuItems: MenuItem[] = [
     { label: t('gym.menu.addExercise'), icon: Plus, onSelect: () => setShowPicker(true) },
     ...(session.exercises.length > 1
@@ -407,7 +425,7 @@ export function GymModeWorkout() {
           { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: openRest },
           ...(ex.sets[shownIdx] ? [{ label: t('workouts.set.options'), icon: MoreVertical, onSelect: () => setOptionsFor(shownIdx) }] : []),
           ...(ex.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(activeIdx) }] : []),
-          { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => askRemove(activeIdx) },
+          { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(activeIdx) },
         ]
       : []),
     { label: t('gym.discardWorkout'), icon: Trash2, destructive: true, separated: true, onSelect: () => setConfirmCancel(true) },
@@ -433,7 +451,7 @@ export function GymModeWorkout() {
       <Pressable onPress={handleMinimize} accessibilityRole="button" accessibilityLabel={t('gym.minimize')} className={`h-11 w-11 items-center justify-center rounded-xl active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
         <ChevronDown size={20} color={colors.txMuted} />
       </Pressable>
-      <ElapsedClock startedAt={session.started_at} done={completedSets} total={totalSets} />
+      <ElapsedClock startedAt={session.started_at} done={completedSets} total={totalSets} onJump={some ? openSwitcher : undefined} />
       {/* Said in words, not by the icon alone: it is how someone who had the list finds it again. */}
       {!wide && session.exercises.length > 0 ? (
         <Pressable onPress={switchView} accessibilityRole={WEB_BUTTON} accessibilityLabel={t(list ? 'gym.view.plate' : 'gym.view.list')} className={`min-h-11 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl border border-surface-border px-2.5 active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
@@ -441,14 +459,13 @@ export function GymModeWorkout() {
           <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm text-tx-secondary">{t(list ? 'gym.view.plateShort' : 'gym.view.short')}</Text>
         </Pressable>
       ) : null}
-      <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
+      <Pressable onPress={requestFinish} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
         <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color: accent }}>{t('workouts.active.finish')}</Text>
       </Pressable>
       {moreMenu}
     </View>
   )
 
-  const openSwitcher = () => setExercisesSheet('list')
 
   if (!some) {
     return overlay(
@@ -456,6 +473,7 @@ export function GymModeWorkout() {
         <Sky />
         {lineBar}
         <View className="flex-1 px-5"><HollowPlate title={t('workouts.active.empty.title')} /></View>
+        <View>{notice}</View>
         <View className="px-5" style={{ paddingBottom: insets.bottom + 16 }}>
           <MainButton label={t('workouts.active.addExercise')} small={false} onPress={() => setShowPicker(true)} />
         </View>
@@ -477,10 +495,11 @@ export function GymModeWorkout() {
         list={list}
         wide={wide}
         requests={requests}
+        notice={notice}
         header={lineBar}
         switcherRef={switcherRef}
         onSwitcher={openSwitcher}
-        onFinish={() => setConfirmFinish(true)}
+        onFinish={requestFinish}
         onRestLength={openRest}
         onSwap={setSwapFor}
         onNote={() => setNoteOpen(true)}

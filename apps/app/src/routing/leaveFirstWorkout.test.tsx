@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
-import { useFirstFinish } from '../lib/firstFinish'
+import { useFinished } from '../lib/finished'
 import { useTrainingHistory, useWorkoutSession } from '../lib/lyftr'
 import { resetTabToRoot } from '../lib/tabStacks'
 
@@ -23,7 +23,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 const start = () => useWorkoutSession.getState().startSession('Day', [], 5, 1, { day_name: 'Day', next_day_name: null })
 const finishFirst = () => act(async () => {
-  useFirstFinish.getState().set({ recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, day: '2026-12-21', nextDayName: null, clientId: null })
+  useFinished.getState().set({ recap: { exercises: 1, sets: 1, planned: 1, minutes: 1, share: 'all' }, first: true, name: 'Day', day: '2026-12-21', nextDayName: null, clientId: null, bests: null, week: [] })
   useWorkoutSession.setState({ session: null })
 })
 
@@ -33,7 +33,7 @@ beforeEach(async () => {
   start()
 })
 afterEach(async () => {
-  await act(async () => { useWorkoutSession.setState({ session: null }); useFirstFinish.getState().clear() })
+  await act(async () => { useWorkoutSession.setState({ session: null }); useFinished.getState().clear() })
   mockDispatch.mockClear()
 })
 
@@ -45,7 +45,7 @@ describe('the workout under a first workout\'s finish page', () => {
     await render(<ActiveWorkout />)
     await finishFirst()
     expect(resets()).toHaveLength(0)
-    await act(async () => useFirstFinish.getState().clear())
+    await act(async () => useFinished.getState().clear())
     expect(resets()).toEqual([[resetTabToRoot('workouts')]])
   })
 

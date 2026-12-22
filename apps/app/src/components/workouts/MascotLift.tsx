@@ -4,7 +4,6 @@ import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValu
 import { scheduleOnRN } from 'react-native-worklets'
 import { useTranslation } from '@lyftr/shared'
 import { haptic } from '../../lib/haptics'
-import { useMotion } from '../../lib/useMotion'
 import { FINISH_MOTION as M, LYFTR_BAR } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { HIDDEN } from '../ui/hidden'
@@ -14,8 +13,7 @@ import { BAR_LENGTH, BAR_THICKNESS, COLORS, UNIT } from '../ui/lyftrBar/shape'
 import { useLyftrBar, type BarValues } from '../ui/lyftrBar/useLyftrBar'
 import { SoftEllipse } from '../ui/SoftEllipse'
 import { HOLD, LIFT, LIFT_BAR, LIFT_BOX, LIFT_FRAMES, LIFT_TOP, PUMP } from '../ui/brand/liftFrames'
-import { lastBarSpot, type BarSpot } from './barSpot'
-import { partOn } from './setMotion'
+import { useGymMotion } from './gym/moments'
 
 const FIGURE_MAX_H = 236
 const FIGURE_H = LIFT_BOX.feet - LIFT_BOX.top
@@ -40,16 +38,14 @@ const rectOf = (node: Node) => (node.current as { getBoundingClientRect?: () => 
 /** The workout's bar on its way in. */
 export interface Falling {
   bar: BarValues
-  spot: BarSpot | null
   /** What it is drawn in, and placed by: the page, because the list he stands in cuts off what leaves it. */
   sky: Node
 }
 export function useFalling(): Falling {
   const { isDark } = useTheme()
-  const [spot] = useState(lastBarSpot)
   const sky = useRef<ComponentRef<typeof View>>(null)
-  const bar = useLyftrBar(() => ({ x: 0, y: 0, scale: 1, opacity: 0, kinds: ([0, 1, 2] as const).map((i) => (!spot || partOn(i, spot.load) ? 1 : 0)), pale: isDark, bend: spot?.load ?? 1 }))
-  return { bar, spot, sky }
+  const bar = useLyftrBar(() => ({ x: 0, y: 0, scale: 1, opacity: 0, kinds: ([0, 1, 2] as const).map(() => 1), pale: isDark, bend: 1 }))
+  return { bar, sky }
 }
 // Goes before the list in the page, so it is there to be measured when he is, and drawn over it.
 export function FallingBar({ falling }: { falling: Falling }) {
@@ -97,14 +93,15 @@ function Spark({ index, at, size, isDark }: { index: number; at: SharedValue<num
   return <Animated.View style={[{ position: 'absolute', left: size * LIFT_TOP.x - w / 2, top: size * LIFT_TOP.y - h / 2, width: w, height: h, borderRadius: h / 2, backgroundColor: color }, style]} />
 }
 
-// The buddy really lifting the bar: rendered frames, each shown at its own time. The bar is the
-// workout's own, dropped in from where it was; he comes up behind it, lifts it once and holds it, and
+// The buddy really lifting the bar: rendered frames, each shown at its own time. The bar drops in
+// from above; he comes up behind it, lifts it once and holds it, and
 // a tap makes him pump it. Sized from the window's height, so the numbers and the next workout stay on
 // a short screen.
 export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling }) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
-  const { reduced } = useMotion()
+  // With less movement in workouts he stands there with the bar up.
+  const { less: reduced } = useGymMotion()
   const { height, width } = useWindowDimensions()
   const figure = Math.min(FIGURE_MAX_H, height * (height < 700 ? 0.21 : 0.28), ((width - 24) / (LIFT_BOX.right - LIFT_BOX.left)) * FIGURE_H)
   const size = figure / FIGURE_H
@@ -175,7 +172,7 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     [have],
   )
 
-  const { bar, spot, sky } = falling
+  const { bar, sky } = falling
   const root = useRef<ComponentRef<typeof View>>(null)
   const [landed, setLanded] = useState(false)
   const [up, setUp] = useState(false)
@@ -189,7 +186,7 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     const left = me && page ? me.x - page.x : 0
     const top = me && page ? me.y - page.y : 0
     const to = { x: left + size * LIFT_BAR.x, y: top + size * LIFT_BAR.y - above, scale: (size * LIFT_BAR.width) / (BAR_LENGTH + BAR_THICKNESS) / UNIT }
-    const from = spot && page?.width ? { x: spot.x - page.x, y: spot.y - page.y, scale: spot.scale } : { x: to.x, y: -(page?.y ?? 0) - 60, scale: to.scale }
+    const from = { x: to.x, y: -(page?.y ?? 0) - 60, scale: to.scale }
     const F = M.fall
     bar.x.value = from.x
     bar.y.value = from.y
@@ -197,17 +194,8 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     bar.opacity.value = 1
     bar.x.value = withSpring(to.x, F.x)
     bar.scale.value = withSpring(to.scale, F.scale)
-    // Off its place in the workout with a small hop; with no such place it just comes from above.
-    bar.y.value = spot
-      ? withSequence(withTiming(from.y - F.upPx, { duration: F.upMs, easing: out }), withTiming(to.y, { duration: F.downMs, easing: inQuad }))
-      : withTiming(to.y, { duration: FALL_MS, easing: inQuad })
+    bar.y.value = withTiming(to.y, { duration: FALL_MS, easing: inQuad })
     bar.held.value = withTiming(1, { duration: FALL_MS, easing: inQuad })
-    for (const part of bar.parts) {
-      if (part.kind.value) continue
-      part.kind.value = 1
-      part.p.value = 1
-      part.opacity.value = withTiming(1, { duration: FALL_MS })
-    }
     const L = M.land
     bar.bendRest.value = LIFT_BAR.bend
     bar.bend.value = withSequence(withTiming(LIFT_BAR.bend, { duration: FALL_MS }), withTiming(LIFT_BAR.bend + L.whip, { duration: L.whipMs, easing: out }), withSpring(LIFT_BAR.bend, LYFTR_BAR.bend.spring))

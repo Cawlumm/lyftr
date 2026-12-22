@@ -54,7 +54,11 @@ const ticked = (page: Page) => page.getByRole('button', { name: /^Completed set 
 
 async function finish(page: Page) {
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+  // Asked only with sets open.
+  const open = page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ })
+  const done = page.getByRole('button', { name: 'Done', exact: true })
+  await expect(open.or(done).first()).toBeVisible()
+  if (await open.isVisible()) await open.getByRole('button', { name: 'Finish', exact: true }).click()
 }
 
 test('signs up, answers, trains, finishes, and Home has the next workout', { tag: '@mobile' }, async ({ page, request }, testInfo) => {

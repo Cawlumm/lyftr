@@ -6,8 +6,8 @@ type ViewRef = ComponentRef<typeof View>
 const MARGIN = 12
 
 /** The scroll offset that shows all of `top..bottom` (content coordinates), or null when it already does. */
-export function revealOffset({ top, bottom, offset, height }: { top: number; bottom: number; offset: number; height: number }): number | null {
-  if (top - MARGIN < offset) return Math.max(0, top - MARGIN)
+export function revealOffset({ top, bottom, offset, height }: { top: number; bottom: number; offset: number; height: number }, above = MARGIN): number | null {
+  if (top - above < offset) return Math.max(0, top - above)
   if (bottom + MARGIN > offset + height) return bottom + MARGIN - height
   return null
 }
@@ -22,18 +22,19 @@ const inWindow = (view: { measureInWindow: ViewRef['measureInWindow'] } | null |
 // off the screen. `reveal` scrolls just far enough to show it, and not at all when it is in view.
 // `topRef` goes on an empty view at the top of the content: measured with the rest it gives every
 // position, so nothing depends on a scroll event that has not arrived yet.
-export function useRevealNext(scrollRef: RefObject<ScrollViewInstance | null>) {
+/** `above` is the room kept over it, for what lies over the top of the list. */
+export function useRevealNext(scrollRef: RefObject<ScrollViewInstance | null>, above?: number) {
   const nextRef = useRef<ViewRef | null>(null)
   const topRef = useRef<ViewRef | null>(null)
   const reveal = useCallback(() => {
     const scroll = async () => {
       const [frame, top, next] = await Promise.all([inWindow(scrollRef.current?.getNativeScrollRef?.() as ViewRef | null), inWindow(topRef.current), inWindow(nextRef.current)])
       if (!frame || !top || !next) return
-      const y = revealOffset({ top: next.y - top.y, bottom: next.y - top.y + next.height, offset: frame.y - top.y, height: frame.height })
+      const y = revealOffset({ top: next.y - top.y, bottom: next.y - top.y + next.height, offset: frame.y - top.y, height: frame.height }, above)
       if (y !== null) scrollRef.current?.scrollTo({ y, animated: true })
     }
     // Two frames: the tick is committed in the first and laid out by the second.
     requestAnimationFrame(() => requestAnimationFrame(() => { void scroll() }))
-  }, [scrollRef])
+  }, [scrollRef, above])
   return { nextRef, topRef, reveal }
 }

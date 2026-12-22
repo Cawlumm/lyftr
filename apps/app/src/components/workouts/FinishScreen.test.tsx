@@ -2,12 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
 import { i18n, type ActiveSession, type OutboxEntry } from '@lyftr/shared'
-import { firstFinishOf, useFirstFinish } from '../../lib/firstFinish'
+import { finishedOf, useFinished } from '../../lib/finished'
+import { weekOnPhone } from '../../lib/weekOnPhone'
 import { haptic } from '../../lib/haptics'
-import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { client, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { LIFT_FRAMES } from '../ui/brand/liftFrames'
-import { FirstFinishScreen } from './FirstFinishScreen'
+import { FinishScreen } from './FinishScreen'
 
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native')
@@ -28,9 +29,12 @@ const session = (sets: boolean[], over: Partial<ActiveSession> = {}) => ({
   exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Leg Press' }, notes: '', sets: sets.map(set) }],
   ...over,
 }) as unknown as ActiveSession
+const EMPTY_WEEK = Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${21 + i}`, how: 'none' as const, groups: [] }))
+const finished = (s: ActiveSession, over: Partial<Parameters<typeof finishedOf>[2]> = {}, minutes = 38) =>
+  finishedOf(s, Date.parse(STARTED) + minutes * 60_000, { week: EMPTY_WEEK, first: true, bests: null, ...over })
 const show = async (s: ActiveSession, minutes = 38) => {
-  useFirstFinish.getState().set(firstFinishOf(s, Date.parse(STARTED) + minutes * 60_000))
-  await render(<FirstFinishScreen />)
+  useFinished.getState().set(finished(s, {}, minutes))
+  await render(<FinishScreen />)
 }
 
 beforeEach(async () => {
@@ -40,13 +44,13 @@ beforeEach(async () => {
   useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, days_per_week: 3 } }))
   useWorkoutOutbox.setState({ entries: [] })
 })
-afterEach(async () => { await act(async () => useFirstFinish.getState().clear()); jest.useRealTimers() })
+afterEach(async () => { await act(async () => useFinished.getState().clear()); jest.useRealTimers() })
 
 // The lift is stepped through 50 ms at a time, each a full render pass: about a hundred of them need
 // more than 5 s on a busy CI runner.
 jest.setTimeout(30_000)
 
-describe('FirstFinishScreen', () => {
+describe('FinishScreen', () => {
   it('says what was done and what comes next, on the day the workout happened where it happened', async () => {
     await show(session([true, true, true]))
     expect(screen.getByText('First workout done!')).toBeTruthy()
@@ -89,8 +93,8 @@ describe('FirstFinishScreen', () => {
   })
 
   it('leads to the plan\'s review when there is something to review, over Home', async () => {
-    useFirstFinish.getState().set(firstFinishOf(session([true]), Date.parse(STARTED), { program_id: 5, program_name: 'P', count: 3 }))
-    await render(<FirstFinishScreen />)
+    useFinished.getState().set(finished(session([true]), { progression: { program_id: 5, program_name: 'P', count: 3 } }))
+    await render(<FinishScreen />)
     expect(screen.getByText('3 sets to check in your plan')).toBeTruthy()
     await fireEvent.press(screen.getByText("Use today's numbers next time"))
     expect(router.dismissTo).toHaveBeenCalledWith('/')
@@ -141,8 +145,58 @@ describe('FirstFinishScreen', () => {
     expect(lockedOut).toHaveBeenCalledTimes(1)
   })
 
+  describe('after a later workout', () => {
+    const later = async (over: Partial<Parameters<typeof finishedOf>[2]>) => {
+      useFinished.getState().set(finished(session([true, true]), { first: false, bests: 1, ...over }))
+      await render(<FinishScreen />)
+    }
+
+    it('names the workout, says the next, and hangs today on the week, with no request', async () => {
+      const ask = jest.spyOn(client.workoutAPI, 'summary')
+      await later({})
+      expect(screen.getByText('Full body A is done')).toBeTruthy()
+      expect(screen.getByTestId('finish-next')).toHaveTextContent('Full body B is next, on Wednesday.')
+      expect(screen.getByLabelText('1 new best')).toBeTruthy()
+      expect(screen.getByLabelText('Today, trained, 2 sets')).toBeTruthy()
+      expect(ask).not.toHaveBeenCalled()
+    })
+
+    it('takes the server\'s count of bests once it has the workout', async () => {
+      jest.spyOn(client.workoutAPI, 'summary').mockResolvedValue({ bests: [{}, {}] } as never)
+      await later({ workoutId: 9, bests: 0 })
+      expect(screen.getByLabelText('2 new bests')).toBeTruthy()
+    })
+
+    it('keeps the phone\'s count when the server cannot say', async () => {
+      jest.spyOn(client.workoutAPI, 'summary').mockRejectedValue(new Error('404'))
+      await later({ workoutId: 9 })
+      expect(screen.getByLabelText('1 new best')).toBeTruthy()
+    })
+
+    it('counts exercises instead when nothing can tell what was a best', async () => {
+      await later({ bests: null })
+      expect(screen.getByLabelText('1 exercise')).toBeTruthy()
+      expect(screen.queryByLabelText(/new best/)).toBeNull()
+    })
+
+    it('says it waits on the phone in place of the next one', async () => {
+      useWorkoutOutbox.setState({ entries: [{ client_id: 'cid' } as OutboxEntry] })
+      await later({})
+      expect(screen.getByTestId('finish-queued')).toHaveTextContent('Saved on this phone. It uploads when there is signal.')
+      expect(screen.queryByTestId('finish-next')).toBeNull()
+    })
+  })
+
+  it('holds the week only for its own account and week', async () => {
+    const owner = { user_id: 1, server_url: 'https://one.example' }
+    await mockAsyncStorage.setItem('lyftr_week', JSON.stringify({ owner, days: EMPTY_WEEK.map((d) => ({ ...d, how: 'later', groups: [3] })) }))
+    expect((await weekOnPhone(owner, '2026-12-23'))[0].groups).toEqual([3])
+    expect((await weekOnPhone({ ...owner, user_id: 2 }, '2026-12-23'))[0].groups).toEqual([])
+    expect((await weekOnPhone(owner, '2026-12-29'))[0]).toMatchObject({ day: '2026-12-28', groups: [] })
+  })
+
   it('goes Home when opened by its address', async () => {
-    await render(<FirstFinishScreen />)
+    await render(<FinishScreen />)
     expect(screen.getByText('redirect /')).toBeTruthy()
   })
 })

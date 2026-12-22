@@ -131,16 +131,7 @@ export const ENTRANCE_MOTION = {
   },
 } as const
 
-// Ticking sets off. It happens some fifteen times a workout, so it is over before the finger is back:
-// the check turns over like a plate, and the small bar beside the exercise takes one more part.
-export const SET_MOTION = {
-  turnMs: 170,
-  bar: { width: 50, partMs: 110, dip: 2.5, dipInMs: 50, dipOutMs: 130, /** How far past its new sag it whips. */ whip: 0.35, whipMs: 60, swapMs: 120 },
-  // The last set of an exercise.
-  hop: { px: 9, upMs: 130, downMs: 110 },
-} as const
-
-// The first workout done: the bar from the workout drops in, he comes up behind it with his hands on
+// A workout done: the bar drops in, he comes up behind it with his hands on
 // it, and lifts. The lift itself is pictures on their own clock (ui/brand/liftFrames), and the page
 // follows it: `sinkAt` and `driveAt` are times on that clock.
 export const FINISH_MOTION = {

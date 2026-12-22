@@ -10,11 +10,12 @@ import { Apple, CloudOff, Scale } from '../ui/icons'
 import { WorkoutCard } from '../workouts/WorkoutCard'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
-import { useDisplayName, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { haptic } from '../../lib/haptics'
 import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../lib/pendingUploads'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { useBreakpoint } from '../../lib/useBreakpoint'
+import { keepWeek } from '../../lib/weekOnPhone'
 import { useMotion } from '../../lib/useMotion'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
@@ -175,6 +176,12 @@ export function Home() {
     if (loaded) seen.current = todayDone
   }, [loaded, todayDone])
   if (loaded && seen.current !== null && todayDone > seen.current && !reduced) drop.current = true
+  // For the page after a workout, which may have no signal to ask again. A running workout's peg is not kept.
+  const userId = useAuthStore((s) => s.user?.id)
+  const week = !loaded || data.error || liveSets ? '' : JSON.stringify(days)
+  useEffect(() => {
+    if (week && userId !== undefined) void keepWeek({ user_id: userId, server_url: serverUrl }, JSON.parse(week))
+  }, [week, userId, serverUrl])
 
   if (data.loading || yearReview.pending) return <DashboardSkeleton />
 

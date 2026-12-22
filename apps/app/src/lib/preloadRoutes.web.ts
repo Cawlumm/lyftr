@@ -25,7 +25,7 @@ export const preloadWorkout = () => {
   quietly(() => import('../../app/(tabs)/workouts/active'))
 }
 
-export const preloadFirstFinish = () => {
+export const preloadFinish = () => {
   quietly(() => import('../../app/workout-done'))
   quietly(async () => {
     const [{ LIFT_FRAMES }, { preloadPictures }] = await Promise.all([import('../components/ui/brand/liftFrames'), import('../components/onboarding/preloadArt')])

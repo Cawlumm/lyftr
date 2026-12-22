@@ -31,7 +31,8 @@ import { HowTo } from '../HowTo'
 import { FirstTime } from './FirstTime'
 import { setOrdinalInline, setOrdinalLabel } from '../SetOptionsSheet'
 import type { SetField } from '../SetFields'
-import { HollowPlate, SetPlate, plateNumberText } from './SetPlate'
+import { HollowPlate, SetPlate } from './SetPlate'
+import { plateNumberText, shortWords } from './words'
 import { SetBar, stepKey, type Landing } from './SetBar'
 import { RestStrip, Rim } from './RestStrip'
 import { MainButton } from './MainButton'
@@ -73,11 +74,6 @@ function savedWords(row: ActiveSessionExercise, s: ActiveSessionSet, unit: strin
   return v.reps || v.duration || v.distance ? formatSet(v, { unit, t }) : ''
 }
 
-// Weight by reps as the plate has them, without units; else the words.
-function shortWords(v: SetValues, unit: string, t: TFunction): string {
-  return v.weight && v.reps ? `${plateNumberText(displayWeight(v.weight, unit))} × ${v.reps}` : formatSet(v, { unit, t })
-}
-
 /** How a finished exercise's best set stands against last time's, in words. */
 function thanLast(found: NonNullable<ReturnType<typeof againstLast>>, unit: string, t: TFunction): string {
   const { top, was } = found
@@ -110,6 +106,8 @@ interface Props {
   /** A wide window: the plate and the list side by side. */
   wide: boolean
   requests: ListRequests
+  /** Said over the foot of the middle: what was just removed, with its Undo. */
+  notice: ReactNode
   /** The top line: the whole workout's controls. */
   header: ReactNode
   switcherRef: React.RefObject<PressableInstance | null>
@@ -124,7 +122,7 @@ interface Props {
   announce: (message: string) => void
 }
 
-export function ExercisePage({ list, wide, requests, header, switcherRef, onSwitcher, onFinish, onRestLength, onSwap, onNote, onSetOptions, onShown, announce }: Props) {
+export function ExercisePage({ list, wide, requests, notice, header, switcherRef, onSwitcher, onFinish, onRestLength, onSwap, onNote, onSetOptions, onShown, announce }: Props) {
   const { t } = useTranslation()
   const rows = useWorkoutSession((s) => s.session?.exercises)
   const logged = useWorkoutSession((s) => !!s.session?.logged?.length)
@@ -223,7 +221,8 @@ export function ExercisePage({ list, wide, requests, header, switcherRef, onSwit
     onOptions: (i, j) => latest.current.onOptions(i, j),
     menu: (i) => latest.current.menu(i),
     onAddSet: (i) => latest.current.onAddSet(i),
-    onRemoveExercise: (i) => latest.current.onRemoveExercise(i),
+    onNote: (i) => latest.current.onNote(i),
+    onJump: () => latest.current.onJump(),
     onHowTo: (i) => latest.current.onHowTo(i),
     onOpen: (i) => latest.current.onOpen(i),
     onPair: (i) => latest.current.onPair(i),
@@ -690,6 +689,8 @@ export function ExercisePage({ list, wide, requests, header, switcherRef, onSwit
   )
 
   const foot = (
+    <>
+      <View>{notice}</View>
       <View className="px-5" style={{ paddingBottom: typing ? 8 : insets.bottom + 4 }}>
         {rest}
         <MainButton
@@ -701,6 +702,7 @@ export function ExercisePage({ list, wide, requests, header, switcherRef, onSwit
         />
         {large || typing ? null : actionRow}
       </View>
+    </>
   )
 
   // The same top line, rest strip, button and row either way: switching changes only the middle.

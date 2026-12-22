@@ -8,7 +8,7 @@ import { WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
 import { Sky } from '../../../src/components/ui/Sky'
 import { GymModeWorkout } from '../../../src/components/workouts/GymModeWorkout'
 import { useSettingsStore, useTrainingHistory, useWorkoutSession } from '../../../src/lib/lyftr'
-import { useFirstFinish } from '../../../src/lib/firstFinish'
+import { useFinished } from '../../../src/lib/finished'
 import { markRedirectedStack, resetTabToRoot } from '../../../src/lib/tabStacks'
 import { useTheme } from '../../../src/theme/useTheme'
 
@@ -41,19 +41,19 @@ export default function ActiveWorkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // A finished first workout is left by a page opened over it (leaveFinishedWorkout). When that page is
+  // A finished workout is left by its finish page, opened over it (leaveFinishedWorkout). When that page is
   // left, this screen has nothing more to show, so the tab goes back to its list. Not sooner: building
   // and fetching the list would cost the finish page frames. Only after that page: a workout discarded
   // from the Start page also ends out of sight, and the person is in the middle of that page.
-  const firstDone = useFirstFinish((s) => s.finish !== null)
+  const done = useFinished((s) => s.finish !== null)
   const covered = useRef(false)
   const ended = !session
-  if (ended && firstDone) covered.current = true
+  if (ended && done) covered.current = true
   useEffect(() => {
-    if (ended && (firstDone || !covered.current)) return
+    if (ended && (done || !covered.current)) return
     if (ended) navigation.getParent()?.dispatch(resetTabToRoot('workouts') as never)
     covered.current = false
-  }, [ended, firstDone, navigation])
+  }, [ended, done, navigation])
 
   // The workout is drawn HERE (inside this tab screen), not at the root, so its bottom:0 sits above
   // the tab bar and you can still tap other tabs to leave a running session.
@@ -62,7 +62,7 @@ export default function ActiveWorkout() {
   // The page that is about to open over this one starts under the same sky, and keeps it while leaving.
   // A finished or discarded workout falls back to a neutral surface while this screen is leaving:
   // react-native-screens freezes its snapshot at router.replace() time.
-  if (firstDone || covered.current) return <View className="flex-1 bg-surface-base"><Sky tall /></View>
+  if (done || covered.current) return <View className="flex-1 bg-surface-base"><Sky tall /></View>
   return (
     <Screen maxWidth="medium">
       <View className="flex-1 items-center justify-center gap-3 py-20">

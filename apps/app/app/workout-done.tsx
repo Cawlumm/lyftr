@@ -1,5 +1,5 @@
-import { FirstFinishScreen } from '../src/components/workouts/FirstFinishScreen'
+import { FinishScreen } from '../src/components/workouts/FinishScreen'
 
 export default function WorkoutDoneRoute() {
-  return <FirstFinishScreen />
+  return <FinishScreen />
 }

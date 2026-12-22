@@ -44,12 +44,12 @@ it('takes a workout still waiting to upload as the last time, only for its own a
   expect(weightOfNewRow()).toBe(200)
 })
 
-it('writes last time in the set\'s row of the list, and nothing in an unknown unit', async () => {
+it('writes last time at the exercise\'s name in the list, and nothing in an unknown unit', async () => {
   useSettingsStore.setState({ loaded: true, loadFailed: false })
   useWorkoutSession.getState().startSession('T', [newSessionExercise(exercise)])
   const actions = { menu: () => [] } as unknown as SetListActions
   const view = await render(createElement(SetList, { unit: 'lb', actions }))
-  expect(screen.getByTestId('last-time')).toHaveTextContent('Last time 185 lb × 8')
+  expect(screen.getByTestId('last-time')).toHaveTextContent('last time 185 × 8')
   await view.rerender(createElement(SetList, { unit: '', actions }))
   expect(screen.queryByTestId('last-time')).toBeNull()
 })

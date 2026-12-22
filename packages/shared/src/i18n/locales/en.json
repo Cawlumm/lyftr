@@ -1344,18 +1344,21 @@
       "addExercise": "Add exercise",
       "cancelWorkout": "Cancel workout",
       "saveFailed": "Failed to save workout",
-      "keepGoing": "Keep going",
+      "keepGoing": "Go on training",
       "finishConfirm": {
         "warmupsOnly": "Only warm-up sets are done. They'll be saved with the workout.",
-        "title": "Finish workout?",
+        "title": "Finish {{name}}?",
         "message_one": "{{done}} of {{count}} set completed. Workout will be saved.",
         "message_other": "{{done}} of {{count}} sets completed. Workout will be saved.",
-        "unfinished_one": "{{done}} of {{total}} sets completed. {{count}} unfinished set won't be saved.",
-        "unfinished_other": "{{done}} of {{total}} sets completed. {{count}} unfinished sets won't be saved."
+        "openTitle_one": "Finish with {{count}} set open?",
+        "openTitle_other": "Finish with {{count}} sets open?",
+        "saved_one": "{{count}} set is saved. The open ones are not.",
+        "saved_other": "{{count}} sets are saved. The open ones are not."
       },
       "nothingToSave": {
-        "title": "Nothing to save yet",
-        "message": "No sets are done yet. Mark a set done to save it, or discard this workout."
+        "title": "Nothing done yet",
+        "message": "No set is ticked, so there is nothing to save.",
+        "confirm": "Leave without saving"
       },
       "cancelConfirm": {
         "title": "Cancel workout?",
@@ -1481,7 +1484,11 @@
       "minutes_other": "minutes",
       "review": "Use today's numbers next time",
       "reviewCount_one": "{{count}} set to check in your plan",
-      "reviewCount_other": "{{count}} sets to check in your plan"
+      "reviewCount_other": "{{count}} sets to check in your plan",
+      "named": "{{name}} is done",
+      "onPhone": "Saved on this phone. It uploads when there is signal.",
+      "bests_one": "new best",
+      "bests_other": "new bests"
     },
     "swap": {
       "action": "Swap exercise",
@@ -1517,9 +1524,11 @@
     "elapsed": "Workout time {{time}}",
     "discardWorkout": "Discard workout",
     "discard": {
-      "title": "Discard workout?",
-      "message": "This ends the workout without saving — all progress is lost.",
-      "confirm": "Discard"
+      "title": "Discard the workout?",
+      "confirm": "Discard",
+      "message_one": "The set you did goes with it.",
+      "message_other": "The {{count}} sets you did go with it.",
+      "nothing": "Nothing is ticked yet."
     },
     "menu": {
       "more": "More options",
@@ -1551,12 +1560,6 @@
       "chipDoneResting": "{{set}}, done, resting"
     },
     "removeExercise": "Remove this exercise",
-    "removeConfirm": {
-      "title": "Remove exercise?",
-      "message_one": "{{name}} and its {{count}} completed set will be removed from this workout.",
-      "message_other": "{{name}} and its {{count}} completed sets will be removed from this workout.",
-      "confirm": "Remove"
-    },
     "superset": {
       "pill": "Superset {{letter}} · Round {{n}} of {{total}}",
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
@@ -1633,10 +1636,12 @@
     },
     "list": {
       "options": "Options, {{set}}, {{name}}",
-      "more": "More, {{name}}",
       "addSet": "Add set, {{name}}",
-      "remove": "Remove {{name}}",
-      "reps": "reps"
+      "reps": "reps",
+      "lastTime": "last time {{value}}",
+      "jump": "{{name}}, all exercises",
+      "removed": "{{name}} removed",
+      "more": "More, {{name}}"
     }
   },
   "exercises": {

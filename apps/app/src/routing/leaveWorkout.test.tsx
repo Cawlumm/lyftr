@@ -6,7 +6,7 @@ import TabsLayout from '../../app/(tabs)/_layout'
 import WorkoutsLayout from '../../app/(tabs)/workouts/_layout'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import { client, useSettingsStore, useTrainingHistory, useWorkoutSession } from '../lib/lyftr'
-import { useFirstFinish, type FirstFinish } from '../lib/firstFinish'
+import { useFinished, type Finished } from '../lib/finished'
 import { leaveFinishedWorkout } from '../lib/leaveFinishedWorkout'
 
 // The real running-workout screen in the app's real tabs: what the Workouts tab holds once the
@@ -35,10 +35,10 @@ beforeEach(() => {
   jest.spyOn(client.userAPI, 'getSettings').mockResolvedValue({} as never)
   useSettingsStore.setState({ loaded: true, loadFailed: false } as never)
   useTrainingHistory.setState({ finished: 5 } as never)
-  useFirstFinish.getState().clear()
+  useFinished.getState().clear()
   start()
 })
-afterEach(async () => { await act(async () => { useWorkoutSession.getState().cancelSession(); useFirstFinish.getState().clear() }) })
+afterEach(async () => { await act(async () => { useWorkoutSession.getState().cancelSession(); useFinished.getState().clear() }) })
 
 it('discarding from the Start page stays on the Start page', async () => {
   await renderRouter(routes, { initialUrl: '/workouts' })
@@ -55,7 +55,7 @@ it('a first finish opens its screen straight over the workout, and leaves the li
   await act(async () => router.push('/workouts/active'))
   await act(async () => {
     useWorkoutSession.getState().cancelSession()
-    useFirstFinish.getState().set({ recap: {}, day: '2026-12-21' } as unknown as FirstFinish)
+    useFinished.getState().set({ recap: {}, day: '2026-12-21' } as unknown as Finished)
     leaveFinishedWorkout()
   })
   await waitFor(() => expect(screen.getByText('WORKOUT DONE')).toBeTruthy())
