@@ -210,3 +210,12 @@ export function formatNumber(n: number, opts: { decimals?: number; grouped?: boo
 // Interpolation for copy that says a count: `count` picks the plural form, `n` is what the reader
 // sees, grouped in their notation (1,000 / 1.000), so a line of copy agrees with the tiles around it.
 export const countParams = (count: number) => ({ count, n: formatNumber(count, { decimals: 0, grouped: true }) })
+
+// The one character typed into `before` to make `raw`, wherever the caret stood; null when the change
+// was anything else (a deletion, a selection typed over, a paste: where that went in is a guess).
+export function insertedInto(before: string, raw: string): string | null {
+  if (!before || raw.length !== before.length + 1) return null
+  let at = 0
+  while (at < before.length && before[at] === raw[at]) at++
+  return raw.slice(at + 1) === before.slice(at) ? raw[at] : null
+}

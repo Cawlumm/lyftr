@@ -1,8 +1,8 @@
-import { useReducer, type Ref } from 'react'
+import { useReducer, useRef, type Ref } from 'react'
 import { Platform, TextInput, type StyleProp, type TextInputInstance, type TextStyle } from 'react-native'
 import { WEB_REQUIRED } from './interaction'
 import { useTheme } from '../../theme/useTheme'
-import { sanitizeNumericInput, useNumericText } from '@lyftr/shared'
+import { insertedInto, sanitizeNumericInput, useNumericText } from '@lyftr/shared'
 
 interface Props {
   value: string
@@ -17,9 +17,11 @@ interface Props {
   inputAccessoryViewID?: string
   /** Must be filled: aria-required on web. */
   required?: boolean
-  /** Select the whole value on focus, so typing replaces it. Right for a prefilled value being
-   *  re-entered; wrong for a live set being corrected, where a tap lands where it was aimed (#151). */
+  /** Select the whole value on focus, so typing replaces it. */
   selectOnFocus?: boolean
+  /** The same without a selection: the first digit typed after entering replaces the value, wherever
+   *  the caret landed. A deletion edits it as usual. */
+  replaceOnType?: boolean
   /** A field that is not in a StepperTile (the gym plate) brings its own look. */
   className?: string
   style?: StyleProp<TextStyle>
@@ -41,6 +43,7 @@ export function NumberField({
   inputAccessoryViewID,
   required = false,
   selectOnFocus = true,
+  replaceOnType = false,
   className,
   style,
   placeholderColor,
@@ -50,6 +53,8 @@ export function NumberField({
   const { colors } = useTheme()
   const [text, setText] = useNumericText(value)
   const [, resync] = useReducer((n: number) => n + 1, 0)
+  // True from the moment the field is entered until the first change.
+  const entered = useRef(false)
   return (
     <TextInput
       ref={inputRef}
@@ -66,8 +71,11 @@ export function NumberField({
       accessibilityLabel={accessibilityLabel}
       inputAccessoryViewID={inputAccessoryViewID}
       {...(required ? WEB_REQUIRED : {})}
+      onFocus={replaceOnType ? () => { entered.current = true } : undefined}
       onChangeText={(raw) => {
-        const v = sanitizeNumericInput(raw, inputMode)
+        const typed = entered.current ? insertedInto(text, raw) : null
+        entered.current = false
+        const v = sanitizeNumericInput(typed ?? raw, inputMode)
         if (onChange(v) === false) {
           // Nothing in state moved, so nothing would re-render and the native field could
           // keep the refused digit; a render makes it show `text` again.

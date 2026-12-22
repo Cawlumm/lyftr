@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Image, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native'
+import { Image, Platform, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { clampValue, distanceUnitLabel, formatDuration, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
+import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField, KEYBOARD_DONE_ID } from '../../ui'
 import { Minus, Plus, Timer, TimerOff } from '../../ui/icons'
 import { WEB_BUTTON } from '../../ui/interaction'
@@ -115,8 +115,12 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
       value={text}
       placeholder={placeholder}
       maxFontSizeMultiplier={1}
-      selectOnFocus={false}
+      // The first digit replaces the number. Android does it without a selection: there the selection
+      // came back after the first key and ate it (#151).
+      selectOnFocus={Platform.OS !== 'android'}
+      replaceOnType={Platform.OS === 'android'}
       onChange={(next) => {
+        if (field === 'weight' && unit && clampValue(next) > maxWeight(unit)) return false
         if (field === 'distance') setDistance(next)
         onType(field, field === 'reps' ? Math.round(clampValue(next)) : field === 'weight' ? clampValue(next) : parseField(field, next, unit))
       }}

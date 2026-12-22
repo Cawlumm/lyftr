@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { BODYWEIGHT_STEP, REP_STEP, setStep, clampStep, clampValue, formatNumber, sanitizeNumericInput } from './number'
+import { BODYWEIGHT_STEP, REP_STEP, setStep, clampStep, clampValue, formatNumber, insertedInto, sanitizeNumericInput } from './number'
 
 // The stepping math behind every +/- button in the app. It used to be covered only
 // through WeightInput's buttons; those moved to StepperTile (#91), so it's tested
@@ -193,5 +193,19 @@ describe('setStep with the plates owned', () => {
     expect(step('cable', 'kg', [10])).toBe(2.5)
     expect(step('barbell', 'lbs', [])).toBe(5)
     expect(step('barbell', 'kg', [])).toBe(2.5)
+  })
+})
+
+describe('insertedInto', () => {
+  it('finds what was typed, wherever the caret stood', () => {
+    expect(insertedInto('255', '6255')).toBe('6')
+    expect(insertedInto('255', '2655')).toBe('6')
+    expect(insertedInto('255', '2556')).toBe('6')
+    expect(insertedInto('55', '555')).toBe('5')
+  })
+  it('is null for a deletion, a selection typed over, a paste and an empty field', () => {
+    for (const [before, raw] of [['255', '25'], ['255', '2'], ['255', '1000'], ['255', '260255'], ['', '2']]) {
+      expect(insertedInto(before, raw)).toBeNull()
+    }
   })
 })

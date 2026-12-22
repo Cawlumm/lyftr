@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
@@ -40,11 +41,39 @@ describe('SetPlate', () => {
     }
   })
 
-  // A live set is being corrected: a tap lands where it was aimed (#151).
-  it('does not select a number on focus', async () => {
+  // On an iPhone 260 typed into 255 became 260255.
+  it('selects the number on focus, so typing replaces it', async () => {
     await render(plate())
-    expect(screen.getByLabelText('Weight').props.selectTextOnFocus).toBe(false)
-    expect(screen.getByLabelText('Reps').props.selectTextOnFocus).toBe(false)
+    expect(screen.getByLabelText('Weight').props.selectTextOnFocus).toBe(true)
+    expect(screen.getByLabelText('Reps').props.selectTextOnFocus).toBe(true)
+  })
+
+  // Android's selection came back after the first key and ate it (#151).
+  it('on Android replaces the number without a selection, once, and a deletion edits it', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android')
+    const onType = jest.fn()
+    await render(plate({ value: { weight: 255, reps: 6 }, unit: 'lbs', onType }))
+    const weight = screen.getByLabelText('Weight')
+    expect(weight.props.selectTextOnFocus).toBe(false)
+    await fireEvent(weight, 'focus')
+    await fireEvent.changeText(weight, '2255')
+    expect(onType).toHaveBeenLastCalledWith('weight', 2)
+    await fireEvent.changeText(screen.getByLabelText('Weight'), '26')
+    await fireEvent.changeText(screen.getByLabelText('Weight'), '260')
+    expect(onType).toHaveBeenLastCalledWith('weight', 260)
+    const reps = screen.getByLabelText('Reps')
+    await fireEvent(reps, 'focus')
+    await fireEvent.changeText(reps, '')
+    await fireEvent.changeText(screen.getByLabelText('Reps'), '7')
+    expect(onType).toHaveBeenLastCalledWith('reps', 7)
+    os.restore()
+  })
+
+  it('refuses a weight past what a set can hold', async () => {
+    const onType = jest.fn()
+    await render(plate({ value: { weight: 255 }, unit: 'lbs', onType }))
+    await fireEvent.changeText(screen.getByLabelText('Weight'), '260255')
+    expect(onType).not.toHaveBeenCalled()
   })
 
   it('shows the plan\'s number in an empty field, and asks for a weight there is none of', async () => {
