@@ -105,8 +105,6 @@
         },
         "summary": {
           "range": "{{from}} to {{to}}",
-          "workouts_one": "{{n}} workout",
-          "workouts_other": "{{n}} workouts",
           "alreadyImported_one": "{{n}} is already in Lyftr and will be skipped",
           "alreadyImported_other": "{{n}} are already in Lyftr and will be skipped",
           "nothingNew": {
@@ -477,7 +475,6 @@
     },
     "anonymousName": "there",
     "notes": "Notes",
-    "saveChanges": "Save changes",
     "addExercise": "Add exercise",
     "discardTitle": "Discard changes?",
     "discardMessage": "What you changed here hasn't been saved.",
@@ -2204,7 +2201,10 @@
       "count_one": "{{value}} new PR",
       "count_other": "{{value}} new PRs",
       "none": "No new PRs this year. Next year is wide open.",
-      "biggest": "Biggest jump"
+      "biggest": "Biggest jump",
+      "more": "{{name}}, {{amount}} more",
+      "was": "It was {{set}}.",
+      "wasOn": "On {{day}}. It was {{set}}."
     },
     "rhythm": {
       "label": "Your rhythm",

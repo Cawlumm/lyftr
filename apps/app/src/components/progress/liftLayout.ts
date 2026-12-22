@@ -219,10 +219,12 @@ export const WORDS_ROOM = 80
 /** Where the plates of a tower stand, newest first. Width goes with the pounds moved. */
 export function towerLayout(
   plates: { lbs: number; colour: number }[], before: number[], width: number, pitched: 'm' | 't' | 'y', dark: boolean,
+  /** From one plate to the next, for a page that gives the tower its own height. */
+  step?: number,
 ): TowerLayout {
   const base = pitched === 'm' ? 17 : pitched === 't' ? 10.2 : 8.6
   const [lo, hi] = pitched === 'm' ? [104, 134] : [109, 116]
-  const pitch = Math.min(base, MOST_HIGH / Math.max(1, plates.length))
+  const pitch = step ?? Math.min(base, MOST_HIGH / Math.max(1, plates.length))
   const all = [...plates.map((p) => p.lbs), ...before]
   const least = Math.min(...all)
   const most = Math.max(...all)

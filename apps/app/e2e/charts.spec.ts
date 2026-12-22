@@ -66,7 +66,7 @@ test.describe('at 1280px', () => {
     await testInfo.attach('progress-1280.png', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('button', { name: 'Share your bars' }).click()
     await expect(page.getByRole('img', { name: /^My bars, / })).toBeVisible()
-    await expect(page.getByRole('switch', { name: 'Show weights' })).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Hide numbers' })).toBeVisible()
   })
 
 })

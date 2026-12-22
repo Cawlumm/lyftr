@@ -8,8 +8,6 @@ export const DURATION = { fast: 120, base: 180, slow: 250 } as const
 export const AMBIENT = {
   shimmer: 1200,
   loadingCycle: 1600,
-  loadingBlink: 260,
-  loadingDotStagger: 160,
   pulse: 240,
 } as const
 

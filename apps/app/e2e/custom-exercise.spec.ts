@@ -34,16 +34,18 @@ test('create a custom exercise from the picker, find it under Mine, archive it',
   await expect(page.getByText(name, { exact: true }).locator('visible=true').first()).toBeVisible()
   await request.delete(`${API}/workouts/${page.url().split('/').pop()}`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })
 
-  // Library: "Custom only" in the filter sheet lists it, with the badge, and counts as a filter.
+  // Library: "Only my own exercises" in the filter sheet lists it, with the badge, and counts as a filter.
   await page.goto('/workouts/exercises')
   await page.getByRole('button', { name: /^Filters/ }).locator('visible=true').first().click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Custom only' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('dialog').getByRole('switch', { name: 'Only my own exercises' }).click()
+  // The sheet's button says how many it will show.
+  await page.getByRole('dialog').getByRole('button', { name: /^Show \d+/ }).click()
   await expect(page.getByRole('button', { name: 'Filters, 1 active' }).locator('visible=true').first()).toBeVisible()
   await expect(page).toHaveURL(/[?&]show=mine/)
   const row = page.getByRole('link', { name: new RegExp(name) })
   await expect(row).toBeVisible()
-  await expect(row.getByText('Custom', { exact: true })).toBeVisible()
+  // A list row says it in its one line: "Yours, Chest, ...".
+  await expect(row).toContainText('Yours, Chest')
 
   // Its page: Archive from the actions menu, then the archived note shows.
   await row.click()
@@ -87,7 +89,9 @@ test('create a custom exercise by tapping the body maps', async ({ page }) => {
   await page.getByRole('button', { name: /^Equipment, tracking, photo, steps/ }).click()
   await expect(page.getByText('Pick the main muscle first, then tap any others it works')).toBeVisible()
   await page.locator('#chest').first().click()
-  await expect(page.getByText('Main muscle: chest')).toBeVisible()
+  // The heading over the first figure; the second figure says it again under itself.
+  await expect(page.getByText('Main muscle: chest').first()).toBeVisible()
+  await expect(page.getByText('Main muscle: chest')).toHaveCount(2)
   await expect(page.getByText('Tap any others it works, up to 10')).toBeVisible()
 
   await page.locator('#chest').last().click()
@@ -189,8 +193,11 @@ test('merging a custom exercise states the counts and moves its history to the t
   await expect(page).toHaveURL(new RegExp(`/workouts/exercise/${target.id}$`))
   await expect(page.getByRole('heading', { level: 1, name: into })).toBeVisible()
   // The merged workouts now belong to the target: its history section has records and a chart.
-  await expect(page.getByText('Personal records')).toBeVisible()
-  await expect(page.getByText('Your progress')).toBeVisible()
+  // A bodyweight exercise, so its records are of reps and added weight; the heavier of the two
+  // merged sets is the best.
+  await expect(page.getByText('Your most reps')).toBeVisible()
+  await expect(page.getByText('+70 × 5', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('How it moved')).toBeVisible()
 
   await page.goto(`/workouts/exercise/${source.id}`)
   await expect(page.getByText(`Now part of ${into}`)).toBeVisible()

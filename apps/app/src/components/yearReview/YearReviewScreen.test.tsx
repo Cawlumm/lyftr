@@ -67,6 +67,30 @@ describe('YearReviewScreen', () => {
     expect(screen.getByText('Card 1 of 7')).toBeTruthy()
   })
 
+  it('a tap on the right half goes on and on the left half back', async () => {
+    mockYear.mockResolvedValue(review())
+    await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
+    await screen.findByText(/Your year/)
+    await fireEvent.press(screen.getByTestId('year-page-hello'), { nativeEvent: { pageX: 300 } })
+    expect(screen.getByText('Card 2 of 7')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('year-page-howOften'), { nativeEvent: { pageX: 40 } })
+    expect(screen.getByText('Card 1 of 7')).toBeTruthy()
+  })
+
+  it('says the biggest jump with its reps and day where the server gives them', async () => {
+    mockYear.mockResolvedValue(review({ records: { count: 49, top: [{ exercise_id: 2, name: 'Barbell Bench Press - Medium Grip', equipment: 'barbell', before_lbs: 200, before_reps: 3, best_lbs: 245, best_reps: 3, best_day: '2026-12-09', gain_lbs: 45 }] } }))
+    await render(<YearReviewScreen year={2026} />)
+    await screen.findByLabelText('Close').catch(() => null)
+    await layOut()
+    await screen.findByText(/Your year/)
+    for (let i = 0; i < 4; i++) await fireEvent.press(screen.getByLabelText('Next card'))
+    expect(screen.getByText('Barbell Bench Press, 45 lb more')).toBeTruthy()
+    expect(screen.getByText('245 × 3')).toBeTruthy()
+    expect(screen.getByText('On December 9. It was 200 × 3.')).toBeTruthy()
+  })
+
   it('disables Next on the last card', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
@@ -93,7 +117,8 @@ describe('YearReviewScreen', () => {
     expect(screen.getByText('Bench Press')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))
     expect(screen.getByText('23 new PRs')).toBeTruthy()
-    expect(screen.getByText('225 → 275 lb')).toBeTruthy()
+    expect(screen.getByText('Squat, 50 lb more')).toBeTruthy()
+    expect(screen.getByText('It was 225 lb.')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))
     expect(screen.getByText('Evening lifter')).toBeTruthy()
     expect(screen.getByText('Most workouts start around 6:00 PM')).toBeTruthy()
