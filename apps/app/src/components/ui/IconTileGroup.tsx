@@ -26,6 +26,8 @@ type Props<T extends string> = {
   layout?: 'tile' | 'chip'
   /** Tile columns. */
   columns?: number
+  /** False where the filled pill says enough by itself. */
+  check?: boolean
 } & (
   | { multiple?: false; value: T | null; onChange: (value: T) => void }
   | { multiple: true; value: readonly T[]; onChange: (value: T[]) => void; /** At most this many; the rest are disabled once reached. */ max?: number }
@@ -38,7 +40,7 @@ const NO_WORD_BREAK = { maxWidth: '100%', fontSize: 12, ...(Platform.OS === 'web
 // A choice among labelled options: one of them (radio) or any of them (checkbox). A long list
 // folds by OPTION_FOLD (fold.tsx), always showing what is chosen.
 export function IconTileGroup<T extends string>(props: Props<T>) {
-  const { options, label, layout = 'chip', columns = 3 } = props
+  const { options, label, layout = 'chip', columns = 3, check } = props
   const { accent, colors } = useTheme()
   const isOn = (v: T) => (props.multiple ? props.value.includes(v) : props.value === v)
   const press = (v: T) => {
@@ -85,7 +87,7 @@ export function IconTileGroup<T extends string>(props: Props<T>) {
             </Pressable>
           )
         }
-        return <OptionChip key={o.value} {...common} on={on} dim={off && !locked} lead={lead} icon={Icon} label={o.label} locked={locked} />
+        return <OptionChip key={o.value} {...common} on={on} dim={off && !locked} lead={lead} icon={Icon} label={o.label} locked={locked} check={check} />
       })}
       {fold.folds ? (
         <FoldToggle open={fold.open} hidden={fold.hidden} onPress={fold.toggle} variant={layout === 'tile' ? 'tile' : 'chip'} tileStyle={tileStyle} />

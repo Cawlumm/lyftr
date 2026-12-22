@@ -120,25 +120,25 @@ describe('ExerciseDetailScreen custom exercises', () => {
     const archive = jest.spyOn(client.exerciseAPI, 'archive').mockResolvedValue({ ...customRow, archived: true })
     await load(customRow)
     await fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))
-    await fireEvent.press(await screen.findByText('Archive'))
+    await fireEvent.press(await screen.findByText('Put away'))
 
     await waitFor(() => expect(archive).toHaveBeenCalledWith(5), { timeout: 2000 })
-    expect(await screen.findByText(/Archived\. It's hidden from search/)).toBeTruthy()
-    expect(await screen.findByText('Exercise archived')).toBeTruthy()
+    expect(await screen.findByText(/It is not in the list any more/)).toBeTruthy()
+    expect((await screen.findAllByText('Put away')).length).toBeGreaterThan(0)
   })
 
   it('Restore on the archived note unarchives and says so', async () => {
     const unarchive = jest.spyOn(client.exerciseAPI, 'unarchive').mockResolvedValue({ ...customRow, archived: false })
     await load({ ...customRow, archived: true })
-    await fireEvent.press(screen.getByRole('button', { name: 'Restore' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Bring back' }))
     await waitFor(() => expect(unarchive).toHaveBeenCalledWith(5))
-    await waitFor(() => expect(screen.queryByText(/Archived\. It's hidden from search/)).toBeNull())
-    expect(await screen.findByText('Exercise restored')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText(/It is not in the list any more/)).toBeNull())
+    expect(await screen.findByText('Brought back')).toBeTruthy()
   })
 
   it('has no Restore on a merged exercise note', async () => {
     await load({ ...customRow, archived: true, merged_into_id: 9 })
-    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Bring back' })).toBeNull()
   })
 
   it('offers no actions at all on a merged exercise: the merge cannot be undone', async () => {
@@ -162,10 +162,10 @@ describe('ExerciseDetailScreen custom exercises', () => {
     const unarchive = jest.spyOn(client.exerciseAPI, 'unarchive').mockResolvedValue({ ...customRow, archived: false })
     await load(customRow)
     await fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))
-    await fireEvent.press(await screen.findByText('Archive'))
+    await fireEvent.press(await screen.findByText('Put away'))
     await fireEvent.press(await screen.findByRole('button', { name: 'Undo' }, { timeout: 2000 }))
     await waitFor(() => expect(unarchive).toHaveBeenCalledWith(5))
-    await waitFor(() => expect(screen.queryByText(/Archived\. It's hidden from search/)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/It is not in the list any more/)).toBeNull())
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
@@ -174,12 +174,12 @@ describe('ExerciseDetailScreen custom exercises', () => {
     const archive = jest.spyOn(client.exerciseAPI, 'archive').mockImplementation(() => new Promise((r) => { settle = r }))
     await load(customRow)
     await fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))
-    await fireEvent.press(await screen.findByText('Archive'))
+    await fireEvent.press(await screen.findByText('Put away'))
     await waitFor(() => expect(archive).toHaveBeenCalledTimes(1), { timeout: 2000 })
 
     expect(screen.getByRole('button', { name: 'Exercise actions' })).toBeDisabled()
     await act(async () => { settle({ ...customRow, archived: true }) })
-    expect(await screen.findByText(/Archived\. It's hidden from search/)).toBeTruthy()
+    expect(await screen.findByText(/It is not in the list any more/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Exercise actions' })).toBeEnabled()
   })
 
@@ -195,7 +195,7 @@ describe('ExerciseDetailScreen custom exercises', () => {
       inSession({ ...customRow, name: 'Old Name' })
       await load({ ...customRow, name: 'New Name', archived: true })
       expect(screen.queryByText('Old Name')).toBeNull()
-      expect(screen.getByText(/Archived\. It's hidden from search/)).toBeTruthy()
+      expect(screen.getByText(/It is not in the list any more/)).toBeTruthy()
     })
 
     it('falls back to the session copy of a custom exercise when the server cannot be reached', async () => {
@@ -231,8 +231,8 @@ describe('ExerciseDetailScreen custom exercises', () => {
 
   it('links to the exercise it was merged into', async () => {
     await load({ ...customRow, archived: true, merged_into_id: 9 })
-    expect(screen.getByText(/Merged\./)).toBeTruthy()
-    await fireEvent.press(screen.getByText('View that exercise'))
+    expect(screen.getByText(/Merged\.|Now part of/)).toBeTruthy()
+    await fireEvent.press(screen.getByText('Open'))
     expect(mockReplace).toHaveBeenCalledWith('/workouts/exercise/9')
   })
 })
@@ -329,8 +329,8 @@ describe('ExerciseDetailScreen photo', () => {
   it('offers Add photo on a custom exercise without one, and no Remove', async () => {
     await load(customRow)
     await openMenu()
-    expect(await screen.findByText('Add photo')).toBeTruthy()
-    expect(screen.queryByText('Remove photo')).toBeNull()
+    expect(await screen.findByText('Photo')).toBeTruthy()
+    expect(screen.queryByText('Remove the photo')).toBeNull()
   })
 
   it('opens the edit page from the menu, inside the same tab', async () => {
@@ -345,7 +345,7 @@ describe('ExerciseDetailScreen photo', () => {
     await load(customRow)
     await openMenu()
     await screen.findByText('Edit')
-    expect(screen.queryByText('Add photo')).toBeNull()
+    expect(screen.queryByText('Photo')).toBeNull()
   })
 
   it('uploads the picked photo and shows the updated exercise', async () => {
@@ -354,8 +354,8 @@ describe('ExerciseDetailScreen photo', () => {
     const photo = jest.spyOn(client.exerciseAPI, 'photo').mockResolvedValue(new Blob(['x']))
     await load(customRow)
     await openMenu()
-    await fireEvent.press(await screen.findByText('Add photo'))
-    await fireEvent.press(await screen.findByText('Choose photo'))
+    await fireEvent.press(await screen.findByText('Photo'))
+    await fireEvent.press(await screen.findByText('Choose from your photos'))
     await waitFor(() => expect(upload).toHaveBeenCalledWith(5, { uri: 'file:///p.jpg' }), { timeout: 2000 })
     expect(await screen.findByText('Photo updated')).toBeTruthy()
     await waitFor(() => expect(photo).toHaveBeenCalledWith(5, 'full', 'p1'))
@@ -366,10 +366,14 @@ describe('ExerciseDetailScreen photo', () => {
     jest.spyOn(client.exerciseAPI, 'uploadPhoto').mockRejectedValue(new Error('boom'))
     await load(customRow)
     await openMenu()
-    await fireEvent.press(await screen.findByText('Add photo'))
-    await fireEvent.press(await screen.findByText('Choose photo'))
+    await fireEvent.press(await screen.findByText('Photo'))
+    await fireEvent.press(await screen.findByText('Choose from your photos'))
     expect(await screen.findByText("Can't reach the server right now.", undefined, { timeout: 2000 })).toBeTruthy()
-    expect(screen.getByText('Soleus Slouch')).toBeTruthy()
+    // The sheet stays up with what went wrong and the way to send the same picture again.
+    expect(screen.getByText('The last one did not go up')).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Again' }))
+    await waitFor(() => expect(client.exerciseAPI.uploadPhoto).toHaveBeenCalledTimes(2))
+    expect(mockPick).toHaveBeenCalledTimes(1)
   })
 
   it('removes the photo from the menu', async () => {
@@ -377,7 +381,7 @@ describe('ExerciseDetailScreen photo', () => {
     const del = jest.spyOn(client.exerciseAPI, 'deletePhoto').mockResolvedValue(customRow)
     await load({ ...customRow, photo_id: 'p1' })
     await openMenu()
-    await fireEvent.press(await screen.findByText('Remove photo'))
+    await fireEvent.press(await screen.findByText('Remove the photo'))
     await waitFor(() => expect(del).toHaveBeenCalledWith(5), { timeout: 2000 })
     expect(await screen.findByText('Photo removed')).toBeTruthy()
   })

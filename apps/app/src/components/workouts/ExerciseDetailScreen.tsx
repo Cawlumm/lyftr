@@ -32,7 +32,7 @@ import { MuscleDiagram } from './MuscleDiagram'
 import { HistorySection } from './history/HistorySection'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { cameraSupported, uploadPart, type PhotoSource } from '../../lib/exercisePhoto'
+import { cameraSupported, uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
 import { usePhotoPicker } from '../../hooks/usePhotoPicker'
 import { useTheme } from '../../theme/useTheme'
@@ -178,6 +178,8 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const [never, setNever] = useState(false)
   const [picking, setPicking] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(false)
+  // A photo that did not go up, kept so it can be sent again from the same sheet.
+  const [unsent, setUnsent] = useState<{ photo: ExercisePhoto; why: string } | null>(null)
   const [photoBusy, setPhotoBusy] = useState(false)
   const heroPhoto = useExercisePhoto(exercise?.id ?? 0, 'full', exercise?.photo_id)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -195,6 +197,16 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const start = useStartWithExercise(exercise)
   const addable = !!serverInfo?.program_edits && !!exercise && !exercise.archived
   const due = useDueDay(addable && !session, Number(exerciseId))
+
+  const mergedInto = exercise?.merged_into_id
+  const [target, setTarget] = useState('')
+  useEffect(() => {
+    setTarget('')
+    if (!mergedInto) return
+    let cancelled = false
+    client.exerciseAPI.get(mergedInto).then((ex) => { if (!cancelled) setTarget(ex.name) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [mergedInto])
 
   useEffect(() => {
     const id = Number(exerciseId)
@@ -286,20 +298,25 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     }
   }
   // Photo changes apply at once and the screen updates from the server's answer, the same as archive.
+  const sendPhoto = async (photo: ExercisePhoto) => {
+    setPhotoBusy(true)
+    setUnsent(null)
+    try {
+      setExercise(await client.exerciseAPI.uploadPhoto(exercise.id, uploadPart(photo)))
+      setToast({ variant: 'success', title: t('exercises.custom.photo.updated') })
+    } catch (err) {
+      setUnsent({ photo, why: apiErrorMessage(err, t('exercises.custom.photo.uploadFailed')) })
+      setSourceOpen(true)
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
   const changePhoto = async (source: PhotoSource) => {
     if (photoBusy) return
     const out = await pickPhoto(source)
     if (!out) return
     if ('error' in out) { setToast({ variant: 'error', title: out.error }); return }
-    setPhotoBusy(true)
-    try {
-      setExercise(await client.exerciseAPI.uploadPhoto(exercise.id, uploadPart(out.photo)))
-      setToast({ variant: 'success', title: t('exercises.custom.photo.updated') })
-    } catch (err) {
-      setToast({ variant: 'error', title: apiErrorMessage(err, t('exercises.custom.photo.uploadFailed')) })
-    } finally {
-      setPhotoBusy(false)
-    }
+    await sendPhoto(out.photo)
   }
   const removePhoto = async () => {
     if (photoBusy) return
@@ -317,6 +334,19 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     { label: t('exercises.custom.photo.choose'), icon: ImagePlus, onPress: () => { void changePhoto('library') } },
     ...(cameraSupported ? [{ label: t('exercises.custom.photo.take'), icon: Camera, onPress: () => { void changePhoto('camera') } }] : []),
   ]
+  if (cameraSupported) sourceActions.reverse()
+  if (exercise.photo_id) sourceActions.push({ label: t('exercises.custom.photo.remove'), icon: Trash2, destructive: true, onPress: () => { void removePhoto() } })
+  const unsentNote = unsent ? (
+    <View accessibilityLiveRegion="polite" className="mt-2 flex-row items-center gap-3 rounded-2xl border border-surface-border px-3 py-2">
+      <View className="min-w-0 flex-1">
+        <AppText variant="bodySemibold">{t('exercises.custom.photo.notUp')}</AppText>
+        <AppText variant="caption" color="secondary">{unsent.why}</AppText>
+      </View>
+      <Pressable accessibilityRole="button" onPress={() => { setSourceOpen(false); void sendPhoto(unsent.photo) }} className={`min-h-11 min-w-11 items-center justify-center px-2 ${PRESS.control}`}>
+        <AppText variant="bodySemibold" color="brand">{t('exercises.custom.photo.again')}</AppText>
+      </Pressable>
+    </View>
+  ) : null
   const editPath = `${detailPath(exercise.id)}/edit`
   const openEdit = () => router.push(editPath as unknown as Href)
 
@@ -348,12 +378,13 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     ...(canTrack ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: () => setTrackingOpen(true) }] : []),
     ...(!showActions ? [] : [
     editAction(openEdit),
-    ...(exercise.tracking_type !== undefined ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: openEdit }] : []),
-    { label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) },
     ...(photosOn ? [
-      { label: t(exercise.photo_id ? 'exercises.custom.photo.replace' : 'exercises.custom.photo.add'), icon: ImagePlus, onPress: () => setSourceOpen(true) },
+      { label: t('exercises.custom.actions.photo'), icon: Camera, onPress: () => setSourceOpen(true) },
+      // Also here, not only in that sheet: taking a photo off was one tap from the menu.
       ...(exercise.photo_id ? [{ label: t('exercises.custom.photo.remove'), icon: Trash2, destructive: true, onPress: () => { void removePhoto() } }] : []),
     ] : []),
+    ...(exercise.tracking_type !== undefined ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: openEdit }] : []),
+    { label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) },
     exercise.archived
       ? { label: t('exercises.custom.actions.unarchive'), icon: ArchiveRestore, onPress: () => { void setArchived(false) } }
       : { label: t('exercises.custom.actions.archive'), icon: Archive, onPress: () => { void setArchived(true) } },
@@ -400,7 +431,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       ) : null}
       {showActions ? (
         <>
-          <ActionSheet open={sourceOpen} title={t('exercises.custom.photo.sourceTitle')} subtitle={exercise.name} actions={sourceActions} onClose={() => setSourceOpen(false)} />
+          <ActionSheet open={sourceOpen} title={exercise.name} subtitle={t('exercises.custom.photo.sourceTitle')} actions={sourceActions} note={unsentNote} onClose={() => setSourceOpen(false)} />
           <MergeExerciseSheet
             source={exercise}
             open={merging}
@@ -459,17 +490,24 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
         </View>
         <SmallFigure exercise={exercise} label={t('exercises.detail.showMuscles')} onPress={toMuscles} />
       </View>
-      {showActions && photosOn && !exercise.photo_id ? (
+      {showActions && photosOn && !exercise.photo_id && !exercise.archived ? (
         <Pressable onPress={() => setSourceOpen(true)} accessibilityRole="button" className={`min-h-11 flex-row items-center gap-2 self-start ${PRESS.control}`}>
           <Camera size={18} color={accent} />
           <AppText variant="bodySemibold" color="brand">{t('workouts.howTo.addPhoto')}</AppText>
         </Pressable>
       ) : null}
       {custom && exercise.archived ? (
-        <View className="rounded-2xl border border-surface-border bg-surface-muted px-3 py-2.5">
-          <AppText variant="caption" color="secondary">
-            {exercise.merged_into_id ? t('exercises.custom.mergedNote') : t('exercises.custom.archivedNote')}
-          </AppText>
+        <View className="flex-row flex-wrap items-center gap-x-3 rounded-2xl border border-surface-border bg-surface-raised px-3 py-2.5">
+          <View className="min-w-[180px] flex-1">
+          {exercise.merged_into_id ? (
+            <AppText variant="bodySemibold">{target ? t('exercises.custom.mergedInto', { name: target }) : t('exercises.custom.mergedNote')}</AppText>
+          ) : (
+            <>
+              <AppText variant="bodySemibold">{t('exercises.custom.actions.archived')}</AppText>
+              <AppText variant="caption" color="secondary">{t('exercises.custom.archivedNote')}</AppText>
+            </>
+          )}
+          </View>
           {!exercise.merged_into_id ? (
             <Pressable
               onPress={() => { void setArchived(false) }}

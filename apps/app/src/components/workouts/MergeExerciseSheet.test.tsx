@@ -48,8 +48,14 @@ describe('MergeExerciseSheet', () => {
   it('opens the picker without a create row and excluding the source', async () => {
     await render(<MergeExerciseSheet source={source} open onClose={jest.fn()} onMerged={jest.fn()} />)
     expect(mockPickerProps).toHaveBeenCalledWith(expect.objectContaining({
-      allowCreate: false, selectedIds: [5], title: 'Merge “My Press” into', subtitle: 'Pick the exercise to keep',
+      allowCreate: false, selectedIds: [5], title: 'Which one is it?', subtitle: 'Pick the exercise to keep',
     }))
+  })
+
+  it('says over the picker how many workouts move', async () => {
+    jest.spyOn(client.exerciseAPI, 'usage').mockResolvedValue({ workouts: 12, program_days: 0 })
+    await render(<MergeExerciseSheet source={source} open onClose={jest.fn()} onMerged={jest.fn()} />)
+    await waitFor(() => expect(mockPickerProps).toHaveBeenLastCalledWith(expect.objectContaining({ subtitle: 'My Press will be put away, with 12 workouts moved there.' })))
   })
 
   it('states what will move, from the server counts', async () => {
@@ -57,8 +63,8 @@ describe('MergeExerciseSheet', () => {
     await setup()
 
     expect(await screen.findByText(/3 workouts and 1 program day/)).toBeTruthy()
-    expect(screen.getByText('Merge into “Bench Press”?')).toBeTruthy()
-    expect(screen.getByText(/This can't be undone/)).toBeTruthy()
+    expect(screen.getByText('Move everything to Bench Press?')).toBeTruthy()
+    expect(screen.getByText(/This cannot be undone/)).toBeTruthy()
   })
 
   it('says when program days list both and will be combined, asking with the target', async () => {
@@ -82,13 +88,13 @@ describe('MergeExerciseSheet', () => {
     const onMerged = await setup()
     await screen.findByText(/1 workout/)
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Merge' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Move it' }))
 
     await waitFor(() => expect(client.exerciseAPI.merge).toHaveBeenCalled())
     expect(await screen.findByText("Can't reach the server right now.")).toBeTruthy()
     expect(onMerged).not.toHaveBeenCalled()
-    expect(screen.getByText('Merge into “Bench Press”?')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Merge' })).toBeTruthy()
+    expect(screen.getByText('Move everything to Bench Press?')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Move it' })).toBeTruthy()
   })
 
   it('merges the source into the picked exercise and reports the result', async () => {
@@ -98,7 +104,7 @@ describe('MergeExerciseSheet', () => {
     const onMerged = await setup()
     await screen.findByText(/2 workouts/)
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Merge' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Move it' }))
 
     await waitFor(() => expect(onMerged).toHaveBeenCalledTimes(1))
     expect(merge).toHaveBeenCalledWith(5, 9)
@@ -106,20 +112,23 @@ describe('MergeExerciseSheet', () => {
 
   it('cannot confirm when the counts failed to load, and the button retries them', async () => {
     // A server answer with no wording of its own falls back to the sheet's sentence.
-    const usage = jest.spyOn(client.exerciseAPI, 'usage')
-      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 418, data: {} } })
-      .mockResolvedValueOnce({ workouts: 2, program_days: 1 })
+    // The count over the picker asks without a target; the confirm's asks with one.
+    let asked = 0
+    const usage = jest.spyOn(client.exerciseAPI, 'usage').mockImplementation(async (_id, into) => {
+      if (into && !asked++) throw { isAxiosError: true, response: { status: 418, data: {} } }
+      return { workouts: 2, program_days: 1 }
+    })
     const merge = jest.spyOn(client.exerciseAPI, 'merge')
     await setup()
 
     expect(await screen.findByText("Couldn't count what would move")).toBeTruthy()
     expect(screen.queryByText('Counting what will move…')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Move it' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByText(/2 workouts and 1 program day/)).toBeTruthy()
-    expect(usage).toHaveBeenCalledTimes(2)
+    expect(usage.mock.calls.filter(([, into]) => into)).toHaveLength(2)
     expect(merge).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Merge' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Move it' })).toBeTruthy()
   })
 })

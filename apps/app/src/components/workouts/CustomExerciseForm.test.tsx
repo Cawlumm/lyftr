@@ -101,7 +101,12 @@ beforeEach(() => {
 })
 afterEach(() => { jest.restoreAllMocks() })
 
-const renderCreate = async () => { await render(<CustomExerciseForm mode="create" base="/workouts" />) }
+// What can wait is folded on a new exercise; most tests are about what is in it.
+const unfold = async () => { await fireEvent.press(screen.getByRole('button', { name: /^Equipment, tracking, photo, steps/ })) }
+const renderCreate = async (open = true) => {
+  await render(<CustomExerciseForm mode="create" base="/workouts" />)
+  if (open && screen.queryByRole('button', { name: /^Equipment, tracking/ })) await unfold()
+}
 // Two pickers on the page, main muscle first: each has its own Map/List switch.
 const listButtons = () => screen.getAllByRole('button', { name: 'List' })
 const pickFromList = async (name: RegExp = /^calves$/i) => {
@@ -122,7 +127,7 @@ describe('CustomExerciseForm', () => {
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
     await pressCreate()
-    expect(screen.getByText('Pick the main muscle.')).toBeTruthy()
+    expect(screen.getByText('Tap the muscle it is for.')).toBeTruthy()
     expect(create).not.toHaveBeenCalled()
   })
 
@@ -132,7 +137,7 @@ describe('CustomExerciseForm', () => {
     await renderCreate()
     await pickFromList()
     await pressCreate()
-    expect(screen.getByText('Give the exercise a name.')).toBeTruthy()
+    expect(screen.getByText('It needs a name.')).toBeTruthy()
     expect(create).not.toHaveBeenCalled()
   })
 
@@ -141,35 +146,36 @@ describe('CustomExerciseForm', () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})
     await renderCreate()
     await pressCreate()
-    expect(screen.getByText('Give the exercise a name.')).toBeTruthy()
-    expect(announce).toHaveBeenCalledWith('Give the exercise a name.')
-    // The muscle's error is below the fold, so the bar beside Create points at it as well.
-    expect(screen.getAllByText('Pick the main muscle.')).toHaveLength(2)
-    // The main muscle's "nothing picked" gives way to its message; the other muscles wait for it.
-    expect(screen.queryByText('Nothing picked yet')).toBeNull()
+    expect(screen.getByText('It needs a name.')).toBeTruthy()
+    expect(announce).toHaveBeenCalledWith('It needs a name.')
+    // The muscle's error is further down, so the bar beside Create points at it as well.
+    expect(screen.getAllByText('Tap the muscle it is for.')).toHaveLength(2)
     expect(screen.getByText('Pick the main muscle first, then tap any others it works')).toBeTruthy()
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Soleus Slouch'), 'Soleus Slouch')
+    await fireEvent.changeText(screen.getByPlaceholderText('Like “Soleus Raise”'), 'Soleus Slouch')
     await pressCreate()
-    expect(screen.getByText('Pick the main muscle.')).toBeTruthy()
-    expect(announce).toHaveBeenLastCalledWith('Pick the main muscle.')
-    expect(screen.queryByText('Nothing picked yet')).toBeNull()
+    expect(screen.getByText('Tap the muscle it is for.')).toBeTruthy()
+    expect(announce).toHaveBeenLastCalledWith('Tap the muscle it is for.')
   })
 
-  it('Cancel sits beside Create and leaves like Back', async () => {
-    await renderCreate()
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }))
-    expect(mockRouter.back).toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy()
+  it('asks for a name and a muscle only: the rest is folded away, its defaults said in words', async () => {
+    await renderCreate(false)
+    expect(screen.getByText('Name')).toBeTruthy()
+    expect(screen.getByText('Main muscle')).toBeTruthy()
+    expect(screen.getByText('Bodyweight, weight and reps')).toBeTruthy()
+    for (const label of ['Equipment', 'What you log', 'Other muscles', 'Steps']) expect(screen.queryByText(label)).toBeNull()
+    expect(screen.queryByText('Category')).toBeNull()
+    await unfold()
+    expect(screen.getByText('All of it can wait')).toBeTruthy()
+    for (const label of ['Equipment', 'What you log', 'Other muscles', 'Steps']) expect(screen.getByText(label)).toBeTruthy()
   })
 
-  it('every field is on the page at once: optional ones unmarked, required ones starred and explained', async () => {
-    await renderCreate()
-    for (const label of ['Name', 'Main muscle', 'Other muscles', 'Equipment', 'Category', 'Instructions']) expect(screen.getAllByText(label).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/optional/i)).toBeNull()
-    expect(screen.queryByText(/More details/)).toBeNull()
-    expect(screen.getByText('Required')).toBeTruthy()
-    expect(screen.getAllByLabelText('required')).toHaveLength(2)
-    expect(screen.getByRole('radio', { name: 'Stretching' })).toBeTruthy()
+  it('Create is quiet until a name and a muscle are there', async () => {
+    mockParams = {}
+    await renderCreate(false)
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+    await fireEvent.changeText(screen.getByPlaceholderText('Like “Soleus Raise”'), 'Soleus')
+    await pickFromList()
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
   })
 
   it('Instructions are one text box, kept as typed: each line an entry, blank lines dropped, numbering left alone', async () => {
@@ -177,7 +183,7 @@ describe('CustomExerciseForm', () => {
     await renderCreate()
     expect(screen.getByText('One step per line')).toBeTruthy()
     // Blank lines are dropped; what is on each line is the user's, numbering included.
-    await fireEvent.changeText(screen.getByLabelText('Instructions'), '1. Stand tall\n\n  Press up  \n')
+    await fireEvent.changeText(screen.getByLabelText('Steps'), '1. Stand tall\n\n  Press up  \n')
     await pickFromList()
     await pressCreate()
     await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
@@ -188,7 +194,7 @@ describe('CustomExerciseForm', () => {
   it('says so under the box when there are more than 30 steps, and does not save', async () => {
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
-    await fireEvent.changeText(screen.getByLabelText('Instructions'), Array.from({ length: 31 }, (_, i) => `Step ${i + 1}`).join('\n'))
+    await fireEvent.changeText(screen.getByLabelText('Steps'), Array.from({ length: 31 }, (_, i) => `Step ${i + 1}`).join('\n'))
     await pickFromList()
     await pressCreate()
     expect(await screen.findByText('An exercise can have up to 30 steps.')).toBeTruthy()
@@ -216,26 +222,23 @@ describe('CustomExerciseForm', () => {
   // Both pickers draw figures; the main muscle's come first.
   const region = (label: string, n = 0) => screen.getAllByLabelText(label, { hidden: true })[n]
 
-  it('tapping a body region picks that muscle, and the chip under the map says so', async () => {
+  it('tapping a body region picks that muscle, and the heading says so', async () => {
     mockRealPicker = true
     await renderCreate()
-    // Only the main muscle's map is live; the other muscles' waits, dimmed, for it.
-    expect(screen.getAllByText('Nothing picked yet')).toHaveLength(1)
     expect(screen.getByText('Pick the main muscle first, then tap any others it works')).toBeTruthy()
     await fireEvent.press(region('back-hamstring'))
-    expect(screen.getByText('Hamstrings')).toBeTruthy()
-    // Now the other muscles open, with nothing picked there yet.
-    expect(screen.getAllByText('Nothing picked yet')).toHaveLength(1)
+    expect(screen.getByText('Main muscle: hamstrings')).toBeTruthy()
+    // Now the other muscles open.
     expect(screen.getByText('Tap any others it works, up to 10')).toBeTruthy()
     await fireEvent.press(region('front-chest'))
-    expect(screen.getByText('Chest')).toBeTruthy()
+    expect(screen.getByText('Main muscle: chest')).toBeTruthy()
   })
 
   it('a region that is not a muscle selects nothing', async () => {
     mockRealPicker = true
     await renderCreate()
     await fireEvent.press(region('front-head'))
-    expect(screen.getAllByText('Nothing picked yet')).toHaveLength(1)
+    expect(screen.getByText('Main muscle')).toBeTruthy()
     expect(screen.getByText('Pick the main muscle first, then tap any others it works')).toBeTruthy()
   })
 
@@ -255,7 +258,7 @@ describe('CustomExerciseForm', () => {
   it('List shows every muscle the catalog uses as a Title Case radio under its region, and picks it', async () => {
     mockRealPicker = true
     await renderCreate()
-    await fireEvent.press(listButtons()[0])
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Pick from a list' })[0])
     expect(screen.getByText('Chest & shoulders')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Lower Back' })).toBeTruthy()
     expect(screen.queryByRole('radio', { name: 'Full Body' })).toBeNull()
@@ -298,12 +301,13 @@ describe('CustomExerciseForm', () => {
   })
 
   it('Enter in the name field saves on the web, and only once a muscle is picked', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web')
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
+    // After the first draw: a disabled button on web writes to its DOM node, which there is none of here.
+    jest.replaceProperty(Platform, 'OS', 'web')
     await fireEvent(screen.getByDisplayValue('Soleus Slouch'), 'submitEditing')
     // Shown, and repeated in the hidden live region the web reads aloud.
-    expect(screen.getAllByText('Pick the main muscle.').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Tap the muscle it is for.').length).toBeGreaterThan(0)
     expect(create).not.toHaveBeenCalled()
 
     await pickFromList()
@@ -339,24 +343,23 @@ describe('CustomExerciseForm', () => {
     jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([raise])
     await renderCreate()
     await fireEvent.press(await screen.findByRole('button', { name: 'Use Soleus Raise' }, { timeout: 2000 }))
-    expect(screen.getByText('Already in the catalog')).toBeTruthy()
+    expect(screen.getByText('Already in the library?')).toBeTruthy()
     expect(onCreated).toHaveBeenCalledWith(raise)
     expect(mockRouter.back).toHaveBeenCalled()
   })
 
-  it('other muscles come from their own body map list; the main muscle is shown there but not choosable', async () => {
+  it('other muscles come from their own list; the main muscle is shown there but not choosable', async () => {
     mockRealPicker = true
     jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
-    await pickFromList()
-    await fireEvent.press(screen.getByRole('radio', { name: 'Stretching' }))
-    await fireEvent.press(listButtons()[1])
+    const lists = () => screen.getAllByRole('button', { name: 'Pick from a list' })
+    await fireEvent.press(lists()[0])
+    await fireEvent.press(screen.getByRole('radio', { name: /^calves$/i }))
+    await fireEvent.press(lists().at(-1)!)
     expect(screen.getByRole('checkbox', { name: 'Calves (main muscle)', disabled: true })).toBeTruthy()
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Hamstrings' }))
     await pressCreate()
-    await waitFor(() => expect(client.exerciseAPI.create).toHaveBeenCalledWith(expect.objectContaining({
-      category: 'stretching', secondary_muscles: ['hamstrings'],
-    })))
+    await waitFor(() => expect(client.exerciseAPI.create).toHaveBeenCalledWith(expect.objectContaining({ secondary_muscles: ['hamstrings'] })))
   })
 
   it('picking equipment from the grid is a radio choice', async () => {
@@ -395,11 +398,11 @@ describe('CustomExerciseForm edge cases', () => {
   it('does not truncate pasted instructions, and says under the box when they are too long', async () => {
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
-    const box = screen.getByLabelText('Instructions')
+    const box = screen.getByLabelText('Steps')
     expect(box.props.maxLength).toBeUndefined()
     const pasted = Array.from({ length: 30 }, () => 'x'.repeat(78)).join('\n')
     await fireEvent.changeText(box, pasted)
-    expect(screen.getByLabelText('Instructions').props.value).toBe(pasted)
+    expect(screen.getByLabelText('Steps').props.value).toBe(pasted)
     await pickFromList()
     await pressCreate()
     expect(await screen.findByText(/must be 2000 characters or fewer/)).toBeTruthy()
@@ -410,7 +413,7 @@ describe('CustomExerciseForm edge cases', () => {
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
     await fireEvent.changeText(screen.getByDisplayValue('Soleus Slouch'), 'So\u200Bleus\tSlouch\uFEFF')
-    await fireEvent.changeText(screen.getByLabelText('Instructions'), 'Stand\ttall\n\t\nPress')
+    await fireEvent.changeText(screen.getByLabelText('Steps'), 'Stand\ttall\n\t\nPress')
     await pickFromList()
     await pressCreate()
     await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
@@ -429,36 +432,15 @@ describe('CustomExerciseForm edge cases', () => {
 })
 
 describe('CustomExerciseForm tracking', () => {
-  it('CustomExerciseForm: category default moves tracking until the user picks', async () => {
+  it('starts on weight and reps, and sends what is picked; the category is not asked', async () => {
     const create = jest.spyOn(client.exerciseAPI, 'create').mockResolvedValue(saved)
     await renderCreate()
     expect(screen.getByRole('radio', { name: 'Weight and reps', checked: true })).toBeTruthy()
-    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
-    expect(screen.getByRole('radio', { name: 'Distance and time', checked: true })).toBeTruthy()
-    await fireEvent.press(screen.getByRole('radio', { name: 'Stretching' }))
-    expect(screen.getByRole('radio', { name: 'Time', checked: true })).toBeTruthy()
-    await fireEvent.press(screen.getByRole('radio', { name: 'Reps only' }))
-    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
-    expect(screen.getByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: 'Cardio' })).toBeNull()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Distance and time' }))
     await pickFromList()
     await pressCreate()
-    await waitFor(() => expect(create).toHaveBeenCalled())
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
-  })
-
-  it('CustomExerciseForm: Tracking sits right after Category and says it follows the category', async () => {
-    await renderCreate()
-    expect(screen.getByText('Starts from the category you pick. Change it if this exercise is logged differently.')).toBeTruthy()
-    const tree = JSON.stringify(screen.toJSON())
-    const at = (needle: string) => tree.indexOf(needle)
-    expect(at('"accessibilityLabel":"Category"')).toBeGreaterThan(-1)
-    expect(at('"accessibilityLabel":"Category"')).toBeLessThan(at('Starts from the category you pick'))
-    expect(at('Starts from the category you pick')).toBeLessThan(at('"accessibilityLabel":"Tracking"'))
-  })
-
-  it('is not starred: it always holds a value', async () => {
-    await renderCreate()
-    expect(screen.getAllByText('Tracking').length).toBe(1)
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ category: 'strength', tracking_type: 'distance_time' })))
   })
 })
 
@@ -476,7 +458,7 @@ describe('CustomExerciseForm edit', () => {
     await renderEdit()
     expect(await screen.findByText('Edit exercise')).toBeTruthy()
     expect(screen.getByDisplayValue('Slow\nHold')).toBeTruthy()
-    expect(screen.getByText('Calves')).toBeTruthy()
+    expect(screen.getByText('Main muscle: calves')).toBeTruthy()
     await pressCreate('Save')
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled())
     expect(update).toHaveBeenCalledWith(7, {
@@ -485,21 +467,13 @@ describe('CustomExerciseForm edit', () => {
     })
   })
 
-  it('CustomExerciseForm edit keeps the stored tracking type', async () => {
+  it('CustomExerciseForm edit keeps the stored tracking type and category, and says what a change does', async () => {
     const update = jest.spyOn(client.exerciseAPI, 'update').mockResolvedValue(saved)
     await renderEdit({ ...existing, tracking_type: 'reps' })
     expect(await screen.findByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
-    // Changing the category of a saved exercise leaves its type alone.
-    await fireEvent.press(screen.getByRole('radio', { name: 'Cardio' }))
-    expect(screen.getByRole('radio', { name: 'Reps only', checked: true })).toBeTruthy()
+    expect(screen.getByText('From now on. What you logged before stays as it is.')).toBeTruthy()
     await pressCreate('Save')
-    await waitFor(() => expect(update).toHaveBeenCalled())
-    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ category: 'cardio', tracking_type: 'reps' }))
-  })
-
-  it('CustomExerciseForm edit: the hint says changing the category leaves the type alone', async () => {
-    await renderEdit({ ...existing, tracking_type: 'reps' })
-    expect(await screen.findByText('How sets of this exercise are logged. Changing the category does not change it.')).toBeTruthy()
+    await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ category: 'stretching', tracking_type: 'reps' })))
   })
 
   it('a row holding slugs the form no longer offers starts from what it offers, and asks for the main muscle again', async () => {
@@ -507,7 +481,7 @@ describe('CustomExerciseForm edit', () => {
     await renderEdit({ ...existing, muscle_group: 'full-body', equipment: 'none', category: 'yoga', secondary_muscles: ['abs', 'hamstrings'] })
     expect(await screen.findByText('Edit exercise')).toBeTruthy()
     await pressCreate('Save')
-    expect(screen.getByText('Pick the main muscle.')).toBeTruthy()
+    expect(screen.getByText('Tap the muscle it is for.')).toBeTruthy()
     expect(update).not.toHaveBeenCalled()
     await pickFromList()
     await pressCreate('Save')
@@ -549,15 +523,15 @@ describe('CustomExerciseForm photo', () => {
 
   const fill = async () => {
     await pickFromList()
-    await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }))
-    await fireEvent.press(await screen.findByText('Choose photo'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Take or pick one' }))
+    await fireEvent.press(await screen.findByText('Choose from your photos'))
     await screen.findByText('Photo ready. It uploads when you save.')
     await pressCreate()
   }
 
   it('has no photo slot on a server without photos', async () => {
     await renderCreate()
-    expect(screen.queryByRole('button', { name: 'Add photo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Take or pick one' })).toBeNull()
   })
 
   it('shows the slot first and uploads the chosen photo after create', async () => {
@@ -597,9 +571,9 @@ describe('CustomExerciseForm photo', () => {
     await renderCreate()
     await fill()
     await screen.findByText(/The exercise was saved/)
-    expect(screen.getByLabelText('Instructions').props.editable).toBe(false)
+    expect(screen.getByLabelText('Steps').props.editable).toBe(false)
     expect(screen.getByDisplayValue('Soleus Slouch').props.editable).toBe(false)
-    const wrapper = screen.getByLabelText('Instructions').parent!.parent!
+    const wrapper = screen.getByLabelText('Steps').parent!.parent!
     let node: typeof wrapper | null = wrapper
     let inert = false
     while (node) { if (node.props.pointerEvents === 'none' && node.props.accessibilityState?.disabled) inert = true; node = node.parent }
@@ -613,8 +587,8 @@ describe('CustomExerciseForm photo', () => {
     mockPick.mockResolvedValue({ status: 'denied', source: 'camera' })
     const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue()
     await renderCreate()
-    await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }))
-    await fireEvent.press(await screen.findByText('Take photo'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Take or pick one' }))
+    await fireEvent.press(await screen.findByText('Take one'))
     await fireEvent.press(await screen.findByRole('button', { name: 'Open settings' }))
     expect(open).toHaveBeenCalled()
   })
@@ -634,8 +608,8 @@ describe('CustomExerciseForm photo', () => {
     mockPhotos = true
     mockPick.mockResolvedValue({ status: 'denied', source: 'camera' })
     await renderCreate()
-    await fireEvent.press(screen.getByRole('button', { name: 'Add photo' }))
-    await fireEvent.press(await screen.findByText('Take photo'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Take or pick one' }))
+    await fireEvent.press(await screen.findByText('Take one'))
     expect(await screen.findByText(/can't use the camera/)).toBeTruthy()
     expect(screen.queryByText('Photo ready. It uploads when you save.')).toBeNull()
   })
@@ -649,8 +623,8 @@ describe('CustomExerciseForm photo', () => {
     const del = jest.spyOn(client.exerciseAPI, 'deletePhoto').mockResolvedValue(saved)
     await render(<CustomExerciseForm mode="edit" base="/workouts" />)
     await fireEvent.press(await screen.findByRole('button', { name: 'Change photo' }))
-    await fireEvent.press(await screen.findByText('Remove photo'))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add photo' })).toBeTruthy(), { timeout: 2000 })
+    await fireEvent.press(await screen.findByText('Remove the photo'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Take or pick one' })).toBeTruthy(), { timeout: 2000 })
     await pressCreate('Save')
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled())
     expect(update).toHaveBeenCalledTimes(1)

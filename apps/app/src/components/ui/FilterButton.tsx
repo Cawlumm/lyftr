@@ -12,7 +12,7 @@ interface Props {
   bare?: boolean
 }
 
-// The button beside a search field that opens a FilterSheet. The count is on the button
+// The button beside a search field that opens the filters. The count is on the button
 // itself so what is narrowing the list is visible without opening anything. Mirrors web
 // ui/FilterButton.
 export function FilterButton({ active, onPress, bare }: Props) {

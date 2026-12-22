@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Image, Pressable, View, useWindowDimensions } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { hasEquipmentToShow, useTranslation, type Exercise } from '@lyftr/shared'
+import { hasEquipmentToShow, shortExerciseName, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText, COMPACT_MAX_FONT_SCALE, interactive, linkProps } from '../ui'
 import { ChevronRight } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
@@ -54,7 +54,7 @@ export const ExerciseRow = memo(function ExerciseRow({ exercise, done, plates, c
         </View>
       ) : undefined} />
       <View className="min-w-0 flex-1">
-        <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
+        <AppText variant="subheading" numberOfLines={2}>{shortExerciseName(exercise.name)}</AppText>
         <AppText variant="body" color="secondary" className="text-[14px]" numberOfLines={2}>
           {done ? <><AppText variant="bodySemibold" className="text-[14px]">{done.value}</AppText>{`, ${done.day}`}</> : what}
         </AppText>

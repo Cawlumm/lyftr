@@ -22,6 +22,8 @@ export interface MuscleGroup {
 type Props = {
   /** The list view's headings; every muscle the picker offers is under exactly one. */
   groups: readonly MuscleGroup[]
+  /** No switch and no echo of the one choice: the figure, then a line that opens the list. */
+  plain?: boolean
 } & (
   | {
     /** Picks the one main muscle. */
@@ -53,7 +55,7 @@ const FIGURE_GAP = 16
 const WIDE_CARD = 480
 const MAX_WIDE_SCALE = 0.6
 
-function Figures({ main, others, onPick, width, dim }: { main: string | null; others: readonly string[]; onPick: (muscle: string) => void; width: number; dim?: boolean }) {
+function Figures({ main, others, onPick, width, dim, plain }: { main: string | null; others: readonly string[]; onPick: (muscle: string) => void; width: number; dim?: boolean; plain?: boolean }) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
   const mainSlugs = main ? muscleToBodySlugs(main) : []
@@ -68,7 +70,7 @@ function Figures({ main, others, onPick, width, dim }: { main: string | null; ot
     if (m) onPick(m)
   }
   // Capped on a wide card so the pair stays as tall as the sections around it.
-  const scale = Math.min(width > WIDE_CARD ? MAX_WIDE_SCALE : 0.95, Math.max(0.5, (width - FIGURE_GAP) / 2 / FIGURE_W))
+  const scale = Math.min(plain || width > WIDE_CARD ? MAX_WIDE_SCALE : 0.95, Math.max(0.5, (width - FIGURE_GAP) / 2 / FIGURE_W))
   // The figures are decorative for a screen reader: the List view holds the same choice as
   // labelled controls.
   const hidden = Platform.OS === 'web' ? { 'aria-hidden': true } : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
@@ -83,7 +85,7 @@ function Figures({ main, others, onPick, width, dim }: { main: string | null; ot
               onBodyPartPress={(part) => { if (part.slug) pick(part.slug) }}
             />
           </View>
-          <AppText variant="caption" color="muted">{t(side === 'front' ? 'bodyMap.front' : 'bodyMap.back')}</AppText>
+          {plain ? null : <AppText variant="caption" color="muted">{t(side === 'front' ? 'bodyMap.front' : 'bodyMap.back')}</AppText>}
         </View>
       ))}
     </View>
@@ -146,6 +148,7 @@ export function BodyMapPicker(props: Props) {
     props.onChange([...props.value, m])
   }
   const onPick = props.mode === 'multi' ? toggle : props.onChange
+  const toggleList = () => { chosen.current = true; setNote(''); setView((v) => (v === 'list' ? 'map' : 'list')) }
   // What a refused tap said, else the standing cap message while at the cap.
   const message = note || (full ? fullNote : '')
 
@@ -204,7 +207,7 @@ export function BodyMapPicker(props: Props) {
         />
       </View>
     </View>
-  ) : props.invalid && !props.value ? null : (
+  ) : props.plain || (props.invalid && !props.value) ? null : (
     <View className="flex-row items-center gap-2">
       <AppText variant="caption" color="muted">{t('bodyMap.selected')}</AppText>
       {props.value ? (
@@ -220,20 +223,34 @@ export function BodyMapPicker(props: Props) {
 
   return (
     <View className="gap-3" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <SegmentedControl
-        options={[{ value: 'map', label: t('bodyMap.map') }, { value: 'list', label: t('bodyMap.list') }]}
-        value={locked ? 'map' : view}
-        onChange={(v) => { chosen.current = true; setNote(''); setView(v) }}
-        disabled={locked}
-      />
+      {props.plain ? null : (
+        <SegmentedControl
+          options={[{ value: 'map', label: t('bodyMap.map') }, { value: 'list', label: t('bodyMap.list') }]}
+          value={locked ? 'map' : view}
+          onChange={(v) => { chosen.current = true; setNote(''); setView(v) }}
+          disabled={locked}
+        />
+      )}
       {view === 'map' || locked ? (
         <>
-          <Figures main={main} others={others} onPick={locked ? () => {} : onPick} width={width} dim={locked} />
+          <Figures main={main} others={others} onPick={locked ? () => {} : onPick} width={width} dim={locked} plain={props.plain} />
           {selected}
         </>
       ) : (
         <View className="gap-3">{listGroups}</View>
       )}
+      {props.plain && !locked ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: view === 'list' }}
+          aria-expanded={view === 'list'}
+          onPress={toggleList}
+          style={{ minHeight: TOUCH_MIN }}
+          className={`flex-row items-center justify-center gap-2 self-center rounded-full px-4 active:opacity-70 ${interactive('hover:bg-surface-muted')}`}
+        >
+          <AppText variant="bodySemibold" color="brand">{t(view === 'list' ? 'bodyMap.figure' : 'exercises.custom.form.pickList')}</AppText>
+        </Pressable>
+      ) : null}
       {multi ? (
         <View accessibilityLiveRegion="polite">
           {message ? <AppText variant="caption" color="warning">{message}</AppText> : null}

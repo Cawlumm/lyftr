@@ -288,6 +288,16 @@ describe('ExerciseBrowser (mobile)', () => {
       expect(list).toHaveBeenLastCalledWith({ page: 1 })
     })
 
+    it('draws only what is in sight of hundreds of yours that match, under the usual short names', async () => {
+      const many = Array.from({ length: 100 }, (_, i) => ({ ...bench, id: 500 + i, name: `Barbell Lift ${i} - Medium Grip` }))
+      mockMy.mockImplementation((_q: unknown, limit: number) => mineOf(limit === 100 ? many : []))
+      jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([])
+      await render(<ExerciseBrowser initialQuery="lift" />)
+      expect(await screen.findByText('Barbell Lift 0')).toBeTruthy()
+      expect(screen.queryByText(/Medium Grip/)).toBeNull()
+      expect(screen.getAllByText(/^Barbell Lift \d+$/).length).toBeLessThan(30)
+    })
+
     it('sends a body part as its muscles', async () => {
       const list = jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench])
       await renderBrowser()

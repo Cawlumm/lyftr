@@ -213,7 +213,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
 
   return (
     // Android: the modal's window covers both system bars, so the page paints them; without it they stay grey.
-    <Modal visible transparent={panel} statusBarTranslucent navigationBarTranslucent animationType={panel ? 'fade' : 'slide'} onRequestClose={onClose}>
+    <Modal visible transparent={panel} statusBarTranslucent navigationBarTranslucent animationType={panel || Platform.OS === 'web' ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View className={panel ? 'flex-1 items-center justify-center bg-black/60 p-6' : 'flex-1'}>
       <View className={panel ? 'h-full max-h-[56rem] w-full max-w-2xl overflow-hidden rounded-2xl border border-surface-border bg-surface-base shadow-2xl' : 'flex-1'}>
       {/* A Modal renders in its own native view hierarchy outside the app's

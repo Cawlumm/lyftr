@@ -1,9 +1,10 @@
 import { memo, useState } from 'react'
 import { Image, View } from 'react-native'
-import { lbsToDisplay, liftKind, plateLoad, type ExerciseBests, type LiftSet, type PlateSet } from '@lyftr/shared'
+import { lbsToDisplay, liftKind, plateLoad, type ExerciseBests, type LiftSet, type PlateSet, type UserSettings } from '@lyftr/shared'
 import { barPlates, barScale, barShapes, ROW, stackUp, stillShapes, type Shape } from '../progress/liftLayout'
 import { Shapes } from '../progress/Shapes'
 import { ART } from '../progress/liftArt'
+import { LiftThing as Planned, THING } from '../train/LiftThing'
 import { useTheme } from '../../theme/useTheme'
 
 // A lift as the thing it is done with, loaded: the best set really lifted, drawn with Progress's own
@@ -15,7 +16,7 @@ export interface Lift {
   of: Pick<ExerciseBests, 'equipment' | 'bodyweight' | 'heaviest'>
 }
 
-export interface Plates { unit: 'lbs' | 'kg' | ''; set: PlateSet }
+export interface Plates { unit: 'lbs' | 'kg' | ''; set: PlateSet; settings: UserSettings }
 
 /** The plates on one side for this lift, or none: not a bar, or the unit is not known. */
 export function sidePlates({ best, of }: Lift, { unit, set }: Plates): number[] {
@@ -35,22 +36,19 @@ export function liftShapes(lift: Lift, plates: Plates, width: number, dark: bool
   return stillShapes({ kind, lbs: weight, count: kind === 'beads' ? reps : stackUp(weight, lift.of.heaviest) }, width, ROW.tall, dark)
 }
 
-// The art's own box; the small one is this, scaled down.
-const ART_WIDTH = 230
+// A row's thing is the plan's own (train/LiftThing), a little smaller.
 export const THING_WIDTH = 104
-const SMALL = THING_WIDTH / ART_WIDTH
+const SMALL = THING_WIDTH / THING.w
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
 export const LiftThing = memo(function LiftThing({ lift, plates }: { lift: Lift; plates: Plates }) {
-  const { isDark } = useTheme()
-  if (liftKind(lift.of) === 'beads') return <Beads reps={lift.best.reps} />
-  // No shelf in a row: the pair of dumbbells or the plate says enough at this size.
-  const shapes = liftShapes(lift, plates, ART_WIDTH, isDark)?.filter((s) => !('fill' in s && s.fill === 'shelf'))
-  if (!shapes) return null
+  const kind = liftKind(lift.of)
+  if (!kind) return null
+  if (kind === 'beads') return <Beads reps={lift.best.reps} />
   return (
-    <View {...HIDDEN} testID="lift-thing" pointerEvents="none" style={{ width: THING_WIDTH, height: ROW.tall.box * SMALL, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', width: ART_WIDTH, height: ROW.tall.box, left: (THING_WIDTH - ART_WIDTH) / 2, top: (ROW.tall.box * (SMALL - 1)) / 2, transform: [{ scale: SMALL }] }}>
-        <Shapes shapes={shapes} />
+    <View {...HIDDEN} testID="lift-thing" pointerEvents="none" style={{ width: THING_WIDTH, height: THING.h * SMALL }}>
+      <View style={{ width: THING.w, height: THING.h, transform: [{ scale: SMALL }], transformOrigin: 'top left' }}>
+        <Planned equipment={lift.of.equipment} lbs={lift.best.weight} reps={lift.best.reps} unit={plates.unit} settings={plates.settings} heaviest={lift.of.heaviest} />
       </View>
     </View>
   )
