@@ -53,7 +53,7 @@ export function Sidebar(props: BottomTabBarProps) {
               key={item.key}
               accessibilityRole="link"
               onPress={onPress}
-              className={`h-10 flex-row items-center gap-3 rounded-lg px-3 ${focused ? 'bg-brand-500/10' : ''} ${interactive(focused ? '' : 'hover:bg-surface-muted')}`}
+              className={`h-11 flex-row items-center gap-3 rounded-lg px-3 ${focused ? 'bg-brand-500/10' : ''} ${interactive(focused ? '' : 'hover:bg-surface-muted')}`}
               {...navLinkProps(item.href, focused)}
             >
               <Icon icon={item.icon} size="lg" color={focused ? accent : colors.txSecondary} strokeWidth={focused ? 2.5 : 2} />
@@ -64,7 +64,8 @@ export function Sidebar(props: BottomTabBarProps) {
           )
         })}
       </View>
-      <LiveWorkout as="line" />
+      {/* Home says it on its main button already: one button of that name on a page. */}
+      {lit === 'home' ? null : <LiveWorkout as="line" />}
       <View className="border-t border-surface-border pt-3">
         <UserMenu />
       </View>

@@ -88,7 +88,7 @@ describe('YearReviewScreen', () => {
     expect(screen.getByText('Best streak 11 weeks')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))
     expect(screen.getByText('1,284,500 lb')).toBeTruthy()
-    expect(screen.getByText('3 jumbo jets')).toBeTruthy()
+    expect(screen.getByText('About the weight of 3 jumbo jets.')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))
     expect(screen.getByText('Bench Press')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))
@@ -99,15 +99,15 @@ describe('YearReviewScreen', () => {
     expect(screen.getByText('Most workouts start around 6:00 PM')).toBeTruthy()
   })
 
-  it('opens the share sheet for the current card', async () => {
+  it('opens the share sheet from any page', async () => {
     mockYear.mockResolvedValue(review())
     await render(<YearReviewScreen year={2026} />)
     await screen.findByLabelText('Close').catch(() => null)
     await layOut()
     await screen.findByText(/Your year/)
     await fireEvent.press(screen.getByLabelText('Next card'))
-    await fireEvent.press(screen.getByText('Share this card'))
-    expect(mockSheet).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, kind: 'howOften' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Share' }))
+    expect(mockSheet).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, review: expect.objectContaining({ year: 2026 }) }))
   })
 
   it('shows the little-data card, with no share, when under the minimum', async () => {
@@ -117,7 +117,7 @@ describe('YearReviewScreen', () => {
     await layOut()
     expect(await screen.findByText('Your year in review is almost ready')).toBeTruthy()
     expect(screen.getByText(/Log 6 more/)).toBeTruthy()
-    expect(screen.queryByText('Share this card')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
     expect(screen.queryByLabelText('Next card')).toBeNull()
   })
 

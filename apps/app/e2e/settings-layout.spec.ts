@@ -4,7 +4,7 @@ import { test, expect } from './fixtures'
 import { ADMIN_STATE } from './config'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
-// Settings and the sign-in screens on wide web (C32). Settings is a centred max-w-2xl column of
+// Settings and the sign-in screens on wide web (C32). Settings is two columns of
 // grouped rows whose drill-ins are real links, with the web-only exercise-cache admin. Sign in
 // and register are one centred column at every width.
 const SIDEBAR = 240
@@ -37,11 +37,13 @@ test.describe('settings', () => {
     })
   }
 
-  test('at 1280 settings is a centred column no wider than max-w-2xl', async ({ page }) => {
+  test('at 1280 settings is two columns, the account beside the rest', async ({ page }) => {
     await open(page, '/settings', 1280)
     const main = await box(page.getByRole('main'))
-    expect(main.width).toBeLessThanOrEqual(672)
     expect(Math.abs(main.x + main.width / 2 - (SIDEBAR + (1280 - SIDEBAR) / 2))).toBeLessThanOrEqual(2)
+    const left = await box(page.getByRole('link', { name: /^Name/ }))
+    const right = await box(page.getByRole('switch', { name: 'Track food' }))
+    expect(right.x).toBeGreaterThan(left.x + left.width)
   })
 
   test('the account rows that open a page are links to it', async ({ page }) => {

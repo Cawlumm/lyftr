@@ -58,7 +58,7 @@ export const outboxReason = (e: AnyOutboxEntry): string => {
   return i18n.t('outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
 }
 
-// The queued workout shaped as a list row: the same WorkoutCard draws it. Negative id, so it
+// The queued workout shaped as a list row: the same lists draw it. Negative id, so it
 // can never be taken for a server workout; exercise details come from the session snapshot.
 export const pendingAsWorkout = (e: OutboxEntry): Workout => {
   const sent: any[] = Array.isArray(e.payload.exercises) ? e.payload.exercises : []

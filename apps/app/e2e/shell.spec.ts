@@ -167,7 +167,10 @@ test.describe('the sidebar', () => {
   test('a running workout is a line in the sidebar', async ({ page }) => {
     const session = JSON.stringify({ name: 'E2E Shell Session', started_at: new Date().toISOString(), exercises: [] })
     await page.addInitScript(s => window.localStorage.setItem('lyftr_active_session', s), session)
+    // Not on Home, whose main button has that name: one of them on a page.
     await page.goto('/')
+    await expect(page.getByRole('button', { name: /^Back to E2E Shell Session, / })).toHaveCount(1)
+    await page.goto('/progress')
     const line = sidebar(page).getByRole('button', { name: /^Back to E2E Shell Session, / })
     await expect(line).toBeVisible()
     await line.click()

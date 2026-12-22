@@ -4,10 +4,12 @@ import { router } from 'expo-router'
 import {
   displayWeight, formatDate, formatElapsed, formatNumber, hasOwnTargets, nameInitial,
   sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
+  rowOfWorkout,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, scrollBleed, Toast, touchTarget } from '../ui'
 import { Apple, CloudOff, Scale } from '../ui/icons'
-import { WorkoutCard } from '../workouts/WorkoutCard'
+import { LastWorkout } from '../train/LastWorkout'
+import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
 import { useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
@@ -146,6 +148,7 @@ export function Home() {
   const wide = Platform.OS === 'web' && lg
   const { reduced } = useMotion()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [column, setColumn] = useState(0)
   const weighLine = useLineInSight(sheetOpen)
   // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
   const [queuedToast, setQueuedToast] = useState(false)
@@ -291,14 +294,16 @@ export function Home() {
         {wide ? (
           <View className="flex-row items-start gap-14">
             <View className="min-w-0 flex-1">{top}</View>
-            <View className="min-w-0 flex-1 gap-6">
+            <View className="min-w-0 flex-1" onLayout={(e) => setColumn(e.nativeEvent.layout.width)}>
+              <AppText variant="heading">{t('common.day.today')}</AppText>
               {lines}
-              {last ? (
-                <View className="gap-2">
-                  <AppText variant="heading">{t('home.lastWorkout.title')}</AppText>
-                  <WorkoutCard workout={last} unit={wUnit} onPress={() => open(`/workouts/${last.id}`)} onDeleted={() => { data.load().catch(() => {}) }} />
-                </View>
-              ) : null}
+              <LastWorkout
+                row={last ? rowOfWorkout(last) : null} unit={unit} width={column} bleed={false} error="" onRetry={data.onRefresh}
+                onDeleted={() => { data.load().catch(() => {}) }}
+              />
+              <View className="mt-6">
+                <HomeLifts unit={unit} />
+              </View>
             </View>
           </View>
         ) : (

@@ -70,26 +70,10 @@
     },
     "targets": {
       "weightUnit": {
-        "label": "Unidad de peso",
         "changeFailedTitle": "No se pudieron cambiar las unidades",
         "changeFailedShort": "No se pudo cambiar la unidad de peso"
       },
-      "calorie": {
-        "label": "Objetivo de calorías"
-      },
-      "protein": {
-        "label": "Objetivo de proteína"
-      },
-      "carb": {
-        "label": "Objetivo de carbohidratos"
-      },
-      "fat": {
-        "label": "Objetivo de grasa"
-      },
-      "save": "Guardar objetivos",
-      "saveFailed": "No se pudieron guardar los objetivos",
       "loadFailedHint": "Son tus objetivos y unidades guardados, así que no los adivinaremos. Todo lo demás aquí sigue funcionando.",
-      "saved": "Objetivos guardados",
       "loadFailed": "No se pudieron cargar tus objetivos"
     },
     "data": {
@@ -271,23 +255,18 @@
           "heading_one": "{{n}} entreno está en Lyftr",
           "heading_other": "{{n}} entrenos están en Lyftr",
           "heading_many": "{{n}} entrenos están en Lyftr",
-          "stat": {
-            "imported_one": "Entreno importado",
-            "imported_other": "Entrenos importados",
-            "imported_many": "Entrenos importados",
-            "created_one": "Ejercicio creado",
-            "created_other": "Ejercicios creados",
-            "created_many": "Ejercicios creados",
-            "skipped_one": "Ya estaba, omitido",
-            "skipped_other": "Ya estaban, omitidos",
-            "skipped_many": "Ya estaban, omitidos"
-          },
           "top": {
             "title": "Lo más registrado en este archivo",
             "sets_one": "{{n}} serie",
             "sets_other": "{{n}} series",
             "sets_many": "{{n}} series"
-          }
+          },
+          "skipped_one": "{{n}} ya estaba aquí.",
+          "skipped_many": "{{n}} ya estaban aquí.",
+          "skipped_other": "{{n}} ya estaban aquí.",
+          "created_one": "{{n}} ejercicio es nuevo.",
+          "created_many": "{{n}} ejercicios son nuevos.",
+          "created_other": "{{n}} ejercicios son nuevos."
         },
         "ask": {
           "title": "Lo que el archivo no dice"
@@ -373,9 +352,6 @@
         "message": "El catálogo de ejercicios lista ahora menos de la mitad de los ejercicios que tiene este servidor, así que la sincronización actualizó lo que encontró pero no ocultó nada. Si es lo esperado, sincroniza de nuevo y oculta los ejercicios que ya no lista. Los entrenamientos y programas que los usan los conservan.",
         "confirm": "Sincronizar y ocultar"
       }
-    },
-    "danger": {
-      "actionsTitle": "Acciones de la cuenta"
     },
     "signOut": {
       "label": "Cerrar sesión"
@@ -840,7 +816,6 @@
     "closed": {
       "notice": "Este servidor no acepta cuentas nuevas."
     },
-    "tagline": "ENTRENA · REGISTRA · PROGRESA",
     "login": {
       "heading": "Hola de nuevo",
       "subtitle": "Inicia sesión para seguir entrenando.",
@@ -1271,8 +1246,7 @@
       "minutes": "{{minutes}} min",
       "optionsNamed": "Opciones de {{name}}",
       "editNamed": "Editar {{name}}",
-      "deleteNamed": "Eliminar {{name}}",
-      "totalVolume": "Volumen total: {{amount}} {{unit}}"
+      "deleteNamed": "Eliminar {{name}}"
     },
     "detail": {
       "loadFailed": "No se pudo cargar este entrenamiento",
@@ -1429,7 +1403,6 @@
     },
     "superset": {
       "label": "Superserie {{letter}}",
-      "badge": "Superserie {{letter}} · {{position}} de {{total}}",
       "position": "Superserie {{letter}}, ejercicio {{position}} de {{total}}",
       "linkedA11y": "{{a}} y {{b}} ahora forman una superserie",
       "unlinkedA11y": "{{a}} y {{b}} ya no forman una superserie",
@@ -1837,15 +1810,11 @@
     "detail": {
       "loadFailed": "No se pudo cargar este ejercicio",
       "musclesWorked": "Músculos trabajados",
-      "primary": "Principal",
-      "secondary": "Secundario",
-      "alsoWorks": "También trabaja",
       "personalBest": "Mejor marca",
       "estimated1rm": "1RM estimado",
       "weightProgression": "Progresión de peso",
       "noPeriodData": "Sin datos para este periodo",
       "maxWeight": "Peso máx.",
-      "instructions": "Instrucciones",
       "bestSet_one": "{{unit}} × {{count}} repetición",
       "bestSet_other": "{{unit}} × {{count}} repeticiones",
       "bestSet_many": "{{unit}} × {{count}} de repeticiones",
@@ -2174,7 +2143,6 @@
       "title": "Esta semana"
     },
     "lastWorkout": {
-      "title": "Último entrenamiento",
       "setsBest_one": "{{count}} serie · mejor {{best}}",
       "setsBest_many": "{{count}} de series · mejor {{best}}",
       "setsBest_other": "{{count}} series · mejor {{best}}"
@@ -2245,31 +2213,33 @@
       "doneQueued": "{{day}}, entrenado, {{sets}}, sin subir",
       "planned": "{{day}}, {{sets}} planeadas",
       "none": "{{day}}, sin entrenamiento"
+    },
+    "lifts": {
+      "title": "Tus levantamientos",
+      "gain": "{{amount}} más en 4 semanas"
     }
   },
   "yearReview": {
     "title": "Resumen del año",
     "bannerTitle": "Tu {{year}} en Lyftr está listo",
-    "bannerBody": "Ver tu año",
+    "bannerBody": "Siete páginas, un disco por cada entreno",
     "dismiss": "Ocultar",
     "close": "Cerrar",
     "prev": "Tarjeta anterior",
     "next": "Tarjeta siguiente",
-    "share": "Compartir esta tarjeta",
+    "share": "Compartir",
     "progress": "Tarjeta {{n}} de {{total}}",
     "loadFailed": "No se pudo cargar tu resumen del año.",
     "settingsRow": "Resumen del año",
     "hello": {
-      "title": "Tu {{year}}, {{name}}",
-      "titleNoName": "Tu {{year}}",
-      "shareBody": "Mi año de entrenamiento, en números.",
-      "label": "Una mirada atrás",
       "greeting": "Tu año, {{name}}",
       "greetingNoName": "Tu año entrenando",
-      "begin": "Toca siguiente para empezar"
+      "plates_one": "{{value}} entreno. Cada disco es uno.",
+      "plates_many": "{{value}} entrenos. Cada disco es uno.",
+      "plates_other": "{{value}} entrenos. Cada disco es uno.",
+      "monthsAlt": "Entrenos por mes: {{list}}"
     },
     "howOften": {
-      "label": "Con qué frecuencia",
       "workouts_one": "{{value}} entrenamiento",
       "workouts_many": "{{value}} de entrenamientos",
       "workouts_other": "{{value}} entrenamientos",
@@ -2278,13 +2248,11 @@
       "streak_many": "Mejor racha {{count}} de semanas",
       "streak_other": "Mejor racha {{count}} semanas",
       "weeksCaption": "Cada semana del año",
-      "legend": "Color más intenso = más entrenamientos esa semana.",
+      "legend": "Una línea es una semana, más alta cuantos más entrenos.",
       "weeksAlt": "Entrenaste {{active}} de {{total}} semanas"
     },
     "total": {
-      "label": "Total levantado",
       "compareLead": "Aproximadamente el peso de {{object}}.",
-      "compareIntro": "Aproximadamente el peso de",
       "compare": {
         "car_one": "un coche",
         "car_many": "{{count}} de coches",
@@ -2299,14 +2267,13 @@
         "jet_many": "{{count}} de jumbos",
         "jet_other": "{{count}} jumbos"
       },
-      "byMonth": "Por mes",
-      "repsLabel": "Repeticiones totales",
       "reps_one": "{{value}} repetición",
       "reps_many": "{{value}} de repeticiones",
       "reps_other": "{{value}} repeticiones",
-      "byMonthAlt": "Más peso levantado en {{month}}",
-      "byMonthWorkouts": "Entrenamientos por mes",
-      "byMonthWorkoutsAlt": "Más entrenamientos en {{month}}"
+      "weeksStacked_one": "{{count}} semana con entreno, apilada",
+      "weeksStacked_many": "{{count}} semanas con entreno, apiladas",
+      "weeksStacked_other": "{{count}} semanas con entreno, apiladas",
+      "plateIs": "Un disco es una semana con entreno, enero abajo."
     },
     "top": {
       "label": "Tus mejores levantamientos",
@@ -2316,7 +2283,6 @@
       "muscles": "Músculos"
     },
     "records": {
-      "label": "Récords",
       "count_one": "{{value}} nuevo récord",
       "count_many": "{{value}} de nuevos récords",
       "count_other": "{{value}} nuevos récords",
@@ -2331,14 +2297,13 @@
       "night": "Entrenas por la noche",
       "usual": "La mayoría de tus entrenamientos empiezan hacia las {{time}}",
       "byWeekday": "Por día de la semana",
-      "busiest": "Mes más activo: {{month}}"
+      "busiest": "Mes más activo: {{month}}",
+      "favourite": "Tu día es el {{day}}."
     },
     "summary": {
       "label": "El {{year}} de {{name}}",
-      "title": "Año en Lyftr",
       "lifted": "{{value}} levantados",
       "training": "{{value}} entrenando",
-      "favourite": "Levantamiento favorito",
       "workouts_one": "{{value}} entrenamiento",
       "workouts_many": "{{value}} de entrenamientos",
       "workouts_other": "{{value}} entrenamientos",
@@ -2347,26 +2312,27 @@
       "records_other": "{{value}} récords nuevos",
       "reps_one": "{{value}} repetición",
       "reps_many": "{{value}} de repeticiones",
-      "reps_other": "{{value}} repeticiones"
+      "reps_other": "{{value}} repeticiones",
+      "mostDone": "Lo más hecho: {{name}}"
     },
     "footer": "Registrado con Lyftr · github.com/Cawlumm/lyftr",
     "little": {
       "title": "Tu resumen del año casi está listo",
-      "progressLabel": "{{logged}} de {{needed}} entrenamientos",
       "logged_one": "Has registrado {{count}} entrenamiento en {{year}}.",
       "logged_many": "Has registrado {{count}} de entrenamientos en {{year}}.",
       "logged_other": "Has registrado {{count}} entrenamientos en {{year}}.",
       "more_one": "Registra {{count}} más para desbloquear tu resumen.",
       "more_many": "Registra {{count}} más para desbloquear tu resumen.",
       "more_other": "Registra {{count}} más para desbloquear tu resumen.",
-      "closed": "Un resumen necesita al menos {{min}} entrenamientos en el año."
+      "closed": "Un resumen necesita al menos {{min}} entrenamientos en el año.",
+      "start": "Empezar un entreno"
     },
     "sheet": {
-      "title": "Compartir esta tarjeta",
+      "title": "Comparte tu año",
       "showName": "Mostrar mi nombre",
       "save": "Guardar imagen",
       "share": "Compartir…",
-      "alt": "Vista previa de la tarjeta {{card}}",
+      "alt": "Vista previa de la imagen de tu año",
       "failed": "No se pudo crear la imagen."
     },
     "hoursValue": "{{value}} h"

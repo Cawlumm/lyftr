@@ -8,7 +8,7 @@ import {
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
 } from '@lyftr/shared'
 import {
-  ActionSheet, Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, Screen, Toast, deleteConfirmProps,
+  Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Icon, Loading, Menu, Screen, Toast, deleteConfirmProps,
   interactive, linkProps,
 } from '../../ui'
 import { edgeBleed } from '../../ui/ContentColumn'
@@ -31,6 +31,9 @@ import { ShareWorkout } from './ShareWorkout'
 import { useWorkoutEdits } from './useWorkoutEdits'
 
 /** How long Undo stands. */
+// The box of a menu's button, 44 square.
+const MENU_BOX = 'h-11 w-11 items-center justify-center rounded-full active:opacity-60'
+
 export const UNDO_MS = 6000
 
 const UNDO_TITLE = {
@@ -61,10 +64,8 @@ export function FinishedWorkout({ id }: { id: number }) {
   const wide = Platform.OS === 'web' && lg
   const { colors, accent } = useTheme()
 
-  const [menu, setMenu] = useState(false)
   const [detail, setDetail] = useState<Detail | null>(null)
   const [open, setOpen] = useState<{ ex: string; set: string } | null>(null)
-  const [acts, setActs] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -134,7 +135,6 @@ export function FinishedWorkout({ id }: { id: number }) {
   const removeSet = () => target && edits.change({ t: 'removeSet', ex: target.exercise.key, set: target.set.key })
   const changeInfo = (patch: Extract<WorkoutChange, { t: 'info' }>['patch']) => edits.change({ t: 'info', patch })
 
-  const acted = workout.exercises.find((e) => e.key === acts) ?? null
 
   const addSet = (ex: EditExercise, values = ex.sets[ex.sets.length - 1], at = ex.sets.length) => {
     const key = uuidV4()
@@ -168,12 +168,12 @@ export function FinishedWorkout({ id }: { id: number }) {
     const linked = isLinkedToNext(workout.exercises, i)
     const last = i === workout.exercises.length - 1
     return [
-      { label: t('workouts.page.addSet'), icon: Plus, onPress: () => addSet(ex) },
-      { label: t('workouts.page.restTitle'), icon: Clock, onPress: () => setDetail({ ex: ex.key, line: 'rest' }) },
-      { label: t('common.notes'), icon: FileText, onPress: () => setDetail({ ex: ex.key, line: 'note' }) },
-      ...(!last && !linked ? [{ label: t('workouts.page.supersetNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Link2, onPress: () => rows(linkWithNext(workout.exercises, i)) }] : []),
-      ...(linked ? [{ label: t('workouts.page.unlinkNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Unlink2, onPress: () => rows(unlinkFromNext(workout.exercises, i)) }] : []),
-      { label: t('workouts.page.removeExercise'), icon: Trash2, destructive: true, onPress: () => removeExercise(ex) },
+      { label: t('workouts.page.addSet'), icon: Plus, onSelect: () => addSet(ex) },
+      { label: t('workouts.page.restTitle'), icon: Clock, onSelect: () => setDetail({ ex: ex.key, line: 'rest' }) },
+      { label: t('common.notes'), icon: FileText, onSelect: () => setDetail({ ex: ex.key, line: 'note' }) },
+      ...(!last && !linked ? [{ label: t('workouts.page.supersetNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Link2, onSelect: () => rows(linkWithNext(workout.exercises, i)) }] : []),
+      ...(linked ? [{ label: t('workouts.page.unlinkNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Unlink2, onSelect: () => rows(unlinkFromNext(workout.exercises, i)) }] : []),
+      { label: t('workouts.page.removeExercise'), icon: Trash2, destructive: true, onSelect: () => removeExercise(ex) },
     ]
   }
 
@@ -206,7 +206,9 @@ export function FinishedWorkout({ id }: { id: number }) {
             <ChevronRight size={17} color={colors.txMuted} />
           </Pressable>
           {rest ? <AppText variant="caption">{rest}</AppText> : null}
-          <IconButton icon={MoreVertical} label={t('workouts.page.exerciseOptions', { name })} variant="ghost" size="sm" onPress={() => setActs(ex.key)} />
+          <Menu label={t('workouts.page.exerciseOptions', { name })} title={name} items={exerciseActions(ex)} className={MENU_BOX}>
+            <Icon icon={MoreVertical} size="md" color={colors.txSecondary} />
+          </Menu>
         </View>
         <View className="flex-row flex-wrap items-start gap-x-2 gap-y-2">
           {places(ex).map(({ set, number }) => (
@@ -278,7 +280,22 @@ export function FinishedWorkout({ id }: { id: number }) {
           <IconButton icon={ArrowLeft} label={t('common.back')} onPress={goBack} variant="ghost" size="md" />
         </View>
         <IconButton icon={Share} label={t('workouts.page.share')} onPress={() => setSharing(true)} variant="ghost" size="md" />
-        <IconButton icon={MoreVertical} label={t('workouts.page.more')} onPress={() => setMenu(true)} variant="ghost" size="md" />
+        {/* At its button on a wide window; a sheet on a phone. */}
+        <Menu
+          label={t('workouts.page.more')}
+          title={workout.name}
+          className={MENU_BOX}
+          items={[
+            { label: t('workouts.page.when'), icon: CalendarDays, onSelect: editWhen },
+            { label: t('workouts.page.rename'), icon: Edit2, onSelect: editName },
+            { label: t('common.notes'), icon: FileText, onSelect: editNote },
+            ...(workout.exercises.length > 1 ? [{ label: t('workouts.page.order'), icon: ArrowUpDown, onSelect: openOrder }] : []),
+            ...(info?.program_edits ? [{ label: t('workouts.page.makeDay'), icon: BookOpen, onSelect: () => setMaking(true) }] : []),
+            { label: t('workouts.detail.deleteLabel'), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
+          ]}
+        >
+          <Icon icon={MoreVertical} size="lg" color={colors.txPrimary} />
+        </Menu>
       </View>
       <ScrollView
         style={edgeBleed.style}
@@ -329,25 +346,6 @@ export function FinishedWorkout({ id }: { id: number }) {
         />
       ) : null}
 
-      <ActionSheet
-        open={menu}
-        onClose={() => setMenu(false)}
-        title={workout.name}
-        actions={[
-          { label: t('workouts.page.when'), icon: CalendarDays, onPress: editWhen },
-          { label: t('workouts.page.rename'), icon: Edit2, onPress: editName },
-          { label: t('common.notes'), icon: FileText, onPress: editNote },
-          ...(workout.exercises.length > 1 ? [{ label: t('workouts.page.order'), icon: ArrowUpDown, onPress: openOrder }] : []),
-          ...(info?.program_edits ? [{ label: t('workouts.page.makeDay'), icon: BookOpen, onPress: () => setMaking(true) }] : []),
-          { label: t('workouts.detail.deleteLabel'), icon: Trash2, destructive: true, onPress: () => setConfirming(true) },
-        ]}
-      />
-      <ActionSheet
-        open={!!acted}
-        onClose={() => setActs(null)}
-        title={acted?.exercise?.name}
-        actions={acted ? exerciseActions(acted) : []}
-      />
       <SetSheet
         target={target}
         onClose={() => setOpen(null)}

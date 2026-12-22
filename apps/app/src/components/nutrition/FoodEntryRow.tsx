@@ -45,7 +45,7 @@ interface Props {
   status?: UploadStatus
 }
 
-// A logged food entry row, mirroring WorkoutCard / ProgramCard: the row taps through to a
+// A logged food entry row, mirroring ProgramCard: the row taps through to a
 // view screen (which also has Edit/Delete top-right), AND a kebab (⋮) opens a native
 // ActionSheet (Edit / Delete) with a thumbnail+macros preview header. Delete routes through
 // the shared ConfirmSheet.
