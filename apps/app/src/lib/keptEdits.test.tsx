@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
-import { client, editQueues, useAuthStore, useBests, useSettingsStore } from './lyftr'
+import { client, editQueues, refreshServerInfo, useAuthStore, useBests, useSettingsStore } from './lyftr'
 import { useUploadCounts } from './pendingUploads'
 import { ProgramPage } from '../components/program/ProgramPage'
 import { EditNotices } from '../components/train/EditNotices'
@@ -19,7 +19,7 @@ jest.mock('expo-router', () => ({
   usePathname: () => '/programs/3',
 }))
 const mockInfo: { now: { program_edits: boolean } | null } = { now: { program_edits: true } }
-jest.mock('./lyftr', () => ({ ...jest.requireActual('./lyftr'), useServerInfo: () => mockInfo.now }))
+jest.mock('./lyftr', () => ({ ...jest.requireActual('./lyftr'), useServerInfo: () => mockInfo.now, refreshServerInfo: jest.fn(async () => {}) }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -59,7 +59,7 @@ it('keeps the changes of a session that has ended while the sign-out is still on
   const queue = open()
   await act(async () => {
     queue.push(rename('A'))
-    queue.push(rename('B'))
+    queue.push({ t: 'info', patch: { notes: 'B' } })
     await queue.settled()
     await new Promise((r) => setTimeout(r, 120))
   })
@@ -204,4 +204,56 @@ it('makes two quick changes that need signal one after the other, dropping neith
   await act(async () => { releases[0]() })
   expect(resolve.mock.calls.map((c) => c[1].accept)).toEqual([[1], [2]])
   await act(async () => { releases[1]() })
+})
+
+// ---- the fourth review
+
+const retype = async (name: string) => {
+  await press(/^Rename /)
+  await act(async () => { fireEvent.changeText(screen.getByLabelText('Program name'), name) })
+  await act(async () => { fireEvent.press(screen.getByText('Done')) })
+}
+
+it('asks the server again for what it takes when a change is made after it was missed', async () => {
+  mockInfo.now = null
+  const ask = jest.mocked(refreshServerInfo).mockImplementation(async () => { mockInfo.now = { program_edits: true } })
+  const patch = jest.spyOn(client.programAPI, 'updateInfo').mockResolvedValue(changed() as never)
+  await show()
+  await retype('Upper')
+  expect(ask).toHaveBeenCalled()
+  expect(patch).toHaveBeenCalledWith(3, { name: 'Upper' })
+})
+
+it('lets a field wait after a start without signal, from what the server last said', async () => {
+  await mockAsyncStorage.setItem('lyftr_edit_parts', JSON.stringify({ '': { program_edits: true } }))
+  mockInfo.now = null
+  jest.spyOn(client.programAPI, 'updateInfo').mockRejectedValue(new Error('Network Error'))
+  await show()
+  await retype('Upper')
+  expect(editQueues.pending()).toBe(1)
+  expect(screen.queryByText(SIGNAL)).toBeNull()
+})
+
+it('tells how a change ended after the page it was made on has gone', async () => {
+  await show()
+  let fail!: () => void
+  jest.spyOn(client.programAPI, 'removeExercise').mockImplementation(() => new Promise((_done, no) => { fail = () => no(answers(422, { error: 'too late', code: 'INVALID' })) }) as never)
+  await remove()
+  await screen.unmount()
+  await act(async () => { fail() })
+  await render(<EditNotices />)
+  expect(screen.getByLabelText(/^PPL: a change was not saved, too late/)).toBeTruthy()
+})
+
+it('dims the page only when a change takes long, and closes its menu at once', async () => {
+  jest.useFakeTimers()
+  await show()
+  jest.spyOn(client.programAPI, 'removeExercise').mockReturnValue(new Promise(() => {}) as never)
+  await remove()
+  await act(async () => { jest.advanceTimersByTime(100) })
+  expect(screen.queryByText('Saving…')).toBeNull()
+  expect(screen.getByLabelText('Program options').props.accessibilityState).toMatchObject({ disabled: true })
+  await act(async () => { jest.advanceTimersByTime(300) })
+  expect(screen.getByText('Saving…')).toBeTruthy()
+  jest.useRealTimers()
 })

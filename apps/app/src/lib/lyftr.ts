@@ -29,7 +29,7 @@ import {
   type LastTimes,
   type OutboxEntry,
   type SessionOwner,
-  applyProgramField, applyWorkoutField, createEditQueues, sendProgramField, sendWorkoutField,
+  applyProgramField, applyWorkoutField, createEditQueues, sendProgramField, sendWorkoutField, sentTogether,
   type ProgramEditApi,
 } from '@lyftr/shared'
 import { storage } from './storage'
@@ -229,7 +229,7 @@ export const editQueues = createEditQueues({
   tabs: Platform.OS === 'web',
   kinds: {
     workout: { apply: applyWorkoutField, send: (doc, field) => sendWorkoutField(client.workoutAPI, doc, field) },
-    program: { apply: applyProgramField, send: (doc, field) => sendProgramField(client.programAPI as ProgramEditApi, doc, field) },
+    program: { apply: applyProgramField, together: sentTogether, send: (doc, field, more) => sendProgramField(client.programAPI as ProgramEditApi, doc, field, more) },
   },
 })
 // Deleted from wherever it was: what waited for it goes too.

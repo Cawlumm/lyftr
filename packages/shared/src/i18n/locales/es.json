@@ -524,7 +524,8 @@
       "refused": "{{name}}: un cambio no se guardó",
       "unsure": "No sabemos si eso se guardó. Lo comprobamos antes de cambiar nada más.",
       "checked": "No sabemos si eso se guardó. Esto es lo que hay guardado ahora.",
-      "saving": "Guardando…"
+      "saving": "Guardando…",
+      "skipped": "No sabemos si eso se guardó, y lo que vino después no se hizo. Esto es lo que hay guardado ahora."
     }
   },
   "bodyMap": {

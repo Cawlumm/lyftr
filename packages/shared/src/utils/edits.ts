@@ -10,3 +10,19 @@ export function joinFields<F extends { t: string; patch: object }>(was: F, next:
   const about = (c: F) => JSON.stringify({ ...c, patch: Object.keys(c.patch).sort() })
   return about(was) === about(next) ? next : null
 }
+
+// The name the page knows a row by: the one the copy held has for its id, else the client_id it was
+// added with, else its id. Held names matter after a save of a whole document gave rows new ids
+// (`byPlace` in the answer to it). `held` pairs each row with its kind, ids being each table's own.
+export function rowNames(held: Iterable<readonly [string, { id?: number; key: string }]>) {
+  const byId = new Map<string, string>()
+  for (const [kind, row] of held) if (row.id != null) byId.set(`${kind}${row.id}`, row.key)
+  const used = new Set<string>()
+  return (kind: string, row: { id?: number; client_id?: string }): string => {
+    let key = byId.get(`${kind}${row.id}`) ?? (row.client_id || `${kind}${row.id}`)
+    // Never two rows by one name.
+    while (used.has(key)) key = `${key}~`
+    used.add(key)
+    return key
+  }
+}

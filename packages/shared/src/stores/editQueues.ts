@@ -19,7 +19,9 @@ const GONE = ['PROGRAM_NOT_FOUND', 'WORKOUT_NOT_FOUND']
 
 export interface EditKind<D, F> {
   apply: (doc: D, field: F) => D
-  send: (confirmed: D, field: F) => Promise<D>
+  /** `more`: the ones waiting behind it that go out in the same request (`together`). */
+  send: (confirmed: D, field: F, more: F[]) => Promise<D>
+  together?: (first: F, next: F) => boolean
 }
 
 /** A field change: what it is about, and the value. */
@@ -28,7 +30,9 @@ type Field = { t: string; patch: object }
 /** Why a change was not made: the server's answer, or one of our own. `unsure` and `checked`: an
  *  action that got no answer, before and after the document was read again. */
 export interface EditFailure {
-  edit?: EditError['edit'] | 'unsure' | 'checked'
+  edit?: EditError['edit'] | 'unsure' | 'checked' | 'skipped'
+  /** A change asked for while unsure, and not made. */
+  more?: boolean
   response?: { status?: number; data?: unknown }
 }
 
@@ -42,7 +46,9 @@ export interface EditState<D> {
   failure: EditFailure | null
   /** The phone would not store what waits: it is in memory only. */
   unsaved: boolean
-  /** Moves with every change made and every answer. */
+  /** A change that needed signal got no answer: nothing more until the document is read. */
+  unsure: boolean
+  /** Moves with every change made, every answer and every read taken. */
   version: number
 }
 
@@ -53,6 +59,8 @@ export interface EditQueue<D, F extends Field> {
   /** A fresh read. Changes still to be sent stay on top of it. `since` is the version the read left
    *  at: one that something has happened after is out of date and is left. */
   adopt: (doc: D, since?: number) => void
+  /** How a change that needed signal ended; kept until seen, so it outlives the page. */
+  say: (failure: EditFailure | null) => void
   dismiss: () => void
   /** Gives up what waits: the server's copy stands. */
   discard: () => void
@@ -142,6 +150,8 @@ export function createEditQueues(deps: {
     let items: Item<Field>[] = ((kept?.changes ?? []) as Item<Field>[]).map((c) => ({ ...c, stored: true }))
     let failure: EditFailure | null = kept?.failure ?? null
     let waiting = items.length > 0
+    // How many at the head are out.
+    let sending = 0
     let refused: Field | null = null
     let unsaved = false
     let version = 0
@@ -205,9 +215,12 @@ export function createEditQueues(deps: {
         const item = items[0]
         // Never for someone else.
         if (!isOwner(deps.owner(), owner)) { waiting = true; break }
+        sending = 1
+        while (sending < items.length && how.together?.(item.change, items[sending].change)) sending += 1
+        const out = items.slice(0, sending)
         try {
-          confirmed = await how.send(confirmed, item.change)
-          drop(item)
+          confirmed = await how.send(confirmed, item.change, out.slice(1).map((i) => i.change))
+          out.forEach(drop)
         } catch (err) {
           const e = err as { response?: { status?: number; data?: { code?: string } } }
           const verdict = !isOwner(deps.owner(), owner) ? 'auth' : err instanceof EditError ? 'rejected' : outboxVerdict(err)
@@ -215,7 +228,7 @@ export function createEditQueues(deps: {
           if (!items.some((i) => i.id === item.id)) continue
           if (verdict === 'gone' || (verdict === 'rejected' && GONE.includes(e.response?.data?.code ?? ''))) gone()
           else if (verdict === 'rejected') {
-            drop(item)
+            out.forEach(drop)
             refused = item.change
             failure = err instanceof EditError ? { edit: err.edit } : { response: { status: e.response?.status, data: e.response?.data } }
           } else {
@@ -223,9 +236,11 @@ export function createEditQueues(deps: {
             break
           }
         }
+        sending = 0
         emit()
         await remember()
       }
+      sending = 0
       await remember()
       emit()
     }
@@ -243,7 +258,7 @@ export function createEditQueues(deps: {
       for (const i of items) {
         try { view = how.apply(view, i.change) } catch { /* left out */ }
       }
-      return (snapshot = { view, confirmed, pending: items.length, waiting: waiting && items.length > 0, failure, unsaved, version })
+      return (snapshot = { view, confirmed, pending: items.length, waiting: waiting && items.length > 0, failure, unsaved, unsure: failure?.edit === 'unsure', version })
     }
 
     const entry: Entry = {
@@ -252,11 +267,12 @@ export function createEditQueues(deps: {
       push: (change) => {
         const next = { id: uuidV4(), change }
         // The same field again replaces what waits for it; the one that is out is left as it went.
-        const at = items.findIndex((i, n) => !(n === 0 && running) && joinFields(i.change, change) !== null)
+        const at = items.findIndex((i, n) => !(running && n < sending) && joinFields(i.change, change) !== null)
         if (at >= 0) drop(items[at])
         items.push(next)
         // The same field again answers a refusal of it.
         if (refused && joinFields(refused, change) !== null) { failure = null; refused = null }
+        if (failure?.edit === 'signal' || failure?.edit === 'checked' || failure?.edit === 'skipped') failure = null
         version += 1
         waiting = false
         emit()
@@ -274,9 +290,24 @@ export function createEditQueues(deps: {
         // An answer on its way would write over it.
         if (running || (since !== undefined && since !== version)) return
         confirmed = next
+        // A read taken makes any that left before it old.
+        version += 1
+        // It has been read: what an unanswered change did is what it says.
+        if (failure?.edit === 'unsure') {
+          failure = { edit: failure.more ? 'skipped' : 'checked' }
+          emit()
+          void remember()
+        } else emit()
+      },
+      say: (next) => {
+        failure = next
+        refused = null
+        version += 1
         emit()
+        void remember()
       },
       dismiss: () => {
+        if (failure?.edit === 'unsure') return
         failure = null
         emit()
         void remember()
@@ -285,7 +316,7 @@ export function createEditQueues(deps: {
         items.forEach((i) => done.add(i.id))
         items = []
         waiting = false
-        failure = null
+        if (failure?.edit !== 'unsure') failure = null
         version += 1
         emit()
         void remember()

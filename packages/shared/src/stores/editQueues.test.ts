@@ -273,3 +273,44 @@ describe('storage that fails', () => {
     expect(app.queues.pending()).toBe(2)
   })
 })
+
+it('never lets an older read replace a newer document', async () => {
+  const app = run(phone().storage, saved)
+  await app.queues.hydrated
+  const q = app.open()
+  const since = q.state().version
+  q.adopt({ name: 'PPL', names: { a: 'A', b: 'B', c: 'added' } }, since)
+  q.adopt(doc, since)
+  expect(q.state().view.names).toHaveProperty('c')
+})
+
+it('keeps a doubtful change for the next run, until the document is read', async () => {
+  const { storage } = phone()
+  const app = run(storage, saved)
+  await app.queues.hydrated
+  app.open().say({ edit: 'unsure' })
+  await tick()
+  const next = run(storage, saved)
+  await next.queues.hydrated
+  const q = next.queues.get<Doc, Change>('program', 3)!
+  expect(q.state().unsure).toBe(true)
+  expect(next.queues.refused()).toMatchObject([{ failure: { edit: 'unsure' } }])
+  q.dismiss()
+  expect(q.state().unsure).toBe(true)
+  q.adopt(doc)
+  expect(q.state()).toMatchObject({ unsure: false, failure: { edit: 'checked' } })
+})
+
+it('sends the changes that go together as one request', async () => {
+  const sent: number[] = []
+  const queues = createEditQueues({
+    storage: phone().storage,
+    owner: () => me,
+    kinds: { program: { apply, together: (a: Change, b: Change) => a.row !== 'x' && b.row !== 'x', send: async (d: Doc, c: Change, more: Change[]) => { sent.push(1 + more.length); return [c, ...more].reduce(apply, d) } } },
+  })
+  await queues.hydrated
+  const q = queues.open<Doc, Change>('program', 3, doc)!
+  await put(q, set('a', 'one'), set('b', 'two'), set('x', 'apart'))
+  expect(sent).toEqual([2, 1])
+  expect(q.state().pending).toBe(0)
+})
