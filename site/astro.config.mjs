@@ -17,7 +17,7 @@ export default defineConfig({
       title: 'Lyftr',
       description:
         'Self-hosted, open-source workout & nutrition tracker — a free, self-hosted alternative to subscription workout apps.',
-      logo: { src: './src/assets/logo.svg', replacesTitle: true },
+      logo: { dark: './src/assets/logo.svg', light: './src/assets/logo-light.svg', replacesTitle: true },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Cawlumm/lyftr' },
         { icon: 'discord', label: 'Discord', href: 'https://discord.gg/hfFWsrebQA' },
@@ -31,8 +31,8 @@ export default defineConfig({
         { tag: 'meta', attrs: { name: 'twitter:image', content: ogImage } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Lyftr: workout and nutrition tracking on your own server, shown on a desktop dashboard and a phone.' } },
-        { tag: 'meta', attrs: { name: 'twitter:image:alt', content: 'Lyftr: workout and nutrition tracking on your own server, shown on a desktop dashboard and a phone.' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Lift it. Write it down. Keep it. The Lyftr kettlebell mascot holding a barbell.' } },
+        { tag: 'meta', attrs: { name: 'twitter:image:alt', content: 'Lift it. Write it down. Keep it. The Lyftr kettlebell mascot holding a barbell.' } },
       ],
       // The marketing landing lives at `/` (src/pages/index.astro); docs are served at
       // their own slugs and linked from here.

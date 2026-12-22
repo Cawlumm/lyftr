@@ -20,7 +20,7 @@ under the earlier MIT license stay MIT. The name and artwork have their own shor
 - **Cloud subscription apps** — often polished, but your data lives on someone else's server and
   features tend to drift behind a paywall.
 - **Other open-source or self-hosted trackers** — you own your data there too. Lyftr's focus is a
-  modern, mobile-first UI and a simple one-command deploy.
+  modern, mobile-first UI and a deploy that is two files and Docker Compose.
 
 Lyftr is for people who want a modern, mobile-first workout tracker they **fully own** and can run
 on a $5 VPS or a Raspberry Pi.
@@ -62,7 +62,11 @@ Exercise photos are not included. On the server,
 `lyftr-api export --email you@example.com` writes the same files. Your data is also the SQLite file
 itself, which you can open with any SQLite tool.
 
-Importing is not there yet. Importing workout history from a CSV, and your own JSON back in, are planned.
+You can import workout history. **Settings > Import & export > Import workouts (CSV)** takes a CSV
+with one row per set, up to 20 MB: Lyftr's own workout export, and files laid out the same way. You
+see what will be added before anything is saved, and workouts already in Lyftr are skipped. It takes
+in workouts only. Putting your own JSON export back in is not there yet, so programs, weight, food
+and settings cannot be imported.
 
 ## How do I get help?
 
