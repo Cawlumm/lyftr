@@ -590,15 +590,15 @@ func TestCatalogMatchFallsBackToTheName(t *testing.T) {
 	}
 }
 
-// Against the e2e stub (64 exercises) a plan degrades, repeating exercises across days and holding
+// Against the e2e stub (72 exercises) a plan degrades, repeating exercises across days and holding
 // fewer a day, before it fails. A change to a template or to the stub that moves a row fails here.
 func TestStarterAgainstStubCatalog(t *testing.T) {
 	rows := readStubCatalog(t)
-	if len(rows) != 64 {
-		t.Fatalf("stub holds %d exercises, this test was written for 64", len(rows))
+	if len(rows) != 72 {
+		t.Fatalf("stub holds %d exercises, this test was written for 72", len(rows))
 	}
 	plan := planner(rows)
-	eachAnswer([][]string{fullGym, {"barbell", "dumbbell"}, {"barbell"}, {"dumbbell"}, {"kettlebells"}, {"cable"}}, func(a StarterAnswers, label string) {
+	eachAnswer([][]string{nil, {"body-only"}, fullGym, {"barbell", "dumbbell"}, {"barbell"}, {"dumbbell"}, {"kettlebells"}, {"cable"}}, func(a StarterAnswers, label string) {
 		days, err := plan(a)
 		if err != nil || len(days) != a.DaysPerWeek {
 			t.Errorf("%s: %d days, %v", label, len(days), err)
@@ -612,9 +612,10 @@ func TestStarterAgainstStubCatalog(t *testing.T) {
 			}
 		}
 	})
-	// The stub holds one floor exercise, so there is no bodyweight plan to give.
-	if _, err := plan(StarterAnswers{DaysPerWeek: 3}); !errors.Is(err, ErrStarterUnavailable) {
-		t.Errorf("bodyweight on the stub: %v, want ErrStarterUnavailable", err)
+	// Without its floor moves there is no bodyweight plan to give.
+	loaded := slices.DeleteFunc(slices.Clone(rows), func(r catalogRow) bool { return r.Equipment == "body-only" || r.Equipment == "none" })
+	if _, err := planner(loaded)(StarterAnswers{DaysPerWeek: 3}); !errors.Is(err, ErrStarterUnavailable) {
+		t.Errorf("bodyweight without floor moves: %v, want ErrStarterUnavailable", err)
 	}
 }
 

@@ -117,7 +117,7 @@ test.describe('Exercise browser URL filters', () => {
 })
 
 // Scrolling the library to its end pages through the whole catalogue. The stub catalogue CI
-// serves holds 64 exercises, so at 50 a page this reaches page 2 and its last row; the third
+// serves holds 72 exercises, so at 50 a page this reaches page 2 and its last row; the third
 // page and beyond are pinned in jest (ExerciseBrowser.test.tsx, useServerList.test.ts).
 test.describe('Exercise browser paging', () => {
   test('scrolling to the end loads the next page and reaches the last exercise', async ({ page, request, workerAuth }) => {

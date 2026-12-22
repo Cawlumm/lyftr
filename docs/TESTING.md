@@ -76,13 +76,13 @@ test('scanner opens', { tag: '@mobile' }, async ({ page }) => { ... })
   `npx expo start` also listens on 8081 but is **not** the e2e target; stop it first or the
   stack cannot bind the port.
 - **The exercise catalog is a stub, never the published oedb.** `apps/app/e2e/oedb-stub/compose.yml`
-  adds `server.mjs`, which serves a recorded 64-exercise subset (`catalog.json`, English and
+  adds `server.mjs`, which serves a recorded 72-exercise subset (`catalog.json`, English and
   Spanish) on `:8090` as a static snapshot (`/v1/manifest.json`, content-addressed locale files
   built at startup, and `/v1/images/<id>.png`), and points the backend's `OEDB_CATALOG_URLS` at
   it. Without the overlay the backend syncs from GitHub Pages and every browser loads its
   images from there, so the suite would depend on a service outside the stack. CI fails a shard
   whose stub log has no `GET /v1/manifest.json 200`, or has any request for `/api/v1/` (oedb's
-  retired API). A spec that needs an exercise the fixture lacks adds its search term to `TERMS`
+  retired API). A spec that needs an exercise the fixture lacks adds its search term to `TERMS` (or its slug to `FLOOR`)
   in `record.mjs` and re-records once from the published catalog (`node record.mjs >
   catalog.json.new`, then move it over `catalog.json`); never record from CI.
 - **Speed:** minutes. Keep this layer **thin** — it's the slowest and most fragile.
