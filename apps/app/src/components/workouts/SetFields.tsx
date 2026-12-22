@@ -3,8 +3,8 @@ import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } fr
 import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import {
-  PLATE_STEP, REP_STEP, applyDurationInput, type DurationEdit, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
-  metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
+  applyDurationInput, type DurationEdit, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
+  metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs, setStep,
   useTranslation, MAX_DURATION_SECONDS, type TrackingType,
 } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
@@ -101,6 +101,8 @@ interface Props {
   inputAccessoryViewID?: string
   /** Row only: the last field's "next" key. Absent means the key reads Done. */
   onNext?: () => void
+  /** Tiles only: what the exercise is done with, which sets the size of a weight step. */
+  equipment?: string
   /** Tiles only: rendered inside the time tile (the gym-mode timer control). */
   timer?: ReactNode
   /** Tiles only: epoch ms a running set stopwatch started; the time tile then shows the live elapsed clock, read-only. */
@@ -279,9 +281,6 @@ function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: num
 
 const TILE_ICONS: Record<SetField, LucideIcon> = { weight: Dumbbell, reps: Repeat, distance: Route, duration: Timer }
 
-const TIME_STEP = 5
-const DISTANCE_STEP = 0.1
-
 // The tile's field shows a stored distance to two decimals, but while a typed value is what is stored it keeps the typed text.
 function useDistanceTileText(meters: number, unit: string): [string, (typed: string) => void] {
   const [typed, setTyped] = useState('')
@@ -289,7 +288,7 @@ function useDistanceTileText(meters: number, unit: string): [string, (typed: str
   return [typed && trimNoise(parseDistanceInput(typed, unit)) === meters ? typed : shown, setTyped]
 }
 
-function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
+function TileFields({ type, equipment, fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
   const { t } = useTranslation()
   const [distanceText, setDistanceTyped] = useDistanceTileText(value.distance ?? 0, unit)
   const known = useUnitKnown()
@@ -301,7 +300,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
     else onChange('distance', displayToMeters(clampStep(round2(metersToDisplay(value.distance ?? 0, unit)), delta, { min: 0 }), unit))
   }
 
-  const steps: Record<SetField, number> = { weight: PLATE_STEP, reps: REP_STEP, distance: DISTANCE_STEP, duration: TIME_STEP }
+  const stepOf = (field: SetField) => setStep(field, { equipment, unit, cardio: setInputs(type).distance })
 
   return (
     <View className="w-full flex-row items-stretch gap-3">
@@ -314,7 +313,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
         return (
           <View key={field} className="flex-1">
             <UnitLock locked={locked} className="grow">
-            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled || locked || (field === DURATION && runningSince != null)} onStep={(d) => step(field, d)}>
+            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={stepOf(field)} disabled={disabled || locked || (field === DURATION && runningSince != null)} onStep={(d) => step(field, d)}>
               {field === 'duration' ? (
                 runningSince != null
                   ? <RunningClock since={runningSince} base={value.duration ?? 0} />

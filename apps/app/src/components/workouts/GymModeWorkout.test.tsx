@@ -68,6 +68,14 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   await view.unmount()
 })
 
+it('steps the weight by what the exercise is done with, and the sets still to come follow', async () => {
+  const view = await render(<GymModeWorkout />)
+  await fireEvent.press(screen.getByLabelText('Increase weight'))
+  // A barbell in pounds: 5. Set 1 is done and stays.
+  expect(useWorkoutSession.getState().session!.exercises[0].sets.map((s) => s.actual_weight)).toEqual([100, 105, 105])
+  await view.unmount()
+})
+
 describe('top bar', () => {
   const second = () => ({
     ...session().exercises[0], exercise_id: 2,

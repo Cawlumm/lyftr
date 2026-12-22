@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { BODYWEIGHT_STEP, PLATE_STEP, REP_STEP, clampStep, clampValue, formatNumber, sanitizeNumericInput } from './number'
+import { BODYWEIGHT_STEP, REP_STEP, setStep, clampStep, clampValue, formatNumber, sanitizeNumericInput } from './number'
 
 // The stepping math behind every +/- button in the app. It used to be covered only
 // through WeightInput's buttons; those moved to StepperTile (#91), so it's tested
@@ -37,13 +37,13 @@ describe('clampStep', () => {
 
 describe('stepper increments', () => {
   // Locks the three apart. They answer different questions (a body's daily drift, a
-  // barbell's smallest plate pair, whole reps) and collapsing any two would silently
+  // weight grip on unknown equipment, whole reps) and collapsing any two would silently
   // change what a button does on a screen nobody was looking at.
   it('are distinct, and bodyweight is the finest', () => {
     expect(BODYWEIGHT_STEP).toBe(0.1)
-    expect(PLATE_STEP).toBe(2.5)
+    expect(setStep('weight')).toBe(2.5)
     expect(REP_STEP).toBe(1)
-    expect(new Set([BODYWEIGHT_STEP, PLATE_STEP, REP_STEP]).size).toBe(3)
+    expect(new Set([BODYWEIGHT_STEP, setStep('weight'), REP_STEP]).size).toBe(3)
   })
 
   it('bodyweight is as fine as clampStep can express', () => {

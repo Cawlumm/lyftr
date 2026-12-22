@@ -936,6 +936,7 @@ export function GymModeWorkout() {
             type={type}
             variant="tiles"
             unit={wUnit}
+            equipment={ex.exercise.equipment}
             value={{
               weight: displayWeight(set.actual_weight, wUnit),
               reps: set.actual_reps,

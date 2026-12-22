@@ -183,11 +183,25 @@ describe('SetFields', () => {
     expect(onChange).toHaveBeenCalledWith('reps', 85)
   })
 
-  it('SetFields tiles step time by 5 s and distance by 0.1', async () => {
+  it('SetFields tiles step a cardio time by 15 s and distance by 0.1', async () => {
     const t = await setup('distance_time', 'tiles', { distance: 1000, duration: 60 })
     await fireEvent.press(screen.getByLabelText('Increase time'))
-    expect(t.onChange).toHaveBeenCalledWith('duration', 65)
+    expect(t.onChange).toHaveBeenCalledWith('duration', 75)
     await fireEvent.press(screen.getByLabelText('Increase distance'))
     expect(t.onChange).toHaveBeenCalledWith('distance', 1100)
+  })
+
+  it('SetFields tiles step a hold by 5 s, and a weight by what the equipment loads', async () => {
+    const hold = await setup('time', 'tiles', { duration: 60 })
+    await fireEvent.press(screen.getByLabelText('Increase time'))
+    expect(hold.onChange).toHaveBeenCalledWith('duration', 65)
+    await hold.view.unmount()
+    for (const [equipment, unit, next] of [['barbell', 'lb', 105], ['barbell', 'kg', 102.5], ['cable', 'lb', 102.5]] as const) {
+      const onChange = jest.fn()
+      const view = await render(<SetFields type="weight_reps" variant="tiles" unit={unit} equipment={equipment} value={{ weight: 100 }} onChange={onChange} />)
+      await fireEvent.press(screen.getByLabelText('Increase weight'))
+      expect(onChange).toHaveBeenCalledWith('weight', next)
+      await view.unmount()
+    }
   })
 })

@@ -343,6 +343,8 @@ export interface ActiveSessionSet {
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number
+  /** Given when the set is ticked, so undo finds it after sets or exercises move. Never sent to the server. */
+  log_id?: string
 }
 
 export interface ActiveSessionExercise {
@@ -364,6 +366,8 @@ export interface SessionPlan {
 }
 
 export interface ActiveSession {
+  /** `log_id`s of the ticked sets, oldest first; absent in a session saved before undo existed. */
+  logged?: string[]
   program_id?: number
   plan?: SessionPlan
   /** Workouts this account had finished when this one started; absent when that was not known. */
