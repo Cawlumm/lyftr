@@ -13,6 +13,7 @@ import { refreshServerInfo, useAuthStore, useServerInfo, useServerStore } from '
 import { ServerChoice } from './ServerChoice'
 import { ServerDisclosure, useServerFirst } from './ServerDisclosure'
 import { preloadOnboarding } from '../../lib/preloadRoutes'
+import { preloadFirstStepArt } from '../onboarding/preloadSteps'
 import { useTheme } from '../../theme/useTheme'
 
 // Same intent as the web's <input type=email required>: a lightweight shape check,
@@ -76,7 +77,10 @@ export function RegisterScreen() {
   const clearError = useAuthStore((s) => s.clearError)
   const { colors } = useTheme()
   const info = useServerInfo()
-  useEffect(preloadOnboarding, [])
+  useEffect(() => {
+    preloadOnboarding()
+    preloadFirstStepArt()
+  }, [])
 
   const askInvite = inviteRequired(info) || inviteRefused
   const terms = termsLinks(info)

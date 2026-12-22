@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Image, Platform, View } from 'react-native'
 import { DURATION } from '../../theme/motion'
 import { useMotion } from '../../lib/useMotion'
+import { HIDDEN } from '../ui/hidden'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import type { ObjectKey } from '../ui/objects'
 import { isObjectPreloaded } from './preloadArt'
@@ -11,11 +12,6 @@ import { isObjectPreloaded } from './preloadArt'
 function Blank({ size }: { size: number }) {
   return <View style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: 'rgba(127,127,127,0.12)' }} {...HIDDEN} />
 }
-
-const HIDDEN =
-  Platform.OS === 'web'
-    ? { 'aria-hidden': true }
-    : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
 
 function ObjectImage({ source, size, cached, onError }: { source: NonNullable<(typeof OBJECT_IMAGES)[ObjectKey]>; size: number; cached: boolean; onError: () => void }) {
   const { reduced } = useMotion()

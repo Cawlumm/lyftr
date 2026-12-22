@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { preloadSignIn } from '../../lib/preloadRoutes'
+import { preloadPictures } from '../onboarding/preloadArt'
 import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from '../ui/brand'
 import { Button } from '../ui/Button'
@@ -11,23 +12,13 @@ import { HIDDEN } from '../ui/hidden'
 import { ArrowRight } from '../ui/icons'
 import { COMPACT_MAX_FONT_SCALE } from '../ui/interaction'
 import { linkProps } from '../ui/link'
+import { MASCOT_LIGHT, MASCOT_SHADOW } from '../ui/objects/hues'
 import { AppText } from '../ui/Typography'
 import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
 import { useMascotHome, useMascotStage } from './MascotStage'
 import { useBuddyJump } from './useBuddyJump'
 import { SoftEllipse } from '../ui/SoftEllipse'
-
-function warm(...sources: Parameters<typeof Image.resolveAssetSource>[0][]) {
-  for (const source of sources) {
-    try {
-      const uri = Image.resolveAssetSource(source)?.uri
-      if (uri) void Image.prefetch(uri).catch(() => undefined)
-    } catch {
-      // A picture that fails to warm just loads when it is drawn.
-    }
-  }
-}
 
 const WIDE = 768
 const FIGURE_MAX_H = 380
@@ -44,13 +35,14 @@ function HeroBuddy({ size, floor, isDark }: { size: number; floor: number; isDar
   const [arrives] = useState(() => !stage?.from())
   const home = useMascotHome('hero')
   const jump = useBuddyJump({ size, from: floor - size * MASCOT_FIGURE.top, arrives })
+  const shadow = MASCOT_SHADOW[isDark ? 'dark' : 'light']
   const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
   const shadowH = shadowW * 0.16
   const feet = `${MASCOT_FIGURE.feetCenter * 100}% ${MASCOT_FIGURE.bottom * 100}%`
   return (
     <View ref={home.ref} collapsable={false} pointerEvents="box-none" style={{ width: size, height: size }}>
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6, width: shadowW, height: shadowH }, jump.shadow]}>
-        <SoftEllipse width={shadowW} height={shadowH} color={isDark ? '#000000' : '#143C6E'} opacity={isDark ? 0.55 : 0.3} />
+        <SoftEllipse width={shadowW} height={shadowH} color={shadow.color} opacity={shadow.welcome} />
       </Animated.View>
       {/* Open on every side but the bottom, where the ground hides him until he jumps. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -size, top: -size, width: size * 3, height: size + floor, overflow: 'hidden' }}>
@@ -80,7 +72,7 @@ export function WelcomeScreen() {
   const { width } = useWindowDimensions()
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
   useEffect(() => {
-    warm(BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite)
+    void preloadPictures('welcome', [BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite])
     preloadSignIn()
   }, [])
 
@@ -99,6 +91,7 @@ export function WelcomeScreen() {
   const pictureLeft = slot ? (slot.w - size * (MASCOT_FIGURE.left + MASCOT_FIGURE.right)) / 2 : 0
   const pictureTop = figureTop - size * MASCOT_FIGURE.top
   const glow = size * 1.4
+  const light = MASCOT_LIGHT[isDark ? 'dark' : 'light']
   const fontSize = width < 340 ? 28 : width < 380 ? 32 : 36
   // One sentence a line. Copy without a full stop and a space just wraps.
   const lines = t('auth.welcome.value').replace(/\.\s+/, '.\n')
@@ -119,8 +112,8 @@ export function WelcomeScreen() {
                 <SoftEllipse
                   width={glow}
                   height={glow}
-                  color={isDark ? '#22B8CF' : '#FFFFFF'}
-                  opacity={isDark ? 0.2 : 0.6}
+                  color={light.color}
+                  opacity={light.opacity}
                   style={{ left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2 }}
                 />
                 <View pointerEvents="box-none" style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>

@@ -18,6 +18,13 @@ export const preloadHome = () => {
   quietly(() => import('../../app/(tabs)/index'))
 }
 
+// The running workout, fetched while the plan that starts it is on screen.
+export const preloadWorkout = () => {
+  quietly(() => import('../../app/(tabs)/_layout'))
+  quietly(() => import('../../app/(tabs)/workouts/_layout'))
+  quietly(() => import('../../app/(tabs)/workouts/active'))
+}
+
 export const preloadFirstFinish = () => {
   quietly(() => import('../../app/workout-done'))
   quietly(async () => {

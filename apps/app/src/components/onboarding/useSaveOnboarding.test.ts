@@ -46,6 +46,30 @@ describe('useSaveOnboarding', () => {
     expect(onboardedAt()).toBe('now')
   })
 
+  it('redraws nothing for a save behind the screen, sent or answered', async () => {
+    let drawn = 0
+    const { result } = await renderHook(() => {
+      drawn++
+      return useSaveOnboarding()
+    })
+    const before = drawn
+    await act(async () => { result.current.save({ goal: 'build_muscle' }) })
+    await answer[0]()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(drawn).toBe(before)
+  })
+
+  it('a failed save is told until the next try', async () => {
+    const { result } = await renderHook(() => useSaveOnboarding())
+    put.mockRejectedValueOnce(new Error('down'))
+    await act(async () => { result.current.save({ weight_unit: 'kg' }) })
+    expect(result.current.error).toBeTruthy()
+    await act(async () => { result.current.retry() })
+    expect(result.current.error).toBeNull()
+    await answer[0]()
+    expect(result.current.error).toBeNull()
+  })
+
   it('is busy from the moment it is asked to finish, also while an earlier save is still out', async () => {
     const { result } = await renderHook(() => useSaveOnboarding())
     await act(async () => { result.current.save({ weight_unit: 'kg' }) })

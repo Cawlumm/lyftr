@@ -23,7 +23,7 @@ function uriOf(source: ImageSourcePropType): string | null {
   return Platform.OS === 'web' || /^https?:/.test(uri) ? uri : null
 }
 
-function fetchOne(uri: string): Promise<boolean> {
+function fetchOne(source: ImageSourcePropType, uri: string): Promise<boolean> {
   const viaImage = () =>
     new Promise<boolean>((resolve) => {
       const img = new (globalThis as unknown as { Image: new () => { onload: () => void; onerror: () => void; src: string } }).Image()
@@ -32,7 +32,11 @@ function fetchOne(uri: string): Promise<boolean> {
       held.push(img)
       img.src = uri
     })
-  return Platform.OS === 'web' ? viaImage() : Image.prefetch(uri)
+  if (Platform.OS === 'web') return viaImage()
+  // Expo Go: the dev server answers `no-store`, so iOS throws a prefetched picture away. A downloaded
+  // asset is drawn from its file. A store build never gets here (see uriOf).
+  if (typeof source === 'number') return Asset.fromModule(source).downloadAsync().then(() => true)
+  return Image.prefetch(uri)
 }
 
 function preloadOne(id: string, source: ImageSourcePropType | undefined): Promise<boolean> {
@@ -41,8 +45,8 @@ function preloadOne(id: string, source: ImageSourcePropType | undefined): Promis
   const p = (async () => {
     try {
       const uri = source ? uriOf(source) : null
-      if (!uri) return true
-      const ok = await fetchOne(uri)
+      if (!source || !uri) return true
+      const ok = await fetchOne(source, uri)
       if (ok) warm.add(id)
       return ok
     } catch (err) {

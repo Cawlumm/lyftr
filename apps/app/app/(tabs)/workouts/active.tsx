@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
-import { router, useIsFocused, useNavigation } from 'expo-router'
+import { router, useNavigation } from 'expo-router'
 import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
 import { currentRound, exerciseDone, sessionProgress, sessionTitle, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
@@ -127,15 +127,19 @@ export default function ActiveWorkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // A finished first workout is left by a page opened over it (leaveFinishedWorkout). Out of sight, this
-  // screen has nothing more to show, so the tab goes back to its list. Only then: a workout discarded from
-  // the Start page also ends out of sight, and the person is in the middle of that page.
+  // A finished first workout is left by a page opened over it (leaveFinishedWorkout). When that page is
+  // left, this screen has nothing more to show, so the tab goes back to its list. Not sooner: building
+  // and fetching the list would cost the finish page frames. Only after that page: a workout discarded
+  // from the Start page also ends out of sight, and the person is in the middle of that page.
   const firstDone = useFirstFinish((s) => s.finish !== null)
-  const focused = useIsFocused()
+  const covered = useRef(false)
   const ended = !session
+  if (ended && firstDone) covered.current = true
   useEffect(() => {
-    if (ended && firstDone && !focused) navigation.getParent()?.dispatch(resetTabToRoot('workouts') as never)
-  }, [ended, firstDone, focused, navigation])
+    if (ended && (firstDone || !covered.current)) return
+    if (ended) navigation.getParent()?.dispatch(resetTabToRoot('workouts') as never)
+    covered.current = false
+  }, [ended, firstDone, navigation])
 
   const goHome = () => router.replace('/workouts')
 
@@ -254,8 +258,8 @@ export default function ActiveWorkout() {
   // one never slides out during the transition.
   if (settings.workout_layout === 'gym') return session ? <GymModeWorkout /> : <View className="flex-1 bg-surface-base" />
 
-  // The page that is about to open over this one starts under the same sky.
-  if (!session && firstDone) return <View className="flex-1 bg-surface-base"><Sky tall /></View>
+  // The page that is about to open over this one starts under the same sky, and keeps it while leaving.
+  if (!session && (firstDone || covered.current)) return <View className="flex-1 bg-surface-base"><Sky tall /></View>
   if (!session) {
     return (
       <Screen maxWidth="medium">

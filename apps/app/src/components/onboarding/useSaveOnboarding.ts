@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { useAsyncAction, useTranslation, type UserSettingsPatch } from '@lyftr/shared'
+import { apiErrorMessage, useAsyncAction, useTranslation, type UserSettingsPatch } from '@lyftr/shared'
 import { useSettingsStore } from '../../lib/lyftr'
 import type { SavePayload } from './useOnboardingFlow'
 
@@ -13,14 +13,36 @@ export function useSaveOnboarding() {
   const { t } = useTranslation()
   const update = useSettingsStore((s) => s.update)
   const send = (payload: SavePayload) => update(payload as UserSettingsPatch)
-  const behind = useAsyncAction(send, t('onboarding.saveError'))
+  // Not useAsyncAction: nothing reads whether one of these is under way, and saying so redraws the
+  // whole flow while the answer it saves is still in the air. Only the failure is state.
+  const [behindFailure, setBehindFailure] = useState<{ cause: unknown } | null>(null)
+  const failed = useRef(false)
+  const failBehind = useCallback((failure: { cause: unknown } | null) => {
+    if (!failure && !failed.current) return
+    failed.current = !!failure
+    setBehindFailure(failure)
+  }, [])
+  const latest = useRef(send)
+  latest.current = send
+  const runBehind = useCallback(
+    async (payload: SavePayload): Promise<boolean> => {
+      failBehind(null)
+      try {
+        await latest.current(payload)
+        return true
+      } catch (cause) {
+        failBehind({ cause })
+        return false
+      }
+    },
+    [failBehind],
+  )
   const last = useAsyncAction(send, t('onboarding.saveError'))
   const held = useRef<SavePayload>({})
   const running = useRef<Promise<unknown> | null>(null)
   const finishing = useRef(false)
   const [busy, setBusy] = useState(false)
 
-  const { run: runBehind, reset: resetBehind } = behind
   const { run: runLast } = last
 
   const flush = useCallback(() => {
@@ -49,13 +71,12 @@ export function useSaveOnboarding() {
       setBusy(true)
       let saved = false
       try {
-        // Never beside another save. Each answer replaces the settings whole, so one that left
-        // earlier and came back later would put `onboarded_at: null` back and reopen onboarding.
+        // After the save before it: what that one fails to send goes with this one, the last there is.
         await running.current
         const unsaved = held.current
         held.current = {}
         saved = await runLast({ ...answers, ...unsaved, onboarding_done: true })
-        if (saved) resetBehind()
+        if (saved) failBehind(null)
         else held.current = { ...unsaved, ...held.current }
       } finally {
         finishing.current = false
@@ -64,7 +85,7 @@ export function useSaveOnboarding() {
       if (saved) flush()
       return saved
     },
-    [runLast, resetBehind, flush],
+    [runLast, failBehind, flush],
   )
 
   return {
@@ -74,7 +95,7 @@ export function useSaveOnboarding() {
     busy,
     finishError: last.error || null,
     /** Something answered earlier is not on the account yet. */
-    error: behind.error || null,
+    error: behindFailure ? apiErrorMessage(behindFailure.cause, t('onboarding.saveError')) : null,
     retry: flush,
   }
 }

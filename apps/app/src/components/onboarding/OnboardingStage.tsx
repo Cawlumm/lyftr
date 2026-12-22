@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { STEP_MOTION } from '../../theme/lyftrMotion'
@@ -34,6 +34,13 @@ const MARK = { x: 44, y: 56, width: 33 }
 
 // The bar and its light are drawn in boxes wider than a small phone, which must not make the page scroll.
 const OVERLAY = [StyleSheet.absoluteFill, { overflow: 'hidden' as const }]
+
+// The stage is redrawn for every step and answer, and these (hundreds of views) mostly have nothing
+// new to draw while something is in the air.
+const StageSky = memo(Sky)
+const StageLight = memo(BarLight)
+const StageBar = memo(LyftrBar)
+const StageFlight = memo(AnswerFlight)
 
 interface Props {
   step: StepKey
@@ -207,8 +214,8 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
   return (
     <StageContext.Provider value={stage}>
       <View ref={root} collapsable={false} className="flex-1 bg-surface-base" onLayout={onLayout}>
-        <Sky />
-        <View style={OVERLAY} pointerEvents="none" {...HIDDEN}><BarLight bar={bar} headerScale={header.scale} /></View>
+        <StageSky />
+        <View style={OVERLAY} pointerEvents="none" {...HIDDEN}><StageLight bar={bar} headerScale={header.scale} /></View>
         <StepLayers
           step={{ id: listOpen ? 'list' : step, order: STEPS.indexOf(step) * 2 + (listOpen ? 1 : 0), chrome: step !== 'building' || failed, anew: step === 'building' }}
           quiet={quiet}
@@ -218,9 +225,9 @@ export function OnboardingStage({ step, listOpen, parts, origins, fresh, childre
           {children}
         </StepLayers>
         <View style={OVERLAY} pointerEvents="none" {...HIDDEN}>
-          <LyftrBar bar={bar} outlineScale={header.scale} />
+          <StageBar bar={bar} outlineScale={header.scale} />
           {PARTS.map((i) => (
-            <AnswerFlight key={i} part={i} values={bar.parts[i]} flight={flights[i]} pose={pose} width={size.width} object={objects[i]} />
+            <StageFlight key={i} part={i} values={bar.parts[i]} flight={flights[i]} pose={pose} width={size.width} object={objects[i]} />
           ))}
         </View>
       </View>

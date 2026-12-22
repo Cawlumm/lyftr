@@ -1,7 +1,8 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { dayLabel, isDayStartable, nextStartableDay, useTranslation, weightShort, type Program, type ProgramDay } from '@lyftr/shared'
 import { STEP_MOTION } from '../../theme/lyftrMotion'
+import { preloadWorkout } from '../../lib/preloadRoutes'
 import { useTheme } from '../../theme/useTheme'
 import { ChevronRight, Play } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
@@ -41,6 +42,7 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
   const { accent, colors, isDark } = useTheme()
   const [open, setOpen] = useState(false)
   const titleId = useId()
+  useEffect(preloadWorkout, [])
   const first = nextStartableDay([program])?.day
   if (!first) return null
   const rest = daysAfter(program, first)

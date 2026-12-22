@@ -8,6 +8,7 @@ import { useMotion } from '../../lib/useMotion'
 import { FINISH_MOTION as M, LYFTR_BAR } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
 import { HIDDEN } from '../ui/hidden'
+import { MASCOT_LIGHT, MASCOT_SHADOW } from '../ui/objects/hues'
 import { LyftrBar } from '../ui/lyftrBar/LyftrBar'
 import { BAR_LENGTH, BAR_THICKNESS, COLORS, UNIT } from '../ui/lyftrBar/shape'
 import { useLyftrBar, type BarValues } from '../ui/lyftrBar/useLyftrBar'
@@ -19,8 +20,6 @@ import { partOn } from './setMotion'
 const FIGURE_MAX_H = 236
 const FIGURE_H = LIFT_BOX.feet - LIFT_BOX.top
 const SHADOW_ROOM = 14
-// A picture that never loads must not leave him waiting: then he is simply shown holding it.
-const GIVE_UP_AFTER = 2500
 const FALL_MS = M.fall.upMs + M.fall.downMs
 
 const out = Easing.out(Easing.quad)
@@ -67,9 +66,17 @@ export function Driven({ drive, share, swells = false, children }: { drive: Driv
   return <Animated.View style={style}>{children}</Animated.View>
 }
 
-function Frame({ index, now, onLoad }: { index: number; now: SharedValue<number>; onLoad: () => void }) {
+/** The picture to show: `want`, or the latest before it that has loaded. `loaded` has a bit per frame. */
+export function frameUp(want: number, loaded: number): number {
+  'worklet'
+  let i = want
+  while (i > 0 && !(loaded & (1 << i))) i--
+  return i
+}
+
+function Frame({ index, now, onLoad }: { index: number; now: SharedValue<number>; onLoad: (index: number) => void }) {
   const style = useAnimatedStyle(() => ({ opacity: now.value === index ? 1 : 0 }))
-  return <Animated.Image source={LIFT_FRAMES[index]} onLoad={onLoad} fadeDuration={0} resizeMode="contain" style={[{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }, style]} />
+  return <Animated.Image testID={`lift-frame-${index}`} source={LIFT_FRAMES[index]} onLoad={() => onLoad(index)} fadeDuration={0} resizeMode="contain" style={[{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }, style]} />
 }
 
 const SPARKS = 12
@@ -105,17 +112,19 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
   const shadowW = size * 0.42
   const shadowH = shadowW * 0.16
   const above = size * LIFT_BOX.top
+  const light = MASCOT_LIGHT[isDark ? 'dark' : 'light']
+  const shadow = MASCOT_SHADOW[isDark ? 'dark' : 'light']
 
   // One clock for whichever move is playing; which picture is up follows from it.
   const clock = useSharedValue(0)
   const pumping = useSharedValue(false)
+  const have = useSharedValue(0)
   const now = useDerivedValue(() => {
-    if (reduced) return HOLD
+    if (reduced) return frameUp(HOLD, have.value)
     const times = pumping.value ? PUMP : LIFT
     let i = 0
     while (i + 1 < times.length && clock.value >= times[i + 1]) i++
-    if (!pumping.value) return i
-    return i === times.length - 1 ? HOLD : HOLD + 1 + i
+    return frameUp(!pumping.value ? i : i === times.length - 1 ? HOLD : HOLD + 1 + i, have.value)
   })
   const spark = useSharedValue(0)
   // The top of the first lift.
@@ -150,24 +159,21 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     [clock, pumping, pageY, swell],
   )
 
-  // The pictures: he can come up once the first is there, and lift once all are.
+  // The pictures: he comes up once the first is there, and lifts once all are. With less than that he
+  // stays as far as he got: never an empty space where he was.
   const loaded = useRef(0)
   const [first, setFirst] = useState(false)
   const [all, setAll] = useState(false)
-  const onLoad = useCallback(() => {
-    if (++loaded.current >= LIFT_FRAMES.length) setAll(true)
-  }, [])
-  const onFirst = useCallback(() => {
-    setFirst(true)
-    onLoad()
-  }, [onLoad])
-  useEffect(() => {
-    const giveUp = setTimeout(() => {
-      setFirst(true)
-      setAll(true)
-    }, GIVE_UP_AFTER)
-    return () => clearTimeout(giveUp)
-  }, [])
+  const onLoad = useCallback(
+    (index: number) => {
+      // The ref is the count: a shared value read back on this thread can be behind on a phone.
+      loaded.current |= 1 << index
+      have.value = loaded.current
+      if (index === 0) setFirst(true)
+      if (loaded.current === (1 << LIFT_FRAMES.length) - 1) setAll(true)
+    },
+    [have],
+  )
 
   const { bar, spot, sky } = falling
   const root = useRef<ComponentRef<typeof View>>(null)
@@ -242,15 +248,15 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
   }
   return (
     <Pressable ref={root} collapsable={false} onPress={again} accessibilityRole="image" accessibilityLabel={t('workouts.finished.mascot')} testID="mascot-lift" style={{ width: size, height: figure + SHADOW_ROOM, alignSelf: 'center', zIndex: 1 }}>
-      <SoftEllipse width={glow} height={glow} color={isDark ? '#22B8CF' : '#FFFFFF'} opacity={isDark ? 0.2 : 0.6} style={{ left: (size - glow) / 2, top: (figure - glow) / 2 }} />
+      <SoftEllipse width={glow} height={glow} color={light.color} opacity={light.opacity} style={{ left: (size - glow) / 2, top: (figure - glow) / 2 }} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shadowStyle]}>
-        <SoftEllipse width={shadowW} height={shadowH} color={isDark ? '#000000' : '#143C6E'} opacity={isDark ? 0.5 : 0.22} style={{ left: (size - shadowW) / 2, top: figure - shadowH * 0.6 }} />
+        <SoftEllipse width={shadowW} height={shadowH} color={shadow.color} opacity={shadow.lift} style={{ left: (size - shadowW) / 2, top: figure - shadowH * 0.6 }} />
       </Animated.View>
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: -above, width: size, height: size }}>
         {reduced ? null : Array.from({ length: SPARKS }, (_, i) => <Spark key={i} index={i} at={spark} size={size} isDark={isDark} />)}
         {/* Up from behind the bar: it is the line he grows from. */}
         <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: `50% ${LIFT_BAR.y * 100}%` }, figureStyle]}>
-          {LIFT_FRAMES.map((_, i) => <Frame key={i} index={i} now={now} onLoad={i === 0 ? onFirst : onLoad} />)}
+          {LIFT_FRAMES.map((_, i) => <Frame key={i} index={i} now={now} onLoad={onLoad} />)}
         </Animated.View>
       </View>
     </Pressable>

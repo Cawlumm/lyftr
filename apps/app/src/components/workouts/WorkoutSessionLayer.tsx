@@ -41,8 +41,11 @@ export function WorkoutSessionLayer() {
   useEffect(() => { publishKeepAwake(hasSession, screenMaySleep) }, [hasSession, screenMaySleep])
 
   // An account's first workout ends on a screen of its own, with pictures that have to be there.
+  // Asked for at the first ticked set, not at the start: a browser would make the workout's own code
+  // wait behind them. A workout with nothing ticked has no finish screen.
+  const ticked = useWorkoutSession((s) => !!s.session?.exercises.some((e) => e.sets.some((set) => set.completed)))
   const { firstWorkout } = useSessionLifter()
-  useEffect(() => { if (hasSession && firstWorkout) preloadFirstFinish() }, [hasSession, firstWorkout])
+  useEffect(() => { if (ticked && firstWorkout) preloadFirstFinish() }, [ticked, firstWorkout])
 
   return (
     <>

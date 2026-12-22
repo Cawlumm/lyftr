@@ -2,4 +2,5 @@
 export const preloadSignIn = () => {}
 export const preloadOnboarding = () => {}
 export const preloadHome = () => {}
+export const preloadWorkout = () => {}
 export const preloadFirstFinish = () => {}

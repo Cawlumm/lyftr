@@ -6,7 +6,6 @@ import { BAR_LENGTH, BAR_PARTS, BAR_THICKNESS, UNIT, type PartIndex, type Side }
 // the air is always somewhere sensible. All of it runs on the UI thread, in stage coordinates.
 
 const F = LYFTR_BAR.flight
-export const BIG_SCALE = 1
 const EDGE_PX = 24
 const EDGE_BIG_PX = 40
 

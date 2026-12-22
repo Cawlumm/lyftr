@@ -6,6 +6,7 @@ import { firstFinishOf, useFirstFinish } from '../../lib/firstFinish'
 import { haptic } from '../../lib/haptics'
 import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
+import { LIFT_FRAMES } from '../ui/brand/liftFrames'
 import { FirstFinishScreen } from './FirstFinishScreen'
 
 jest.mock('expo-router', () => {
@@ -100,22 +101,39 @@ describe('FirstFinishScreen', () => {
     expect(useWorkoutOutcome.getState().outcome).toBeNull()
   })
 
+  // In steps, because each part of the move starts from what the one before it rendered.
+  const wait = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { jest.advanceTimersByTime(50) }) }
+  const arrive = async (...frames: number[]) => {
+    for (const i of frames) await fireEvent(screen.getByTestId(`lift-frame-${i}`, { includeHiddenElements: true }), 'load')
+  }
+  const everyFrame = LIFT_FRAMES.map((_, i) => i)
+
   it('the bar lands, then he lifts it once his pictures are there, and again for a tap', async () => {
     const landed = jest.spyOn(haptic, 'tap').mockImplementation(() => {})
     const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
-    // In steps, because each part of the move starts from what the one before it rendered.
-    const wait = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { jest.advanceTimersByTime(50) }) }
     await show(session([true]))
     await wait(400)
     expect(landed).toHaveBeenCalledTimes(1)
     await wait(1000)
     expect(lockedOut).not.toHaveBeenCalled()
-    // One that never loads does not leave him standing there.
+    await arrive(...everyFrame)
     await wait(2500)
     expect(lockedOut).toHaveBeenCalledTimes(1)
     await fireEvent.press(screen.getByTestId('mascot-lift'))
     expect(landed).toHaveBeenCalledTimes(2)
     await wait(1000)
+    expect(lockedOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not lift while a picture is missing, and does when the last one comes, however late', async () => {
+    jest.spyOn(haptic, 'tap').mockImplementation(() => {})
+    const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+    await show(session([true]))
+    await arrive(...everyFrame.slice(0, -1))
+    await wait(10_000)
+    expect(lockedOut).not.toHaveBeenCalled()
+    await arrive(everyFrame.length - 1)
+    await wait(2500)
     expect(lockedOut).toHaveBeenCalledTimes(1)
   })
 

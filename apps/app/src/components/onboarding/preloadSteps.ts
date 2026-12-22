@@ -13,6 +13,12 @@ const STEP_OBJECTS: Partial<Record<StepKey, readonly ObjectKey[]>> = {
   where: [...keysOf(PLACE_OPTIONS), ...keysOf(EQUIPMENT_CHOICES)],
 }
 
+/** The first question's pictures, for the screen before it: people type there long enough. */
+export function preloadFirstStepArt(): void {
+  void preloadPlates()
+  void preloadObjects(STEP_OBJECTS.goal!)
+}
+
 // Starts every picture the flow will draw: the step on screen first, then the steps after it in
 // order, one step's pictures at a time so the current screen is never queued behind a later one.
 // The plates' faces go in parallel from the start: the first answer turns into a pair of them.

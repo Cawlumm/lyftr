@@ -9,7 +9,7 @@ import { rectIn, useStage, type ViewNode } from './stage'
 const M = STEP_MOTION.card
 const fade = Easing.out(Easing.quad)
 
-const ArrivingContext = createContext(false)
+const LandingContext = createContext(false)
 
 // The first workout opening out of the app icon the bar landed as: the card starts where the tile
 // is, as wide as it is, and follows the bar up; its rows fill in and what is below comes last.
@@ -50,20 +50,20 @@ export function PlanArrival({ card, children }: { card: ReactNode; children: Rea
     )
   }
   return (
-    <ArrivingContext.Provider value>
+    <LandingContext.Provider value>
       <View>
         <View ref={node} collapsable={false}>
           <Animated.View style={[{ transformOrigin: 'top' }, cardStyle]}>{card}</Animated.View>
         </View>
         <Animated.View style={restStyle}>{children}</Animated.View>
       </View>
-    </ArrivingContext.Provider>
+    </LandingContext.Provider>
   )
 }
 
 /** One exercise of the arriving card, filling in on its turn. */
 export function PlanRow({ index, children }: { index: number; children: ReactNode }) {
-  const arriving = useContext(ArrivingContext)
+  const arriving = useContext(LandingContext)
   const start = useRef(arriving).current
   const at = useSharedValue(start ? 0 : 1)
   useLayoutEffect(() => {
