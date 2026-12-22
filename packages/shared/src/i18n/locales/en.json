@@ -1496,6 +1496,29 @@
       "action": "Swap exercise",
       "title": "Swap {{name}}",
       "todayOnly": "For today only. Your program stays as it is."
+    },
+    "howTo": {
+      "label": "How to, {{name}}",
+      "open": "How to, {{name}}",
+      "next": "next",
+      "logs": "{{label}}, {{values}}",
+      "also": "also {{list}}",
+      "musclesAlso": "{{main}}, also {{also}}",
+      "firstTime": "Your first time",
+      "firstWeight": "Pick a weight you could lift 2 or 3 times more.",
+      "noSignal": "The pictures need signal. The steps are on this phone.",
+      "noSignalOnly": "The pictures need signal.",
+      "nothingWritten": "Nothing written down yet.",
+      "addPhoto": "Add a photo",
+      "writeStep": "Write a step",
+      "restLength": "Rest length",
+      "restTitle": "Rest",
+      "restHint": "Change the rest length",
+      "restOff": "Rest off",
+      "add": "Add exercise",
+      "addTo": "Add to {{name}}",
+      "choose": "Choose this one",
+      "swapTo": "Swap to this one"
     }
   },
   "gym": {
@@ -1530,11 +1553,6 @@
       "timeName": "time",
       "distance": "Distance",
       "distanceName": "distance"
-    },
-    "info": {
-      "restTitle": "Rest between sets",
-      "restHint": "Auto-starts when you complete a set",
-      "back": "Back to your set"
     },
     "set": {
       "chip": "{{set}}",
@@ -1596,7 +1614,10 @@
       "then": "then {{name}}",
       "thenRest": "then rest",
       "undone": "{{set}} of {{name}} taken back",
-      "swap": "Swap"
+      "swap": "Swap",
+      "enterReps": "Enter the reps",
+      "logged": "{{set}} logged: {{values}}",
+      "restored": "{{set}} of {{name}} put back"
     },
     "view": {
       "list": "Show as a list",

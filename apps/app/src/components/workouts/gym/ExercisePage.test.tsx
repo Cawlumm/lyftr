@@ -60,7 +60,7 @@ describe('the main button', () => {
       await wait(1000)
     }
     expect(heights.size).toBe(1)
-    expect(words[0]).toBe('Set 1 done, 185 lb, 8 reps')
+    expect(words[0]).toBe('Set 1 done, 185 lb × 8')
     expect(words.slice(4)).toEqual(['Next: Overhead Press'])
   })
 
@@ -177,6 +177,7 @@ describe('the plate and the bar', () => {
   it('logs without a weight on a second press', async () => {
     await open(exercise(1, 'Leg Press', sets(2, { actual_weight: 0, target_weight: 0 })))
     await press()
+    await wait(1000)
     await press()
     expect(done()).toEqual([true, false])
   })

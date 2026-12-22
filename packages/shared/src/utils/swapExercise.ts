@@ -50,7 +50,8 @@ export function swapInSession(
       return first < 0 ? m.sets.length : first
     }))
     const label = Math.max(...rows.map((r) => r.superset_group ?? 0)) + 1
-    const head = members.map((m) => ({ ...(m === row ? old : { ...m, notes: '', sets: m.sets.slice(0, rounds) }), superset_group: label }))
+    const head = members.map((m) => ({ ...// A partner's note goes on with its sets still to come; with none it stays where it is.
+      (m === row ? old : { ...m, notes: m.sets.length > rounds ? '' : m.notes, sets: m.sets.slice(0, rounds) }), superset_group: label }))
     const tail = members.map((m) => (m === row ? next : { ...m, sets: renumber(m.sets.slice(rounds)) }))
     replacement = [...head, ...tail].filter((m) => m.sets.length > 0)
   }

@@ -202,7 +202,7 @@ describe('ExercisePicker (mobile)', () => {
     describe('Create row placement', () => {
       const rowNames = () => screen.getAllByRole('button')
         .map((b) => String(b.props.accessibilityLabel ?? ''))
-        .filter((l) => l.startsWith('Create a custom exercise') || /Bench|Exercise/.test(l))
+        .filter((l) => !l.startsWith('How to') && (l.startsWith('Create a custom exercise') || /Bench|Exercise/.test(l)))
         .map((l) => (l.startsWith('Create') ? 'Create' : l.split(',')[0]))
       const list = (rows: Exercise[]) => jest.spyOn(client.exerciseAPI, 'list').mockImplementation(((p?: { mine?: boolean }) =>
         Promise.resolve(p?.mine ? [] : rows)) as never)
@@ -310,5 +310,19 @@ describe('ExercisePicker (mobile)', () => {
     }
 
     expect(list.mock.calls.map(([params]) => params?.page)).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe('ExercisePicker: How to from the picture', () => {
+  it('opens over the list, and takes the exercise from its foot', async () => {
+    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([{ ...bench, instructions: ['Lie back. Hold on.'] }] as never)
+    const onSelect = jest.fn()
+    await render(<ExercisePicker selectedIds={[]} onSelect={onSelect} onClose={jest.fn()} howToAction="Swap to this one" />)
+    await fireEvent.press(await screen.findByLabelText('How to, Bench Press'))
+    expect(screen.getByText('Lie back.')).toBeTruthy()
+    expect(onSelect).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByText('Swap to this one'))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
+    expect(screen.queryByTestId('how-to-sheet')).toBeNull()
   })
 })

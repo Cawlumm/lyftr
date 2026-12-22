@@ -1546,6 +1546,29 @@
       "action": "Cambiar ejercicio",
       "title": "Cambiar {{name}}",
       "todayOnly": "Solo por hoy. Tu programa no cambia."
+    },
+    "howTo": {
+      "label": "Cómo hacer {{name}}",
+      "open": "Cómo hacer {{name}}",
+      "next": "sigue",
+      "logs": "{{label}}, {{values}}",
+      "also": "también {{list}}",
+      "musclesAlso": "{{main}}, también {{also}}",
+      "firstTime": "Tu primera vez",
+      "firstWeight": "Elige un peso con el que podrías hacer 2 o 3 repeticiones más.",
+      "noSignal": "Las imágenes necesitan conexión. Los pasos están en este teléfono.",
+      "noSignalOnly": "Las imágenes necesitan conexión.",
+      "nothingWritten": "Todavía no hay nada escrito.",
+      "addPhoto": "Añadir una foto",
+      "writeStep": "Escribir un paso",
+      "restLength": "Descanso",
+      "restTitle": "Descanso",
+      "restHint": "Cambiar el descanso",
+      "restOff": "Sin descanso",
+      "add": "Agregar ejercicio",
+      "addTo": "Agregar a {{name}}",
+      "choose": "Elegir este",
+      "swapTo": "Cambiar por este"
     }
   },
   "gym": {
@@ -1580,11 +1603,6 @@
       "timeName": "tiempo",
       "distance": "Distancia",
       "distanceName": "distancia"
-    },
-    "info": {
-      "restTitle": "Descanso entre series",
-      "restHint": "Se inicia automáticamente al completar una serie",
-      "back": "Volver a tu serie"
     },
     "set": {
       "chip": "{{set}}",
@@ -1649,7 +1667,10 @@
       "then": "luego {{name}}",
       "thenRest": "luego descanso",
       "undone": "{{set}} de {{name}} deshecha",
-      "swap": "Cambiar"
+      "swap": "Cambiar",
+      "enterReps": "Escribe las repeticiones",
+      "logged": "{{set}} registrada: {{values}}",
+      "restored": "{{set}} de {{name}} recuperada"
     },
     "view": {
       "list": "Ver como lista",

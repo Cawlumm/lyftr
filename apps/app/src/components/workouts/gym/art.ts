@@ -1,5 +1,5 @@
 // The felt plates of the gym screen. Static requires: a dynamic import() fails on native in Expo Go
-// without dev mode. Made by the redesign's plates.py, at 720 px (faces) and 66 x 198 (edge on).
+// without dev mode. Made by the redesign's plates.py, at 720 px (faces) and 132 x 210 (a set on the bar).
 export type PlateColour = 'bright' | 'blue' | 'cream'
 
 /** Face on: `four` grips for a set with two numbers, `two` long ones for a set with one. */
@@ -16,9 +16,12 @@ export const FACE = {
   },
 } as const
 
-/** Edge on, standing on the exercise's bar. */
-export const EDGE = {
-  bright: require('../../../../assets/gym/e-bright.webp'),
-  blue: require('../../../../assets/gym/e-blue.webp'),
-  cream: require('../../../../assets/gym/e-cream.webp'),
+/** One set on the exercise's bar, a little turned (132 x 210 px, drawn 44 x 70). `pale`, and `night`
+ *  in the dark, are a set still to do. */
+export const SET = {
+  bright: require('../../../../assets/gym/set-bright.webp'),
+  blue: require('../../../../assets/gym/set-blue.webp'),
+  cream: require('../../../../assets/gym/set-cream.webp'),
+  pale: require('../../../../assets/gym/set-pale.webp'),
+  night: require('../../../../assets/gym/set-night.webp'),
 } as const

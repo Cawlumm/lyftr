@@ -23,6 +23,7 @@ export function SwapExercisePicker({ exIdx, onClose, onSwapped }: {
       title={t('workouts.swap.title', { name: row.exercise.name })}
       subtitle={t('workouts.swap.todayOnly')}
       muscle={row.exercise.muscle_group}
+      howToAction={t('workouts.howTo.swapTo')}
       selectedIds={taken}
       onClose={onClose}
       onSelect={(exercise) => {

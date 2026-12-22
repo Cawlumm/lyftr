@@ -5,7 +5,7 @@ import { moveItem, remapIndex } from '../utils/reorder'
 import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/supersets'
 import { isSetLogged, setInputs, trackingTypeOf, type TrackingType } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
-import { normaliseRpe } from '../utils/workoutSets'
+import { nextOpenExercise, normaliseRpe } from '../utils/workoutSets'
 import { uuidV4 } from '../utils/uuid'
 import { addedSet, type LastTimes } from '../utils/lastSets'
 import { swapInSession } from '../utils/swapExercise'
@@ -68,11 +68,14 @@ export type GymPhase = 'exercise-info' | 'exercise'
 
 type GymUiState = { phase: GymPhase; exIdx: number; setIdx: number }
 
+// The longest a held grip's numbers go unwritten.
+const HELD_SAVE_MS = 1000
+
 const DEFAULT_GYM_UI: GymUiState = { phase: 'exercise', exIdx: 0, setIdx: 0 }
 
 // Where the gym screen opens: the first exercise with a set still to do.
 const openingAt = (session: types.ActiveSession | null): GymUiState => {
-  const i = session?.exercises.findIndex((ex) => ex.sets.some((s) => !s.completed)) ?? -1
+  const i = nextOpenExercise(session?.exercises ?? [])
   return i > 0 ? { ...DEFAULT_GYM_UI, exIdx: i } : DEFAULT_GYM_UI
 }
 
@@ -180,10 +183,12 @@ export interface WorkoutSessionStore {
   startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan) => void
   restoreSession: (session: types.ActiveSession) => void
   updateSet: (exIdx: number, setIdx: number, field: SetUpdateField, val: number) => void
+  /** True while a grip is held: its changes are saved at most once a second, and on release. */
+  holdSaves: (on: boolean) => void
   completeSet: (exIdx: number, setIdx: number) => void
   // Takes back the last ticked set, wherever it now is, with the rest that tick ended. Returns
   // where that set is, or null when there was nothing to take back (or it has been removed).
-  undoLast: () => { exIdx: number; setIdx: number } | null
+  undoLast: () => { exIdx: number; setIdx: number; restored?: boolean } | null
   // The set options menu. Neither renumbers or reorders: set_number stays positional.
   setWarmup: (exIdx: number, setIdx: number, on: boolean) => void
   // undefined clears; the value is clamped to 0..10 and rounded to a half step.
@@ -257,7 +262,14 @@ export interface WorkoutSessionDeps {
 export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessionDeps = {}) {
   // Fire-and-forget persistence: actions keep the web's synchronous signatures, and
   // Zustand state is the read model — storage is only the crash/relaunch backup.
+  // While a grip is held the numbers change several times a second: they are written at most once a
+  // second, and when it is let go.
+  let holding = false
+  let wroteAt = 0
+  let unwritten = false
   const saveLocal = (session: types.ActiveSession | null) => {
+    wroteAt = Date.now()
+    unwritten = false
     if (session) void storage.set(WORKOUT_SESSION_KEY, JSON.stringify(session))
     else void storage.remove(WORKOUT_SESSION_KEY)
   }
@@ -442,8 +454,15 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       // Reps or time changed in between: the run of weight changes goes on.
       else if (sameRun && field !== 'actual_weight') carry = { ...carry!, sets }
       const updated = { ...session, exercises: session.exercises.map((ex, i) => (i === exIdx ? { ...ex, sets } : ex)) }
-      saveLocal(updated)
+      if (holding && Date.now() - wroteAt < HELD_SAVE_MS) unwritten = true
+      else saveLocal(updated)
       set({ session: updated })
+    },
+
+    holdSaves: (on) => {
+      holding = on
+      if (on) wroteAt = Date.now()
+      else if (unwritten) saveLocal(get().session)
     },
 
     setWarmup: (exIdx, setIdx, on) => {
@@ -520,6 +539,25 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       const logged = session ? loggedIds(session) : []
       const logId = logged[logged.length - 1]
       if (!session || !logId) return null
+      const gone = session.removed?.find((r) => r.id === logId)
+      if (gone) {
+        const rest = { ...session, logged: logged.slice(0, -1), removed: session.removed!.filter((r) => r !== gone) }
+        const exIdx = session.exercises[gone.exIdx]?.exercise_id === gone.exercise_id
+          ? gone.exIdx : session.exercises.findIndex((e) => e.exercise_id === gone.exercise_id)
+        // Its exercise has gone too: there is nowhere to put it, so the one before is what is undone.
+        if (exIdx < 0) {
+          set({ session: rest })
+          return get().undoLast()
+        }
+        const sets = [...session.exercises[exIdx].sets]
+        const setIdx = Math.min(gone.setIdx, sets.length)
+        sets.splice(setIdx, 0, gone.set)
+        const updated = { ...rest, exercises: session.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: sets.map((s, j) => ({ ...s, set_number: j + 1 })) })) }
+        saveLocal(updated)
+        const { restExIdx, restSetIdx } = get()
+        set({ session: updated, ...(restExIdx === exIdx && restSetIdx != null && restSetIdx >= setIdx && { restSetIdx: restSetIdx + 1 }) })
+        return { exIdx, setIdx, restored: true }
+      }
       const at = findLogged(session.exercises, logId)
       const ended = endedRests.get(logId)
       endedRests.delete(logId)
@@ -688,6 +726,12 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         return { ...ex, sets: newSets }
       })
       const updated = { ...session, exercises }
+      const out = session.exercises[exIdx]?.sets[setIdx]
+      if (out?.completed) {
+        const id = uuidV4()
+        updated.logged = [...loggedIds(session).filter((logId) => logId !== out.log_id), id]
+        updated.removed = [...(session.removed ?? []), { id, exercise_id: session.exercises[exIdx].exercise_id, exIdx, setIdx, set: out }]
+      }
       saveLocal(updated)
       // Removing a set shifts set indices, invalidating the positional restSetIdx — cancel
       // the (ephemeral) rest rather than let it point at the wrong set.

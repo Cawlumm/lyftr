@@ -10,7 +10,14 @@ import { RimMarks } from './SetPlate'
 
 // The rest has one place of one height, so nothing under or over it moves when one starts or ends.
 // Its own leaf: the once-a-second tick re-renders these few lines and nothing else.
-export function RestStrip({ next, small }: { next: number; small: boolean }) {
+export function RestStrip({ next, small, off, onLength }: {
+  next: number
+  small: boolean
+  /** This exercise has no rest; the line still says so, or it could not be given one. */
+  off?: boolean
+  /** While no rest runs, the line is the way to this exercise's rest. */
+  onLength?: () => void
+}) {
   const { t } = useTranslation()
   const { isDark, brand, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
@@ -19,6 +26,7 @@ export function RestStrip({ next, small }: { next: number; small: boolean }) {
   const clearRest = useWorkoutSession((s) => s.clearRest)
   const pauseRest = useWorkoutSession((s) => s.pauseRest)
   const resumeRest = useWorkoutSession((s) => s.resumeRest)
+  const idle = next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : off ? t('workouts.howTo.restOff') : ''
 
   const button = (label: string, text: string, onPress: () => void, color: string, wide = false) => (
     <Pressable onPress={onPress} accessibilityRole={WEB_BUTTON} accessibilityLabel={label} className={`h-11 items-center justify-center rounded-xl active:opacity-60 ${wide ? 'ml-auto min-w-16 items-end' : 'min-w-14'}`}>
@@ -46,9 +54,18 @@ export function RestStrip({ next, small }: { next: number; small: boolean }) {
           {button(t('workouts.rest.skip'), t('workouts.rest.skip'), clearRest, accent, true)}
         </>
       ) : (
-        <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className="flex-1 text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
-          {done ? t('gym.plate.rested') : next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : ''}
-        </Text>
+        <Pressable
+          testID="gym-rest-line"
+          disabled={!onLength || !idle}
+          onPress={onLength}
+          accessibilityRole={onLength && idle ? WEB_BUTTON : undefined}
+          accessibilityHint={onLength && idle ? t('workouts.howTo.restHint') : undefined}
+          className="h-full flex-1 items-center justify-center active:opacity-60"
+        >
+          <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
+            {done ? t('gym.plate.rested') : idle}
+          </Text>
+        </Pressable>
       )}
     </View>
   )

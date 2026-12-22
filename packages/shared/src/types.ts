@@ -397,6 +397,8 @@ export interface SessionPlan {
 export interface ActiveSession {
   /** `log_id`s of the ticked sets, oldest first; absent in a session saved before undo existed. */
   logged?: string[]
+  /** Done sets taken out, for Undo to put back; `id` stands in `logged` at the moment of removal. */
+  removed?: { id: string; exercise_id: number; exIdx: number; setIdx: number; set: ActiveSessionSet }[]
   program_id?: number
   plan?: SessionPlan
   /** Workouts this account had finished when this one started; absent when that was not known. */

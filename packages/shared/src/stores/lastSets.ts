@@ -17,6 +17,9 @@ const RETRY_MS = 60_000
 
 export interface LastSetsStore {
   last: LastTimes
+  /** Whether `last` is the account's answer, read or kept: without it an exercise that is missing
+   *  says nothing about whether it was ever done. */
+  known: boolean
   /** Reads when a read is owed. Safe to call at any time. */
   sync: () => Promise<void>
   /** The account's workouts changed here: what is held is out of date. What came from the one
@@ -73,7 +76,7 @@ export function createLastSetsStore(
           if (mine !== account || !isRecord(kept) || !same(kept.owner, owner) || !Array.isArray(kept.exercises)) return
           held = true
           // Under what was learned meanwhile, which is newer.
-          set({ last: mergeLastTimes(mergeLastTimes({}, kept.exercises.filter(readable)), Object.values(get().last)) })
+          set({ known: true, last: mergeLastTimes(mergeLastTimes({}, kept.exercises.filter(readable)), Object.values(get().last)) })
         } catch {
           // An unreadable copy is no copy.
         }
@@ -96,7 +99,7 @@ export function createLastSetsStore(
           held = true
           readAt = Date.now()
           // The whole answer replaces what was held, so a deleted workout drops out.
-          set({ last: mergeLastTimes({}, list.filter(readable)) })
+          set({ known: true, last: mergeLastTimes({}, list.filter(readable)) })
           keep()
           if (first) onFirstCopy?.(get().last)
         } catch {
@@ -118,11 +121,12 @@ export function createLastSetsStore(
       held = false
       restoring = null
       reading = null
-      set({ last: {} })
+      set({ last: {}, known: false })
     }
 
     return {
       last: {},
+      known: false,
 
       sync: async () => {
         const owner = ownerOf()
@@ -144,7 +148,8 @@ export function createLastSetsStore(
         void restore(owner).then(() => {
           if (mine !== account) return
           if (workoutId != null) {
-            set({ last: Object.fromEntries(Object.entries(get().last).filter(([, t]) => t.workout_id !== workoutId)) })
+            // What came from that workout goes, so until the next read an absence proves nothing.
+            set({ known: false, last: Object.fromEntries(Object.entries(get().last).filter(([, t]) => t.workout_id !== workoutId)) })
             keep()
           }
           void get().sync()

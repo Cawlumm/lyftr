@@ -10,25 +10,22 @@ import {
 import {
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, displayWeight, occurrenceKeys, weightShort, useTranslation, type Exercise,
   formatTarget, planTarget, setInputs, trackingTypeOf,
-  exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, totalRounds,
+  exerciseSteps, currentRound, groupColorIndex, restLabel, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetButton, type MenuItem } from '../ui'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
-import { RestPicker } from './RestPicker'
+import { RestSheet } from './gym/RestSheet'
+import { pairLive } from '../../lib/pairLiveSession'
 import { UnitAsk } from '../settings/UnitQuestion'
-import { InstructionSteps } from './InstructionSteps'
-import { ExerciseMotion } from './ExerciseMotion'
 import { ExercisePicker } from './ExercisePicker'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock } from './GymProgress'
 import { SwapExercisePicker } from './SwapExercisePicker'
 import { MainButton } from './gym/MainButton'
 import { HollowPlate } from './gym/SetPlate'
-import { MuscleDiagram } from './MuscleDiagram'
 import { ExercisePage } from './gym/ExercisePage'
-import { RestTimerBanner } from './RestTimerBanner'
 import { GymFrame } from './GymFrame'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { swallowEscapeKeyup } from '../ui/overlay'
@@ -40,9 +37,8 @@ import { sessionFinishLine } from './finishSummaryLine'
 import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
-import { groupOf, nextIncompleteSet, nextSupersetTarget, numericRange } from '@lyftr/shared'
+import { groupOf, nextSupersetTarget, nextOpenExercise, cursorSet, roundRest, numericRange } from '@lyftr/shared'
 import { muscleLabel, equipmentLabel, categoryLabel } from '../../utils/exerciseUtils'
-import { MuscleBadge } from './MuscleBadge'
 import { SupersetSheet, useGroupColors } from './superset'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 
@@ -54,35 +50,34 @@ const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => 
 const web = Platform.OS === 'web'
 
 // The exercise gym mode opens on: the first one with a set still to do, else the first.
-export const firstOpenExercise = (rows: { sets: { completed?: boolean }[] }[]) => {
-  const i = rows.findIndex((r) => !exerciseDone(r.sets))
-  return i < 0 ? 0 : i
-}
+export const firstOpenExercise = (rows: { sets: { completed?: boolean }[] }[]) => Math.max(0, nextOpenExercise(rows))
 
 // react-native-web never fires onEndEditing, so on web the note saves on blur (Enter blurs a
 // single-line field). Escape puts back what was saved, as the Vite page did, and is kept from
 // the dialog, which would otherwise minimize on the same key.
-const webNotes = (exIdx: number, notes: string, onSave: (i: number, v: string) => void) => ({
+const webNotes = (exIdx: number, notes: string, onSave: (i: number, v: string) => void, onDraft: (text: string) => void) => ({
   onBlur: (e: { nativeEvent: { text: string } }) => onSave(exIdx, e.nativeEvent.text),
   onKeyPress: (e: { nativeEvent: { key: string }; target: unknown }) => {
     if (e.nativeEvent.key !== 'Escape') return
     swallowEscapeKeyup()
     const input = e.target as { value: string; blur: () => void }
     input.value = notes
+    onDraft(notes)
     input.blur()
   },
 }) as object
 
 // The full-screen workout: the plate, one set at a time, with each exercise's how-to a page
 // behind it. Rendered by the workouts/active screen while the layout pref is 'gym'.
-function ExerciseNotes({ exIdx, notes, onSave }: { exIdx: number; notes: string; onSave: (i: number, v: string) => void }) {
+function ExerciseNotes({ exIdx, notes, onSave, onDraft }: { exIdx: number; notes: string; onSave: (i: number, v: string) => void; onDraft: (text: string) => void }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   return (
     <TextInput
       defaultValue={notes}
+      onChangeText={onDraft}
       onEndEditing={(e) => onSave(exIdx, e.nativeEvent.text)}
-      {...(web ? webNotes(exIdx, notes, onSave) : {})}
+      {...(web ? webNotes(exIdx, notes, onSave, onDraft) : {})}
       placeholder={t('workouts.active.notes.placeholderMobile')}
       placeholderTextColor={colors.txMuted}
       className="min-h-11 font-sans text-xs text-tx-secondary"
@@ -90,57 +85,6 @@ function ExerciseNotes({ exIdx, notes, onSave }: { exIdx: number; notes: string;
   )
 }
 
-
-function SupersetPill({ letter, round, total, colorIndex }: { letter: string; round: number; total: number; colorIndex: number }) {
-  const { t } = useTranslation()
-  const c = useGroupColors(colorIndex)
-  return (
-    <View testID="gym-superset-pill" className="h-9 flex-row items-center gap-2 self-center rounded-full px-3.5" style={{ backgroundColor: c.tint, borderWidth: 1, borderColor: c.border }}>
-      <Repeat size={16} color={c.ink} />
-      <Text className="font-sans-bold text-[13px]" style={{ color: c.ink }}>{t('gym.superset.pill', { letter, n: Math.min(round + 1, total), total })}</Text>
-    </View>
-  )
-}
-
-// The exercise's name is the way to the others: the whole block (name, ▾, position and meta)
-// opens the exercises sheet, so the name is shown once and is never cut to fit a chip.
-function ExerciseSwitcher({ name, current, total, details, superset, onPress, children, ref }: {
-  name: string
-  /** 1-based position of this exercise. */
-  current: number
-  total: number
-  /** What the meta row says, for the accessible name: a button's name replaces its content. */
-  details: string[]
-  /** Set when the exercise is in a superset: read out in the accessible name; the pill shows it. */
-  superset?: { letter: string; position: number; total: number }
-  onPress: () => void
-  children: React.ReactNode
-  ref?: Ref<PressableInstance>
-}) {
-  const { t } = useTranslation()
-  const { colors, accent } = useTheme()
-  return (
-    <Pressable
-      ref={ref}
-      testID="gym-exercise-switcher"
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[t('gym.exercises.switcher', { current, total, name }), ...(superset ? [t('workouts.superset.position', superset)] : []), ...details].join(', ')}
-      className={`min-w-0 flex-shrink rounded-xl px-2 py-1.5 active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}
-    >
-      <View className="flex-row items-center gap-2">
-        <AppText variant="title" numberOfLines={1} className="min-w-0 flex-shrink">{name}</AppText>
-        <View className="h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg border border-surface-border bg-surface-muted">
-          <ChevronDown size={14} color={colors.txMuted} />
-        </View>
-      </View>
-      <View className="mt-2 flex-row flex-wrap items-center gap-2">
-        <Text className="font-sans-bold text-xs" style={{ color: accent, fontVariant: ['tabular-nums'] }}>{`${current}/${total}`}</Text>
-        {children}
-      </View>
-    </Pressable>
-  )
-}
 
 export function GymModeWorkout({ onList }: {
   /** Switches to the list view, at the same exercise. */
@@ -178,7 +122,6 @@ export function GymModeWorkout({ onList }: {
   const { colors, accent } = useTheme()
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
-  const [imgFailed, setImgFailed] = useState(false)
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
@@ -190,6 +133,9 @@ export function GymModeWorkout({ onList }: {
   // Spoken on native by announceForAccessibility; on web this text sits in a live region.
   const [announcement, setAnnouncement] = useState('')
   const [noteOpen, setNoteOpen] = useState(false)
+  const [restFor, setRestFor] = useState<number | null>(null)
+  // What is being typed into the note: however its sheet is left, this is what is saved.
+  const noteDraft = useRef<{ exIdx: number; text: string } | null>(null)
   const [optionsFor, setOptionsFor] = useState<number | null>(null)
   // The set on the plate, told by the exercise page, for the menu that acts on it.
   const [shownIdx, setShownIdx] = useState(0)
@@ -199,21 +145,18 @@ export function GymModeWorkout({ onList }: {
   const switcherRef = useRef<PressableInstance>(null)
   const pendingFocus = useRef<typeof switcherRef | null>(null)
 
-  const setPhase = (p: typeof phase) => setGymState(p, activeIdx, activeSetIdx)
   // A jump lands on the exercise's first set still to do, not on set 1 when that is logged.
   // In a superset it lands on the group's first step still to do, which can be another member.
   const openExercise = (i: number) => {
     const rows = session?.exercises ?? []
     const to = groupOf(rows, i) ? nextSupersetTarget(rows, i, -1) : null
     if (to) setGymState('exercise', to.exIdx, to.setIdx)
-    else setGymState('exercise', i, Math.max(0, nextIncompleteSet(rows[i]?.sets ?? [], -1)))
+    else setGymState('exercise', i, cursorSet(rows[i]?.sets ?? []))
   }
   const announce = (message: string) => {
     setAnnouncement(message)
     AccessibilityInfo.announceForAccessibility(message)
   }
-
-  useEffect(() => { setImgFailed(false) }, [activeIdx])
 
   useEffect(() => {
     const target = pendingFocus.current
@@ -283,15 +226,14 @@ export function GymModeWorkout({ onList }: {
   // subtree each time (reloading images + the muscle diagram). Called as plain functions,
   // their returned elements reconcile by real type (SafeAreaView/View) — no remount.
   const overlay = (children: React.ReactNode) => (
-    <GymFrame onClose={handleMinimize}>
+    // Back and Escape put How to away first.
+    <GymFrame onClose={phase === 'exercise-info' ? () => setGymState('exercise', activeIdx, activeSetIdx) : handleMinimize}>
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1 }} className="bg-surface-base">
       {children}
-      {web && announcement ? (
+      {/* There from the start: a region that arrives with its words is not read out. */}
+      {web ? (
         <Text role="status" aria-live="polite" testID="gym-announcement" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}>{announcement}</Text>
       ) : null}
-      {/* Docked under the how-to's button so it never covers it; owns the bottom safe-area inset
-          while shown. The plate has its own rest strip. */}
-      {phase === 'exercise-info' && session.exercises.length > 0 ? <RestTimerBanner /> : null}
       <UnitAsk />
       <ConfirmSheet
         open={confirmFinish}
@@ -328,6 +270,7 @@ export function GymModeWorkout({ onList }: {
         <ExercisePicker
           selectedIds={session.exercises.map((e) => e.exercise_id)}
           onSelect={addExerciseFromPicker}
+          howToAction={session.name ? t('workouts.howTo.addTo', { name: sessionTitle(session) }) : undefined}
           onClose={() => setShowPicker(false)}
         />
       ) : null}
@@ -371,21 +314,10 @@ export function GymModeWorkout({ onList }: {
       ? []
       : [{ index, name: e.exercise.name, muscle: muscleLabel(e.exercise.muscle_group), imageUrl: e.exercise.image_url, photo: { exerciseId: e.exercise_id, photoId: e.exercise.photo_id } }])
 
-  // The store has no "pair" action, so the result of pairWith is written whole and the positional
-  // indices (screen, running rest) follow the row that was moved, as moveExercise does.
   const pairExercise = (partner: number) => {
     const rows = session.exercises
-    const next = pairWith(rows, activeIdx, partner)
     setSupersetOpen(false)
-    if (next === rows) return
-    const reordered = next.some((r, k) => r.exercise !== rows[k].exercise)
-    const to = partner < activeIdx ? activeIdx : activeIdx + 1
-    useWorkoutSession.getState().restoreSession({ ...session, exercises: next })
-    if (reordered) {
-      const st = useWorkoutSession.getState()
-      setGymState(st.gymPhase, remapIndex(st.gymExIdx, partner, to), st.gymSetIdx)
-      if (st.restExIdx != null) useWorkoutSession.setState({ restExIdx: remapIndex(st.restExIdx, partner, to) })
-    }
+    if (!pairLive(activeIdx, partner).length && groupOf(useWorkoutSession.getState().session!.exercises, activeIdx) == null) return
     announce(t('workouts.superset.linkedA11y', { a: rows[activeIdx].exercise.name, b: rows[partner].exercise.name }))
   }
 
@@ -397,6 +329,17 @@ export function GymModeWorkout({ onList }: {
     if (activeIdx > activeGroup.start) unlinkFromNext(activeIdx - 1)
     announce(t('workouts.superset.unlinkedA11y', names))
   }
+  const closeNote = () => {
+    const draft = noteDraft.current
+    noteDraft.current = null
+    if (draft) updateExerciseNotes(draft.exIdx, draft.text)
+    Keyboard.dismiss()
+    setNoteOpen(false)
+  }
+  // The exercise whose rest follows the set on screen: in a superset, the round's last member.
+  const openRest = () => setRestFor(roundRest(session.exercises, activeIdx, Math.max(0, shownIdx)).sourceExIdx)
+  const resting = restFor == null ? undefined : session.exercises[restFor]
+
   const some = session.exercises.length > 0
   const menuItems: MenuItem[] = [
     { label: t('gym.menu.addExercise'), icon: Plus, onSelect: () => setShowPicker(true) },
@@ -409,9 +352,10 @@ export function GymModeWorkout({ onList }: {
       : pairCandidates.length > 0 && some
         ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => setSupersetOpen(true) }]
         : []),
-    ...(ex && phase === 'exercise'
+    ...(ex
       ? [
           { label: t('gym.plate.note'), icon: StickyNote, onSelect: () => setNoteOpen(true) },
+          { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: openRest },
           ...(ex.sets[shownIdx] ? [{ label: t('workouts.set.options'), icon: MoreVertical, onSelect: () => setOptionsFor(shownIdx) }] : []),
           ...(ex.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(activeIdx) }] : []),
           { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => (ex.sets.some((s) => s.completed) ? setConfirmRemove(true) : handleRemoveExercise()) },
@@ -456,15 +400,6 @@ export function GymModeWorkout({ onList }: {
 
   const openSwitcher = () => setExercisesSheet('list')
 
-  const pill = activeGroup ? (
-    <SupersetPill
-      letter={activeGroup.letter}
-      round={currentRound(session.exercises, activeGroup.start, activeGroup.end)}
-      total={totalRounds(session.exercises, activeGroup.start, activeGroup.end)}
-      colorIndex={groupColorIndex(session.exercises, activeIdx)}
-    />
-  ) : null
-
   if (!some) {
     return overlay(
       <>
@@ -481,103 +416,6 @@ export function GymModeWorkout({ onList }: {
   // A stale/out-of-range index just renders nothing for one frame; the clamp effect
   // above fixes activeIdx (no store writes during render).
   if (!ex) return null
-  const type = trackingTypeOf(ex.exercise)
-  const inputs = setInputs(type)
-
-  // ── Exercise info ─────────────────────────────────────────
-  if (phase === 'exercise-info') {
-    const exercise = ex.exercise
-    const equipLabel = equipmentLabel(exercise.equipment)
-    const descLines = exerciseSteps(exercise)
-    const repsVals = ex.sets.map((s) => s.target_reps).filter((r) => r > 0)
-    const durVals = inputs.duration ? ex.sets.map((s) => planTarget(s).target_duration ?? 0).filter((d) => d > 0) : []
-    const wtVals = ex.sets.map((s) => displayWeight(s.target_weight, wUnit)).filter((w) => w > 0)
-    const infoDetails = [
-      muscleLabel(exercise.muscle_group),
-      ...(equipLabel && exercise.equipment !== 'other' ? [equipLabel] : []),
-      ...(exercise.category ? [categoryLabel(exercise.category)] : []),
-    ]
-    const planStats = [
-      { icon: Layers, label: t('gym.labels.sets'), value: String(progressOf(ex.sets).total) },
-      ...(inputs.reps ? [{ icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) }] : []),
-      ...(durVals.length > 0 ? [{ icon: Timer, label: t('gym.labels.time'), value: formatTarget({ target_duration: Math.max(...durVals) }, { unit: wUnit, t }) }] : []),
-      // No target weight is nothing to show, not "— lb".
-      ...(inputs.weight && wtVals.length > 0 ? [{ icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` }] : []),
-    ]
-    return overlay(
-      <>
-        {lineBar}
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 20 }}>
-          {exercise.image_url && !imgFailed ? (
-            <ExerciseMotion source={{ uri: exercise.image_url }} endUrl={exercise.image_url_end} onError={() => setImgFailed(true)} className="h-52 w-full bg-surface-muted" />
-          ) : null}
-          <View className="gap-5 px-5 pb-4 pt-5">
-            {/* The negative margin puts the button's padding in this view's padding, so the text
-                lines up and the whole pressed area stays inside the parent (Android drops touches
-                outside a parent's bounds). */}
-            {pill}
-            <View className="-mx-2 -my-1.5 flex-row">
-              <ExerciseSwitcher ref={switcherRef} name={exercise.name} current={activeIdx + 1} total={session.exercises.length} details={infoDetails} superset={supersetInfo(session.exercises, activeIdx)} onPress={openSwitcher}>
-                <MuscleBadge muscle={exercise.muscle_group} wide border />
-                {equipLabel && exercise.equipment !== 'other' ? (
-                  <View className="rounded-full border border-surface-border bg-surface-muted px-3 py-1"><AppText variant="caption" color="secondary">{equipLabel}</AppText></View>
-                ) : null}
-                {exercise.category ? (
-                  <View className="rounded-full border border-surface-border bg-surface-muted px-3 py-1"><AppText variant="caption" color="secondary" className="capitalize">{categoryLabel(exercise.category)}</AppText></View>
-                ) : null}
-              </ExerciseSwitcher>
-            </View>
-
-            {/* Plan */}
-            <View className="flex-row rounded-2xl border border-surface-border bg-surface-raised p-4">
-              {planStats.map(({ icon: Ico, label, value }, i) => (
-                <View key={label} className={`flex-1 items-center gap-1.5 ${i > 0 ? 'border-l border-surface-border' : ''}`}>
-                  <Ico size={16} color={accent} />
-                  <Text className="font-display text-xl text-tx-primary" style={{ fontVariant: ['tabular-nums'] }}>{value}</Text>
-                  <AppText variant="label" color="muted" className="uppercase">{label}</AppText>
-                </View>
-              ))}
-            </View>
-
-            {/* Rest */}
-            <View className="rounded-2xl border border-surface-border bg-surface-raised p-4">
-              <View className="flex-row items-center gap-2">
-                <Timer size={16} color={accent} />
-                <AppText variant="label" color="muted" className="uppercase">{t('gym.info.restTitle')}</AppText>
-              </View>
-              <AppText variant="caption" color="muted" className="mb-3 mt-1">{t('gym.info.restHint')}</AppText>
-              <View className="mt-3">
-                <RestPicker value={ex.rest_seconds ?? (settings.rest_seconds_default ?? 90)} onChange={(secs) => setExerciseRest(activeIdx, secs)} />
-              </View>
-            </View>
-
-            {exercise.secondary_muscles?.length > 0 ? (
-              <View>
-                <AppText variant="label" color="muted" className="mb-2 uppercase">{t('exercises.detail.alsoWorks')}</AppText>
-                <View className="flex-row flex-wrap items-center gap-1.5">
-                  <CollapsibleChips compact items={exercise.secondary_muscles} renderChip={(m) => <MuscleBadge key={m} muscle={m} border />} />
-                </View>
-              </View>
-            ) : null}
-
-            {/* Muscle diagram */}
-            <View className="rounded-2xl border border-surface-border bg-surface-raised p-4">
-              <AppText variant="label" color="muted" className="mb-3 uppercase">{t('exercises.detail.musclesWorked')}</AppText>
-              <MuscleDiagram exercise={exercise} />
-            </View>
-
-            {descLines.length > 0 ? <InstructionSteps steps={descLines} numbered={!exercise.is_custom} heading={false} /> : null}
-          </View>
-        </ScrollView>
-        <View className="border-t border-surface-border px-5 pt-4" style={{ paddingBottom: restShown ? 16 : insets.bottom + 16 }}>
-          <Pressable onPress={() => setPhase('exercise')} accessibilityRole={WEB_BUTTON} className={`flex-row items-center justify-center gap-2 rounded-2xl bg-primary py-4 active:scale-95 ${interactive('hover:bg-primary-hover')}`}>
-            <Play size={20} color="#ffffff" />
-            <Text className="font-sans-bold text-base text-white">{t('gym.info.back')}</Text>
-          </Pressable>
-        </View>
-      </>,
-    )
-  }
 
   // ── Exercise sets ─────────────────────────────────────────
   const set = ex.sets[shownIdx]
@@ -590,18 +428,25 @@ export function GymModeWorkout({ onList }: {
         switcherRef={switcherRef}
         onSwitcher={openSwitcher}
         onFinish={() => setConfirmFinish(true)}
-        onHowTo={() => setPhase('exercise-info')}
+        onRestLength={openRest}
         onSwap={() => setSwapFor(activeIdx)}
         onNote={() => setNoteOpen(true)}
         onSetOptions={setOptionsFor}
         onShown={setShownIdx}
         announce={announce}
       />
-      <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} labelledBy="gym-note" width="sm">
+      <RestSheet
+        open={!!resting}
+        name={resting?.exercise.name ?? ''}
+        value={resting?.rest_seconds ?? settings.rest_seconds_default ?? 90}
+        onChange={(seconds) => setExerciseRest(restFor!, seconds)}
+        onClose={() => setRestFor(null)}
+      />
+      <Sheet open={noteOpen} onClose={closeNote} labelledBy="gym-note" width="sm">
         <View className="gap-2 px-6 pb-2">
           <View nativeID="gym-note"><AppText variant="heading">{t('gym.plate.note')}</AppText></View>
-          <ExerciseNotes key={activeIdx} exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} />
-          <SheetButton label={t('common.done')} variant="muted" onPress={() => { Keyboard.dismiss(); setNoteOpen(false) }} />
+          <ExerciseNotes key={activeIdx} exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} onDraft={(text) => { noteDraft.current = { exIdx: activeIdx, text } }} />
+          <SheetButton label={t('common.done')} variant="muted" onPress={closeNote} />
         </View>
       </Sheet>
       {set || optionsFor != null ? (

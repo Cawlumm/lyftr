@@ -8,7 +8,7 @@ import { PLATE } from '../../ui/objects/hues'
 import { useMotion } from '../../../lib/useMotion'
 import { useTheme } from '../../../theme/useTheme'
 import { GYM_SET as M } from '../../../theme/lyftrMotion'
-import { EDGE } from './art'
+import { SET } from './art'
 import { barSteps, memberTag, plateColour, type Step } from './model'
 
 /** The set just logged: `n` counts them, `key` is its place, `quick` is two in one breath. */
@@ -19,6 +19,10 @@ const web = Platform.OS === 'web'
 // Up to this many plates stand apart; more are pushed together, as on a real bar.
 const APART = 6
 const TARGET = 44
+// A set's picture: 44 x 70, smaller on a short phone.
+const plate = (small: boolean) => (small ? { w: 32, h: 51 } : { w: 44, h: 70 })
+// Plates pushed together stand this far apart, share of a full-size one.
+const PACKED = 13.4 / 44
 
 // A plate that has just been logged drops onto the bar, or for a moment worth marking flies to it from
 // the big plate. It is already there for everything but the eye.
@@ -36,29 +40,30 @@ function Edge({ source, arrive, small, left }: { source: number; arrive?: 'drop'
   const style = useAnimatedStyle(() => (fly
     ? { transform: [{ translateY: M.flightPx * fall.value }, { scale: 1 + M.flightGrow * fall.value }] }
     : { transform: [{ translateY: -M.dropPx * fall.value }], opacity: 1 - 0.6 * fall.value }))
-  const w = small ? 17 : 22
-  const h = small ? 48 : 66
+  const { w, h } = plate(small)
   return (
-    <Animated.View style={[{ position: 'absolute', top: 1, left: left ?? '50%', marginLeft: -w / 2, width: w, height: h }, style]}>
+    <Animated.View style={[{ position: 'absolute', top: 0, left: left ?? '50%', marginLeft: -w / 2, width: w, height: h }, style]}>
       <Image source={source} style={{ width: w, height: h }} />
     </Animated.View>
   )
 }
 
-function Hollow({ current, small, left }: { current: boolean; small: boolean; left?: number }) {
+// A set still to do: the same plate, pale by day and without light by night.
+function Planned({ small, left }: { small: boolean; left?: number }) {
   const { isDark } = useTheme()
-  const ink = PLATE[isDark ? 'dark' : 'light']
-  const w = small ? 13 : 15
-  return (
-    <View
-      style={{
-        position: 'absolute', top: small ? 4 : 6, left: left ?? '50%', marginLeft: -w / 2, width: w, height: small ? 40 : 56,
-        borderRadius: 7, borderWidth: current ? 2.5 : 2, borderStyle: current ? 'solid' : 'dashed',
-        borderColor: current ? ink.on : ink.ghost, backgroundColor: current ? ink.fill : 'transparent',
-      }}
-    />
-  )
+  const { w, h } = plate(small)
+  return <Image testID="gym-set-planned" source={SET[isDark ? 'night' : 'pale']} style={{ position: 'absolute', top: 0, left: left ?? '50%', marginLeft: -w / 2, width: w, height: h }} />
 }
+
+// Around the one set the big plate is about.
+function Ring({ width, small }: { width: number; small: boolean }) {
+  const { isDark } = useTheme()
+  const h = plate(small).h
+  return <View testID="gym-set-ring" style={{ position: 'absolute', top: -2, height: h + 4, left: width / 2 - 18, width: 36, borderRadius: 15, borderWidth: 2.5, borderColor: PLATE[isDark ? 'dark' : 'light'].on }} />
+}
+
+// Set on the group, not on each plate, or they would show through each other.
+const PLANNED_OPACITY = { light: 0.9, dark: 1 }
 
 interface Props {
   rows: ActiveSessionExercise[]
@@ -92,7 +97,8 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const rod = useAnimatedStyle(() => ({ transform: [{ translateY: dip.value }] }))
 
   const set = (s: Step) => rows[s.exIdx].sets[s.setIdx]
-  const source = (s: Step) => EDGE[plateColour(rows, s.exIdx, set(s).is_warmup)]
+  const source = (s: Step) => SET[plateColour(rows, s.exIdx, set(s).is_warmup)]
+  const planned = PLANNED_OPACITY[isDark ? 'dark' : 'light']
   const shortName = (s: Step) => {
     const o = setOrdinals(rows[s.exIdx].sets)[s.setIdx]
     return o.warmup ? t('workouts.set.warmupShort') : `${memberTag(rows, s.exIdx) ?? ''}${o.ordinal}`
@@ -105,7 +111,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     const label = t(key, { set: name })
     return s.exIdx === exIdx ? label : `${rows[s.exIdx].exercise.name}, ${label}`
   }
-  const height = small ? 66 : 88
+  const height = small ? 74 : 92
   const labelStyle = (on: boolean) => ({ fontSize: on ? (small ? 18 : 21) : small ? 14 : 15, color: on ? ink.text : ink.quiet, fontVariant: ['tabular-nums' as const] })
   const label = (text: string, on: boolean) => (
     <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className={`absolute bottom-0 left-0 right-0 text-center ${on ? 'font-sans-bold' : 'font-sans-semibold'}`} style={labelStyle(on)}>{text}</Text>
@@ -126,10 +132,10 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
         {...(web ? { 'aria-pressed': on } : {})}
         style={{ position: 'absolute', top: 0, left, width: w, height }}
       >
-        {on && editing ? <View style={{ position: 'absolute', top: -2, bottom: -2, left: w / 2 - 18, width: 36, borderRadius: 15, borderWidth: 2.5, borderColor: ink.on }} /> : null}
         {set(s).completed
           ? <Edge source={source(s)} small={small} arrive={arrival(s)} />
-          : <Hollow current={on} small={small} />}
+          : <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height, opacity: on ? 1 : planned }}><Planned small={small} /></View>}
+        {on && (editing || !set(s).completed) ? <Ring width={w} small={small} /> : null}
         {label(shortName(s), on)}
       </Pressable>
     )
@@ -147,7 +153,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   } else {
     const done = steps.filter((s, i) => i !== at && set(s).completed)
     const todo = steps.filter((s, i) => i !== at && !set(s).completed)
-    const gap = Math.min(19, (width - 170) / steps.length)
+    const gap = Math.min(plate(small).w * PACKED, (width - 170) / steps.length)
     const pack = (list: Step[], name: string, to: Step) => {
       if (!list.length) return
       const w = Math.max(56, list.length * gap + 6)
@@ -160,9 +166,13 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
           accessibilityLabel={name}
           style={{ position: 'absolute', top: 0, left: end, width: w, height }}
         >
-          {list.map((s, i) => (set(s).completed
+          {list.every((s) => !set(s).completed) ? (
+            <View needsOffscreenAlphaCompositing style={{ position: 'absolute', top: 0, left: 0, width: w, height, opacity: planned }}>
+              {list.map((s, i) => <Planned key={stepKey(s)} left={off + i * gap} small={small} />)}
+            </View>
+          ) : list.map((s, i) => (set(s).completed
             ? <Edge key={stepKey(s)} left={off + i * gap} source={source(s)} small={small} arrive={arrival(s)} />
-            : <Hollow key={stepKey(s)} left={off + i * gap} current={false} small={small} />))}
+            : <Planned key={stepKey(s)} left={off + i * gap} small={small} />))}
           {label(name, false)}
         </Pressable>,
       )
@@ -188,7 +198,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height, marginHorizontal: -20 }}
     >
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -6, top: small ? 19 : 28, height: 12, width: Math.min(end + 2, width - 6), borderRadius: 6, backgroundColor: ink.bar }, rod]} />
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -6, top: small ? 19.5 : 29, height: 12, width: Math.min(end + 2, width - 6), borderRadius: 6, backgroundColor: ink.bar }, rod]} />
       {slots}
     </View>
   )

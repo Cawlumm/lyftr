@@ -3,7 +3,7 @@ import { router, usePathname, type Href } from 'expo-router'
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, TextInput, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { ArrowLeft, Dumbbell, Plus, Search, X } from '../ui/icons'
+import { ArrowLeft, Dumbbell, Play, Plus, Search, X } from '../ui/icons'
 import { exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton } from '../ui'
 import { FIELD_FOCUS_RING, interactive, NO_INPUT_OUTLINE } from '../ui/interaction'
@@ -19,6 +19,7 @@ import { ExerciseImage } from './ExerciseImage'
 import { CustomBadge } from './CustomBadge'
 import { ExerciseGroupHeading } from './ExerciseGroupHeading'
 import { MyExercisesRetry } from './MyExercisesRetry'
+import { HowToSheet } from './HowToSheet'
 
 interface Props {
   selectedIds: number[]
@@ -32,22 +33,38 @@ interface Props {
   allowCreate?: boolean
   /** Opens on this muscle's exercises only, with a chip that lifts it. */
   muscle?: string
+  /** What How to's foot button says: what a pick from it does. */
+  howToAction?: string
 }
 
 
 // Memoised with a stable onSelect: a keystroke in the search box re-rendered every row (~180)
 // and rebuilt every separator, during a live workout.
-const PickerRow = memo(function PickerRow({ exercise, onSelect }: { exercise: Exercise; onSelect: (exercise: Exercise) => void }) {
+const PickerRow = memo(function PickerRow({ exercise, onSelect, onLook }: { exercise: Exercise; onSelect: (exercise: Exercise) => void; onLook: (exercise: Exercise) => void }) {
   const { t } = useTranslation()
+  const { accent } = useTheme()
   const label = [exercise.name, exercise.is_custom ? t('exercises.custom.badge') : null, muscleChipLabel(exercise.muscle_group), hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : null].filter(Boolean).join(', ')
   return (
+    // Two targets side by side: the picture shows how it is done, the rest of the line picks it.
+    <View className="flex-row items-center">
+      <Pressable
+        testID={`exercise-picker-look-${exercise.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={t('workouts.howTo.open', { name: exercise.name })}
+        onPress={() => onLook(exercise)}
+        className={`py-3 pl-3 active:opacity-60 ${interactive('hover:opacity-80')}`}
+      >
+        <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
+        <View className="absolute bottom-2 right-[-4px] h-5 w-5 items-center justify-center rounded-full bg-surface-raised">
+          <Play size={10} color={accent} />
+        </View>
+      </Pressable>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => onSelect(exercise)}
-      className="flex-row items-center gap-3 px-3 py-3 active:bg-surface-muted/60"
+      className="min-w-0 flex-1 flex-row items-center gap-3 py-3 pl-3 pr-3 active:bg-surface-muted/60"
     >
-      <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
       <View className="flex-1">
         <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
         <View className="mt-0.5 flex-row flex-wrap items-center gap-1.5">
@@ -68,6 +85,7 @@ const PickerRow = memo(function PickerRow({ exercise, onSelect }: { exercise: Ex
         </View>
       </View>
     </Pressable>
+    </View>
   )
 })
 
@@ -111,8 +129,10 @@ type ListItem = Exercise | typeof CREATE_ITEM
 const CREATE_KEY = 'create'
 const itemKey = (e: ListItem) => ('createRow' in e ? CREATE_KEY : String(e.id))
 
-export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle }: Props) {
+export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction }: Props) {
   const select = useStableCallback(onSelect)
+  // How to over the list; the list and the search stay as they were behind it.
+  const [looking, setLooking] = useState<Exercise | null>(null)
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
   const [query, setQuery] = useState('')
@@ -183,7 +203,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
     [available, catalogExact],
   )
   const renderRow = useCallback(
-    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : <PickerRow exercise={item} onSelect={select} />,
+    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : <PickerRow exercise={item} onSelect={select} onLook={setLooking} />,
     [select, createRow],
   )
   // From lg on web a centred panel over the dimmed app, like gym mode (GymFrame.web), rather
@@ -282,7 +302,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
                       {myRows.map((e, i) => (
                         <View key={e.id}>
                           {i > 0 ? <RowSeparator /> : null}
-                          <PickerRow exercise={e} onSelect={select} />
+                          <PickerRow exercise={e} onSelect={select} onLook={setLooking} />
                           {i === mineExact - 1 ? <><RowSeparator />{createRow}</> : null}
                         </View>
                       ))}
@@ -345,6 +365,12 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
         )}
       </SafeAreaView>
       </SafeAreaProvider>
+      <HowToSheet
+        exercise={looking}
+        action={howToAction ?? t(allowCreate ? 'workouts.howTo.add' : 'workouts.howTo.choose')}
+        onAction={(exercise) => { setLooking(null); select(exercise) }}
+        onClose={() => setLooking(null)}
+      />
       </View>
       </View>
     </Modal>

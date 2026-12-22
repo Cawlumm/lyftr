@@ -143,6 +143,34 @@ export function exerciseDone(sets: Tickable[]): boolean {
   return counted.length > 0 && counted.every((s) => s.completed)
 }
 
+// A set still to be done. A warm-up with a working set done after it was skipped, and is not asked
+// for again.
+export const isOpenSet = (sets: Tickable[], i: number): boolean =>
+  !!sets[i] && !sets[i].completed && !(sets[i].is_warmup && sets.some((s, j) => j > i && s.completed && !s.is_warmup))
+
+// The set of an exercise to do next, or -1 when the exercise is done.
+export function nextOpenSet(sets: Tickable[]): number {
+  return exerciseDone(sets) ? -1 : sets.findIndex((_, i) => isOpenSet(sets, i))
+}
+
+// Where the workout's cursor goes on an exercise: its next set, or with none left the last one done,
+// so that a skipped warm-up is not what it lands on.
+export function cursorSet(sets: Tickable[]): number {
+  const open = nextOpenSet(sets)
+  if (open >= 0) return open
+  return Math.max(0, sets.reduce((last, s, i) => (s.completed ? i : last), -1))
+}
+
+// The first exercise after `from` with something still to do, round to the start; -1 when none.
+export function nextOpenExercise(rows: { sets: Tickable[] }[], from = -1): number {
+  const others = from < 0 ? rows.length : rows.length - 1
+  for (let k = 1; k <= others; k++) {
+    const i = (from + k) % rows.length
+    if (rows[i].sets.length > 0 && !exerciseDone(rows[i].sets)) return i
+  }
+  return -1
+}
+
 // setProgress summed over the session.
 export function sessionProgress(exercises: { sets: Tickable[] }[]): { done: number; total: number } {
   return exercises.reduce(

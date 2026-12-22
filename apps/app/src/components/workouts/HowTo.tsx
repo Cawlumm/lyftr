@@ -1,0 +1,247 @@
+import { useRef, useState } from 'react'
+import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
+import { router, type Href } from 'expo-router'
+import Body, { type Slug } from 'react-native-body-highlighter'
+import { exerciseSteps, howToSteps, muscleLabel, useTranslation, type Exercise, type HowToStep } from '@lyftr/shared'
+import { AppText } from '../ui'
+import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil, X } from '../ui/icons'
+import { WEB_BUTTON, interactive } from '../ui/interaction'
+import { OBJECT_IMAGES } from '../ui/objects/images'
+import type { ObjectKey } from '../ui/objects'
+import { PLATE } from '../ui/objects/hues'
+import { useExercisePhoto } from '../../hooks/useExercisePhoto'
+import { muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
+import { useTheme } from '../../theme/useTheme'
+import { bodyFigure, withRest } from './bodyFigure'
+import { ExerciseMotion } from './ExerciseMotion'
+
+// Under this a phone gets the shorter picture.
+const SHORT_HEIGHT = 760
+// How far, or how fast, a pull on the picture has to go to put How to away.
+const PULL_DISTANCE = 110
+const PULL_FAST = 24
+const PULL_VELOCITY = 0.5
+
+const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbell', dumbbell: 'dumbbell', cable: 'cable', machine: 'bench', 'e-z-curl-bar': 'ez-bar', bands: 'bands', 'body-only': 'bodyweight' }
+
+const SIDES = ['front', 'back'] as const
+
+// The two figures, small: which muscle, said in words beside them.
+function Muscles({ exercise }: { exercise: Exercise }) {
+  const { t } = useTranslation()
+  const { isDark } = useTheme()
+  const main = muscleToBodySlugs(exercise.muscle_group)
+  const also = (exercise.secondary_muscles ?? []).filter((m) => m !== exercise.muscle_group)
+  if (!exercise.muscle_group) return null
+  const data = [
+    ...main.map((slug) => ({ slug: slug as Slug, intensity: 2 })),
+    ...also.flatMap((m) => muscleToBodySlugs(m)).filter((s) => !main.includes(s)).map((slug) => ({ slug: slug as Slug, intensity: 1 })),
+  ]
+  const figure = bodyFigure(isDark)
+  const name = muscleChipLabel(exercise.muscle_group)
+  const rest = also.slice(0, 3).map((m) => muscleLabel(m).toLocaleLowerCase()).join(', ')
+  return (
+    <View testID="how-to-muscles" accessible accessibilityLabel={rest ? t('workouts.howTo.musclesAlso', { main: name, also: rest }) : name} className="min-h-[58px] flex-row items-center gap-3">
+      {data.length > 0 ? (
+        <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-row gap-1">
+          {SIDES.map((side) => (
+            <Body key={side} data={withRest(data, figure.rest)} side={side} scale={0.14} colors={figure.colors} defaultFill={figure.rest} border="none" />
+          ))}
+        </View>
+      ) : null}
+      <View className="flex-1">
+        <AppText variant="bodySemibold">{name}</AppText>
+        {rest ? <AppText variant="caption" color="secondary">{t('workouts.howTo.also', { list: rest })}</AppText> : null}
+      </View>
+    </View>
+  )
+}
+
+function StepRow({ step, number, open, onToggle, onPlace }: {
+  step: HowToStep
+  /** Absent for a custom exercise's own lines. */
+  number?: number
+  open: boolean
+  onToggle?: () => void
+  onPlace: (y: number, height: number) => void
+}) {
+  const { isDark, colors, accent } = useTheme()
+  const ink = PLATE[isDark ? 'dark' : 'light']
+  const foldable = !!onToggle && step.more.length > 0
+  const Chevron = open ? ChevronUp : ChevronDown
+  const tip = open ? undefined : step.tip
+  const body = (
+    <>
+      {number != null ? <Text maxFontSizeMultiplier={1.8} className="w-[30px] font-display text-[21px] leading-[24px]" style={{ color: accent }}>{number}</Text> : null}
+      <View className="flex-1">
+        <Text className="font-sans-semibold text-[17.5px] leading-6 text-tx-primary">{step.first}</Text>
+        {tip ? (
+          <View className="mt-1 flex-row gap-1.5">
+            <View className="pt-0.5"><Info size={16} color={accent} /></View>
+            <Text testID="how-to-tip" className="flex-1 font-sans-semibold text-[15.5px] leading-[21px]" style={{ color: accent }}>{tip}</Text>
+          </View>
+        ) : null}
+        {open ? step.more.map((m) => <Text key={m} className="mt-1.5 font-sans text-[16.5px] leading-[22px]" style={{ color: ink.quiet }}>{m}</Text>) : null}
+      </View>
+      <View className="w-[22px] items-end pt-1">{foldable ? <Chevron size={18} color={colors.txMuted} /> : null}</View>
+    </>
+  )
+  const props = {
+    onLayout: (e: { nativeEvent: { layout: { y: number; height: number } } }) => onPlace(e.nativeEvent.layout.y, e.nativeEvent.layout.height),
+    className: `min-h-[46px] flex-row items-start py-[11px] ${number === 1 || number == null ? '' : 'border-t'}`,
+    style: { borderColor: ink.line },
+  }
+  return foldable ? (
+    <Pressable {...props} testID="how-to-step" onPress={onToggle} accessibilityRole={WEB_BUTTON} accessibilityState={{ expanded: open }} aria-expanded={open}>{body}</Pressable>
+  ) : (
+    <View {...props} testID="how-to-step" accessible>{body}</View>
+  )
+}
+
+/**
+ * How to do one exercise: the movement, the steps, the muscles. One piece in two sizes. `workout`
+ * fills the box it is given and scrolls its own steps, folded to a sentence each, muscles last: the
+ * workout and the pickers' sheet. `page` is for the top of a page that scrolls itself: steps unfolded,
+ * muscles first.
+ */
+export function HowTo({ exercise, size = 'workout', onClose, closeOnPicture, editable, framed }: {
+  exercise: Exercise
+  size?: 'workout' | 'page'
+  /** Pulling the picture down calls this. */
+  onClose?: () => void
+  /** A close button on the picture, for when the row that has one is out of reach. */
+  closeOnPicture?: boolean
+  /** An own exercise with nothing to show gets a way to add it. */
+  editable?: boolean
+  /** In a sheet: the picture is a rounded card with its own edges. */
+  framed?: boolean
+}) {
+  const { t } = useTranslation()
+  const { colors, accent } = useTheme()
+  const { height } = useWindowDimensions()
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
+  const [failed, setFailed] = useState(false)
+  const own = useExercisePhoto(exercise.id, 'full', exercise.photo_id)
+  const uri = exercise.photo_id ? own.uri : exercise.image_url
+  const noPicture = failed || own.failed || !(exercise.photo_id || exercise.image_url)
+  const steps = howToSteps(exerciseSteps(exercise), exercise.is_custom)
+  const page = size === 'page'
+
+  const scroll = useRef<ScrollViewInstance>(null)
+  const view = useRef({ y: 0, height: 0 })
+  // The step just unfolded, to be brought into sight once it has its new height.
+  const reveal = useRef<number | null>(null)
+  const place = (i: number) => (y: number, h: number) => {
+    if (reveal.current !== i || !view.current.height) return
+    reveal.current = null
+    const over = y + h - view.current.y - view.current.height
+    if (over > 0) scroll.current?.scrollTo({ y: Math.min(y, view.current.y + over), animated: true })
+  }
+  const toggle = (i: number) => {
+    const next = new Set(open)
+    if (!next.delete(i)) { next.add(i); reveal.current = i }
+    setOpen(next)
+  }
+
+  const pull = useRef(new Animated.Value(0)).current
+  const close = useRef(onClose)
+  close.current = onClose
+  const [pan] = useState(() => {
+    const native = Platform.OS !== 'web'
+    const back = () => Animated.spring(pull, { toValue: 0, bounciness: 0, useNativeDriver: native }).start()
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => !!close.current && g.dy > 12 && g.dy > Math.abs(g.dx),
+      onPanResponderMove: (_, g) => pull.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > PULL_DISTANCE || (g.dy > PULL_FAST && g.vy > PULL_VELOCITY)) close.current?.()
+        else back()
+      },
+      onPanResponderTerminate: back,
+    })
+  })
+
+  const short = height < SHORT_HEIGHT
+  const object = OBJECT_IMAGES[OBJECT_FOR[exercise.equipment] ?? 'kettlebell']
+  const picture = (
+    <View {...pan.panHandlers} testID="how-to-picture" className={framed ? 'mx-5 mb-1 overflow-hidden rounded-3xl' : undefined}>
+      {noPicture ? (
+        <View className="items-center justify-center" style={{ height: short ? 116 : 176 }}>
+          {object ? <Image source={object} resizeMode="contain" style={{ width: short ? 116 : 176, height: short ? 116 : 176 }} /> : null}
+        </View>
+      ) : uri ? (
+        <ExerciseMotion sky framed={framed} source={{ uri }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setFailed(true)} className={`w-full ${short ? 'h-[150px]' : 'h-[236px]'}`} />
+      ) : <View style={{ height: short ? 150 : 236 }} />}
+      {closeOnPicture && onClose ? (
+        <Pressable onPress={onClose} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('common.close')} className="absolute left-2 top-2 h-11 w-11 items-center justify-center rounded-full bg-surface-base/80">
+          <X size={20} color={colors.txPrimary} />
+        </Pressable>
+      ) : null}
+    </View>
+  )
+
+  const link = (label: string, Icon: typeof Camera) => (
+    <Pressable
+      onPress={() => router.push(`/workouts/exercise/${exercise.id}` as unknown as Href)}
+      accessibilityRole={WEB_BUTTON}
+      className={`min-h-11 flex-row items-center gap-2 active:opacity-60 ${interactive('hover:opacity-80')}`}
+    >
+      <Icon size={18} color={accent} />
+      <Text className="font-sans-semibold text-base" style={{ color: accent }}>{label}</Text>
+    </Pressable>
+  )
+
+  const words = (
+    <>
+      {/* A picture that was there and did not come. */}
+      {failed || own.failed ? (
+        <View testID="how-to-no-signal" className="mb-1 flex-row items-start gap-2.5 rounded-2xl bg-surface-muted px-3.5 py-3">
+          <CloudOff size={19} color={accent} />
+          <AppText variant="bodySemibold" className="flex-1">{t(steps.length ? 'workouts.howTo.noSignal' : 'workouts.howTo.noSignalOnly')}</AppText>
+        </View>
+      ) : null}
+      {page ? <Muscles exercise={exercise} /> : null}
+      {steps.map((step, i) => (
+        <StepRow
+          key={`${i}:${step.first}`}
+          step={step}
+          number={exercise.is_custom ? undefined : i + 1}
+          open={page || open.has(i)}
+          onToggle={page ? undefined : () => toggle(i)}
+          onPlace={place(i)}
+        />
+      ))}
+      {steps.length === 0 ? (
+        <View className="py-2">
+          <AppText variant="bodySemibold">{t(exercise.is_custom ? 'workouts.howTo.nothingWritten' : 'exercises.detail.noInstructions')}</AppText>
+          {exercise.is_custom && editable ? (
+            <View className="flex-row flex-wrap gap-x-6">
+              {exercise.photo_id ? null : link(t('workouts.howTo.addPhoto'), Camera)}
+              {link(t('workouts.howTo.writeStep'), Pencil)}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {page ? null : <View className="pt-2"><Muscles exercise={exercise} /></View>}
+    </>
+  )
+
+  if (page) return <View testID="how-to-page">{picture}<View className="px-5 pt-1">{words}</View></View>
+  return (
+    // A style, not a class: NativeWind does not reach React Native's Animated.View, and without a bounded
+    // box the steps cannot scroll.
+    <Animated.View testID="how-to-view" style={{ flex: 1, minHeight: 0, transform: [{ translateY: pull }] }}>
+      {picture}
+      <ScrollView
+        ref={scroll}
+        testID="how-to-steps"
+        className="flex-1"
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 14 }}
+        scrollEventThrottle={32}
+        onScroll={(e) => { view.current.y = e.nativeEvent.contentOffset.y }}
+        onLayout={(e) => { view.current.height = e.nativeEvent.layout.height }}
+      >
+        {words}
+      </ScrollView>
+    </Animated.View>
+  )
+}

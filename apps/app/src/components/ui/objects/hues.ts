@@ -38,3 +38,12 @@ export const PLATE = {
 } as const
 // The toast: a navy pill over the page in both themes, with its own inks.
 export const TOAST = { light: '#0F172A', dark: '#24385F', ink: '#FFFFFF', quiet: '#C3D0E4', act: '#7AE7FD' } as const
+
+// An exercise's movement as How to shows it: the photos lie in the sky and take its colours. `tint`
+// is the one switch: false leaves the photos their own colours. `fade` is what the picture's top and
+// bottom run into where it cannot be masked.
+export const MOTION_SKY = {
+  tint: true,
+  light: { sky: ['#8FC6EE', '#D9ECFA'], fade: ['#BCE0F8', '#DCEEFB'], gloss: 'rgba(255,255,255,0.2)', badge: 'rgba(255,255,255,0.8)', card: 'rgba(14,116,152,0.12)' },
+  dark: { sky: ['#2A5EA0', '#16294B'], fade: ['#15305A', '#122750'], gloss: 'transparent', badge: 'rgba(10,24,50,0.65)', card: '#15294C' },
+} as const

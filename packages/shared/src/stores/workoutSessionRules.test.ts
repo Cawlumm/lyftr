@@ -184,17 +184,14 @@ describe('undoLast', () => {
     expect(t.done(1)).toEqual([true, false, false, false])
   })
 
-  it('does nothing to the sets when the last ticked one has been removed, or its exercise', () => {
-    for (const remove of ['set', 'exercise'] as const) {
-      const t = start(exercise(1, four()), exercise(2, four()))
-      t.store().completeSet(0, 0)
-      t.store().completeSet(1, 0)
-      if (remove === 'set') t.store().removeSet(1, 0)
-      else t.store().removeExercise(1)
-      expect(t.store().undoLast()).toBeNull()
-      expect(t.done(0)[0]).toBe(true)
-      expect(t.store().undoLast()).toEqual({ exIdx: 0, setIdx: 0 })
-    }
+  it('does nothing to the sets when the exercise of the last ticked one has been removed', () => {
+    const t = start(exercise(1, four()), exercise(2, four()))
+    t.store().completeSet(0, 0)
+    t.store().completeSet(1, 0)
+    t.store().removeExercise(1)
+    expect(t.store().undoLast()).toBeNull()
+    expect(t.done(0)[0]).toBe(true)
+    expect(t.store().undoLast()).toEqual({ exIdx: 0, setIdx: 0 })
   })
 
   it('works after a restart, without bringing a rest back', async () => {

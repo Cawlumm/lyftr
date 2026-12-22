@@ -25,18 +25,31 @@ const SIZE = 360
 // A press is one step; holding runs, in double steps after a dozen. onPress and onLongPress rather
 // than the touch going down, so a scroll that starts on a grip changes nothing and a screen
 // reader's activation is a press like any other.
-function Grip({ label, ink, x, y, tall, up, onStep }: { label: string; ink: string; x: number; y: number; tall: boolean; up: boolean; onStep: (big: number) => void }) {
+function Grip({ label, value, ink, x, y, tall, up, onStep, onHold }: {
+  label: string
+  /** The number it changes, as a screen reader says it. */
+  value: string
+  ink: string; x: number; y: number; tall: boolean; up: boolean
+  onStep: (big: number) => void
+  /** A held grip starts and stops running. */
+  onHold?: (on: boolean) => void
+}) {
   const run = useRef<ReturnType<typeof setInterval> | null>(null)
   const step = useRef(onStep)
   step.current = onStep
+  const held = useRef(onHold)
+  held.current = onHold
   const stop = () => {
-    if (run.current) clearInterval(run.current)
+    if (!run.current) return
+    clearInterval(run.current)
     run.current = null
+    held.current?.(false)
   }
   useEffect(() => stop, [])
   const press = () => { haptic.tap(); step.current(1) }
   const hold = () => {
     stop()
+    held.current?.(true)
     press()
     let n = 0
     run.current = setInterval(() => step.current(++n > M.holdDoubleAfter ? 2 : 1), M.holdEveryMs)
@@ -51,6 +64,8 @@ function Grip({ label, ink, x, y, tall, up, onStep }: { label: string; ink: stri
       onPressOut={stop}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={label}
+      accessibilityValue={{ text: value }}
+      aria-valuetext={value}
       className="items-center justify-center rounded-[36px] active:bg-white/20"
       style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
     >
@@ -178,11 +193,13 @@ interface Props {
   watch?: { running: boolean; onStart: () => void; onStop: () => void }
   /** Marks round the rim. */
   rim?: ReactNode
+  repsRef?: (r: TextInputInstance | null) => void
+  onHold?: (on: boolean) => void
 }
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, weightRef, landing, watch, rim }: Props) {
+export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, weightRef, repsRef, landing, watch, rim, onHold }: Props) {
   const { t } = useTranslation()
   const { reduced } = useMotion()
   const known = useUnitKnown()
@@ -225,6 +242,8 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     const grip = (up: boolean) => (
       <Grip
         key={up ? 'up' : 'down'}
+        value={[field === 'duration' ? formatDuration(value.duration ?? 0) : valueText(field, value, unit) || targets[field] || '0', unitName(field)].join(' ')}
+        onHold={onHold}
         label={t(up ? 'common.stepper.increase' : 'common.stepper.decrease', { name: name(field) })}
         ink={ink}
         x={(up ? SIZE - gripX : gripX) - left}
@@ -243,7 +262,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
           <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: 104 - left, width: 152, top: numberTop }}>
             {running
               ? <RunningNumber since={runningSince} base={value.duration ?? 0} target={targetSeconds} one={one} ink={ink} />
-              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : undefined} locked={locked} />}
+              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : field === 'reps' ? repsRef : undefined} locked={locked} />}
           </View>
           {running ? null : grip(true)}
           {lower || one ? unitText : null}

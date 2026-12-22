@@ -132,3 +132,18 @@ it('says once when the first copy arrives, and not over a kept one', async () =>
   await second.store.getState().sync()
   expect(again).not.toHaveBeenCalled()
 })
+
+it('says whether a missing exercise was never done: not before an answer, nor after an edit until the next', async () => {
+  const { store, lastSets } = setup()
+  lastSets.mockRejectedValue(new Error('offline'))
+  await store.getState().sync()
+  expect(store.getState().known).toBe(false)
+
+  const answered = setup()
+  answered.lastSets.mockResolvedValueOnce(answer([])).mockRejectedValue(new Error('offline'))
+  await answered.store.getState().sync()
+  expect(answered.store.getState().known).toBe(true)
+  answered.store.getState().changed(7)
+  await settle()
+  expect(answered.store.getState().known).toBe(false)
+})

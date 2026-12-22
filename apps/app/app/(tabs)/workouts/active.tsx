@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
 import { router, useNavigation } from 'expo-router'
 import { CheckCircle2, CircleDot, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
-import { currentRound, exerciseDone, sessionProgress, sessionTitle, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { currentRound, exerciseDone, cursorSet, sessionProgress, sessionTitle, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
 import { WEB_BUTTON, currentStep, interactive, touchTarget } from '../../../src/components/ui/interaction'
 import { KeyboardAvoid, useKeyboardUp } from '../../../src/components/ui/KeyboardAvoid'
@@ -243,7 +243,7 @@ export default function ActiveWorkout() {
     const st = useWorkoutSession.getState()
     const rows = st.session?.exercises ?? []
     const at = Math.max(0, Math.min(activeExIdx, rows.length - 1))
-    if (at !== st.gymExIdx || st.gymPhase !== 'exercise') st.setGymState('exercise', at, Math.max(0, rows[at]?.sets.findIndex((s) => !s.completed) ?? 0))
+    if (at !== st.gymExIdx || st.gymPhase !== 'exercise') st.setGymState('exercise', at, cursorSet(rows[at]?.sets ?? []))
     openGym()
     void setWorkoutLayout('gym')
   }
@@ -592,6 +592,7 @@ export default function ActiveWorkout() {
         <ExercisePicker
           selectedIds={session.exercises.map((e) => e.exercise_id)}
           onSelect={addExerciseFromPicker}
+          howToAction={session.name ? t('workouts.howTo.addTo', { name: sessionTitle(session) }) : undefined}
           onClose={() => setShowPicker(false)}
         />
       ) : null}

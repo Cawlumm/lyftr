@@ -1,4 +1,4 @@
-import { nextIncompleteSet } from './workoutSets'
+import { isOpenSet, nextIncompleteSet } from './workoutSets'
 
 export type SupersetRow = { superset_group?: number | null }
 type SetsRow = { sets: { completed?: boolean }[] }
@@ -109,7 +109,7 @@ export function nextSupersetTarget(exercises: (SupersetRow & SetsRow)[], exIdx: 
   }
   const steps = supersetSteps(exercises, g.start, g.end)
   const cur = steps.findIndex((t) => t.exIdx === exIdx && t.setIdx === setIdx)
-  const open = (t: SupersetTarget) => !exercises[t.exIdx].sets[t.setIdx]?.completed
+  const open = (t: SupersetTarget) => isOpenSet(exercises[t.exIdx].sets ?? [], t.setIdx)
   return steps.slice(cur + 1).find(open) ?? steps.slice(0, Math.max(cur, 0)).find(open) ?? null
 }
 

@@ -531,12 +531,12 @@ test.describe('Supersets', () => {
     await expect(logButton(dialog(page))).toHaveText('A1 done')
     await logButton(dialog(page)).click()
     await expect(switcherName(page)).toHaveAccessibleName(/^Exercises, 2 of 3, Barbell Row, Superset A, exercise 2 of 2/)
-    await expect(dialog(page).getByTestId('gym-announcement')).toHaveText('Next: Barbell Row, set 1')
+    await expect(dialog(page).getByTestId('gym-announcement')).toContainText('Next: Barbell Row, set 1')
     await expect(rest(page)).toHaveCount(0)
 
     await logButton(dialog(page)).click()
     await expect(switcherName(page)).toHaveAccessibleName(/^Exercises, 1 of 3, Bench Press, Superset A, exercise 1 of 2/)
-    await expect(dialog(page).getByTestId('gym-announcement')).toHaveText('Next: Bench Press, set 2')
+    await expect(dialog(page).getByTestId('gym-announcement')).toContainText('Next: Bench Press, set 2')
     await expect(rest(page)).toBeVisible()
     // Rest never takes the screen: the next set is already up.
     await expect(logButton(dialog(page))).toHaveText('A2 done')
@@ -623,7 +623,8 @@ test.describe('reduced motion', () => {
     await seed(page, { rest: true })
     await openGym(page, 1280)
       await logButton(dialog(page)).click()
-    await button(dialog(page), 'How to').click()
+    // The banner with the check is the list view's; the plate has its own strip.
+    await button(dialog(page), 'Show as a list').click()
     await page.getByRole('button', { name: 'Shorten rest by 15 seconds' }).click()
     const chip = page.getByTestId('rest-done-pulse')
     await expect(chip).toBeVisible()

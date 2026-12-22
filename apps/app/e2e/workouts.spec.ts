@@ -411,13 +411,15 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(logButton(page)).toBeVisible()
   })
 
-  test('gym mode opens on the set, with How to a page behind it', async ({ page }) => {
+  test('gym mode opens on the set, with How to in the place of the plate', async ({ page }) => {
     await seedGym(page, 'E2E Navigation Test', [ex('Squat', 'Legs', [set(1)])])
     await openGym(page)
     await expect(dialog(page).getByText('Reps').first()).toBeVisible()
 
     await button(page, 'How to').click()
-    await button(page, 'Back to your set').click()
+    await expect(dialog(page).getByTestId('how-to-view')).toBeVisible()
+    await button(page, 'Close').click()
+    await expect(dialog(page).getByTestId('how-to-view')).toHaveCount(0)
     await expect(logButton(page)).toBeVisible()
   })
 
@@ -485,8 +487,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     }, SESSION_KEY)).toBe(3)
   })
 
-  // #193: the rest panel used to float over the how-to's button. It is docked in-flow below it.
-  test('the rest panel on How to sits below the way back', async ({ page }) => {
+  // #193: the rest panel used to float over the how-to's button. It has its own place above it.
+  test('How to keeps the rest clock and the main button, and logging closes it', async ({ page }) => {
     await seedGym(page, 'E2E Rest Dock Test', [ex('Bench Press', 'Chest', [set(1), set(2)])])
     await page.addInitScript(() => localStorage.setItem('lyftr_rest_enabled', 'true'))
     await openGym(page)
@@ -495,8 +497,11 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     const skip = button(page, /^skip$/i)
     await expect(skip).toHaveCount(1)
-    const ctaBox = (await button(page, 'Back to your set').boundingBox())!
-    expect((await skip.boundingBox())!.y).toBeGreaterThanOrEqual(ctaBox.y + ctaBox.height)
+    const ctaBox = (await logButton(page).boundingBox())!
+    const skipBox = (await skip.boundingBox())!
+    expect(skipBox.y + skipBox.height).toBeLessThanOrEqual(ctaBox.y)
+    await logButton(page).click()
+    await expect(dialog(page).getByTestId('how-to-view')).toHaveCount(0)
   })
 
   test('gym mode restores phase after minimize and reopen', async ({ page }) => {
