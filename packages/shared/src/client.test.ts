@@ -1442,3 +1442,31 @@ describe('workoutAPI one-part edits', () => {
     expect(heard.mock.calls).toEqual([[7], [7], [7], [7], [7]])
   })
 })
+
+describe('bests, summaries and rounds', () => {
+  it('reads each from its own route', async () => {
+    const { client, seen } = recording()
+    await client.statsAPI.bests('2026-06-30')
+    await client.workoutAPI.summaries({ from: '2026-06-01', to: '2026-06-30', limit: 400 })
+    await client.workoutAPI.summary(7)
+    await client.programAPI.rounds(3, { offset: 12 })
+    expect(seen.map((s) => [s.method, s.url, s.params])).toEqual([
+      ['get', '/stats/bests', { date: '2026-06-30' }],
+      ['get', '/workouts/summaries', { from: '2026-06-01', to: '2026-06-30', limit: 400 }],
+      ['get', '/workouts/7/summary', undefined],
+      ['get', '/programs/3/rounds', { offset: 12 }],
+    ])
+  })
+
+  it('asks for exercise names in the reader\'s language', async () => {
+    const urls: any[] = []
+    const client = createClient(memStorage(), { getLocale: () => 'es' })
+    client.api.defaults.adapter = async (config: any) => {
+      urls.push(config.params)
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    await client.statsAPI.bests()
+    await client.workoutAPI.summaries()
+    expect(urls).toEqual([{ locale: 'es' }, { locale: 'es' }])
+  })
+})

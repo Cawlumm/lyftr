@@ -1,6 +1,7 @@
 package stores
 
 import (
+	"math"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -40,22 +41,11 @@ func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error
 	}
 	defer rows.Close()
 
-	type walk struct {
-		program  *models.Program
-		position map[int64]int // workout day id -> place in Days
-		low      int
-		over     bool
-	}
-	walks := make(map[int64]*walk, len(programs))
+	walks := make(map[int64]*roundWalk, len(programs))
+	of := make(map[int64]*models.Program, len(programs))
 	for i := range programs {
 		p := &programs[i]
-		w := &walk{program: p, position: map[int64]int{}, low: p.CurrentDayIndex}
-		for pos, d := range p.Days {
-			if !d.IsRestDay {
-				w.position[d.ID] = pos
-			}
-		}
-		walks[p.ID] = w
+		walks[p.ID], of[p.ID] = newRoundWalk(*p), p
 	}
 	for open := len(walks); open > 0 && rows.Next(); {
 		var pid, day int64
@@ -63,20 +53,54 @@ func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error
 			return err
 		}
 		w := walks[pid]
-		if w == nil || w.over {
+		if w == nil {
 			continue
 		}
-		pos, ok := w.position[day]
-		switch {
-		case !ok:
-		case pos < w.low:
-			w.low = pos
-			w.program.DoneDayIDs = append(w.program.DoneDayIDs, day)
-		case pos == w.low && len(w.program.DoneDayIDs) > 0:
-		default:
-			w.over = true
+		counted, ended := w.step(day)
+		if counted {
+			of[pid].DoneDayIDs = append(of[pid].DoneDayIDs, day)
+		}
+		if ended {
+			delete(walks, pid)
 			open--
 		}
 	}
 	return rows.Err()
 }
+
+// roundWalk goes back through a program's workouts and says where each round ends: the one rule,
+// for the round of now and for the past ones (program_rounds.go).
+type roundWalk struct {
+	position map[int64]int // workout day id -> place in Days
+	low      int           // the earliest place counted in this round, or where it is to start under
+	any      bool          // whether this round holds a day yet
+}
+
+func newRoundWalk(p models.Program) *roundWalk {
+	w := &roundWalk{position: map[int64]int{}, low: p.CurrentDayIndex}
+	for pos, d := range p.Days {
+		if !d.IsRestDay {
+			w.position[d.ID] = pos
+		}
+	}
+	return w
+}
+
+// step takes the next older workout's day. counted: it adds a day to the round being walked.
+// ended: it does not belong to that round, which is over; call next before stepping it again.
+func (w *roundWalk) step(day int64) (counted, ended bool) {
+	pos, ok := w.position[day]
+	switch {
+	case !ok:
+	case pos < w.low:
+		w.low, w.any = pos, true
+		return true, false
+	case pos == w.low && w.any:
+	default:
+		return false, true
+	}
+	return false, false
+}
+
+// next starts the round before the one that ended: any day may be its last.
+func (w *roundWalk) next() { w.low, w.any = math.MaxInt, false }

@@ -56,6 +56,10 @@ export interface ServerInfo {
   workout_edits?: boolean
   // Optional: an older server ignores plates, food_hidden and less_motion.
   synced_preferences?: boolean
+  // Optional: an older server has no /stats/bests, /workouts/summaries or /programs/:id/rounds.
+  best_sets?: boolean
+  workout_summaries?: boolean
+  program_rounds?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -276,7 +280,7 @@ const CHANGES_HISTORY = /^\/(workouts(\/\d+(\/(exercises\/\d+\/)?sets(\/\d+)?)?)
 // here keeps `locale` off every other request, so a URL a test or proxy matches on is
 // the one the API method wrote.
 // /exercises/last-sets is numbers only.
-const LOCALIZED_PATH = /^\/(exercises(?!\/last-sets)|workouts|programs|stats\/(year|progress)|food\/(search|barcode))(\/|$)/
+const LOCALIZED_PATH = /^\/(exercises(?!\/last-sets)|workouts|programs|stats\/(year|progress|bests)|food\/(search|barcode))(\/|$)/
 
 export function createClient(
   storage: StorageAdapter,
@@ -530,6 +534,10 @@ export function createClient(
   }
 
   const workoutAPI = {
+    // Workouts as a list draws them, newest first, by their own day; 50 unless `limit` (to 400).
+    summaries: (params?: { from?: string; to?: string; limit?: number; offset?: number }) =>
+      api.get<{ data: types.WorkoutSummary[] }>('/workouts/summaries', { params, ...listTimeout(params?.limit) }).then(unwrap),
+    summary: (id: number) => api.get<{ data: types.WorkoutSummary }>(`/workouts/${id}/summary`).then(unwrap),
     // One part of a finished workout at a time; two changes to one field leave the later one.
     // Moving it (`started_at`) records this device's offset unless the offset is named.
     updateInfo: (id: number, data: types.UpdateWorkoutInfoRequest) =>
@@ -695,6 +703,9 @@ export function createClient(
   type Change = { data: types.ProgramChange }
 
   const programAPI = {
+    // A program's rounds, newest first; 12 unless `limit` (to 52).
+    rounds: (id: number, params?: { limit?: number; offset?: number }) =>
+      api.get<{ data: types.ProgramRounds }>(`/programs/${id}/rounds`, { params }).then(unwrap),
     list:   (params?: { limit?: number; offset?: number; q?: string }) => api.get<{ data: types.Program[] }>('/programs', { params }).then(unwrap),
     get:    (id: number) => api.get<{ data: types.Program }>(`/programs/${id}`).then(unwrap),
     create: (data: any) => api.post<{ data: types.Program }>('/programs', data).then(unwrap),
@@ -746,6 +757,9 @@ export function createClient(
   }
 
   const statsAPI = {
+    // The best set really lifted for every exercise, around `date` (the device's today). Says
+    // whose it is, to be kept on the phone as "last time" is.
+    bests: (date?: string) => api.get<{ data: types.BestsAnswer }>('/stats/bests', { params: date ? { date } : undefined }).then(unwrap),
     // Totals per week and the most-done lifts for the last year. `date` is the device's today.
     progress: (date?: string) => api.get<{ data: types.TrainingProgress }>('/stats/progress', { params: date ? { date } : undefined }).then(unwrap),
     year: (year?: number) =>

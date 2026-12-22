@@ -45,6 +45,9 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"usual_food":             true,
 		"workout_edits":          true,
 		"synced_preferences":     true,
+		"best_sets":              true,
+		"workout_summaries":      true,
+		"program_rounds":         true,
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
 	if config.C.InviteCode != "" {

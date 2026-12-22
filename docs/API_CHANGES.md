@@ -14,6 +14,14 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Best sets, workout summaries and program rounds (additive)
+
+`GET /api/v1/stats/bests?date=YYYY-MM-DD` (the reader's today; without it the account's zone decides) answers `{"user_id", "date", "exercises"}`, one for every exercise with a working set that has reps: `{"exercise_id", "name", "equipment", "bodyweight", "best_set", "heaviest", "now"?, "ago_4"?, "ago_12"?, "ago_52"?, "sets_4", "sets_12", "sets_52"}`, each set `{"weight", "reps", "day"}` as lifted. Best is the exercise page's Best set. `now` is of the 28 days up to `date`; `ago_N` of the 28 days around the day N weeks before (14 before it to 13 after); `sets_N` counts the last N weeks. `GET /info`: `"best_sets": true`.
+
+`GET /api/v1/workouts/summaries?from&to&limit&offset` (days inclusive, both optional, by each workout's own day; a bad one is `400 INVALID_FROM_DATE` or `INVALID_TO_DATE`; limit 50, at most 400) lists, newest first, `{"id", "name", "day", "duration", "program_id"?, "program_day_id"?, "exercises": [{"exercise_id", "sets"}], "volume_lbs", "cardio_seconds"?, "cardio_meters"?, "bests": [{"exercise_id", "name", "set_id", "weight", "reps"}]}`. `GET /api/v1/workouts/:id/summary` is one of them. `bests` is at most one set an exercise: the workout's Best set when it beats that of every earlier workout; the first workout of an exercise has none, and editing, adding or deleting an older workout changes the answer. `GET /info`: `"workout_summaries": true`.
+
+`GET /api/v1/programs/:id/rounds?offset&limit` (limit 12, at most 52) answers `{"rounds": [{"began", "current", "workouts": [{"workout_id", "program_day_id", "day"}]}], "more"}`, newest round first, its workouts oldest first. A round ends where `done_day_ids` says it does, over the days as they are ordered now. A removed or resting day keeps its place in finished rounds; a day cleared for good (30 days after removal) no longer marks where rounds end. `GET /info`: `"program_rounds": true`.
+
 ## Settings: plates, hidden food, less motion (additive)
 
 `GET` and `PUT /settings` gain `plates_lbs` and `plates_kg` (`{"bar": 45, "sizes": [45, 35, 25, 10, 5, 2.5]}`, in that unit), `food_hidden` and `less_motion`. An account that never set them reads the standard sets and `false`. As with every setting, a field not sent is left alone; a plate set is replaced whole, kept largest first with each size once (bar 0 to 200, up to 20 sizes above 0). Hiding food deletes nothing. The JSON export's `settings` gains the four. `GET /info` advertises `"synced_preferences": true`.
