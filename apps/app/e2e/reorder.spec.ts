@@ -243,8 +243,7 @@ test.describe('Reorder exercises (#166)', () => {
     await page.evaluate((k) => localStorage.removeItem(k), SESSION_KEY)
   })
 
-  // react-native-web reports onLayout only on resize, so a card that only moved never re-reports
-  // where it is: the jump must still land on the exercise, not on its old slot.
+  // The jump must land on the exercise, not on its old slot.
   test('jumping to an exercise after a reorder scrolls to that exercise', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const [a, b, c] = exercises
@@ -267,8 +266,10 @@ test.describe('Reorder exercises (#166)', () => {
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
 
-    // The step pills: the second is now C.
-    await page.getByRole('button', { name: c.name }).first().click()
+    // All exercises, from the workout's menu: the second is now C.
+    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByRole('menuitem', { name: 'All exercises' }).click()
+    await page.getByRole('button', { name: new RegExp(`^2\\. ${c.name},`) }).click()
     const title = page.getByText(c.name, { exact: true }).last()
     await expect.poll(async () => (await title.boundingBox())?.y ?? -1).toBeGreaterThan(150)
     await expect.poll(async () => (await title.boundingBox())?.y ?? 9999).toBeLessThan(400)

@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import {
   applyDurationInput, type DurationEdit, durationEditOf,
-  metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
+  distanceUnitLabel, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
   useTranslation, type TrackingType,
 } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
@@ -74,10 +74,13 @@ export function parseField(field: SetField, text: string, unit: string): number 
 const CELL_COMFORTABLE = 'min-h-11 w-full rounded-lg border px-2 py-2 text-center font-sans text-base text-tx-primary'
 const CELL_NARROW = 'min-h-11 w-full rounded-lg border px-1 py-2 text-center font-sans text-sm text-tx-primary'
 const CELL_COMPACT = 'min-h-9 w-full rounded-lg border px-2 py-1 text-center font-sans text-sm text-tx-primary'
+// The gym list: the number alone, large, with its unit beside it, in the order of the plate.
+const CELL_PLATE = 'min-h-11 min-w-0 flex-1 bg-transparent px-1 py-1 text-right font-display text-xl text-tx-primary'
+const PLATE_ORDER: SetField[] = ['weight', 'distance', 'reps', 'duration']
 
 export interface SetFieldsHandle {
-  /** Focus the row's first input (the previous row's "next" key lands here). */
-  focus: () => void
+  /** Focus the row's first input (the previous row's "next" key lands here), or the one named. */
+  focus: (field?: SetField) => void
 }
 
 interface Props {
@@ -97,14 +100,20 @@ interface Props {
   inputAccessoryViewID?: string
   /** The last field's "next" key. Absent means the key reads Done. */
   onNext?: () => void
+  /** `plate` is the gym screen's list. */
+  look?: 'plate'
+  onFocus?: () => void
 }
 
 // A set's inputs for an exercise's tracking type, and nothing else: no set number, no done
 // button. Every screen that logs or edits a set renders this; none branches on the type.
 export const SetFields = forwardRef<SetFieldsHandle, Props>(function SetFields(props, ref) {
-  const fields = setFieldColumns(props.type)
+  const columns = setFieldColumns(props.type)
+  const fields = props.look === 'plate' ? PLATE_ORDER.filter((f) => columns.includes(f)) : columns
   const refs = useRef<(TextInputInstance | null)[]>([])
-  useImperativeHandle(ref, () => ({ focus: () => refs.current[0]?.focus() }), [])
+  const order = useRef(fields)
+  order.current = fields
+  useImperativeHandle(ref, () => ({ focus: (field) => refs.current[Math.max(0, field ? order.current.indexOf(field) : 0)]?.focus() }), [])
   return <RowFields {...props} fields={fields} refs={refs} />
 })
 
@@ -113,7 +122,7 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext }: RowProps) {
+function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext, look, onFocus }: RowProps) {
   const { colors, accent } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
@@ -134,14 +143,17 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           accessibilityLabel: labels?.[field],
           accessibilityHint: field === 'duration' ? t('workouts.form.timeHint') : undefined,
           editable: !disabled && !locked,
-          className: `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
-          selectOnFocus: compact,
+          className: look ? CELL_PLATE : `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
+          selectOnFocus: compact || !!look,
+          onFocus,
           inputAccessoryViewID,
           onNext: advance,
         }
+        const suffix = !look || field === 'duration' ? '' : field === 'reps' ? t('gym.list.reps')
+          : field === 'weight' ? unit : unit ? distanceUnitLabel(unit) : ''
         return (
-          <View key={field} className={`min-w-0 ${single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
-            <UnitLock locked={locked} className="w-full">
+          <View key={field} className={`min-w-0 ${look ? 'flex-row items-center' : single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
+            <UnitLock locked={locked} className={look ? 'min-w-0 flex-1' : 'w-full'}>
             {field === 'duration'
               ? <DurationCell {...common} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} />
               : (
@@ -154,6 +166,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                 />
               )}
             </UnitLock>
+            {suffix ? <Text maxFontSizeMultiplier={1.4} className="font-sans-semibold text-[13px] text-tx-secondary">{suffix}</Text> : null}
           </View>
         )
       })}
@@ -172,12 +185,14 @@ interface CellProps {
   selectOnFocus: boolean
   inputAccessoryViewID?: string
   onNext?: () => void
+  onFocus?: () => void
 }
 
 function cellProps(p: CellProps) {
   return {
     ref: p.inputRef,
     editable: p.editable,
+    onFocus: p.onFocus,
     returnKeyType: p.onNext ? ('next' as const) : ('done' as const),
     submitBehavior: p.onNext ? ('submit' as const) : ('blurAndSubmit' as const),
     onSubmitEditing: p.onNext,

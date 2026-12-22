@@ -75,6 +75,10 @@
         "customLabel": "Segundos de descanso personalizados",
         "decrease": "Reducir el descanso en 5 segundos",
         "increase": "Aumentar el descanso en 5 segundos"
+      },
+      "lessMotion": {
+        "label": "Menos movimiento al entrenar",
+        "description": "Sin vuelos ni discos que ruedan, solo la pequeña caída"
       }
     },
     "targets": {
@@ -1221,7 +1225,7 @@
   },
   "workouts": {
     "keepAwakeUnavailable": "La pantalla puede apagarse durante tu entrenamiento. Abre Lyftr por HTTPS para mantenerla encendida.",
-    "defaultName": "Entrenamiento — {{date}}",
+    "defaultName": "Entrenamiento del {{date}}",
     "stats": {
       "total": "Total",
       "logged": "registrados",
@@ -1564,7 +1568,6 @@
       "restHint": "Cambiar el descanso",
       "restOff": "Sin descanso",
       "add": "Agregar ejercicio",
-      "addTo": "Agregar a {{name}}",
       "choose": "Elegir este",
       "swapTo": "Cambiar por este"
     }
@@ -1673,7 +1676,33 @@
     "view": {
       "list": "Ver como lista",
       "plate": "Ver serie por serie",
-      "short": "Lista"
+      "short": "Lista",
+      "plateShort": "Disco"
+    },
+    "best": {
+      "title": "Tu mejor marca",
+      "was": "antes {{value}}",
+      "line": "Tu mejor marca: {{value}}"
+    },
+    "done": {
+      "title": "{{name}} terminado",
+      "up": "{{amount}} más",
+      "down": "{{amount}} menos",
+      "upReps_one": "{{count}} rep más",
+      "upReps_many": "{{count}} reps más",
+      "upReps_other": "{{count}} reps más",
+      "downReps_one": "{{count}} rep menos",
+      "downReps_many": "{{count}} reps menos",
+      "downReps_other": "{{count}} reps menos",
+      "same": "igual que la última vez",
+      "open": "Ver sus series"
+    },
+    "list": {
+      "options": "Opciones, {{set}}, {{name}}",
+      "more": "Más, {{name}}",
+      "addSet": "Agregar serie, {{name}}",
+      "remove": "Quitar {{name}}",
+      "reps": "reps"
     }
   },
   "exercises": {

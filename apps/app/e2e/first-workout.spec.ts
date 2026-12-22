@@ -91,7 +91,6 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
       await expect(ticked(page)).toHaveCount(n)
     }
     sets += count
-    if (i < exercises - 1) await press(page, 'Next')
   }
   await finish(page)
 

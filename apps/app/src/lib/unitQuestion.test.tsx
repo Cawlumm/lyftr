@@ -207,6 +207,7 @@ it('gym mode: the main button asks for the unit before it opens the weight for t
 })
 
 it('gym mode plate takes nothing until the unit is known, then keep what was typed', async () => {
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'gym' } }))
   useWorkoutSession.setState({ session: session(), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
   await render(<GymModeWorkout />)
   expect(screen.getByLabelText('Weight', { includeHiddenElements: true }).props.editable).toBe(false)

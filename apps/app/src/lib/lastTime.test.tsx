@@ -8,7 +8,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 import { createElement } from 'react'
 import { render, screen } from '@testing-library/react-native'
 import type { OutboxEntry, ProgramDay, Program } from '@lyftr/shared'
-import { ActiveExerciseCard } from '../components/workouts/ActiveExerciseCard'
+import { SetList, type SetListActions } from '../components/workouts/gym/SetList'
 import { client, useAuthStore, useLastSets, useServerStore, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from './lyftr'
 import { newSessionExercise } from './sessionExercise'
 import { startProgramDay } from './startProgramDay'
@@ -44,17 +44,13 @@ it('takes a workout still waiting to upload as the last time, only for its own a
   expect(weightOfNewRow()).toBe(200)
 })
 
-it('writes last time under the set, and nothing in an unknown unit', async () => {
-  const noop = jest.fn()
-  const card = createElement(ActiveExerciseCard, {
-    index: 0, ex: newSessionExercise(exercise), isActive: true, isLast: true, wUnit: 'lb', weightUnit: 'lbs' as const,
-    onCardLayout: noop, onRemoveExercise: noop, onNotesChange: noop, onAddSet: noop, onRemoveSet: noop, onSetWarmup: noop,
-    onSetRpe: noop, onUpdateSet: noop, onCompleteSet: noop, onJumpToExercise: noop, onRequestFinish: noop,
-  })
+it('writes last time in the set\'s row of the list, and nothing in an unknown unit', async () => {
   useSettingsStore.setState({ loaded: true, loadFailed: false })
-  const view = await render(card)
+  useWorkoutSession.getState().startSession('T', [newSessionExercise(exercise)])
+  const actions = { menu: () => [] } as unknown as SetListActions
+  const view = await render(createElement(SetList, { unit: 'lb', actions }))
   expect(screen.getByTestId('last-time')).toHaveTextContent('Last time 185 lb × 8')
-  await view.rerender(createElement(ActiveExerciseCard, { ...card.props, wUnit: '' }))
+  await view.rerender(createElement(SetList, { unit: '', actions }))
   expect(screen.queryByTestId('last-time')).toBeNull()
 })
 

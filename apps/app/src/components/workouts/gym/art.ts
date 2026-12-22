@@ -25,3 +25,10 @@ export const SET = {
   pale: require('../../../../assets/gym/set-pale.webp'),
   night: require('../../../../assets/gym/set-night.webp'),
 } as const
+
+/** A ticked set in the list: the plate face on (228 px, drawn 34). */
+export const DISC = {
+  bright: require('../../../../assets/gym/disc-bright.webp'),
+  blue: require('../../../../assets/gym/disc-blue.webp'),
+  cream: require('../../../../assets/gym/disc-cream.webp'),
+} as const

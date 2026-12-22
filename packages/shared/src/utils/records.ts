@@ -1,4 +1,4 @@
-import type { ActiveSessionExercise, ActiveSessionSet, ExerciseSummary } from '../types'
+import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet, ExerciseSummary } from '../types'
 import { countsForWeightStats, setInputs, trackingTypeOf } from './trackingType'
 
 // "Best" is the history page's Best set, which the server defines (rollups in
@@ -9,7 +9,7 @@ const EPLEY_MAX_REPS = 12
 const epley = (weight: number, reps: number) => Math.round((reps <= 1 ? weight : weight * (1 + reps / 30)) * 100) / 100
 
 export type BestAnswer = 'best' | 'no' | 'unknown'
-export type KnownBest = Pick<ExerciseSummary, 'bodyweight' | 'best_set'>
+export type KnownBest = Pick<ExerciseSummary, 'bodyweight'> & { best_set: (Pick<NonNullable<ExerciseSummary['best_set']>, 'weight' | 'reps'> & Partial<NonNullable<ExerciseSummary['best_set']>>) | null }
 
 interface Lift { weight: number; reps: number }
 
@@ -54,4 +54,56 @@ export function isBest(
   if (matched) return 'no'
   if (!known?.best_set) return 'unknown'
   return beatsSet(lift, known.best_set, bodyweight) ? 'best' : 'no'
+}
+
+// The sets of the running workout that are marked as a new best, as "exIdx:setIdx": for each
+// exercise the first one ticked, in the order ticked, that beats what was held before today. So an
+// exercise has at most one, and it is the same one however often it is asked. Nothing held for an
+// exercise, or no history of it, marks nothing: a first time is not a record.
+export function newBestSets(
+  session: Pick<ActiveSession, 'exercises' | 'logged'>,
+  known: (exerciseId: number) => KnownBest | undefined | null,
+): Set<string> {
+  const logged = session.logged ?? []
+  const order = (s: ActiveSessionSet) => {
+    const at = s.log_id ? logged.indexOf(s.log_id) : -1
+    return at < 0 ? logged.length : at
+  }
+  const first = new Map<number, { key: string; at: number }>()
+  session.exercises.forEach((row, exIdx) => {
+    const held = known(row.exercise_id)
+    const best = held?.best_set
+    const inputs = setInputs(trackingTypeOf(row.exercise))
+    if (!held || !best || !inputs.reps) return
+    row.sets.forEach((s, setIdx) => {
+      const lift = liftOf(s)
+      if (!s.completed || !countsForWeightStats({ reps: lift.reps, is_warmup: s.is_warmup })) return
+      if (!held.bodyweight && lift.weight <= 0) return
+      if (!beatsSet(lift, best, held.bodyweight)) return
+      const at = order(s)
+      const so = first.get(row.exercise_id)
+      if (!so || at < so.at) first.set(row.exercise_id, { key: `${exIdx}:${setIdx}`, at })
+    })
+  })
+  return new Set([...first.values()].map((f) => f.key))
+}
+
+export interface AgainstLast {
+  /** Today's best working set of the exercise, as it will be saved. */
+  top: { weight: number; reps: number }
+  /** The last time's; absent when there is none to hold it against. */
+  was?: { weight: number; reps: number }
+}
+
+// What a finished exercise is compared by: its best working set against last time's.
+export function againstLast(row: ActiveSessionExercise, last?: readonly { weight: number; reps: number; is_warmup?: boolean }[]): AgainstLast | null {
+  const inputs = setInputs(trackingTypeOf(row.exercise))
+  if (!inputs.reps) return null
+  const bodyweight = !inputs.weight
+  const top = (lifts: Lift[]) => lifts.reduce<Lift | undefined>((a, b) => (!a || beatsSet(b, a, bodyweight) ? b : a), undefined)
+  const counts = (reps: number, is_warmup?: boolean) => countsForWeightStats({ reps, is_warmup })
+  const today = top(row.sets.filter((s) => s.completed && counts(liftOf(s).reps, s.is_warmup)).map(liftOf))
+  if (!today) return null
+  const was = top((last ?? []).filter((s) => counts(s.reps, s.is_warmup)).map((s) => ({ weight: s.weight, reps: s.reps })))
+  return { top: today, ...(was && { was }) }
 }

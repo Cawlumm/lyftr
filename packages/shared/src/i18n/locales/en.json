@@ -75,6 +75,10 @@
         "customLabel": "Custom rest seconds",
         "decrease": "Decrease rest by 5 seconds",
         "increase": "Increase rest by 5 seconds"
+      },
+      "lessMotion": {
+        "label": "Less movement in workouts",
+        "description": "No flights or rolling plates, only the small drop"
       }
     },
     "targets": {
@@ -1183,7 +1187,7 @@
   },
   "workouts": {
     "keepAwakeUnavailable": "The screen may turn off during your workout. Open Lyftr over HTTPS to keep it awake.",
-    "defaultName": "Workout — {{date}}",
+    "defaultName": "Workout {{date}}",
     "stats": {
       "total": "Total",
       "logged": "logged",
@@ -1514,7 +1518,6 @@
       "restHint": "Change the rest length",
       "restOff": "Rest off",
       "add": "Add exercise",
-      "addTo": "Add to {{name}}",
       "choose": "Choose this one",
       "swapTo": "Swap to this one"
     }
@@ -1620,7 +1623,31 @@
     "view": {
       "list": "Show as a list",
       "plate": "Show one set at a time",
-      "short": "List"
+      "short": "List",
+      "plateShort": "Plate"
+    },
+    "best": {
+      "title": "Your best yet",
+      "was": "was {{value}}",
+      "line": "Best yet: {{value}}"
+    },
+    "done": {
+      "title": "{{name}} done",
+      "up": "up {{amount}}",
+      "down": "down {{amount}}",
+      "upReps_one": "up {{count}} rep",
+      "upReps_other": "up {{count}} reps",
+      "downReps_one": "down {{count}} rep",
+      "downReps_other": "down {{count}} reps",
+      "same": "same as last time",
+      "open": "Show its sets"
+    },
+    "list": {
+      "options": "Options, {{set}}, {{name}}",
+      "more": "More, {{name}}",
+      "addSet": "Add set, {{name}}",
+      "remove": "Remove {{name}}",
+      "reps": "reps"
     }
   },
   "exercises": {

@@ -4,13 +4,12 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
 import {
-  ArrowUpDown, ChevronDown, Dumbbell, Ellipsis, Flag, Layers,
-  LayoutList, Link2, List, MoreVertical, Play, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
+  ArrowUpDown, ChevronDown, CircleDot, Ellipsis, Flag,
+  LayoutList, Link2, List, MoreVertical, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, displayWeight, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  formatTarget, planTarget, setInputs, trackingTypeOf,
-  exerciseSteps, currentRound, groupColorIndex, restLabel, totalRounds,
+  useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  groupColorIndex, restLabel,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetButton, type MenuItem } from '../ui'
@@ -20,16 +19,18 @@ import { RestSheet } from './gym/RestSheet'
 import { pairLive } from '../../lib/pairLiveSession'
 import { UnitAsk } from '../settings/UnitQuestion'
 import { ExercisePicker } from './ExercisePicker'
+import { ReorderExercisesSheet } from './ReorderExercisesSheet'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock } from './GymProgress'
 import { SwapExercisePicker } from './SwapExercisePicker'
 import { MainButton } from './gym/MainButton'
 import { HollowPlate } from './gym/SetPlate'
-import { ExercisePage } from './gym/ExercisePage'
+import { ExercisePage, type ListRequests } from './gym/ExercisePage'
 import { GymFrame } from './GymFrame'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { swallowEscapeKeyup } from '../ui/overlay'
-import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useBreakpoint } from '../../lib/useBreakpoint'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
 import { finishWorkout } from '../../lib/finishWorkout'
 import { leaveFinishedWorkout } from '../../lib/leaveFinishedWorkout'
@@ -37,8 +38,8 @@ import { sessionFinishLine } from './finishSummaryLine'
 import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useTheme } from '../../theme/useTheme'
-import { groupOf, nextSupersetTarget, nextOpenExercise, cursorSet, roundRest, numericRange } from '@lyftr/shared'
-import { muscleLabel, equipmentLabel, categoryLabel } from '../../utils/exerciseUtils'
+import { groupOf, nextSupersetTarget, nextOpenExercise, cursorSet, roundRest } from '@lyftr/shared'
+import { muscleLabel } from '../../utils/exerciseUtils'
 import { SupersetSheet, useGroupColors } from './superset'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 
@@ -67,8 +68,8 @@ const webNotes = (exIdx: number, notes: string, onSave: (i: number, v: string) =
   },
 }) as object
 
-// The full-screen workout: the plate, one set at a time, with each exercise's how-to a page
-// behind it. Rendered by the workouts/active screen while the layout pref is 'gym'.
+// The full-screen workout: the plate, one set at a time, or every set as a list, with the same top
+// line, rest strip and main button. Side by side on a wide window.
 function ExerciseNotes({ exIdx, notes, onSave, onDraft }: { exIdx: number; notes: string; onSave: (i: number, v: string) => void; onDraft: (text: string) => void }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
@@ -86,10 +87,7 @@ function ExerciseNotes({ exIdx, notes, onSave, onDraft }: { exIdx: number; notes
 }
 
 
-export function GymModeWorkout({ onList }: {
-  /** Switches to the list view, at the same exercise. */
-  onList?: () => void
-}) {
+export function GymModeWorkout() {
   // Also re-renders on a language switch for the labels read from the catalog.
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
@@ -99,6 +97,7 @@ export function GymModeWorkout({ onList }: {
   const activeSetIdx = useWorkoutSession((s) => s.gymSetIdx)
   const setGymState = useWorkoutSession((s) => s.setGymState)
   const removeSet = useWorkoutSession((s) => s.removeSet)
+  const addSet = useWorkoutSession((s) => s.addSet)
   const setWarmup = useWorkoutSession((s) => s.setWarmup)
   const setRpe = useWorkoutSession((s) => s.setRpe)
   const removeExercise = useWorkoutSession((s) => s.removeExercise)
@@ -117,6 +116,9 @@ export function GymModeWorkout({ onList }: {
   const setExerciseRest = useWorkoutSession((s) => s.setExerciseRest)
 
   const settings = useSettingsStore((s) => s.settings)
+  const setWorkoutLayout = useSettingsStore((s) => s.setWorkoutLayout)
+  const { lg: wide } = useBreakpoint()
+  const list = settings.workout_layout === 'list'
   const shownUnit = useDisplayUnit()
   const wUnit = weightShort(shownUnit)
   const { colors, accent } = useTheme()
@@ -124,7 +126,7 @@ export function GymModeWorkout({ onList }: {
   const pathname = usePathname()
   const [confirmFinish, setConfirmFinish] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const [confirmRemove, setConfirmRemove] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState<number | null>(null)
   const [showPicker, setShowPicker] = useState(false)
   const [swapFor, setSwapFor] = useState<number | null>(null)
   // Set by the exercises sheet's Add, and acted on once the sheet has gone.
@@ -140,6 +142,10 @@ export function GymModeWorkout({ onList }: {
   // The set on the plate, told by the exercise page, for the menu that acts on it.
   const [shownIdx, setShownIdx] = useState(0)
   const [supersetOpen, setSupersetOpen] = useState(false)
+  // The list's own reorder: it has no sheet of exercises to go back to.
+  const [reordering, setReordering] = useState(false)
+  // The neighbour a tap between two exercises offers to pair with.
+  const [preselect, setPreselect] = useState<number | undefined>(undefined)
   // On web, a jump unmounts the control focus would go back to, so focus is put on its
   // counterpart instead of falling to the page.
   const switcherRef = useRef<PressableInstance>(null)
@@ -175,6 +181,9 @@ export function GymModeWorkout({ onList }: {
     return () => clearTimeout(timer)
   }, [])
 
+  // What was best before today, for the moment of a new one. Silent when it does not come.
+  useEffect(() => { void useBests.getState().sync() }, [])
+
   // Clamp a stale activeIdx that points past the list (e.g. after removing the last
   // exercise) HERE in an effect — never during render. Correcting store state inside the
   // render body throws "state update in render" and can spin a reload loop.
@@ -209,10 +218,11 @@ export function GymModeWorkout({ onList }: {
     if (pathname === '/workouts/active') router.replace('/workouts')
   }
 
-  const handleRemoveExercise = () => {
-    removeExercise(activeIdx)
-    setGymState('exercise', Math.max(0, Math.min(activeIdx, session.exercises.length - 2)), 0)
+  const handleRemoveExercise = (i: number) => {
+    removeExercise(i)
+    setGymState('exercise', Math.max(0, Math.min(i < activeIdx ? activeIdx - 1 : activeIdx, session.exercises.length - 2)), 0)
   }
+  const askRemove = (i: number) => (session.exercises[i]?.sets.some((s) => s.completed) ? setConfirmRemove(i) : handleRemoveExercise(i))
 
   const addExerciseFromPicker = (exercise: Exercise) => {
     addExercise(newSessionExercise(exercise))
@@ -258,19 +268,19 @@ export function GymModeWorkout({ onList }: {
         onCancel={() => setConfirmCancel(false)}
       />
       <ConfirmSheet
-        open={confirmRemove}
+        open={confirmRemove != null}
         icon={Trash2} destructive
         title={t('gym.removeConfirm.title')}
-        message={t('gym.removeConfirm.message', { name: session.exercises[activeIdx]?.exercise.name ?? '', count: session.exercises[activeIdx]?.sets.filter((st) => st.completed).length ?? 0 })}
+        message={t('gym.removeConfirm.message', { name: session.exercises[confirmRemove ?? activeIdx]?.exercise.name ?? '', count: session.exercises[confirmRemove ?? activeIdx]?.sets.filter((st) => st.completed).length ?? 0 })}
         confirmLabel={t('gym.removeConfirm.confirm')} cancelLabel={t('workouts.active.keepGoing')}
-        onConfirm={() => { setConfirmRemove(false); handleRemoveExercise() }}
-        onCancel={() => setConfirmRemove(false)}
+        onConfirm={() => { const i = confirmRemove; setConfirmRemove(null); if (i != null) handleRemoveExercise(i) }}
+        onCancel={() => setConfirmRemove(null)}
       />
       {showPicker ? (
         <ExercisePicker
           selectedIds={session.exercises.map((e) => e.exercise_id)}
           onSelect={addExerciseFromPicker}
-          howToAction={session.name ? t('workouts.howTo.addTo', { name: sessionTitle(session) }) : undefined}
+          howToAction={t('gym.plate.add')}
           onClose={() => setShowPicker(false)}
         />
       ) : null}
@@ -289,15 +299,24 @@ export function GymModeWorkout({ onList }: {
         onAdd={() => { addAfterSheet.current = true; setExercisesSheet(null) }}
         onClosed={() => { if (addAfterSheet.current) { addAfterSheet.current = false; setShowPicker(true) } }}
       />
+      <ReorderExercisesSheet
+        open={reordering}
+        names={session.exercises.map((e) => e.exercise.name)}
+        rowKeys={occurrenceKeys(session.exercises.map((e) => e.exercise_id))}
+        groups={session.exercises.map((e) => e.superset_group)}
+        onMove={moveExercise}
+        onClose={() => setReordering(false)}
+      />
       {swapFor != null ? <SwapExercisePicker exIdx={swapFor} onClose={() => setSwapFor(null)} /> : null}
       <SupersetSheet
         visible={supersetOpen}
         currentName={session.exercises[activeIdx]?.exercise.name ?? ''}
         currentIndex={activeIdx}
         candidates={pairCandidates}
+        preselect={preselect}
         restLabel={restLabel(session.exercises[activeIdx]?.rest_seconds ?? settings.rest_seconds_default ?? 90)}
         onCreate={pairExercise}
-        onClose={() => setSupersetOpen(false)}
+        onClose={() => { setSupersetOpen(false); setPreselect(undefined) }}
       />
       {/* iOS Done bar above the numeric keyboard (the reps/weight NumberFields link it). */}
       <KeyboardDoneAccessory />
@@ -317,16 +336,18 @@ export function GymModeWorkout({ onList }: {
   const pairExercise = (partner: number) => {
     const rows = session.exercises
     setSupersetOpen(false)
+    setPreselect(undefined)
     if (!pairLive(activeIdx, partner).length && groupOf(useWorkoutSession.getState().session!.exercises, activeIdx) == null) return
     announce(t('workouts.superset.linkedA11y', { a: rows[activeIdx].exercise.name, b: rows[partner].exercise.name }))
   }
 
   // Taking one member out: split after it, and before it when it is not the first.
-  const removeFromSuperset = () => {
-    if (!activeGroup) return
-    const names = { a: session.exercises[activeIdx].exercise.name, b: session.exercises[activeIdx + 1]?.exercise.name ?? session.exercises[activeIdx - 1]?.exercise.name ?? '' }
-    if (activeIdx < activeGroup.end) unlinkFromNext(activeIdx)
-    if (activeIdx > activeGroup.start) unlinkFromNext(activeIdx - 1)
+  const removeFromSuperset = (i: number) => {
+    const group = groupOf(session.exercises, i)
+    if (!group) return
+    const names = { a: session.exercises[i].exercise.name, b: session.exercises[i + 1]?.exercise.name ?? session.exercises[i - 1]?.exercise.name ?? '' }
+    if (i < group.end) unlinkFromNext(i)
+    if (i > group.start) unlinkFromNext(i - 1)
     announce(t('workouts.superset.unlinkedA11y', names))
   }
   const closeNote = () => {
@@ -338,6 +359,34 @@ export function GymModeWorkout({ onList }: {
   }
   // The exercise whose rest follows the set on screen: in a superset, the round's last member.
   const openRest = () => setRestFor(roundRest(session.exercises, activeIdx, Math.max(0, shownIdx)).sourceExIdx)
+  // The list's rows ask about their own exercise, which becomes the one the button is about.
+  const at = (i: number, setIdx?: number) => setGymState('exercise', i, setIdx ?? cursorSet(session.exercises[i]?.sets ?? []))
+  const requests: ListRequests = {
+    onOptions: (i, setIdx) => { at(i, setIdx); setOptionsFor(setIdx) },
+    menu: (i) => {
+      const item = session.exercises[i]
+      if (!item) return []
+      const group = groupOf(session.exercises, i)
+      return [
+        { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: () => { at(i); setRestFor(roundRest(session.exercises, i, 0).sourceExIdx) } },
+        ...(group
+          ? [{ label: t('workouts.superset.menuRemove', { letter: group.letter }), icon: Unlink2, onSelect: () => removeFromSuperset(i) }]
+          : session.exercises.length > 1
+            ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { at(i); setSupersetOpen(true) } }]
+            : []),
+        ...(item.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(i) }] : []),
+        { label: t('gym.removeExercise'), icon: Trash2, destructive: true, separated: true, onSelect: () => askRemove(i) },
+      ]
+    },
+    onHowTo: (i) => { at(i); setGymState('exercise-info', i, useWorkoutSession.getState().gymSetIdx) },
+    onOpen: (i) => at(i),
+    onAddSet: (i) => { haptic.tap(); addSet(i) },
+    onRemoveExercise: askRemove,
+    onPair: (i) => { at(i); setPreselect(i + 1); setSupersetOpen(true) },
+    onAddExercise: () => setShowPicker(true),
+    onReorder: () => setReordering(true),
+    onDiscard: () => setConfirmCancel(true),
+  }
   const resting = restFor == null ? undefined : session.exercises[restFor]
 
   const some = session.exercises.length > 0
@@ -348,7 +397,7 @@ export function GymModeWorkout({ onList }: {
       : []),
     ...(some ? [{ label: t('gym.menu.allExercises'), icon: List, onSelect: () => setExercisesSheet('list') }] : []),
     ...(activeGroup
-      ? [{ label: t('workouts.superset.menuRemove', { letter: activeGroup.letter }), icon: Unlink2, onSelect: removeFromSuperset }]
+      ? [{ label: t('workouts.superset.menuRemove', { letter: activeGroup.letter }), icon: Unlink2, onSelect: () => removeFromSuperset(activeIdx) }]
       : pairCandidates.length > 0 && some
         ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => setSupersetOpen(true) }]
         : []),
@@ -358,12 +407,13 @@ export function GymModeWorkout({ onList }: {
           { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: openRest },
           ...(ex.sets[shownIdx] ? [{ label: t('workouts.set.options'), icon: MoreVertical, onSelect: () => setOptionsFor(shownIdx) }] : []),
           ...(ex.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(activeIdx) }] : []),
-          { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => (ex.sets.some((s) => s.completed) ? setConfirmRemove(true) : handleRemoveExercise()) },
+          { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => askRemove(activeIdx) },
         ]
       : []),
     { label: t('gym.discardWorkout'), icon: Trash2, destructive: true, separated: true, onSelect: () => setConfirmCancel(true) },
   ]
   const setProgress = t('workouts.active.setProgress', { done: completedSets, total: totalSets })
+  const switchView = () => void setWorkoutLayout(list ? 'gym' : 'list')
   const moreMenu = (
     <Menu
       label={t('gym.menu.more')}
@@ -385,10 +435,10 @@ export function GymModeWorkout({ onList }: {
       </Pressable>
       <ElapsedClock startedAt={session.started_at} done={completedSets} total={totalSets} />
       {/* Said in words, not by the icon alone: it is how someone who had the list finds it again. */}
-      {onList ? (
-        <Pressable onPress={onList} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('gym.view.list')} className={`min-h-11 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl border border-surface-border px-2.5 active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
-          <LayoutList size={16} color={colors.txSecondary} />
-          <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm text-tx-secondary">{t('gym.view.short')}</Text>
+      {!wide && session.exercises.length > 0 ? (
+        <Pressable onPress={switchView} accessibilityRole={WEB_BUTTON} accessibilityLabel={t(list ? 'gym.view.plate' : 'gym.view.list')} className={`min-h-11 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl border border-surface-border px-2.5 active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
+          {list ? <CircleDot size={16} color={colors.txSecondary} /> : <LayoutList size={16} color={colors.txSecondary} />}
+          <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm text-tx-secondary">{t(list ? 'gym.view.plateShort' : 'gym.view.short')}</Text>
         </Pressable>
       ) : null}
       <Pressable onPress={() => setConfirmFinish(true)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
@@ -424,12 +474,15 @@ export function GymModeWorkout({ onList }: {
     <>
       <Sky />
       <ExercisePage
+        list={list}
+        wide={wide}
+        requests={requests}
         header={lineBar}
         switcherRef={switcherRef}
         onSwitcher={openSwitcher}
         onFinish={() => setConfirmFinish(true)}
         onRestLength={openRest}
-        onSwap={() => setSwapFor(activeIdx)}
+        onSwap={setSwapFor}
         onNote={() => setNoteOpen(true)}
         onSetOptions={setOptionsFor}
         onShown={setShownIdx}

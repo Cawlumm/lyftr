@@ -35,7 +35,7 @@ export function GymFrame({ onClose, children }: { onClose: () => void; children:
         <View
           testID="gym-panel"
           className={lg
-            ? 'h-full max-h-[56rem] w-full max-w-2xl overflow-hidden rounded-2xl border border-surface-border bg-surface-base shadow-2xl'
+            ? 'h-full max-h-[56rem] w-full max-w-5xl overflow-hidden rounded-2xl border border-surface-border bg-surface-base shadow-2xl'
             : 'flex-1 bg-surface-base'}
         >
           {children}

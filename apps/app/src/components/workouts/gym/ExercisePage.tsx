@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { BackHandler, Keyboard, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type PressableInstance, type TextInputInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated'
+import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import {
   bestSet, unitKnown, clampStep, displayToLbs, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
   formatSet, lastSetFor, lastTimeWords, nextOpenExercise, cursorSet, restLabel, sessionSetEffort, metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setsBefore, setStep, shownTarget, trackingTypeOf, useTranslation,
-  needsWeight, weightShort, type ActiveSessionExercise, type ActiveSessionSet, type SetValues,
+  needsWeight, weightShort, againstLast, type ActiveSessionExercise, type ActiveSessionSet, type SetValues,
 } from '@lyftr/shared'
 import { AppText } from '../../ui'
 import { KeyboardAvoid, useKeyboardUp } from '../../ui/KeyboardAvoid'
@@ -16,8 +16,10 @@ import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
 import { DURATION, EASING } from '../../../theme/motion'
 import { useMotion } from '../../../lib/useMotion'
-import { useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import { useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { useDisplayUnit, useUnitAsk } from '../../../lib/useUnitKnown'
+import { useStableCallback } from '../../../hooks/useStableCallback'
+import { GYM_MOMENT } from '../../../theme/lyftrMotion'
 import { useLastTimes } from '../../../lib/useLastTime'
 import { useSessionLifter, useWeightTip } from '../../../lib/useSessionLifter'
 import { applyRestOnToggle } from '../../../lib/restOnSetToggle'
@@ -35,6 +37,9 @@ import { RestStrip, Rim } from './RestStrip'
 import { MainButton } from './MainButton'
 import { ActionRow, type Act } from './ActionRow'
 import { actionFor, memberTag, plateColour, shownSet, type Step } from './model'
+import { BestMoment, type Best } from './BestMoment'
+import { newBestsOf, useGymMotion } from './moments'
+import { SetList, type SetListActions, type SetListHandle } from './SetList'
 
 // Two sets logged within this are one breath: the plate is simply on the bar.
 const QUICK_MS = 700
@@ -68,14 +73,50 @@ function savedWords(row: ActiveSessionExercise, s: ActiveSessionSet, unit: strin
   return v.reps || v.duration || v.distance ? formatSet(v, { unit, t }) : ''
 }
 
+// Weight by reps as the plate has them, without units; else the words.
+function shortWords(v: SetValues, unit: string, t: TFunction): string {
+  return v.weight && v.reps ? `${plateNumberText(displayWeight(v.weight, unit))} × ${v.reps}` : formatSet(v, { unit, t })
+}
+
+/** How a finished exercise's best set stands against last time's, in words. */
+function thanLast(found: NonNullable<ReturnType<typeof againstLast>>, unit: string, t: TFunction): string {
+  const { top, was } = found
+  if (!was) return ''
+  const more = unit ? displayWeight(top.weight, unit) - displayWeight(was.weight, unit) : 0
+  const amount = `${plateNumberText(Math.abs(more))} ${unit}`
+  if (more) return t(more > 0 ? 'gym.done.up' : 'gym.done.down', { amount })
+  const reps = top.reps - was.reps
+  if (reps) return t(reps > 0 ? 'gym.done.upReps' : 'gym.done.downReps', { count: Math.abs(reps) })
+  return t('gym.done.same')
+}
+
+// The next lift's plate comes in from the right and stays.
+function RollIn({ delay, still, children }: { delay: number; still: boolean; children: ReactNode }) {
+  const away = useSharedValue(still ? 0 : 1)
+  useEffect(() => {
+    if (!still) away.value = withDelay(delay, withTiming(0, { duration: GYM_MOMENT.done.rollMs }))
+    // Once, as it arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: GYM_MOMENT.done.rollPx * away.value }, { rotate: `${GYM_MOMENT.done.rollDeg * away.value}deg` }] }))
+  return <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>
+}
+
+export interface ListRequests extends Omit<SetListActions, 'onTick' | 'onFocusSet'> {}
+
 interface Props {
+  /** The list in place of the plate. */
+  list: boolean
+  /** A wide window: the plate and the list side by side. */
+  wide: boolean
+  requests: ListRequests
   /** The top line: the whole workout's controls. */
   header: ReactNode
   switcherRef: React.RefObject<PressableInstance | null>
   onSwitcher: () => void
   onFinish: () => void
   onRestLength: () => void
-  onSwap: () => void
+  onSwap: (exIdx: number) => void
   onNote: () => void
   onSetOptions: (setIdx: number) => void
   /** Which set is on the plate, for the menu that acts on it. */
@@ -83,7 +124,7 @@ interface Props {
   announce: (message: string) => void
 }
 
-export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRestLength, onSwap, onNote, onSetOptions, onShown, announce }: Props) {
+export function ExercisePage({ list, wide, requests, header, switcherRef, onSwitcher, onFinish, onRestLength, onSwap, onNote, onSetOptions, onShown, announce }: Props) {
   const { t } = useTranslation()
   const rows = useWorkoutSession((s) => s.session?.exercises)
   const logged = useWorkoutSession((s) => !!s.session?.logged?.length)
@@ -125,6 +166,16 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
   const asked = useRef('')
   const [, setAsked] = useState('')
   const askedAt = useRef(0)
+  const listRef = useRef<SetListHandle | null>(null)
+  const listOnly = list && !wide
+  const motion = useGymMotion()
+  const held = useBests((s) => s.bests)
+  // The two earned moments. A best covers the plate for about a second; "best yet" stands where last
+  // time did until the next set; an exercise just finished shows the next lift's plate.
+  const [moment, setMoment] = useState<{ n: number; best: Best } | null>(null)
+  const [bestLine, setBestLine] = useState<{ exIdx: number; text: string } | null>(null)
+  const [finished, setFinished] = useState<{ exIdx: number; delay: number } | null>(null)
+  const endMoment = useCallback(() => setMoment(null), [])
   const weightInput = useRef<TextInputInstance | null>(null)
   const repsInput = useRef<TextInputInstance | null>(null)
   // A done set picked to be changed, and a weight asked for, belong to the exercise on screen: they
@@ -136,12 +187,51 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
     asked.current = ''
     setEditState(null)
     setAsked('')
+    setMoment(null)
+    setBestLine(null)
+    setFinished(null)
   }), [])
 
   const row = rows?.[exIdx]
   const shown = row ? shownSet(row.sets, cursor, edit?.exIdx === exIdx ? edit.setIdx : null) : null
   const shownIdx = shown?.setIdx ?? -1
   useEffect(() => { onShown(shownIdx) }, [shownIdx, onShown])
+  // Set below, once there is a row to log: hooks come before the early return.
+  const logRef = useRef<(i: number, setIdx: number) => void>(() => {})
+  const goRef = useRef<(i: number, setIdx: number) => void>(() => {})
+  const tick = useStableCallback((i: number, setIdx: number) => {
+    if (rowsNow()[i]?.sets[setIdx]?.completed) {
+      haptic.tap()
+      applyRestOnToggle(i, setIdx)
+      setMoment(null)
+      setBestLine(null)
+      setFinished(null)
+      return
+    }
+    session().setGymState('exercise', i, setIdx)
+    logRef.current(i, setIdx)
+  })
+  const focusSet = useStableCallback((i: number, setIdx: number) => {
+    if (session().gymExIdx !== i || session().gymSetIdx !== setIdx) goRef.current(i, setIdx)
+  })
+  // The same object for good: a new one would redraw every row on every tick.
+  const latest = useRef(requests)
+  latest.current = requests
+  const [listActions] = useState<SetListActions>(() => ({
+    onTick: tick,
+    onFocusSet: focusSet,
+    onOptions: (i, j) => latest.current.onOptions(i, j),
+    menu: (i) => latest.current.menu(i),
+    onAddSet: (i) => latest.current.onAddSet(i),
+    onRemoveExercise: (i) => latest.current.onRemoveExercise(i),
+    onHowTo: (i) => latest.current.onHowTo(i),
+    onOpen: (i) => latest.current.onOpen(i),
+    onPair: (i) => latest.current.onPair(i),
+    onAddExercise: () => latest.current.onAddExercise(),
+    onReorder: () => latest.current.onReorder(),
+    onDiscard: () => latest.current.onDiscard(),
+  }))
+
   if (!rows || !row || !shown) return null
 
   const set: ActiveSessionSet | undefined = row.sets[shown.setIdx]
@@ -158,6 +248,8 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
 
   const goTo = (i: number, setIdx?: number) => {
     setEdit(null)
+    setMoment(null)
+    setFinished(null)
     session().setGymState('exercise', i, setIdx ?? cursorSet(rowsNow()[i]?.sets ?? []))
   }
 
@@ -171,8 +263,12 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
     if (picked.completed && !(was?.exIdx === step.exIdx && was.setIdx === step.setIdx)) setEdit(step)
   }
 
+  goRef.current = (i, setIdx) => goTo(i, setIdx)
   const logSet = (i: number, setIdx: number) => {
     Keyboard.dismiss()
+    setMoment(null)
+    setBestLine(null)
+    setFinished(null)
     const firstOfAll = !rowsNow().some((r) => r.sets.some((s) => s.completed))
     if (applyRestOnToggle(i, setIdx)) return
     // Logging ends the rest that was running, also mid-round in a superset, where none starts.
@@ -183,18 +279,41 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
     const quick = now - lastLog.current < QUICK_MS
     lastLog.current = now
     // The set ladder: an exercise's last set, and the workout's first, fly to the bar.
-    const flight = after[i].sets.every((s) => s.completed) ? 'last' as const : firstOfAll ? 'first' as const : undefined
+    const flight = motion.less ? undefined : after[i].sets.every((s) => s.completed) ? 'last' as const : firstOfAll ? 'first' as const : undefined
     setLanding((l) => ({ n: (l?.n ?? 0) + 1, key: `${i}:${setIdx}`, quick, flight }))
     const to = nextSupersetTarget(after, i, setIdx)
     if (to) session().setGymState('exercise', to.exIdx, to.setIdx)
+    const key = `${i}:${setIdx}`
+    const best = newBestsOf(session().session, useBests.getState().bests).has(key)
+    const over = !to && after[i].sets.every((s) => s.completed)
+    const next = over ? nextOpenExercise(after, i) : -1
+    if (best) {
+      haptic.commit()
+      const known = useBests.getState().bests!.find((b) => b.exercise_id === after[i].exercise_id)!.best_set!
+      const lifted = savedValues(after[i], after[i].sets[setIdx], unit)
+      const value = shortWords(lifted, unit, t)
+      const split = lifted.weight && lifted.reps ? { over: plateNumberText(displayWeight(lifted.weight, unit)), under: `× ${lifted.reps}` } : { over: value }
+      if (!listOnly) {
+        setMoment((m) => ({ n: (m?.n ?? 0) + 1, best: { ...split, was: t('gym.best.was', { value: shortWords(known, unit, t) }) } }))
+        setBestLine({ exIdx: i, text: t('gym.best.line', { value }) })
+      }
+    }
+    // With every exercise in sight there is nothing to press to get to the next one.
+    if (next >= 0 && listOnly) session().setGymState('exercise', next, cursorSet(after[next].sets))
+    else if (next >= 0) setFinished({ exIdx: i, delay: best ? GYM_MOMENT.best.holdMs : 0 })
     // What a screen reader hears: the set, the rest it started, and whose turn it is.
     const rest = session().restExIdx === i && session().restSetIdx === setIdx ? session().restDurationSec : null
     announce([
       t('gym.plate.logged', { set: setOrdinalLabel(t, setOrdinals(after[i].sets)[setIdx]), values: savedWords(after[i], after[i].sets[setIdx], unit, t) }),
+      best ? t('gym.best.title') : '',
       rest ? t('gym.plate.restNext', { time: restLabel(rest) }) : '',
       to && to.exIdx !== i ? t('gym.superset.next', { name: after[to.exIdx].exercise.name, set: setOrdinalInline(t, setOrdinals(after[to.exIdx].sets)[to.setIdx]) }) : '',
+      next >= 0 ? t('gym.done.title', { name: after[i].exercise.name }) : '',
+      next >= 0 ? t('gym.plate.next', { name: after[next].exercise.name }) : '',
     ].filter(Boolean).join('. '))
   }
+
+  logRef.current = logSet
 
   const startWatch = (i: number, setIdx: number) => {
     session().startSetTimer(i, setIdx)
@@ -222,7 +341,9 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
     // The second tap of a double tap is not the answer to what the first one asked.
     const asking = all[i].sets[at.setIdx]
     if (weightAsked && !(asking?.actual_weight > 0) && Date.now() - askedAt.current < QUICK_MS) return
+    setMoment(null)
     const focus = (input: typeof weightInput) => {
+      if (listOnly) { listRef.current?.focus(i, at.setIdx, input === weightInput ? 'weight' : 'reps'); return }
       // Once the plate is back in sight: a hidden field takes no focus on web.
       if (wasReading) setTimeout(() => input.current?.focus())
       else input.current?.focus()
@@ -281,15 +402,25 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
   const undo = () => {
     const at = session().undoLast()
     haptic.tap()
+    setBestLine(null)
     if (!at) return
     goTo(at.exIdx, at.setIdx)
     announce(t(at.restored ? 'gym.plate.restored' : 'gym.plate.undone', { set: setOrdinalLabel(t, setOrdinals(rowsNow()[at.exIdx].sets)[at.setIdx]), name: rowsNow()[at.exIdx].exercise.name }))
   }
 
   const nextIdx = nextOpenExercise(rows, exIdx)
+  // Just finished: title, plate and row are the next lift's already. The bar and Undo stay.
+  const peek = !howTo && finished?.exIdx === exIdx && action === 'next' ? nextIdx : null
+  const face = peek ?? exIdx
+  const faceRow = rows[face]
+  const faceIdx = peek == null ? shown.setIdx : faceRow.sets.findIndex((s) => !s.completed)
+  const faceSet: ActiveSessionSet | undefined = faceRow.sets[faceIdx]
+  const faceType = trackingTypeOf(faceRow.exercise)
+  const faceInputs = setInputs(faceType)
+  const bests = newBestsOf(useWorkoutSession.getState().session, held)
   // After a lift's last set How to shows the one that comes next.
   const upNext = howTo && pick == null && action === 'next'
-  const readIdx = !howTo ? exIdx : Math.min(pick ?? (upNext ? nextIdx : exIdx), rows.length - 1)
+  const readIdx = !howTo ? face : Math.min(pick ?? (upNext ? nextIdx : exIdx), rows.length - 1)
   const read = rows[readIdx]
   const readTag = memberTag(rows, readIdx)
   const nth = set ? ords[shown.setIdx].ordinal : 0
@@ -333,8 +464,8 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
   const restOn = settings.rest_enabled !== false && set?.timer_started_at == null && (!round || round.rest)
   const nextRest = restOn ? restRow.rest_seconds ?? settings.rest_seconds_default ?? 90 : 0
 
-  const last = set ? lastTimeWords(lastSetFor(lastTimes, row.exercise_id, row.sets, shown.setIdx, setsBefore(rows, exIdx)), { unit, t }) : null
-  const planned = set ? shownTarget(set) : undefined
+  const last = faceSet ? lastTimeWords(lastSetFor(lastTimes, faceRow.exercise_id, faceRow.sets, faceIdx, setsBefore(rows, face)), { unit, t }) : null
+  const planned = faceSet ? shownTarget(faceSet) : undefined
 
   // The line under the plate: left is last time's numbers, right who is next or pace.
   let right: ReactNode = null
@@ -351,8 +482,8 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
         </Text>
       )
     }
-  } else if (set && inputs.distance) {
-    const effort = sessionSetEffort(set, type)
+  } else if (faceSet && faceInputs.distance) {
+    const effort = sessionSetEffort(faceSet, faceType)
     const pace = paceLabel(effort.distance ?? 0, effort.duration ?? 0, unit)
     if (pace) right = <Text className="text-right font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{pace}</Text>
   }
@@ -370,7 +501,7 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
     }
     return <HollowPlate title={t('gym.plate.allDone')} />
   }
-  const best = !set ? bestSet(row.sets.filter((s) => s.completed).map((s) => ({ ...savedValues(row, s, unit), is_warmup: s.is_warmup })), type) : null
+  const best = !set && peek == null ? bestSet(row.sets.filter((s) => s.completed).map((s) => ({ ...savedValues(row, s, unit), is_warmup: s.is_warmup })), type) : null
 
   const acts: Act[] = shown.editing && set ? [
     { id: 'notDone', label: t('gym.plate.notDone'), icon: Undo2, onPress: () => { applyRestOnToggle(exIdx, shown.setIdx); haptic.tap(); goTo(exIdx, shown.setIdx) } },
@@ -379,11 +510,11 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
     { id: 'remove', label: t('gym.plate.remove'), icon: Trash2, disabled: row.sets.length < 2, onPress: () => { setEdit(null); session().removeSet(exIdx, shown.setIdx) } },
   ] : [
     { id: 'undo', label: t('gym.plate.undo'), icon: Undo2, disabled: !logged, onPress: undo },
-    { id: 'addSet', label: t('gym.plate.addSet'), say: t('workouts.active.addSet'), icon: Plus, onPress: () => { haptic.tap(); session().addSet(exIdx) } },
-    { id: 'swap', label: t('gym.plate.swap'), say: t('workouts.swap.action'), icon: Repeat, disabled: row.sets.every((s) => s.completed), onPress: onSwap },
+    { id: 'addSet', label: t('gym.plate.addSet'), say: t('workouts.active.addSet'), icon: Plus, onPress: () => { haptic.tap(); session().addSet(face); if (peek != null) goTo(face) } },
+    { id: 'swap', label: t('gym.plate.swap'), say: t('workouts.swap.action'), icon: Repeat, disabled: faceRow.sets.every((s) => s.completed), onPress: () => { if (peek != null) goTo(face); onSwap(face) } },
     howTo
       ? { id: 'howTo', label: t('common.close'), icon: ChevronDown, expanded: true, onPress: closeHowTo }
-      : { id: 'howTo', label: t('gym.plate.howTo'), icon: Info, expanded: false, onPress: () => { openHowTo(); announce(t('workouts.howTo.label', { name: row.exercise.name })) } },
+      : { id: 'howTo', label: t('gym.plate.howTo'), icon: Info, expanded: false, onPress: () => { if (peek != null) goTo(face); openHowTo(); announce(t('workouts.howTo.label', { name: faceRow.exercise.name })) } },
   ]
 
   const chevron = (direction: 1 | -1) => (
@@ -391,7 +522,9 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
       onPress={() => {
         haptic.select()
         if (howTo) setPick((readIdx + direction + rows.length) % rows.length)
-        else goTo((exIdx + direction + rows.length) % rows.length)
+        // Back from the next lift's plate opens the one just finished again.
+        else if (peek != null && direction < 0) setFinished(null)
+        else goTo((face + direction + rows.length) % rows.length)
       }}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={t(direction < 0 ? 'gym.plate.previousExercise' : 'gym.plate.nextExercise')}
@@ -402,9 +535,9 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
   )
   const actionRow = <ActionRow acts={acts} wrap={large} />
 
-  return (
-    <KeyboardAvoid fullBleed>
-      {header}
+  const came = peek != null ? againstLast(row, lastTimes[row.exercise_id]?.sets) : null
+
+  const title = (
       <View className="px-5">
         <View className="min-h-11 flex-row items-center" style={{ marginRight: -10 }}>
           <Pressable
@@ -422,12 +555,70 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
           </Pressable>
           {rows.length > 1 ? <>{chevron(-1)}{chevron(1)}</> : null}
         </View>
-        {row.notes && !howTo ? (
+        {row.notes && !howTo && peek == null ? (
           <Pressable onPress={onNote} accessibilityRole="button" accessibilityLabel={`${t('gym.plate.note')}: ${row.notes}`} className="min-h-11 justify-center">
             <AppText variant="caption" color="secondary" numberOfLines={1}>{row.notes}</AppText>
           </Pressable>
         ) : null}
       </View>
+  )
+
+  const plate = set ? null : peek == null ? hollow() : null
+  const setPlate = faceSet ? (
+    <SetPlate
+      type={faceType}
+      colour={plateColour(rows, face, faceSet.is_warmup)}
+      unit={unit}
+      value={{ weight: displayWeight(faceSet.actual_weight, unit), reps: faceSet.actual_reps, duration: faceSet.duration, distance: faceSet.distance }}
+      targets={{
+        reps: faceSet.target_reps > 0 ? String(faceSet.target_reps) : undefined,
+        weight: faceSet.target_weight > 0 ? String(displayWeight(faceSet.target_weight, unit)) : undefined,
+        duration: planned?.target_duration ? formatDuration(planned.target_duration) : undefined,
+        distance: planned?.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, unit) * 100) / 100) : undefined,
+      }}
+      targetSeconds={faceSet.target_duration}
+      runningSince={faceSet.timer_started_at}
+      onType={update}
+      onStep={step}
+      resetKey={stepKey({ exIdx: face, setIdx: faceIdx })}
+      weightRef={(r) => { weightInput.current = r }}
+      landing={peek == null ? landing : null}
+      repsRef={(r) => { repsInput.current = r }}
+      onHold={session().holdSaves}
+      // A hold stopped by mistake goes on from here; the main button only logs what it has.
+      watch={peek == null && !faceSet.completed && (faceInputs.distance || (faceInputs.duration && !!faceSet.duration && faceSet.timer_started_at == null)) ? {
+        running: faceSet.timer_started_at != null,
+        onStart: () => startWatch(exIdx, shown.setIdx),
+        onStop: () => stopWatch(exIdx, shown.setIdx),
+      } : undefined}
+      rim={peek == null ? <Rim holdSince={faceSet.timer_started_at} holdBase={faceSet.duration} holdTarget={faceSet.target_duration} /> : undefined}
+    />
+  ) : null
+
+  const rest = typing ? null : (
+    <View className="mb-2">
+      <RestStrip next={nextRest} small={small} off={restOn && restRow.rest_seconds === 0} onLength={onRestLength} />
+    </View>
+  )
+
+  const listView = <SetList ref={listRef} unit={unit} actions={listActions} />
+
+  const howToSheet = (
+        <Animated.View
+          testID="gym-how-to"
+          accessibilityLabel={t('workouts.howTo.label', { name: read.exercise.name })}
+          role="group"
+          entering={reduced ? FadeIn.duration(DURATION.fast) : SlideInDown.duration(DURATION.slow).easing(EASING.enter)}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <HowTo key={read.exercise_id} exercise={read.exercise} onClose={closeHowTo} closeOnPicture={large} editable />
+        </Animated.View>
+      
+  )
+
+  const column = (
+    <>
+      {listOnly ? null : title}
       <View className="flex-1 overflow-hidden">
       {/* Everything above the rest strip gives way: at large text or with the keyboard up it scrolls.
           Under How to it keeps its place, unseen and out of reach. */}
@@ -442,38 +633,39 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
       >
       <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
         {typing ? null : (
-          <SetBar rows={rows} exIdx={exIdx} current={here} editing={shown.editing} restingKey={restKey} landing={landing} small={small} onSelect={select} />
-        )}
-        {set ? (
-          <SetPlate
-            type={type}
-            colour={plateColour(rows, exIdx, set.is_warmup)}
-            unit={unit}
-            value={{ weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, duration: set.duration, distance: set.distance }}
-            targets={{
-              reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
-              weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, unit)) : undefined,
-              duration: planned?.target_duration ? formatDuration(planned.target_duration) : undefined,
-              distance: planned?.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, unit) * 100) / 100) : undefined,
-            }}
-            targetSeconds={set.target_duration}
-            runningSince={set.timer_started_at}
-            onType={update}
-            onStep={step}
-            resetKey={stepKey({ exIdx, setIdx: shown.setIdx })}
-            weightRef={(r) => { weightInput.current = r }}
+          <SetBar
+            rows={rows}
+            exIdx={exIdx}
+            current={here}
+            editing={shown.editing}
+            restingKey={restKey}
             landing={landing}
-            repsRef={(r) => { repsInput.current = r }}
-            onHold={session().holdSaves}
-            // A hold stopped by mistake goes on from here; the main button only logs what it has.
-            watch={!set.completed && (inputs.distance || (inputs.duration && !!set.duration && set.timer_started_at == null)) ? {
-              running: set.timer_started_at != null,
-              onStart: () => startWatch(exIdx, shown.setIdx),
-              onStop: () => stopWatch(exIdx, shown.setIdx),
+            small={small}
+            onSelect={select}
+            bests={bests}
+            closed={peek != null ? {
+              title: t('gym.done.title', { name: row.exercise.name }),
+              value: came ? shortWords({ ...came.top, duration: 0, distance: 0 }, unit, t) : '',
+              than: came ? thanLast(came, unit, t) : '',
+              delay: finished!.delay,
+              still: motion.less,
+              onOpen: () => setFinished(null),
             } : undefined}
-            rim={<Rim holdSince={set.timer_started_at} holdBase={set.duration} holdTarget={set.target_duration} />}
           />
-        ) : hollow()}
+        )}
+        <View className="flex-1">
+          {peek != null ? (
+            // The whole plate goes on, as the button does: its grips are the next set's, not yet in hand.
+            // Laid over them rather than around: on web a button cannot hold buttons.
+            <View className="flex-1">
+              <View className="flex-1" pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <RollIn key={face} delay={finished!.delay} still={motion.less}>{setPlate}</RollIn>
+              </View>
+              <Pressable testID="gym-next-plate" onPress={press} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('gym.plate.next', { name: faceRow.exercise.name })} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+            </View>
+          ) : setPlate ?? plate}
+          {moment ? <BestMoment key={moment.n} best={moment.best} less={motion.less} onDone={endMoment} /> : null}
+        </View>
         {typing ? null : firstTime ? (
           <View>
             <FirstTime exercise={row.exercise} weighted={inputs.weight && needsWeight(row.exercise)} small={small} onPress={openHowTo} />
@@ -483,7 +675,8 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
           <View testID="gym-info-line" className={`min-h-11 flex-row items-center justify-between gap-3 ${large ? 'flex-wrap' : ''}`}>
             <View testID="gym-last-time" className="min-w-0 flex-1">
               {best ? <Text numberOfLines={2} className="text-center font-sans-semibold text-base" style={{ color: accent }}>{`${row.exercise.name}: ${formatSet(best, { unit, t })}`}</Text> : null}
-              {last ? <Text testID="last-time" numberOfLines={2} accessibilityLabel={last.label} className="font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
+              {bestLine?.exIdx === exIdx ? <Text testID="gym-best-line" numberOfLines={2} className="font-sans-bold text-base" style={{ color: accent, fontVariant: ['tabular-nums'] }}>{bestLine.text}</Text> : null}
+              {last && bestLine?.exIdx !== exIdx ? <Text testID="last-time" numberOfLines={2} accessibilityLabel={last.label} className="font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
             </View>
             {right}
           </View>
@@ -491,24 +684,14 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
         {large && !typing ? actionRow : null}
       </ScrollView>
       </View>
-      {howTo ? (
-        <Animated.View
-          testID="gym-how-to"
-          accessibilityLabel={t('workouts.howTo.label', { name: read.exercise.name })}
-          role="group"
-          entering={reduced ? FadeIn.duration(DURATION.fast) : SlideInDown.duration(DURATION.slow).easing(EASING.enter)}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-        >
-          <HowTo key={read.exercise_id} exercise={read.exercise} onClose={closeHowTo} closeOnPicture={large} editable />
-        </Animated.View>
-      ) : null}
+      {howTo ? howToSheet : null}
       </View>
+    </>
+  )
+
+  const foot = (
       <View className="px-5" style={{ paddingBottom: typing ? 8 : insets.bottom + 4 }}>
-        {typing ? null : (
-          <View className="mb-2">
-            <RestStrip next={nextRest} small={small} off={restOn && restRow.rest_seconds === 0} onLength={onRestLength} />
-          </View>
-        )}
+        {rest}
         <MainButton
           label={logs}
           say={say}
@@ -518,6 +701,32 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onRest
         />
         {large || typing ? null : actionRow}
       </View>
+  )
+
+  // The same top line, rest strip, button and row either way: switching changes only the middle.
+  return (
+    <KeyboardAvoid fullBleed>
+      {header}
+      {wide ? (
+        <View className="flex-1 flex-row">
+          <View className="min-w-0 flex-1">
+            {column}
+            {foot}
+          </View>
+          <View className="w-[440px] pt-2">{listView}</View>
+        </View>
+      ) : (
+        <>
+          {listOnly ? (
+            <View className="flex-1 overflow-hidden">
+              {listView}
+              {howTo ? howToSheet : null}
+            </View>
+          ) : column}
+          {listOnly && large ? <View className="px-5">{actionRow}</View> : null}
+          {foot}
+        </>
+      )}
     </KeyboardAvoid>
   )
 }

@@ -2,7 +2,7 @@ import { Image, Pressable, Text, View } from 'react-native'
 import { router, usePathname } from 'expo-router'
 import { fmtClock, formatElapsed, sessionTitle, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { useRestTimer } from '../../hooks/useRestTimer'
-import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useWorkoutSession } from '../../lib/lyftr'
 import { AppText, Icon, interactive } from '../ui'
 import { PRESS } from '../ui/interaction'
 import { ChevronRight } from '../ui/icons'
@@ -21,13 +21,12 @@ const INK = { running: '#0B1B33', resting: '#ffffff' }
 function useLiveWorkout() {
   const name = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
   const openGym = useWorkoutSession((s) => s.openGym)
-  const layout = useSettingsStore((s) => s.settings.workout_layout)
   const pathname = usePathname()
   return {
     // Not on the workout itself, which is what it leads to.
     name: pathname === '/workouts/active' ? null : name,
     open: () => {
-      if (layout === 'gym') openGym()
+      openGym()
       router.navigate('/workouts/active')
     },
   }

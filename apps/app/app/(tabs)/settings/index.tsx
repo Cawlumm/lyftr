@@ -19,6 +19,7 @@ import {
   Timer,
   Trash2,
   User,
+  Wind,
 } from '../../../src/components/ui/icons'
 import { useAsyncAction,
   useTranslation,
@@ -303,6 +304,15 @@ export default function SettingsScreen() {
               divider
               right={
                 <Toggle value={restEnabled} onValueChange={setRestEnabled} accessibilityLabel={t('settings.workout.restTimer.label')} />
+              }
+            />
+            <SettingsRow
+              icon={Wind}
+              label={t('settings.workout.lessMotion.label')}
+              description={t('settings.workout.lessMotion.description')}
+              divider
+              right={
+                <Toggle value={!!settings.less_motion} onValueChange={(on) => void updateSettings({ less_motion: on })} accessibilityLabel={t('settings.workout.lessMotion.label')} />
               }
             />
             {/* Dependent sub-setting: shown but dimmed + inert when the timer is off (the value

@@ -574,7 +574,7 @@ test.describe('List layout rest timer', () => {
     }, { sk: SESSION_KEY, lk: LAYOUT_KEY, s: session, on: restEnabled })
   }
 
-  test('ticking a set starts the rest banner, un-ticking dismisses it, and the banner never covers Add exercise', async ({ page }) => {
+  test('ticking a set starts the rest strip, un-ticking dismisses it, and the strip never covers Add exercise', async ({ page }) => {
     await seedList(page, true)
     await page.goto('/workouts/active')
     const pause = page.getByRole('button', { name: 'Pause rest timer' })
@@ -587,7 +587,7 @@ test.describe('List layout rest timer', () => {
     await add.scrollIntoViewIfNeeded()
     await expect(add).toBeVisible()
     const addBox = await add.boundingBox()
-    const bannerBox = await page.getByText(/^Set 1 done/).boundingBox()
+    const bannerBox = await page.getByTestId('gym-rest-strip').boundingBox()
     expect(addBox).not.toBeNull()
     expect(bannerBox).not.toBeNull()
     expect(addBox!.y + addBox!.height).toBeLessThanOrEqual(bannerBox!.y)
@@ -617,13 +617,12 @@ test.describe('List layout rest timer', () => {
     await page.getByRole('button', { name: 'Complete set 1, Bench Press' }).click()
     await expect(page.getByRole('button', { name: 'Completed set 1, Bench Press' })).toBeVisible()
     await expect(pause).toHaveCount(0)
-    await expect(page.getByRole('status').getByText('Bench Press done. Barbell Row is up, no rest.')).toBeVisible()
+    await expect(page.getByTestId('gym-announcement')).toContainText('Next: Barbell Row, set 1')
 
     await page.getByRole('button', { name: 'Complete set 1, Barbell Row' }).click()
     await expect(pause).toBeVisible()
-    // The length is the last member's own rest (20s), and the banner names who is next.
+    // The length is the last member's own rest (20s).
     await expect(page.getByText(/^0:(?:1[0-9]|20)$/)).toBeVisible()
-    await expect(page.getByText('Round 1 of 2 done')).toBeVisible()
 
     await page.getByRole('button', { name: 'Completed set 1, Barbell Row' }).click()
     await expect(pause).toHaveCount(0)

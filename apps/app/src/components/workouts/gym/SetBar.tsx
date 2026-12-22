@@ -7,7 +7,7 @@ import { WEB_BUTTON } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
 import { useMotion } from '../../../lib/useMotion'
 import { useTheme } from '../../../theme/useTheme'
-import { GYM_SET as M } from '../../../theme/lyftrMotion'
+import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
 import { SET } from './art'
 import { barSteps, memberTag, plateColour, type Step } from './model'
 
@@ -55,6 +55,36 @@ function Planned({ small, left }: { small: boolean; left?: number }) {
   return <Image testID="gym-set-planned" source={SET[isDark ? 'night' : 'pale']} style={{ position: 'absolute', top: 0, left: left ?? '50%', marginLeft: -w / 2, width: w, height: h }} />
 }
 
+// A plate of a finished exercise slides up to its neighbour: the bar closes up.
+function Closing({ source, from, to, small, still, delay }: { source: number; from: number; to: number; small: boolean; still: boolean; delay: number }) {
+  const { w, h } = plate(small)
+  const off = useSharedValue(still ? 0 : from - to)
+  useEffect(() => {
+    if (still) return
+    off.value = withDelay(delay, withSequence(withTiming(-GYM_MOMENT.done.knockPx, { duration: GYM_MOMENT.done.closeMs }), withSpring(0, GYM_MOMENT.done.knock)))
+    // Once, as the exercise is done.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: off.value }] }))
+  return (
+    <Animated.View style={[{ position: 'absolute', top: 0, left: to, width: w, height: h }, style]}>
+      <Image source={source} style={{ width: w, height: h }} />
+    </Animated.View>
+  )
+}
+
+/** A finished exercise in place of its plates, with what it came to. */
+export interface Closed {
+  title: string
+  value: string
+  /** Against last time. */
+  than: string
+  /** How long it waits: the moment of a best comes first. */
+  delay: number
+  still: boolean
+  onOpen: () => void
+}
+
 // Around the one set the big plate is about.
 function Ring({ width, small }: { width: number; small: boolean }) {
   const { isDark } = useTheme()
@@ -75,11 +105,14 @@ interface Props {
   landing: Landing | null
   small: boolean
   onSelect: (step: Step) => void
+  /** The sets that are a new best, as "exIdx:setIdx": their plates stay cream. */
+  bests: Set<string>
+  closed?: Closed
 }
 
-export function SetBar({ rows, exIdx, current, editing, restingKey, landing, small, onSelect }: Props) {
+export function SetBar({ rows, exIdx, current, editing, restingKey, landing, small, onSelect, bests, closed }: Props) {
   const { t } = useTranslation()
-  const { isDark } = useTheme()
+  const { isDark, accent } = useTheme()
   const { reduced } = useMotion()
   const ink = PLATE[isDark ? 'dark' : 'light']
   const [width, setWidth] = useState(360)
@@ -97,7 +130,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const rod = useAnimatedStyle(() => ({ transform: [{ translateY: dip.value }] }))
 
   const set = (s: Step) => rows[s.exIdx].sets[s.setIdx]
-  const source = (s: Step) => SET[plateColour(rows, s.exIdx, set(s).is_warmup)]
+  const source = (s: Step) => SET[bests.has(stepKey(s)) ? 'cream' : plateColour(rows, s.exIdx, set(s).is_warmup)]
   const planned = PLANNED_OPACITY[isDark ? 'dark' : 'light']
   const shortName = (s: Step) => {
     const o = setOrdinals(rows[s.exIdx].sets)[s.setIdx]
@@ -111,10 +144,11 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     const label = t(key, { set: name })
     return s.exIdx === exIdx ? label : `${rows[s.exIdx].exercise.name}, ${label}`
   }
-  const height = small ? 74 : 92
+  // The number stands under the ring of the current set, never inside it.
+  const height = small ? 80 : 100
   const labelStyle = (on: boolean) => ({ fontSize: on ? (small ? 18 : 21) : small ? 14 : 15, color: on ? ink.text : ink.quiet, fontVariant: ['tabular-nums' as const] })
   const label = (text: string, on: boolean) => (
-    <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className={`absolute bottom-0 left-0 right-0 text-center ${on ? 'font-sans-bold' : 'font-sans-semibold'}`} style={labelStyle(on)}>{text}</Text>
+    <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className={`absolute left-0 right-0 text-center ${on ? 'font-sans-bold' : 'font-sans-semibold'}`} style={[labelStyle(on), { top: plate(small).h + 4 }]}>{text}</Text>
   )
 
   const arrival = (s: Step) => (landing?.key === stepKey(s) && !landing.quick ? (landing.flight ? 'fly' : 'drop') : undefined)
@@ -138,6 +172,39 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
         {on && (editing || !set(s).completed) ? <Ring width={w} small={small} /> : null}
         {label(shortName(s), on)}
       </Pressable>
+    )
+  }
+
+  if (closed) {
+    const { w, h } = plate(small)
+    const gap = Math.min(w * PACKED, (width / 2 - w) / Math.max(1, steps.length - 1))
+    const apartPitch = Math.min(64, (width - 92) / Math.max(1, steps.length))
+    const pack = 14 + (steps.length - 1) * gap + w
+    return (
+      <View testID="gym-set-bar" style={{ minHeight: height, marginHorizontal: -20, marginTop: 4 }}>
+        <Pressable
+          testID="gym-bar-closed"
+          onPress={closed.onOpen}
+          accessibilityRole={WEB_BUTTON}
+          accessibilityLabel={[closed.title, closed.value, closed.than, t('gym.done.open')].filter(Boolean).join(', ')}
+          className="flex-row items-center active:opacity-70"
+          style={{ minHeight: height }}
+        >
+          <View pointerEvents="none" style={{ position: 'absolute', left: -6, top: small ? 19.5 : 29, height: 12, width: pack + 14, borderRadius: 6, backgroundColor: ink.bar }} />
+          <View style={{ width: pack + 18, height: h }}>
+            {steps.map((s, i) => (
+              <Closing key={stepKey(s)} source={set(s).completed ? source(s) : SET[isDark ? 'night' : 'pale']} from={40 + i * apartPitch - w / 2} to={14 + i * gap} small={small} still={closed.still} delay={closed.delay} />
+            ))}
+          </View>
+          <View className="min-w-0 flex-1 pr-4">
+            <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-display text-base text-tx-primary">{closed.title}</Text>
+            <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-sans text-sm" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
+              {closed.than ? `${closed.value}, ` : closed.value}
+              {closed.than ? <Text className="font-sans-bold" style={{ color: accent }}>{closed.than}</Text> : null}
+            </Text>
+          </View>
+        </Pressable>
+      </View>
     )
   }
 
@@ -196,7 +263,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
       role="group"
       accessibilityLabel={t('gym.labels.sets')}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ height, marginHorizontal: -20 }}
+      style={{ height, marginHorizontal: -20, marginTop: 4 }}
     >
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -6, top: small ? 19.5 : 29, height: 12, width: Math.min(end + 2, width - 6), borderRadius: 6, backgroundColor: ink.bar }, rod]} />
       {slots}

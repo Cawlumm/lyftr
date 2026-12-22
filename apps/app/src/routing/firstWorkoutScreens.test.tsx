@@ -182,11 +182,11 @@ describe('the running workout', () => {
     expect(screen.getByLabelText('Next, Row')).toBeTruthy()
   })
 
-  it('an experienced lifter\'s first: the full list, folded how-tos, no tip and no superset buttons', async () => {
+  it('an experienced lifter\'s first: the full list, how-to a tap away, no tip and no superset buttons', async () => {
     start(0, 'experienced')
     await render(<ActiveWorkout />)
     expect(screen.queryByTestId('exercise-queue-row')).toBeNull()
-    expect(screen.getAllByTestId('how-to')).toHaveLength(3)
+    expect(screen.getAllByLabelText(/^How to, /)).toHaveLength(3)
     expect(screen.queryByText('Do it.')).toBeNull()
     expect(screen.queryByTestId('weight-tip')).toBeNull()
     expect(pills()).toHaveLength(0)

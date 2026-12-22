@@ -168,6 +168,19 @@ export const GYM_SET = {
   holdAfterMs: 380, holdEveryMs: 110, holdDoubleAfter: 12,
 } as const
 
+// The two earned moments of the gym screen. A new best: the cream plate turns over, stands, and
+// flies up to the bar. An exercise done: its plates close up and the next lift's plate rolls in.
+export const GYM_MOMENT = {
+  best: {
+    turnMs: 190, bounce: spring(520, 18), from: 0.92,
+    /** It stands this long, from the tap. */
+    holdMs: 1100,
+    flyMs: 260, flyPx: 170, flyScale: 0.16,
+    threads: 12, threadMs: 520, threadPx: 34,
+  },
+  done: { closeMs: 160, knockPx: 6, knock: spring(900, 34), rollMs: 500, rollPx: 360, rollDeg: 90 },
+} as const
+
 // The bar at the bottom: the mark under the lit button slides to the next one. No bounce to wait out.
 export const TAB_MOTION = { marker: spring(520, 40) } as const
 

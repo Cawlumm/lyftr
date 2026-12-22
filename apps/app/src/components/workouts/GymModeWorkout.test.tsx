@@ -164,11 +164,17 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('switches to the list from the button beside Finish', async () => {
-    const onList = jest.fn()
-    const view = await render(<GymModeWorkout onList={onList} />)
+  it('switches between the plate and the list from the button beside Finish, keeping the main button and the row under it', async () => {
+    const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByLabelText('Show as a list'))
-    expect(onList).toHaveBeenCalled()
+    expect(useSettingsStore.getState().settings.workout_layout).toBe('list')
+    expect(screen.getByTestId('gym-set-list')).toBeTruthy()
+    expect(screen.queryByTestId('gym-set-plate')).toBeNull()
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Set 2 done')
+    expect(screen.getByTestId('gym-rest-strip')).toBeTruthy()
+    expect(screen.getByTestId('gym-action-row')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Show one set at a time'))
+    expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
     await view.unmount()
   })
 
