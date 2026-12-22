@@ -129,7 +129,8 @@ export function MascotStage({ children }: { children: ReactNode }) {
     <MascotContext.Provider value={value}>
       <View ref={root} collapsable={false} style={{ flex: 1 }}>
         {children}
-        <View style={StyleSheet.absoluteFill} pointerEvents="none" {...HIDDEN}>
+        {/* Clipped at the window: his picture is wider than a phone, and must not make the page scroll. */}
+        <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none" {...HIDDEN}>
           <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: SIZE, height: SIZE }, style]}>
             <Image source={BRAND_IMAGES.mascotBuddy} style={{ width: SIZE, height: SIZE }} resizeMode="contain" />
           </Animated.View>

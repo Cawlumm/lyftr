@@ -7,6 +7,7 @@ import { AuthFrame } from './auth/AuthFrame'
 import { useMascotHome, useMascotStage } from './auth/MascotStage'
 import { Arrive, LayerContext, type Layer } from './ui/Arrive'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H } from './ui/brand'
+import { scrollBleed } from './ui/ContentColumn'
 import { HIDDEN } from './ui/hidden'
 import { KeyboardAvoid } from './ui/KeyboardAvoid'
 import { AppText } from './ui/Typography'
@@ -56,6 +57,7 @@ export function AuthStack({ heading, subtitle, children }: { heading: string; su
       <AuthFrame fromHero={from === 'hero'}>
         <KeyboardAvoid androidOnly>
           <ScrollView
+            style={scrollBleed}
             contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets

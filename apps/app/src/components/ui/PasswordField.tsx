@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { Check, Eye, EyeOff, X } from './icons'
 import { useTranslation, type RuleState } from '@lyftr/shared'
+import { semanticInk } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 import { Field } from './Field'
 import { AppText } from './Typography'
@@ -11,8 +12,9 @@ import { AppText } from './Typography'
 // same three states, same colours, and the state itself comes from the shared
 // newPasswordRules so the two apps cannot disagree about what passes.
 export function PasswordRule({ state, children }: { state: RuleState; children: ReactNode }) {
-  const { colors, brand } = useTheme()
-  const color = state === 'ok' ? brand.success : state === 'bad' ? brand.error : colors.txMuted
+  const { colors, isDark } = useTheme()
+  const ink = semanticInk[isDark ? 'dark' : 'light']
+  const color = state === 'ok' ? ink.success : state === 'bad' ? ink.error : colors.txMuted
 
   return (
     <View className="flex-row items-center gap-1.5">
