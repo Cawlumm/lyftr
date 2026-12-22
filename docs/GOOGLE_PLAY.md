@@ -130,7 +130,7 @@ running for the whole review and closed test.
 > data on their own server.
 >
 > You need a Lyftr server: run it yourself with Docker on a home server, NAS or VPS (free,
-> MIT-licensed, setup guide at lyftr-app.pages.dev), or try the public demo first.
+> open source under AGPL-3.0, setup guide at lyftr-app.pages.dev), or try the public demo first.
 >
 > WORKOUTS
 > • Log sets, reps and weight fast, with a rest timer between sets

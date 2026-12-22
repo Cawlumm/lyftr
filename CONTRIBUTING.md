@@ -233,6 +233,19 @@ Never commit with failing tests. Fix root cause — don't skip or comment out.
 - Reference the related issue if one exists
 - PRs without passing tests will not be merged
 
+## Contribution terms
+
+You keep the copyright on what you write. By opening a pull request you confirm that you wrote it,
+or have the right to submit it, and you agree that:
+
+1. it is licensed under the project's licence: AGPL-3.0 or later, with the app-store permission in
+   [NOTICE.md](NOTICE.md);
+2. the project owner may also distribute it under other terms, for example in an app-store build or
+   the hosted version of Lyftr.
+
+The second point lets one person ship Lyftr where the AGPL alone does not fit. It takes nothing away
+from the open-source version: what you contributed stays available under the AGPL.
+
 ## Questions?
 
 Open a [discussion](../../discussions) or an issue.

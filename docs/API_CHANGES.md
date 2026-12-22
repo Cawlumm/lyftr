@@ -14,6 +14,12 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Licence: MIT to AGPL-3.0 or later
+
+Not an API change; it is here so the next release's notes carry it. Running Lyftr on your own server
+stays free and nothing about it changes. Anyone who offers a modified version to others has to offer
+its source. Versions released under MIT stay MIT. The name and artwork are covered by `BRAND.md`.
+
 ## `POST /api/v1/auth/register`, `GET /api/v1/info` — optional invite code and consent (additive, off by default)
 
 Only on a server started with `INVITE_CODE` and/or `TERMS_URL` + `PRIVACY_URL`; with none of them

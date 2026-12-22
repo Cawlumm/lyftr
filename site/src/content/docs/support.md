@@ -3,7 +3,7 @@ title: Support Lyftr
 description: Ways to help Lyftr — reporting bugs, contributing code, and funding the running costs.
 ---
 
-Lyftr is free and open source under the MIT license. You can run it on your own hardware,
+Lyftr is free and open source under the AGPL-3.0 license. You can run it on your own hardware,
 keep your data in a single SQLite file, and there is no subscription.
 
 If Lyftr is useful to you, here are the ways to help — the free ones matter more than

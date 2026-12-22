@@ -5,8 +5,15 @@ description: Common questions about self-hosting Lyftr, the open-source, self-ho
 
 ## Is Lyftr really free?
 
-Yes. Lyftr is open source under the **MIT license**. No subscription, no paywalled features, no
+Yes. Lyftr is open source under the **AGPL-3.0 license**. No subscription, no paywalled features, no
 "your export is a Pro feature." You run it yourself.
+
+## What does the AGPL mean for me?
+
+If you run Lyftr on your own server, nothing. It is free, and you can change it however you like. If
+you let other people use a version you changed, you have to offer them its source. Versions released
+under the earlier MIT license stay MIT. The name and artwork have their own short page,
+[BRAND.md](https://github.com/Cawlumm/lyftr/blob/main/BRAND.md).
 
 ## How is it different from other workout trackers?
 
