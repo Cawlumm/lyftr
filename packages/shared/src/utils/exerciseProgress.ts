@@ -46,22 +46,6 @@ export const seriesFor = (points: ExerciseProgressPoint[] | null | undefined, m:
   return out
 }
 
-export interface Trend {
-  first: number
-  last: number
-  delta: number
-  // Whole percent of first; null when first is not > 0.
-  pct: number | null
-}
-
-export const trend = (series: { value: number }[]): Trend | null => {
-  if (series.length < 2) return null
-  const first = series[0].value
-  const last = series[series.length - 1].value
-  const delta = last - first
-  return { first, last, delta, pct: first > 0 ? Math.round((delta / first) * 100) : null }
-}
-
 export const SET_SEPARATOR = ' · '
 
 export function formatSets(sets: HistorySet[] | null | undefined, unit: string, bodyweight: boolean): string {

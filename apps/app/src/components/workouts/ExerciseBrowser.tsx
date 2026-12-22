@@ -35,6 +35,7 @@ const MY_GROUP_FETCH = 6
 const MY_GROUP_SHOWN = 5
 // How many of yours a search puts first: the server's largest page.
 const YOURS_FIRST = 100
+const NONE: Exercise[] = []
 
 // Row-shaped placeholders for the first load, so the list fills in rather than popping in
 // after a spinner. Same thumbnail size and two text lines as BrowseRow.
@@ -167,10 +168,14 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
   // are they read as its results, so the failure takes their place.
   const myGroup = mineOn || yoursView ? [] : my.items
   const myShown = !yoursFirst && myGroup.length >= MY_GROUP_FETCH ? myGroup.slice(0, MY_GROUP_SHOWN) : myGroup
-  const hasMyGroup = myShown.length > 0
+  const hasMyGroup = !yoursFirst && myShown.length > 0
   const mineIds = new Set(myShown.map((e) => e.id))
   const listed = staleResults ? [] : exercises
-  const shown = yoursFirst ? listed.filter((e) => !mineIds.has(e.id)) : listed
+  // Under words or filters yours are rows of the list itself, so hundreds of them are drawn only as
+  // they come into sight; the header holds the few of the unfiltered group.
+  const lead = yoursFirst ? myShown : NONE
+  const head = yoursFirst ? NONE : myShown
+  const shown = yoursFirst ? [...lead, ...listed.filter((e) => !mineIds.has(e.id))] : listed
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
   const openCreate = () => {
     const name = exerciseNameFromQuery(query)
@@ -267,18 +272,18 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
               <View className="pb-2"><MyExercisesRetry onRetry={my.reload} /></View>
             ) : hasMyGroup ? (
               <View className="pb-2">
-                {yoursFirst ? null : <ExerciseGroupHeading>{t('exercises.custom.yours')}</ExerciseGroupHeading>}
+                <ExerciseGroupHeading>{t('exercises.custom.yours')}</ExerciseGroupHeading>
                 {wide ? (
                   <View style={[{ flexDirection: 'row', flexWrap: 'wrap' }, grid.columnWrapperStyle, { rowGap: 12 }]}>
-                    {myShown.map((e) => <View key={e.id} style={cellStyle}>{row(e, true)}</View>)}
+                    {head.map((e) => <View key={e.id} style={cellStyle}>{row(e, true)}</View>)}
                   </View>
-                ) : myShown.map((e, i) => (
+                ) : head.map((e, i) => (
                   <View key={e.id}>
                     {i > 0 ? <RowSeparator /> : null}
                     {row(e, false)}
                   </View>
                 ))}
-                {!yoursFirst && myGroup.length >= MY_GROUP_FETCH ? (
+                {myGroup.length >= MY_GROUP_FETCH ? (
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => changeFilter('show', 'mine')}
@@ -289,7 +294,7 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
                   </Pressable>
                 ) : null}
                 {/* Only over catalog rows: a search that matches only yours would leave it heading nothing. */}
-                {!yoursFirst && shown.length > 0 ? <ExerciseGroupHeading>{t('exercises.custom.catalog')}</ExerciseGroupHeading> : null}
+                {shown.length > 0 ? <ExerciseGroupHeading>{t('exercises.custom.catalog')}</ExerciseGroupHeading> : null}
               </View>
             ) : undefined}
             onEndReached={loadMore}

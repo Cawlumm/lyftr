@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Image, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import Body, { type Slug } from 'react-native-body-highlighter'
 import {
   EXERCISE_FILTER_EQUIPMENT, activeFilterCount, equipmentLabel, muscleChipLabel, useTranslation,
@@ -7,8 +7,7 @@ import {
 } from '@lyftr/shared'
 import { AppText, Button, Sheet, SheetHead, Toggle, interactive } from '../ui'
 import { OptionChip } from '../ui/IconTileGroup'
-import { OBJECT_IMAGES } from '../ui/objects/images'
-import type { ObjectKey } from '../ui/objects'
+import { ObjectTiles } from './ObjectTiles'
 import { TOUCH_MIN } from '../ui/interaction'
 import { haptic } from '../../lib/haptics'
 import { client } from '../../lib/lyftr'
@@ -17,9 +16,6 @@ import { useTheme } from '../../theme/useTheme'
 import { bodyFigure, withRest } from '../workouts/bodyFigure'
 import { partFilter, partOf, type BodyPart } from './words'
 
-const OBJECT: Record<(typeof EXERCISE_FILTER_EQUIPMENT)[number], ObjectKey> = {
-  'body-only': 'bodyweight', barbell: 'barbell', dumbbell: 'dumbbell', machine: 'bench', cable: 'cable', kettlebells: 'kettlebell', bands: 'bands',
-}
 const MOST = 100
 const SIDES = ['front', 'back'] as const
 
@@ -126,27 +122,7 @@ export function ExerciseFilterSheet({ open, query, groups, parts, values, onChan
           </View>
         ) : null}
         <AppText variant="subheading">{t('exercises.browse.equipment')}</AppText>
-        <View className="flex-row flex-wrap gap-2">
-          {EXERCISE_FILTER_EQUIPMENT.map((value) => {
-            const on = equipment === value
-            const label = equipmentLabel(value)
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={label}
-                {...(Platform.OS === 'web' ? { 'aria-pressed': on } : {})}
-                onPress={() => toggleEquipment(value)}
-                style={{ flexBasis: '30%', flexGrow: 1 }}
-                className={`items-center rounded-2xl border px-1 py-2 active:opacity-70 ${on ? 'border-2 border-cta bg-surface-raised' : 'border-surface-border bg-surface-raised'} ${interactive('hover:bg-surface-muted')}`}
-              >
-                <Image source={OBJECT_IMAGES[OBJECT[value]]} resizeMode="contain" style={{ width: 46, height: 46 }} />
-                <AppText variant="caption" className="text-center">{label}</AppText>
-              </Pressable>
-            )
-          })}
-        </View>
+        <ObjectTiles label={t('exercises.browse.equipment')} options={EXERCISE_FILTER_EQUIPMENT.map((value) => ({ value, label: equipmentLabel(value) }))} value={equipment} onPick={toggleEquipment} />
         {mineOffered ? (
           <View className="min-h-11 flex-row items-center justify-between gap-3">
             <AppText variant="bodySemibold" className="min-w-0 flex-1">{t('exercises.browse.onlyMine')}</AppText>

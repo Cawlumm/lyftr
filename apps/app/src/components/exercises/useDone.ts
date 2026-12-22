@@ -14,7 +14,7 @@ export function usePlates(): Plates {
   const settings = useSettingsStore((s) => s.settings)
   const fetch = useSettingsStore((s) => s.fetch)
   useEffect(() => { fetch() }, [fetch])
-  return useMemo(() => ({ unit, set: platesFor(unit || 'lbs', settings) }), [unit, settings])
+  return useMemo(() => ({ unit, set: platesFor(unit || 'lbs', settings), settings }), [unit, settings])
 }
 
 /**

@@ -525,7 +525,8 @@
     "isMain": "{{muscle}} is already the main muscle.",
     "mainOption": "{{muscle}} (main muscle)",
     "full": "{{max}} picked, the most there can be. Remove one to add another.",
-    "remove": "Remove {{muscle}}"
+    "remove": "Remove {{muscle}}",
+    "figure": "Back to the figure"
   },
   "errors": {
     "api": {
@@ -1775,16 +1776,11 @@
     },
     "detail": {
       "loadFailed": "Couldn't load this exercise",
-      "musclesWorked": "Muscles worked",
-      "primary": "Primary",
-      "secondary": "Secondary",
-      "alsoWorks": "Also works",
       "personalBest": "Personal best",
       "estimated1rm": "Estimated 1RM",
       "weightProgression": "Weight progression",
       "noPeriodData": "No data for this period",
       "maxWeight": "Max weight",
-      "instructions": "Instructions",
       "bestSet_one": "{{unit}} × {{count}} rep",
       "bestSet_other": "{{unit}} × {{count}} reps",
       "period": {
@@ -1809,26 +1805,8 @@
     },
     "history": {
       "lastTime": "Last time · {{when}}",
-      "today": "today",
-      "yesterday": "yesterday",
-      "daysAgo_one": "{{amount}} day ago",
-      "daysAgo_other": "{{amount}} days ago",
       "openWorkout": "Open that workout",
       "open": "Open",
-      "tiles": {
-        "bestSet": "Best set",
-        "estMax": "Best est. max",
-        "totalReps": "Best workout",
-        "workouts": "Workouts"
-      },
-      "progress": {
-        "title": "Your progress"
-      },
-      "trendUpPct": "Up {{pct}}%",
-      "trendDownPct": "Down {{pct}}%",
-      "trendReps_one": "{{sign}}{{amount}} rep",
-      "trendReps_other": "{{sign}}{{amount}} reps",
-      "since": "{{delta}} since {{date}}",
       "metric": {
         "est_1rm": {
           "label": "Est. max",
@@ -1887,7 +1865,6 @@
       },
       "bwNote": "No weight logged, so we track reps instead.",
       "records": {
-        "title": "Personal records",
         "help": "Your heaviest weight for each number of reps",
         "helpBw": "Your best reps and added weight",
         "reps_one": "{{amount}} rep",
@@ -1901,11 +1878,6 @@
         "headingBw": "Your most reps"
       },
       "recent": {
-        "title": "Recent workouts",
-        "total_one": "{{amount}} in total",
-        "total_other": "{{amount}} in total",
-        "soFar_one": "{{amount}} so far",
-        "soFar_other": "{{amount}} so far",
         "seeAll_one": "See all {{amount}} workout",
         "seeAll_other": "See all {{amount}} workouts",
         "record": "Record"
@@ -1949,13 +1921,11 @@
       "badge": "Custom",
       "badgeLabel": "Custom exercise",
       "photo": {
-        "add": "Add photo",
-        "addHint": "Helps you spot it in lists",
         "replace": "Change photo",
-        "remove": "Remove photo",
-        "choose": "Choose photo",
-        "take": "Take photo",
-        "sourceTitle": "Add a photo",
+        "remove": "Remove the photo",
+        "choose": "Choose from your photos",
+        "take": "Take one",
+        "sourceTitle": "Photo",
         "preview": "Photo of this exercise",
         "pending": "Photo ready. It uploads when you save.",
         "uploadFailed": "Couldn't upload the photo.",
@@ -1968,7 +1938,9 @@
         "skip": "Skip for now",
         "updated": "Photo updated",
         "removed": "Photo removed",
-        "openSettings": "Open settings"
+        "openSettings": "Open settings",
+        "notUp": "The last one did not go up",
+        "again": "Again"
       },
       "createRow": "Create “{{name}}”",
       "createRowHint": "A custom exercise only you can see",
@@ -1983,36 +1955,33 @@
       "mineEmptyTitle": "No custom exercises yet",
       "mineEmptyBody": "Create one with the + button, or from the search when you add an exercise to a workout.",
       "mineNoMatchTitle": "None of your exercises match",
-      "archivedNote": "Archived. It's hidden from search; your history still shows here.",
+      "archivedNote": "It is not in the list any more. Its workouts are.",
       "mergedNote": "Merged. Your history for it now lives under another exercise.",
-      "viewMerged": "View that exercise",
+      "viewMerged": "Open",
       "form": {
         "createTitle": "New exercise",
         "editTitle": "Edit exercise",
         "privateNote": "Only you can see it.",
         "name": "Name",
-        "namePlaceholder": "e.g. Soleus Slouch",
-        "nameRequired": "Give the exercise a name.",
+        "namePlaceholder": "Like “Soleus Raise”",
+        "nameRequired": "It needs a name.",
         "nameControlChars": "Names can't contain control characters.",
         "muscle": "Main muscle",
-        "muscleRequired": "Pick the main muscle.",
+        "muscleRequired": "Tap the muscle it is for.",
         "equipment": "Equipment",
-        "category": "Category",
         "otherMuscles": "Other muscles",
         "otherMusclesHint": "Tap any others it works, up to {{max}}",
         "otherMusclesLocked": "Pick the main muscle first, then tap any others it works",
-        "instructions": "Instructions",
+        "instructions": "Steps",
         "instructionsHint": "One step per line",
         "instructionsPlaceholder": "Stand tall, feet hip-width apart",
-        "nearMatches": "Already in the catalog",
-        "nearMatchesHint": "Use one of these instead, or carry on to create your own.",
+        "nearMatches": "Already in the library?",
         "useMatch": "Use {{name}}",
         "createAndAdd": "Create and add",
         "create": "Create",
         "save": "Save",
         "saveFailed": "Couldn't save the exercise",
-        "muscleHint": "Tap the figure, or switch to the list",
-        "useThis": "Use this",
+        "useThis": "Use it",
         "loadFailed": "Couldn't open the exercise",
         "notEditable": "Only your own exercises can be edited.",
         "group": {
@@ -2022,40 +1991,50 @@
           "core": "Core",
           "legs": "Legs"
         },
-        "trackingHint": "Starts from the category you pick. Change it if this exercise is logged differently.",
-        "trackingHintEdit": "How sets of this exercise are logged. Changing the category does not change it."
+        "trackingHintEdit": "From now on. What you logged before stays as it is.",
+        "muscleIs": "Main muscle: {{muscle}}",
+        "pickList": "Pick from a list",
+        "rest": "Equipment, tracking, photo, steps",
+        "canWait": "All of it can wait",
+        "log": "What you log",
+        "photo": "Photo",
+        "photoPick": "Take or pick one",
+        "photoPickWeb": "Pick one"
       },
       "actions": {
         "menu": "Exercise actions",
-        "merge": "Merge into another exercise…",
-        "archive": "Archive",
-        "unarchive": "Restore",
-        "archived": "Exercise archived",
-        "unarchived": "Exercise restored",
-        "archiveFailed": "Couldn't archive the exercise",
-        "unarchiveFailed": "Couldn't restore the exercise"
+        "merge": "It is the same as another one",
+        "archive": "Put away",
+        "unarchive": "Bring back",
+        "archived": "Put away",
+        "unarchived": "Brought back",
+        "archiveFailed": "Couldn't put it away",
+        "unarchiveFailed": "Couldn't bring it back",
+        "photo": "Photo"
       },
       "merge": {
-        "pickerTitle": "Merge “{{name}}” into",
+        "pickerTitle": "Which one is it?",
         "pickerSubtitle": "Pick the exercise to keep",
-        "confirmTitle": "Merge into “{{name}}”?",
-        "body": "Everything you logged as “{{from}}” moves to “{{into}}”: {{workouts}} and {{programDays}}. Personal records are recalculated.",
+        "confirmTitle": "Move everything to {{name}}?",
+        "body": "{{workouts}} and {{programDays}} move over.",
         "workouts_one": "{{count}} workout",
         "workouts_other": "{{count}} workouts",
         "programDays_one": "{{count}} program day",
         "programDays_other": "{{count}} program days",
-        "final": "This can't be undone. “{{from}}” is archived afterwards.",
-        "confirm": "Merge",
+        "final": "{{from}} is put away after that. This cannot be undone.",
+        "confirm": "Move it",
         "counting": "Counting what will move…",
         "usageFailed": "Couldn't count what would move",
         "failed": "Couldn't merge the exercises",
         "done": "Merged “{{from}}” into this exercise",
         "combined_one": "One program day lists both: it will list “{{into}}” once, with the sets of both.",
-        "combined_other": "{{count}} program days list both: each will list “{{into}}” once, with the sets of both."
+        "combined_other": "{{count}} program days list both: each will list “{{into}}” once, with the sets of both.",
+        "pickerSubtitleCount": "{{from}} will be put away, with {{workouts}} moved there."
       },
       "addInstructions": "Add instructions",
       "unsupportedTitle": "This server can't save your own exercises",
-      "unsupportedBody": "Update your Lyftr server to create custom exercises."
+      "unsupportedBody": "Update your Lyftr server to create custom exercises.",
+      "mergedInto": "Now part of {{name}}"
     },
     "tracking": {
       "label": "Tracking",

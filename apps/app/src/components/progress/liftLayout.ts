@@ -81,9 +81,12 @@ export interface Still {
   one?: boolean
 }
 
+const MOST_HEAD = 78
+
 function dumbbells({ lbs, one }: Still, width: number, size: RowSize): Shape[] {
   const k = size.z / ROW.tall.z
-  const d = (26 + Math.sqrt(Math.max(0, lbs)) * 4.1) * k
+  // Capped: past this a heavy pair is taller than the box it stands in.
+  const d = Math.min(MOST_HEAD, 26 + Math.sqrt(Math.max(0, lbs)) * 4.1) * k
   const z = d / 66
   const W = 44 * z
   const half = 21 * k + W * 0.62

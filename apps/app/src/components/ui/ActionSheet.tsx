@@ -29,12 +29,14 @@ interface Props {
   actions: SheetAction[]
   cancelLabel?: string
   onClose: () => void
+  /** Under the rows: what went wrong with one of them, and the way to try again. */
+  note?: ReactNode
 }
 
 // A menu as a sheet: what it acts on at the head, one quiet row for each thing to do. An action's
 // onPress fires *after* the sheet has gone so a follow-up modal (e.g. a delete ConfirmSheet) isn't
 // presented mid-close.
-export function ActionSheet({ open, title, subtitle, header, actions, cancelLabel, onClose }: Props) {
+export function ActionSheet({ open, title, subtitle, header, actions, cancelLabel, onClose, note }: Props) {
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
   const { height } = useWindowDimensions()
@@ -77,6 +79,7 @@ export function ActionSheet({ open, title, subtitle, header, actions, cancelLabe
             <AppText variant="bodySemibold" className="min-w-0 flex-1" style={destructive ? { color: danger } : undefined}>{label}</AppText>
           </Pressable>
         ))}
+        {note}
       </ScrollView>
     </Sheet>
   )

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Merge } from '../ui/icons'
 import {
   apiErrorMessage, useTranslation,
   type Exercise, type ExerciseMergeResult, type ExerciseUsage,
@@ -26,6 +25,17 @@ export function MergeExerciseSheet({ source, open, onClose, onMerged }: Props) {
   const [usageTry, setUsageTry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // How many workouts would move, said over the picker before one is picked.
+  const [mine, setMine] = useState<number | null>(null)
+  useEffect(() => {
+    setMine(null)
+    if (!open) return
+    let cancelled = false
+    client.exerciseAPI.usage(source.id)
+      .then((u) => { if (!cancelled) setMine(u.workouts) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [open, source.id])
 
   useEffect(() => {
     if (!open) { setTarget(null); setBusy(false); setError(null) }
@@ -63,8 +73,8 @@ export function MergeExerciseSheet({ source, open, onClose, onMerged }: Props) {
     return (
       <ExercisePicker
         selectedIds={[source.id]}
-        title={t('exercises.custom.merge.pickerTitle', { name: source.name })}
-        subtitle={t('exercises.custom.merge.pickerSubtitle')}
+        title={t('exercises.custom.merge.pickerTitle')}
+        subtitle={mine === null ? t('exercises.custom.merge.pickerSubtitle') : t('exercises.custom.merge.pickerSubtitleCount', { from: source.name, workouts: t('exercises.custom.merge.workouts', { count: mine }) })}
         allowCreate={false}
         onSelect={setTarget}
         onClose={onClose}
@@ -93,8 +103,6 @@ export function MergeExerciseSheet({ source, open, onClose, onMerged }: Props) {
   return (
     <ConfirmSheet
       open
-      destructive
-      icon={Merge}
       title={t('exercises.custom.merge.confirmTitle', { name: target.name })}
       message={message}
       confirmLabel={countsFailed ? t('common.tryAgain') : t('exercises.custom.merge.confirm')}

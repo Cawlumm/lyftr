@@ -11,6 +11,24 @@ const NUM_BEST = require('../../../../assets/lift/num-cream.webp') as number
 // The disc's ink, the same in both themes: the plate is.
 const INK = '#0F172A'
 const DISC = 76
+// Under this a plate's words are drawn smaller with it.
+const FULL_SIZE_TEXT = 72
+
+/** A plate with a number over its hub and one under it: a set, wherever sets are drawn as plates. */
+export function DiscFace({ best, size, top, bottom }: { best: boolean; size: number; top: string; bottom: string }) {
+  const k = Math.min(1, size / FULL_SIZE_TEXT)
+  const word = { color: INK, fontVariant: ['tabular-nums' as const] }
+  return (
+    <View style={{ width: size, height: size }}>
+      <Image source={best ? NUM_BEST : NUM} style={{ position: 'absolute', width: size, height: size }} />
+      {/* More room below than above: the lower line stood against the rim. */}
+      <View className="flex-1 items-center justify-between" style={{ paddingTop: size * 0.1, paddingBottom: size * 0.14 }}>
+        <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold" style={[word, { fontSize: 16 * k, lineHeight: 19 * k }]}>{top}</AppText>
+        <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold" style={[word, { fontSize: 13 * k, lineHeight: 16 * k }]}>{bottom}</AppText>
+      </View>
+    </View>
+  )
+}
 
 /** A set in words, for a screen reader and for where a plate would say nothing. */
 export function useSetWords(unit: string) {
@@ -71,12 +89,8 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
           <AppText variant="body" color="secondary">{time}</AppText>
         </>
       ) : (
-        <View style={{ width: size, height: size, opacity: warmup ? 0.55 : 1 }}>
-          <Image source={best ? NUM_BEST : NUM} style={{ position: 'absolute', width: size, height: size }} />
-          <View className="flex-1 items-center justify-between" style={{ paddingTop: size * 0.1, paddingBottom: size * 0.1 + 2 }}>
-            <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold text-[16px] leading-[19px]" style={{ color: INK, fontVariant: ['tabular-nums'] }}>{top}</AppText>
-            <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold text-[13px] leading-[16px]" style={{ color: INK, fontVariant: ['tabular-nums'] }}>{bottom}</AppText>
-          </View>
+        <View style={{ opacity: warmup ? 0.55 : 1 }}>
+          <DiscFace best={best} size={size} top={top} bottom={bottom} />
         </View>
       )}
       {warmup ? <AppText variant="caption" color="secondary">{t('workouts.page.warmup')}</AppText> : null}
