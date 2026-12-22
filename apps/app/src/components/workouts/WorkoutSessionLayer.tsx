@@ -6,7 +6,6 @@ import { useWorkoutSession } from '../../lib/lyftr'
 import { preloadFirstFinish } from '../../lib/preloadRoutes'
 import { useSessionLifter } from '../../lib/useSessionLifter'
 import { useRestTimer } from '../../hooks/useRestTimer'
-import { SessionPill } from './SessionPill'
 
 // One success buzz the moment rest hits zero — you're not looking at the screen mid-
 // rest, so the haptic is the cue. ISOLATED in its own null-rendering leaf: useRestTimer
@@ -23,12 +22,12 @@ function RestOverHaptic() {
   return null
 }
 
-// Always-mounted session UI layer (mirrors web's Layout): the minimized session pill
-// (self-hiding). The gym overlay itself is NOT here — it renders inside the
+// Always-mounted session UI layer. A minimised workout is shown by the bar (shell/LiveWorkout).
+// The gym overlay itself is NOT here — it renders inside the
 // workouts/active screen so it sits ABOVE the tab bar (leaving tabs tappable to leave a
 // running session), not over the whole device. Being a single always-mounted instance,
 // this layer owns the session-wide native effects (keep-awake + rest-over haptic) so
-// those fire exactly once rather than per banner/pill consumer. It deliberately does NOT
+// those fire exactly once rather than per banner or plate. It deliberately does NOT
 // subscribe to the ticking rest timer (that lives in the RestOverHaptic leaf).
 export function WorkoutSessionLayer() {
   // A boolean: this layer is always mounted, and only cares whether a workout is running.
@@ -50,7 +49,6 @@ export function WorkoutSessionLayer() {
   return (
     <>
       {hasSession ? <RestOverHaptic /> : null}
-      <SessionPill />
       <KeepAwakeNotice />
     </>
   )

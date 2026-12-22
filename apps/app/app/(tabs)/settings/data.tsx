@@ -4,7 +4,7 @@ import { useTranslation } from '@lyftr/shared'
 import { PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { ExportSection } from '../../../src/components/settings/ExportSection'
 import { ImportSection } from '../../../src/components/settings/ImportSection'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 // A list of actions, not a form: nothing here is edited and then saved, so it is a Screen of
 // SettingsGroups (as Settings itself is) rather than a FormPage, whose footer exists for a
@@ -12,12 +12,12 @@ import { useSessionPillInset } from '../../../src/components/workouts/SessionPil
 // settings/import, which is a form.
 export default function DataScreen() {
   const { t } = useTranslation()
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const back = () => (router.canGoBack() ? router.back() : router.replace('/settings'))
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: barInset }}>
         <View className="gap-6 py-4">
           <PageHeader back={{ onPress: back, label: t('common.goBack') }} title={t('settings.data.title')} subtitle={t('settings.data.subtitle')} />
           <ExportSection />

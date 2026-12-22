@@ -27,7 +27,7 @@ import { pendingAsFoodLog } from '../../../src/lib/pendingUploads'
 import { saveFoodLog } from '../../../src/lib/saveLog'
 import { useTheme } from '../../../src/theme/useTheme'
 import { entryToResult, foodResultKey, isNotFound, savedToResult, scaleServing, storedServingSize, scaledFigures, useFavorites, useFoodAmount } from '@lyftr/shared'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 type Phase = 'search' | 'detail' | 'scan'
 type SearchTab = 'recent' | 'myfoods' | 'all'
@@ -35,7 +35,7 @@ type SearchTab = 'recent' | 'myfoods' | 'all'
 
 // Port of web/pages/LogFood.tsx — the search / detail / scan food-logging flow.
 export default function LogFood() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { colors, brand, accent, isDark, mode } = useTheme()
   const params = useLocalSearchParams<{ meal?: string; date?: string; edit?: string; pending?: string }>()
@@ -315,7 +315,7 @@ export default function LogFood() {
         <ScrollView
           style={scrollBleed} showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 + pillInset }}
+          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 + barInset }}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPullRefresh} tintColor={accent} colors={[accent]} />}
         >
           <View className="gap-4">
@@ -629,7 +629,7 @@ export default function LogFood() {
           </ScrollView>
 
           {/* Sticky log button */}
-          <View className="border-t border-surface-border bg-surface-base pb-6 pt-3">
+          <View className="border-t border-surface-border bg-surface-base pb-6 pt-3" style={{ marginBottom: barInset }}>
             <Button
               title={save.busy ? t('common.saving') : editId ? t('food.log.saveChanges') : t('food.log.submit')}
               onPress={handleLog}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { router } from 'expo-router'
 import { ShieldCheck } from '../../../src/components/ui/icons'
 import { useAsyncAction, useTranslation, differentRuleLabel, lengthRuleLabel, matchRuleLabel, newPasswordRules } from '@lyftr/shared'
@@ -25,6 +26,7 @@ import { useTheme } from '../../../src/theme/useTheme'
 // centred confirmation card on success — so the two do not merely do the same thing, they
 // read as the same screen.
 export default function ChangePasswordScreen() {
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { brand } = useTheme()
 
@@ -63,7 +65,7 @@ export default function ChangePasswordScreen() {
   if (done) {
     return (
       <Screen maxWidth="narrow">
-        <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false}>
+        <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: barInset }}>
           <View className="gap-5 py-4">
             <PageHeader back={backNav} />
             <Card className="items-center gap-3 p-6">

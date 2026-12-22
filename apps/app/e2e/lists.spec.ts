@@ -158,7 +158,7 @@ test('the exercise detail is two columns at 1280', async ({ page }) => {
 test.describe('exercise browser URL', () => {
   test('search and filters are written to the URL and survive a reload', async ({ page }) => {
     await open(page, '/workouts', 1280)
-    await page.getByRole('link', { name: 'Browse exercises' }).click()
+    await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).click()
     await expect(page).toHaveURL(/\/workouts\/exercises/)
     const search = page.getByPlaceholder('Search exercises…').locator('visible=true')
     await search.fill('curl')
@@ -177,7 +177,7 @@ test.describe('exercise browser URL', () => {
 
   test('filter changes replace the history entry, so Back returns to the workouts list', async ({ page }) => {
     await open(page, '/workouts', 1280)
-    await page.getByRole('link', { name: 'Browse exercises' }).click()
+    await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).click()
     const search = page.getByPlaceholder('Search exercises…').locator('visible=true')
     await search.fill('row')
     await expect(page).toHaveURL(/[?&]q=row/)

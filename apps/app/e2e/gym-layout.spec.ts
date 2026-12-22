@@ -7,7 +7,7 @@ import { WIDTH_GROUPS, noHorizontalScroll, sweepWidths } from './widths'
 // Gym mode on web (C30). The overlay is a modal dialog named "Workout" over the whole app:
 // focus stays inside it, Escape minimizes it, and from lg it is a centred panel instead of a
 // phone screen across a desktop. Browser Back leaves it exactly as Minimize does: the session
-// lives in the store, and the session pill resumes it. Native keeps the in-screen overlay.
+// lives in the store, and the bar's plate resumes it. Native keeps the in-screen overlay.
 const MAX_W_2XL = 672
 const SESSION = 'E2E Gym Layout'
 
@@ -49,8 +49,8 @@ function seed(page: Page, { rest = false, count = 1, names = [] as string[], onc
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Workout' })
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true })
-// The pill's own button: Home's card names the running workout too.
-const pill = (page: Page) => page.getByRole('button', { name: new RegExp(`^${SESSION} `) }).locator('visible=true')
+// The way back to the running workout: the plate beside the bar, the sidebar's line or Home's button.
+const pill = (page: Page) => page.getByRole('button', { name: new RegExp(`^Back to ${SESSION}, `) }).locator('visible=true')
 const box = async (l: Locator) => (await l.boundingBox())!
 const isFocused = (l: Locator) => l.evaluate(el => el === document.activeElement)
 const storedSession = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('lyftr_active_session') ?? 'null'))
@@ -461,7 +461,7 @@ test('in Spanish at 360 the top row fits and nothing scrolls sideways @mobile', 
   expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
 })
 
-test('Escape minimizes to the session pill, which reopens the same phase', async ({ page }) => {
+test('Escape minimizes to the plate, which reopens the same phase', async ({ page }) => {
   await seed(page)
   await openGym(page, 1280)
   await toSets(page)

@@ -49,7 +49,7 @@ test.describe('Programs', () => {
   })
 
   test('page loads and shows programs or empty state', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Programs', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
     await expect(
       page.getByRole('link', { name: SEED_PROGRAM_NAME, exact: true }).or(page.getByText(/no programs|create your first/i)),
     ).toBeVisible()
@@ -104,7 +104,7 @@ test.describe('Programs', () => {
   })
 
   test('search input stays focused while typing', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Programs', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
     const searchInput = page.getByPlaceholder(/search programs/i)
     await searchInput.click()
     await searchInput.pressSequentially('Se')

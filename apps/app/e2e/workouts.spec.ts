@@ -63,7 +63,7 @@ test.describe('Workouts', () => {
   })
 
   test('page loads and shows workouts or empty state', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
     await expect(
       page.getByRole('link', { name: new RegExp(SEED_WORKOUT_NAME) }).or(page.getByText(/no workouts|log a workout/i)),
     ).toBeVisible()
@@ -138,7 +138,7 @@ test.describe('Workouts', () => {
   })
 
   test('search input stays focused while typing', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
     const searchInput = page.getByPlaceholder(/search workouts/i)
     await searchInput.click()
     await searchInput.pressSequentially('Se')
@@ -341,7 +341,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
   const dialog = (page: Page) => page.getByRole('dialog', { name: 'Workout' })
   const button = (page: Page, name: string | RegExp) => dialog(page).getByRole('button', { name })
-  const pill = (page: Page, name: string) => page.getByText(name, { exact: true }).locator('visible=true')
+  const pill = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Back to ${name}, `) }).locator('visible=true')
   // The one button that logs a set; its words name the set.
   const logButton = (page: Page) => dialog(page).getByTestId('gym-main-button')
 
@@ -438,7 +438,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(logButton(page)).toBeVisible()
   })
 
-  test('gym mode minimize shows active session pill', async ({ page }) => {
+  test('gym mode minimize shows the way back', async ({ page }) => {
     await seedGym(page, 'E2E Minimize Test', [ex('Deadlift', 'Back', [set(1, 3, 150)])])
     await openGym(page)
 

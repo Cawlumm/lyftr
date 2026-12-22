@@ -1,0 +1,125 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { router } from 'expo-router'
+import { addDays, daysAgoStr, i18n, todayStr, type Program, type Workout } from '@lyftr/shared'
+import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { Home } from './Home'
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn() }))
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native')
+  return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: View }
+})
+jest.mock('../yearReview/YearReviewBanner', () => ({ useYearReviewBanner: () => ({ pending: false, show: false }), YearReviewBanner: () => null }))
+jest.mock('./QuickWeighInSheet', () => ({ QuickWeighInSheet: () => null }))
+jest.mock('../workouts/WorkoutCard', () => ({ WorkoutCard: () => null }))
+
+const day = (id: number, name: string) => ({
+  id, order_index: id, is_rest_day: false, name,
+  exercises: [{ exercise_id: 3, exercise: { id: 3, name: 'Leg Press' }, sets: [{ id: 1, set_number: 1 }, { id: 2, set_number: 2 }] }],
+})
+const plan = { id: 5, name: 'Starter plan', created_at: '', current_day_index: 0, days: [day(1, 'Push A'), day(2, 'Pull A')] } as unknown as Program
+const trainedOn = (on: string, id = 1) => ({ id, name: 'W', started_at: `${on}T12:00:00Z`, tz_offset_minutes: 0, duration: 60, exercises: [{ exercise: { id: 3 }, sets: [{ set_number: 1 }] }] }) as unknown as Workout
+const food = { date: '', total_calories: 1640, total_protein: 10, total_carbs: 10, total_fat: 10, total_fiber: 0, workout_count: 0 }
+
+function server({ workouts = [] as Workout[], programs = [plan], stats = food as typeof food | Error } = {}) {
+  jest.spyOn(client.workoutAPI, 'list').mockResolvedValue(workouts)
+  jest.spyOn(client.programAPI, 'list').mockResolvedValue(programs)
+  jest.spyOn(client.foodAPI, 'stats').mockImplementation(() => (stats instanceof Error ? Promise.reject(stats) : Promise.resolve(stats)))
+  jest.spyOn(client.foodAPI, 'history').mockResolvedValue([])
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([])
+  jest.spyOn(client.weightAPI, 'stats').mockResolvedValue(null as never)
+}
+const settings = (over: object = {}) => useSettingsStore.setState((s) => ({
+  settings: { ...s.settings, weight_unit: 'lbs', days_per_week: 3, calorie_target: 2300, onboarded_at: 'x', ...over },
+  loaded: true, fetch: async () => {},
+}))
+const home = async () => {
+  await render(<Home />)
+  await waitFor(() => expect(screen.getByTestId('home-next')).toBeTruthy())
+}
+
+beforeEach(async () => {
+  jest.restoreAllMocks()
+  jest.clearAllMocks()
+  await i18n.changeLanguage('en')
+  settings()
+})
+afterEach(async () => { await act(async () => { useWorkoutSession.setState({ session: null }) }) })
+
+it('the first week: the day by name, and Start begins it at once', async () => {
+  server()
+  await home()
+  expect(screen.getByRole('heading', { name: 'Push A' })).toBeTruthy()
+  expect(screen.getByText('Your first workout. 1 exercise, 2 sets.')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'Start Push A' }))
+  expect(useWorkoutSession.getState().session).toMatchObject({ program_id: 5, program_day_id: 1 })
+  expect(router.navigate).toHaveBeenLastCalledWith('/workouts/active')
+})
+
+it('something else, and a food line with its quick add', async () => {
+  server()
+  await home()
+  await fireEvent.press(screen.getByText('Do something else'))
+  expect(router.navigate).toHaveBeenLastCalledWith('/workouts/start')
+  expect(screen.getByText('1,640')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'Log food' }))
+  expect(router.navigate).toHaveBeenLastCalledWith('/nutrition/log')
+  expect(screen.getByText('Track body weight')).toBeTruthy()
+})
+
+it('a day off names the next one and only offers to train anyway', async () => {
+  server({ workouts: [trainedOn(daysAgoStr(1))] })
+  await home()
+  // With one workout yesterday out of three a week, today is for rest.
+  expect(screen.getByRole('heading', { name: 'Day off' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Train anyway' })).toBeTruthy()
+  expect(screen.queryByText('Do something else')).toBeNull()
+})
+
+it('a finished week is a finished week', async () => {
+  settings({ days_per_week: 1 })
+  server({ workouts: [trainedOn(todayStr())] })
+  await home()
+  expect(screen.getByRole('heading', { name: 'Week done' })).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'Do an extra workout' }))
+  expect(router.navigate).toHaveBeenLastCalledWith('/workouts/start')
+})
+
+it('a trained day on the rack opens its workout', async () => {
+  server({ workouts: [trainedOn(todayStr(), 9)] })
+  await home()
+  await fireEvent.press(screen.getByLabelText('Today, trained, 1 set'))
+  expect(router.navigate).toHaveBeenLastCalledWith('/workouts/9')
+  expect(addDays(todayStr(), 0)).toBe(todayStr())
+})
+
+it('a workout running: the button goes back to it', async () => {
+  server()
+  useWorkoutSession.setState({ session: { name: 'Legs', started_at: new Date().toISOString(), tz_offset_minutes: 0, exercises: [] } })
+  await home()
+  await fireEvent.press(screen.getByRole('button', { name: /^Back to Legs, \d/ }))
+  expect(router.navigate).toHaveBeenLastCalledWith('/workouts/active')
+})
+
+it('a part that did not come is said in its place, not read as zero', async () => {
+  server({ stats: new Error('down') })
+  await home()
+  expect(screen.getByText('Food did not come')).toBeTruthy()
+  expect(screen.queryByText('kcal')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+})
+
+it('without a program, offers to build one', async () => {
+  server({ programs: [] })
+  await home()
+  expect(screen.getByRole('button', { name: 'Build my plan' })).toBeTruthy()
+})
+
+it('when nothing came, the whole page says so', async () => {
+  server()
+  jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('offline'))
+  await render(<Home />)
+  expect(await screen.findByText("Couldn't load your dashboard")).toBeTruthy()
+})

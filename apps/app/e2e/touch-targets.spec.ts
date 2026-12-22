@@ -189,6 +189,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('program detail', async ({ page }) => { await check(page, `/programs/${programId}`) })
   test('program edit', async ({ page }) => { await check(page, `/programs/${programId}/edit`) })
   test('exercise new', async ({ page }) => { await check(page, '/workouts/exercise/new') })
+  test('training progress', async ({ page }) => { await check(page, '/progress') })
   test('nutrition', async ({ page }) => { await check(page, '/nutrition') })
   test('weight', async ({ page }) => { await check(page, '/weight') })
   test('settings', async ({ page }) => { await check(page, '/settings') })
@@ -236,7 +237,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
       await startNewLifter(request, user.token)
       await signInAs(page, user)
       await check(page, '/')
-      await page.getByRole('button', { name: /^Start .+ now$/ }).click()
+      await page.getByRole('button', { name: /^Start / }).first().click()
       await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
       // Loaded afresh, like every other screen here: the tab the workout was started from stays laid
       // out behind it, and its controls would be scanned with these.

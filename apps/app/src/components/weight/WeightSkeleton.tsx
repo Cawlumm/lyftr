@@ -1,7 +1,7 @@
 import { View } from 'react-native'
-import { useTranslation } from '@lyftr/shared'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { Card, PageHeader, Screen, Skeleton, SkeletonList, SkeletonStatRow } from '../ui'
+import { Card, Screen, Skeleton, SkeletonList, SkeletonStatRow } from '../ui'
+import { ProgressHeader } from '../shell/TabHeader'
 
 // Initial-load skeleton for the Weight page — content-shaped placeholders laid out
 // 1:1 with the real screen (log card · current-weight hero · Avg/Low/High stats ·
@@ -11,12 +11,10 @@ import { Card, PageHeader, Screen, Skeleton, SkeletonList, SkeletonStatRow } fro
 // wide: the screen's wide web layout (figures and trend left, log and history right; from
 // xl the hero and the tiles share a row).
 export function WeightSkeleton({ wide = false }: { wide?: boolean }) {
-  const { t } = useTranslation()
   const { xl } = useBreakpoint()
   const header = (
-    <PageHeader
-      title={t('weight.title')}
-      subtitle={t('weight.subtitle')}
+    <ProgressHeader
+      part="body"
       action={<Skeleton width={44} height={24} radius={999} />}
     />
   )

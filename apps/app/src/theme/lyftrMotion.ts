@@ -165,3 +165,10 @@ export const GYM_SET = {
   // Holding a grip: it starts after this, then steps this often, in double steps after a dozen.
   holdAfterMs: 380, holdEveryMs: 110, holdDoubleAfter: 12,
 } as const
+
+// The bar at the bottom: the mark under the lit button slides to the next one. No bounce to wait out.
+export const TAB_MOTION = { marker: spring(520, 40) } as const
+
+// Today's peg after a finished workout: its plates fall on one after another. Seen once, on Home,
+// and nothing waits for it.
+export const RACK_MOTION = { stepMs: 35, ms: 180 } as const

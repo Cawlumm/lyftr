@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
-import { subDays } from 'date-fns'
+import { subDays } from 'date-fns/subDays'
 import { displayWeight, shownWeight, formatDate, weightShort, useTranslation, type ExerciseHistoryPoint, type PersonalRecord } from '@lyftr/shared'
 import { AppText, SegmentedControl } from '../../ui'
 import { Trophy } from '../../ui/icons'

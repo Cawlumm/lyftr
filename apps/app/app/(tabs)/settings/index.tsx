@@ -54,7 +54,7 @@ import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { DeveloperSettings } from '../../../src/components/settings/developerSettings'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { PRIVACY_URL } from '../../../src/lib/siteLinks'
 
@@ -65,7 +65,7 @@ const REST_PRESETS = [60, 90, 120, 180]
 type ToastState = 'saved' | 'saveTargets' | 'changeUnit'
 
 export default function SettingsScreen() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   // Beside the web sidebar Settings is opened from any page, so a back link labelled Home
   // was wrong as often as not, and no other top-level page carries one.
   const { lg } = useBreakpoint()
@@ -201,7 +201,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: barInset }}>
         <View className="gap-6 py-4">
           {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
           <PageHeader

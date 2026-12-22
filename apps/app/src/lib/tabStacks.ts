@@ -19,9 +19,17 @@ const ROOT = 'index'
 const LINKED = 'lyftrOpenedByLink'
 const RESET_TAB = 'LYFTR_RESET_TAB_TO_ROOT'
 const LINK_TAB = 'LYFTR_MARK_TAB_LINKED'
+const SHOW_PART = 'LYFTR_SHOW_PART'
 const SWITCHING = new Set(['NAVIGATE', 'PUSH', 'JUMP_TO', 'REPLACE'])
 
 export const resetTabToRoot = (name: string) => ({ type: RESET_TAB, payload: { name } }) as const
+
+/** Switches to a part of a tab (Plan, History, Exercises): a folder's root, or one screen above it. A
+ *  stack that holds only such pages is put on the one asked for; one with anything else open is a task
+ *  under way and is kept as it is. */
+export const showPart = (name: string, screen?: string) => ({ type: SHOW_PART, payload: { name, screen } }) as const
+// The screens above a folder's root that are parts of a tab, not tasks in it.
+const PART_SCREENS = new Set([ROOT, 'exercises'])
 
 // A tab stack the root layout's redirect opened: the first workout started from onboarding. The
 // redirect mounts the tabs on it, which looks like a cold deep link, but nobody typed an address: it
@@ -83,6 +91,31 @@ export function tabRouterOverride(original: Router<TabsState, NavigationAction>)
         const name = (action.payload as { name: string }).name
         const next = clearTabs(state, (r) => r.name === name)
         return { state: next, affectedRouteKey: next.routes[next.index]?.key }
+      }
+      if (action.type === SHOW_PART) {
+        const { name, screen } = action.payload as { name: string; screen?: string }
+        const target = nested(state.routes.find((r) => r.name === name))
+        const onlyParts = !target || target.routes.every((r) => PART_SCREENS.has(r.name)) || isLinkLeftover(state.routes.find((r) => r.name === name))
+        const switched = original.getStateForAction(state, { type: 'JUMP_TO', payload: { name } } as NavigationAction, options)
+        if (!isHandled(switched) || !onlyParts) return switched
+        const parts = screen ? [ROOT, screen] : [ROOT]
+        const at = switched.state.routes.findIndex((r) => r.name === name)
+        const shown = switched.state.routes[at]
+        // Already there: the mounted pages stay mounted.
+        const now = nested(shown)?.routes.map((r) => r.name)
+        if (now && now.join() === parts.join()) return switched
+        // A partial state, which the folder's own stack fills in. The pages it shares with what is
+        // open keep their keys, so a part switched back to is as it was left.
+        const open = (nested(shown)?.routes ?? []) as { name: string }[]
+        const routes = parts.map((part) => open.find((r) => r.name === part) ?? { name: part })
+        const { params: _params, ...route } = shown
+        return {
+          ...switched,
+          state: {
+            ...switched.state,
+            routes: switched.state.routes.map((r, i) => (i === at ? { ...route, state: { stale: true, routes, index: routes.length - 1 } } : r)) as TabRoute[],
+          },
+        }
       }
       if (action.type === LINK_TAB) {
         const name = (action.payload as { name: string }).name

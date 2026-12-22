@@ -16,7 +16,7 @@ let seedWeightIds: number[] = []
 const logButton = (page: Page) => page.getByRole('button', { name: 'Log weight', exact: true })
 const history = (page: Page) => page.getByText('History', { exact: true }).locator('visible=true')
 const entryLinks = (page: Page) => page.locator('a[href^="/weight/"]').locator('visible=true')
-const weightHeading = (page: Page) => page.getByRole('heading', { name: 'Weight', exact: true })
+const weightHeading = (page: Page) => page.getByRole('heading', { name: 'Progress', exact: true })
 
 test.describe('Weight', () => {
   test.beforeAll(async ({ request, workerAuth }) => {

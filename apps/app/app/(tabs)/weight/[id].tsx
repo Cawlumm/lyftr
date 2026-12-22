@@ -13,7 +13,7 @@ import { useDisplayUnit, useUnitKnown } from '../../../src/lib/useUnitKnown'
 import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { WeighInField } from '../../../src/components/weight/WeighInField'
 
 // Web centres the entry in a narrower column than the screen default: a single entry at
@@ -21,7 +21,7 @@ import { WeighInField } from '../../../src/components/weight/WeighInField'
 const COLUMN = Platform.OS === 'web' ? 'mx-auto w-full max-w-2xl ' : ''
 
 export default function WeightDetail() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>()
   const settings = useSettingsStore((s) => s.settings)
@@ -141,7 +141,7 @@ export default function WeightDetail() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className={`${COLUMN}gap-5 py-4`}>
           <PageHeader
             back={{ onPress: goBack, label: t('weight.detail.backToWeight') }}

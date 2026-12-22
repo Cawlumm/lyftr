@@ -15,7 +15,7 @@ test('home loads after register with the nav and no console errors @mobile', asy
 
   await expect(page.getByRole('navigation')).toBeVisible()
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByRole('navigation').getByText('Workouts', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation').getByText('Train', { exact: true })).toBeVisible()
 
   // Settle past the first data fetches before judging the console.
   await page.waitForLoadState('networkidle')
@@ -35,7 +35,7 @@ test.describe('auth screens', () => {
 })
 
 // One h1 per screen: the document outline a screen reader (and axe) navigates by.
-for (const route of ['/', '/workouts', '/programs', '/nutrition', '/weight', '/settings']) {
+for (const route of ['/', '/workouts', '/programs', '/progress', '/nutrition', '/weight', '/settings']) {
   test(`${route} has a single visible h1 @mobile`, async ({ page }) => {
     await page.goto(route)
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
