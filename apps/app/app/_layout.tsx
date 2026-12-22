@@ -100,6 +100,8 @@ export default function RootLayout() {
   const hydrateLogOutbox = useLogOutbox((s) => s.hydrate)
   const hydratePrefs = useSettingsStore((s) => s.hydratePrefs)
   const isHydrated = useAuthStore((s) => s.isHydrated)
+  // The settings kept on the phone belong to an account on a server, so both have to be known.
+  const serverHydrated = useServerStore((s) => s.isHydrated)
   const themeHydrated = useThemeStore((s) => s.isHydrated)
   const languageHydrated = useLanguageStore((s) => s.isHydrated)
   const isAuthed = useAuthStore((s) => s.isAuthenticated)
@@ -127,13 +129,20 @@ export default function RootLayout() {
     PlusJakartaSans_800ExtraBold,
   })
   const fontsReady = useFontFallback(fontsLoaded || !!fontError)
-  const ready = isHydrated && themeHydrated && languageHydrated && fontsReady
+  const ready = isHydrated && serverHydrated && themeHydrated && languageHydrated && fontsReady
   const waitingOnSettings = ready && isAuthed && !settingsLoaded
   const gateGraceOver = useSettingsGateGrace(waitingOnSettings)
   // Someone who just signed up goes to onboarding next. Letting them into the app meanwhile would only
   // pull them out of it again, so the form waits for the read itself, however slow.
   const justRegistered = useAuthStore((s) => s.justRegistered)
-  const undecided = waitingOnSettings && (justRegistered || !gateGraceOver)
+  // A stored copy that says onboarding is still to come waits the same grace for the read (another
+  // device may have finished it), and is then stood on before anything is drawn.
+  const heldBack = useSettingsStore((s) => s.heldBack)
+  const standOnCopy = useSettingsStore((s) => s.standOnCopy)
+  useEffect(() => {
+    if (gateGraceOver && heldBack) standOnCopy()
+  }, [gateGraceOver, heldBack, standOnCopy])
+  const undecided = waitingOnSettings && (justRegistered || !gateGraceOver || heldBack)
   // Signing in leaves the form up, busy, until the settings say where to go: a loader in between
   // would be a flash. A launch that is already signed in has no form to stay on and gets the loader.
   const signedOutHere = useRef(false)
@@ -157,7 +166,8 @@ export default function RootLayout() {
   // Whether to show the app or onboarding is decided by the account's settings, so they are
   // read here once signed in. `settingsLoaded` drops back to false on sign-out or a user
   // switch (reset), which re-runs this for the next account. A failed read still sets it,
-  // so this cannot loop; it reads as "not gated" (see needsOnboarding).
+  // so this cannot loop; it reads as "not gated" (see needsOnboarding). Settings kept on the
+  // phone set it at once, and the server is asked behind them.
   useEffect(() => {
     if (ready && isAuthed && !settingsLoaded) void fetchSettings()
   }, [ready, isAuthed, settingsLoaded, fetchSettings])

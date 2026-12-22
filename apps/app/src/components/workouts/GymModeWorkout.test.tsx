@@ -34,7 +34,8 @@ const session = (): ActiveSession => ({
 beforeEach(async () => {
   jest.useFakeTimers()
   await i18n.changeLanguage('en')
-  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, rest_enabled: true } }))
+  // Loaded, so the unit is the account's own and the fields take numbers.
+  useSettingsStore.setState(({ settings }) => ({ loaded: true, settings: { ...settings, rest_enabled: true } }))
   useWorkoutSession.setState({ session: session(), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 1 })
   useWorkoutSession.getState().startRest(90, 0, 0)
 })

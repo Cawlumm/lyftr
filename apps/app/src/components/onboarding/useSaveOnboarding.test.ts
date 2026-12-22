@@ -24,26 +24,21 @@ beforeEach(() => {
   useSettingsStore.setState((s) => ({ loaded: true, settings: { ...s.settings, onboarded_at: null } }) as never)
 })
 afterEach(() => put.mockRestore())
-const onboardedAt = () => useSettingsStore.getState().settings.onboarded_at
 
 describe('useSaveOnboarding', () => {
   it('never has two saves out at once, whatever is tapped, so none can undo another', async () => {
     const { result } = await renderHook(() => useSaveOnboarding())
-    let done: boolean | undefined
     await act(async () => {
       result.current.save({ goal: 'build_muscle' })
       result.current.save({ days_per_week: 3 })
       result.current.save({ weight_unit: 'kg' })
-      void result.current.finish({ goal: 'build_muscle' }).then((ok) => { done = ok })
     })
     expect(put).toHaveBeenCalledTimes(1)
     await answer[0]()
     expect(put).toHaveBeenCalledTimes(2)
-    expect(put).toHaveBeenLastCalledWith({ goal: 'build_muscle', days_per_week: 3, weight_unit: 'kg', onboarding_done: true })
+    expect(put).toHaveBeenLastCalledWith({ days_per_week: 3, weight_unit: 'kg' })
     await answer[1]()
-    expect(done).toBe(true)
     expect(put).toHaveBeenCalledTimes(2)
-    expect(onboardedAt()).toBe('now')
   })
 
   it('redraws nothing for a save behind the screen, sent or answered', async () => {
@@ -70,40 +65,15 @@ describe('useSaveOnboarding', () => {
     expect(result.current.error).toBeNull()
   })
 
-  it('is busy from the moment it is asked to finish, also while an earlier save is still out', async () => {
+  it('once finishing has taken over, nothing held or saved later is sent from here', async () => {
     const { result } = await renderHook(() => useSaveOnboarding())
-    await act(async () => { result.current.save({ weight_unit: 'kg' }) })
-    expect(result.current.busy).toBe(false)
-    await act(async () => { void result.current.finish({}) })
+    await act(async () => {
+      result.current.save({ goal: 'build_muscle' })
+      result.current.save({ weight_unit: 'kg' })
+      result.current.stop()
+    })
+    await answer[0]()
+    await act(async () => { result.current.save({ days_per_week: 3 }) })
     expect(put).toHaveBeenCalledTimes(1)
-    expect(result.current.busy).toBe(true)
-    await answer[0]()
-    expect(result.current.busy).toBe(true)
-    await answer[1]()
-    expect(result.current.busy).toBe(false)
-  })
-
-  it('something changed while finishing is saved after it, and leaves onboarding finished', async () => {
-    const { result } = await renderHook(() => useSaveOnboarding())
-    await act(async () => { void result.current.finish({}) })
-    await act(async () => { result.current.save({ weight_unit: 'kg' }) })
-    expect(put).toHaveBeenCalledTimes(1)
-    await answer[0]()
-    expect(put).toHaveBeenLastCalledWith({ weight_unit: 'kg' })
-    await answer[1]()
-    expect(useSettingsStore.getState().settings).toMatchObject({ onboarded_at: 'now', weight_unit: 'kg' })
-  })
-
-  it('a finish that fails keeps what was unsaved for the next try', async () => {
-    const { result } = await renderHook(() => useSaveOnboarding())
-    put.mockRejectedValueOnce(new Error('down')).mockRejectedValueOnce(new Error('down'))
-    await act(async () => { result.current.save({ weight_unit: 'kg' }) })
-    expect(result.current.error).toBeTruthy()
-    await act(async () => { expect(await result.current.finish({})).toBe(false) })
-    expect(result.current.finishError).toBeTruthy()
-    await act(async () => { void result.current.finish({}) })
-    expect(put).toHaveBeenLastCalledWith({ weight_unit: 'kg', onboarding_done: true })
-    await answer[0]()
-    expect(result.current.error).toBeNull()
   })
 })

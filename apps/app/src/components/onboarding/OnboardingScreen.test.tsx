@@ -18,7 +18,7 @@ jest.mock('expo-localization', () => ({
 }))
 
 import type { Program } from '@lyftr/shared'
-import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { storage } from '../../lib/storage'
 import { clearFlow } from './onboardingDraft'
 import { OnboardingScreen } from './OnboardingScreen'
@@ -44,12 +44,18 @@ const saves = async (patch: Record<string, unknown>) => {
   useSettingsStore.setState((s) => ({ settings: { ...s.settings, ...fields } }))
 }
 const settle = () => new Promise((r) => setImmediate(r))
+// The answers kept on the phone for a later send.
+const PENDING = 'lyftr_onboarding_pending:1@http://server'
+const waiting = async () => JSON.parse((await storage.get(PENDING)) ?? 'null')?.answers
 
 beforeEach(async () => {
   mockMeasurement = 'us'
   update = jest.fn(saves)
+  useSettingsStore.getState().reset()
+  useServerStore.setState({ isHydrated: true, serverUrl: 'http://server' })
+  await storage.remove(PENDING)
   useSettingsStore.setState((s) => ({ update, loaded: true, settings: { ...s.settings, weight_unit: 'lbs', goal: '', experience: '', days_per_week: 0, equipment: [] } }) as never)
-  useAuthStore.setState({ user: { id: 1, email: 'a@b.c' } } as never)
+  useAuthStore.setState({ user: { id: 1, email: 'a@b.c' }, isAuthenticated: true, isHydrated: true } as never)
   useWorkoutSession.getState().cancelSession()
   clearFlow()
   await settle()
@@ -230,74 +236,43 @@ describe('Your first workout', () => {
     await waitFor(() => expect(screen.getByLabelText('Goblet Squat, 3 sets of 10 reps')).toBeTruthy())
   })
 
-  it('Start has the workout running before the account says onboarding is done', async () => {
+  it('Start runs the workout and keeps every answer on the phone, waiting for no server', async () => {
     await open()
     await toPlan()
-    let running: unknown
-    update.mockImplementationOnce(async () => { running = useWorkoutSession.getState().session })
+    // A server that answers nothing from here on.
+    update.mockImplementation(() => new Promise<void>(() => {}))
+    const saved = update.mock.calls.length
     await press(cta('Start workout'))
-    // Every answer goes again with it, in case an earlier save never arrived.
-    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, onboarding_done: true })
-    expect(running).toMatchObject({ program_id: 5, program_day_id: 50, exercises: [{ exercise_id: 1 }, { exercise_id: 2 }] })
+    expect(useWorkoutSession.getState().session).toMatchObject({ program_id: 5, program_day_id: 50, exercises: [{ exercise_id: 1 }, { exercise_id: 2 }] })
+    expect(await waiting()).toEqual({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs' })
+    expect(useSettingsStore.getState()).toMatchObject({ onboardingPending: true, onboardingGate: false })
+    // The store sends them, not this screen.
+    expect(update).toHaveBeenCalledTimes(saved)
     expect(await storage.get('lyftr_onboarding_draft')).toBeNull()
     expect(createStarter).toHaveBeenCalledTimes(1)
   })
 
-  it('a failed Start leaves no workout behind; Try again starts it', async () => {
+  it('a second tap on Start changes nothing', async () => {
     await open()
     await toPlan()
-    update.mockRejectedValueOnce(http(500, 'boom'))
-    await press(cta('Start workout'))
-    expect(screen.getByText('boom')).toBeTruthy()
-    expect(heading('Your first workout')).toBeTruthy()
-    expect(useWorkoutSession.getState().session).toBeNull()
-    await press(cta('Try again'))
-    expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
-  })
-
-  // Every settings answer replaces the lot, so one that arrives after "done" would undo it.
-  it('a unit changed just before Start is answered first, so nothing reopens onboarding', async () => {
-    await open()
-    await toPlan()
-    const answers: (() => void)[] = []
-    update.mockImplementation(() => new Promise<void>((r) => { answers.push(r) }))
-    const before = update.mock.calls.length
-    await press(cta('Change weights to kg'))
-    await press(cta('Start workout'))
-    expect(update.mock.calls.slice(before)).toEqual([[{ weight_unit: 'kg' }]])
-    await act(async () => { answers[0]() })
-    expect(update).toHaveBeenCalledTimes(before + 2)
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ onboarding_done: true }))
-    await act(async () => { answers[1]() })
-    expect(update).toHaveBeenCalledTimes(before + 2)
-  })
-
-  it('a second tap on Start while an earlier save is out changes nothing, and the button says it is busy', async () => {
-    await open()
-    await toPlan()
-    const answers: (() => void)[] = []
-    update.mockImplementation(() => new Promise<void>((r) => { answers.push(r) }))
-    await press(cta('Change weights to kg'))
+    const starts = jest.spyOn(useWorkoutSession.getState(), 'startSession')
     const start = cta('Start workout')
     // Both in one frame, before anything can be drawn again.
     await act(async () => { fireEvent.press(start); fireEvent.press(start) })
-    expect(screen.getByRole('button', { name: /Start workout/ }).props.accessibilityState).toMatchObject({ disabled: true })
-    expect(cta('Not now').props.accessibilityState).toMatchObject({ disabled: true })
-    await act(async () => { answers[0]() })
-    await act(async () => { answers[1]() })
-    expect(answers).toHaveLength(2)
     expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+    expect(starts).toHaveBeenCalledTimes(1)
+    starts.mockRestore()
   })
 
-  it('an answer still on its way when the plan is up is waited for too, and one that failed goes with Start', async () => {
+  it('answers whose own saves failed are kept with the rest', async () => {
     update.mockRejectedValue(http(500, 'boom'))
     await open()
     await toPlan()
-    update.mockReset()
-    update.mockImplementation(saves)
+    // Nothing on the last step can fail any more, so it offers no retry.
+    expect(screen.queryByText('boom')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     await press(cta('Start workout'))
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenLastCalledWith({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs', onboarding_done: true })
+    expect(await waiting()).toEqual({ goal: 'build_muscle', days_per_week: 3, experience: 'new', equipment: PLACE_EQUIPMENT.gym, weight_unit: 'lbs' })
   })
 
   it('Not now finishes with nothing running, even after a start whose answer was lost', async () => {
@@ -305,22 +280,25 @@ describe('Your first workout', () => {
     await toPlan()
     useWorkoutSession.getState().startSession('left over', [], 5, 50)
     await press(cta('Not now'))
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ onboarding_done: true }))
+    expect(await waiting()).toMatchObject({ goal: 'build_muscle' })
     expect(useWorkoutSession.getState().session).toBeNull()
   })
 
-  it('Change switches the unit and saves it; a failed save says so', async () => {
+  it('Change switches the unit, and the unit chosen is kept even when its save fails', async () => {
     await open()
     await toPlan()
     expect(screen.getByText('Weights in lb')).toBeTruthy()
+    // What the real store does with a save that fails: the unit goes back.
+    update.mockImplementationOnce(async () => {
+      useSettingsStore.setState((s) => ({ settings: { ...s.settings, weight_unit: 'lbs' } }))
+      throw http(500, 'boom')
+    })
     await press(cta('Change weights to kg'))
     expect(update).toHaveBeenLastCalledWith({ weight_unit: 'kg' })
     expect(screen.getByText('Weights in kg')).toBeTruthy()
-    update.mockRejectedValueOnce(http(500, 'boom'))
-    await press(cta('Change weights to lb'))
-    expect(screen.getByText('boom')).toBeTruthy()
-    await press(cta('Try again'))
-    expect(screen.getByText('Weights in lb')).toBeTruthy()
+    await press(cta('Start workout'))
+    expect(await waiting()).toMatchObject({ weight_unit: 'kg' })
+    expect(useSettingsStore.getState().settings.weight_unit).toBe('kg')
   })
 })
 
@@ -366,7 +344,7 @@ describe('a failed build', () => {
     createStarter.mockRejectedValueOnce(http(500, 'builder down'))
     await fail()
     await press(cta('Continue without a plan'))
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ onboarding_done: true }))
+    expect(await waiting()).toMatchObject({ goal: 'build_muscle', equipment: ['body-only'] })
     expect(screen.queryByRole('heading', { name: 'Your first workout' })).toBeNull()
   })
 })

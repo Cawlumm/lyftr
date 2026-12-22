@@ -22,6 +22,7 @@ import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from 
 import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
 import { targetWeightLabel } from '@lyftr/shared'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // Exercise-detail leaf, routed INSIDE the Programs stack (programs/exercise/[exerciseId])
 // so back returns to this program — pushing the workouts-tab copy would jump tabs and
@@ -84,7 +85,7 @@ export default function ProgramDetail() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const wUnit = weightShort(settings.weight_unit)
+  const wUnit = weightShort(useDisplayUnit())
   const restOn = settings.rest_enabled ?? true
   const { colors, brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()

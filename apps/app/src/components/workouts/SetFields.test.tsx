@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, TRACKING_TYPES, type TrackingType } from '@lyftr/shared'
 import { SetFields, setFieldColumns, type SetField, type SetFieldValues } from './SetFields'
+import { useSettingsStore } from '../../lib/lyftr'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -22,7 +23,11 @@ const setup = async (type: TrackingType, variant: 'row' | 'tiles', value: SetFie
   return { onChange, view }
 }
 
-beforeEach(async () => { await i18n.changeLanguage('en') })
+beforeEach(async () => {
+  await i18n.changeLanguage('en')
+  // Loaded, so the unit is the account's own and the fields take numbers.
+  useSettingsStore.setState({ loaded: true, loadFailed: false })
+})
 
 describe('SetFields', () => {
   it('SetFields renders exactly the inputs of each type (row)', async () => {

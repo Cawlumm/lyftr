@@ -2,6 +2,7 @@ import { renderHook, act, render, screen, fireEvent, waitFor } from '@testing-li
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, useNumericText, type ActiveSessionExercise } from '@lyftr/shared'
 import { ActiveExerciseCard, SupersetStatusToast } from './ActiveExerciseCard'
+import { useSettingsStore } from '../../lib/lyftr'
 
 // Same preamble as the other component tests: expo-router can't load under bare jest, and
 // the card reaches it directly and via useTheme -> lib/lyftr.
@@ -26,6 +27,9 @@ jest.mock('react-native-safe-area-context', () => ({
 // here is the part that was actually missing: the buffer has to survive a parent that
 // round-trips the value through Number(). Rendering the whole card would need the theme,
 // router and session store mocked to assert the same one thing.
+// Loaded, so the unit is the account's own and the fields take numbers.
+beforeEach(() => useSettingsStore.setState({ loaded: true, loadFailed: false }))
+
 describe('ActiveExerciseCard weight entry', () => {
   it('keeps a trailing separator when the parent re-derives value through Number()', async () => {
     const { result, rerender } = await renderHook((v: string) => useNumericText(v), {

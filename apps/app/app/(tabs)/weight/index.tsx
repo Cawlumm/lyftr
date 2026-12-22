@@ -7,7 +7,7 @@ import {
   Activity, ArrowDown, ArrowUp, Calendar, CloudOff, Minus, Scale, Sunrise,
   TrendingDown, TrendingUp, X,
 } from '../../../src/components/ui/icons'
-import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayToLbs, displayWeight, maxWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, BODYWEIGHT_STEP, clampStep, formatDay, formatDate, formatNumber, useTranslation, type UiMessage } from '@lyftr/shared'
+import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, shownWeight, formatDay, formatDate, formatNumber, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
   AppText, BarbellBroken, Button, Card, DateInput, EmptyState, ErrorState, Field, Label, NumberField, KeyboardDoneAccessory, RequiredLegend,
   KEYBOARD_DONE_ID, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile, Toast,
@@ -19,6 +19,9 @@ import { useMotion } from '../../../src/lib/useMotion'
 import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
 import { WeightSkeleton } from '../../../src/components/weight/WeightSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
+import { useWeightEntry } from '../../../src/lib/useWeightEntry'
+import { useDisplayUnit, useUnitKnown } from '../../../src/lib/useUnitKnown'
+import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { client, useAuthStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
 import { useLogUploads } from '../../../src/lib/pendingUploads'
 import { saveWeightLog } from '../../../src/lib/saveLog'
@@ -26,6 +29,7 @@ import { semanticInk, trendInk } from '../../../src/theme/theme'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { WeighInField } from '../../../src/components/weight/WeighInField'
 
 const PERIODS = ['7d', '30d', '90d', 'All'] as const
 type Period = typeof PERIODS[number]
@@ -47,7 +51,10 @@ export default function Weight() {
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const unit = settings.weight_unit
-  const wUnit = weightShort(unit)
+  const known = useUnitKnown()
+  // What is shown: '' while the unit is unknown. `unit` is what the box converts and saves in.
+  const shown = useDisplayUnit()
+  const wUnit = weightShort(shown)
   const { colors, accent, brand, isDark, mode } = useTheme()
   // Web from lg: figures and trend on the left, log and history on the right. Below lg, and on
   // every native device, the phone's single column.
@@ -193,7 +200,10 @@ export default function Weight() {
   }, [refreshAll])
 
   // Log form
-  const [newWeight, setNewWeight] = useState('')
+  const weight = useWeightEntry(unit)
+  const newWeight = weight.text
+  const setNewWeight = weight.type
+  const fillWeight = weight.fill
   const [newDate, setNewDate] = useState(todayStr())
   const [newNotes, setNewNotes] = useState('')
   const [showNotes, setShowNotes] = useState(false)
@@ -212,10 +222,10 @@ export default function Weight() {
   const prefillDoneRef = useRef(false)
   useEffect(() => {
     if (!prefillDoneRef.current && items.length > 0) {
-      setNewWeight(String(displayWeight(items[0].weight, unit)))
+      fillWeight(items[0].weight)
       prefillDoneRef.current = true
     }
-  }, [items, unit])
+  }, [items, fillWeight])
 
   // The list is kept mounted under the detail screen, so an edit/delete there doesn't
   // remount us — refetch everything on re-focus instead. Skip the first focus: the
@@ -238,22 +248,22 @@ export default function Weight() {
       // this window's trend, however recent it is.
       (chartPeriod === period ? [...chartLogs] : []).reverse().map((l) => {
         const d = dayToLocalDate(entryDay(l))
-        return { date: formatDate(d, 'numericMonthDay'), weight: displayWeight(l.weight, unit), sub: formatDate(d, 'monthDayYear') }
+        return { date: formatDate(d, 'numericMonthDay'), weight: displayWeight(l.weight, shown), sub: formatDate(d, 'monthDayYear') }
       }),
-    [chartLogs, chartPeriod, period, unit, i18n.language]
+    [chartLogs, chartPeriod, period, shown, i18n.language]
   )
   const [chartWidth, setChartWidth] = useState(0)
 
-  const log = useAsyncAction(async (w: number) => {
+  const log = useAsyncAction(async () => {
         // Through the outbox: no answer in 4 s keeps it on the phone and the history shows it there.
         const saved = await saveWeightLog({
-          weight: displayToLbs(w, unit),
+          weight: weight.toLbs(),
           notes: newNotes,
           day: newDate,
           replaces: replacesRef.current ?? undefined,
         })
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-        if (saved.status === 'saved') setNewWeight(String(displayWeight(saved.sent.result.weight, unit)))
+        if (saved.status === 'saved') fillWeight(saved.sent.result.weight)
         else setQueuedToast(true)
         replacesRef.current = null
         setNewNotes('')
@@ -266,7 +276,7 @@ export default function Weight() {
   const editPending = (e: WeightOutboxEntry) => {
     replacesRef.current = e.client_id
     duplicateWarningDismissedRef.current = true
-    setNewWeight(String(displayWeight(e.payload.weight, unit)))
+    fillWeight(e.payload.weight)
     setNewDate(e.payload.logged_on)
     setNewNotes(typeof e.payload.notes === 'string' ? e.payload.notes : '')
     setShowNotes(true)
@@ -292,7 +302,7 @@ export default function Weight() {
 
     setBadWeight(null)
     setShowDuplicateWarning(false)
-    void log.run(w)
+    void log.run()
   }
 
   // A tall window can hold the first page whole, so nothing scrolls and onScroll never fires;
@@ -341,7 +351,7 @@ export default function Weight() {
   // A number we never received is not zero, and neither is the average of nothing: with
   // no values the tiles read "—" on a new account and the failure mark on an outage.
   const currentKnown = periodValues.length > 0 || stats != null || items.length > 0
-  const changeKnown = periodValues.length > 1
+  const changeKnown = periodValues.length > 1 && known
   // The tiles have exactly one source — the server aggregate on All, the trend read
   // otherwise — so only that read's failure can explain them. Blaming either read let a
   // failed trend beside a healthy stats call render 0 lb and claim it was stale data.
@@ -353,11 +363,11 @@ export default function Weight() {
   // say so — nothing else on screen tells the reader these numbers are out of date.
   const figuresStale = !noValues && tilesError != null
 
-  const current = displayWeight(currentLbs, unit)
-  const change = displayWeight(changeLbs, unit)
-  const avg = displayWeight(avgLbs, unit)
-  const min = displayWeight(minLbs, unit)
-  const max = displayWeight(maxLbs, unit)
+  const current = displayWeight(currentLbs, shown)
+  const change = displayWeight(changeLbs, shown)
+  const avg = displayWeight(avgLbs, shown)
+  const min = displayWeight(minLbs, shown)
+  const max = displayWeight(maxLbs, shown)
 
   const TrendIcon = change === 0 ? Minus : change < 0 ? TrendingDown : TrendingUp
   // Weight loss is framed positive (green); gain negative (red); flat is muted.
@@ -401,12 +411,12 @@ export default function Weight() {
     <PageHeader
       title={t('weight.title')}
       subtitle={t('weight.subtitle')}
-      action={
+      action={wUnit ? (
         <View className="flex-row items-center gap-1.5 rounded-full border border-brand-500/25 bg-brand-500/10 px-3 py-1">
           <Calendar size={12} color={accent} />
           <AppText variant="caption" color="brand">{wUnit}</AppText>
         </View>
-      }
+      ) : undefined}
     />
   )
 
@@ -420,31 +430,14 @@ export default function Weight() {
         </View>
         {items.length > 0 ? (
           <AppText variant="caption" color="muted">
-            {t('weight.log.last', { weight: displayWeight(items[0].weight, unit), unit: wUnit })}
+            {t('weight.log.last', { weight: shownWeight(items[0].weight, shown), unit: wUnit })}
           </AppText>
         ) : null}
       </View>
 
       <View className="gap-3">
         <RequiredLegend />
-        <StepperTile
-          icon={Scale}
-          label={t('common.weightWithUnit', { unit: wUnit })}
-          required
-          name={t('common.weightName')}
-          step={BODYWEIGHT_STEP}
-          onStep={(d) => setNewWeight(String(clampStep(parseFloat(newWeight) || 0, d, { min: 0, max: maxWeight(unit) })))}
-        >
-          <NumberField
-            inputMode="decimal"
-            value={newWeight}
-            onChange={setNewWeight}
-            required
-            placeholder="0"
-            accessibilityLabel={t('weight.log.weightField')}
-            inputAccessoryViewID={KEYBOARD_DONE_ID}
-          />
-        </StepperTile>
+        <WeighInField value={newWeight} onChange={setNewWeight} accessibilityLabel={t('weight.log.weightField')} />
 
         {showNotes ? (
           <View className="gap-2 rounded-xl border border-surface-border bg-surface-overlay p-3">
@@ -500,7 +493,7 @@ export default function Weight() {
           title={log.busy ? t('weight.log.submitting') : t('weight.log.submit')}
           onPress={handleLog}
           loading={log.busy}
-          disabled={!(parseFloat(newWeight) > 0) || log.busy}
+          disabled={!known || !(parseFloat(newWeight) > 0) || log.busy}
         />
         <View className="flex-row items-center justify-center gap-1.5">
           <Sunrise size={14} color={brand.warningSoft} />
@@ -535,8 +528,8 @@ export default function Weight() {
             <View>
               <Label className="mb-2">{t('weight.hero.current')}</Label>
               <View className="flex-row items-end gap-2">
-                <AppText variant="display" style={{ fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] }}>{currentKnown ? current : '—'}</AppText>
-                {currentKnown ? <AppText variant="body" color="muted" className="mb-1.5">{wUnit}</AppText> : null}
+                <AppText variant="display" style={{ fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] }}>{currentKnown && known ? current : '—'}</AppText>
+                {currentKnown && known ? <AppText variant="body" color="muted" className="mb-1.5">{wUnit}</AppText> : null}
               </View>
             </View>
             {changeKnown ? (
@@ -634,7 +627,7 @@ export default function Weight() {
         <WeightEntryRow
           item={row.log}
           next={after?.kind === 'saved' ? after.log : undefined}
-          unit={unit}
+          unit={shown}
           onDeleted={removal.begin}
         />
       </RemovableRow>
@@ -710,6 +703,7 @@ export default function Weight() {
             </View>
           </View>
         </ScrollView>
+        <UnitAsk />
         {queuedToastView}
       </Screen>
     )
@@ -747,6 +741,7 @@ export default function Weight() {
       />
       {/* iOS Done bar above the numeric keyboard (the weight NumberField links it). */}
       <KeyboardDoneAccessory />
+      <UnitAsk />
       {queuedToastView}
     </Screen>
   )

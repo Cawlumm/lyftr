@@ -53,6 +53,17 @@ export const apiSetToForm = (s: WorkoutSet, unit: string): FormSet => ({
 export const formSetLbs = (s: FormSet, unit: string): number =>
   s.origLbs != null ? resolveWeightLbs(String(s.weight), s.origLbs, unit) : displayToLbs(s.weight, unit)
 
+// A set being typed, moved to another unit without changing what it weighs: it keeps the exact
+// lbs and shows them the new way.
+export const convertFormSet = <T extends { weight: number; origLbs?: number }>(s: T, from: string, to: string): T => {
+  if (!(s.weight > 0)) return s
+  const origLbs = formSetLbs(s as unknown as FormSet, from)
+  return { ...s, weight: displayWeight(origLbs, to), origLbs }
+}
+
+export const convertFormExercises = <T extends { sets: { weight: number; origLbs?: number }[] }>(exercises: T[], from: string, to: string): T[] =>
+  exercises.map((ex) => ({ ...ex, sets: ex.sets.map((s) => convertFormSet(s, from, to)) }))
+
 // Form set -> CreateSetReq body (weight back to lbs). Spreading keeps every extra field.
 export const formSetToReq = (s: FormSet, unit: string): FormSet => {
   const { origLbs: _origLbs, ...rest } = s

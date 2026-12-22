@@ -2,14 +2,18 @@ import { useEffect, useId, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { Scale, X } from '../ui/icons'
-import { useAsyncAction, displayToLbs, maxWeight, todayStr, weightError, weightShort, type WeightLog, entryDay, BODYWEIGHT_STEP, clampStep, useTranslation } from '@lyftr/shared'
+import { useAsyncAction, todayStr, weightError, weightShort, type WeightLog, entryDay, useTranslation } from '@lyftr/shared'
 import {
-  Alert, AppText, Button, DateInput, Field, NumberField, KeyboardDoneAccessory, KEYBOARD_DONE_ID,
-  RequiredLegend, Sheet, StepperTile,
+  Alert, AppText, Button, DateInput, Field, KeyboardDoneAccessory,
+  RequiredLegend, Sheet,
 } from '../ui'
 import { useSettingsStore } from '../../lib/lyftr'
+import { useUnitKnown } from '../../lib/useUnitKnown'
+import { useWeightEntry } from '../../lib/useWeightEntry'
+import { UnitQuestion } from '../settings/UnitQuestion'
 import { saveWeightLog } from '../../lib/saveLog'
 import { useTheme } from '../../theme/useTheme'
+import { WeighInField } from '../weight/WeighInField'
 
 interface Props {
   open: boolean
@@ -34,7 +38,11 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess
   const { colors, accent } = useTheme()
   const titleId = useId()
 
-  const [value, setValue] = useState('')
+  const known = useUnitKnown()
+  const weight = useWeightEntry(unit)
+  const value = weight.text
+  const setValue = weight.type
+  const fillWeight = weight.fill
   const [date, setDate] = useState(todayStr())
   const [notes, setNotes] = useState('')
   const [showExtras, setShowExtras] = useState(false)
@@ -47,18 +55,23 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess
   // Reset every time the sheet opens (mirrors web's isOpen effect).
   useEffect(() => {
     if (!open) return
-    setValue(lastValue && lastValue > 0 ? String(lastValue) : '')
+    // From the stored weight where there is one: the number shown changes with the unit.
+    if (lastLog) fillWeight(lastLog.weight)
+    else setValue(lastValue && lastValue > 0 ? String(lastValue) : '')
     setDate(todayStr())
     setNotes('')
     setShowExtras(false)
     setRejected(null)
     setShowDuplicateWarning(false)
     setDupDismissed(false)
-  }, [open, lastValue])
+    // Not on a change of unit: that converts what is in the box (useWeightEntry), and must not
+    // put the last weigh-in back over it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, lastLog?.weight])
 
-  const save = useAsyncAction(async (w: number) => {
+  const save = useAsyncAction(async () => {
     // Through the outbox: no answer in 4 s keeps it on the phone, uploads it later.
-    const saved = await saveWeightLog({ weight: displayToLbs(w, unit), notes, day: date })
+    const saved = await saveWeightLog({ weight: weight.toLbs(), notes, day: date })
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
     if (saved.status === 'saved') onSuccess(saved.sent.result)
     else onQueued()
@@ -81,11 +94,12 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess
     }
     setRejected(null)
     setShowDuplicateWarning(false)
-    void save.run(w)
+    void save.run()
   }
 
   return (
     <Sheet open={open} onClose={onClose} haptic="selection" labelledBy={titleId}>
+      {known ? (
       <View className="px-5 pb-2">
         {/* Header */}
         <View className="mb-4 flex-row items-center justify-between">
@@ -122,24 +136,7 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess
             </Alert>
           ) : null}
 
-          <StepperTile
-            icon={Scale}
-            label={t('common.weightWithUnit', { unit: wUnit })}
-            required
-            name={t('common.weightName')}
-            step={BODYWEIGHT_STEP}
-            onStep={(d) => setValue(String(clampStep(parseFloat(value) || 0, d, { min: 0, max: maxWeight(unit) })))}
-          >
-            <NumberField
-              inputMode="decimal"
-              value={value}
-              onChange={setValue}
-              required
-              placeholder="0"
-              accessibilityLabel={t('home.quickWeighIn.weight')}
-              inputAccessoryViewID={KEYBOARD_DONE_ID}
-            />
-          </StepperTile>
+          <WeighInField value={value} onChange={setValue} accessibilityLabel={t('home.quickWeighIn.weight')} />
 
           {!showExtras ? (
             <Pressable onPress={() => setShowExtras(true)} hitSlop={6} className="self-start active:opacity-60">
@@ -166,6 +163,7 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, onClose, onSuccess
           />
         </View>
       </View>
+      ) : <UnitQuestion titleId={titleId} />}
       <KeyboardDoneAccessory />
     </Sheet>
   )

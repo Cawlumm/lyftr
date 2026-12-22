@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import {
   AlertCircle, BookOpen, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, weightShort, apiSetToForm, formSetToReq, convertFormExercises, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, type Program, type ProgramDay, dayToInstant, todayStr, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, Field, PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../src/components/ui/FieldHeader'
 import { interactive } from '../../../src/components/ui/interaction'
@@ -16,10 +16,13 @@ import { ExercisePicker } from '../../../src/components/workouts/ExercisePicker'
 import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
 import { KeyboardDoneAccessory } from '../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramPicker } from '../../../src/components/workouts/ProgramPicker'
+import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
+import { useFormInUnit } from '../../../src/lib/useFormInUnit'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../src/lib/useMotion'
 import { useTheme } from '../../../src/theme/useTheme'
+import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // Same shape as web's WorkoutFormData: weights/duration in DISPLAY units here;
 // converted to lbs/seconds only in the submit payload.
@@ -28,6 +31,8 @@ interface WorkoutFormData {
   notes: string
   duration: number
   date: string
+  /** The unit the weights below are in. */
+  unit: string
   exercises: {
     exercise_id: number
     notes: string
@@ -45,7 +50,7 @@ export default function AddWorkout() {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const wUnit = weightShort(settings.weight_unit)
+  const wUnit = weightShort(useDisplayUnit())
   const { colors, brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
   // Below 360 the half-width duration stepper has no room for three digits and "min": stack Date and Duration.
@@ -70,8 +75,10 @@ export default function AddWorkout() {
     notes: '',
     duration: 0,
     date: todayStr(),
+    unit: settings.weight_unit,
     exercises: [],
   })
+  useFormInUnit(formData, setFormData, settings.weight_unit, (form, from, to) => ({ ...form, exercises: convertFormExercises(form.exercises, from, to) }))
   const scrollRef = useRef<ScrollViewInstance>(null)
 
   useEffect(() => {
@@ -190,13 +197,14 @@ export default function AddWorkout() {
 
   const save = useAsyncAction(async () => {
     // Exact web payload (the spread leaks `date` — backend ignores it; keep it).
+    const { unit, ...form } = formData
     const payload = {
-    ...formData,
+    ...form,
     duration: formData.duration * 60,
     started_at: dayToInstant(formData.date),
     exercises: formData.exercises.map((ex) => ({
     ...ex,
-    sets: ex.sets.map((s) => formSetToReq(s, settings.weight_unit)),
+    sets: ex.sets.map((s) => formSetToReq(s, unit)),
     })),
     }
     await client.workoutAPI.create(payload)
@@ -223,12 +231,12 @@ export default function AddWorkout() {
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
   const rowKeys = occurrenceKeys(selectedIds)
   const canReorder = formData.exercises.length > 1
-  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, settings.weight_unit)
+  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, formData.unit)
   const counts = {
     exercises: t('common.count.exercises', { count: exerciseCount }),
     sets: t('common.count.sets', { count: setCount }),
   }
-  const summary = volume > 0
+  const summary = volume > 0 && wUnit
     ? t('workouts.form.summaryWithWeight', { ...counts, weight: formatNumber(volume, { grouped: true }), unit: wUnit })
     : t('workouts.form.summary', counts)
 
@@ -400,6 +408,7 @@ export default function AddWorkout() {
       {showProgramPicker && (
         <ProgramPicker onSelect={loadFromProgram} onClose={() => setShowProgramPicker(false)} />
       )}
+      <UnitAsk />
     </Screen>
   )
 }

@@ -165,7 +165,8 @@ test.describe('with an account that has not onboarded', () => {
     await expect(page.getByText('Weights in kg', { exact: true })).toBeVisible()
     await press(page, 'Not now')
     await expect.poll(() => isHome(page.url()), SLOW).toBe(true)
-    expect((await (await request.get(`${API_BASE}/settings`, { headers })).json()).data.weight_unit).toBe('kg')
+    // Sent behind the screen, so the account has it a moment later.
+    await expect.poll(async () => (await (await request.get(`${API_BASE}/settings`, { headers })).json()).data.weight_unit).toBe('kg')
   })
 
   test('a plan that cannot be built keeps the answers, and nobody is stuck', async ({ page }) => {

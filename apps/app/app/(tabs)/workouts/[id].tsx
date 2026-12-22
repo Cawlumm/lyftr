@@ -17,6 +17,7 @@ import { SetChip } from '../../../src/components/workouts/SetChip'
 import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
 import { MuscleBadge } from '../../../src/components/workouts/MuscleBadge'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // Exercise-detail leaf (workouts/exercise/[exerciseId]) — 1:1 port of web ExerciseDetail.
 const exercisePath = (exerciseId: number) => `/workouts/exercise/${exerciseId}`
@@ -30,7 +31,7 @@ export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const wUnit = weightShort(settings.weight_unit)
+  const wUnit = weightShort(useDisplayUnit())
   const restOn = settings.rest_enabled ?? true
   const { colors } = useTheme()
 
