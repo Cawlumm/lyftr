@@ -5,7 +5,7 @@ import {
   addDays, dayColours, formatDay, monthBefore, monthCells, todayStr, uiMessage, useTranslation,
   type HistoryRow, type UiMessage,
 } from '@lyftr/shared'
-import { AppText, Button, ErrorState, interactive, linkProps, Skeleton, TOUCH_MIN } from '../ui'
+import { AppText, Button, ErrorState, interactive, linkProps, Skeleton } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { DISCS } from '../progress/liftArt'
@@ -13,10 +13,19 @@ import { readRange } from '../../lib/historyRows'
 
 const SMALLEST = 26
 const LARGEST = 45
+const CELL = { flex: 1, minWidth: 0, height: 62 } as const
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
 // "Push A" and "Push B" are one kind of day, as the colours have it.
 const kindOf = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+
+// Weeks of seven, the last one filled up. A row each: seven widths of a seventh, rounded to an
+// iPhone's pixels, came to more than the row and put Sunday on the next one.
+export function monthWeeks(month: string): (string | null)[][] {
+  const cells = monthCells(month).map((day) => day || null)
+  while (cells.length % 7) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
+}
 
 const Month = memo(function Month({ month, rows, colourOf }: { month: string; rows: HistoryRow[]; colourOf: (name: string) => number }) {
   const { t } = useTranslation()
@@ -32,9 +41,10 @@ const Month = memo(function Month({ month, rows, colourOf }: { month: string; ro
         <AppText variant="heading">{formatDay(`${month}-01`, 'monthYearLong')}</AppText>
         <AppText variant="caption" color="secondary">{t('history.count', { count: inside.length })}</AppText>
       </View>
-      <View className="flex-row flex-wrap">
-        {monthCells(month).map((day, i) => {
-          if (!day) return <View key={i} style={{ width: `${100 / 7}%`, height: 62 }} />
+      {monthWeeks(month).map((week, w) => (
+      <View key={w} testID="calendar-week" className="flex-row">
+        {week.map((day, i) => {
+          if (!day) return <View key={i} style={CELL} />
           const done = inside.filter((r) => r.day === day)
           const top = done.reduce<HistoryRow | undefined>((a, b) => (!a || b.volume_lbs > a.volume_lbs ? b : a), undefined)
           const lifted = !!top && (top.exercises.length > 0 || top.holds.length > 0)
@@ -50,15 +60,14 @@ const Month = memo(function Month({ month, rows, colourOf }: { month: string; ro
               </View>
             </View>
           )
-          const box = { width: `${100 / 7}%`, height: 62, minWidth: TOUCH_MIN } as const
-          if (!top) return <View key={day} className="items-center justify-end" style={box}>{body}</View>
+          if (!top) return <View key={day} className="items-center justify-end" style={CELL}>{body}</View>
           const href = `/workouts/${top.id}`
           return (
             <Pressable
               key={day}
               {...linkProps(href, () => router.push(href as never))}
               accessibilityLabel={t('history.dayLabel', { date: formatDay(day, 'weekdayMonthDayLong'), names: done.map((r) => r.name).join(', ') })}
-              style={box}
+              style={CELL}
               className={`items-center justify-end active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
             >
               {body}
@@ -66,6 +75,7 @@ const Month = memo(function Month({ month, rows, colourOf }: { month: string; ro
           )
         })}
       </View>
+      ))}
     </View>
   )
 })
