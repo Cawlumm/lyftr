@@ -129,6 +129,26 @@ test('below sm it is a bottom sheet, from sm up a centred dialog', async ({ page
   }
 })
 
+// The number stands on the sheet's middle whatever its length: its unit hangs beside it, balanced
+// by an unseen twin.
+test('the weigh-in number stands on the middle of its sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /^(Log weight|Track body weight)$/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Log weight' })
+  const off = () => dialog.getByTestId('number-ghost').evaluate((ghost) => {
+    const middle = (el: Element) => el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2
+    return Math.abs(middle(ghost.nextElementSibling!) - middle(ghost.closest('[role="dialog"]')!.querySelector('[data-testid="sheet-sky"]')!))
+  })
+  for (const value of ['5', '100.5']) {
+    // A mouse and a keyboard get an ordinary field.
+    await dialog.getByRole('button', { name: /Type it$/ }).click()
+    await dialog.getByRole('textbox', { name: /^weight/ }).fill(value)
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect.poll(off).toBeLessThan(1)
+  }
+})
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
 

@@ -1,4 +1,8 @@
 {
+  "numberLine": {
+    "type": "{{name}}, {{value}} {{unit}}. Escribir",
+    "last": "Último {{weight}} {{unit}}, {{date}}"
+  },
   "settings": {
     "title": "Ajustes",
     "subtitle": "Preferencias y configuración de la cuenta",
@@ -2122,7 +2126,6 @@
       "title": "Registrar peso",
       "duplicateToday": "Ya registraste tu peso hoy ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
       "weight": "Peso",
-      "changeDateOrNote": "+ Cambiar la fecha o agregar una nota",
       "date": "Fecha",
       "note": "Nota"
     },

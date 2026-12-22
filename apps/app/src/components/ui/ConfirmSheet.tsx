@@ -1,12 +1,11 @@
 import { useId, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View, useWindowDimensions } from 'react-native'
 import type { LucideIcon } from './icons'
 import { useTranslation } from '@lyftr/shared'
-import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
 import { Alert } from './Alert'
 import { SheetButton } from './SheetButton'
-import { Sheet } from './Sheet'
+import { Sheet, SheetHead } from './Sheet'
 
 export interface ConfirmSheetProps {
   open: boolean
@@ -19,9 +18,9 @@ export interface ConfirmSheetProps {
   confirmLabel: string
   busyLabel?: string
   cancelLabel?: string
-  /** Destructive styling (red fill + red icon badge). */
+  /** Destructive styling (red fill). */
   destructive?: boolean
-  /** Shown in a tinted circular badge above the title — the app-confirm idiom. */
+  /** Beside the confirm button's label. */
   icon?: LucideIcon
   busy?: boolean
   /** Disables the confirm button until the extra input in `children` is filled in. */
@@ -35,20 +34,16 @@ export interface ConfirmSheetProps {
   onCancel: () => void
 }
 
-// A polished, native-app-style confirm sheet (mirrors web WorkoutDetail's portal
-// sheet). A tinted circular icon badge gives the destructive action weight, the copy
-// is centered under it, and a Cancel / confirm button pair sits below. The sheet
-// chrome (slide-up, scrim, insets, grabber) lives in the generic Sheet.
+// A question in a sheet: what it asks at the head, what follows from it, then the one button
+// that does it with the way out under it. A failure is said here and the sheet stays.
 export function ConfirmSheet({
   open, title, message, summary, confirmLabel, busyLabel, cancelLabel,
-  destructive = false, icon: Icon, busy = false, confirmDisabled = false, children, error, onConfirm, onCancel,
+  destructive = false, icon, busy = false, confirmDisabled = false, children, error, onConfirm, onCancel,
 }: ConfirmSheetProps) {
   const { t } = useTranslation()
-  const { brand, accent, isDark } = useTheme()
+  const { height } = useWindowDimensions()
   const titleId = useId()
   const messageId = useId()
-  // errorSoft reads on dark, error on light — same split as IconButton.
-  const badgeIconColor = destructive ? (isDark ? brand.errorSoft : brand.error) : accent
 
   return (
     // Scrim tap and Android back both come through onClose, and neither may dismiss a
@@ -61,46 +56,31 @@ export function ConfirmSheet({
       describedBy={messageId}
       width="sm"
     >
-      <View className="px-6">
-        {Icon ? (
-          <View
-            className={`mx-auto mb-4 h-14 w-14 items-center justify-center rounded-full ${
-              destructive ? 'bg-error-500/15' : 'bg-brand-500/15'
-            }`}
-          >
-            <Icon size={24} color={badgeIconColor} strokeWidth={2.2} />
-          </View>
-        ) : null}
-
-        <AppText nativeID={titleId} variant="heading" className="mb-1.5 text-center">{title}</AppText>
-        {summary ? (
-          // One described-by target holds both, so a screen reader reads summary then message.
-          <View nativeID={messageId} className="mb-6">
-            <AppText variant="bodySemibold" className="mt-1 text-center" style={{ fontVariant: ['tabular-nums'] }}>{summary}</AppText>
-            <AppText variant="body" color="muted" className="mt-1 text-center">{message}</AppText>
-          </View>
-        ) : (
-          <AppText nativeID={messageId} variant="body" color="muted" className="mb-6 text-center">{message}</AppText>
-        )}
+      <SheetHead title={title} titleId={titleId} />
+      <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerClassName="px-[22px]" keyboardShouldPersistTaps="handled">
+        {/* One described-by target holds both, so a screen reader reads summary then message. */}
+        <View nativeID={messageId} className="mb-5">
+          {summary ? (
+            <AppText variant="bodySemibold" className="mb-1" style={{ fontVariant: ['tabular-nums'] }}>{summary}</AppText>
+          ) : null}
+          <AppText variant="body" color="secondary">{message}</AppText>
+        </View>
 
         {children ? <View className="mb-5">{children}</View> : null}
 
-        {error ? <Alert variant="error" size="compact" className="mb-5">{error}</Alert> : null}
+        {error ? <Alert variant="error" size="compact" className="mb-4">{error}</Alert> : null}
 
-        <View className="flex-row gap-3">
-          <View className="flex-1">
-            <SheetButton label={cancelLabel ?? t('common.cancel')} variant="muted" disabled={busy} onPress={onCancel} />
-          </View>
-          <View className="flex-1">
-            <SheetButton
-              label={busy ? (busyLabel ?? confirmLabel) : confirmLabel}
-              variant={destructive ? 'destructive' : 'primary'}
-              disabled={busy || confirmDisabled}
-              onPress={onConfirm}
-            />
-          </View>
+        <View className="gap-1">
+          <SheetButton
+            label={busy ? (busyLabel ?? confirmLabel) : confirmLabel}
+            icon={icon}
+            variant={destructive ? 'destructive' : 'primary'}
+            disabled={busy || confirmDisabled}
+            onPress={onConfirm}
+          />
+          <SheetButton label={cancelLabel ?? t('common.cancel')} variant="muted" disabled={busy} onPress={onCancel} />
         </View>
-      </View>
+      </ScrollView>
     </Sheet>
   )
 }

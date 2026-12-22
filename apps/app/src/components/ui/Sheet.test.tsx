@@ -1,6 +1,8 @@
-import { Animated, Platform } from 'react-native'
+import { Animated, Platform, Text } from 'react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Sheet, SHEET_ANIM_MS, SHEET_CLOSE_MAX_MS } from './Sheet'
+import { SHEET } from '../../theme/motion'
 
 // The Modal's props, so a test can play the native side (iOS reporting a finished dismissal).
 let mockModalProps: { onDismiss?: () => void } = {}
@@ -12,6 +14,7 @@ jest.mock('react-native/Libraries/Modal/Modal', () => ({
   },
 }))
 
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
@@ -82,5 +85,20 @@ describe('Sheet onClosed', () => {
     await rerender(<Sheet open={false} onClose={() => {}} onClosed={closed}>{null}</Sheet>)
     await act(() => { jest.advanceTimersByTime(SHEET_ANIM_MS) })
     expect(closed).toHaveBeenCalledTimes(1)
+  })
+})
+
+// The sheet goes out rather than vanishing, still showing what it held: a caller clears its data
+// the moment it closes.
+describe('Sheet closing', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  it('keeps its content for the exit, then goes', async () => {
+    const { rerender } = await render(<Sheet open onClose={() => {}}><Text>Leg day</Text></Sheet>)
+    await rerender(<Sheet open={false} onClose={() => {}}>{null}</Sheet>)
+    expect(screen.getByText('Leg day')).toBeTruthy()
+    await act(() => { jest.advanceTimersByTime(SHEET.close) })
+    expect(screen.queryByText('Leg day')).toBeNull()
   })
 })

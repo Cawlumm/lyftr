@@ -192,7 +192,6 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
 
       <ActionSheet
         open={menuOpen}
-        layout="row"
         onClose={() => setMenuOpen(false)}
         header={
           <View className="flex-row items-center gap-3">

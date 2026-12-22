@@ -1,4 +1,8 @@
 {
+  "numberLine": {
+    "type": "{{name}}, {{value}} {{unit}}. Type it",
+    "last": "Last {{weight}} {{unit}}, {{date}}"
+  },
   "settings": {
     "title": "Settings",
     "subtitle": "Preferences and account configuration",
@@ -2052,7 +2056,6 @@
       "title": "Log weight",
       "duplicateToday": "Already logged today ({{weight}} {{unit}}). Log again anyway?",
       "weight": "Weight",
-      "changeDateOrNote": "+ Change date or add a note",
       "date": "Date",
       "note": "Note"
     },

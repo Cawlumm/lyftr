@@ -23,6 +23,8 @@ import { HomeHero, type HeroButton } from './HomeHero'
 import { FigureLine, MissingLine, TrackLine } from './HomeLines'
 import { homeNext, type HomeNext } from './homeNext'
 import { QuickWeighInSheet } from './QuickWeighInSheet'
+import { LitLine } from '../ui/LitLine'
+import { useLineInSight } from '../../hooks/useLineInSight'
 import { Rack, rackSize } from './Rack'
 import { useBuildPlan } from './useBuildPlan'
 import { hasFood, useHomeData } from './useHomeData'
@@ -146,6 +148,7 @@ export function Home() {
   const wide = Platform.OS === 'web' && lg
   const { reduced } = useMotion()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const weighLine = useLineInSight(sheetOpen)
   // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
   const [queuedToast, setQueuedToast] = useState(false)
   const build = useBuildPlan(data.addProgram)
@@ -227,15 +230,19 @@ export function Home() {
         ) : <TrackLine icon={Apple} title={t('home.track.food')} onPress={logFood} />}
       {missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
         : tracksWeight ? (
-          <FigureLine
-            value={weight}
-            unit={wUnit}
-            note={weightNote}
-            label={[`${t('home.weight.title')}: ${weight} ${wUnit}`, weightNote].filter(Boolean).join('. ')}
-            href="/weight"
-            onOpen={() => open('/weight')}
-            add={{ label: t('home.weight.logAria'), onPress: () => { haptic.select(); setSheetOpen(true) } }}
-          />
+          <View ref={weighLine.lineRef} collapsable={false}>
+            <LitLine active={sheetOpen}>
+              <FigureLine
+                value={weight}
+                unit={wUnit}
+                note={weightNote}
+                label={[`${t('home.weight.title')}: ${weight} ${wUnit}`, weightNote].filter(Boolean).join('. ')}
+                href="/weight"
+                onOpen={() => open('/weight')}
+                add={{ label: t('home.weight.logAria'), onPress: () => { haptic.select(); setSheetOpen(true) } }}
+              />
+  </LitLine>
+          </View>
         ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
     </View>
   )
@@ -253,9 +260,10 @@ export function Home() {
   return (
     <Screen maxWidth={wide ? 'wide' : undefined} tallSky>
       <ScrollView
+        {...weighLine.scroll}
         style={scrollBleed}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 24 + barInset }}
+        contentContainerStyle={{ paddingBottom: 24 + barInset + weighLine.room }}
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.onRefresh} tintColor={accent} colors={[accent]} />}
       >
         <View className="min-h-[48px] flex-row items-center justify-between gap-3">
@@ -301,6 +309,7 @@ export function Home() {
         lastValue={unit && latest ? displayWeight(latest.weight, unit) : null}
         lastLog={latest ?? null}
         onClose={() => setSheetOpen(false)}
+        onHeight={weighLine.onSheetHeight}
         onQueued={() => setQueuedToast(true)}
         onSuccess={data.addWeight}
       />

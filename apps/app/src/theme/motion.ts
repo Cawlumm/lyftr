@@ -16,6 +16,9 @@ export const AMBIENT = {
 // An exercise's large picture: each end of the movement held, then faded into the other.
 export const PHOTO_LOOP = { hold: 800, fade: 350 } as const
 
+// The bottom sheet: up in `open`, gone in `close`, then the line it changed lights up for `flash`.
+export const SHEET = { open: 230, close: 150, flash: 700 } as const
+
 // Same curves the app already used (Easing.out/in/inOut), named once.
 export const EASING = {
   enter: Easing.out(Easing.cubic),

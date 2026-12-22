@@ -4,7 +4,7 @@ import { useIsFocused } from 'expo-router'
 import { useTranslation, weightShort } from '@lyftr/shared'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useUnitAsk, useUnitKnown } from '../../lib/useUnitKnown'
-import { Sheet } from '../ui/Sheet'
+import { Sheet, SheetHead } from '../ui/Sheet'
 import { SheetButton } from '../ui/SheetButton'
 import { AppText } from '../ui/Typography'
 
@@ -14,15 +14,17 @@ export function UnitQuestion({ titleId }: { titleId?: string }) {
   const { t } = useTranslation()
   const assumeUnit = useSettingsStore((s) => s.assumeUnit)
   return (
-    <View className="px-6">
-      <AppText nativeID={titleId} variant="heading" className="mb-1.5 text-center">{t('unitQuestion.title')}</AppText>
-      <AppText variant="body" color="muted" className="mb-6 text-center">{t('unitQuestion.body')}</AppText>
-      <View className="flex-row gap-3">
-        {(['kg', 'lbs'] as const).map((unit) => (
-          <View key={unit} className="flex-1">
-            <SheetButton label={weightShort(unit)} variant="brandOutline" onPress={() => assumeUnit(unit)} />
-          </View>
-        ))}
+    <View>
+      <SheetHead title={t('unitQuestion.title')} titleId={titleId} />
+      <View className="px-[22px]">
+        <AppText variant="body" color="secondary" className="mb-4">{t('unitQuestion.body')}</AppText>
+        <View className="flex-row gap-3">
+          {(['kg', 'lbs'] as const).map((unit) => (
+            <View key={unit} className="flex-1">
+              <SheetButton label={weightShort(unit)} variant="brandOutline" onPress={() => assumeUnit(unit)} />
+            </View>
+          ))}
+        </View>
       </View>
     </View>
   )

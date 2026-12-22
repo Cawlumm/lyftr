@@ -6,7 +6,7 @@ import {
 import * as Haptics from 'expo-haptics'
 import { autoScrollSpeed, groupColorIndex, groupOf, moveItem, normaliseSupersets, useTranslation } from '@lyftr/shared'
 import { ArrowUpDown, ChevronDown, ChevronUp, GripVertical } from '../ui/icons'
-import { AppText, IconButton, Sheet, SheetButton } from '../ui'
+import { AppText, IconButton, Sheet, SheetButton, SheetHead } from '../ui'
 import { SR_ONLY, touchTarget } from '../ui/interaction'
 import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
@@ -104,9 +104,8 @@ export function ReorderExercisesSheet({ open, names, rowKeys, groups, onMove, on
   const titleId = useId()
   return (
     <Sheet open={open} onClose={onClose} labelledBy={titleId} width="sm">
-      <View className="px-6">
-        <AppText nativeID={titleId} variant="heading" className="text-center">{t('workouts.reorder.title')}</AppText>
-        <AppText variant="caption" color="muted" className="mb-4 mt-1 text-center">{t('workouts.reorder.hint')}</AppText>
+      <SheetHead title={t('workouts.reorder.title')} sub={t('workouts.reorder.hint')} titleId={titleId} />
+      <View className="gap-2 px-[22px]">
         <ReorderList names={names} rowKeys={rowKeys} groups={groups} onMove={onMove} />
         <View className="mt-3">
           <SheetButton label={t('common.done')} variant="primary" onPress={onClose} />

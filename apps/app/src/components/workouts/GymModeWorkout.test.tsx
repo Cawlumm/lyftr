@@ -1,5 +1,5 @@
 import { AccessibilityInfo } from 'react-native'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
@@ -96,7 +96,7 @@ describe('top bar', () => {
     // Squat's set 1 is logged, so it opens on set 2.
     // Straight to its plate.
     expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise', 1, 1])
-    expect(screen.queryByLabelText(/^1\. Bench Press/)).toBeNull()
+    await waitFor(() => expect(screen.queryByLabelText(/^1\. Bench Press/)).toBeNull())
     expect(screen.getByRole('button', { name: 'Exercises, 2 of 2, Squat, chest, 1/3 sets done' })).toBeTruthy()
     await view.unmount()
   })

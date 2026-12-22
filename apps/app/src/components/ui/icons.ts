@@ -43,6 +43,7 @@ export { default as CopyCheck } from 'lucide-react-native/dist/esm/icons/copy-ch
 export { default as Cylinder } from 'lucide-react-native/dist/esm/icons/cylinder'
 export { default as Database } from 'lucide-react-native/dist/esm/icons/database'
 export { default as Download } from 'lucide-react-native/dist/esm/icons/download'
+export { default as Delete } from 'lucide-react-native/dist/esm/icons/delete'
 export { default as Dumbbell } from 'lucide-react-native/dist/esm/icons/dumbbell'
 export { default as Edit2 } from 'lucide-react-native/dist/esm/icons/pen'
 export { default as Ellipsis } from 'lucide-react-native/dist/esm/icons/ellipsis'
