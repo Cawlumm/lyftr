@@ -86,6 +86,22 @@ async function openSheet(page: Page): Promise<Locator> {
   return sheet
 }
 
+// A finished workout has no edit page: the order is in its menu, and each move is saved.
+async function openOrder(page: Page, workout: number): Promise<Locator> {
+  await page.goto(`/workouts/${workout}`)
+  await page.getByRole('button', { name: 'More for this workout' }).click()
+  await page.getByRole('button', { name: 'Order of the exercises' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
+  await expect(sheet).toBeVisible()
+  let at = NaN
+  await expect.poll(async () => {
+    const was = at
+    at = (await sheet.getByTestId('reorder-row-0').boundingBox())!.y
+    return at === was
+  }, { intervals: [100] }).toBe(true)
+  return sheet
+}
+
 // Drags a row by whole rows with the mouse (52px row + 6px gap), by its grip or, since the
 // whole row drags, by the exercise name in the middle of it.
 async function dragRow(page: Page, sheet: Locator, from: number, rows: number, by: 'grip' | 'body' = 'grip') {
@@ -132,8 +148,7 @@ test.describe('Reorder exercises (#166)', () => {
 
   test('reorders a saved workout by button, keyboard and drag, and saves that order', async ({ page, request }) => {
     const [a, b, c] = exercises.map((e) => e.name)
-    await page.goto(`/workouts/${workoutId}/edit`)
-    const sheet = await openSheet(page)
+    const sheet = await openOrder(page, workoutId)
     expect(await sheetOrder(sheet)).toEqual([a, b, c])
 
     // Pointer: one press, one place.
@@ -163,8 +178,9 @@ test.describe('Reorder exercises (#166)', () => {
 
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
-    await page.getByRole('button', { name: 'Save changes' }).click()
-    await page.waitForURL('**/workouts')
+    await expect.poll(async () => (await (await request.get(`${API}/workouts/${workoutId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })).json()).data.exercises.map((e: { exercise_id: number }) => e.exercise_id)).toEqual([exercises[0].id, exercises[2].id, exercises[1].id])
 
     // Saved in the new order, each exercise still carrying its own note and sets.
     const saved = (await (await request.get(`${API}/workouts/${workoutId}`, {
@@ -175,8 +191,7 @@ test.describe('Reorder exercises (#166)', () => {
     expect(saved.exercises.map((e: { sets: { reps: number }[] }) => e.sets[0].reps)).toEqual([10, 12, 11])
 
     // And a fresh load shows it.
-    await page.goto(`/workouts/${workoutId}/edit`)
-    expect(await sheetOrder(await openSheet(page))).toEqual([a, c, b])
+    expect(await sheetOrder(await openOrder(page, workoutId))).toEqual([a, c, b])
   })
 
   // Supersets (#227): a move inside the run keeps it; a move that takes a member out dissolves it.
@@ -198,9 +213,7 @@ test.describe('Reorder exercises (#166)', () => {
       .map((e: { superset_group: number | null }) => e.superset_group)
     expect((await groups())[0]).not.toBeNull()
 
-    await page.goto(`/workouts/${id}/edit`)
-    await expect(page.getByRole('group', { name: /^Superset A, 2 exercises/ })).toBeVisible()
-    const sheet = await openSheet(page)
+    const sheet = await openOrder(page, id)
 
     await sheet.getByRole('button', { name: `Move ${a} down` }).click()
     expect(await sheetOrder(sheet)).toEqual([b, a, c])
@@ -213,9 +226,7 @@ test.describe('Reorder exercises (#166)', () => {
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
     await expect(page.getByRole('group', { name: /^Superset/ })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Save changes' }).click()
-    await page.waitForURL('**/workouts')
-    expect(await groups()).toEqual([null, null, null])
+    await expect.poll(groups).toEqual([null, null, null])
   })
 
   test('reorders a running session at phone width, and the order survives a reload', async ({ page }) => {
@@ -318,8 +329,7 @@ test.describe('Reorder a long workout (#166)', () => {
 
   test('scrolls the list while a row is held at its edge, so it can go to the end', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(`/workouts/${longId}/edit`)
-    const sheet = await openSheet(page)
+    const sheet = await openOrder(page, longId)
     const list = sheet.getByTestId('reorder-list')
     const scrollTop = () => list.evaluate((el) => el.scrollTop)
     const listBox = (await list.boundingBox())!
@@ -345,8 +355,7 @@ test.describe('Reorder a long workout (#166)', () => {
 
   test('on touch, a swipe scrolls the list and a long press drags a row @mobile', async ({ page, browserName }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(`/workouts/${longId}/edit`)
-    const sheet = await openSheet(page)
+    const sheet = await openOrder(page, longId)
     const list = sheet.getByTestId('reorder-list')
     const body = async (i: number) => (await sheet.getByTestId(`reorder-body-${i}`).getByText(names[i], { exact: true }).boundingBox())!
 

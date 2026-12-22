@@ -24,7 +24,7 @@ export function WorkoutActions({ id, name, onDeleted }: { id: number; name: stri
         label={t('workouts.card.optionsNamed', { name })}
         disabled={remove.busy}
         items={[
-          { label: t('common.edit'), namedLabel: t('workouts.card.editNamed', { name }), icon: Edit2, onSelect: () => router.push(`/workouts/${id}/edit`) },
+          { label: t('common.edit'), namedLabel: t('workouts.card.editNamed', { name }), icon: Edit2, onSelect: () => router.push(`/workouts/${id}`) },
           { label: t('common.delete'), namedLabel: t('workouts.card.deleteNamed', { name }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
         ]}
       />

@@ -137,7 +137,6 @@ test.describe('Route walk, signed in', () => {
     ['workout-new', () => '/workouts/new'],
     ['workout-start', () => '/workouts/start'],
     ['workout-detail', () => `/workouts/${ids.workout}`],
-    ['workout-edit', () => `/workouts/${ids.workout}/edit`],
     ['exercises', () => '/workouts/exercises'],
     ['exercise-detail', () => `/workouts/exercise/${ids.exercise}`],
     ['exercise-workouts', () => `/workouts/exercise/${ids.exercise}/workouts`],

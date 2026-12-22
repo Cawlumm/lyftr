@@ -6,7 +6,6 @@ import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSessi
 import { saveWeightLog } from './saveLog'
 import { useUnitAsk } from './useUnitKnown'
 import AddWorkout from '../../app/(tabs)/workouts/new'
-import EditWorkout from '../../app/(tabs)/workouts/[id]/edit'
 import AddProgram from '../../app/(tabs)/programs/new'
 import Weight from '../../app/(tabs)/weight/index'
 import WeightDetail from '../../app/(tabs)/weight/[id]'
@@ -271,24 +270,4 @@ it('a program saved after the unit changed under it stores what was typed', asyn
   await waitFor(() => expect(update).toHaveBeenCalled())
   const sent = update.mock.calls[0][1] as unknown as { days: { exercises: { sets: { target_weight: number }[] }[] }[] }
   expect(sent.days[0].exercises[0].sets[0].target_weight).toBeCloseTo(100 * LB_PER_KG, 6)
-})
-
-it('a form filled in one unit is converted when the other arrives, and saves the same weight', async () => {
-  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, settings: { ...s.settings, weight_unit: 'kg' } }))
-  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue({
-    id: 7, name: 'Run', notes: '', duration: 3600, started_at: '2026-04-25T10:00:00Z', tz_offset_minutes: 0,
-    exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Squat', tracking_type: 'weight_reps' }, notes: '', rest_seconds: 60, sets: [{ set_number: 1, reps: 5, weight: 50 }] }],
-  } as never)
-  const update = jest.spyOn(client.workoutAPI, 'update').mockResolvedValue({} as never)
-  await render(<EditWorkout />)
-  await screen.findByText('Squat')
-  const field = () => screen.getByLabelText(/^Set weight/i)
-  await fireEvent.changeText(field(), '100')
-  await arrive('lbs')
-  expect(field().props.value).toBe('220.5')
-  await fireEvent.press(screen.getByText('Save changes'))
-  await waitFor(() => expect(update).toHaveBeenCalled())
-  const sent = update.mock.calls[0][1] as { exercises: { sets: { weight: number }[] }[] }
-  expect(sent.exercises[0].sets[0].weight).toBeCloseTo(100 * LB_PER_KG, 6)
-  expect(sent).not.toHaveProperty('unit')
 })
