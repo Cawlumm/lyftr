@@ -52,3 +52,39 @@ it('an add still on its way is taken back when it lands', async () => {
   expect(useFoodNotice.getState().changed).toBeGreaterThan(before)
   jest.useRealTimers()
 })
+
+it('an Undo after a slow save has landed deletes what it wrote', async () => {
+  jest.useFakeTimers()
+  let land!: (v: any) => void
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(() => new Promise((r) => { land = r }))
+  const del = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  const adding = addFoods([oats], { meal: 'lunch', day: '2026-05-02' })
+  await jest.advanceTimersByTimeAsync(4000)
+  await adding
+  land({ id: 52 })
+  await jest.advanceTimersByTimeAsync(0)
+  expect(useLogOutbox.getState().entries).toHaveLength(0)
+  await useFoodNotice.getState().notice!.undo!()
+  expect(del).toHaveBeenCalledWith(52)
+  jest.useRealTimers()
+})
+
+it('one refused food keeps the others, hands back only itself, and one Undo covers the kept', async () => {
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => {
+    if (p.name === 'Eggs') throw { response: { status: 400, data: { error: 'no', code: 'X' } } }
+    return { ...p, id: 9 }
+  })
+  const del = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  const refused = await addFoods([eggs, oats], { meal: 'lunch', day: '2026-05-02' })
+  expect(refused.map((f) => f.name)).toEqual(['Eggs'])
+  expect(useFoodNotice.getState().notice).toMatchObject({ count: 1, name: 'Oats', refused: 1 })
+  await useFoodNotice.getState().notice!.undo!()
+  expect(del.mock.calls).toEqual([[9]])
+})
+
+it('the notice goes with the account it was said in', async () => {
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: 1 }))
+  await addFoods([oats], { meal: 'lunch', day: '2026-05-02' })
+  useAuthStore.setState({ user: { id: 8 } as any })
+  expect(useFoodNotice.getState().notice).toBeNull()
+})

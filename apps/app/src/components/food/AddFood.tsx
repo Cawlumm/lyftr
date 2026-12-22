@@ -8,7 +8,7 @@ import {
   type FoodSearchResult, type UiMessage, uiMessage,
 } from '@lyftr/shared'
 import {
-  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, SearchField, Sheet, SheetHead, Toast,
+  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, SearchField, Sheet, SheetHead, SR_ONLY, Toast,
 } from '../ui'
 import { AlertCircle, ArrowLeft, ChevronDown, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
@@ -109,8 +109,10 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/nutrition'))
   const add = useAsyncAction(async (foods: FoodPortion[], into: FoodMeal, on: string, own?: boolean) => {
-    await addFoods(foods, { meal: into, day: on, own })
-    done()
+    const refused = await addFoods(foods, { meal: into, day: on, own })
+    // What was kept leaves the tray, so Add sends only the others again.
+    if (refused.length) setTray(refused)
+    else done()
   }, t('common.saveFailed'))
 
   const taken = (f: FoodPortion) => tray.some((x) => key(x) === key(f))
@@ -126,10 +128,13 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   // The search index answers per 100 g with no serving: a packet is read again in full before it is
   // taken or opened (#171).
   const withResult = async (result: FoodSearchResult, food: FoodPortion, then: (f: FoodPortion, note?: string) => void) => {
+    if (result.no_numbers) { write(food.name); return }
     if (result.source !== 'off' || !result.barcode || had.includes(food)) { then(food); return }
     setReading(result.barcode)
     try {
-      then(portion(await client.foodAPI.barcode(result.barcode)))
+      const product = await client.foodAPI.barcode(result.barcode)
+      if (product.no_numbers) write(product.name)
+      else then(portion(product))
     } catch (err) {
       // Still real figures, but say which: per 100 g is what reads wrong.
       open(food, t('food.log.staleServing', { note: uiMessage({ key: 'food.log.rereadFailed', cause: err }), serving: food.serving_size }))
@@ -144,7 +149,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     setLookup({ code, error: null })
     try {
       const product = await client.foodAPI.barcode(code)
-      open(portion(product), product.no_numbers ? t('food.add.noNumbersNote') : undefined)
+      if (product.no_numbers) write(product.name)
+      else open(portion(product))
       setLookup(null)
     } catch (err) {
       // Only a 404 means the product is not there; anything else is no answer.
@@ -206,6 +212,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
       <Sky page />
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
         <KeyboardAvoid>
+          {/* The search field is the page's title to the eye; this is its name. */}
+          <AppText variant="title" headingLevel={1} style={SR_ONLY}>{t('food.day.addFood')}</AppText>
           <View className="flex-row items-center justify-between gap-2 py-1">
             <IconButton icon={ArrowLeft} size="md" onSky label={t('common.goBack')} onPress={done} />
             <Menu
@@ -271,7 +279,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                 {found.length ? <AppText variant="caption" className="pt-2">{t('food.add.everything')}</AppText> : null}
                 {found.map(({ result, food }, i) => row(
                   food, `${result.barcode}${key(food)}${i}`,
-                  () => { void withResult(result, food, (f) => open(f, result.no_numbers ? t('food.add.noNumbersNote') : undefined)) },
+                  () => { void withResult(result, food, open) },
                   () => { if (taken(food)) toggle(food); else void withResult(result, food, toggle) },
                   !!reading && reading === result.barcode,
                   result.no_numbers,

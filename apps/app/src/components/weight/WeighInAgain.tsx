@@ -3,7 +3,7 @@ import { formatDate, formatNumber, displayWeight, useTranslation, weightShort, t
 import { Alert, AppText, SheetButton, SheetHead } from '../ui'
 import { weighInTime } from '../../lib/weighIn'
 
-// The second weigh-in of a day: in place of the first, or beside it.
+// The second weigh-in of a day. The server holds one a day, so it takes the first one's place or is left.
 export function WeighInAgain({ titleId, first, unit, busy, error, onReplace, onKeep }: {
   titleId: string
   first: WeightLog
@@ -28,7 +28,7 @@ export function WeighInAgain({ titleId, first, unit, busy, error, onReplace, onK
         </AppText>
         {error ? <Alert variant="error" size="compact" className="mb-3">{error}</Alert> : null}
         <SheetButton label={t('weight.page.useNew')} variant="primary" disabled={busy} onPress={onReplace} />
-        <SheetButton label={t('weight.page.keepBoth')} variant="muted" disabled={busy} onPress={onKeep} />
+        <SheetButton label={t('weight.page.keepFirst')} variant="muted" disabled={busy} onPress={onKeep} />
       </View>
     </View>
   )

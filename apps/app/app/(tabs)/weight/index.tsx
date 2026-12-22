@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
-  daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
+  daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, latestWeighIn, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
   weekChange, weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
 } from '@lyftr/shared'
 import { edgeBleed } from '../../../src/components/ui/ContentColumn'
@@ -45,7 +45,6 @@ type HistoryRow =
   | { kind: 'saved'; key: string; log: WeightLog }
   | { kind: 'pending'; key: string; entry: WeightOutboxEntry }
 
-const asLog = (e: WeightOutboxEntry) => ({ id: -1, weight: e.payload.weight, logged_at: e.payload.logged_at, logged_on: e.payload.logged_on }) as WeightLog
 
 export default function Weight() {
   const barInset = useTabBarInset()
@@ -135,9 +134,8 @@ export default function Weight() {
   }, [refreshAll]))
 
   // What was last weighed: what waits on this phone comes before what the server holds.
-  const pending = merged.pending[0]
-  const saved = merged.logs.find((log) => !removed.has(log.id))
-  const latest = pending ? asLog(pending) : saved
+  const pending = merged.pending.some((e) => e.state === 'pending')
+  const latest = latestWeighIn(merged.pending, merged.logs.find((log) => !removed.has(log.id)))
   const today = latest && entryDay(latest) === todayStr() ? latest : undefined
   const recent = useMemo(() => rows.slice(0, 10).map((r) => (r.kind === 'saved' ? r.log.weight : r.entry.payload.weight)), [rows])
 
@@ -152,20 +150,26 @@ export default function Weight() {
   const [editing, setEditing] = useState<WeightLog | null>(null)
   const [gone, setGone] = useState<WeightLog | null>(null)
   const [queuedToast, setQueuedToast] = useState(false)
-  // Edit and retry: the refused weigh-in the number was filled from. Saving replaces it.
-  const replaces = useRef<string | null>(null)
-  useFocusEffect(useCallback(() => () => { replaces.current = null }, []))
-  // A refused weigh-in is put right on the page's own number and sent again for its own day.
+  // Edit and retry: a refused weigh-in is put right on the page's own number and sent again for its
+  // own day, in its place. Leaving the page or deleting the entry ends it, and so does Cancel.
   const [refused, setRefused] = useState<WeightOutboxEntry | null>(null)
+  const cancelRetry = useCallback(() => {
+    setRefused(null)
+    setRejected(null)
+    if (latest) fill(latest.weight)
+  }, [latest, fill])
+  useFocusEffect(useCallback(() => () => setRefused(null), []))
+  const stillRefused = !refused || merged.pending.some((e) => e.client_id === refused.client_id)
+  useEffect(() => { if (!stillRefused) cancelRetry() }, [stillRefused, cancelRetry])
   const listRef = useRef<FlatList<HistoryRow>>(null)
   const scrollRef = useRef<ScrollViewInstance>(null)
 
   const log = useAsyncAction(async (day: string, notes: string) => {
     // Through the outbox: no answer in 4 s keeps it on the phone and the history shows it there.
-    const result = await saveWeightLog({ weight: weight.toLbs(), notes, day, replaces: replaces.current ?? undefined })
+    const result = await saveWeightLog({ weight: weight.toLbs(), notes, day, replaces: refused?.client_id })
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
     if (result.status !== 'saved') setQueuedToast(true)
-    replaces.current = null
+    setRefused(null)
     setAsking(false)
     refreshAll()
   }, t('weight.log.failed'))
@@ -186,12 +190,11 @@ export default function Weight() {
     const w = parseFloat(weight.text)
     if (weightError(w, unit)) { setRejected(w); return }
     setRejected(null)
-    if (today && !replaces.current) setAsking(true)
+    if (today) setAsking(true)
     else void log.run(todayStr(), '')
   }
 
   const editPending = (e: WeightOutboxEntry) => {
-    replaces.current = e.client_id
     fill(e.payload.weight)
     setRefused(e)
     listRef.current?.scrollToOffset({ offset: 0, animated: true })
@@ -202,7 +205,6 @@ export default function Weight() {
     const w = parseFloat(weight.text)
     if (weightError(w, unit)) { setRejected(w); return }
     setRejected(null)
-    setRefused(null)
     void log.run(refused.payload.logged_on, typeof refused.payload.notes === 'string' ? refused.payload.notes : '')
   }
 
@@ -232,7 +234,12 @@ export default function Weight() {
   const number = formatNumber(parseFloat(weight.text) || 0, { fixed: true })
 
   const logButton = refused ? (
-    <Button size="pill" title={t('outbox.editAndRetry')} onPress={sendAgain} loading={log.busy} disabled={!loggable} />
+    <View className="gap-1">
+      <Button size="pill" title={t('outbox.editAndRetry')} onPress={sendAgain} loading={log.busy} disabled={!loggable} />
+      <View className="rounded-full bg-surface-raised">
+        <Button variant="ghost" title={t('common.cancel')} onPress={cancelRetry} />
+      </View>
+    </View>
   ) : empty || !known ? (
     <Button size="pill" title={t('weight.page.enter')} onPress={() => setSheet({ typing: true })} />
   ) : today ? (
@@ -252,7 +259,7 @@ export default function Weight() {
         <SaidWeight
           log={today}
           unit={shown}
-          onPress={pending ? undefined : () => setEditing(today)}
+          onPress={today.id < 0 ? undefined : () => setEditing(today)}
         />
       ) : (
         <View className="-mx-5 pt-3 lg:mx-auto lg:w-full lg:max-w-sm">
@@ -326,7 +333,7 @@ export default function Weight() {
       <QuickWeighInSheet
         open={sheet != null}
         lastValue={latest ? displayWeight(latest.weight, unit) : null}
-        lastLog={latest && latest.id >= 0 ? latest : null}
+        lastLog={latest ?? null}
         recent={recent}
         startTyping={sheet?.typing}
         onClose={() => setSheet(null)}
@@ -341,8 +348,9 @@ export default function Weight() {
             unit={unit}
             busy={log.busy || replace.busy}
             error={log.error || replace.error}
-            onReplace={() => { void replace.run(today) }}
-            onKeep={() => { void log.run(todayStr(), '') }}
+            // One still waiting is replaced by the next one saved for its day.
+            onReplace={() => { void (today.id < 0 ? log.run(todayStr(), '') : replace.run(today)) }}
+            onKeep={() => setAsking(false)}
           />
         ) : null}
       </Sheet>

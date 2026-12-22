@@ -7,6 +7,7 @@ import { addFoods, useFoodNotice } from '../../lib/addFood'
 import { AddFood } from './AddFood'
 import { FoodOverTime } from './FoodOverTime'
 import { FoodDay } from './FoodDay'
+import { TargetsSheet } from './TargetsSheet'
 
 let mockParams: Record<string, string> = {}
 jest.mock('expo-router', () => ({
@@ -118,4 +119,32 @@ it('a product nobody entered figures for comes last and says so', async () => {
   await waitFor(() => expect(screen.getByText('100 g, no numbers')).toBeTruthy())
   expect(screen.getByText('100 ml, 0 kcal')).toBeTruthy()
   expect(screen.getAllByTestId('food-result').map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual(['Oats water', 'Oats blank'])
+})
+
+it('a product with no numbers: the plus opens "write it down" with its name, and nothing is added', async () => {
+  jest.spyOn(client.foodAPI, 'search').mockResolvedValue([
+    { name: 'Oats blank', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: '100 g', source: 'off', no_numbers: true },
+  ])
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'oats')
+  await waitFor(() => expect(screen.getByText('100 g, no numbers')).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: 'Take Oats blank' }))
+  expect(screen.getByText('Your own food')).toBeTruthy()
+  expect(screen.getByDisplayValue('Oats blank')).toBeTruthy()
+  expect(client.foodAPI.log).not.toHaveBeenCalled()
+})
+
+it('targets: nothing to change over a failed read, and every way out saves', async () => {
+  const update = jest.fn(async () => {})
+  useSettingsStore.setState({ update, loadFailed: true })
+  const closed = jest.fn()
+  const view = await render(<TargetsSheet open onClose={closed} />)
+  expect(screen.queryByRole('button', { name: 'Increase Calories' })).toBeNull()
+  await view.unmount()
+  useSettingsStore.setState({ loadFailed: false })
+  await render(<TargetsSheet open onClose={closed} />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Increase Calories' }))
+  // Android's back and a swipe end here, as the backdrop does.
+  await fireEvent(screen.getByTestId('sheet-grabber', { includeHiddenElements: true }), 'requestClose')
+  await waitFor(() => expect(update).toHaveBeenCalledWith({ calorie_target: 2050 }))
 })

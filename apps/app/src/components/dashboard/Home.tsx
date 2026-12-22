@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  displayWeight, formatDate, formatElapsed, formatNumber, hasOwnTargets, nameInitial,
+  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets, nameInitial,
   sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
   rowOfWorkout,
 } from '@lyftr/shared'
@@ -13,6 +13,8 @@ import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
 import { useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useFoodNotice } from '../../lib/addFood'
+import { FoodToast } from '../food/FoodToast'
 import { haptic } from '../../lib/haptics'
 import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../lib/pendingUploads'
 import { startProgramDay } from '../../lib/startProgramDay'
@@ -141,8 +143,19 @@ export function Home() {
   const username = useDisplayName()
   const serverUrl = useCurrentServerUrl()
   const queued = useQueuedWorkouts(workouts, data.load)
-  const pendingFood = useLogUploads().some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
+  const uploads = useLogUploads()
+  const userId = useAuthStore((s) => s.user?.id)
+  const pendingFood = uploads.some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const yearReview = useYearReviewBanner()
+  // An Undo of food added from here: the day's figures are read again.
+  const taken = useFoodNotice((s) => s.changed)
+  const seenTaken = useRef(taken)
+  const reread = data.load
+  useEffect(() => {
+    if (seenTaken.current === taken) return
+    seenTaken.current = taken
+    reread().catch(() => {})
+  }, [taken, reread])
   const { lg } = useBreakpoint()
   const { height: windowHeight } = useWindowDimensions()
   const wide = Platform.OS === 'web' && lg
@@ -180,7 +193,6 @@ export function Home() {
   }, [loaded, todayDone])
   if (loaded && seen.current !== null && todayDone > seen.current && !reduced) drop.current = true
   // For the page after a workout, which may have no signal to ask again. A running workout's peg is not kept.
-  const userId = useAuthStore((s) => s.user?.id)
   const week = !loaded || data.error || liveSets ? '' : JSON.stringify(days)
   useEffect(() => {
     if (week && userId !== undefined) void keepWeek({ user_id: userId, server_url: serverUrl }, JSON.parse(week))
@@ -212,7 +224,8 @@ export function Home() {
   const caloriesNote = hasOwnTargets(settings)
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
-  const latest = weightLogs[0]
+  // What waits on this phone counts as weighed, so a second one today is asked about.
+  const latest = latestWeighIn(mergePendingWeights([], uploads, serverUrl, userId ?? -1).pending, weightLogs[0])
   const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
   const change = displayWeight(weightStats?.change_7d ?? 0, unit)
   // Nor a change in a unit not known yet.
@@ -324,6 +337,7 @@ export function Home() {
         onQueued={() => setQueuedToast(true)}
         onSuccess={data.addWeight}
       />
+      {queuedToast ? null : <FoodToast />}
       {queuedToast ? (
         <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
       ) : null}

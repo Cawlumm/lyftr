@@ -15,7 +15,7 @@ import { PendingLogRow } from '../uploads/PendingLogRow'
 import { MEALS, mealLabel } from '../nutrition/nutritionMeta'
 import { cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { useTabBarInset } from '../shell/barLayout'
-import { addFoods, onDay, removeFood, say, useFoodNotice, withdraw } from '../../lib/addFood'
+import { addFoods, addMany, onDay, removeFood, say, useFoodNotice, withdraw } from '../../lib/addFood'
 import { haptic } from '../../lib/haptics'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { pendingAsFoodLog, useLogUploads } from '../../lib/pendingUploads'
@@ -135,12 +135,8 @@ export function FoodDay() {
     await load(day)
   }, t('common.saveFailed'))
   const copyDay = useAsyncAction(async () => {
-    for (const meal of MEALS) {
-      const foods = logs.filter((l) => l.meal === meal).map(portionOf)
-      if (foods.length) await addFoods(foods, { meal, day: today })
-    }
-    useFoodNotice.getState().clear()
-    say({ kind: 'added', count: logs.length })
+    // All at once: one refused stops nothing, and one Undo covers what was kept.
+    await addMany(logs.map((l) => ({ food: portionOf(l), meal: l.meal, day: today })))
     setDay(today)
   }, t('common.saveFailed'))
 
@@ -207,7 +203,7 @@ export function FoodDay() {
       {nothingYet ? (
         <View className="items-center gap-2 py-4">
           <Image source={MASCOT} accessible={false} alt="" style={{ width: 140, height: 140 }} resizeMode="contain" />
-          <AppText variant="title" className="text-center">{t('food.day.emptyTitle')}</AppText>
+          <AppText variant="title" headingLevel={2} className="text-center">{t('food.day.emptyTitle')}</AppText>
           <AppText variant="body" color="secondary" className="text-center">{t('food.day.emptyHint')}</AppText>
           <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} />
         </View>

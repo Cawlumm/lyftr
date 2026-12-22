@@ -114,8 +114,9 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
           unit={unit}
           busy={save.busy || replace.busy}
           error={save.error || replace.error}
-          onReplace={() => { void replace.run(lastLog) }}
-          onKeep={() => { void save.run() }}
+          // One still waiting is replaced by the next one saved for its day.
+          onReplace={() => { void (lastLog.id < 0 ? save.run() : replace.run(lastLog)) }}
+          onKeep={onClose}
         />
       ) : (
         <>

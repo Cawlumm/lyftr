@@ -44,6 +44,9 @@ export interface OutboxOptions<E extends types.OutboxEntryBase> {
 }
 
 export interface OutboxStore<E extends types.OutboxEntryBase> {
+  /** The server's id for an entry sent since the app started: what an Undo that comes after the
+   *  upload has to delete. */
+  landed: (clientId: string) => number | undefined
   entries: E[]
   isHydrated: boolean
   hydrate: () => Promise<void>
@@ -160,6 +163,7 @@ export function createOutbox<E extends types.OutboxEntryBase>(
       mutate(all => all.map(e => (e.client_id === clientId ? { ...e, ...changes } : e)))
 
     const inflight = new Map<string, Promise<AttemptResult>>()
+    const ids = new Map<string, number>()
     let flushing: Promise<FlushResult> | null = null
 
     const send = async (clientId: string): Promise<AttemptResult> => {
@@ -184,6 +188,7 @@ export function createOutbox<E extends types.OutboxEntryBase>(
         const result = await deps.send(entry)
         // A 200 that is not our row (a captive portal's page, an empty body) is not an upload.
         if (!isRecord(result) || typeof result.id !== 'number') return { outcome: 'retry', error: new Error('unexpected reply') }
+        ids.set(clientId, result.id)
         await get().remove(clientId).catch(() => undefined)
         return { outcome: 'sent', result, ...sentAlias?.(result) }
       } catch (error) {
@@ -227,6 +232,8 @@ export function createOutbox<E extends types.OutboxEntryBase>(
             next,
           ]
         }),
+
+      landed: (clientId) => ids.get(clientId),
 
       remove: (clientId) => mutate(all => all.filter(e => e.client_id !== clientId)),
 

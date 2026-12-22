@@ -14,6 +14,8 @@ type Key = typeof KEYS[number]
 export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
+  // Over a failed read the figures are defaults, not the person's: nothing is offered to change.
+  const unread = useSettingsStore((s) => s.loadFailed)
   const [values, setValues] = useState<Partial<Record<Key, string>>>({})
   const [typing, setTyping] = useState<Key | null>(null)
   const value = (k: Key) => values[k] ?? String(settings[k] ?? 0)
@@ -36,13 +38,15 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
     carb_target: [t('food.macro.carbs'), t('food.day.gramsCarbs')],
     fat_target: [t('food.macro.fat'), t('food.day.gramsFat')],
   }
+  // Every way out saves. After a refusal the next one leaves.
+  const close = () => { if (save.error) onClose(); else void save.run() }
   const fromMacros = Number(value('protein_target')) * 4 + Number(value('carb_target')) * 4 + Number(value('fat_target')) * 9
 
   return (
-    <Sheet open={open} onClose={onClose}>
-      <SheetHead title={t('food.day.targets')} onClose={() => { void save.run() }} closeLabel={t('common.done')} />
+    <Sheet open={open} onClose={close}>
+      <SheetHead title={t('food.day.targets')} onClose={close} closeLabel={t('common.done')} />
       <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
-        {KEYS.map((k, i) => (
+        {unread ? <AppText variant="body" className="px-[22px]">{t('food.day.targetsUnread')}</AppText> : KEYS.map((k, i) => (
           <NumberLine
             key={k}
             size={i ? 32 : 54}
@@ -56,7 +60,7 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
           />
         ))}
         <View className="px-[22px] pt-2">
-          <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>
+          {unread ? null : <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>}
           {save.error ? <AppText variant="caption" color="error" accessibilityRole="alert">{save.error}</AppText> : null}
         </View>
       </ScrollView>

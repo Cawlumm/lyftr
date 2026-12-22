@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { foodInstant, portionOf, type FoodLog, type FoodMeal, type FoodPortion } from '@lyftr/shared'
-import { client, useLogOutbox } from './lyftr'
+import { client, useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 import { saveFoodLog } from './saveLog'
 import { haptic } from './haptics'
 
@@ -15,6 +15,10 @@ export interface FoodNotice {
   meal?: FoodMeal
   /** Kept on the phone: the server has not answered. */
   queued?: boolean
+  /** How many of them the server would not take. */
+  refused?: number
+  /** When it was said: an old one is not shown. */
+  at: number
   undo?: () => Promise<void>
 }
 
@@ -32,20 +36,32 @@ export const useFoodNotice = create<{
 }))
 
 let nextId = 0
-export const say = (notice: Omit<FoodNotice, 'id'>) => useFoodNotice.setState({ notice: { ...notice, id: ++nextId } })
+export const say = (notice: Omit<FoodNotice, 'id' | 'at'>) => useFoodNotice.setState({ notice: { ...notice, id: ++nextId, at: Date.now() } })
+
+// What was said, and its Undo, belong to the account it was done in.
+useAuthStore.subscribe((now, before) => {
+  if (now.user?.id !== before.user?.id || now.isAuthenticated !== before.isAuthenticated) useFoodNotice.getState().clear()
+})
+useServerStore.subscribe((now, before) => {
+  if (now.serverUrl !== before.serverUrl) useFoodNotice.getState().clear()
+})
 
 /** Takes a queued entry off the phone. A request already on its way cannot be called back, so when
  *  it lands what it wrote is deleted. */
 export async function withdraw(clientId: string): Promise<void> {
   const outbox = useLogOutbox.getState()
   await outbox.remove(clientId)
-  // With the entry gone this sends nothing: it only hands back a request that is still out.
-  void outbox.attempt(clientId).then(async (r) => {
-    const id = r.outcome === 'sent' && clientId ? (r.result as FoodLog).id : null
-    if (id == null) return
+  const take = async (id: number) => {
     await client.foodAPI.delete(id)
     useFoodNotice.getState().touch()
-  }).catch(() => { say({ kind: 'stays', count: 1 }) })
+  }
+  // It may have landed already; a throw here is the Undo saying it did not work.
+  const landed = outbox.landed(clientId)
+  if (landed != null) return take(landed)
+  // With the entry gone this sends nothing: it only hands back a request that is still out.
+  void outbox.attempt(clientId)
+    .then((r) => (r.outcome === 'sent' ? take((r.result as FoodLog).id) : undefined))
+    .catch(() => { say({ kind: 'stays', count: 1 }) })
 }
 
 interface Options {
@@ -66,21 +82,29 @@ async function save(food: FoodPortion, { meal, day, own, replaces }: Options) {
   return { queued: false, undo: async () => { if (id != null) await client.foodAPI.delete(id) } }
 }
 
-/** One request each, one Undo over all of them. Throws only when none of them was kept. */
-export async function addFoods(foods: FoodPortion[], options: Options): Promise<void> {
-  const results = await Promise.allSettled(foods.map((f) => save(f, options)))
-  const kept = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
-  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-  if (kept.length) {
-    haptic.success()
-    say({
-      kind: 'added', count: kept.length, name: kept.length === 1 ? foods[0].name : undefined, meal: options.meal,
-      queued: kept.some((k) => k.queued),
-      undo: async () => { await Promise.all(kept.map((k) => k.undo())) },
-    })
+/** One request each, one Undo over all that were kept. Returns the ones the server refused, so only
+ *  those are tried again; throws when none was kept. */
+export async function addMany<T extends Options & { food: FoodPortion }>(items: T[]): Promise<T[]> {
+  const results = await Promise.allSettled(items.map((i) => save(i.food, i)))
+  const kept = results.flatMap((r, i) => (r.status === 'fulfilled' ? [{ ...r.value, item: items[i] }] : []))
+  const refused = items.filter((_, i) => results[i].status === 'rejected')
+  if (!kept.length) {
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) throw failed.reason
+    return refused
   }
-  if (failed) throw failed.reason
+  haptic.success()
+  const one = kept.length === 1 ? kept[0].item : undefined
+  say({
+    kind: 'added', count: kept.length, name: one?.food.name, meal: one?.meal ?? (items.every((i) => i.meal === items[0].meal) ? items[0].meal : undefined),
+    queued: kept.some((k) => k.queued), refused: refused.length || undefined,
+    undo: async () => { await Promise.all(kept.map((k) => k.undo())) },
+  })
+  return refused
 }
+
+export const addFoods = async (foods: FoodPortion[], options: Options): Promise<FoodPortion[]> =>
+  (await addMany(foods.map((food) => ({ ...options, food })))).map((i) => i.food)
 
 /** Takes an entry away at once; Undo writes it again. */
 export async function removeFood(entry: FoodLog): Promise<void> {

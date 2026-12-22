@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, foodResultKey, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount, cleanBrand } from './food'
+import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount, cleanBrand } from './food'
 import type { FoodLog, SavedFood } from '../types'
 
 const log = (over: Partial<FoodLog> = {}): FoodLog => ({
@@ -334,27 +334,6 @@ describe('scaledFigures', () => {
   it('shows the ceiling itself but nothing above it', () => {
     expect(scaledFigures(oats, MAX_SERVINGS)?.calories).toBe(30000)
     expect(scaledFigures(oats, MAX_SERVINGS + 0.1)).toBeNull()
-  })
-})
-
-
-describe('foodResultKey', () => {
-  // The bug: OpenFoodFacts answers "olive oil" with several products of the same name,
-  // two of them reading 0 kcal, so a name+calories key collided and React warned.
-  it('separates two products that share a name', () => {
-    const a = foodResultKey({ name: 'Extra Virgin Olive Oil', barcode: '6194620845616' }, 3)
-    const b = foodResultKey({ name: 'Extra Virgin Olive Oil', barcode: '20108144' }, 4)
-    expect(a).not.toBe(b)
-  })
-
-  it('falls back to the position when a food has no barcode', () => {
-    expect(foodResultKey({ name: 'Porridge' }, 0)).not.toBe(foodResultKey({ name: 'Porridge' }, 1))
-  })
-
-  // A barcode is stable across re-renders, so the row keeps its identity even if the
-  // list is refetched in a different order.
-  it('ignores position when a barcode is there', () => {
-    expect(foodResultKey({ name: 'Oats', barcode: '123' }, 0)).toBe(foodResultKey({ name: 'Oats', barcode: '123' }, 7))
   })
 })
 

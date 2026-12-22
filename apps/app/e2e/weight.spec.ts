@@ -104,7 +104,7 @@ test.describe('Weight', () => {
     await sheetOf(page).getByRole('button', { name: 'Save', exact: true }).click()
     const asked = page.getByRole('dialog', { name: 'You already did today' })
     await expect(asked.getByRole('button', { name: 'Use the new one' })).toBeVisible()
-    await expect(asked.getByRole('button', { name: 'Keep both' })).toBeVisible()
+    await expect(asked.getByRole('button', { name: 'Keep the first one' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(asked).toHaveCount(0)
   })

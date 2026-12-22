@@ -67,8 +67,14 @@ const logWeight = async (page: Page) => {
   await expect(page.getByRole('main')).toBeVisible()
   // Nothing weighed yet, today's number or yesterday's: each has a way into the same sheet.
   await page.getByRole('button', { name: /^(Enter my weight|Weigh in again)$|Type it$/ }).locator('visible=true').first().click()
-  const sheet = page.getByRole('dialog', { name: /^(Weigh in|Weight)$/ })
-  if (await sheet.getByRole('textbox', { name: /^weight/ }).count() === 0) await sheet.getByRole('button', { name: /Type it$/ }).click()
+  // Named by its title and the line under it.
+  const sheet = page.getByRole('dialog', { name: /^(Weigh in|Weight)\b/ })
+  // Pressed on the number itself, the sheet opens on the keys; from a button, on the number. Wait for
+  // either before asking which: a count taken while the sheet is still coming is always 0.
+  const box = sheet.getByRole('textbox', { name: /^weight/ })
+  const type = sheet.getByRole('button', { name: /Type it$/ })
+  await expect(box.or(type).first()).toBeVisible()
+  if (await box.count() === 0) await type.click()
   await sheet.getByRole('textbox', { name: /^weight/ }).fill('171.3')
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: /^Today/ }).click()
@@ -85,6 +91,9 @@ test.describe('Saving food and weight without signal', () => {
 
   test('a food log in a black hole shows in the diary, counts in the day, survives reload and uploads once', async ({ page, request }) => {
     const before = await kcalToday(request)
+    // The day shows each meal's sum under its thing on the table.
+    const breakfast = ((await (await request.get(`${API}/food?date=${today}`, { headers: auth() })).json()).data ?? [])
+      .filter((l: { meal: string }) => l.meal === 'breakfast').reduce((n: number, l: { calories: number }) => n + l.calories, 0)
     const signal = await blackholeUntilSignal(page, '**/api/v1/food')
     await logFood(page)
 
@@ -93,7 +102,7 @@ test.describe('Saving food and weight without signal', () => {
     await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
     await expect(page.getByText('Saved on this phone')).toBeVisible({ timeout: 10000 })
     // Counted in the day while it waits.
-    await expect(page.getByText(Math.round(before + FOOD_KCAL).toLocaleString('en-US'), { exact: true }).locator('visible=true').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: `Breakfast, ${Math.round(breakfast + FOOD_KCAL).toLocaleString('en-US')} kcal. Add food` })).toBeVisible()
 
     // Still silent after a reload: the row is still there, and the server has nothing.
     await page.reload()

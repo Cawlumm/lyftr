@@ -477,7 +477,6 @@
     },
     "anonymousName": "there",
     "notes": "Notes",
-    "saveChanges": "Save changes",
     "addExercise": "Add exercise",
     "discardTitle": "Discard changes?",
     "discardMessage": "What you changed here hasn't been saved.",
@@ -882,12 +881,12 @@
       "alreadyBody": "{{weight}} {{unit}} at {{time}}. What about the new one?",
       "alreadyBodyToday": "{{weight}} {{unit}} today. What about the new one?",
       "useNew": "Use the new one",
-      "keepBoth": "Keep both",
       "now": "Today, {{time}}",
       "addNote": "Add a note",
       "remove": "Remove {{weight}} {{unit}}",
       "removed": "{{weight}} {{unit}} removed",
-      "undo": "Undo"
+      "undo": "Undo",
+      "keepFirst": "Keep the first one"
     }
   },
   "programs": {
@@ -1130,7 +1129,8 @@
       "gramsProtein": "g protein",
       "gramsCarbs": "g carbs",
       "gramsFat": "g fat",
-      "addUpTo": "Protein, carbs and fat add up to {{kcal}} kcal."
+      "addUpTo": "Protein, carbs and fat add up to {{kcal}} kcal.",
+      "targetsUnread": "Couldn't read your targets."
     },
     "add": {
       "line": "{{amount}}, {{kcal}} kcal",
@@ -1191,7 +1191,8 @@
       "removed": "Removed {{name}}",
       "undoFailed": "Couldn't undo that",
       "noNumbers": "{{amount}}, no numbers",
-      "noNumbersNote": "Nobody has entered numbers for this food."
+      "refused_one": "{{count}} was not accepted",
+      "refused_other": "{{count}} were not accepted"
     },
     "own": {
       "title": "Your own food",

@@ -507,7 +507,6 @@
     },
     "anonymousName": "usuario",
     "notes": "Notas",
-    "saveChanges": "Guardar cambios",
     "addExercise": "Agregar ejercicio",
     "discardTitle": "¿Descartar los cambios?",
     "discardMessage": "Lo que has cambiado aquí no se ha guardado.",
@@ -915,12 +914,12 @@
       "alreadyBody": "{{weight}} {{unit}} a las {{time}}. ¿Y el nuevo?",
       "alreadyBodyToday": "{{weight}} {{unit}} hoy. ¿Y el nuevo?",
       "useNew": "Usar el nuevo",
-      "keepBoth": "Guardar los dos",
       "now": "Hoy, {{time}}",
       "addNote": "Añadir una nota",
       "remove": "Quitar {{weight}} {{unit}}",
       "removed": "{{weight}} {{unit}} quitado",
-      "undo": "Deshacer"
+      "undo": "Deshacer",
+      "keepFirst": "Dejar el primero"
     }
   },
   "programs": {
@@ -1168,7 +1167,8 @@
       "gramsProtein": "g de proteína",
       "gramsCarbs": "g de carbos",
       "gramsFat": "g de grasa",
-      "addUpTo": "Proteína, carbos y grasa suman {{kcal}} kcal."
+      "addUpTo": "Proteína, carbos y grasa suman {{kcal}} kcal.",
+      "targetsUnread": "No se pudieron leer tus metas."
     },
     "add": {
       "line": "{{amount}}, {{kcal}} kcal",
@@ -1232,7 +1232,9 @@
       "addedCount_many": "{{count}} comidas añadidas",
       "servingsUnit_many": "porciones",
       "noNumbers": "{{amount}}, sin datos",
-      "noNumbersNote": "Nadie ha anotado los datos de esta comida."
+      "refused_one": "{{count}} no se aceptó",
+      "refused_other": "{{count}} no se aceptaron",
+      "refused_many": "{{count}} no se aceptaron"
     },
     "own": {
       "title": "Tu propia comida",

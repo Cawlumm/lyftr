@@ -1,0 +1,77 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { i18n, todayStr, type WeightOutboxEntry } from '@lyftr/shared'
+import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore } from './lyftr'
+import Weight from '../../app/(tabs)/weight/index'
+import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
+  useIsFocused: () => true,
+  useFocusEffect: (effect: () => void) => { require('react').useEffect(effect, [effect]) },
+  useNavigation: () => ({ getParent: () => undefined }),
+  usePathname: () => '/weight',
+}))
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}))
+
+const today = todayStr()
+const held = { id: 7, weight: 200, logged_at: '2026-04-25T10:00:00Z', logged_on: '2026-04-25' }
+const waiting = (id: string, day: string, weight: number, state = 'pending') => ({
+  kind: 'weight.log', client_id: id, user_id: 7, server_url: '', attempts: 1, state, queued_at: `${day}T07:00:00.000Z`,
+  payload: { weight, notes: '', logged_at: `${day}T07:00:00.000Z`, logged_on: day, client_id: id },
+}) as WeightOutboxEntry
+
+beforeEach(async () => {
+  await i18n.changeLanguage('en')
+  useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
+  useServerStore.setState({ serverUrl: '' })
+  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, settings: { ...s.settings, weight_unit: 'lbs' }, fetch: async () => {} }))
+  useLogOutbox.setState({ entries: [] })
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([held] as never)
+})
+afterEach(() => jest.restoreAllMocks())
+
+it('stands on today\'s waiting weigh-in, not the older one first in the queue', async () => {
+  useLogOutbox.setState({ entries: [waiting('a', '2026-05-01', 181), waiting('b', today, 183)] })
+  await render(<Weight />)
+  await act(async () => {})
+  // Weighed today already: the button offers another, never "Log" over the first without asking.
+  expect(screen.getByRole('button', { name: 'Weigh in again' })).toBeTruthy()
+})
+
+it('putting a refused weigh-in right can be cancelled, and ends when the entry goes', async () => {
+  useLogOutbox.setState({ entries: [waiting('r', '2026-05-01', 181, 'rejected')] })
+  await render(<Weight />)
+  await act(async () => {})
+  const startRetry = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: /, Not accepted$/ }))
+    await fireEvent.press(await screen.findByText('Edit and retry'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 900)) })
+  }
+  await startRetry()
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('button', { name: 'Edit and retry' })).toBeNull()
+  await startRetry()
+  expect(screen.getByRole('button', { name: 'Edit and retry' })).toBeTruthy()
+  await act(async () => { useLogOutbox.setState({ entries: [] }) })
+  expect(screen.queryByRole('button', { name: 'Edit and retry' })).toBeNull()
+})
+
+// The server holds one weigh-in a day: there is no "both".
+it('a second weigh-in of a day: the first can be kept, and then nothing is saved', async () => {
+  const save = jest.spyOn(client.weightAPI, 'log')
+  const close = jest.fn()
+  const first = { id: 3, weight: 180, logged_at: new Date().toISOString(), logged_on: today }
+  await render(<QuickWeighInSheet open lastValue={180} lastLog={first as never} onClose={close} onSuccess={jest.fn()} onQueued={jest.fn()} />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: 'Keep the first one' }))
+  expect(close).toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  expect(useLogOutbox.getState().entries).toHaveLength(0)
+})

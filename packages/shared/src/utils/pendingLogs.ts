@@ -1,3 +1,4 @@
+import { entryDay } from './dateUtils'
 import type { DailyStats, FoodLog, LogOutboxEntry, WeightLog } from '../types'
 
 // Queued weigh-ins and food logs, folded into what a list or a day total shows. Pure: the
@@ -59,4 +60,18 @@ export function mergePendingWeights(
     e.kind === 'weight.log' && mine(e, serverUrl, userId) && !onServer(e, logs))
   const replaced = new Set(pending.filter(e => e.state === 'pending').map(e => e.payload.logged_on))
   return { pending, logs: logs.filter(l => !replaced.has(l.logged_on)) }
+}
+
+// The weigh-in a page stands on: the newest day, then the newest time, over what waits and what the
+// server holds (its newest first). A refused one is nobody's weight. A waiting one has id -1, and
+// wins its own day, which it is about to replace.
+export function latestWeighIn(pending: PendingWeights['pending'], saved: WeightLog | undefined): WeightLog | undefined {
+  const waiting = pending.filter(e => e.state === 'pending').map(e => ({
+    id: -1, weight: e.payload.weight, logged_at: e.payload.logged_at, logged_on: e.payload.logged_on,
+  }) as WeightLog)
+  const at = (l: WeightLog) => `${entryDay(l)} ${new Date(l.logged_at).toISOString()}`
+  return waiting.reduce<WeightLog | undefined>(
+    (best, l) => (!best || entryDay(l) > entryDay(best) || (best.id >= 0 && entryDay(l) === entryDay(best)) || at(l) > at(best) ? l : best),
+    saved,
+  )
 }

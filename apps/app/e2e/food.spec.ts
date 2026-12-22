@@ -161,7 +161,7 @@ test.describe('Food', () => {
     await searchBox(page).fill('olive oil')
     await page.getByText('Olive Oil', { exact: true }).click()
 
-    await button(page, /^Type/).click()
+    await button(page, /Type it$/).click()
     const amount = page.getByLabel('Amount, ml')
     await expect(amount).toHaveValue('15')
     await expect(page.getByText('120', { exact: true })).toBeVisible()
