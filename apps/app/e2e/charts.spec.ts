@@ -11,7 +11,6 @@ const NEXT = { lbs: 182.5, daysAgo: 5 }
 // The weight page draws the average as a picture with its ends said in its name; it has no points to
 // step through.
 const WORKOUT = 'E2E Charts Push'
-const WIDTHS = [320, 390, 768, 1024, 1280, 1920]
 const DAY = 86400000
 
 test.beforeAll(async ({ request, workerAuth }) => {
@@ -71,23 +70,3 @@ test.describe('at 1280px', () => {
   })
 
 })
-
-for (const width of WIDTHS) {
-  test(`the nutrition macro history stays inside its card at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/nutrition/trends')
-    const chart = page.getByRole('img', { name: 'Macro history' })
-    await expect(chart).toBeVisible()
-    await chart.focus()
-    await page.keyboard.press('End')
-    await expect(tip(page)).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-    const [c, t] = [(await chart.boundingBox())!, (await tip(page).boundingBox())!]
-    expect(c.x + c.width).toBeLessThanOrEqual(width)
-    expect(t.x + t.width).toBeLessThanOrEqual(width)
-    expect(await chart.evaluate(el => {
-      const card = el.closest('[class*="rounded"]')!.getBoundingClientRect()
-      return el.getBoundingClientRect().right <= card.right + 1
-    })).toBe(true)
-  })
-}

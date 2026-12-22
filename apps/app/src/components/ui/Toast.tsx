@@ -86,13 +86,13 @@ export function Toast({
   )
 
   return (
+    // The place is a plain View's: on the web an animated one takes no classes, and the toast sat in
+    // the page and pushed it. Above the floating bar, where the page has one under it.
+    <View style={{ marginBottom: barInset, pointerEvents: 'box-none' }} className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}>
     <Animated.View
       entering={FadeInUp.duration(duration(DURATION.base))}
       exiting={FadeOutDown.duration(duration(DURATION.fast))}
       accessibilityRole="alert"
-      // Above the floating bar, where the page has one under it.
-      style={{ marginBottom: barInset }}
-      className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}
     >
       <View className="min-h-14 flex-row items-center gap-3 rounded-3xl py-2 pl-5 pr-3 shadow-lg" style={{ backgroundColor: isDark ? TOAST.dark : TOAST.light }}>
         {onPress ? (
@@ -123,5 +123,6 @@ export function Toast({
         </Pressable>
       </View>
     </Animated.View>
+    </View>
   )
 }

@@ -72,74 +72,36 @@ test.describe('Food', () => {
     await expect(page.getByRole('main')).toBeVisible()
   })
 
-  // --- Diary --------------------------------------------------------------------------
+  // --- The day ------------------------------------------------------------------------
 
-  test('renders the Nutrition heading and a meal tag for each seeded meal', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Food', exact: true })).toBeVisible()
-    // Meals share one list on this screen (a tag per row) rather than four sections.
-    for (const meal of ['breakfast', 'lunch', 'snacks']) {
-      await expect(diaryRow(page, `${SEED_PREFIX}-${meal}`)).toBeVisible()
-    }
-    for (const label of ['Breakfast', 'Lunch', 'Snacks']) {
-      await expect(page.getByText(label, { exact: true }).locator('visible=true').first()).toBeVisible()
-    }
+  test('the day shows the seeded entries under their meals', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+    for (const meal of ['Breakfast', 'Lunch', 'Snacks']) await expect(page.getByRole('heading', { name: meal })).toBeVisible()
+    for (const meal of ['breakfast', 'lunch', 'snacks']) await expect(diaryRow(page, `${SEED_PREFIX}-${meal}`)).toBeVisible()
   })
 
-  test('shows the Today label and the seeded entries', async ({ page }) => {
-    await expect(page.getByText('Today', { exact: true }).locator('visible=true')).toBeVisible()
+  test('the day before has none of today, and Next day is off on today', async ({ page }) => {
     await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
-    await expect(diaryRow(page, `${SEED_PREFIX}-lunch`)).toBeVisible()
-  })
-
-  test('the totals card shows the calorie and macro labels', async ({ page }) => {
-    await expect(page.getByText('Calories', { exact: true }).locator('visible=true')).toBeVisible()
-    // Each ring's caption reads "60g Protein / 150g", so match the word, not the whole text.
-    for (const macro of ['Protein', 'Carbs', 'Fat']) {
-      await expect(page.getByText(macro).locator('visible=true').first()).toBeVisible()
-    }
-  })
-
-  test('previous day shows Yesterday, next returns to Today', async ({ page }) => {
-    const label = (text: string) => page.getByText(text, { exact: true }).locator('visible=true')
-    await expect(label('Today')).toBeVisible()
-    await page.getByRole('button', { name: 'Previous day' }).locator('visible=true').click()
-    await expect(label('Yesterday')).toBeVisible()
-    await page.getByRole('button', { name: 'Next day' }).locator('visible=true').click()
-    await expect(label('Today')).toBeVisible()
-  })
-
-  test('Next day is disabled on today', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Next day' }).locator('visible=true')).toBeDisabled()
-  })
-
-  test('seeded entries are absent on a previous date', async ({ page }) => {
-    // Wait for today's rows first so the in-flight fetch cannot land after the click.
-    await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
-    await page.getByRole('button', { name: 'Previous day' }).locator('visible=true').click()
-    await expect(page.getByText('Yesterday', { exact: true }).locator('visible=true')).toBeVisible()
+    await expect(button(page, 'Next day')).toBeDisabled()
+    await button(page, 'Previous day').click()
+    await expect(page.getByRole('heading', { name: 'Yesterday' })).toBeVisible()
     await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toHaveCount(0)
+    await button(page, 'Next day').click()
+    await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
   })
 
-  test('Macro history renders with a period selector and a chart', async ({ page }) => {
-    await page.getByRole('button', { name: 'Trends', exact: true }).locator('visible=true').click()
-    await expect(page.getByText('Macro history', { exact: true }).locator('visible=true')).toBeVisible()
-    for (const period of ['7d', '30d', '90d']) {
-      const btn = page.getByRole('button', { name: period, exact: true }).locator('visible=true')
-      await btn.click()
-      // The segment's pressed state is the deterministic signal the switch registered.
-      await expect(btn).toHaveAttribute('aria-pressed', 'true')
+  test('over time: a bowl for each day, and longer ranges', async ({ page }) => {
+    await button(page, 'Over time').click()
+    await expect(page.getByRole('heading', { name: /kcal a day/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /nothing written down/ }).first()).toBeVisible()
+    for (const range of ['Month', '3 months', '2 weeks']) {
+      await button(page, range).click()
+      await expect(button(page, range)).toHaveAttribute('aria-pressed', 'true')
     }
   })
 
-  test('the history chart renders for an account with data, not the empty state', async ({ page }) => {
-    // Today's seed is in the window, so the chart (an img role with the card's title) shows.
-    await page.getByRole('button', { name: 'Trends', exact: true }).locator('visible=true').click()
-    await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByText(/No data yet/)).toHaveCount(0)
-  })
-
-  test('the Log food header button opens the log flow', async ({ page }) => {
-    await page.getByRole('button', { name: /log food/i }).locator('visible=true').first().click()
+  test('Add food opens the adding page', async ({ page }) => {
+    await button(page, 'Add food').click()
     await expect(page).toHaveURL(/\/nutrition\/log/)
   })
 

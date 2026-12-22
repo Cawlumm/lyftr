@@ -5,6 +5,7 @@ import { i18n, todayStr } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { addFoods, useFoodNotice } from '../../lib/addFood'
 import { AddFood } from './AddFood'
+import { FoodOverTime } from './FoodOverTime'
 import { FoodDay } from './FoodDay'
 
 let mockParams: Record<string, string> = {}
@@ -33,7 +34,7 @@ beforeEach(async () => {
   useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
   useLogOutbox.setState({ entries: [] })
   await i18n.changeLanguage('en')
-  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000 }, loaded: true, fetch: async () => {} }))
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 160 }, loaded: true, fetch: async () => {} }))
   useFoodNotice.getState().clear()
   keep()
   jest.spyOn(client.foodAPI, 'list').mockResolvedValue([])
@@ -85,4 +86,36 @@ it('Undo reads the day again, whichever page added the food', async () => {
   await waitFor(() => expect(client.foodAPI.delete).toHaveBeenCalledWith(1))
   await waitFor(() => expect(jest.mocked(client.foodAPI.list).mock.calls.length).toBeGreaterThan(reads))
   await act(async () => {})
+})
+
+it('over time: a day with nothing written says so, and a tap names the day', async () => {
+  jest.spyOn(client.foodAPI, 'history').mockResolvedValue([{ date: todayStr(), calories: 640, protein: 40, carbs: 80, fat: 10 }])
+  await render(<FoodOverTime />)
+  await waitFor(() => expect(screen.getByRole('heading', { name: '640 kcal a day' })).toBeTruthy())
+  const gaps = screen.getAllByRole('button', { name: /nothing written down/ })
+  expect(gaps).toHaveLength(13)
+  expect(screen.getByLabelText('Protein, 40 g, of 160 g')).toBeTruthy()
+  await fireEvent.press(gaps[0])
+  expect(screen.getByText(/^Nothing written down on /)).toBeTruthy()
+})
+
+it('over time: one that did not come can be tried again', async () => {
+  const history = jest.spyOn(client.foodAPI, 'history').mockRejectedValueOnce(new Error('offline')).mockResolvedValue([])
+  await render(<FoodOverTime />)
+  await waitFor(() => expect(screen.getByText("Couldn't load your food over time")).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: /try again/i }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Nothing written down yet' })).toBeTruthy())
+  expect(history).toHaveBeenCalledTimes(2)
+})
+
+it('a product nobody entered figures for comes last and says so', async () => {
+  jest.spyOn(client.foodAPI, 'search').mockResolvedValue([
+    { name: 'Oats blank', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: '100 g', source: 'off', no_numbers: true },
+    { name: 'Oats water', calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving_size: '100 ml', source: 'off' },
+  ])
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), 'oats')
+  await waitFor(() => expect(screen.getByText('100 g, no numbers')).toBeTruthy())
+  expect(screen.getByText('100 ml, 0 kcal')).toBeTruthy()
+  expect(screen.getAllByTestId('food-result').map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual(['Oats water', 'Oats blank'])
 })

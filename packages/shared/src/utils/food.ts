@@ -21,7 +21,7 @@ export function entryToResult(e: FoodLog): FoodSearchResult {
   const s = e.servings || 1
   return {
     name: e.name,
-    brand: e.brand ?? '',
+    brand: cleanBrand(e.brand),
     calories: e.calories / s,
     protein: e.protein / s,
     carbs: e.carbs / s,
@@ -129,7 +129,7 @@ export function formatLoggedAmount(
 // A saved food is already stored per serving, so it maps across untouched.
 export function savedToResult(s: SavedFood): FoodSearchResult {
   return {
-    name: s.name, brand: s.brand,
+    name: s.name, brand: cleanBrand(s.brand),
     calories: s.calories, protein: s.protein, carbs: s.carbs,
     fat: s.fat, fiber: s.fiber, serving_size: s.serving_size,
     serving_quantity: s.serving_quantity, serving_unit: s.serving_unit,
@@ -157,8 +157,8 @@ export function findSavedFood(
     if (byCode) return byCode
   }
   const name = normaliseFoodKey(item.name)
-  const brand = normaliseFoodKey(item.brand)
-  return saved.find(s => normaliseFoodKey(s.name) === name && normaliseFoodKey(s.brand) === brand)
+  const brand = normaliseFoodKey(cleanBrand(item.brand))
+  return saved.find(s => normaliseFoodKey(s.name) === name && normaliseFoodKey(cleanBrand(s.brand)) === brand)
 }
 
 // The ceiling on one diary entry, matching the server's models.MaxServings. Typing
@@ -297,10 +297,15 @@ export function isDailyStats(value: unknown): value is import('../types').DailyS
   return RENDERED_MACROS.every(k => typeof v[k] === 'number' && Number.isFinite(v[k]))
 }
 
+// OpenFoodFacts' language prefix on a brand ("xx:quaker"), which foods saved before the server
+// took it off still carry. Lower case and no space, so a brand with a colon of its own is left.
+export const cleanBrand = (brand: string | null | undefined): string =>
+  (brand ?? '').replace(/(^|,\s*)[a-z]{2,3}:(?=\S)/g, '$1')
+
 // The fields of an entry that a new entry is made of: what "like yesterday" and a plus send.
 export function portionOf(e: FoodPortion | FoodLog): FoodPortion {
   return {
-    name: e.name, brand: e.brand ?? '', meal: e.meal,
+    name: e.name, brand: cleanBrand(e.brand), meal: e.meal,
     calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, fiber: e.fiber ?? 0,
     servings: e.servings || 1, serving_size: e.serving_size ?? '',
     serving_quantity: e.serving_quantity ?? 0, serving_unit: e.serving_unit || undefined,

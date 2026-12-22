@@ -38,19 +38,3 @@ export function FoodThumb({ src, size = 44 }: { src?: string, size?: number }) {
     </View>
   )
 }
-
-// The detail screen's picture, which takes no room until it has one to fill. The band it
-// used to reserve pushed the amount field — the only control the screen is for — most of
-// a phone down when there was no photo, which is half the time.
-export function FoodHero({ src }: { src?: string }) {
-  const [loaded, setLoaded] = useState(false)
-  if (!src) return null
-  return (
-    <Image
-      source={{ uri: src }}
-      onLoad={() => setLoaded(true)}
-      resizeMode="cover"
-      className={loaded ? 'h-52 w-full border-b border-surface-border' : 'h-0 w-full'}
-    />
-  )
-}

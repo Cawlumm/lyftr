@@ -75,7 +75,7 @@ export const pendingAsWorkout = (e: OutboxEntry): Workout => {
 
 const num = (v: unknown) => Number(v) || 0
 
-// A queued food log shaped as a diary row: the same FoodEntryRow draws it. Negative id, so it
+// A queued food log shaped as a diary row: the amount sheet opens on it. Negative id, so it
 // can never be taken for a server entry.
 export const pendingAsFoodLog = (e: FoodOutboxEntry): FoodLog => {
   const p = e.payload

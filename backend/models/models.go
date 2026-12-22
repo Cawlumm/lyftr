@@ -313,6 +313,8 @@ type FoodSearchResult struct {
 	Barcode  string `json:"barcode,omitempty"`
 	ImageURL string `json:"image_url,omitempty"`
 	Source   string `json:"source"` // "off" | "saved"
+	// NoNumbers marks a product nobody entered any nutrition for, whose zeros mean nothing.
+	NoNumbers bool `json:"no_numbers,omitempty"`
 }
 
 type FoodHistoryPoint struct {
@@ -321,6 +323,7 @@ type FoodHistoryPoint struct {
 	Protein  float64 `json:"protein"`
 	Carbs    float64 `json:"carbs"`
 	Fat      float64 `json:"fat"`
+	Fiber    float64 `json:"fiber"`
 }
 
 // Request/Response types

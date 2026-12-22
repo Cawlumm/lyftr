@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { FoodHero, FoodThumb } from './FoodImage'
+import { FoodThumb } from './FoodImage'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
@@ -16,24 +16,6 @@ const photo = () => images()[0]
 
 // A photo OpenFoodFacts advertises but never delivers must not decide the layout, so
 // "the src is set" is not what these assert on. Web's FoodImage.test.tsx pins the same.
-describe('FoodHero', () => {
-  it('takes no room at all when the food has no photo', async () => {
-    await render(<FoodHero />)
-    expect(images()).toHaveLength(0)
-  })
-
-  it('stays collapsed while the photo has not arrived', async () => {
-    await render(<FoodHero src={SRC} />)
-    expect(photo().props.className).toContain('h-0')
-  })
-
-  it('takes its full height once the photo loads', async () => {
-    await render(<FoodHero src={SRC} />)
-    await fireEvent(photo(), 'load')
-    expect(photo().props.className).toContain('h-52')
-  })
-})
-
 describe('FoodThumb', () => {
   it('shows only the glyph when there is no photo', async () => {
     await render(<FoodThumb />)

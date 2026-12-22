@@ -7,6 +7,7 @@ import {
   daysAgoStr, displayWeight, entryDay, formatDate, formatNumber, mergePendingWeights, relativeDayLabel, todayStr, useAsyncAction, useTranslation,
   weekChange, weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
 } from '@lyftr/shared'
+import { edgeBleed } from '../../../src/components/ui/ContentColumn'
 import { AppText, Button, KeyboardDoneAccessory, Screen, scrollBleed, SegmentedControl, Skeleton, Toast } from '../../../src/components/ui'
 import { CloudOff } from '../../../src/components/ui/icons'
 import { useRemoval, RemovableRow } from '../../../src/components/ui/RemovableRow'
@@ -235,7 +236,10 @@ export default function Weight() {
   ) : empty || !known ? (
     <Button size="pill" title={t('weight.page.enter')} onPress={() => setSheet({ typing: true })} />
   ) : today ? (
-    <Button size="pill" variant="ghost" onSky title={t('weight.page.again')} onPress={() => setSheet({ typing: false })} />
+    // Quiet, on a ground of its own: the rows scroll under it.
+    <View className="rounded-full bg-surface-raised">
+      <Button size="pill" variant="secondary" title={t('weight.page.again')} onPress={() => setSheet({ typing: false })} />
+    </View>
   ) : (
     <Button size="pill" title={log.busy ? t('weight.log.submitting') : t('weight.page.log', { weight: number, unit: wUnit })} onPress={press} loading={log.busy} disabled={!loggable} />
   )
@@ -352,6 +356,7 @@ export default function Weight() {
       {gone ? (
         <Toast
           key={gone.id}
+          className={wide ? '' : 'bottom-[84px]'}
           title={t('weight.page.removed', { weight: formatNumber(displayWeight(gone.weight, unit), { fixed: true }), unit: wUnit })}
           description={formatDate(new Date(gone.logged_at), 'monthDayTime')}
           action={{ label: t('weight.page.undo'), onPress: () => { void undo.run(gone) } }}
@@ -359,7 +364,7 @@ export default function Weight() {
         />
       ) : null}
       {queuedToast ? (
-        <Toast icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+        <Toast className={wide ? '' : 'bottom-[84px]'} icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
       ) : null}
       <KeyboardDoneAccessory />
       <UnitAsk />
@@ -404,13 +409,14 @@ export default function Weight() {
     <Screen>
       <FlatList
         ref={listRef}
-        style={scrollBleed}
+        // The hill runs to the screen's edges, which a native scroller would cut off.
+        style={edgeBleed.style}
         data={rows}
         keyExtractor={(row) => row.key}
         renderItem={({ item }) => renderRow(item)}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: barInset + dock + 16 }}
+        contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: barInset + dock + 16 }}
         ListHeaderComponent={<View className="gap-2 pt-4">{header}{figures}{heading}</View>}
         ListFooterComponent={hasMore && rows.length > 0 ? <Skeleton height={48} radius={12} className="mt-2" /> : undefined}
         onEndReached={loadMore}

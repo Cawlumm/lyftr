@@ -30,6 +30,9 @@ const EMPTY: UsualFood = { date: '', usual: [], yesterday: [], own: [], favorite
 
 const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v.filter(isRecord) as T[]) : [])
 
+const foods = (v: unknown): types.FoodPortion[] => list<types.FoodPortion>(v).map(portionOf)
+const ownFoods = (v: unknown): UsualFood['own'] => list<UsualFood['own'][number]>(v).map((f) => ({ ...portionOf(f), id: f.id }))
+
 const dayBefore = (day: string) => {
   const [y, m, d] = day.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
@@ -59,8 +62,8 @@ export function createUsualFoodStore(
         if (mine !== account || get().date || !isRecord(kept) || !isRecord(kept.owner)) return
         if (kept.owner.user_id !== owner.user_id || kept.owner.server_url !== owner.server_url) return
         set({
-          date: String(kept.date ?? ''), usual: list(kept.usual), yesterday: list(kept.yesterday),
-          own: list(kept.own), favorites: list(kept.favorites),
+          date: String(kept.date ?? ''), usual: foods(kept.usual), yesterday: foods(kept.yesterday),
+          own: ownFoods(kept.own), favorites: list(kept.favorites),
         })
       } catch {
         // An unreadable copy is no copy.
@@ -71,7 +74,7 @@ export function createUsualFoodStore(
     const read = async (date: string, hour: number): Promise<Omit<UsualFood, 'favorites' | 'date'> & { user_id?: number }> => {
       try {
         const a = await client.foodAPI.usual(date, hour)
-        return { user_id: a.user_id, usual: list(a.usual), yesterday: list(a.yesterday), own: list(a.own) }
+        return { user_id: a.user_id, usual: foods(a.usual), yesterday: foods(a.yesterday), own: ownFoods(a.own) }
       } catch (err) {
         if ((err as { response?: { status?: number } })?.response?.status !== 404) throw err
         const [today, before] = await Promise.all([client.foodAPI.list(date), client.foodAPI.list(dayBefore(date))])

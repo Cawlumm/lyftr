@@ -1,5 +1,5 @@
-import { Trends } from '../../../src/components/food/Trends'
+import { FoodOverTime } from '../../../src/components/food/FoodOverTime'
 
-export default function FoodTrendsRoute() {
-  return <Trends />
+export default function FoodOverTimeRoute() {
+  return <FoodOverTime />
 }

@@ -6,19 +6,21 @@ import { PRESS } from '../ui/interaction'
 import { SHEET_SOFT } from '../ui/sheetColors'
 import { useTheme } from '../../theme/useTheme'
 import { FoodContainer } from '../ui/FoodContainer'
-import { portionLine, served } from './words'
+import { amountText, portionLine, served } from './words'
 
 // One food to take: the name opens the amount, the plus takes it as it stands.
-export function FoodPickRow({ food, taken, busy, onOpen, onTake }: {
+export function FoodPickRow({ food, taken, busy, noNumbers, onOpen, onTake }: {
   food: FoodPortion
   taken: boolean
   busy?: boolean
+  /** Nobody entered any figure: said, instead of 0. */
+  noNumbers?: boolean
   onOpen: () => void
   onTake: () => void
 }) {
   const { t } = useTranslation()
   const { colors, accent, isDark } = useTheme()
-  const line = [food.brand, portionLine(food)].filter(Boolean).join(', ')
+  const line = [food.brand, noNumbers ? t('food.add.noNumbers', { amount: amountText(food) }) : portionLine(food)].filter(Boolean).join(', ')
   return (
     <View className="min-h-[62px] flex-row items-center gap-3">
       <Pressable

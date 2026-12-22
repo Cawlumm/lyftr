@@ -34,3 +34,21 @@ it('a removal that is undone is written again at the time it was eaten', async (
   await useFoodNotice.getState().notice!.undo!()
   expect(log).toHaveBeenCalledWith(expect.objectContaining({ name: 'Oats', logged_at: entry.logged_at, logged_on: entry.logged_on }))
 })
+
+it('an add still on its way is taken back when it lands', async () => {
+  jest.useFakeTimers()
+  let land!: (v: any) => void
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(() => new Promise((r) => { land = r }))
+  const del = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  const adding = addFoods([oats], { meal: 'lunch', day: '2026-05-02' })
+  await jest.advanceTimersByTimeAsync(4000)
+  await adding
+  await useFoodNotice.getState().notice!.undo!()
+  expect(del).not.toHaveBeenCalled()
+  const before = useFoodNotice.getState().changed
+  land({ id: 41 })
+  await jest.advanceTimersByTimeAsync(0)
+  expect(del).toHaveBeenCalledWith(41)
+  expect(useFoodNotice.getState().changed).toBeGreaterThan(before)
+  jest.useRealTimers()
+})

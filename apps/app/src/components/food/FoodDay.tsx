@@ -15,7 +15,7 @@ import { PendingLogRow } from '../uploads/PendingLogRow'
 import { MEALS, mealLabel } from '../nutrition/nutritionMeta'
 import { cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { useTabBarInset } from '../shell/barLayout'
-import { addFoods, onDay, removeFood, say, useFoodNotice } from '../../lib/addFood'
+import { addFoods, onDay, removeFood, say, useFoodNotice, withdraw } from '../../lib/addFood'
 import { haptic } from '../../lib/haptics'
 import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { pendingAsFoodLog, useLogUploads } from '../../lib/pendingUploads'
@@ -85,6 +85,14 @@ export function FoodDay() {
 
   useEffect(() => { void fetchSettings() }, [fetchSettings])
   useFocusEffect(useCallback(() => { void reload() }, [reload]))
+  // Something was taken back, maybe from another page or after its request landed late.
+  const changed = useFoodNotice((s) => s.changed)
+  const seen = useRef(changed)
+  useEffect(() => {
+    if (seen.current === changed) return
+    seen.current = changed
+    void reload()
+  }, [changed, reload])
 
   const userId = useAuthStore((s) => s.user?.id)
   const serverUrl = useServerStore((s) => s.serverUrl)
@@ -314,7 +322,7 @@ export function FoodDay() {
                 <IconButton icon={Copy} size="md" label={t('food.day.copyMeal', { meal: mealLabel(m) })} onPress={() => { void copy.run(mine.map(portionOf), m, today) }} />
               ) : null}
             </View>
-            {waiting.map((e, i) => <PendingLogRow key={e.client_id} entry={e} first={i === 0} onEdit={(x) => openPending(x.client_id)} />)}
+            {waiting.map((e) => <PendingLogRow key={e.client_id} entry={e} onEdit={(x) => openPending(x.client_id)} />)}
             {mine.map((l) => (
               <Pressable
                 key={l.id}
@@ -389,7 +397,7 @@ export function FoodDay() {
           toggle: () => { void favorites.toggle(entryResult(editing.food)) },
         } : undefined}
         remove={entry ? { label: t('food.entry.deleteLabel'), run: async () => { await removeFood(entry); await load(day) } }
-          : editing?.pendingId ? { label: t('outbox.deleteFromPhone'), run: () => useLogOutbox.getState().remove(editing.pendingId!) } : undefined}
+          : editing?.pendingId ? { label: t('outbox.deleteFromPhone'), run: () => withdraw(editing.pendingId!) } : undefined}
         onSubmit={async (food, meal, on) => {
           if (entry) {
             await client.foodAPI.update(entry.id, { ...food, meal, ...onDay(entry, on, entryDay(entry)) })
@@ -401,7 +409,7 @@ export function FoodDay() {
         }}
       />
       {actionError ? <Toast variant="error" icon={AlertCircle} title={actionError} className={wide ? '' : 'bottom-[76px]'} onDismiss={() => { copy.reset(); copyDay.reset(); favorites.setError(null) }} />
-        : <FoodToast className={wide ? '' : 'bottom-[76px]'} onUndone={() => { void reload() }} />}
+        : <FoodToast className={wide ? '' : 'bottom-[76px]'} />}
     </Screen>
   )
 }

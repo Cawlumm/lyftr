@@ -217,6 +217,8 @@ export interface DailyStats {
 }
 
 export interface FoodSearchResult {
+  /** Nobody entered any figure: its zeros mean nothing. */
+  no_numbers?: boolean
   name: string
   brand?: string
   calories: number
@@ -258,6 +260,8 @@ export interface SavedFood {
 }
 
 export interface FoodHistoryPoint {
+  /** Absent on an older server. */
+  fiber?: number
   date: string
   calories: number
   protein: number

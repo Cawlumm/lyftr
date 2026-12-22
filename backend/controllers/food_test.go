@@ -2047,3 +2047,24 @@ func TestLookupBarcode_nameOnlyInUserLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestOFFBrandPrefixAndMissingNumbers(t *testing.T) {
+	var parsed offSearchResponse
+	body := `{"hits":[
+		{"product_name":"Oats","brands":["xx:quaker","fr:Carrefour"],"nutriments":{}},
+		{"product_name":"Water","brands":"en:happy-happy, Re:Load","nutriments":{"energy-kcal_100g":0,"fat_100g":0}},
+		{"product_name":"Bare","brands":"Quaker"}]}`
+	if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		brand     string
+		noNumbers bool
+	}{{"quaker, Carrefour", true}, {"happy-happy, Re:Load", false}, {"Quaker", true}}
+	for i, p := range parsed.Hits {
+		r := offProductToResult(p, "en")
+		if r.Brand != want[i].brand || r.NoNumbers != want[i].noNumbers {
+			t.Errorf("%s: got brand %q noNumbers %v, want %+v", r.Name, r.Brand, r.NoNumbers, want[i])
+		}
+	}
+}

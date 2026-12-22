@@ -19,7 +19,6 @@ export { StatFailure } from './StatFailure'
 
 // Headers (web-parity)
 export { PageHeader } from './PageHeader'
-export { SectionHeader } from './SectionHeader'
 
 // Controls
 export { Button } from './Button'
@@ -58,8 +57,6 @@ export { DateInput } from './DateInput'
 
 // Data display
 export { ListRow } from './ListRow'
-export { HistoryStatTile } from './HistoryStatTile'
-export type { HistoryTileTone } from './HistoryStatTile'
 export { IconTile } from './IconTile'
 export type { IconTileTone } from './IconTile'
 export { StatRow } from './StatRow'
@@ -80,7 +77,6 @@ export { EmptyState } from './EmptyState'
 
 // Loading placeholders (skeleton screens) — reusable across list/detail pages
 export { Skeleton, SkeletonList, SkeletonStatRow } from './Skeleton'
-export { ListScreenSkeleton } from './ListScreenSkeleton'
 
 // Feedback
 export { Toast } from './Toast'

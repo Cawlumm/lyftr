@@ -347,9 +347,7 @@
         "confirm": "Sync and hide"
       }
     },
-    "danger": {
-      "actionsTitle": "Account actions"
-    },
+    "danger": {},
     "signOut": {
       "label": "Sign out"
     },
@@ -1025,16 +1023,13 @@
       "nextDay": "Next day",
       "loadFailed": "Couldn't load your food log",
       "calories": "Calories",
-      "entryUpdated": "Entry updated",
-      "addedTo": "Added to {{meal}}"
+      "entryUpdated": "Entry updated"
     },
     "entry": {
       "deleteFailed": "Failed to delete entry",
-      "deleteTitle": "Delete entry?",
       "deleteLabel": "Delete entry",
       "amount": "Amount",
-      "meal": "Meal",
-      "optionsNamed": "{{name}} options"
+      "meal": "Meal"
     },
     "meal": {
       "breakfast": "Breakfast",
@@ -1047,27 +1042,7 @@
       "carbs": "Carbs",
       "fat": "Fat",
       "fiber": "Fiber",
-      "proteinInitial": "P",
-      "carbsInitial": "C",
-      "fatInitial": "F",
-      "compact": "{{initial}} {{n}}g",
-      "kcal": "{{n}} kcal",
-      "proteinSpoken": "{{n}} grams of protein",
-      "carbsSpoken": "{{n}} grams of carbs",
-      "fatSpoken": "{{n}} grams of fat"
-    },
-    "view": {
-      "trends": "Trends"
-    },
-    "trends": {
-      "dailyAverage": "Daily average · {{period}}",
-      "averageFailed": "Couldn't load average {{macro}}"
-    },
-    "history": {
-      "title": "Macro history",
-      "loading": "Loading…",
-      "loadFailed": "Couldn't load your history",
-      "empty": "No data yet — start logging meals"
+      "kcal": "{{n}} kcal"
     },
     "log": {
       "editLoadFailed": "Couldn't load that entry.",
@@ -1190,7 +1165,9 @@
       "addedCount_one": "Added {{count}} food",
       "addedCount_other": "Added {{count}} foods",
       "removed": "Removed {{name}}",
-      "undoFailed": "Couldn't undo that"
+      "undoFailed": "Couldn't undo that",
+      "noNumbers": "{{amount}}, no numbers",
+      "noNumbersNote": "Nobody has entered numbers for this food."
     },
     "own": {
       "title": "Your own food",
@@ -1201,6 +1178,30 @@
       "more": "Protein, carbs, fat, fiber",
       "moreHint": "Leave it if you do not know",
       "add": "Add {{kcal}} kcal"
+    },
+    "over": {
+      "title": "{{kcal}} kcal a day",
+      "empty": "Nothing written down yet",
+      "hint": "A full bowl is your {{kcal}}.",
+      "hintWeek": "A bowl for each week. A full one is your {{kcal}} a day.",
+      "failed": "Couldn't load your food over time",
+      "nothing": "nothing written down",
+      "kcal": "{{kcal}} kcal",
+      "weekOf": "Week of {{day}}",
+      "weekAverage": "kcal a day, week of {{day}}",
+      "weekNone": "Nothing written down, week of {{day}}",
+      "today": "kcal so far today",
+      "todayNone": "Nothing written down today",
+      "day": "kcal on {{day}}",
+      "dayNone": "Nothing written down on {{day}}",
+      "range": {
+        "weeks": "2 weeks",
+        "month": "Month",
+        "quarter": "3 months"
+      },
+      "of": "of {{target}} g",
+      "average": "A day, on average.",
+      "averageFiber": "A day, on average. Fiber {{grams}} g."
     }
   },
   "workouts": {
