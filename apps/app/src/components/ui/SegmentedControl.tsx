@@ -20,12 +20,11 @@ interface Props<T extends string> {
 // `box` is the segment's smallest size, which the tap area is padded out from (a segment is
 // flex-1, so its width is whatever the row gives it; sm rows of three come to about 38px).
 const ITEM: Record<'sm' | 'md', { item: string; text: string; box: [number, number] }> = {
-  sm: { item: 'py-1.5 rounded-md', text: 'text-xs', box: [38, 30] },
-  md: { item: 'py-2.5 rounded-lg', text: 'text-sm', box: [44, 42] },
+  sm: { item: 'min-h-9 py-1.5', text: 'text-[14px]', box: [38, 36] },
+  md: { item: 'min-h-11 py-2', text: 'text-[15px]', box: [44, 44] },
 }
 
-// Mirrors web ui/SegmentedControl: pill container on the overlay surface, active
-// segment raised with a border. Generic over the value type so `onChange` stays
+// One of two to four: a pill, the picked segment filled like the main button. Generic over the value type so `onChange` stays
 // narrow at call sites.
 export function SegmentedControl<T extends string>({
   options,
@@ -38,7 +37,7 @@ export function SegmentedControl<T extends string>({
   const s = ITEM[size]
   const hit = touchTarget(...s.box)
   return (
-    <View className={`flex-row gap-1 bg-surface-overlay rounded-xl p-1 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
+    <View className={`flex-row gap-0.5 rounded-full border border-surface-border bg-surface-raised/70 p-0.5 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
       {options.map((opt) => {
         const active = opt.value === value
         return (
@@ -61,13 +60,13 @@ export function SegmentedControl<T extends string>({
             className={`flex-1 ${active ? '' : 'active:opacity-70'} ${hit.outer}`}
           >
             <View
-              className={`items-center justify-center ${s.item} ${
-                active ? 'bg-surface-raised border border-surface-border' : 'group-hover/hit:bg-surface-raised/60'
+              className={`items-center justify-center rounded-full px-2 ${s.item} ${
+                active ? 'bg-cta' : 'group-hover/hit:bg-surface-muted'
               } ${hit.inner}`}
             >
               <Text
                 maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE}
-                className={`font-sans-semibold ${s.text} ${active ? 'text-tx-primary' : 'text-tx-muted'}`}
+                className={`text-center ${s.text} ${active ? 'font-sans-bold text-cta-ink' : 'font-sans-semibold text-tx-secondary'}`}
               >
                 {opt.label}
               </Text>

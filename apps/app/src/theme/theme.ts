@@ -4,17 +4,20 @@ import { accents, semanticInk, palette, surfaces, type SurfaceTokens } from '@ly
 // cannot drift. Web consumes the same values as CSS custom properties (emitted by the
 // addBase plugin in web/tailwind.config.ts); this is the RN-shaped view of them.
 
-export type ThemeColors = SurfaceTokens
+// What a surface does not say: the main button and whatever is picked (dark ink on light, cyan on
+// dark), the teal of a quiet link, the one colour of a chart or bar, and a switch that is off
+// (3:1 against the page and its white thumb). global.css holds the channels the classes read, and
+// theme/mutedContrast.test.ts holds both copies to each other and to their contrast.
+const ROLES = {
+  light: { cta: '#0f172a', ctaHover: '#1e293b', ctaInk: '#ffffff', teal: '#005c72', series: '#0f7286', track: '#7a889f' },
+  dark: { cta: '#38d8fb', ctaHover: '#7ae7fd', ctaInk: '#0f172a', teal: '#7ae7fd', series: '#38d8fb', track: '#5f7195' },
+} as const
 
-// Muted text is lifted to WCAG AA (4.5:1) on base, raised and overlay in both themes, on every
-// platform. The shared slate-400/600 measure 2.1 to 2.6:1 there; packages/shared stays as is
-// (the old web app reads it). global.css holds the same channels for the NativeWind classes,
-// and theme/mutedContrast.test.ts holds both copies to AA and to each other.
-const MUTED = { light: '#5f6b7f', dark: '#8391a7' } as const
+export type ThemeColors = SurfaceTokens & Record<keyof (typeof ROLES)['light'], string>
 
 export const palettes: Record<'light' | 'dark', ThemeColors> = {
-  light: { ...surfaces.light, txMuted: MUTED.light },
-  dark: { ...surfaces.dark, txMuted: MUTED.dark },
+  light: { ...surfaces.light, ...ROLES.light },
+  dark: { ...surfaces.dark, ...ROLES.dark },
 }
 
 // Brand tokens (same in both themes). `cyanEdge` is the darker cyan used for accents

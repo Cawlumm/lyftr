@@ -34,20 +34,41 @@ describe.each(['light', 'dark'] as const)('%s palette', (mode) => {
     for (const colour of SKY[mode]) expect(contrast(p.txSecondary, colour)).toBeGreaterThanOrEqual(AA)
   })
   it('a button that waits is readable', () => {
-    expect(contrast(p.txMuted, QUIET_PILL[mode])).toBeGreaterThanOrEqual(AA)
+    expect(contrast(p.txSecondary, QUIET_PILL[mode])).toBeGreaterThanOrEqual(AA)
+  })
+  it('the main button and whatever is picked carry a readable label, held and pressed', () => {
+    expect(contrast(p.ctaInk, p.cta)).toBeGreaterThanOrEqual(AA)
+    expect(contrast(p.ctaInk, p.ctaHover)).toBeGreaterThanOrEqual(AA)
+  })
+  it('a quiet link is readable on every surface and on the sky', () => {
+    for (const under of [p.base, p.raised, p.muted, ...SKY[mode]]) expect(contrast(p.teal, under)).toBeGreaterThanOrEqual(AA)
+  })
+  it('a bar, a picked control and a switch stand out from the page (WCAG 1.4.11)', () => {
+    for (const mark of [p.series, p.cta, p.track]) expect(contrast(mark, p.base)).toBeGreaterThanOrEqual(3)
+  })
+  it('the white thumb of a switch that is off can be seen on its track', () => {
+    expect(contrast('#ffffff', p.track)).toBeGreaterThanOrEqual(3)
   })
 })
 
-// The --tx-muted line inside one block of global.css, found by its selector, not by order.
-const mutedIn = (css: string, selector: string) => {
+// One channel line inside one block of global.css, found by its selector, not by order.
+const channelsIn = (css: string, selector: string, name: string) => {
   const open = css.indexOf(`${selector} {`)
   const block = css.slice(open, css.indexOf('}', open))
-  return block.match(/--tx-muted:\s*([\d ]+);/)?.[1]
+  return block.match(new RegExp(`--${name}:\\s*([\\d ]+);`))?.[1]
 }
 
-it('global.css --tx-muted matches the palettes, per block', () => {
+it('global.css matches the palettes, per block', () => {
   const css = readFileSync(join(__dirname, '../../global.css'), 'utf8')
   const channels = (hex: string) => rgb(hex).join(' ')
-  expect(mutedIn(css, ':root')).toBe(channels(palettes.light.txMuted))
-  expect(mutedIn(css, '.dark:root')).toBe(channels(palettes.dark.txMuted))
+  const held = {
+    'surface-base': 'base', 'surface-raised': 'raised', 'surface-overlay': 'overlay', 'surface-border': 'border', 'surface-muted': 'muted',
+    'tx-primary': 'txPrimary', 'tx-secondary': 'txSecondary', 'tx-muted': 'txMuted', 'tx-inverse': 'txInverse',
+    cta: 'cta', 'cta-hover': 'ctaHover', 'cta-ink': 'ctaInk',
+  } as const
+  for (const [mode, selector] of [['light', ':root'], ['dark', '.dark:root']] as const) {
+    for (const [name, key] of Object.entries(held)) {
+      expect([mode, name, channelsIn(css, selector, name)]).toEqual([mode, name, channels(palettes[mode][key])])
+    }
+  }
 })

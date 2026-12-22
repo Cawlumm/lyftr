@@ -23,14 +23,14 @@ interface Props {
 export function LinkCard({ href, onPress, label, children, actions }: Props) {
   const { colors } = useTheme()
   return (
-    <Card className="group flex-row items-center gap-3 motion-safe:transition-colors motion-safe:duration-[120ms] hover:border-brand-500/40">
+    <Card row className="group flex-row items-center gap-3">
       <Pressable
         {...linkProps(href, onPress)}
         accessibilityLabel={label}
         style={StyleSheet.absoluteFill}
         // The overlay is the only pressable, so a scale (PRESS.card) would move an invisible
         // layer; the pressed state is a tint on it, under the content, instead.
-        className={`rounded-2xl ${PRESS.row} ${interactive('')}`}
+        className={`rounded-xl ${PRESS.row} ${interactive('hover:bg-surface-muted/50', { inset: true })}`}
       />
       <View style={{ pointerEvents: 'none' }} className="flex-1 flex-row items-center gap-3">
         {children}

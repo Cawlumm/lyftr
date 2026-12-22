@@ -11,6 +11,7 @@ import {
   AppText, Button, Card, EmptyState, ErrorState, FieldHeader, FormField, FormPage, IconTileGroup, PhotoSlot, RequiredLegend, SR_ONLY, useDiscardGuard, type PhotoSlotLabels,
 } from '../ui'
 import { interactive, TOUCH_MIN } from '../ui/interaction'
+import { Sky } from '../ui/Sky'
 import { client, useServerInfo } from '../../lib/lyftr'
 import { uploadPart, type ExercisePhoto, type PhotoSource } from '../../lib/exercisePhoto'
 import { cancelExerciseCreate, hasExerciseCreate, resolveExerciseCreate } from '../../lib/exerciseCreateRequests'
@@ -411,6 +412,7 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
   if (mode === 'create' && info && !customExercises(info)) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+        <Sky page />
         <EmptyState icon={Lock} title={t('exercises.custom.unsupportedTitle')} subtitle={t('exercises.custom.unsupportedBody')} action={<Button title={t('common.goBack')} variant="secondary" onPress={goBack} />} />
       </SafeAreaView>
     )
@@ -420,6 +422,7 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
   if (error || (exercise && !exercise.is_custom)) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+        <Sky page />
         <ErrorState
           size="page"
           title={t('exercises.custom.form.loadFailed')}
@@ -433,6 +436,7 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
   if (!exercise) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-surface-base" edges={['top']}>
+        <Sky page />
         <ActivityIndicator color={accent} accessibilityLabel={Platform.OS === 'web' ? t('common.loading') : undefined} />
       </SafeAreaView>
     )

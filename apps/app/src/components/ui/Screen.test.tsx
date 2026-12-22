@@ -7,6 +7,9 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View }
 })
 
+// The sky behind the page is its own piece: it draws nothing here and reads the theme.
+jest.mock('./Sky', () => ({ Sky: () => null }))
+
 import { Screen } from './Screen'
 
 // At phone widths Screen must render exactly what it did before ContentColumn existed: the

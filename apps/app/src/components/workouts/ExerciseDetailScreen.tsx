@@ -24,6 +24,7 @@ import {
 } from '@lyftr/shared'
 import { interactive, PRESS, TOUCH_MIN, touchTarget } from '../ui/interaction'
 import { ActionSheet, AppText, Button, CollapsibleChips, ErrorState, IconButton, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
+import { Sky } from '../ui/Sky'
 import { MuscleDiagram } from './MuscleDiagram'
 import { HistorySection } from './history/HistorySection'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
@@ -311,7 +312,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       style={{ minHeight: TOUCH_MIN }}
       className={`flex-row items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface-raised px-4 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
     >
-      <AppText variant="label" color="muted" className="uppercase">{t('exercises.tracking.label')}</AppText>
+      <AppText variant="label" color="muted">{t('exercises.tracking.label')}</AppText>
       <View className="flex-1 flex-row items-center justify-end gap-1.5">
         <AppText variant="bodySemibold" numberOfLines={1} className="shrink">{trackingLabel}</AppText>
         <ChevronRight size={16} color={colors.txMuted} />
@@ -408,13 +409,13 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   )
   const musclesCard = (
     <View className="rounded-2xl border border-surface-border bg-surface-raised p-4">
-      <AppText variant="label" color="muted" className="mb-3 uppercase">{t('exercises.detail.musclesWorked')}</AppText>
+      <AppText variant="label" color="muted" className="mb-3">{t('exercises.detail.musclesWorked')}</AppText>
       <MuscleDiagram exercise={exercise} />
     </View>
   )
   const secondaryBlock = exercise.secondary_muscles?.length > 0 ? (
     <View>
-      <AppText variant="label" color="muted" className="mb-2 uppercase">{t('exercises.detail.alsoWorks')}</AppText>
+      <AppText variant="label" color="muted" className="mb-2">{t('exercises.detail.alsoWorks')}</AppText>
       <View className="flex-row flex-wrap items-center gap-1.5">
         <CollapsibleChips compact items={exercise.secondary_muscles} renderChip={(m) => <MuscleBadge key={m} muscle={m} wide />} />
       </View>
@@ -441,6 +442,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   if (wide) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+        <Sky page />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 + pillInset }}>
           <View className="mx-auto w-full max-w-6xl gap-6 px-5 py-6">
             <View className="flex-row items-start gap-3">
@@ -476,6 +478,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+      <Sky page />
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
         {/* Hero image — full-bleed, with an overlaid back button (mirrors the gym
             exercise-info treatment). Falls back to a plain back row when there's no photo. */}

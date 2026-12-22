@@ -4,7 +4,7 @@ import { router, useFocusEffect, type Href } from 'expo-router'
 import { Award, CheckCircle2, ChevronRight, Dumbbell, Library, Plus, RotateCcw, Smartphone, TrendingUp } from '../../../src/components/ui/icons'
 import { format } from 'date-fns'
 import { weightShort, workoutDay, useTranslation, type OutboxEntry, type Workout } from '@lyftr/shared'
-import { AppText, Button, Card, EmptyState, ErrorState, IconButton, StatFailure, Label, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
+import { AppText, Button, EmptyState, ErrorState, IconButton, StatRow, type StatItem, PageHeader, Screen, scrollBleed, SearchField, Toast, interactive, linkProps, useCardGrid } from '../../../src/components/ui'
 import { PRESS } from '../../../src/components/ui/interaction'
 import { PendingWorkoutRow, PendingWorkouts } from '../../../src/components/workouts/PendingWorkoutRow'
 import { WorkoutCard } from '../../../src/components/workouts/WorkoutCard'
@@ -23,11 +23,6 @@ type ListItem = { kind: 'workout'; workout: Workout } | { kind: 'pending'; entry
 // Cross-tab jump (workouts → programs): router.navigate, not push (push stacks a second copy on a
 // tab mid-task); lib/tabStacks decides what the target tab's stack becomes.
 const programHref = (id: number) => `/programs/${id}` as unknown as Href
-
-// Module-level so a render does not make a new component type (an inline one rebuilt every gap).
-const CardGap = memo(function CardGap() {
-  return <View className="h-3" />
-})
 
 // Memoised with stable callbacks: typing in the search box re-rendered every card before.
 // Fade the stale rows while a new search revalidates (they swap in place when the fresh page
@@ -276,7 +271,7 @@ export default function Workouts() {
     <Pressable
       {...linkProps('/workouts/exercises', () => router.push('/workouts/exercises'))}
       accessibilityLabel={t('workouts.list.browseExercises')}
-      className={`flex-row items-center gap-3 rounded-xl border border-surface-border bg-surface-raised p-3.5 ${PRESS.card} ${grid.wide ? 'flex-1' : ''} ${interactive('hover:border-brand-500/40')}`}
+      className={`flex-row items-center gap-3 border-b border-surface-border py-2 ${PRESS.row} ${grid.wide ? 'flex-1' : ''} ${interactive('hover:bg-surface-muted/50', { inset: true })}`}
     >
       <View className="h-10 w-10 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
         <Library size={20} color={accent} strokeWidth={2} />
@@ -289,27 +284,13 @@ export default function Workouts() {
     </Pressable>
   )
 
-  // Summary — web's 3-card grid. Dimmed while a new search revalidates: the stats summarize
-  // the loaded items, so they're stale mid-search — fading them (and the rows below) signals
-  // "updating" without a blank flash. Tighter horizontal padding than Card's default:
-  // three-up columns are narrow and the uppercase wide-tracked label truncates at p-4.
-  const statTiles = stats.map((s) => (
-    <Card key={s.label} className="flex-1 rounded-2xl" style={{ paddingHorizontal: 12 }}>
-      <Label className="mb-2" numberOfLines={1}>{s.label}</Label>
-      {countsUnknown ? (
-        <StatFailure label={s.failed} />
-      ) : (
-      <View className="flex-row items-end gap-1">
-        <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
-          {s.value}
-        </AppText>
-        <AppText variant="caption" color="muted" className="mb-0.5" numberOfLines={1}>
-          {s.unit}
-        </AppText>
-      </View>
-      )}
-    </Card>
-  ))
+  // The stats summarize the loaded items, so they're stale mid-search — fading them (and the rows
+  // below) signals "updating" without a blank flash.
+  const statTrio = (
+    <StatRow
+      items={stats.map((s) => ({ label: s.label, value: s.value, unit: s.unit, failed: countsUnknown ? s.failed : undefined })) as [StatItem, StatItem, StatItem]}
+    />
+  )
 
   return (
     <Screen maxWidth={grid.wide ? 'wide' : undefined}>
@@ -330,7 +311,6 @@ export default function Workouts() {
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={onPullRefresh} tintColor={accent} colors={[accent]} />
         }
-        ItemSeparatorComponent={CardGap}
         ListHeaderComponent={
           <View className="gap-5 py-4">
             <PageHeader
@@ -353,15 +333,15 @@ export default function Workouts() {
             {grid.wide ? (
               <View className="flex-row gap-3">
                 {browseRow}
-                <View className="flex-row gap-3" style={{ flex: 3, opacity: refreshing ? 0.5 : 1 }}>
-                  {statTiles}
+                <View style={{ flex: 3, opacity: refreshing ? 0.5 : 1 }}>
+                  {statTrio}
                 </View>
               </View>
             ) : (
               <>
                 {browseRow}
-                <View className="flex-row gap-3" style={{ opacity: refreshing ? 0.5 : 1 }}>
-                  {statTiles}
+                <View style={{ opacity: refreshing ? 0.5 : 1 }}>
+                  {statTrio}
                 </View>
               </>
             )}

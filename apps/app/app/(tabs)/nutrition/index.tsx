@@ -291,7 +291,7 @@ export default function Nutrition() {
           <PageHeader title={t('food.page.title')} subtitle={t('food.page.subtitle')} />
           {/* Local, so they never wait for the server: what was saved here shows even when the list cannot load. */}
           {pendingFood.length ? (
-            <View className="overflow-hidden rounded-xl border border-surface-border bg-surface-raised">
+            <View>
               {pendingFood.map((e, i) => <PendingLogRow key={e.client_id} entry={e} first={i === 0} onEdit={editPending} />)}
             </View>
           ) : null}
@@ -362,17 +362,9 @@ export default function Nutrition() {
   // remote image — mounting at once. All the static chrome (calorie hero, rings, macro
   // history) rides in the header so the searchable/paginated food list sits at the
   // bottom; the visible rows are the list `data`.
-  const lastEntryIdx = visibleEntries.length - 1
-
-  // The rows share one rounded card. With a real list we can't wrap them in a
-  // single <Card>, so we rebuild that frame per row: continuous left/right borders,
-  // rounded + bordered top on the first row and bottom on the last. overflow-hidden
-  // clips each row's active-press tint to those rounded corners.
-  const renderEntry = (item: DiaryItem, index: number, lastIdx: number, closeUp = false) => (
+  const renderEntry = (item: DiaryItem, index: number, closeUp = false) => (
     <RemovableRow leaving={item.kind === 'saved' && item.log.id === removal.leaving} closeUp={closeUp}>
-    <View
-      className={`overflow-hidden border-l border-r border-surface-border bg-surface-raised ${index === 0 ? 'rounded-t-xl border-t' : ''} ${index === lastIdx ? 'rounded-b-xl border-b' : ''}`}
-    >
+    <View>
       {item.kind === 'pending' ? (
         <PendingLogRow entry={item.entry} first={index === 0} onEdit={editPending} />
       ) : (
@@ -450,9 +442,9 @@ export default function Nutrition() {
   ) : (
     <Card className="gap-5">
       {/* Calorie hero */}
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
         <View>
-          <AppText variant="caption" color="muted" className="mb-1 uppercase" style={{ letterSpacing: 0.5 }}>{t('food.diary.calories')}</AppText>
+          <AppText variant="caption" color="muted" className="mb-1">{t('food.diary.calories')}</AppText>
           <View className="flex-row items-baseline gap-1.5">
             <AppText variant="display" style={{ fontSize: 34, lineHeight: 38, fontVariant: ['tabular-nums'] }}>{Math.round(totalCals)}</AppText>
             <AppText variant="body" color="muted">/ {calTarget}</AppText>
@@ -597,20 +589,20 @@ export default function Nutrition() {
       <AppText variant="body" color="muted" className="mt-2">{t('food.diary.noMatches', { query: foodQuery.trim() })}</AppText>
     </View>
   ) : (
-    <Card>
+    <View>
       <EmptyState
+        compact
         icon={Utensils}
         title={t('food.diary.empty.title')}
         subtitle={t('food.diary.empty.hint')}
         action={<Button title={t('food.diary.logFood')} icon={Plus} onPress={() => openLog(mealForNow())} />}
       />
-    </Card>
+    </View>
   )
 
   if (wide) {
     // One page scroll, not a list: a day is bounded, so every match renders and the
     // totals column can stick beside it (position: sticky needs a plain scroll parent).
-    const lastMatchIdx = filteredEntries.length - 1
     return (
       <Screen maxWidth="wide">
         <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
@@ -626,7 +618,7 @@ export default function Nutrition() {
                   {listHeading('')}
                   {dayPending || filteredEntries.length === 0
                     ? listEmpty
-                    : filteredEntries.map((item, index) => <Fragment key={item.key}>{renderEntry(item, index, lastMatchIdx, true)}</Fragment>)}
+                    : filteredEntries.map((item, index) => <Fragment key={item.key}>{renderEntry(item, index, true)}</Fragment>)}
                 </View>
                 <View style={STICKY_SIDE}>{summary}</View>
               </View>
@@ -658,7 +650,7 @@ export default function Nutrition() {
         onEndReached={loadMoreFood}
         onEndReachedThreshold={0.5}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPullRefresh} tintColor={accent} colors={[accent]} />}
-        renderItem={({ item, index }) => renderEntry(item, index, lastEntryIdx)}
+        renderItem={({ item, index }) => renderEntry(item, index)}
         ListHeaderComponent={
           <View className="pt-4">
             <View className="gap-4">

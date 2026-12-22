@@ -7,6 +7,7 @@ import { ArrowLeft, Dumbbell, Plus, Search } from '../ui/icons'
 import { exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton } from '../ui'
 import { FIELD_FOCUS_RING, interactive, NO_INPUT_OUTLINE } from '../ui/interaction'
+import { Sky } from '../ui/Sky'
 import { client } from '../../lib/lyftr'
 import { requestExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
@@ -197,6 +198,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
           so insets are re-measured for its window (the documented RN fix). */}
       <SafeAreaProvider>
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+        <Sky page />
         {/* Header */}
         <View className="flex-row items-center gap-3 border-b border-surface-border px-4 pb-4 pt-3">
           <IconButton icon={ArrowLeft} label={t('exercises.picker.close')} variant="ghost" size="md" onPress={onClose} />

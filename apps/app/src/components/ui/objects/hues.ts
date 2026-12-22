@@ -28,3 +28,6 @@ export const MASCOT_DUST = { light: { color: '#5C86B4', opacity: 0.6 }, dark: { 
 export const BAR_LIGHT = { light: { color: '#FFFFFF', opacity: 0.75 }, dark: { color: '#22B8CF', opacity: 0.22 } } as const
 // A call to action that cannot be pressed yet, on the sky: the muted surface is lost there.
 export const QUIET_PILL = { light: '#E8EEF6', dark: '#1A2744' } as const
+
+// The toast: a navy pill over the page in both themes, with its own inks.
+export const TOAST = { light: '#0F172A', dark: '#24385F', ink: '#FFFFFF', quiet: '#C3D0E4', act: '#7AE7FD' } as const

@@ -85,10 +85,10 @@ export default function StartWorkout() {
                 <Pressable
                   onPress={() => router.push('/workouts/active')}
                   accessibilityRole={WEB_BUTTON}
-                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-primary py-2.5 active:scale-95 ${interactive('hover:bg-primary-hover')}`}
+                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-full bg-cta py-2.5 active:scale-95 ${interactive('hover:bg-cta-hover')}`}
                 >
-                  <Play size={16} color="#ffffff" />
-                  <AppText variant="bodySemibold" color="white">{t('workouts.start.resume')}</AppText>
+                  <Play size={16} color={colors.ctaInk} />
+                  <AppText variant="bodySemibold" className="text-cta-ink">{t('workouts.start.resume')}</AppText>
                 </Pressable>
                 <Pressable
                   onPress={() => cancelSession()}

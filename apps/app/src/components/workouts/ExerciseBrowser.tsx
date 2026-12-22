@@ -21,6 +21,7 @@ import { useTheme } from '../../theme/useTheme'
 import { equipmentLabel, muscleChipLabel, muscleLabel } from '../../utils/exerciseUtils'
 import { ExerciseImage } from './ExerciseImage'
 import { PRESS } from '../ui/interaction'
+import { Sky } from '../ui/Sky'
 import { useSessionPillInset } from './SessionPill'
 import { CustomBadge } from './CustomBadge'
 import { ExerciseGroupHeading } from './ExerciseGroupHeading'
@@ -336,6 +337,7 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
 
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+      <Sky page />
       {grid.wide ? <View className="mx-auto w-full max-w-6xl flex-1">{content}</View> : content}
     </SafeAreaView>
   )
