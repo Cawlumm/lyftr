@@ -109,7 +109,6 @@ export default function Login() {
               value={password}
               onChangeText={onChange(setPassword)}
               autoComplete={Platform.OS === 'web' ? 'current-password' : undefined}
-              placeholder="••••••••"
               onSubmitEditing={submit}
             />
             {shownError ? <AuthError message={uiMessage(shownError)} /> : null}

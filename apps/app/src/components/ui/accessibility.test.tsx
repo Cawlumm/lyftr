@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { render, screen } from '@testing-library/react-native'
+import { StyleSheet } from 'react-native'
 import { ArrowLeft } from './icons'
 
 jest.mock('expo-router', () => ({
@@ -53,6 +54,11 @@ describe('accessibility labels and roles (en)', () => {
   it('IconInput names its TextInput from the label, not the upper-cased copy', async () => {
     await render(<IconInput label="Email" icon="mail" value="" onChangeText={jest.fn()} />)
     expect(screen.getByLabelText('Email')).toBeTruthy()
+  })
+
+  it('IconInput fills its box, so iOS cannot clip the characters and the whole box takes the tap', async () => {
+    await render(<IconInput label="Confirm password" icon="lock" password value="" onChangeText={jest.fn()} />)
+    expect(StyleSheet.flatten(screen.getByLabelText('Confirm password').props.style).height).toBeGreaterThanOrEqual(44)
   })
 
   it('PasswordField labels the input and a show/hide toggle button', async () => {

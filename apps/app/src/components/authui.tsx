@@ -67,7 +67,9 @@ export function IconInput({
       >
         <Icon size={17} color={colors.txMuted} strokeWidth={2} />
         <TextInput
-          style={[{ flex: 1, fontFamily: FONT.body, fontSize: 15, color: colors.txPrimary }, NO_INPUT_OUTLINE]}
+          // The box's inside height. Without one iOS sizes the input to a single line of text and
+          // can cut the characters off (see Field.tsx); it also makes the whole box take the tap.
+          style={[{ flex: 1, height: 52, fontFamily: FONT.body, fontSize: 15, color: colors.txPrimary }, NO_INPUT_OUTLINE]}
           placeholderTextColor={colors.txMuted}
           secureTextEntry={hide}
           accessibilityLabel={label}

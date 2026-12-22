@@ -211,7 +211,6 @@ export function RegisterScreen() {
               value={password}
               onChangeText={onChange(setPassword)}
               autoComplete={Platform.OS === 'web' ? 'new-password' : undefined}
-              placeholder="••••••••"
             />
             <View className="gap-1.5 mt-2">
               <PasswordRule state={rules.length}>{lengthRuleLabel(password)}</PasswordRule>
@@ -224,7 +223,6 @@ export function RegisterScreen() {
               value={passwordConfirm}
               onChangeText={onChange(setPasswordConfirm)}
               autoComplete={Platform.OS === 'web' ? 'new-password' : undefined}
-              placeholder="••••••••"
               onSubmitEditing={askInvite || terms ? undefined : submit}
             />
             <View className="gap-1.5 mt-2">
