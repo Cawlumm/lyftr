@@ -77,9 +77,11 @@ func tenantRoutes() map[string]tenantRoute {
 	program := func(s *tenantSeed, cat int64) any { return programBody("hijack", cat) }
 	food := func(s *tenantSeed, cat int64) any { return foodBody("hijack") }
 	return map[string]tenantRoute{
-		"GET /api/v1/workouts/:id":    {res: "workout", want: 404},
-		"PUT /api/v1/workouts/:id":    {res: "workout", body: workout, want: 404},
-		"DELETE /api/v1/workouts/:id": {res: "workout", want: 404},
+		"GET /api/v1/workouts/:id":         {res: "workout", want: 404},
+		"GET /api/v1/workouts/:id/summary": {res: "workout", want: 404},
+		"GET /api/v1/programs/:id/rounds":  {res: "program", want: 404},
+		"PUT /api/v1/workouts/:id":         {res: "workout", body: workout, want: 404},
+		"DELETE /api/v1/workouts/:id":      {res: "workout", want: 404},
 
 		"PATCH /api/v1/workouts/:id":                     {res: "workout", body: func(*tenantSeed, int64) any { return map[string]any{"name": "hijack"} }, want: 404},
 		"POST /api/v1/workouts/:id/exercises/:exId/sets": {res: "workout", body: func(*tenantSeed, int64) any { return map[string]any{"reps": 1} }, want: 404},
@@ -152,6 +154,8 @@ func allowlist() map[string]allowlisted {
 		"GET /api/v1/weight/stats":        {reason: forCaller},
 		"GET /api/v1/stats/year":          {reason: forCaller},
 		"GET /api/v1/stats/progress":      {reason: forCaller},
+		"GET /api/v1/stats/bests":         {reason: forCaller},
+		"GET /api/v1/workouts/summaries":  {reason: forCaller},
 		"GET /api/v1/food":                {reason: forCaller},
 		"POST /api/v1/food":               {reason: forCaller, body: func(int64) any { return foodBody("B extra food") }},
 		"GET /api/v1/food/stats":          {reason: forCaller},
@@ -399,6 +403,7 @@ func (a *api) snapshot(s *tenantSeed, catalog int64) map[string]string {
 		fmt.Sprintf("/exercises/%d", catalog),
 		fmt.Sprintf("/workouts/%d", s.workout), fmt.Sprintf("/weight/%d", s.weight), fmt.Sprintf("/food/%d", s.food),
 		fmt.Sprintf("/programs/%d", s.program),
+		"/stats/bests", "/workouts/summaries", fmt.Sprintf("/workouts/%d/summary", s.workout), fmt.Sprintf("/programs/%d/rounds", s.program),
 	}
 	for _, sub := range []string{"", "/prs", "/history", "/summary", "/progress", "/workouts", "/usage", "/photo", "/photo?size=thumb"} {
 		paths = append(paths, fmt.Sprintf("/exercises/%d%s", s.exercise, sub))
@@ -502,13 +507,13 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 
 	t.Run("B's aggregates equal an identically seeded account's and hold none of A's numbers (before any write by B)", func(t *testing.T) {
 		C := a.seedTenant("tenant-c@example.com", tenantBMarker, catalog, ordinaryNumbers)
-		for _, p := range []string{"/weight/stats", "/food/stats", "/food/history", "/stats/year", "/stats/progress", "/weight", "/food", "/food/saved", "/food/usual"} {
+		for _, p := range []string{"/weight/stats", "/food/stats", "/food/history", "/stats/year", "/stats/progress", "/stats/bests", "/workouts/summaries", "/weight", "/food", "/food/saved", "/food/usual"} {
 			bCode, bRaw := a.callJSON("GET", apiPrefix+p, B.token, nil)
 			cCode, cRaw := a.callJSON("GET", apiPrefix+p, C.token, nil)
 			if found := leaks(bRaw); len(found) > 0 {
 				t.Errorf("GET %s as B carries A's data %v: %s", p, found, bRaw)
 			}
-			if p[:5] != "/weig" && p != "/food" && p != "/food/saved" && p != "/food/usual" && (bCode != cCode || stripVolatile(bRaw) != stripVolatile(cRaw)) {
+			if p[:5] != "/weig" && p != "/food" && p != "/food/saved" && p != "/food/usual" && p != "/workouts/summaries" && (bCode != cCode || stripVolatile(bRaw) != stripVolatile(cRaw)) {
 				t.Errorf("GET %s differs between B and an identically seeded account:\nB: %d %s\nC: %d %s", p, bCode, bRaw, cCode, cRaw)
 			}
 		}

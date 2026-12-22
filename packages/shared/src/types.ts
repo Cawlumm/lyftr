@@ -872,3 +872,62 @@ export interface WorkoutSets {
   workout_exercise_id: number
   sets: Set[]
 }
+
+export interface BestLift {
+  weight: number // lbs
+  reps: number
+  day: string // YYYY-MM-DD
+}
+
+// One exercise's sets really lifted. `bodyweight` and `best_set` are what isBest takes as `known`.
+export interface ExerciseBests {
+  exercise_id: number
+  name: string
+  equipment: string
+  bodyweight: boolean
+  best_set: BestLift | null
+  heaviest: number // the most weight ever, at any reps
+  // Best of the 4 weeks up to the day, and of the 4 weeks around 4, 12 and 52 weeks before it.
+  // Absent when nothing was lifted then.
+  now?: BestLift
+  ago_4?: BestLift
+  ago_12?: BestLift
+  ago_52?: BestLift
+  // Working sets with reps in the last 4, 12 and 52 weeks up to the day.
+  sets_4: number
+  sets_12: number
+  sets_52: number
+}
+
+// Exercises never logged with reps are absent.
+export interface BestsAnswer {
+  user_id: number
+  date: string
+  exercises: ExerciseBests[]
+}
+
+export interface WorkoutSummary {
+  id: number
+  name: string
+  day: string
+  duration: number // seconds
+  program_id?: number
+  program_day_id?: number
+  // Working sets of each exercise in the order done; distance work is only in the cardio totals.
+  exercises: { exercise_id: number; sets: number }[]
+  volume_lbs: number
+  cardio_seconds?: number
+  cardio_meters?: number
+  // Sets that beat everything done before this workout; one an exercise at most.
+  bests: { exercise_id: number; name: string; set_id: number; weight: number; reps: number }[]
+}
+
+export interface ProgramRounds {
+  rounds: {
+    began: string
+    current: boolean
+    // Oldest first. `program_day_id` is null for a workout that names no day any more.
+    workouts: { workout_id: number; program_day_id: number | null; day: string }[]
+  }[]
+  more: boolean
+}

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -283,6 +284,25 @@ func entryOf(w *hxWorkout, records map[int64]bool) ExerciseWorkoutEntry {
 	}
 }
 
+// setRank is what Best set is chosen by, most telling first: the higher rank is the better set
+// (isBest in packages/shared/src/utils/records.ts is its twin). A set with an estimate (up to 12
+// reps) outranks one without; for bodyweight it is the most reps, then the most added. False for
+// a set that cannot be best: a weighted exercise's with no weight.
+func setRank(s HistorySet, bodyweight bool) ([3]float64, bool) {
+	switch {
+	case bodyweight:
+		return [3]float64{float64(s.Reps), s.Weight}, true
+	case s.Weight <= 0:
+		return [3]float64{}, false
+	case s.Reps <= epleyMaxReps:
+		return [3]float64{1, round2(epley(s.Weight, s.Reps)), s.Weight}, true
+	}
+	return [3]float64{0, s.Weight, float64(s.Reps)}, true
+}
+
+// beatsRank reports whether a is better than b. Equalling is not.
+func beatsRank(a, b [3]float64) bool { return slices.Compare(a[:], b[:]) > 0 }
+
 type hxRecords struct {
 	summary ExerciseSummary
 	ids     map[int64]bool
@@ -303,13 +323,13 @@ func rollups(ws []*hxWorkout, bodyweight bool) hxRecords {
 		var bestRepsW, bestTotalW, maxAddedW *hxWorkout
 		var bs *ExerciseBestSet
 		var bsW *hxWorkout
+		var bsRank [3]float64
 		for _, w := range ws {
 			total := 0
 			for _, s := range w.sets {
 				total += s.Reps
-				if bs == nil || s.Reps > bs.Reps || (s.Reps == bs.Reps && s.Weight > bs.Weight) {
-					bs = &ExerciseBestSet{Weight: s.Weight, Reps: s.Reps}
-					bsW = w
+				if r, _ := setRank(s, true); bs == nil || beatsRank(r, bsRank) {
+					bs, bsW, bsRank = &ExerciseBestSet{Weight: s.Weight, Reps: s.Reps}, w, r
 				}
 				if bestReps == nil || float64(s.Reps) > bestReps.Value {
 					bestReps = &ExerciseBest{Value: float64(s.Reps)}
@@ -346,12 +366,13 @@ func rollups(ws []*hxWorkout, bodyweight bool) hxRecords {
 	}
 
 	best := make([]*ExerciseRecord, len(recordReps))
-	var bestEst, fallback *ExerciseBestSet
-	var bestEstVal float64
-	var bestEstW, fallbackW *hxWorkout
+	var bs *ExerciseBestSet
+	var bsW *hxWorkout
+	var bsRank [3]float64
 	for _, w := range ws {
 		for _, s := range w.sets {
-			if s.Weight <= 0 {
+			r, ok := setRank(s, false)
+			if !ok {
 				continue
 			}
 			for i, n := range recordReps {
@@ -360,14 +381,8 @@ func rollups(ws []*hxWorkout, bodyweight bool) hxRecords {
 					best[i] = &ExerciseRecord{Reps: n, Weight: &wt, WorkoutID: &w.id, StartedAt: &w.start, TZOffsetMinutes: w.off, IsNew: isNew(w)}
 				}
 			}
-			if s.Reps <= epleyMaxReps {
-				e := round2(epley(s.Weight, s.Reps))
-				if bestEst == nil || e > bestEstVal || (e == bestEstVal && s.Weight > bestEst.Weight) {
-					bestEst, bestEstVal, bestEstW = &ExerciseBestSet{Weight: s.Weight, Reps: s.Reps}, e, w
-				}
-			}
-			if fallback == nil || s.Weight > fallback.Weight || (s.Weight == fallback.Weight && s.Reps > fallback.Reps) {
-				fallback, fallbackW = &ExerciseBestSet{Weight: s.Weight, Reps: s.Reps}, w
+			if bs == nil || beatsRank(r, bsRank) {
+				bs, bsW, bsRank = &ExerciseBestSet{Weight: s.Weight, Reps: s.Reps}, w, r
 			}
 		}
 	}
@@ -379,13 +394,10 @@ func rollups(ws []*hxWorkout, bodyweight bool) hxRecords {
 		ids[*best[i].WorkoutID] = true
 		sum.Records = append(sum.Records, *best[i])
 	}
-	bs, bsW := bestEst, bestEstW
-	if bestEst != nil {
-		v := bestEstVal
+	if bs != nil && bsRank[0] == 1 {
+		v := bsRank[1]
 		sum.Est1RM = &v
-		ids[bestEstW.id] = true
-	} else {
-		bs, bsW = fallback, fallbackW
+		ids[bsW.id] = true
 	}
 	if bs != nil {
 		bs.WorkoutID, bs.StartedAt, bs.TZOffsetMinutes = bsW.id, bsW.start, bsW.off
