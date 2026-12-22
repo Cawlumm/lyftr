@@ -36,6 +36,13 @@ func (h *Handler) UpdateWorkoutInfo(c *gin.Context) {
 	if !bound(c, c.ShouldBindJSON(&req), &req) {
 		return
 	}
+	if !trimName(c, req.Name) {
+		return
+	}
+	// An offset describes a moment: without one there is nothing for it to describe.
+	if req.StartedAt == nil {
+		req.TZOffsetMinutes = nil
+	}
 	// As in UpdateWorkout: UTC in the row, and the offset of the new moment beside it.
 	offset := req.TZOffsetMinutes
 	if req.StartedAt != nil {

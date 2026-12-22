@@ -57,7 +57,7 @@ func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error
 		}
 		walks[p.ID] = w
 	}
-	for rows.Next() {
+	for open := len(walks); open > 0 && rows.Next(); {
 		var pid, day int64
 		if err := rows.Scan(&pid, &day); err != nil {
 			return err
@@ -75,6 +75,7 @@ func (s *ProgramStore) roundProgress(uid int64, programs []models.Program) error
 		case pos == w.low && len(w.program.DoneDayIDs) > 0:
 		default:
 			w.over = true
+			open--
 		}
 	}
 	return rows.Err()

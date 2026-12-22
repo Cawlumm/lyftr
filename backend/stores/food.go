@@ -124,19 +124,19 @@ func (s *FoodStore) byClientID(uid int64, clientID string) (models.FoodLog, erro
 	return f, err
 }
 
-// Update replaces an entry. derived is the offset to use when the client sent none and the entry
-// moved to another instant; an entry that did not move keeps the offset it has.
+// Update replaces an entry. An entry that did not move keeps the offset it has, wherever it is
+// edited from; one that moved takes the client's, or derived when the client sent none.
 func (s *FoodStore) Update(uid, id int64, req models.LogFoodRequest, day string, derived int) (models.FoodLog, error) {
 	err := inTxDo(s.db, func(tx *sql.Tx) error {
 		res, err := tx.Exec(
 			`UPDATE food_logs SET name=?, brand=?, meal=?, calories=?, protein=?, carbs=?, fat=?, fiber=?,
 			 servings=?, serving_size=?, serving_quantity=?, serving_unit=?, barcode=?, image_url=?,
-			 tz_offset_minutes = COALESCE(?, CASE WHEN logged_at = ? THEN tz_offset_minutes END, ?),
+			 tz_offset_minutes = COALESCE(CASE WHEN logged_at = ? THEN tz_offset_minutes END, ?, ?),
 			 logged_at=?, logged_on=?
 			 WHERE id=? AND user_id=?`,
 			req.Name, req.Brand, req.Meal, req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber,
 			req.Servings, req.ServingSize, req.ServingQuantity, req.ServingUnit, req.Barcode, req.ImageURL,
-			req.TZOffsetMinutes, req.LoggedAt, derived, req.LoggedAt, day,
+			req.LoggedAt, req.TZOffsetMinutes, derived, req.LoggedAt, day,
 			id, uid,
 		)
 		if err != nil {
@@ -144,6 +144,10 @@ func (s *FoodStore) Update(uid, id int64, req models.LogFoodRequest, day string,
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			return sql.ErrNoRows
+		}
+		// An edit changes a kept food only when it says the entry is that food.
+		if !req.Own {
+			return nil
 		}
 		return keepOwnFood(tx, uid, req)
 	})

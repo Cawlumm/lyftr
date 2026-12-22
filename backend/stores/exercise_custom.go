@@ -400,14 +400,14 @@ func (s *ExerciseStore) Usage(userID, id, into int64) (models.ExerciseUsage, err
 		(SELECT COUNT(DISTINCT we.workout_id) FROM workout_exercises we
 			JOIN workouts w ON w.id = we.workout_id WHERE we.exercise_id = ? AND w.user_id = ?),
 		(SELECT COUNT(DISTINCT pe.program_day_id) FROM program_exercises pe
-			JOIN programs p ON p.id = pe.program_id WHERE pe.exercise_id = ? AND p.user_id = ?)`,
+			JOIN programs p ON p.id = pe.program_id WHERE pe.exercise_id = ? AND p.user_id = ? AND `+liveProgramExercise+`)`,
 		id, userID, id, userID).Scan(&u.Workouts, &u.ProgramDays)
 	if err != nil || into <= 0 {
 		return u, err
 	}
 	err = s.db.QueryRow(`SELECT COUNT(*) FROM (
 		SELECT pe.program_day_id FROM program_exercises pe JOIN programs p ON p.id = pe.program_id
-		WHERE p.user_id = ? AND pe.exercise_id IN (?, ?)
+		WHERE p.user_id = ? AND pe.exercise_id IN (?, ?) AND `+liveProgramExercise+`
 		GROUP BY pe.program_day_id HAVING COUNT(DISTINCT pe.exercise_id) = 2)`, userID, id, into).Scan(&u.SharedProgramDays)
 	return u, err
 }
@@ -435,8 +435,8 @@ func (s *ExerciseStore) Merge(userID, fromID, intoID int64) (models.MergeResult,
 		if err := tx.QueryRow(`SELECT
 			(SELECT COUNT(DISTINCT workout_id) FROM workout_exercises
 				WHERE exercise_id = ? AND workout_id IN (SELECT id FROM workouts WHERE user_id = ?)),
-			(SELECT COUNT(DISTINCT program_day_id) FROM program_exercises
-				WHERE exercise_id = ? AND program_id IN (SELECT id FROM programs WHERE user_id = ?))`,
+			(SELECT COUNT(DISTINCT program_day_id) FROM program_exercises pe
+				WHERE exercise_id = ? AND program_id IN (SELECT id FROM programs WHERE user_id = ?) AND `+liveProgramExercise+`)`,
 			fromID, userID, fromID, userID).Scan(&out.MovedWorkouts, &out.MovedProgramDays); err != nil {
 			return out, err
 		}
@@ -468,8 +468,8 @@ func (s *ExerciseStore) Merge(userID, fromID, intoID int64) (models.MergeResult,
 func combineDuplicateBlocks(tx *sql.Tx, userID, exerciseID int64) (int, error) {
 	rows, err := tx.Query(`SELECT pe.program_day_id, pe.id, pe.notes FROM program_exercises pe
 		JOIN programs p ON p.id = pe.program_id
-		WHERE pe.exercise_id = ? AND p.user_id = ? AND pe.program_day_id IN (
-			SELECT program_day_id FROM program_exercises WHERE exercise_id = ?
+		WHERE pe.exercise_id = ? AND p.user_id = ? AND pe.removed_at IS NULL AND pe.program_day_id IN (
+			SELECT program_day_id FROM program_exercises WHERE exercise_id = ? AND removed_at IS NULL
 			GROUP BY program_day_id HAVING COUNT(*) > 1)
 		ORDER BY pe.program_day_id, pe.order_index, pe.id`, exerciseID, userID, exerciseID)
 	if err != nil {
@@ -520,16 +520,16 @@ func combineDuplicateBlocks(tx *sql.Tx, userID, exerciseID int64) (int, error) {
 		}
 		// A superset the dropped block belonged to may now have one member left: that is no superset.
 		if _, err := tx.Exec(`UPDATE program_exercises SET superset_group = NULL
-			WHERE program_day_id = ? AND superset_group IS NOT NULL AND superset_group IN (
-				SELECT superset_group FROM program_exercises WHERE program_day_id = ? AND superset_group IS NOT NULL
+			WHERE program_day_id = ? AND removed_at IS NULL AND superset_group IS NOT NULL AND superset_group IN (
+				SELECT superset_group FROM program_exercises WHERE program_day_id = ? AND removed_at IS NULL AND superset_group IS NOT NULL
 				GROUP BY superset_group HAVING COUNT(*) = 1)`, keep.day, keep.day); err != nil {
 			return 0, err
 		}
 		// Close the gap the dropped blocks left in the day's order.
 		if _, err := tx.Exec(`UPDATE program_exercises SET order_index = (
-				SELECT COUNT(*) FROM program_exercises o WHERE o.program_day_id = program_exercises.program_day_id
+				SELECT COUNT(*) FROM program_exercises o WHERE o.program_day_id = program_exercises.program_day_id AND o.removed_at IS NULL
 				AND (o.order_index < program_exercises.order_index OR (o.order_index = program_exercises.order_index AND o.id < program_exercises.id)))
-			WHERE program_day_id = ?`, keep.day); err != nil {
+			WHERE program_day_id = ? AND removed_at IS NULL`, keep.day); err != nil {
 			return 0, err
 		}
 		days++

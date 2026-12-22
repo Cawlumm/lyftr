@@ -716,13 +716,18 @@ export function createClient(
     addDay: (id: number, data: types.AddProgramDayRequest) => api.post<Change>(`/programs/${id}/days`, data).then(unwrap),
     updateDay: (id: number, dayId: number, data: { name?: string; is_rest_day?: boolean }) =>
       api.patch<Change>(`/programs/${id}/days/${dayId}`, data).then(unwrap),
+    // Removing keeps the day, or the exercise, for 30 days: restore gives back the same ids, its
+    // place, superset and waiting suggestions. (A rest day is undone with updateDay.)
     removeDay: (id: number, dayId: number) => api.delete<Change>(`/programs/${id}/days/${dayId}`).then(unwrap),
+    restoreDay: (id: number, dayId: number) => api.post<Change>(`/programs/${id}/days/${dayId}/restore`).then(unwrap),
     addExercises: (id: number, dayId: number, data: types.AddProgramExercisesRequest) =>
       api.post<Change>(`/programs/${id}/days/${dayId}/exercises`, data).then(unwrap),
     updateExercise: (id: number, dayId: number, rowId: number, data: types.UpdateProgramExerciseRequest) =>
       api.patch<Change>(`/programs/${id}/days/${dayId}/exercises/${rowId}`, data).then(unwrap),
     removeExercise: (id: number, dayId: number, rowId: number) =>
       api.delete<Change>(`/programs/${id}/days/${dayId}/exercises/${rowId}`).then(unwrap),
+    restoreExercise: (id: number, dayId: number, rowId: number) =>
+      api.post<Change>(`/programs/${id}/days/${dayId}/exercises/${rowId}/restore`).then(unwrap),
     // The day's order and supersets together: null means on its own.
     orderExercises: (id: number, dayId: number, exercises: { id: number; superset_group: number | null }[]) =>
       api.put<Change>(`/programs/${id}/days/${dayId}/order`, { exercises }).then(unwrap),

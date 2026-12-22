@@ -99,3 +99,21 @@ func TestWorkoutInfoEdit(t *testing.T) {
 		t.Fatalf("moved: %d %+v", code, got)
 	}
 }
+
+func TestWorkoutInfoNameAndOffset(t *testing.T) {
+	setupTestDB(t)
+	uid := createTestUser(t)
+	_, resp := postWorkout(t, uid, []any{nil}, createTestExercise(t))
+	wid := int64(resp["data"].(map[string]any)["id"].(float64))
+	before, _ := th.s.Workout.Get(uid, wid, "")
+
+	code, resp := callWorkout(t, uid, th.UpdateWorkoutInfo, wid, 0, 0, map[string]any{"name": "   "})
+	if code != 422 || resp["code"] != "REQUIRED" {
+		t.Errorf("blank name: %d %v", code, resp)
+	}
+	code, resp = callWorkout(t, uid, th.UpdateWorkoutInfo, wid, 0, 0, map[string]any{"name": " Pull ", "tz_offset_minutes": 600})
+	got, _ := th.s.Workout.Get(uid, wid, "")
+	if code != http.StatusOK || got.Name != "Pull" || *got.TZOffsetMinutes != *before.TZOffsetMinutes {
+		t.Errorf("trimmed name, lone offset: %d %q %d %v", code, got.Name, *got.TZOffsetMinutes, resp)
+	}
+}

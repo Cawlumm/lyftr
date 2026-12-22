@@ -271,6 +271,7 @@ func alterMigrations() {
 	usualFoodMigration()
 	setClientIDMigration()
 	devicePreferencesMigration()
+	programRemovalMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1579,4 +1580,13 @@ func devicePreferencesMigration() {
 	ensureColumn("user_settings", "plates_kg", `ALTER TABLE user_settings ADD COLUMN plates_kg TEXT NOT NULL DEFAULT ''`)
 	ensureColumn("user_settings", "food_hidden", `ALTER TABLE user_settings ADD COLUMN food_hidden INTEGER NOT NULL DEFAULT 0`)
 	ensureColumn("user_settings", "less_motion", `ALTER TABLE user_settings ADD COLUMN less_motion INTEGER NOT NULL DEFAULT 0`)
+}
+
+// programRemovalMigration lets a removed program day or exercise be given back: it is only marked,
+// and cleared for good later (stores.purgeRemovedProgramRows). removed_with holds the rows that
+// shared its superset, so a restore can join them again.
+func programRemovalMigration() {
+	ensureColumn("program_days", "removed_at", `ALTER TABLE program_days ADD COLUMN removed_at TEXT`)
+	ensureColumn("program_exercises", "removed_at", `ALTER TABLE program_exercises ADD COLUMN removed_at TEXT`)
+	ensureColumn("program_exercises", "removed_with", `ALTER TABLE program_exercises ADD COLUMN removed_with TEXT NOT NULL DEFAULT ''`)
 }

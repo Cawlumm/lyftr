@@ -91,6 +91,17 @@ export const dayToInstant = (yyyyMmDd: string, previousIso?: string): string => 
 }
 
 /**
+ * The instant to save a food entry with. Its time of day is what "usually eaten at this hour"
+ * reads, so it is the real one when that is known: now, for an entry filed today; what the entry
+ * already has, when an edit leaves its day alone. Otherwise {@link dayToInstant}: the entry's old
+ * clock time on the new day, or noon, which the server reads as "time unknown".
+ */
+export const foodInstant = (day: string, was?: { logged_at: string; day: string }): string => {
+  if (was) return was.day === day ? was.logged_at : dayToInstant(day, was.logged_at)
+  return day === todayStr() ? new Date().toISOString() : dayToInstant(day)
+}
+
+/**
  * A stored day (YYYY-MM-DD) as a local Date, for formatting it.
  *
  * Anchored at local noon so a formatter can never round or shift it across either

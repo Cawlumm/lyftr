@@ -1368,6 +1368,8 @@ describe('programAPI one-part edits', () => {
     await p.updateExercise(1, 2, 3, { sets: [{ id: 4, target_reps: 8 }] })
     await p.removeExercise(1, 2, 3)
     await p.orderExercises(1, 2, [{ id: 3, superset_group: null }])
+    await p.restoreDay(1, 2)
+    await p.restoreExercise(1, 2, 3)
     expect(seen.map((s) => [s.method, s.url, s.data])).toEqual([
       ['patch', '/programs/1', { name: 'N' }],
       ['put', '/programs/1/day-order', { ids: [3, 2] }],
@@ -1378,6 +1380,8 @@ describe('programAPI one-part edits', () => {
       ['patch', '/programs/1/days/2/exercises/3', { sets: [{ id: 4, target_reps: 8 }] }],
       ['delete', '/programs/1/days/2/exercises/3', undefined],
       ['put', '/programs/1/days/2/order', { exercises: [{ id: 3, superset_group: null }] }],
+      ['post', '/programs/1/days/2/restore', undefined],
+      ['post', '/programs/1/days/2/exercises/3/restore', undefined],
     ])
   })
 })

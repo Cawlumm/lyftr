@@ -20,6 +20,8 @@ var (
 	ErrTooManyProgramRows = errors.New("too many program rows")
 	// ErrSupersetSplit: the order asked for would break a superset apart.
 	ErrSupersetSplit = errors.New("superset not contiguous")
+	// ErrSetsRequired: a swap to an exercise with other kinds of target must say its sets.
+	ErrSetsRequired = errors.New("sets required")
 	// ErrRestDayExercises: a rest day has no exercises.
 	ErrRestDayExercises = errors.New("rest day")
 )
@@ -39,6 +41,9 @@ func (s *ProgramStore) edit(uid, pid int64, locale string, fn func(*sql.Tx) ([]i
 	changed, err := inTx(s.db, func(tx *sql.Tx) ([]int64, error) {
 		var id int64
 		if err := tx.QueryRow(`SELECT id FROM programs WHERE id = ? AND user_id = ?`, pid, uid).Scan(&id); err != nil {
+			return nil, err
+		}
+		if err := purgeRemovedProgramRows(tx, uid, pid); err != nil {
 			return nil, err
 		}
 		return fn(tx)
@@ -127,8 +132,12 @@ func (s *ProgramStore) AddDay(uid, pid int64, req models.AddProgramDayRequest, l
 	return s.edit(uid, pid, locale, func(tx *sql.Tx) ([]int64, error) {
 		if req.ClientID != "" {
 			var id int64
-			err := tx.QueryRow(`SELECT id FROM program_days WHERE program_id = ? AND client_id = ?`, pid, req.ClientID).Scan(&id)
+			var removed bool
+			err := tx.QueryRow(`SELECT id, removed_at IS NOT NULL FROM program_days WHERE program_id = ? AND client_id = ?`, pid, req.ClientID).Scan(&id, &removed)
 			if err == nil {
+				if removed {
+					return nil, nil
+				}
 				return []int64{id}, nil
 			}
 			if err != sql.ErrNoRows {
@@ -147,7 +156,7 @@ func (s *ProgramStore) AddDay(uid, pid int64, req models.AddProgramDayRequest, l
 			var rest bool
 			var name string
 			err := tx.QueryRow(`SELECT pd.is_rest_day, pd.name FROM program_days pd JOIN programs p ON p.id = pd.program_id
-				WHERE pd.id = ? AND p.user_id = ?`, req.CopyOf, uid).Scan(&rest, &name)
+				WHERE pd.id = ? AND p.user_id = ? AND pd.removed_at IS NULL`, req.CopyOf, uid).Scan(&rest, &name)
 			if err == sql.ErrNoRows {
 				return nil, ErrProgramRowNotFound
 			}
@@ -211,9 +220,9 @@ func copyDayExercises(tx *sql.Tx, fromDay, pid, toDay int64) error {
 func checkProgramRows(tx *sql.Tx, pid int64) error {
 	var n int
 	err := tx.QueryRow(`SELECT
-		(SELECT COUNT(*) FROM program_days WHERE program_id = ?1) +
-		(SELECT COUNT(*) FROM program_exercises WHERE program_id = ?1) +
-		(SELECT COUNT(*) FROM program_sets ps JOIN program_exercises pe ON pe.id = ps.program_exercise_id WHERE pe.program_id = ?1)`, pid).Scan(&n)
+		(SELECT COUNT(*) FROM program_days WHERE program_id = ?1 AND removed_at IS NULL) +
+		(SELECT COUNT(*) FROM program_exercises pe WHERE pe.program_id = ?1 AND `+liveProgramExercise+`) +
+		(SELECT COUNT(*) FROM program_sets ps JOIN program_exercises pe ON pe.id = ps.program_exercise_id WHERE pe.program_id = ?1 AND `+liveProgramExercise+`)`, pid).Scan(&n)
 	if err == nil && n > models.MaxProgramRows {
 		return ErrTooManyProgramRows
 	}
@@ -222,65 +231,25 @@ func checkProgramRows(tx *sql.Tx, pid int64) error {
 
 // dayOf returns whether the program has this day, and whether it is a rest day.
 func dayOf(tx *sql.Tx, pid, day int64) (rest bool, err error) {
-	err = tx.QueryRow(`SELECT is_rest_day FROM program_days WHERE id = ? AND program_id = ?`, day, pid).Scan(&rest)
+	err = tx.QueryRow(`SELECT is_rest_day FROM program_days WHERE id = ? AND program_id = ? AND removed_at IS NULL`, day, pid).Scan(&rest)
 	if err == sql.ErrNoRows {
 		err = ErrProgramRowNotFound
 	}
 	return rest, err
 }
 
-// UpdateDay renames a day or makes it a rest or workout day. A day made a rest day loses its
-// exercises and its workouts' links, as in the full update.
+// UpdateDay renames a day or makes it a rest or workout day. A rest day keeps its exercises and
+// its workouts' links out of sight, so that making it a workout day again gives them back.
 func (s *ProgramStore) UpdateDay(uid, pid, day int64, req models.UpdateProgramDayRequest, locale string) (models.ProgramChange, error) {
 	return s.edit(uid, pid, locale, func(tx *sql.Tx) ([]int64, error) {
-		rest, err := dayOf(tx, pid, day)
-		if err != nil {
+		if _, err := dayOf(tx, pid, day); err != nil {
 			return nil, err
 		}
 		if _, err := tx.Exec(`UPDATE program_days SET name = COALESCE(?, name), is_rest_day = COALESCE(?, is_rest_day) WHERE id = ?`, req.Name, req.IsRestDay, day); err != nil {
 			return nil, err
 		}
-		if !rest && req.IsRestDay != nil && *req.IsRestDay {
-			if err := dropDayLinkage(tx, day); err != nil {
-				return nil, err
-			}
-			if err := forgetProgramRows(tx, uid, "program_exercises", "program_day_id = ?", day); err != nil {
-				return nil, err
-			}
-			if _, err := tx.Exec(`DELETE FROM program_exercises WHERE program_day_id = ?`, day); err != nil {
-				return nil, err
-			}
-		}
-		return []int64{day}, nil
-	})
-}
-
-// RemoveDay removes a day. A day already gone is not an error.
-func (s *ProgramStore) RemoveDay(uid, pid, day int64, locale string) (models.ProgramChange, error) {
-	return s.edit(uid, pid, locale, func(tx *sql.Tx) ([]int64, error) {
-		if _, err := dayOf(tx, pid, day); err != nil {
-			if err == ErrProgramRowNotFound {
-				return nil, nil
-			}
-			return nil, err
-		}
-		if err := dropDayLinkage(tx, day); err != nil {
-			return nil, err
-		}
-		if err := forgetProgramRows(tx, uid, "program_exercises", "program_day_id = ?", day); err != nil {
-			return nil, err
-		}
-		if err := forgetProgramRows(tx, uid, "program_days", "id = ?", day); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(`DELETE FROM program_days WHERE id = ?`, day); err != nil {
-			return nil, err
-		}
-		have, err := dayIDsInOrder(tx, pid)
-		if err != nil {
-			return nil, err
-		}
-		return nil, numberDays(tx, have)
+		// Only a change back to a workout day can take the program past its limit.
+		return []int64{day}, checkProgramRows(tx, pid)
 	})
 }
 
@@ -290,7 +259,7 @@ type programRow struct {
 }
 
 func programRows(tx *sql.Tx, day int64) ([]programRow, error) {
-	rows, err := tx.Query(`SELECT id, superset_group FROM program_exercises WHERE program_day_id = ? ORDER BY order_index, id`, day)
+	rows, err := tx.Query(`SELECT id, superset_group FROM program_exercises WHERE program_day_id = ? AND removed_at IS NULL ORDER BY order_index, id`, day)
 	if err != nil {
 		return nil, err
 	}
@@ -385,6 +354,15 @@ func (s *ProgramStore) AddExercises(uid, pid, day int64, req models.AddProgramEx
 	})
 }
 
+// sameTrackingType reports whether both exercises ask this user for the same things in a set.
+func sameTrackingType(tx *sql.Tx, uid, a, b int64) (bool, error) {
+	_, join := ResolvedTrackingTypeSQL("?")
+	var n int
+	err := tx.QueryRow(`SELECT COUNT(DISTINCT kind) FROM (SELECT COALESCE(o.tracking_type, e.tracking_type) AS kind FROM exercises e`+
+		join+` WHERE e.id IN (?, ?))`, uid, a, b).Scan(&n)
+	return n == 1, err
+}
+
 // UpdateExercise changes one exercise of a day. A swap to another exercise keeps the row but
 // gives it new sets: a workout already running holds the old sets' ids, and what it logs for the
 // old exercise must not become a suggestion for the new one.
@@ -394,7 +372,7 @@ func (s *ProgramStore) UpdateExercise(uid, pid, day, row int64, req models.Updat
 			return nil, err
 		}
 		var exercise int64
-		err := tx.QueryRow(`SELECT exercise_id FROM program_exercises WHERE id = ? AND program_day_id = ?`, row, day).Scan(&exercise)
+		err := tx.QueryRow(`SELECT exercise_id FROM program_exercises WHERE id = ? AND program_day_id = ? AND removed_at IS NULL`, row, day).Scan(&exercise)
 		if err == sql.ErrNoRows {
 			return nil, ErrProgramRowNotFound
 		}
@@ -411,6 +389,13 @@ func (s *ProgramStore) UpdateExercise(uid, pid, day, row int64, req models.Updat
 		}
 		if req.ExerciseID != nil && *req.ExerciseID != exercise {
 			if req.Sets == nil {
+				same, err := sameTrackingType(tx, uid, exercise, *req.ExerciseID)
+				if err != nil {
+					return nil, err
+				}
+				if !same {
+					return nil, ErrSetsRequired
+				}
 				if sets, err = storedSets(tx, row); err != nil {
 					return nil, err
 				}
@@ -470,10 +455,11 @@ func writeProgramSets(tx *sql.Tx, row int64, sets []models.PatchSetReq) error {
 	rows.Close()
 
 	ids := make([]int64, len(sets))
+	named := make([]bool, len(sets))
 	claimed := map[int64]bool{}
 	for i, st := range sets {
 		if slices.Contains(have, st.ID) && !claimed[st.ID] {
-			ids[i], claimed[st.ID] = st.ID, true
+			ids[i], named[i], claimed[st.ID] = st.ID, true, true
 		}
 	}
 	for i := range sets {
@@ -489,8 +475,14 @@ func writeProgramSets(tx *sql.Tx, row int64, sets []models.PatchSetReq) error {
 		}
 	}
 	// A weight that went to kilos and back differs in the far decimals: that is no change.
-	const same = `ABS(target_weight - ?3) < 0.01 AND target_reps = ?2 AND target_duration = ?4 AND ABS(target_distance - ?5) < 0.01`
+	const same = `ABS(target_weight - COALESCE(?3, target_weight)) < 0.01 AND target_reps = COALESCE(?2, target_reps)
+		AND target_duration = COALESCE(?4, target_duration) AND ABS(target_distance - COALESCE(?5, target_distance)) < 0.01`
 	for i, st := range sets {
+		// Only a set the list names by id keeps what it does not say; any other is the set as sent.
+		if !named[i] {
+			st.TargetReps, st.TargetWeight = orZero(st.TargetReps), orZero(st.TargetWeight)
+			st.TargetDuration, st.TargetDistance = orZero(st.TargetDuration), orZero(st.TargetDistance)
+		}
 		if ids[i] == 0 {
 			if _, err := tx.Exec(`INSERT INTO program_sets (program_exercise_id, set_number, target_reps, target_weight, target_duration, target_distance) VALUES (?, ?, ?, ?, ?, ?)`,
 				row, i+1, st.TargetReps, st.TargetWeight, st.TargetDuration, st.TargetDistance); err != nil {
@@ -498,7 +490,9 @@ func writeProgramSets(tx *sql.Tx, row int64, sets []models.PatchSetReq) error {
 			}
 			continue
 		}
-		if _, err := tx.Exec(`UPDATE program_sets SET set_number = ?1, target_reps = ?2, target_weight = ?3, target_duration = ?4, target_distance = ?5,
+		if _, err := tx.Exec(`UPDATE program_sets SET set_number = ?1,
+			target_reps = COALESCE(?2, target_reps), target_weight = COALESCE(?3, target_weight),
+			target_duration = COALESCE(?4, target_duration), target_distance = COALESCE(?5, target_distance),
 			suggested_weight = CASE WHEN `+same+` THEN suggested_weight END,
 			suggested_reps   = CASE WHEN `+same+` THEN suggested_reps END,
 			suggested_is_pr  = CASE WHEN `+same+` THEN suggested_is_pr ELSE 0 END
@@ -510,24 +504,11 @@ func writeProgramSets(tx *sql.Tx, row int64, sets []models.PatchSetReq) error {
 	return nil
 }
 
-// RemoveExercise removes one exercise from a day. One already gone is not an error.
-func (s *ProgramStore) RemoveExercise(uid, pid, day, row int64, locale string) (models.ProgramChange, error) {
-	return s.edit(uid, pid, locale, func(tx *sql.Tx) ([]int64, error) {
-		if _, err := dayOf(tx, pid, day); err != nil {
-			return nil, err
-		}
-		if err := forgetProgramRows(tx, uid, "program_exercises", "id = ? AND program_day_id = ?", row, day); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(`DELETE FROM program_exercises WHERE id = ? AND program_day_id = ?`, row, day); err != nil {
-			return nil, err
-		}
-		rows, err := programRows(tx, day)
-		if err != nil {
-			return nil, err
-		}
-		return []int64{day}, writeProgramRows(tx, rows)
-	})
+func orZero[T int | float64](v *T) *T {
+	if v == nil {
+		return new(T)
+	}
+	return v
 }
 
 // OrderExercises reorders a day and sets its supersets. Exercises it does not list follow, in the
@@ -543,16 +524,29 @@ func (s *ProgramStore) OrderExercises(uid, pid, day int64, items []models.Progra
 		}
 		out := make([]programRow, 0, len(have))
 		placed := map[int64]bool{}
+		touched := map[int]bool{} // stored labels a listed row had
 		for _, it := range items {
-			if !placed[it.ID] && slices.ContainsFunc(have, func(r programRow) bool { return r.id == it.ID }) {
-				out = append(out, programRow{id: it.ID, group: it.SupersetGroup})
-				placed[it.ID] = true
+			i := slices.IndexFunc(have, func(r programRow) bool { return r.id == it.ID })
+			if i < 0 || placed[it.ID] {
+				continue
+			}
+			out = append(out, programRow{id: it.ID, group: it.SupersetGroup})
+			placed[it.ID] = true
+			if g := have[i].group; g != nil {
+				touched[*g] = true
 			}
 		}
 		for _, r := range have {
-			if !placed[r.id] {
-				out = append(out, r)
+			if placed[r.id] {
+				continue
 			}
+			// The sent labels know nothing of a superset whose members are all unlisted (the
+			// request came from an older page), so one of them must not fall into it.
+			if r.group != nil && !touched[*r.group] {
+				apart := *r.group + 10000
+				r.group = &apart
+			}
+			out = append(out, r)
 		}
 		groups := make([]*int, len(out))
 		for i, r := range out {

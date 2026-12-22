@@ -346,7 +346,8 @@ export interface ProgramChange {
 }
 
 export interface PlannedSet {
-  // A set the exercise already has; leave out for a new one.
+  // A set the exercise already has; leave out for a new one. With it, a target left out stays as
+  // it is; a new set's left out is 0.
   id?: number
   target_reps?: number
   target_weight?: number
@@ -375,7 +376,8 @@ export interface AddProgramExercisesRequest {
 }
 
 // Only what is sent changes. `sets` is the exercise's whole list.
-// (An Undo of a removed day or exercise adds it again under a new client_id.)
+// A swap to an exercise with another tracking type must send `sets` (REQUIRED otherwise).
+// Undo of a removed day or exercise is restoreDay / restoreExercise.
 export interface UpdateProgramExerciseRequest {
   exercise_id?: number
   notes?: string

@@ -150,10 +150,12 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.POST("programs/:id/days", h.AddProgramDay)
 		protected.PATCH("programs/:id/days/:dayId", h.UpdateProgramDay)
 		protected.DELETE("programs/:id/days/:dayId", h.RemoveProgramDay)
+		protected.POST("programs/:id/days/:dayId/restore", h.RestoreProgramDay)
 		protected.PUT("programs/:id/days/:dayId/order", h.OrderProgramExercises)
 		protected.POST("programs/:id/days/:dayId/exercises", h.AddProgramExercises)
 		protected.PATCH("programs/:id/days/:dayId/exercises/:exId", h.UpdateProgramExercise)
 		protected.DELETE("programs/:id/days/:dayId/exercises/:exId", h.RemoveProgramExercise)
+		protected.POST("programs/:id/days/:dayId/exercises/:exId/restore", h.RestoreProgramExercise)
 
 		// Export: streams the whole account, so it outlives the server's write timeout
 		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
@@ -36,6 +37,18 @@ func bound(c *gin.Context, err error, req any) bool {
 	return true
 }
 
+// trimName trims a name that is being changed, and refuses one that leaves nothing.
+func trimName(c *gin.Context, name *string) bool {
+	if name == nil {
+		return true
+	}
+	if *name = strings.TrimSpace(*name); *name == "" {
+		utils.Fail(c, utils.CodeRequired, map[string]any{"field": "name"})
+		return false
+	}
+	return true
+}
+
 func programChange(c *gin.Context, out models.ProgramChange, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -46,6 +59,8 @@ func programChange(c *gin.Context, out models.ProgramChange, err error) {
 		utils.Fail(c, utils.CodeTooManyProgramRows, map[string]any{"max": models.MaxProgramRows})
 	case errors.Is(err, stores.ErrSupersetSplit):
 		utils.Fail(c, utils.CodeSupersetNotContiguous, nil)
+	case errors.Is(err, stores.ErrSetsRequired):
+		utils.Fail(c, utils.CodeRequired, map[string]any{"field": "sets"})
 	case errors.Is(err, stores.ErrRestDayExercises):
 		utils.Fail(c, utils.CodeValidationFailed, nil)
 	case utils.IsForeignKeyViolation(err):
@@ -66,8 +81,7 @@ func (h *Handler) UpdateProgramInfo(c *gin.Context) {
 	if !bound(c, c.ShouldBindJSON(&req), &req) {
 		return
 	}
-	if req.Name != nil && *req.Name == "" {
-		utils.Fail(c, utils.CodeValidationFailed, nil)
+	if !trimName(c, req.Name) {
 		return
 	}
 	out, err := h.s.Program.UpdateInfo(middleware.UserID(c), pid, req, requestLocale(c))
@@ -134,6 +148,16 @@ func (h *Handler) RemoveProgramDay(c *gin.Context) {
 		return
 	}
 	out, err := h.s.Program.RemoveDay(middleware.UserID(c), pid, day, requestLocale(c))
+	programChange(c, out, err)
+}
+
+// POST programs/:id/days/:dayId/restore
+func (h *Handler) RestoreProgramDay(c *gin.Context) {
+	pid, day, ok := dayPath(c)
+	if !ok {
+		return
+	}
+	out, err := h.s.Program.RestoreDay(middleware.UserID(c), pid, day, requestLocale(c))
 	programChange(c, out, err)
 }
 
@@ -209,5 +233,15 @@ func (h *Handler) RemoveProgramExercise(c *gin.Context) {
 		return
 	}
 	out, err := h.s.Program.RemoveExercise(middleware.UserID(c), pid, day, row, requestLocale(c))
+	programChange(c, out, err)
+}
+
+// POST programs/:id/days/:dayId/exercises/:exId/restore
+func (h *Handler) RestoreProgramExercise(c *gin.Context) {
+	pid, day, row, ok := rowPath(c)
+	if !ok {
+		return
+	}
+	out, err := h.s.Program.RestoreExercise(middleware.UserID(c), pid, day, row, requestLocale(c))
 	programChange(c, out, err)
 }

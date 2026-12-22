@@ -94,6 +94,9 @@ const STORED: Record<string, (v: unknown) => boolean> = {
   food_hidden: isFlag,
   less_motion: isFlag,
 }
+// Fields an older server does not know: an answer without one says nothing about it, so what the
+// phone holds (its stored copy, else the default) stays.
+const SYNCED = ['plates_lbs', 'plates_kg', 'food_hidden', 'less_motion']
 const ANSWERS = ['goal', 'days_per_week', 'experience', 'equipment', 'weight_unit']
 const readFields = (from: unknown, keys: string[] = Object.keys(STORED)): Fields =>
   isRecord(from) ? (Object.fromEntries(keys.filter((k) => STORED[k](from[k])).map((k) => [k, from[k]])) as Fields) : {}
@@ -346,14 +349,14 @@ export function createSettingsStore(
           held = null
           // What was saved since the read left is newer than what it brings.
           confirmed = { ...s, ...pick(confirmed, [...savedSince]) }
-          server = { ...s, ...pick(server ?? {}, [...savedSince]) }
+          server = { ...pick(server ?? {}, SYNCED), ...s, ...pick(server ?? {}, [...savedSince]) }
           // Render on what we already have, then reconcile the zone in the background.
           // Awaiting the PATCH would put a write on the critical path of loading
           // settings — on a stalled connection every screen that gates on `loaded`
           // waits for a socket timeout instead of showing data already in hand.
           set((state) => ({
             // Answers still waiting to be saved lie over what the server holds.
-            settings: { ...s, ...prefs, ...pending?.answers, ...pick(state.settings, [...savedSince, ...newest.keys()]) },
+            settings: { ...pick(state.settings, SYNCED), ...s, ...prefs, ...pending?.answers, ...pick(state.settings, [...savedSince, ...newest.keys()]) },
             loaded: true,
             loadFailed: false,
             heldBack: false,
@@ -440,7 +443,7 @@ export function createSettingsStore(
           return {
             settings: {
               // Standing on defaults after a failed read: anything the server says is better.
-              ...(state.loadFailed ? { ...updated, workout_layout, rest_enabled, rest_seconds_default, ...pending?.answers, ...pick(state.settings, [...newest.keys()]) } : state.settings),
+              ...(state.loadFailed ? { ...pick(state.settings, SYNCED), ...updated, workout_layout, rest_enabled, rest_seconds_default, ...pending?.answers, ...pick(state.settings, [...newest.keys()]) } : state.settings),
               ...pick(updated, mine()),
               ...(patch.onboarding_done ? pick(updated, ['onboarded_at']) : {}),
             },

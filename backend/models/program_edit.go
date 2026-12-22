@@ -40,13 +40,14 @@ type AddProgramExercisesRequest struct {
 	Exercises []AddProgramExerciseReq `json:"exercises" validate:"max=100,dive"`
 }
 
-// PatchSetReq is one planned set. ID names a set the exercise already has; 0 is a new one.
+// PatchSetReq is one planned set. ID names a set the exercise already has, and a target left out
+// of it stays as it is; 0 is a new set.
 type PatchSetReq struct {
-	ID             int64   `json:"id"`
-	TargetReps     int     `json:"target_reps" validate:"gte=0,lte=10000"`
-	TargetWeight   float64 `json:"target_weight" validate:"gte=0,lte=1000000"`
-	TargetDuration int     `json:"target_duration" validate:"gte=0,lte=86400"`
-	TargetDistance float64 `json:"target_distance" validate:"gte=0,lte=1000000"`
+	ID             int64    `json:"id"`
+	TargetReps     *int     `json:"target_reps" validate:"omitempty,gte=0,lte=10000"`
+	TargetWeight   *float64 `json:"target_weight" validate:"omitempty,gte=0,lte=1000000"`
+	TargetDuration *int     `json:"target_duration" validate:"omitempty,gte=0,lte=86400"`
+	TargetDistance *float64 `json:"target_distance" validate:"omitempty,gte=0,lte=1000000"`
 }
 
 // UpdateProgramExerciseRequest changes the fields it carries. Sets is the exercise's whole list.

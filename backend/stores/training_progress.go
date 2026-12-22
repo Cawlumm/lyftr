@@ -9,8 +9,9 @@ import (
 )
 
 // Progress over all training: totals per week and "your lifts". A week is the Monday-based week
-// of each workout's own recorded day. What counts as a set, a workout of an exercise and an
-// estimated best single is what exercise_history.go says it is.
+// of each workout's own recorded day. Sets and muscles are counted as Home counts them
+// (muscleBalanceSets in the app): every set but a warm-up, timed ones too, except distance work.
+// Volume, lifts and an estimated best single are what exercise_history.go says they are.
 
 const (
 	progressWeeks = 52
@@ -32,7 +33,7 @@ type LiftPoint struct {
 	Est1RM float64 `json:"est_1rm"`
 }
 
-// Lift is one exercise's estimated best single over a range: Start is the first point's, Now the last's.
+// Lift is one exercise's estimated best single over a range: Start in its first workout, Now in its last.
 type Lift struct {
 	ExerciseID int64       `json:"exercise_id"`
 	Name       string      `json:"name"`
@@ -98,14 +99,15 @@ func (s *WorkoutStore) TrainingProgress(uid int64, today, locale string) (Traini
 	}
 	rows.Close()
 
+	kind, override := ResolvedTrackingTypeSQL("?")
 	rows, err = s.db.Query(`
-		SELECT w.id, w.started_at, w.tz_offset_minutes, e.id, e.muscle_group, COALESCE(e.equipment, ''), s.weight, s.reps
+		SELECT w.id, w.started_at, w.tz_offset_minutes, e.id, e.muscle_group, COALESCE(e.equipment, ''), s.weight, s.reps, `+kind+`
 		FROM workouts w
 		JOIN workout_exercises we ON we.workout_id = w.id
-		JOIN exercises e ON e.id = we.exercise_id
+		JOIN exercises e ON e.id = we.exercise_id`+override+`
 		JOIN sets s ON s.workout_exercise_id = we.id
-		WHERE w.user_id = ? AND w.started_at >= ? AND s.is_warmup = 0 AND s.reps >= 1
-		ORDER BY w.started_at, w.id`, uid, since)
+		WHERE w.user_id = ? AND w.started_at >= ? AND s.is_warmup = 0
+		ORDER BY w.started_at, w.id`, uid, uid, since)
 	if err != nil {
 		return out, err
 	}
@@ -124,9 +126,10 @@ func (s *WorkoutStore) TrainingProgress(uid int64, today, locale string) (Traini
 		var wid, eid int64
 		var st storedTime
 		var off sql.NullInt64
-		var muscle, equipment string
+		var muscle, equipment, tracking string
+		var overridden bool
 		var set HistorySet
-		if err := rows.Scan(&wid, &st, &off, &eid, &muscle, &equipment, &set.Weight, &set.Reps); err != nil {
+		if err := rows.Scan(&wid, &st, &off, &eid, &muscle, &equipment, &set.Weight, &set.Reps, &tracking, &overridden); err != nil {
 			return out, err
 		}
 		// Worked out once per workout, not once per set: a year holds tens of thousands of sets.
@@ -138,9 +141,14 @@ func (s *WorkoutStore) TrainingProgress(uid int64, today, locale string) (Traini
 			continue
 		}
 		w := &out.Weeks[i]
-		w.Sets++
+		if tracking != TrackingDistanceTime {
+			w.Sets++
+			w.Muscles[muscle]++
+		}
+		if set.Reps < 1 {
+			continue
+		}
 		w.VolumeLbs += set.Weight * float64(set.Reps)
-		w.Muscles[muscle]++
 		e := exercises[eid]
 		if e == nil {
 			e = &exercise{equipment: equipment, byID: map[int64]*hxWorkout{}}
@@ -208,7 +216,8 @@ func liftsSince(done map[int64][]liftWorkout, day string, weekly bool) []Lift {
 	})
 	out := []Lift{}
 	for _, r := range all[:min(len(all), progressLifts)] {
-		l := Lift{ExerciseID: r.id, Workouts: len(r.in), Points: []LiftPoint{}}
+		// Start and now are the first and last workout's in every range; only the line is thinned.
+		l := Lift{ExerciseID: r.id, Workouts: len(r.in), Start: r.in[0].est, Now: r.in[len(r.in)-1].est, Points: []LiftPoint{}}
 		for _, w := range r.in {
 			p := LiftPoint{Day: w.day, Est1RM: w.est}
 			if n := len(l.Points); weekly && n > 0 && isoWeekStart(l.Points[n-1].Day) == isoWeekStart(w.day) {
@@ -219,7 +228,6 @@ func liftsSince(done map[int64][]liftWorkout, day string, weekly bool) []Lift {
 			}
 			l.Points = append(l.Points, p)
 		}
-		l.Start, l.Now = l.Points[0].Est1RM, l.Points[len(l.Points)-1].Est1RM
 		out = append(out, l)
 	}
 	return out

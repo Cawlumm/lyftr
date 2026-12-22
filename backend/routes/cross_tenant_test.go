@@ -129,8 +129,10 @@ func tenantRoutes() map[string]tenantRoute {
 		"POST /api/v1/programs/:id/days/:dayId/exercises": {res: "program", body: func(_ *tenantSeed, c int64) any {
 			return map[string]any{"exercises": []any{map[string]any{"exercise_id": c}}}
 		}, want: 404},
-		"PATCH /api/v1/programs/:id/days/:dayId/exercises/:exId":  {res: "program", body: func(*tenantSeed, int64) any { return map[string]any{"notes": "hijack"} }, want: 404},
-		"DELETE /api/v1/programs/:id/days/:dayId/exercises/:exId": {res: "program", want: 404},
+		"PATCH /api/v1/programs/:id/days/:dayId/exercises/:exId":        {res: "program", body: func(*tenantSeed, int64) any { return map[string]any{"notes": "hijack"} }, want: 404},
+		"DELETE /api/v1/programs/:id/days/:dayId/exercises/:exId":       {res: "program", want: 404},
+		"POST /api/v1/programs/:id/days/:dayId/restore":                 {res: "program", want: 404},
+		"POST /api/v1/programs/:id/days/:dayId/exercises/:exId/restore": {res: "program", want: 404},
 	}
 }
 
@@ -631,15 +633,6 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 				p["days"].([]any)[0].(map[string]any)["id"] = A.day
 				return p
 			}(), 0, false},
-			{"A's day renamed through B's own program", "PATCH", fmt.Sprintf("/programs/%d/days/%d", B.program, A.day), map[string]any{"name": "hijack"}, 404, false},
-			{"A's day removed through B's own program", "DELETE", fmt.Sprintf("/programs/%d/days/%d", B.program, A.day), nil, 0, false},
-			{"A's day copied into B's program", "POST", fmt.Sprintf("/programs/%d/days", B.program), map[string]any{"copy_of": A.day}, 404, false},
-			{"A's exercise row edited through B's own day", "PATCH", fmt.Sprintf("/programs/%d/days/%d/exercises/%d", B.program, B.day, A.programRow), map[string]any{"notes": "hijack"}, 404, false},
-			{"A's exercise row removed through B's own day", "DELETE", fmt.Sprintf("/programs/%d/days/%d/exercises/%d", B.program, B.day, A.programRow), nil, 0, false},
-			{"A's custom exercise added to B's day", "POST", fmt.Sprintf("/programs/%d/days/%d/exercises", B.program, B.day), map[string]any{"exercises": []any{map[string]any{"exercise_id": A.exercise}}}, 0, true},
-			{"B's row swapped to A's custom exercise", "PATCH", fmt.Sprintf("/programs/%d/days/%d/exercises/%d", B.program, B.day, B.programRow), map[string]any{"exercise_id": A.exercise}, 0, true},
-			{"A's set edited through B's own workout", "PATCH", fmt.Sprintf("/workouts/%d/sets/%d", B.workout, A.set), map[string]any{"reps": 99}, 404, false},
-			{"A's set removed through B's own workout", "DELETE", fmt.Sprintf("/workouts/%d/sets/%d", B.workout, A.set), nil, 0, false},
 			{"a set added to A's exercise through B's own workout", "POST", fmt.Sprintf("/workouts/%d/exercises/%d/sets", B.workout, A.workoutRow), map[string]any{"reps": 9}, 404, false},
 			{"usage of A's exercise as a merge target", "GET", own + fmt.Sprintf("/usage?into=%d", A.exercise), nil, 0, false},
 		}
@@ -650,6 +643,36 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 					t.Errorf("accepted a request that names A's custom exercise: %d %s", code, raw)
 				}
 			})
+		}
+	})
+
+	t.Run("a row of A's named under B's own program and day", func(t *testing.T) {
+		// The attacks above replace B's days, so B gets a program nothing has touched: without a day
+		// and a row of B's own, these would be refused before the check they are here to prove.
+		id, made := a.create(B.token, "/programs", programBody(tenantBMarker+" rows", catalog))
+		day := made["days"].([]any)[0].(map[string]any)
+		bDay := int64(day["id"].(float64))
+		bRow := int64(day["exercises"].([]any)[0].(map[string]any)["id"].(float64))
+		a.mustOK("PATCH", fmt.Sprintf("/programs/%d/days/%d/exercises/%d", id, bDay, bRow), B.token, map[string]any{"notes": "mine"})
+		underOwnDay := fmt.Sprintf("/programs/%d/days/%d/exercises", id, bDay)
+		aRow := fmt.Sprintf("%s/%d", underOwnDay, A.programRow)
+		aDay := fmt.Sprintf("/programs/%d/days/%d", id, A.day)
+		for _, c := range []struct {
+			name, method, path string
+			body               any
+			want               int
+		}{
+			{"A's day renamed", "PATCH", aDay, map[string]any{"name": "hijack"}, 404},
+			{"A's day removed", "DELETE", aDay, nil, 200},
+			{"A's day restored", "POST", aDay + "/restore", nil, 404},
+			{"A's day copied", "POST", fmt.Sprintf("/programs/%d/days", id), map[string]any{"copy_of": A.day}, 404},
+			{"A's row edited", "PATCH", aRow, map[string]any{"notes": "hijack"}, 404},
+			{"A's row removed", "DELETE", aRow, nil, 200},
+			{"A's row restored", "POST", aRow + "/restore", nil, 404},
+			{"A's custom exercise added", "POST", underOwnDay, map[string]any{"exercises": []any{map[string]any{"exercise_id": A.exercise}}}, 400},
+			{"B's row swapped to A's custom exercise", "PATCH", fmt.Sprintf("%s/%d", underOwnDay, bRow), map[string]any{"exercise_id": A.exercise, "sets": []any{}}, 400},
+		} {
+			t.Run(c.name, func(t *testing.T) { attack(t, c.name, c.method, c.path, c.body, false, c.want, true) })
 		}
 	})
 

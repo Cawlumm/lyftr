@@ -646,7 +646,7 @@ func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) erro
 }
 
 func (s *ExportStore) loadProgram(p *ExportProgram) error {
-	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index, id`, p.ID)
+	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index, id`, p.ID)
 	if err != nil {
 		return err
 	}
@@ -675,7 +675,7 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 		FROM program_exercises pe
 		JOIN exercises e ON e.id = pe.exercise_id
 		LEFT JOIN program_sets ps ON ps.program_exercise_id = pe.id
-		WHERE pe.program_id = ?
+		WHERE pe.program_id = ? AND `+liveProgramExercise+`
 		ORDER BY pe.program_day_id, pe.order_index, pe.id, ps.set_number, ps.id`, p.ID)
 	if err != nil {
 		return err

@@ -169,5 +169,6 @@ var (
 var (
 	CodeTooManyProgramRows    = codeTooManyProgramRows
 	CodeSupersetNotContiguous = codeSupersetNotContiguous
+	CodeRequired              = codeRequired
 	CodeTooManyWorkoutSets    = codeTooManyWorkoutSets
 )

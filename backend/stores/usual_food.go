@@ -12,7 +12,7 @@ import (
 // What a person usually eats, for adding it in one tap.
 //
 // "At this hour" is by each entry's own recorded local time: within usualHours of the hour
-// asked for, around midnight too, over the last usualDays. Foods are ranked by the number of
+// asked for, around midnight too, over the last usualDays (see eatenAround for noon). Foods are ranked by the number of
 // days they were eaten then, the latest first among equals, and carry the amount of the last
 // time they were eaten at any hour. A food is one name and brand.
 
@@ -63,8 +63,36 @@ type UsualFood struct {
 	Own       []OwnFood    `json:"own"`
 }
 
+// mealAt is the meal an hour of the day belongs to.
+func mealAt(hour int) string {
+	switch {
+	case hour >= 4 && hour < 11:
+		return "breakfast"
+	case hour >= 11 && hour < 16:
+		return "lunch"
+	case hour >= 17 && hour < 23:
+		return "dinner"
+	}
+	return "snacks"
+}
+
+// eatenAround reports whether an entry was eaten around hour. Exactly noon is what the app stamps
+// when it knows only the day (an entry filed for another day, and every entry before it sent the
+// time), so such an entry goes by its meal.
+func eatenAround(local time.Time, meal string, hour int) bool {
+	if local.Hour() == 12 && local.Minute() == 0 && local.Second() == 0 && local.Nanosecond() == 0 {
+		return meal == mealAt(hour)
+	}
+	apart := (local.Hour() - hour + 24) % 24
+	return min(apart, 24-apart) <= usualHours
+}
+
 // keepOwnFood keeps a food written by hand, and brings a kept one up to the amount just logged.
+// A packet with a barcode is not the food written by hand, however it is named.
 func keepOwnFood(tx *sql.Tx, uid int64, req models.LogFoodRequest) error {
+	if req.Barcode != "" {
+		return nil
+	}
 	values := []any{req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber, req.Servings,
 		req.ServingSize, req.ServingQuantity, req.ServingUnit, time.Now().UTC()}
 	if req.Own {
@@ -121,8 +149,7 @@ func (s *FoodStore) Usual(uid int64, date string, hour int) (UsualFood, error) {
 			foods[key] = f
 		}
 		f.last = amount // rows come oldest first
-		apart := (at.t.Add(time.Duration(off)*time.Minute).Hour() - hour + 24) % 24
-		if min(apart, 24-apart) <= usualHours {
+		if eatenAround(at.t.Add(time.Duration(off)*time.Minute), amount.Meal, hour) {
 			f.days[on] = true
 			f.at = at.t
 		}

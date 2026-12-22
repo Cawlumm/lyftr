@@ -7,7 +7,7 @@ import {
   AlertCircle, ChevronRight, Minus, Plus, Scan, Star, Utensils, Zap,
 } from '../../../src/components/ui/icons'
 import {
-  useAsyncAction, useTranslation, uiMessage, dayToInstant, entryDay, todayStr,
+  useAsyncAction, useTranslation, uiMessage, foodInstant, entryDay, todayStr,
   type FoodSearchResult, type UiMessage,
 } from '@lyftr/shared'
 import {
@@ -77,6 +77,8 @@ export default function LogFood() {
   const [staleServing, setStaleServing] = useState<UiMessage | null>(null)
   const [meal, setMeal] = useState<Meal>(initMeal)
   const [date, setDate] = useState(initDate)
+  // When the entry being edited was eaten, which an edit of anything else leaves alone.
+  const was = useRef<{ logged_at: string; day: string } | undefined>(undefined)
   const [pulling, setPulling] = useState(false)
 
   // Starring lives in useFavorites, shared with the diary entry screen so the rules can't
@@ -102,6 +104,7 @@ export default function LogFood() {
       openOnEntry(result, entry.servings)
       setMeal(entry.meal)
       setDate(entryDay(entry))
+      was.current = { logged_at: entry.logged_at, day: entryDay(entry) }
       setPhase('detail')
     }).catch((err) => setEditError({ key: 'food.log.editLoadFailed', cause: err }))
   }, [editId, openOnEntry])
@@ -231,7 +234,7 @@ export default function LogFood() {
         const food = scaleServing(item, servings)
         let logged: string = editId ? 'Updated' : meal
         if (editId) {
-          await client.foodAPI.update(editId, { ...food, meal, logged_at: dayToInstant(date) })
+          await client.foodAPI.update(editId, { ...food, meal, logged_at: foodInstant(date, was.current), logged_on: date })
         } else {
           // Through the outbox: no answer in 4 s keeps it on the phone and the diary shows it there.
           const saved = await saveFoodLog({ food, meal, day: date, replaces: pendingId ?? undefined })
