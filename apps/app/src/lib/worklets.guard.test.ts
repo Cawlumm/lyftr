@@ -3,11 +3,23 @@ import { dirname, join, relative } from 'path'
 import { transformSync, traverse, types as t } from '@babel/core'
 
 // On a phone a worklet is copied to the UI thread as source and gets what it captured from
-// `this.__closure`, unpacked in its body. On the web and in jest it is an ordinary function, so two
-// mistakes pass every other test and then throw on the UI thread, where nothing catches them:
-//   - a default parameter that names something captured (it is read before the body unpacks it)
-//   - a call to a function of ours that is not a worklet itself
-// This compiles every file the way a phone gets it and reads the copies.
+// `this.__closure`, unpacked in its body. On the web and in jest it is an ordinary function, so what
+// goes wrong passes every other test and then throws on the UI thread, where nothing catches it. This
+// compiles every file the way a phone gets it and reads the copies. It lists what is allowed, not what
+// is wrong:
+//   - a captured name that is called, or handed on to be called, is one of our own worklets or a
+//     library function made for it (LIBRARY); anything it cannot prove is one is refused
+//   - nothing is called on a captured object, or taken out of one and then called (`haptic.tap()`):
+//     hand it to scheduleOnRN instead
+//   - no default in a parameter names something captured: it is read before the body unpacks it
+// What it cannot see: a prop or a hook's result handed on, not called (`list.map(render)`), because it
+// cannot tell a function from any other value there.
+const LIBRARY: Record<string, readonly string[]> = {
+  'react-native-reanimated': ['withTiming', 'withSpring', 'withSequence', 'withDelay', 'withRepeat', 'cancelAnimation', 'interpolate', 'interpolateColor'],
+  'react-native-worklets': ['scheduleOnRN'],
+}
+// These take a function to run on the JS side, so what they are given need not be a worklet.
+const TO_JS = ['scheduleOnRN']
 
 const APP = join(__dirname, '../..')
 
@@ -22,38 +34,80 @@ function files(dir: string): string[] {
 const parse = (code: string, filename: string, native: boolean) =>
   transformSync(code, {
     filename, ast: true, code: false, babelrc: false, configFile: false,
-    presets: [['@babel/preset-typescript', { allExtensions: true, isTSX: filename.endsWith('x') }]],
+    presets: [['@babel/preset-typescript', { allExtensions: true, isTSX: filename.endsWith('x'), onlyRemoveTypeImports: true }]],
     plugins: ['@babel/plugin-syntax-jsx', ...(native ? [['react-native-worklets/plugin', { disableSourceMaps: true }]] : [])],
   })!.ast!
 
-const isWorklet = (f: t.Function) => t.isBlockStatement(f.body) && f.body.directives.some((d) => d.value.value === 'worklet')
+const isFunction = (n: t.Node | null | undefined): n is t.Function => t.isFunction(n)
+const isWorklet = (n: t.Node | null | undefined) => isFunction(n) && t.isBlockStatement(n.body) && n.body.directives.some((d) => d.value.value === 'worklet')
+const nameOf = (n: t.Identifier | t.StringLiteral) => (t.isIdentifier(n) ? n.name : n.value)
 
 const parsed = new Map<string, t.File>()
-/** Whether `name`, as this file knows it, is a function of ours that never says it is a worklet. */
-function plainFunction(file: string, name: string): boolean {
+function load(file: string): t.File | null {
   if (!parsed.has(file)) {
-    if (!existsSync(file)) return false
+    if (!existsSync(file) || statSync(file).isDirectory()) return null
     parsed.set(file, parse(readFileSync(file, 'utf8'), file, false))
   }
-  let plain = false
-  let from: { path: string; name: string } | null = null
-  traverse(parsed.get(file)!, {
+  return parsed.get(file)!
+}
+const resolve = (from: string, path: string) => ['.ts', '.tsx', '/index.ts', '/index.tsx'].map((ext) => join(dirname(from), path) + ext)
+
+type Kind = 'worklet' | 'library' | 'function' | 'value' | 'unknown'
+/** What `name` is, as this file knows it. Anything not declared in plain sight is 'unknown'. */
+function kindOf(file: string, name: string): Kind {
+  const ast = load(file)
+  if (!ast) return 'unknown'
+  const seen: Kind[] = []
+  const declared = (n: t.Node | null | undefined): Kind => (isFunction(n) ? (isWorklet(n) ? 'worklet' : 'function') : t.isLiteral(n) || t.isObjectExpression(n) || t.isArrayExpression(n) || t.isTSAsExpression(n) ? 'value' : 'unknown')
+  const follow = (path: string, original: string): Kind => {
+    if (!path.startsWith('.')) return LIBRARY[path]?.includes(original) ? 'library' : 'unknown'
+    return resolve(file, path).map((f) => kindOf(f, original)).find((k) => k !== 'unknown') ?? 'unknown'
+  }
+  traverse(ast, {
     FunctionDeclaration(p) {
-      if (p.node.id?.name === name && !isWorklet(p.node)) plain = true
+      if (p.node.id?.name === name) seen.push(declared(p.node))
     },
     VariableDeclarator(p) {
-      const { id, init } = p.node
-      if (t.isIdentifier(id, { name }) && (t.isArrowFunctionExpression(init) || t.isFunctionExpression(init)) && !isWorklet(init)) plain = true
+      if (t.isIdentifier(p.node.id, { name })) seen.push(declared(p.node.init))
+      else if (Object.keys(t.getBindingIdentifiers(p.node.id)).includes(name)) seen.push('unknown')
     },
-    ImportSpecifier(p) {
-      const decl = p.parent as t.ImportDeclaration
-      if (p.node.local.name === name && decl.source.value.startsWith('.')) from = { path: decl.source.value, name: t.isIdentifier(p.node.imported) ? p.node.imported.name : p.node.imported.value }
+    ImportDeclaration(p) {
+      for (const s of p.node.specifiers)
+        if (s.local.name === name) seen.push(t.isImportSpecifier(s) ? follow(p.node.source.value, nameOf(s.imported)) : 'unknown')
+    },
+    ExportNamedDeclaration(p) {
+      if (!p.node.source) return
+      for (const s of p.node.specifiers) if (t.isExportSpecifier(s) && nameOf(s.exported) === name) seen.push(follow(p.node.source.value, s.local.name))
+    },
+    ExportAllDeclaration(p) {
+      const k = follow(p.node.source.value, name)
+      if (k !== 'unknown') seen.push(k)
+    },
+    // A parameter is a worklet when every call in this file gives it one, or nothing.
+    Function(p) {
+      const at = p.node.params.findIndex((x) => Object.keys(t.getBindingIdentifiers(x)).includes(name))
+      if (at < 0) return
+      const called = t.isFunctionDeclaration(p.node) ? p.node.id?.name : t.isVariableDeclarator(p.parent) && t.isIdentifier(p.parent.id) ? p.parent.id.name : undefined
+      const plainParam = t.isIdentifier(p.node.params[at])
+      // One that leaves the file can be called from anywhere.
+      const statement = p.isFunctionDeclaration() ? p : p.parentPath?.isVariableDeclarator() ? p.parentPath.parentPath : null
+      const exported = !!statement?.parentPath?.isExportDeclaration()
+      let calls = 0
+      let given = plainParam && !!called && !exported
+      if (given)
+        traverse(ast, {
+          CallExpression(c) {
+            if (!t.isIdentifier(c.node.callee, { name: called })) return
+            calls++
+            const arg = c.node.arguments[at]
+            if (arg && !isWorklet(arg)) given = false
+          },
+        })
+      seen.push(given && calls > 0 ? 'worklet' : 'unknown')
     },
   })
-  if (!from) return plain
-  const { path, name: original } = from as { path: string; name: string }
-  const base = join(dirname(file), path)
-  return ['.ts', '.tsx', '/index.ts', '/index.tsx'].some((ext) => plainFunction(base + ext, original))
+  if (seen.length === 0) return 'unknown'
+  return seen.every((k) => k === seen[0]) ? seen[0] : seen.includes('function') ? 'function' : 'unknown'
 }
 
 /** The copies of a file's worklets, as the UI thread is given them. */
@@ -69,7 +123,7 @@ function copies(source: string, file: string): string[] {
 
 function mistakes(source: string, file: string): string[] {
   parsed.set(file, parse(source, file, false))
-  const out: string[] = []
+  const out = new Set<string>()
   for (const code of copies(source, file)) {
     traverse(parse(`(${code})`, 'worklet.js', false), {
       Function(p) {
@@ -81,46 +135,98 @@ function mistakes(source: string, file: string): string[] {
               for (const name of Object.keys(t.getBindingIdentifiers(v.node.id))) captured.add(name)
           },
         })
-        const named = t.isFunctionExpression(p.node) ? (p.node.id?.name ?? '') : ''
-        for (const param of p.get('params'))
-          if (param.isAssignmentPattern())
-            param.traverse({
-              Identifier(i) {
-                if (i.isReferencedIdentifier() && captured.has(i.node.name)) out.push(`${named}: the default parameter reads "${i.node.name}", which is not there yet`)
-              },
-            })
+        // The same thing under another name: `const f = plain`, `const { tap } = haptic`, and what the
+        // compiler makes of `also?.()`.
+        const alias = new Map<string, string>()
+        const takenOut = new Map<string, string>()
+        const real = (name: string): string => alias.get(name) ?? name
+        const renamed = (to: t.Node, from: t.Node | null | undefined) => {
+          let root = from
+          while (t.isMemberExpression(root) || t.isOptionalMemberExpression(root)) root = root.object
+          if (!t.isIdentifier(root) || !captured.has(real(root.name))) return
+          if (t.isIdentifier(to) && t.isIdentifier(from)) alias.set(to.name, real(root.name))
+          else for (const name of Object.keys(t.getBindingIdentifiers(to))) takenOut.set(name, real(root.name))
+        }
         p.traverse({
-          CallExpression(c) {
-            const callee = c.node.callee
-            if (t.isIdentifier(callee) && captured.has(callee.name) && plainFunction(file, callee.name)) out.push(`${named}: calls ${callee.name}(), which is not a worklet`)
-          },
+          VariableDeclarator: (v) => renamed(v.node.id, v.node.init),
+          AssignmentExpression: (v) => renamed(v.node.left, v.node.right),
         })
+        for (const param of p.get('params'))
+          param.traverse({
+            Identifier(i) {
+              if (i.isReferencedIdentifier() && captured.has(i.node.name)) out.add(`a parameter's default reads "${i.node.name}", which is not there yet`)
+            },
+          })
+        // A parameter that is itself a default is not "inside" the pattern traversed above.
+        for (const param of p.node.params) if (t.isAssignmentPattern(param) && t.isIdentifier(param.right) && captured.has(param.right.name)) out.add(`a parameter's default reads "${param.right.name}", which is not there yet`)
+        const call = (node: t.CallExpression | t.OptionalCallExpression) => {
+          const { callee } = node
+          if (t.isIdentifier(callee) && takenOut.has(callee.name)) out.add(`calls ${callee.name}(), taken out of ${takenOut.get(callee.name)}`)
+          else if (t.isIdentifier(callee) && captured.has(real(callee.name))) {
+            const kind = kindOf(file, real(callee.name))
+            if (kind !== 'worklet' && kind !== 'library') out.add(`calls ${real(callee.name)}(), which is not known to be a worklet`)
+          }
+          if (t.isMemberExpression(callee) || t.isOptionalMemberExpression(callee)) {
+            let root: t.Node = callee.object
+            while (t.isMemberExpression(root) || t.isOptionalMemberExpression(root)) root = root.object
+            if (t.isIdentifier(root) && captured.has(real(root.name))) out.add(`calls ${real(root.name)}...${t.isIdentifier(callee.property) ? callee.property.name : ''}() on something captured`)
+          }
+          if (t.isIdentifier(callee) && TO_JS.includes(real(callee.name))) return
+          for (const arg of node.arguments)
+            if (t.isIdentifier(arg) && captured.has(real(arg.name)) && kindOf(file, real(arg.name)) === 'function') out.add(`hands on ${real(arg.name)}, which is not a worklet`)
+        }
+        p.traverse({ CallExpression: (c) => call(c.node), OptionalCallExpression: (c) => call(c.node) })
       },
     })
   }
-  return out
+  return [...out]
 }
 
 describe('worklets as a phone runs them', () => {
-  it('finds both mistakes', () => {
-    const bad = `
-      import { flightMs, platePose } from './barPath'
-      const out = 1
-      const ease = (ms, easing = out) => { 'worklet'; return { ms, easing } }
-      const plain = () => 1
-      const move = () => { 'worklet'; platePose(); return plain() + flightMs() + ease(1) }`
-    const found = mistakes(bad, join(APP, 'src/components/onboarding/example.ts')).map((m) => m.replace(/^\S+ /, ''))
-    expect(found.sort()).toEqual(['calls flightMs(), which is not a worklet', 'calls plain(), which is not a worklet', 'the default parameter reads "out", which is not there yet'])
+  // Each of these works on the web and in jest, and throws on a phone.
+  const wrong: Record<string, [code: string, said: string]> = {
+    'a default that names something captured': [`const out = 1; export const ease = (ms, easing = out) => { 'worklet'; return { ms, easing } }`, `default reads "out"`],
+    'a default inside a destructured parameter': [`const out = 1; export const ease = ({ ms, easing = out }) => { 'worklet'; return { ms, easing } }`, `default reads "out"`],
+    'a plain function of the same file': [`const plain = () => 1; export const move = () => { 'worklet'; return plain() }`, 'calls plain()'],
+    'a plain function of another file': [`import { flightMs } from './barPath'; export const move = () => { 'worklet'; return flightMs() }`, 'calls flightMs()'],
+    'a prop called in a gesture': [`export function Sheet({ onClose }) { return Gesture.Pan().onEnd(() => { 'worklet'; onClose() }) }`, 'calls onClose()'],
+    'a hook result called when an animation ends': [`export function Row() { const go = useGo(); return withTiming(1, {}, () => { 'worklet'; go() }) }`, 'calls go()'],
+    'a setState': [`export function Row() { const [on, setOn] = useState(false); return () => { 'worklet'; setOn(true) } }`, 'calls setOn()'],
+    'a useCallback function': [`export function Row() { const save = useCallback(() => {}, []); return () => { 'worklet'; save() } }`, 'calls save()'],
+    'a method of a captured object': [`import { haptic } from '../../lib/haptics'; export const land = () => { 'worklet'; haptic.tap() }`, 'calls haptic...tap()'],
+    'a function taken out of a captured object': [`import { haptic } from '../../lib/haptics'; export const land = () => { 'worklet'; const { tap } = haptic; tap() }`, 'calls tap(), taken out of haptic'],
+    'a plain function under another name': [`const plain = () => 1; export const move = () => { 'worklet'; const f = plain; return f() }`, 'calls plain()'],
+    'a function from a package': [`import { formatNumber } from '@lyftr/shared'; export const move = () => { 'worklet'; return formatNumber(1) }`, 'calls formatNumber()'],
+    'a plain function handed to map': [`const plain = (x) => x; export const move = () => { 'worklet'; return [1].map(plain) }`, 'hands on plain'],
+    'a re-export through an index file': [`import { linkProps } from '../ui'; export const move = () => { 'worklet'; linkProps() }`, 'calls linkProps()'],
+    'an optional call': [`export function go(also) { return () => { 'worklet'; also?.() } }; go(() => {})`, 'calls also()'],
+  }
+  it.each(Object.entries(wrong))('refuses %s', (_name, [code, said]) => {
+    expect(mistakes(code, join(APP, 'src/components/onboarding/example.ts'))).toEqual([expect.stringContaining(said)])
   })
 
-  it('has neither mistake anywhere in the app', () => {
+  it('lets our own worklets through, wherever they are declared', () => {
+    const fine = `
+      import { platePose } from './barPath'
+      import { withTiming } from 'react-native-reanimated'
+      import { scheduleOnRN } from 'react-native-worklets'
+      import { haptic } from '../../lib/haptics'
+      const plain = () => 1
+      const own = () => { 'worklet'; return 1 }
+      function there(also) { return () => { 'worklet'; also?.() } }
+      there(() => { 'worklet' }); there()
+      export const move = () => { 'worklet'; own(); platePose(); scheduleOnRN(haptic.tap); scheduleOnRN(plain); return withTiming(1) }`
+    expect(mistakes(fine, join(APP, 'src/components/onboarding/example.ts'))).toEqual([])
+  })
+
+  it('finds nothing to refuse anywhere in the app', () => {
     const found: string[] = []
     let seen = 0
     for (const file of [...files(join(APP, 'src')), ...files(join(APP, 'app'))]) {
       const source = readFileSync(file, 'utf8')
       if (!/react-native-(reanimated|worklets)|gesture-handler|'worklet'/.test(source)) continue
       seen += copies(source, file).length
-      for (const m of mistakes(source, file)) found.push(`${relative(APP, file)} ${m}`)
+      for (const m of mistakes(source, file)) found.push(`${relative(APP, file)}: ${m}`)
     }
     expect(seen).toBeGreaterThan(50)
     expect(found).toEqual([])
