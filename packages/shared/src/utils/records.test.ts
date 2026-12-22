@@ -49,3 +49,16 @@ describe('isBest', () => {
     expect(last([done(0, 0, { duration: 60 })], known(185, 8), 'time')).toBe('unknown')
   })
 })
+
+// The same kilo weight, imported (four places) and typed in the app (unrounded), is one weight.
+describe('isBest and imported kilos', () => {
+  const halfKilos = [1.5, 5.5, 6.5, 7.5, 10.5, 30.5, 67.5, 91.5, 187.5, 337.5, 396.5, 457.5, 476.5, 562.5]
+  it.each(halfKilos)('%s kg is not a new best over itself', (kg) => {
+    const typed = kg * 2.20462
+    const imported = Math.round(typed * 10000) / 10000
+    for (const reps of [1, 3, 5, 8, 10, 15]) {
+      expect(last([done(typed, reps)], known(imported, reps))).toBe('no')
+      expect(last([done(imported, reps), done(typed, reps)], known(1, 1))).toBe('no')
+    }
+  })
+})

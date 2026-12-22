@@ -50,6 +50,12 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 	defer rows.Close()
 
 	walk := newRoundWalk(held)
+	walk.alone = 0
+	if len(live) == 1 {
+		for id := range live {
+			walk.alone = id
+		}
+	}
 	var rounds []Round
 	round := Round{Current: true}
 	var loose []RoundWorkout // waiting for an older workout that counts
@@ -105,6 +111,18 @@ func (s *ProgramStore) Rounds(uid, pid int64, limit, offset int) (Rounds, error)
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	// The workouts ran out with the round under way still open and some passed over in it: a
+	// program built again, or all resting now. Those belong to the rounds before it.
+	if underWay && len(loose) > 0 {
+		finish()
+		walk.next()
+		underWay = false
+		passed := loose
+		loose = nil
+		for _, p := range passed {
+			add(p)
+		}
+	}
 	// Workouts with nothing older that counts join the oldest round.
 	if len(rounds) <= offset+limit {
 		round.Workouts = append(round.Workouts, loose...)
@@ -131,33 +149,23 @@ func (s *ProgramStore) daysEverHeld(uid, pid int64) (models.Program, map[int64]b
 	if err != nil {
 		return none, nil, err
 	}
-	held := slices.Clone(now)
-	rows, err := s.db.Query(`SELECT id, order_index FROM program_days WHERE program_id = ? AND removed_at IS NOT NULL ORDER BY order_index, id`, pid)
+	removed, err := removedRows(s.db, `SELECT id, order_index FROM program_days WHERE program_id = ? AND removed_at IS NOT NULL`, pid)
 	if err != nil {
 		return none, nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var d models.ProgramDay
-		if err := rows.Scan(&d.ID, &d.OrderIndex); err != nil {
-			return none, nil, err
-		}
-		held = slices.Insert(held, min(d.OrderIndex, len(held)), d)
-	}
-	if err := rows.Err(); err != nil {
-		return none, nil, err
-	}
+	ids := make([]int64, len(now))
 	live := map[int64]bool{}
-	for _, d := range now {
+	for i, d := range now {
+		ids[i] = d.ID
 		if !d.IsRestDay {
 			live[d.ID] = true
 		}
 	}
-	out := models.Program{ID: pid, Days: held}
-	for i := range held {
-		// A day that rests today may have been trained before; a true rest day never was.
-		held[i].IsRestDay = false
-		if len(now) > 0 && held[i].ID == now[due[pid]].ID {
+	// A day that rests today may have been trained before; a true rest day never was.
+	out := models.Program{ID: pid}
+	for i, id := range putBack(ids, removed) {
+		out.Days = append(out.Days, models.ProgramDay{ID: id})
+		if len(now) > 0 && id == now[due[pid]].ID {
 			out.CurrentDayIndex = i
 		}
 	}

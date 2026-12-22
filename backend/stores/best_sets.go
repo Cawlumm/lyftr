@@ -1,6 +1,7 @@
 package stores
 
 import (
+	"database/sql"
 	"strings"
 	"time"
 )
@@ -43,17 +44,20 @@ type Bests struct {
 	Exercises []ExerciseBests `json:"exercises"`
 }
 
-// liftRow is the counted sets of one weight and reps of an exercise in one workout.
+// liftRow is one counted set of an exercise, with the workout it was in.
 type liftRow struct {
 	exercise, workout int64
 	day               string
 	set               HistorySet
-	count             int
 }
 
-// eachLift reads the user's counted sets by exercise, oldest workout first, all of them or only
-// those of the exercises given.
+// eachLift reads the user's counted sets, oldest workout first, all of them or only those of the
+// exercises given. Each workout's day is worked out once, not once a set.
 func (s *WorkoutStore) eachLift(uid int64, only []int64, fn func(liftRow)) error {
+	days, err := s.workoutDays(uid)
+	if err != nil {
+		return err
+	}
 	args := []any{uid}
 	where := ""
 	if only != nil {
@@ -63,29 +67,49 @@ func (s *WorkoutStore) eachLift(uid int64, only []int64, fn func(liftRow)) error
 		}
 	}
 	rows, err := s.db.Query(`
-		SELECT we.exercise_id, w.id, `+ownDay+`, s.weight, s.reps, COUNT(*)
+		SELECT we.exercise_id, w.id, s.weight, s.reps
 		FROM workouts w
 		JOIN workout_exercises we ON we.workout_id = w.id
 		JOIN sets s ON s.workout_exercise_id = we.id
 		WHERE w.user_id = ? AND s.is_warmup = 0 AND s.reps >= 1`+where+`
-		GROUP BY we.exercise_id, w.started_at, w.id, s.weight, s.reps
-		ORDER BY we.exercise_id, w.started_at, w.id, s.weight, s.reps`, args...)
+		ORDER BY w.started_at, w.id`, args...)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	var r liftRow
 	for rows.Next() {
-		if err := rows.Scan(&r.exercise, &r.workout, &r.day, &r.set.Weight, &r.set.Reps, &r.count); err != nil {
+		var r liftRow
+		if err := rows.Scan(&r.exercise, &r.workout, &r.set.Weight, &r.set.Reps); err != nil {
 			return err
 		}
+		r.day = days[r.workout]
 		fn(r)
 	}
 	return rows.Err()
 }
 
+func (s *WorkoutStore) workoutDays(uid int64) (map[int64]string, error) {
+	rows, err := s.db.Query(`SELECT id, started_at, tz_offset_minutes FROM workouts WHERE user_id = ?`, uid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var st storedTime
+		var off sql.NullInt64
+		if err := rows.Scan(&id, &st, &off); err != nil {
+			return nil, err
+		}
+		out[id] = localDay(st.t, nullableInt(off))
+	}
+	return out, rows.Err()
+}
+
 type exerciseFacts struct{ name, equipment string }
 
+// exerciseFacts is each exercise's name, in the reader's language, and equipment.
 func (s *WorkoutStore) exerciseFacts(ids []int64, locale string) (map[int64]exerciseFacts, error) {
 	out := map[int64]exerciseFacts{}
 	if len(ids) == 0 {
@@ -110,12 +134,6 @@ func (s *WorkoutStore) exerciseFacts(ids []int64, locale string) (map[int64]exer
 		out[id] = f
 	}
 	return out, rows.Err()
-}
-
-// bodyweightOf is isBodyweight for a history read as liftRows: the equipment says so, or no set
-// ever carried a weight.
-func bodyweightOf(equipment string, weighted bool) bool {
-	return bodyweightEquipment[strings.ToLower(strings.TrimSpace(equipment))] || !weighted
 }
 
 // Bests answers for every exercise with a counted set, for the day given (YYYY-MM-DD).
@@ -163,7 +181,7 @@ func (s *WorkoutStore) Bests(uid int64, date, locale string) (Bests, error) {
 			if r.day <= date {
 				for i, n := range [3]*int{&e.Sets4, &e.Sets12, &e.Sets52} {
 					if r.day >= since[i] {
-						*n += r.count
+						*n++
 					}
 				}
 			}

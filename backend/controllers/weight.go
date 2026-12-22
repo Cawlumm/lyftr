@@ -15,13 +15,8 @@ import (
 
 func (h *Handler) ListWeightLogs(c *gin.Context) {
 	uid := middleware.UserID(c)
-	f := stores.WeightFilter{Limit: 90}
-	if l, err := strconv.Atoi(c.Query("limit")); err == nil && l > 0 && l <= 1000 {
-		f.Limit = l
-	}
-	if o, err := strconv.Atoi(c.Query("offset")); err == nil && o >= 0 {
-		f.Offset = o
-	}
+	f := stores.WeightFilter{}
+	f.Limit, f.Offset = pageQuery(c, 90, 1000, 90)
 
 	// `from`/`to` name days in the user's diary, and every row carries the day it was
 	// filed under, so this is a range over stored days: no zone, no conversion, nothing
