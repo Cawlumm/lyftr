@@ -16,7 +16,17 @@ it('stands a plate for every workout, and the tallest peg fits the height given'
 it('a taller page draws taller pegs', () => {
   const top = (height: number) => height - Math.min(...plates([10, 4], height).map((s) => s.y))
   expect(top(400)).toBeGreaterThan(top(150))
-  for (const s of pegShapes([10, 4], 336, 400)) if ('fill' in s) expect(s.h).toBe(400)
+})
+
+it('a peg stands just over the tallest stack, on the shelf and never past the page', () => {
+  for (const counts of [[10, 4, 0], [60, 1], [1]]) {
+    const shapes = pegShapes(counts, 336, 400)
+    const top = Math.min(...shapes.filter((s) => 'image' in s).map((s) => s.y))
+    for (const s of shapes) if ('fill' in s) {
+      expect(s.y + s.h).toBeCloseTo(400)
+      expect(s.y).toBeCloseTo(Math.max(0, top - 16))
+    }
+  }
 })
 
 it('draws nothing before it knows its room', () => {
