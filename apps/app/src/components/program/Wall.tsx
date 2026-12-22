@@ -48,7 +48,7 @@ export function Wall({ program, rounds, picked, onPick }: {
         <AppText variant="caption" numberOfLines={1} color={current ? 'primary' : 'secondary'} className={current ? 'font-sans-heavy' : ''}>{label}</AppText>
       </View>
       {days.map((d, i) => (
-        <View key={d.key} {...HIDDEN} style={{ width: column }} className={`h-full items-center justify-center ${d.key === picked ? 'bg-surface-muted' : ''}`}>
+        <View key={d.key} {...HIDDEN} style={{ width: column }} className={`items-center justify-center self-stretch ${d.key === picked ? 'bg-surface-muted' : ''}`}>
           {cell(i)}
         </View>
       ))}
