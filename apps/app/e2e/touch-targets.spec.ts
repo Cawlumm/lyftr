@@ -30,18 +30,14 @@ const EXEMPT: RegExp[] = [
 const EXEMPT_OVERLAP: RegExp[] = [/^Remove day \d+-\d+ \/ INPUT \(field\)/]
 
 // tabindex=0 catches the pressables that carry no role (react-native-web renders them as a div).
-// The dashboard's consistency heatmap: 7 x 12 cells packed into one card width, each opened to
-// read its day. A cell cannot be 44px wide without the grid scrolling sideways.
-const HEATMAP = '[data-testid="heatmap-week"]'
-
 const SCAN = `a[href], button, [role=button], [role=link], [role=tab], [role=switch], [tabindex="0"]`
 
-const scan = (page: Page) => page.evaluate(({ sel, min, heatmap }) => {
+const scan = (page: Page) => page.evaluate(({ sel, min }) => {
   const doc = document.documentElement
   const visible = (el: Element) => (el as HTMLElement).checkVisibility({ checkVisibilityCSS: true })
   const els = [...document.querySelectorAll(sel)].filter(visible)
   const name = (el: Element) => (el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.id || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)
-  const boxes = els.filter((el) => !el.closest(heatmap)).map((el) => ({ el, name: name(el), r: el.getBoundingClientRect() })).filter((b) => b.r.width > 0 && b.r.height > 0)
+  const boxes = els.map((el) => ({ el, name: name(el), r: el.getBoundingClientRect() })).filter((b) => b.r.width > 0 && b.r.height > 0)
   const small = boxes
     .filter((b) => b.r.width < min - 0.5 || b.r.height < min - 0.5)
     .map((b) => `${b.name} ${Math.round(b.r.width)}x${Math.round(b.r.height)}`)
@@ -86,7 +82,7 @@ const scan = (page: Page) => page.evaluate(({ sel, min, heatmap }) => {
     }
   }
   return { small, unreachable, overlaps }
-}, { sel: SCAN, min: MIN, heatmap: HEATMAP })
+}, { sel: SCAN, min: MIN })
 
 async function check(page: Page, path: string) {
   // Tall, so the whole page is on screen and every control can be hit-tested: what a form scrolls

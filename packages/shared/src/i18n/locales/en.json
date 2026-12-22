@@ -420,7 +420,8 @@
       "monthShortYear": "MMM yyyy",
       "time": "h:mm a",
       "monthDayTime": "MMM d, h:mm a",
-      "weekdayLong": "EEEE"
+      "weekdayLong": "EEEE",
+      "monthDayLong": "MMMM d"
     },
     "day": {
       "today": "Today",
@@ -1960,13 +1961,6 @@
     }
   },
   "home": {
-    "heatmap": {
-      "workouts_one": "{{date}} · {{count}} workout",
-      "workouts_other": "{{date}} · {{count}} workouts",
-      "restDay": "{{date}} · rest day",
-      "less": "Less",
-      "more": "More"
-    },
     "greeting": {
       "morning": "Good morning, {{name}}",
       "morning_anonymous": "Good morning",
@@ -1982,71 +1976,14 @@
     "thisWeek": {
       "title": "This week"
     },
-    "volume": {
-      "title": "Volume trend",
-      "empty": "Log workouts to see trends"
-    },
-    "consistency": {
-      "title": "Consistency",
-      "range": "12 weeks",
-      "empty": "Start working out to build your streak"
-    },
     "lastWorkout": {
       "title": "Last workout",
       "setsBest_one": "{{count}} set · best {{best}}",
       "setsBest_other": "{{count}} sets · best {{best}}"
     },
-    "muscle": {
-      "title": "Muscle balance",
-      "workouts_one": "{{count}} workout",
-      "workouts_other": "{{count}} workouts",
-      "empty": "Log workouts to see which muscles you train most.",
-      "noData": "No workout data yet",
-      "top": "top",
-      "tooltip_one": "{{count}} set ({{percent}}%)",
-      "tooltip_other": "{{count}} sets ({{percent}}%)",
-      "donutSets": "sets"
-    },
     "weight": {
       "title": "Weight",
       "logAria": "Log weight"
-    },
-    "muscleRoast": {
-      "chest": "All chest, no legs. Classic bro.",
-      "back": "Built like a refrigerator. Respect.",
-      "shoulders": "Can't fit through doorways. Good.",
-      "biceps": "Mirror selfies loading…",
-      "triceps": "Horseshoe gang. Handshakes must be terrifying.",
-      "legs": "Actually training legs. You're a unicorn.",
-      "quadriceps": "Quads for days. Jeans don't stand a chance.",
-      "hamstrings": "Posterior chain warrior. Deadlift god incoming.",
-      "glutes": "Glute guy/gal. We respect the commitment.",
-      "calves": "Calf king/queen. The rarest of all lifters.",
-      "core": "Beach season ready 365 days a year.",
-      "abs": "Six pack incoming. Or already here. Either way.",
-      "forearms": "Popeye called. He wants his arms back.",
-      "traps": "No neck, no problem.",
-      "lats": "Walking around like a cobra. Wings deployed.",
-      "full-body": "A true all-rounder. Or you just did burpees.",
-      "fallback": "Mysterious training patterns. We respect it."
-    },
-    "quip": {
-      "barDoesNotCare": "The bar does not care how you feel about it.",
-      "progressiveOverload": "Progressive overload: the only pyramid scheme that works.",
-      "warmUp": "Nobody has ever regretted the warm-up.",
-      "couch": "The hardest rep is the one that gets you off the couch.",
-      "formFirst": "Form first. Ego lifts are for the parking lot.",
-      "legs": "Legs are not optional. They are just unpopular.",
-      "chalk": "Chalk is not a personality. It helps, though.",
-      "unfilledLog": "You cannot out-train a log you never fill in.",
-      "deload": "Deload weeks count. Reluctantly.",
-      "mirror": "Mirror check later. Barbell now.",
-      "halfReps": "Half reps, full lies.",
-      "badSet": "The only bad set is the one you talked yourself out of.",
-      "squatRack": "Somewhere a squat rack is holding a coat. Not yours.",
-      "showingUp": "Showing up is the part most people skip.",
-      "proteinSleep": "Protein is not optional. Neither is sleep.",
-      "rest": "Rest is part of the plan, not a gap in it."
     },
     "quickWeighIn": {
       "title": "Log weight",
@@ -2440,6 +2377,105 @@
       "days_one": "{{count}} day a week",
       "days_other": "{{count}} days a week",
       "ownEquipment": "Your equipment"
+    }
+  },
+  "training": {
+    "say": {
+      "first": "Your first bars.",
+      "firstSub": "In a few weeks you can look back from here.",
+      "upSome_one": "{{up}} of {{total}} went up.",
+      "upSome_other": "{{up}} of {{total}} went up.",
+      "reps": "More reps, same weight.",
+      "plain": "Your bars now.",
+      "moreReps_one": "And more reps on {{number}}, {{since}}.",
+      "moreReps_other": "And more reps on {{number}}, {{since}}.",
+      "since": "since {{month}}",
+      "sinceLast": "since last {{month}}",
+      "upOne": "It went up.",
+      "upAll": "All {{number}} went up."
+    },
+    "number": {
+      "1": "one",
+      "2": "two",
+      "3": "three",
+      "4": "four"
+    },
+    "ago": {
+      "m": "Four weeks ago",
+      "t": "Twelve weeks ago",
+      "y": "A year ago",
+      "weekOf": "Week of {{day}}"
+    },
+    "look": {
+      "y": "A year",
+      "t": "12 weeks",
+      "m": "4 weeks",
+      "now": "Now"
+    },
+    "lifts": {
+      "title": "Your lifts",
+      "label": "{{name}}, {{set}}",
+      "none": "{{name}}, not done then"
+    },
+    "count": {
+      "workouts_one": "{{count}} workout",
+      "workouts_other": "{{count}} workouts"
+    },
+    "span": {
+      "m": "4 weeks",
+      "t": "12 weeks",
+      "y": "a year",
+      "first_one": "your first workout",
+      "first_other": "your first {{count}} workouts"
+    },
+    "before": {
+      "m": "4 weeks",
+      "t": "12 weeks",
+      "y": "year"
+    },
+    "tower": {
+      "title": "And all of it, stacked",
+      "total": "{{weight}} {{unit}} lifted, {{span}}",
+      "before": "the {{span}} before",
+      "thisWeek": "This week",
+      "like": "About the weight of {{object}}",
+      "eachWorkout": "One plate is one workout. The wider, the more it moved.",
+      "eachWeek_one": "One plate is one week with a workout, {{count}} of 52.",
+      "eachWeek_other": "One plate is one week with a workout, {{count}} of 52.",
+      "none": "No workouts in this time."
+    },
+    "bests": {
+      "title": "New bests",
+      "label": "New best: {{name}}, {{set}}, {{day}}"
+    },
+    "muscles": {
+      "title": "What you worked",
+      "most": "Most: {{muscle}}, {{sets}}.",
+      "least": "Least: {{muscle}}, {{sets}}."
+    },
+    "week": {
+      "title": "{{n}} workouts a week",
+      "sub": "Every week, in the history"
+    },
+    "all": {
+      "title": "All your lifts",
+      "sub_one": "{{count}}, with its own line",
+      "sub_other": "{{count}}, each with its own line"
+    },
+    "share": {
+      "bars": "Share your bars",
+      "tower": "Share the tower",
+      "sheet": "Share",
+      "send": "Share picture",
+      "weights": "Show weights",
+      "barsTitle": "My bars, {{month}}",
+      "towerTitle": "{{weight}} in {{span}}",
+      "towerHidden": "{{workouts}} in {{span}}"
+    },
+    "empty": {
+      "title": "Your bars will hang here",
+      "sub": "Finish a workout and this page starts to fill.",
+      "go": "Start a workout"
     }
   }
 }

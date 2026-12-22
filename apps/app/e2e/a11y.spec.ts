@@ -190,7 +190,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
         await expect(page.getByText(/in 7 days/).first()).toBeVisible()
       },
     },
-    '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText('Muscle balance', { exact: true })).toBeVisible() } },
+    '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText('And all of it, stacked', { exact: true })).toBeVisible() } },
     '/workouts': { path: () => '/workouts', ready: async page => { await expect(page.getByText(SEED_WORKOUT).first()).toBeVisible() } },
     '/programs': { path: () => '/programs', ready: async page => { await expect(page.getByText(SEED_PROGRAM).first()).toBeVisible() } },
     '/nutrition': {

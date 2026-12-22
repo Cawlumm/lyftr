@@ -280,6 +280,7 @@ describe('display format names', () => {
   const day = '2026-10-10'
   const en: Record<DateFormatName, string> = {
     monthDay: 'Oct 10',
+    monthDayLong: 'October 10',
     monthDayYear: 'Oct 10, 2026',
     numericMonthDay: '10/10',
     weekdayDate: 'Saturday, October 10, 2026',

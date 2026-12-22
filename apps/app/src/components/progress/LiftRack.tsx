@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react'
+import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
+import { router } from 'expo-router'
+import { AppText, interactive, linkProps } from '../ui'
+import { haptic } from '../../lib/haptics'
+import { useMotion } from '../../lib/useMotion'
+import { PLATE_SLIDE } from '../../theme/lyftrMotion'
+import { useTheme } from '../../theme/useTheme'
+import { PLANK } from '../dashboard/rackArt'
+import { ART, BAR } from './liftArt'
+import { BAR_H, ROW, barScale, barTip, stillShapes, type BarPlate, type RowSize, type Still } from './liftLayout'
+import { Shapes } from './Shapes'
+
+export interface RackRow {
+  key: number
+  name: string
+  /** What is written beside the name: the weight really lifted and the reps. */
+  value: string
+  /** The row as a screen reader says it: the numbers, not the plates. */
+  label: string
+  draw: { kind: 'bar'; on: BarPlate[]; all: BarPlate[][] } | Still
+}
+
+const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
+
+// One plate of one side. It stays mounted and slides off or on; only transform and opacity move.
+function SlidePlate({ plate, side, on, half, line, z, order }: {
+  plate: BarPlate; side: 1 | -1; on: boolean; half: number; line: number; z: number; order: number
+}) {
+  const { reduced } = useMotion()
+  const off = useSharedValue(on ? 0 : 1)
+  useEffect(() => {
+    const to = on ? 0 : 1
+    if (reduced) { off.value = to; return }
+    off.value = on
+      ? withDelay(PLATE_SLIDE.onDelayMs + order * PLATE_SLIDE.onStepMs, withSpring(0, PLATE_SLIDE.spring))
+      : withDelay(order * PLATE_SLIDE.offStepMs, withTiming(1, { duration: PLATE_SLIDE.offMs }))
+  }, [on, order, off, reduced])
+  const moving = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 - off.value * 1.1),
+    transform: [{ translateX: side * off.value * PLATE_SLIDE.distance * z }, { scaleX: side }],
+  }))
+  return (
+    <Animated.View
+      style={[{ position: 'absolute', left: half + side * plate.x * z - (plate.w * z) / 2, top: line + (-plate.d / 2 - 2) * z, width: plate.w * z, height: (plate.d + 4) * z, zIndex: 10 + plate.index }, moving]}
+    >
+      <Image source={plate.image} resizeMode="stretch" style={{ width: '100%', height: '100%' }} />
+    </Animated.View>
+  )
+}
+
+// The bar's end, over the plates' backs, from the face of the last one.
+function BarEnd({ side, tip, half, line, z }: { side: 1 | -1; tip: number; half: number; line: number; z: number }) {
+  const { reduced } = useMotion()
+  const { isDark } = useTheme()
+  const at = useSharedValue(tip * z)
+  useEffect(() => {
+    at.value = reduced ? tip * z : withSpring(tip * z, PLATE_SLIDE.spring)
+  }, [tip, z, at, reduced])
+  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: side * at.value }] }))
+  return (
+    <Animated.View style={[{ position: 'absolute', top: line - BAR_H / 2, height: BAR_H, width: half, left: side > 0 ? half : 0, zIndex: 30 }, moving]}>
+      <LinearGradient colors={BAR[isDark ? 'dark' : 'light']} style={{ flex: 1 }} />
+    </Animated.View>
+  )
+}
+
+function Bar({ draw, width, size, z }: { draw: Extract<RackRow['draw'], { kind: 'bar' }>; width: number; size: RowSize; z: number }) {
+  const { isDark } = useTheme()
+  const half = width / 2
+  // Every plate this bar wears on any look, so one that comes back slides the way it left.
+  const every = new Map(draw.all.flat().map((p) => [p.key, p]))
+  const worn = new Set(draw.on.map((p) => p.key))
+  const tip = barTip(draw.on)
+  return (
+    <>
+      <LinearGradient colors={BAR[isDark ? 'dark' : 'light']} style={{ position: 'absolute', left: 0, right: 0, top: size.line - BAR_H / 2, height: BAR_H, borderRadius: 3 }} />
+      {[...every.values()].sort((a, b) => a.index - b.index).map((p) => [1, -1].map((s) => (
+        <SlidePlate
+          key={`${p.key}:${s}`} plate={p} side={s as 1 | -1} on={worn.has(p.key)} half={half} line={size.line} z={z}
+          order={worn.has(p.key) ? p.index : Math.max(0, p.index - draw.on.length)}
+        />
+      )))}
+      <BarEnd side={1} tip={tip} half={half} line={size.line} z={z} />
+      <BarEnd side={-1} tip={tip} half={half} line={size.line} z={z} />
+    </>
+  )
+}
+
+export const POST = { w: 22, h: 525, inset: 18 } as const
+
+/** The lifts hanging on the rack, each as what it is done with. `onOpen` is left off a picture. */
+export function LiftRack({ rows, label, short = false, hrefOf }: {
+  rows: RackRow[]
+  label: string
+  short?: boolean
+  hrefOf: (row: RackRow) => string
+}) {
+  const { isDark } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const [width, setWidth] = useState(0)
+  const [height, setHeight] = useState(0)
+  const size = short ? ROW.short : ROW.tall
+  const z = barScale(rows.flatMap((r) => (r.draw.kind === 'bar' ? r.draw.all : [])), width, size)
+  // At large text the words need the room the posts would have taken.
+  const pad = fontScale > 1.3 ? 8 : 48
+  return (
+    <View
+      testID="lift-rack" role="group" aria-label={label}
+      onLayout={(e) => { setWidth(e.nativeEvent.layout.width); setHeight(e.nativeEvent.layout.height) }}
+      style={{ paddingTop: 4, paddingBottom: 14 }}
+    >
+      {[{ left: POST.inset }, { right: POST.inset }].map((side, i) => (
+        <View key={i} {...HIDDEN} pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: POST.w, borderRadius: 10, overflow: 'hidden', opacity: isDark ? 0.82 : 1, ...side }}>
+          {/* The picture is cut to the rack; only one taller than it (large text) stretches it. */}
+          <Image source={ART.post} resizeMode="stretch" style={{ width: POST.w, height: Math.max(POST.h, height) }} />
+        </View>
+      ))}
+      {rows.map((row) => {
+        const href = hrefOf(row)
+        return (
+          <Pressable
+            key={row.key}
+            {...linkProps(href, () => { haptic.select(); router.navigate(href as never) })}
+            accessibilityLabel={row.label}
+            className={`active:opacity-80 ${interactive('hover:opacity-90', { inset: true })}`}
+          >
+            <View className="flex-row flex-wrap items-baseline justify-between gap-x-2" style={{ paddingHorizontal: pad }}>
+              <AppText variant="subheading" className="min-w-0 shrink text-[15.5px] leading-[20px]">{row.name}</AppText>
+              <AppText variant="numeric" className="text-[19px] leading-[23px]">
+                {row.value.split(' × ').map((part, i) => (i ? <Text key={i}><Text className="text-tx-secondary"> × </Text>{part}</Text> : part))}
+              </AppText>
+            </View>
+            <View {...HIDDEN} style={{ height: size.box, overflow: 'hidden', pointerEvents: 'none' }}>
+              {width ? (
+                row.draw.kind === 'bar'
+                  ? <Bar draw={row.draw} width={width} size={size} z={z} />
+                  : <Shapes shapes={stillShapes(row.draw, width, size, isDark)} />
+              ) : null}
+            </View>
+          </Pressable>
+        )
+      })}
+      <LinearGradient
+        {...(Platform.OS === 'web' ? { 'aria-hidden': true } : {})} pointerEvents="none" colors={PLANK}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 12, borderRadius: 6 }}
+      />
+    </View>
+  )
+}

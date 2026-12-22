@@ -8,14 +8,14 @@ import { CloudOff } from '../ui/icons'
 import { haptic } from '../../lib/haptics'
 import { useTheme } from '../../theme/useTheme'
 import { RACK_MOTION } from '../../theme/lyftrMotion'
-import { PLANNED_OPACITY, RACK_COLOURS, RACK_PLATE } from './rackArt'
+import { PLANK, PLANNED_OPACITY, RACK_COLOURS, RACK_PLATE } from './rackArt'
 import type { RackDay } from './week'
 
 const SHELF = 48
-// The plank and the peg, from the board.
-const INK = {
-  light: { plank: ['#4A66B8', '#2C4488'], peg: ['#FFFFFF', '#BCCEDF'] },
-  dark: { plank: ['#4A66B8', '#2C4488'], peg: ['#EAF7FF', '#8FA6C4'] },
+// The peg, from the board.
+const PEG = {
+  light: ['#FFFFFF', '#BCCEDF'],
+  dark: ['#EAF7FF', '#8FA6C4'],
 } as const
 
 export const rackSize = ({ wide, short }: { wide: boolean; short: boolean }) =>
@@ -36,7 +36,7 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
   const { t } = useTranslation()
   const { isDark, colors } = useTheme()
   const theme = isDark ? 'dark' : 'light'
-  const ink = INK[theme]
+  const ink = PEG[theme]
   // The picture keeps its shape until a crowded peg has to squeeze the pile.
   const squash = Math.min(1, pitch / RACK_PLATE.pitch)
   const height = RACK_PLATE.height * squash
@@ -60,7 +60,7 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
 
   const body = (
     <>
-      {behind ? <Peg bottom={SHELF} height={behind} ink={ink.peg} /> : null}
+      {behind ? <Peg bottom={SHELF} height={behind} ink={ink} /> : null}
       {plates.slice(0, solid).map((p, i) => (
         <Animated.View key={drop ? `drop${i}` : i} entering={drop ? FadeInUp.delay(i * RACK_MOTION.stepMs).duration(RACK_MOTION.ms) : undefined} style={at(i)}>
           <Image source={RACK_PLATE.image[p.colour]} resizeMode="stretch" style={{ width: '100%', height: '100%' }} />
@@ -79,7 +79,7 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
           ))}
         </View>
       ) : null}
-      {plates.length ? <Peg bottom={SHELF + top + 3} height={17} ink={ink.peg} /> : null}
+      {plates.length ? <Peg bottom={SHELF + top + 3} height={17} ink={ink} /> : null}
       {entry.queued ? (
         <View style={{ position: 'absolute', alignSelf: 'center', bottom: SHELF + top + 22 }}>
           <Icon icon={CloudOff} size="md" color={colors.txSecondary} />
@@ -124,7 +124,7 @@ export function Rack({ days, today, size, drop = false }: { days: RackDay[]; tod
   return (
     <View testID="home-rack" role="group" aria-label={t('home.thisWeek.title')} className="-mx-1 flex-row" style={{ height: size.height }}>
       <LinearGradient
-        colors={INK[isDark ? 'dark' : 'light'].plank}
+        colors={PLANK}
         style={{ position: 'absolute', left: 4, right: 4, bottom: 36, height: 12, borderRadius: 6 }}
       />
       {days.map((d) => <Day key={d.day} entry={d} today={d.day === today} pitch={pitch} drop={drop && d.day === today} />)}

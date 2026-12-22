@@ -24,5 +24,8 @@ export const RACK_PLATE = {
 /** How faint a planned stack is. Set on the stack, not on each plate, or they shine through. */
 export const PLANNED_OPACITY = { light: { plan: 0.9, later: 0.42 }, dark: { plan: 1, later: 0.45 } } as const
 
+/** The board everything stands on. */
+export const PLANK = ['#4A66B8', '#2C4488'] as const
+
 /** A new colour for each exercise of a workout. */
 export const RACK_COLOURS: readonly RackColour[] = ['bright', 'dark', 'blue', 'cream', 'dark', 'bright']

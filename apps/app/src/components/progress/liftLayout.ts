@@ -1,0 +1,192 @@
+import { plateArt, type LiftKind } from '@lyftr/shared'
+import { ART, LOAD, WIDE, WIDE_BEFORE } from './liftArt'
+
+// Where everything on the rack and the tower stands, in points of the board. The screen draws these
+// shapes with views and the shared pictures draw the same ones as SVG, so the two cannot differ.
+
+export type Shape =
+  | { image: number; x: number; y: number; w: number; h: number; flip?: boolean }
+  | { fill: 'bar' | 'shelf' | 'pole'; x: number; y: number; w: number; h: number; r?: number }
+
+/** A rack row's picture: its height and where the bar runs in it. */
+export const ROW = { tall: { box: 88, line: 44, z: 0.54 }, short: { box: 76, line: 38, z: 0.46 } } as const
+export type RowSize = (typeof ROW)[keyof typeof ROW]
+
+export interface BarPlate {
+  /** Which plate of a side it is, and which picture: the same key is the same plate on another look. */
+  key: string
+  image: number
+  /** From the middle of the bar to the plate's middle, then its picture's size. */
+  x: number
+  d: number
+  w: number
+  t: number
+  /** How far out it is, for the order plates slide in. */
+  index: number
+}
+
+const COLLAR = 70
+const BARE_TIP = 66
+
+export function barPlates(side: number[], unit: 'lbs' | 'kg'): BarPlate[] {
+  let x = COLLAR
+  return side.map((size, index) => {
+    const art = plateArt(size, unit)
+    const p = LOAD[art]
+    const plate = { key: `${index}:${art}`, image: p.image, x: x + p.t / 2, d: p.d, w: p.w, t: p.t, index }
+    x += p.t + 1
+    return plate
+  })
+}
+
+/** Where the bar's end begins: the face of the last plate. */
+export const barTip = (plates: BarPlate[]) => (plates.length ? plates[plates.length - 1].x + plates[plates.length - 1].t * 0.47 : BARE_TIP)
+
+/** One size for every bar of a rack, so they are true against each other and the widest still fits. */
+export function barScale(loads: BarPlate[][], width: number, size: RowSize): number {
+  const need = Math.max(0, ...loads.map((plates) => (plates.length ? barTip(plates) + 6 : 0)))
+  return need && width ? Math.min(size.z, (width / 2 - 4) / need) : size.z
+}
+
+export const BAR_H = 7
+
+export function barShapes(plates: BarPlate[], width: number, line: number, z: number): Shape[] {
+  const half = width / 2
+  const rod = { fill: 'bar' as const, y: line - BAR_H / 2, h: BAR_H, r: 3 }
+  const tip = barTip(plates) * z
+  return [
+    { ...rod, x: 0, w: width },
+    ...plates.flatMap((p) => [1, -1].map((s) => ({
+      image: p.image, flip: s < 0, x: half + s * p.x * z - (p.w * z) / 2, y: line + (-p.d / 2 - 2) * z, w: p.w * z, h: (p.d + 4) * z,
+    }))),
+    { ...rod, x: half + tip, w: Math.max(0, half - tip) },
+    { ...rod, x: 0, w: Math.max(0, half - tip) },
+  ]
+}
+
+const SLABS = 9
+const SLAB_PITCH = 7.1
+export const stackUp = (weight: number, heaviest: number) =>
+  heaviest > 0 ? Math.max(1, Math.min(SLABS, Math.round((weight / heaviest) * SLABS))) : 1
+
+export interface Still {
+  kind: Exclude<LiftKind, 'bar'>
+  /** Pounds: what a dumbbell's head grows with. */
+  lbs: number
+  /** A stack's slabs that go up, or the beads there are. */
+  count: number
+  /** Beads from this one on are new since the look back. */
+  fresh?: number
+}
+
+function dumbbells({ lbs }: Still, width: number, size: RowSize): Shape[] {
+  const k = size.z / ROW.tall.z
+  const d = (26 + Math.sqrt(Math.max(0, lbs)) * 4.1) * k
+  const z = d / 66
+  const W = 44 * z
+  const half = 21 * k + W * 0.62
+  const line = size.line
+  const pair: Shape[] = [-72, 72].flatMap((off) => {
+    const cx = width / 2 + off * k
+    return [
+      { fill: 'bar' as const, x: cx - half, y: line - 4, w: half * 2, h: 8, r: 3 },
+      ...[-1, 1].flatMap((s) => [ART.setBright, ART.setDark].map((image, q) => ({
+        image, flip: s < 0, x: cx + s * (24 * k + q * 11 * z) - W / 2, y: line - 35 * z, w: W, h: 70 * z,
+      }))),
+    ]
+  })
+  return [{ fill: 'shelf', x: 18, y: line + 26 * k, w: width - 36, h: 9, r: 5 }, ...pair]
+}
+
+function stack({ count }: Still, width: number, size: RowSize, dark: boolean): Shape[] {
+  const k = size.z / ROW.tall.z
+  const top = size.line - 40 * k
+  const x = width / 2 - 66 * k
+  return [
+    { fill: 'pole', x: width / 2 - 2.5, y: top - 4, w: 5, h: 78 * k, r: 3 },
+    ...Array.from({ length: SLABS }, (_, i) => ({
+      image: i < count ? ART.slab : dark ? ART.slabNight : ART.slabPale,
+      x, y: top + (i * SLAB_PITCH + (i < count ? 0 : 6)) * k, w: 132 * k, h: 8.4 * k,
+    })),
+    { image: ART.pin, x: x + 112 * k, y: top + ((count - 1) * SLAB_PITCH - 3) * k, w: 40 * k, h: 16 * k },
+  ]
+}
+
+const MOST_BEADS = 14
+
+function beads({ count, fresh = MOST_BEADS }: Still, width: number, size: RowSize): Shape[] {
+  const n = Math.min(count, MOST_BEADS)
+  const pitch = Math.min(22, (width - 116) / MOST_BEADS)
+  return [
+    { fill: 'bar', x: 0, y: size.line - BAR_H / 2, w: width, h: BAR_H, r: 3 },
+    ...Array.from({ length: n }, (_, i) => ({
+      image: i < fresh ? ART.bead : ART.beadNew, x: 58 + i * pitch, y: size.line - 12, w: 24, h: 24,
+    })),
+  ]
+}
+
+// Anything else done with a weight: one plate on the shelf, which claims no more than "a set".
+function other(width: number, size: RowSize): Shape[] {
+  const d = size.line * 1.3
+  return [
+    { fill: 'shelf', x: 18, y: size.line + d / 2 - 2, w: width - 36, h: 9, r: 5 },
+    { image: ART.disc, x: width / 2 - d / 2, y: size.line - d / 2, w: d, h: d },
+  ]
+}
+
+export function stillShapes(still: Still, width: number, size: RowSize, dark: boolean): Shape[] {
+  switch (still.kind) {
+    case 'dumbbells': return dumbbells(still, width, size)
+    case 'stack': return stack(still, width, size, dark)
+    case 'beads': return beads(still, width, size)
+    case 'other': return other(width, size)
+  }
+}
+
+/* ---- the tower ---- */
+
+export interface TowerLayout {
+  /** From one plate to the next, and the pale stack's. */
+  pitch: number
+  height: number
+  plates: { image: number; x: number; y: number; w: number; h: number }[]
+  before: { image: number; x: number; y: number; w: number; h: number }[]
+  /** The top of the pale stack, for its words. */
+  beforeTop: number
+  centre: number
+}
+
+const FOOT = 15
+const BEFORE_AT = 0.62
+const MAIN_X = 0.44
+const BEFORE_X = 0.17
+const MOST_HIGH = 420
+
+/** Where the plates of a tower stand, newest first. Width goes with the pounds moved. */
+export function towerLayout(
+  plates: { lbs: number; colour: number }[], before: number[], width: number, pitched: 'm' | 't' | 'y', dark: boolean,
+): TowerLayout {
+  const base = pitched === 'm' ? 17 : pitched === 't' ? 10.2 : 8.6
+  const [lo, hi] = pitched === 'm' ? [104, 134] : [109, 116]
+  const pitch = Math.min(base, MOST_HIGH / Math.max(1, plates.length))
+  const all = [...plates.map((p) => p.lbs), ...before]
+  const least = Math.min(...all)
+  const most = Math.max(...all)
+  const wide = (lbs: number) => (most > least ? lo + ((lbs - least) / (most - least)) * (hi - lo) : (lo + hi) / 2)
+  const beforePitch = Math.min(base * BEFORE_AT, MOST_HIGH / Math.max(1, before.length))
+  const height = Math.max(150, Math.max(plates.length * pitch, before.length * beforePitch) + 66)
+  const place = (cx: number, step: number, count: number) => (image: number, w: number, i: number) => {
+    const h = (w * 58) / 132
+    return { image, x: cx * width - w / 2, y: height - FOOT - (count - 1 - i) * step - h, w, h }
+  }
+  const main = place(MAIN_X, pitch, plates.length)
+  const pale = place(BEFORE_X, beforePitch, before.length)
+  return {
+    pitch,
+    height,
+    centre: MAIN_X * width,
+    plates: plates.map((p, i) => main(WIDE[p.colour], wide(p.lbs), i)),
+    before: before.map((lbs, i) => pale(WIDE_BEFORE[dark ? 'dark' : 'light'], wide(lbs) * BEFORE_AT, i)),
+    beforeTop: before.length ? FOOT + (before.length - 1) * beforePitch + 40 : 0,
+  }
+}
