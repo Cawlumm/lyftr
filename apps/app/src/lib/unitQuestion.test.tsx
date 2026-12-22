@@ -131,7 +131,7 @@ it('closing the question leaves the screen usable, and the weight field takes no
   await render(<ActiveWorkout />)
   await asked()
   await act(async () => { useUnitAsk.getState().ask(false) })
-  expect(screen.queryByText(QUESTION)).toBeNull()
+  await waitFor(() => expect(screen.queryByText(QUESTION)).toBeNull())
   const field = screen.getByLabelText(WEIGHT_FIELD, { includeHiddenElements: true })
   expect(field.props.editable).toBe(false)
   expect(screen.getByLabelText(REPS_FIELD).props.editable).toBe(true)
@@ -167,13 +167,12 @@ it('a quick weigh-in in progress is converted, not overwritten by the last one',
   const sheet = (lastValue: number) => <QuickWeighInSheet open lastValue={lastValue} lastLog={lastLog} onClose={jest.fn()} onSuccess={jest.fn()} onQueued={jest.fn()} />
   const view = await render(sheet(200))
   await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'kg' })) })
-  const field = () => screen.getByLabelText('Weight')
   await view.rerender(sheet(90.7))
-  expect(field().props.value).toBe('90.7')
-  await fireEvent.changeText(field(), '100')
+  await fireEvent.press(screen.getByLabelText('weight, 90.7 kg. Type it'))
+  await fireEvent.changeText(screen.getByLabelText('weight, kg'), '100')
   await arrive('lbs')
   await view.rerender(sheet(200))
-  expect(field().props.value).toBe('220.5')
+  expect(screen.getByLabelText('weight, lb').props.value).toBe('220.5')
 })
 
 // The sheet was opened by the person, so it asks at once.

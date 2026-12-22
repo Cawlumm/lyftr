@@ -163,7 +163,6 @@ export function WeightEntryRow({ item, next, unit, onDeleted, status }: Props) {
 
       <ActionSheet
         open={menuOpen}
-        layout="row"
         onClose={() => setMenuOpen(false)}
         header={
           <View className="flex-row items-center gap-3">

@@ -94,8 +94,8 @@ function Body({
   }
 
   return (
-    <View className="px-6">
-      <View className="mb-3 flex-row items-center gap-3">
+    <View className="px-[22px]">
+      <View className="mb-3 min-h-[46px] flex-row items-center gap-3">
         <AppText nativeID={titleId} variant="heading" numberOfLines={1} className="flex-1">
           {reorder ? t('workouts.reorder.title') : t('gym.exercises.title')}
         </AppText>
@@ -166,7 +166,7 @@ function Body({
             })}
           </ScrollView>
           <View className="mt-3 gap-2">
-            {onAdd ? <SheetButton label={t('workouts.active.addExercise')} variant="muted" onPress={onAdd} /> : null}
+            {onAdd ? <SheetButton label={t('workouts.active.addExercise')} variant="neutral" onPress={onAdd} /> : null}
             <SheetButton label={t('common.close')} variant="muted" onPress={onClose} />
           </View>
         </>

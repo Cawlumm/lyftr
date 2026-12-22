@@ -1,12 +1,10 @@
 import { useId } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import { X } from './icons'
 import * as Haptics from 'expo-haptics'
 import { type FilterGroup, type FilterValues, activeFilterCount, useTranslation } from '@lyftr/shared'
 import { AppText } from './Typography'
 import { Button } from './Button'
-import { IconButton } from './IconButton'
-import { Sheet } from './Sheet'
+import { Sheet, SheetHead } from './Sheet'
 import { FoldToggle, OPTION_FOLD, useFold } from './fold'
 import { OptionChip } from './IconTileGroup'
 import { TOUCH_MIN, interactive } from './interaction'
@@ -33,9 +31,11 @@ export function FilterSheet({ open, groups, values, onChange, onReset, onClose }
 
   return (
     <Sheet open={open} onClose={onClose} haptic="selection" labelledBy={titleId} width="lg">
-      <View className="flex-row items-center justify-between border-b border-surface-border px-5 pb-3 pt-1">
-        <AppText nativeID={titleId} variant="title" headingLevel={2}>{t('filters.title')}</AppText>
-        <View className="flex-row items-center gap-1">
+      <SheetHead
+        title={t('filters.title')}
+        titleId={titleId}
+        onClose={onClose}
+        right={
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('filters.reset')}
@@ -46,15 +46,14 @@ export function FilterSheet({ open, groups, values, onChange, onReset, onClose }
             }}
             disabled={count === 0}
             style={{ minHeight: TOUCH_MIN, minWidth: TOUCH_MIN }}
-            className={`items-center justify-center rounded-lg px-2 ${count === 0 ? '' : `active:opacity-60 ${interactive('hover:bg-surface-muted/60')}`}`}
+            className={`items-center justify-center rounded-lg px-2 ${count === 0 ? '' : `active:opacity-60 ${interactive('hover:opacity-70')}`}`}
           >
             <AppText variant="bodySemibold" color={count === 0 ? 'muted' : 'brand'} className={count === 0 ? 'opacity-50' : ''}>{t('filters.reset')}</AppText>
           </Pressable>
-          <IconButton icon={X} label={t('common.close')} variant="ghost" size="md" onPress={onClose} />
-        </View>
-      </View>
+        }
+      />
 
-      <ScrollView style={{ maxHeight: height * 0.6 }} contentContainerClassName="gap-6 px-5 py-4">
+      <ScrollView style={{ maxHeight: height * 0.6 }} contentContainerClassName="gap-6 px-[22px] py-3">
         {groups.map((group) => (
           <View key={group.key} accessibilityLabel={group.label}>
             <View className="mb-2.5 flex-row items-baseline justify-between">
@@ -70,7 +69,7 @@ export function FilterSheet({ open, groups, values, onChange, onReset, onClose }
         ))}
       </ScrollView>
 
-      <View className="border-t border-surface-border px-5 pt-3">
+      <View className="px-[22px] pt-3">
         <Button title={t('filters.done')} onPress={onClose} />
       </View>
     </Sheet>

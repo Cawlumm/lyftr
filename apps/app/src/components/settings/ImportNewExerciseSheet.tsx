@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useTranslation, type ImportNewExercise, type ImportPreviewExercise } from '@lyftr/shared'
-import { AppText, Card, FieldHeader, IconTileGroup, Sheet, SheetButton } from '../ui'
+import { AppText, Card, FieldHeader, IconTileGroup, Sheet, SheetButton, SheetHead } from '../ui'
 import { Dumbbell, Layers, Pencil, Target } from '../ui/icons'
 import { categoryTiles, equipmentTiles, muscleGroupsFor, startCategory, startEquipment, startMuscle } from '../workouts/exerciseOptions'
 import { BodyMapPicker } from '../workouts/BodyMapPicker'
@@ -18,7 +18,7 @@ interface Props {
 // Room left for the sheet's own title and button.
 const SHEET_CHROME = 200
 
-function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; current?: ImportNewExercise | null; onSave: Props['onSave'] }) {
+function Body({ exercise, current, onSave, onClose, titleId }: { exercise: ImportPreviewExercise; current?: ImportNewExercise | null; onSave: Props['onSave']; onClose: () => void; titleId: string }) {
   const { t } = useTranslation()
   const { height } = useWindowDimensions()
   const start = current ?? exercise.new_guess
@@ -34,8 +34,9 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
   }
 
   return (
-    <View className="px-6">
-      <AppText variant="heading" headingLevel={2} className="mb-3 text-center">{t('settings.data.import.newExercise.title')}</AppText>
+    <View>
+      <SheetHead title={t('settings.data.import.newExercise.title')} titleId={titleId} onClose={onClose} />
+      <View className="px-[22px]">
       <ScrollView style={{ maxHeight: Math.max(240, height - SHEET_CHROME) }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View className="gap-4 pb-20">
           <View>
@@ -71,6 +72,7 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
         </View>
       </ScrollView>
       <SheetButton label={t('settings.data.import.newExercise.save')} variant="primary" onPress={save} />
+      </View>
     </View>
   )
 }
@@ -79,9 +81,10 @@ function Body({ exercise, current, onSave }: { exercise: ImportPreviewExercise; 
 // Its name is the file's own and is not editable here; equipment and category start from the
 // server's guess.
 export function ImportNewExerciseSheet({ exercise, current, onSave, onClose }: Props) {
+  const titleId = useId()
   return (
-    <Sheet open={exercise !== null} onClose={onClose}>
-      {exercise ? <Body key={exercise.source_name} exercise={exercise} current={current} onSave={onSave} /> : null}
+    <Sheet open={exercise !== null} onClose={onClose} labelledBy={titleId}>
+      {exercise ? <Body key={exercise.source_name} exercise={exercise} current={current} onSave={onSave} onClose={onClose} titleId={titleId} /> : null}
     </Sheet>
   )
 }

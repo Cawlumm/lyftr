@@ -49,7 +49,7 @@ export function ProgramPicker({ onSelect, onClose }: Props) {
   const subtitle = dayPickFor ? t('workouts.form.programPicker.pickDay') : t('workouts.form.programPicker.pickProgram')
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={dayPickFor ? () => setDayPickFor(null) : onClose}>
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={dayPickFor ? () => setDayPickFor(null) : onClose}>
       <View className="flex-1 items-center justify-center bg-black/60 px-4">
         {/* maxHeight is layout math NativeWind percentages don't cover reliably — inline. */}
         <View className={`w-full rounded-2xl border border-surface-border bg-surface-base ${Platform.OS === 'web' ? 'max-w-lg' : ''}`} style={{ maxHeight: '80%' }}>
