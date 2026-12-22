@@ -27,24 +27,6 @@ test.describe('Icon-only controls have accessible names', () => {
       await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible()
     })
   }
-
-  // The destructive ones matter most: a control that removes a set or an exercise is the
-  // worst thing to announce as an unnamed "button".
-  test('the workout form names its destructive controls', async ({ page }) => {
-    await page.goto('/workouts/new')
-
-    await page.getByRole('button', { name: /add exercise/i }).click()
-    await page.getByPlaceholder(/search exercises/i).fill('bench press')
-    // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
-    await page.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*bench press/i }).first().click()
-
-    // The Expo card names the exercise it removes ("Remove Bench Press with Chains"), which
-    // is more specific than the Vite page's generic "Remove exercise".
-    await expect(page.getByRole('button', { name: /^remove .*bench press/i }).first()).toBeVisible()
-    // Removing a set lives in the set's options sheet, behind a ⋮ that names the set and exercise.
-    await page.getByRole('button', { name: /^Set 1 options, .*bench press/i }).first().click()
-    await expect(page.getByRole('button', { name: 'Remove set' })).toBeVisible()
-  })
 })
 
 // WCAG 2.x A/AA and 2.2 AA. The structural scans leave colour contrast to its own block at the

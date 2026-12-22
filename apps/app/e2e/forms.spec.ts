@@ -12,7 +12,6 @@ import { WIDTH_GROUPS, sweepWidths } from './widths'
 // native, every screen is the phone's single column.
 const WORKOUT = 'E2E Forms Workout'
 const PROGRAM = 'E2E Forms Program'
-const KEYBOARD_WORKOUT = 'E2E Forms Keyboard'
 const SIDEBAR = 240
 const MAX_W_2XL = 672
 
@@ -20,7 +19,7 @@ let workoutId: number
 let programId: number
 let token: string
 
-const ours = (w: { name: string }) => [WORKOUT, KEYBOARD_WORKOUT].includes(w.name)
+const ours = (w: { name: string }) => w.name === WORKOUT
 
 test.beforeAll(async ({ request, workerAuth }) => {
   token = workerAuth.token
@@ -70,8 +69,6 @@ async function open(page: Page, path: string, width: number, height = 800) {
 
 // expo-router keeps earlier stack screens mounted but hidden, so only the visible one counts.
 const main = (page: Page) => page.getByRole('main').locator('visible=true')
-const field = (page: Page, placeholder: string) => page.getByPlaceholder(placeholder).locator('visible=true')
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).locator('visible=true')
 const box = async (l: Locator) => (await l.boundingBox())!
 const isFocused = (l: Locator) => l.evaluate(el => el === document.activeElement)
 
@@ -82,14 +79,6 @@ async function tabTo(page: Page, target: Locator) {
   }
   throw new Error('Tab never reached the target')
 }
-
-// The form's own scroller: the nearest ancestor of the name field that scrolls.
-const scrollTop = (page: Page) => field(page, 'e.g., Leg Day, Push Day').evaluate((el) => {
-  for (let n: HTMLElement | null = el.parentElement; n; n = n.parentElement) {
-    if (n.scrollHeight > n.clientHeight && /(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n.scrollTop
-  }
-  return -1
-})
 
 for (const widths of WIDTH_GROUPS) {
   test(`detail and form screens do not scroll horizontally at ${widths.join('/')}px`, async ({ page }, testInfo) => {
@@ -108,40 +97,6 @@ test('at 1280 every screen is a centred column no wider than max-w-2xl', async (
     expect(b.width, name).toBeLessThanOrEqual(MAX_W_2XL)
     expect(Math.abs(b.x + b.width / 2 - centre), name).toBeLessThanOrEqual(2)
   }
-})
-
-test('at 1280 the workout form puts name, date and duration on one row', async ({ page }) => {
-  await open(page, '/workouts/new', 1280)
-  const name = await box(field(page, 'e.g., Leg Day, Push Day'))
-  const date = await box(page.getByLabel('Pick date').locator('visible=true'))
-  const duration = await box(page.getByLabel('Duration in minutes').locator('visible=true'))
-  // Centres: the duration input sits inside its stepper, the others fill their boxes.
-  const mid = (b: { y: number; height: number }) => b.y + b.height / 2
-  expect(Math.abs(mid(name) - mid(date))).toBeLessThan(4)
-  expect(Math.abs(mid(date) - mid(duration))).toBeLessThan(4)
-  expect(name.x).toBeLessThan(date.x)
-  expect(date.x).toBeLessThan(duration.x)
-})
-
-test('at 1280 the form actions sit at the right, sized to their labels', async ({ page }) => {
-  await open(page, '/workouts/new', 1280)
-  const column = await box(main(page))
-  const cancel = await box(button(page, 'Cancel'))
-  const save = await box(button(page, 'Save workout'))
-  expect(Math.abs(cancel.y - save.y)).toBeLessThan(4)
-  expect(save.x).toBeGreaterThan(cancel.x)
-  expect(Math.abs(save.x + save.width - (column.x + column.width - 20))).toBeLessThanOrEqual(2)
-  expect(cancel.width).toBeLessThan(column.width / 3)
-})
-
-test('at 390 the form is the phone column: date under the name, actions sharing the row @mobile', async ({ page }) => {
-  await open(page, '/workouts/new', 390, 844)
-  const name = await box(field(page, 'e.g., Leg Day, Push Day'))
-  const date = await box(page.getByLabel('Pick date').locator('visible=true'))
-  expect(date.y).toBeGreaterThan(name.y + 30)
-  const cancel = await box(button(page, 'Cancel'))
-  const save = await box(button(page, 'Save workout'))
-  expect(Math.abs(cancel.width - save.width)).toBeLessThanOrEqual(2)
 })
 
 test('at 1280 every day of a program has its column, and a press picks it', async ({ page }) => {
@@ -169,49 +124,13 @@ test('exercises on both details are links to the exercise', async ({ page }) => 
   await expect(page).toHaveURL(`/workouts/${workoutId}`)
 })
 
-test('a failed save scrolls the form back to its alert', async ({ page }) => {
-  await open(page, '/workouts/new', 1280, 420)
-  await page.mouse.move(700, 250)
-  await page.mouse.wheel(0, 600)
-  await expect.poll(() => scrollTop(page)).toBeGreaterThan(0)
-  await button(page, 'Save workout').click()
-  await expect(page.getByRole('alert').locator('visible=true')).toHaveText('Workout name required')
-  await expect.poll(() => scrollTop(page)).toBe(0)
-})
-
-test('keyboard only: create a workout from the name field to Save', async ({ page, request }) => {
+test('keyboard only: log a past workout from the planned day', async ({ page, request }) => {
   await open(page, '/workouts/new', 1280)
-  const name = field(page, 'e.g., Leg Day, Push Day')
-  await tabTo(page, name)
-  await page.keyboard.type(KEYBOARD_WORKOUT)
-  await tabTo(page, page.getByLabel('Duration in minutes').locator('visible=true'))
-  await page.keyboard.type('45')
-  await tabTo(page, button(page, 'Add exercise'))
+  const planned = page.getByRole('button', { name: /, as planned$/ }).locator('visible=true').first()
+  await tabTo(page, planned)
   await page.keyboard.press('Enter')
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-  const search = dialog.getByPlaceholder(/Search exercises/)
-  await tabTo(page, search)
-  await page.keyboard.type('squat')
-  // Skip the Create row, which sits before or after the matches.
-  const result = dialog.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*squat/i }).first()
-  await expect(result).toBeVisible()
-  await tabTo(page, result)
-  await page.keyboard.press('Enter')
-  await expect(dialog).toBeHidden()
-  const reps = page.getByLabel('Set reps').locator('visible=true').first()
-  await tabTo(page, reps)
-  await page.keyboard.type('5')
-  await page.keyboard.press('Tab')
-  await expect(page.getByLabel('Set weight').locator('visible=true').first()).toBeFocused()
-  await page.keyboard.type('100')
-  await tabTo(page, button(page, 'Save workout'))
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/workouts$/)
-  const list = (await (await request.get(`${API_BASE}/workouts?limit=100`, { headers: { Authorization: `Bearer ${token}` } })).json()).data
-  const saved = (list.workouts ?? list).find((w: { name: string }) => w.name === KEYBOARD_WORKOUT)
-  expect(saved).toBeTruthy()
-  expect(saved.duration).toBe(45 * 60)
+  await expect(page).toHaveURL(/\/workouts\/\d+$/)
+  await request.delete(`${API_BASE}/workouts/${page.url().split('/').pop()}`, { headers: { Authorization: `Bearer ${token}` } })
 })
 
 for (const [name, width] of [
@@ -226,18 +145,3 @@ for (const [name, width] of [
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([])
   })
 }
-
-test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' })
-
-  test('a failed save jumps to the alert instead of scrolling smoothly', async ({ page }) => {
-    await open(page, '/workouts/new', 1280, 420)
-    await page.mouse.move(700, 250)
-    await page.mouse.wheel(0, 600)
-    await expect.poll(() => scrollTop(page)).toBeGreaterThan(0)
-    await button(page, 'Save workout').click()
-    await expect(page.getByRole('alert').locator('visible=true')).toBeVisible()
-    // No poll: under reduced motion the scroll is instant, so it is already at the top.
-    expect(await scrollTop(page)).toBe(0)
-  })
-})

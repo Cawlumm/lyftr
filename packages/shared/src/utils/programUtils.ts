@@ -59,13 +59,6 @@ export const sessionTitle = (session: Pick<ActiveSession, 'name' | 'plan'>): str
 export const allExercises = (program: Program): ProgramExercise[] =>
   (program.days ?? []).flatMap((d) => d.exercises ?? [])
 
-// Whether any day in a list has at least one exercise on a workout (non-rest)
-// day — the "is there anything to actually run" check the create/edit-program
-// forms use before letting the user submit. Structural rather than typed to
-// ProgramDay so it also accepts the day/exercise editors' local draft shape.
-export const hasWorkoutExercises = (days: { is_rest_day: boolean; exercises: unknown[] }[]): boolean =>
-  days.some((d) => !d.is_rest_day && d.exercises.length > 0)
-
 export const programExerciseCount = (program: Program): number => allExercises(program).length
 
 export const programSetCount = (program: Program): number =>

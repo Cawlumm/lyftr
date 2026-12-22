@@ -9,6 +9,7 @@ import { useTheme } from '../../theme/useTheme'
 
 const DATE = 56
 const COLUMN = 42
+const WIDEST = 76
 const ROWS = 6
 const CREAM = 3
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
@@ -37,7 +38,8 @@ export function Wall({ program, rounds, picked, onPick }: {
   const shown = all ? past : past.slice(0, ROWS - 1)
   // More days than fit beside the date scroll sideways together.
   const wide = width > 0 && dates + days.length * COLUMN > width
-  const column = wide || !width ? COLUMN : (width - dates) / Math.max(1, days.length)
+  // A program of one or two days is not spread over the page.
+  const column = wide || !width ? COLUMN : Math.min(WIDEST, (width - dates) / Math.max(1, days.length))
   const disc = Math.min(46, column - 6)
   const date = (day: string | undefined) => (day ? formatDay(day, 'monthDay') : '')
   const began = now?.began ?? now?.workouts[0]?.day
@@ -48,7 +50,7 @@ export function Wall({ program, rounds, picked, onPick }: {
         <AppText variant="caption" numberOfLines={1} color={current ? 'primary' : 'secondary'} className={current ? 'font-sans-heavy' : ''}>{label}</AppText>
       </View>
       {days.map((d, i) => (
-        <View key={d.key} {...HIDDEN} style={{ width: column }} className={`h-full items-center justify-center ${d.key === picked ? 'bg-surface-muted' : ''}`}>
+        <View key={d.key} {...HIDDEN} style={{ width: column }} className={`items-center justify-center self-stretch ${d.key === picked ? 'bg-surface-muted' : ''}`}>
           {cell(i)}
         </View>
       ))}

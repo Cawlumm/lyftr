@@ -473,8 +473,7 @@
     "saveFailed": "Failed to save",
     "todayChip": "TODAY",
     "rest": {
-      "timerOff": "Rest timer is off — turn it on in Settings",
-      "none": "No rest"
+      "timerOff": "Rest timer is off — turn it on in Settings"
     },
     "anonymousName": "there",
     "notes": "Notes",
@@ -921,35 +920,7 @@
       "backToPrograms": "Back to programs"
     },
     "form": {
-      "newTitle": "New program",
-      "summary": "{{days}} • {{exercises}} • {{sets}}",
-      "errors": {
-        "nameRequired": "Program name required",
-        "noDays": "Add at least one day",
-        "noExercises": "Add at least one exercise to a workout day"
-      },
       "createFailed": "Failed to create program",
-      "name": "Program name",
-      "namePlaceholder": "e.g., Push Pull Legs",
-      "notesPlaceholder": "Program description or goals…",
-      "days": "Days",
-      "daysHint": "Repeats in this order",
-      "saveProgram": "Save program",
-      "dayEditor": {
-        "emptyTitle": "No exercises yet",
-        "emptySubtitle": "Add an exercise to this day"
-      },
-      "daysEditor": {
-        "empty": "No days yet — add a workout or rest day below.",
-        "moveUpNumbered": "Move day {{number}} up",
-        "moveDownNumbered": "Move day {{number}} down",
-        "restPlaceholder": "Rest day {{number}}",
-        "workout": "Workout",
-        "rest": "Rest",
-        "remove": "Remove day",
-        "addWorkoutDay": "Add workout day",
-        "addRestDay": "Add rest day"
-      },
       "dayPicker": {
         "title": "Pick a day"
       }
@@ -1042,7 +1013,22 @@
       },
       "workouts_one": "{{count}} workout",
       "workouts_other": "{{count}} workouts",
-      "restShort": "Rest"
+      "restShort": "Rest",
+      "best": "A new best"
+    },
+    "new": {
+      "numbered": "Program {{n}}",
+      "make": "Make one for me",
+      "makeHint": "Three questions, a plan with your equipment",
+      "copy": "Copy one of mine",
+      "fromWorkout": "From a workout I did",
+      "fromWorkoutHint": "Any finished workout becomes a day",
+      "empty": "Start empty",
+      "emptyHint": "Days and exercises one by one",
+      "daysUnit": "days",
+      "build": "Make my program",
+      "noWorkouts": "No finished workout yet.",
+      "workoutsFailed": "Your workouts did not come."
     }
   },
   "food": {
@@ -1291,47 +1277,16 @@
       "noDays": "No days yet"
     },
     "form": {
-      "logTitle": "Log workout",
-      "summary": "{{exercises}} • {{sets}}",
-      "summaryWithWeight": "{{exercises}} • {{sets}} • {{weight}} {{unit}}",
       "errors": {
-        "nameRequired": "Workout name required",
-        "noExercises": "Add at least one exercise"
+        "nameRequired": "Workout name required"
       },
       "createFailed": "Failed to create workout",
       "name": "Workout name",
-      "namePlaceholder": "e.g., Leg Day, Push Day",
       "date": "Date",
       "duration": "Duration",
-      "notesPlaceholder": "How did it feel? Any PRs?",
-      "exercises": "Exercises",
-      "loadProgram": "Load program",
-      "addExerciseLabel": "Add exercise",
-      "removeNamed": "Remove {{name}}",
       "exerciseFallback": "exercise",
-      "exerciseNotesPlaceholder": "e.g., Felt good",
-      "restBetweenSets": "Rest between sets",
-      "set": "Set",
       "reps": "Reps",
-      "setWeightLabel": "Set weight",
-      "setRepsLabel": "Set reps",
-      "addSet": "Add set",
       "removeSet": "Remove set",
-      "note": "Note",
-      "addNoteLabel": "Add exercise note",
-      "removeNoteLabel": "Remove note",
-      "exerciseNotesLabel": "Exercise notes",
-      "saveWorkout": "Save workout",
-      "empty": {
-        "createTitle": "No exercises yet",
-        "createHint": "Add an exercise or load a program to start"
-      },
-      "durationField": {
-        "decrease": "Decrease duration",
-        "increase": "Increase duration",
-        "inputLabel": "Duration in minutes",
-        "unit": "min"
-      },
       "programPicker": {
         "title": "Load from program",
         "pickProgram": "Pick a program to pre-fill exercises",
@@ -1349,8 +1304,6 @@
       "distanceShort": "Dist ({{unit}})",
       "weightUnknown": "Weight",
       "weightShort": "Wt ({{unit}})",
-      "setTimeLabel": "Set time",
-      "setDistanceLabel": "Set distance",
       "timeHint": "Digits fill from the right: 130 = 1:30. You can also paste a clock like 1:30 or 1:05:00."
     },
     "active": {
@@ -1423,7 +1376,6 @@
       "position": "Superset {{letter}}, exercise {{position}} of {{total}}",
       "linkedA11y": "{{a}} and {{b}} are now a superset",
       "unlinkedA11y": "{{a}} and {{b}} are no longer a superset",
-      "restAfterRound": "Rest after round: {{rest}}",
       "movedUnlinked": "{{name}} moved to position {{position}} of {{count}} and unlinked from its superset",
       "subtitle": "Alternate sets · rest after each round",
       "round": "Round {{n}} of {{total}}",
@@ -1453,11 +1405,6 @@
     },
     "rest": {
       "off": "Off",
-      "custom": "Custom",
-      "stepDown5Spoken": "Minus 5 seconds",
-      "stepUp5Spoken": "Plus 5 seconds",
-      "secondsLabel": "Rest seconds",
-      "secondsUnit": "sec",
       "label": {
         "paused": "Paused",
         "over": "Rest over"
@@ -1589,6 +1536,14 @@
       "restName": "rest",
       "supersetNext": "Superset with {{name}}",
       "unlinkNext": "Split from {{name}}"
+    },
+    "past": {
+      "title": "A workout you did",
+      "startFrom": "Start from",
+      "planned": "{{name}}, as planned",
+      "lastTime": "{{name}}, as last time",
+      "programDay": "Another program day",
+      "nothing": "Nothing, I pick the exercises"
     }
   },
   "gym": {

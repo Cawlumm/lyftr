@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { workoutTitle,
-  apiErrorMessage, uuidV4, useTranslation, type EditableWorkout, type Program,
+  apiErrorMessage, dayOfWorkout, uuidV4, useTranslation, type EditableWorkout, type Program,
 } from '@lyftr/shared'
 import { Alert, AppText, Sheet, SheetHead, interactive } from '../../ui'
 import { client } from '../../../lib/lyftr'
@@ -10,14 +10,12 @@ export interface AddedDay { programId: number; programName: string; dayId: numbe
 
 // The workout's exercises as a new day of one of the programs: its working sets are the targets.
 async function addDay(program: Program, workout: EditableWorkout): Promise<AddedDay> {
-  const rows = workout.exercises.map((ex) => ({
-    client_id: uuidV4(),
+  const rows = dayOfWorkout(workout).exercises.map((ex) => ({
+    client_id: ex.key,
     exercise_id: ex.exercise_id,
-    notes: ex.notes ?? '',
+    notes: ex.notes,
     rest_seconds: ex.rest_seconds,
-    sets: ex.sets.filter((s) => !s.is_warmup).map((s) => ({
-      target_reps: s.reps, target_weight: s.weight, target_duration: s.duration ?? 0, target_distance: s.distance ?? 0,
-    })),
+    sets: ex.sets.map(({ target_reps, target_weight, target_duration, target_distance }) => ({ target_reps, target_weight, target_duration, target_distance })),
   }))
   const before = new Set((program.days ?? []).map((d) => d.id))
   const added = await client.programAPI.addDay(program.id, { client_id: uuidV4(), name: workoutTitle(workout) })

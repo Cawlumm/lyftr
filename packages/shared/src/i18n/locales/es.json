@@ -503,8 +503,7 @@
     "saveFailed": "No se pudo guardar",
     "todayChip": "HOY",
     "rest": {
-      "timerOff": "El temporizador de descanso está desactivado: actívalo en Ajustes",
-      "none": "Sin descanso"
+      "timerOff": "El temporizador de descanso está desactivado: actívalo en Ajustes"
     },
     "anonymousName": "usuario",
     "notes": "Notas",
@@ -954,35 +953,7 @@
       "backToPrograms": "Volver a programas"
     },
     "form": {
-      "newTitle": "Nuevo programa",
-      "summary": "{{days}} • {{exercises}} • {{sets}}",
-      "errors": {
-        "nameRequired": "El nombre del programa es obligatorio",
-        "noDays": "Agrega al menos un día",
-        "noExercises": "Agrega al menos un ejercicio a un día de entrenamiento"
-      },
       "createFailed": "No se pudo crear el programa",
-      "name": "Nombre del programa",
-      "namePlaceholder": "p. ej., Torso-Pierna",
-      "notesPlaceholder": "Descripción u objetivos del programa…",
-      "days": "Días",
-      "daysHint": "Se repiten en este orden",
-      "saveProgram": "Guardar programa",
-      "dayEditor": {
-        "emptyTitle": "Aún no hay ejercicios",
-        "emptySubtitle": "Agrega un ejercicio a este día"
-      },
-      "daysEditor": {
-        "empty": "Aún no hay días: agrega abajo un día de entrenamiento o de descanso.",
-        "moveUpNumbered": "Subir el día {{number}}",
-        "moveDownNumbered": "Bajar el día {{number}}",
-        "restPlaceholder": "Día de descanso {{number}}",
-        "workout": "Entrenamiento",
-        "rest": "Descanso",
-        "remove": "Quitar día",
-        "addWorkoutDay": "Día de entrenamiento",
-        "addRestDay": "Día de descanso"
-      },
       "dayPicker": {
         "title": "Elige un día"
       }
@@ -1078,7 +1049,22 @@
       "daysThen_many": "{{count}} días y vuelta a empezar. Hechos en esta vuelta: {{done}}.",
       "ready_many": "Listo para más en {{count}} ejercicios",
       "workouts_many": "{{count}} entrenos",
-      "restShort": "Libre"
+      "restShort": "Libre",
+      "best": "Un nuevo récord"
+    },
+    "new": {
+      "numbered": "Programa {{n}}",
+      "make": "Hazme uno",
+      "makeHint": "Tres preguntas, un plan con tu equipo",
+      "copy": "Copiar uno mío",
+      "fromWorkout": "De un entreno que hice",
+      "fromWorkoutHint": "Cualquier entreno terminado se vuelve un día",
+      "empty": "Empezar vacío",
+      "emptyHint": "Días y ejercicios uno a uno",
+      "daysUnit": "días",
+      "build": "Crear mi programa",
+      "noWorkouts": "Aún no hay entrenos terminados.",
+      "workoutsFailed": "No llegaron tus entrenos."
     }
   },
   "food": {
@@ -1333,47 +1319,16 @@
       "noDays": "Aún no hay días"
     },
     "form": {
-      "logTitle": "Registrar entrenamiento",
-      "summary": "{{exercises}} • {{sets}}",
-      "summaryWithWeight": "{{exercises}} • {{sets}} • {{weight}} {{unit}}",
       "errors": {
-        "nameRequired": "El nombre del entrenamiento es obligatorio",
-        "noExercises": "Agrega al menos un ejercicio"
+        "nameRequired": "El nombre del entrenamiento es obligatorio"
       },
       "createFailed": "No se pudo crear el entrenamiento",
       "name": "Nombre del entrenamiento",
-      "namePlaceholder": "p. ej., Día de piernas, Día de empuje",
       "date": "Fecha",
       "duration": "Duración",
-      "notesPlaceholder": "¿Cómo te sentiste? ¿Algún récord?",
-      "exercises": "Ejercicios",
-      "loadProgram": "Cargar programa",
-      "addExerciseLabel": "Agregar ejercicio",
-      "removeNamed": "Quitar {{name}}",
       "exerciseFallback": "ejercicio",
-      "exerciseNotesPlaceholder": "p. ej., Me sentí fuerte",
-      "restBetweenSets": "Descanso entre series",
-      "set": "N.º",
       "reps": "Reps",
-      "setWeightLabel": "Peso de la serie",
-      "setRepsLabel": "Repeticiones de la serie",
-      "addSet": "Agregar serie",
       "removeSet": "Quitar serie",
-      "note": "Nota",
-      "addNoteLabel": "Agregar nota del ejercicio",
-      "removeNoteLabel": "Quitar nota",
-      "exerciseNotesLabel": "Notas del ejercicio",
-      "saveWorkout": "Guardar entrenamiento",
-      "empty": {
-        "createTitle": "Aún no hay ejercicios",
-        "createHint": "Agrega un ejercicio o carga un programa para empezar"
-      },
-      "durationField": {
-        "decrease": "Disminuir duración",
-        "increase": "Aumentar duración",
-        "inputLabel": "Duración en minutos",
-        "unit": "min"
-      },
       "programPicker": {
         "title": "Cargar desde un programa",
         "pickProgram": "Elige un programa para rellenar los ejercicios",
@@ -1392,8 +1347,6 @@
       "distanceShort": "Dist. ({{unit}})",
       "weightUnknown": "Peso",
       "weightShort": "Peso ({{unit}})",
-      "setTimeLabel": "Tiempo de la serie",
-      "setDistanceLabel": "Distancia de la serie",
       "timeHint": "Los dígitos se rellenan desde la derecha: 130 = 1:30. También puedes pegar un reloj como 1:30 o 1:05:00."
     },
     "active": {
@@ -1470,7 +1423,6 @@
       "position": "Superserie {{letter}}, ejercicio {{position}} de {{total}}",
       "linkedA11y": "{{a}} y {{b}} ahora forman una superserie",
       "unlinkedA11y": "{{a}} y {{b}} ya no forman una superserie",
-      "restAfterRound": "Descanso tras la ronda: {{rest}}",
       "movedUnlinked": "{{name}} se movió a la posición {{position}} de {{count}} y se separó de su superserie",
       "subtitle": "Series alternadas · descanso tras cada ronda",
       "round": "Ronda {{n}} de {{total}}",
@@ -1501,11 +1453,6 @@
     },
     "rest": {
       "off": "No",
-      "custom": "Otro",
-      "stepDown5Spoken": "Menos 5 segundos",
-      "stepUp5Spoken": "Más 5 segundos",
-      "secondsLabel": "Segundos de descanso",
-      "secondsUnit": "s",
       "label": {
         "paused": "En pausa",
         "over": "Descanso terminado"
@@ -1645,6 +1592,14 @@
       "restName": "descanso",
       "supersetNext": "Superserie con {{name}}",
       "unlinkNext": "Separar de {{name}}"
+    },
+    "past": {
+      "title": "Un entreno que hiciste",
+      "startFrom": "Empezar desde",
+      "planned": "{{name}}, según el plan",
+      "lastTime": "{{name}}, como la última vez",
+      "programDay": "Otro día de un programa",
+      "nothing": "Nada, yo elijo los ejercicios"
     }
   },
   "gym": {

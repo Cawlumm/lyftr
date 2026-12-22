@@ -8,11 +8,11 @@ import { API_BASE as API } from './config'
 //
 // The name is random and not in the oedb stub's catalog, so the picker offers Create for it
 // and nothing else matches. The account is the worker's own, so no cleanup is needed.
-test('create a custom exercise from the picker, find it under Mine, archive it', async ({ page }) => {
+test('create a custom exercise from the picker, find it under Mine, archive it', async ({ page, request, workerAuth }) => {
   const name = `Zz Custom Lift ${Date.now().toString(36).toUpperCase()}`
 
   await page.goto('/workouts/new')
-  await page.getByRole('button', { name: 'Add exercise' }).locator('visible=true').first().click()
+  await page.getByRole('button', { name: 'Nothing, I pick the exercises' }).click()
 
   const picker = page.getByRole('dialog')
   await expect(picker).toBeVisible()
@@ -29,9 +29,10 @@ test('create a custom exercise from the picker, find it under Mine, archive it',
   await page.getByRole('radio', { name: 'Chest', exact: true }).click()
   await page.getByRole('button', { name: 'Create and add' }).click()
 
-  // Back on the workout form, the new exercise is in it.
-  await expect(page.getByRole('heading', { level: 1, name: 'New exercise' })).toHaveCount(0)
+  // The workout is logged with it and opens.
+  await expect(page).toHaveURL(/\/workouts\/\d+$/)
   await expect(page.getByText(name, { exact: true }).locator('visible=true').first()).toBeVisible()
+  await request.delete(`${API}/workouts/${page.url().split('/').pop()}`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })
 
   // Library: "Custom only" in the filter sheet lists it, with the badge, and counts as a filter.
   await page.goto('/workouts/exercises')

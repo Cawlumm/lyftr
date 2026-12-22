@@ -1,10 +1,14 @@
 import { useId } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { formatSet, shortExerciseName, useTranslation, weightShort, type EditableProgram, type ProgramOp } from '@lyftr/shared'
 import { AppText, Button, Sheet, SheetHead, interactive } from '../ui'
 import { Icon } from '../ui/Icon'
 import { Check, X } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
+import { DISCS } from '../progress/liftArt'
+
+// The plate of a best.
+const CREAM = 3
 
 /** The waiting new weights, taken or turned down one exercise at a time. */
 export function SuggestSheet({ open, program, unit, onClose, onChange }: {
@@ -40,8 +44,10 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
           const next = say(s.suggested_reps!, s.suggested_weight ?? s.target_weight)
           const keys = sets.map((x) => x.key)
           const numbers = sets.map((x) => x.set_number).join(', ')
+          const best = sets.some((x) => x.suggested_is_pr)
           return (
             <View key={row.key} className="min-h-16 flex-row items-center gap-1 py-1">
+              {best ? <Image source={DISCS[CREAM]} accessible accessibilityLabel={t('programs.page.best')} alt={t('programs.page.best')} style={{ width: 28, height: 28, marginRight: 6 }} /> : null}
               <View className="min-w-0 flex-1">
                 <AppText variant="bodySemibold">{name}</AppText>
                 <AppText variant="caption">
