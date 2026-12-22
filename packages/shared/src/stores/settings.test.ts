@@ -236,6 +236,120 @@ describe('settings store — a write that fails', () => {
   })
 })
 
+describe('settings store — saves that overlap', () => {
+  // Answers each save when the test says so, and keeps what a server would hold: one field at a time.
+  function slowServer(over: Partial<UserSettings> = {}) {
+    let row = serverSettings(over)
+    const waiting: { patch: Partial<UserSettings>; settle: (fail?: boolean) => Promise<void> }[] = []
+    const client = {
+      userAPI: {
+        getSettings: async () => row,
+        updateSettings: (patch: Partial<UserSettings>) =>
+          new Promise<UserSettings>((resolve, reject) => {
+            let answer: UserSettings | null = null
+            waiting.push({
+              patch,
+              settle: async (fail) => {
+                if (fail) reject(new Error('network'))
+                else {
+                  const { onboarding_done, ...fields } = patch as Partial<UserSettings> & { onboarding_done?: boolean }
+                  row = { ...row, ...fields, ...(onboarding_done ? { onboarded_at: '2026-01-01T00:00:00Z' } : {}) }
+                  answer = answer ?? row
+                  resolve(answer)
+                }
+                await flush()
+              },
+            })
+          }),
+      },
+    } as unknown as LyftrClient
+    return { client, waiting, row: () => row }
+  }
+  const loadedStore = async (client: LyftrClient) => {
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    return store
+  }
+
+  it('kg, then lb with the first answer late: lb stays, here and on the server', async () => {
+    const { client, waiting, row } = slowServer({ weight_unit: 'lbs' })
+    const store = await loadedStore(client)
+    const first = store.getState().update({ weight_unit: 'kg' })
+    const second = store.getState().update({ weight_unit: 'lbs' })
+    // The same field is not sent twice at once, or the server could end on the older one.
+    expect(waiting).toHaveLength(1)
+    await waiting[0].settle()
+    expect(store.getState().settings.weight_unit).toBe('lbs')
+    expect(waiting).toHaveLength(2)
+    await waiting[1].settle()
+    await Promise.all([first, second])
+    expect(store.getState().settings.weight_unit).toBe('lbs')
+    expect(row().weight_unit).toBe('lbs')
+  })
+
+  it('an older answer does not undo another field saved since, and neither waits for the other', async () => {
+    const { client, waiting } = slowServer({ calorie_target: 2000 })
+    const store = await loadedStore(client)
+    const unit = store.getState().update({ weight_unit: 'kg' })
+    const target = store.getState().update({ calorie_target: 2500 })
+    expect(waiting).toHaveLength(2)
+    // The unit's answer was written before the target reached the server.
+    await waiting[0].settle()
+    expect(store.getState().settings.calorie_target).toBe(2500)
+    await waiting[1].settle()
+    await Promise.all([unit, target])
+    expect(store.getState().settings).toMatchObject({ weight_unit: 'kg', calorie_target: 2500 })
+  })
+
+  it('a failed older save leaves the newer value, and a failed newer one goes back to what the server holds', async () => {
+    const { client, waiting } = slowServer({ calorie_target: 2000 })
+    const store = await loadedStore(client)
+    const first = store.getState().update({ calorie_target: 2200 }).catch(() => 'failed')
+    const second = store.getState().update({ calorie_target: 2500 }).catch(() => 'failed')
+    await waiting[0].settle(true)
+    expect(await first).toBe('failed')
+    expect(store.getState().settings.calorie_target).toBe(2500)
+    await waiting[1].settle(true)
+    expect(await second).toBe('failed')
+    expect(store.getState().settings.calorie_target).toBe(2000)
+  })
+
+  it('an answer that left before onboarding finished does not reopen it', async () => {
+    const { client, waiting } = slowServer({ onboarded_at: null })
+    const store = await loadedStore(client)
+    const unit = store.getState().update({ weight_unit: 'kg' })
+    const done = store.getState().update({ goal: 'build_muscle', onboarding_done: true })
+    await waiting[1].settle()
+    await waiting[0].settle()
+    await Promise.all([unit, done])
+    expect(store.getState().settings.onboarded_at).toBe('2026-01-01T00:00:00Z')
+  })
+
+  it('an answer for the account that signed out changes nothing for the next, and its queued save is not sent', async () => {
+    const { client, waiting } = slowServer({ weight_unit: 'lbs' })
+    const store = await loadedStore(client)
+    const first = store.getState().update({ weight_unit: 'kg' })
+    const second = store.getState().update({ weight_unit: 'lbs' }).catch(() => 'dropped')
+    store.getState().reset()
+    await waiting[0].settle()
+    await first
+    expect(await second).toBe('dropped')
+    expect(waiting).toHaveLength(1)
+    expect(store.getState().settings.weight_unit).toBe('lbs')
+  })
+
+  it('a change made before the first read lands survives it', async () => {
+    const { client, waiting } = slowServer({ weight_unit: 'lbs', calorie_target: 1800 })
+    const store = createSettingsStore(client, createMemoryStorage())
+    const change = store.getState().update({ weight_unit: 'kg' })
+    await store.getState().fetch()
+    expect(store.getState().settings).toMatchObject({ weight_unit: 'kg', calorie_target: 1800 })
+    await waiting[0].settle()
+    await change
+    expect(store.getState().settings.weight_unit).toBe('kg')
+  })
+})
+
 describe('settings store — a read that fails', () => {
   // Measured in a browser before this flag existed: with the GET failing, the settings
   // page rendered the DEFAULTS in its target inputs with no error, and pressing Save

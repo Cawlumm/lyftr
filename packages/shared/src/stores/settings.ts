@@ -126,6 +126,18 @@ export function createSettingsStore(
     }
   }
 
+  type Key = keyof types.UserSettings
+  // Saves can overlap, and on a bad connection their answers come back late or out of order. So the
+  // store knows, per field, what the server last confirmed (what a failed save falls back to) and
+  // which save is the newest; only that one may change the field when it settles.
+  let account = 0
+  let saves = 0
+  let confirmed: Partial<types.UserSettings> = {}
+  const newest = new Map<string, number>()
+  const sending = new Map<string, Promise<unknown>>()
+  const pick = (from: Partial<types.UserSettings>, keys: string[]) =>
+    Object.fromEntries(keys.filter((k) => k in from).map((k) => [k, from[k as Key]])) as Partial<types.UserSettings>
+
   return create<SettingsStore>((set, get) => ({
     settings: BASE_DEFAULTS,
     loaded: false,
@@ -158,8 +170,9 @@ export function createSettingsStore(
         // Awaiting the PATCH would put a write on the critical path of loading
         // settings — on a stalled connection every screen that gates on `loaded`
         // waits for a socket timeout instead of showing data already in hand.
+        confirmed = { ...s }
         set((state) => ({
-          settings: { ...s, ...prefs },
+          settings: { ...s, ...prefs, ...pick(state.settings, [...newest.keys()]) },
           loaded: true,
           loadFailed: false,
           onboardingGate: state.onboardingGate ?? ('onboarded_at' in s && s.onboarded_at === null),
@@ -170,6 +183,7 @@ export function createSettingsStore(
           // to kg mid-sync would silently revert, because the response carries the
           // pre-edit values for every other field.
           if (synced !== s) {
+            confirmed.timezone = synced.timezone
             set((state) => ({ settings: { ...state.settings, timezone: synced.timezone } }))
           }
         })
@@ -189,28 +203,56 @@ export function createSettingsStore(
     // Rethrows: the caller still has to say what happened. Rollback answers "what does
     // the app believe", not "does the user know".
     update: async (patch) => {
-      const before = get().settings
       // onboarding_done is a write-only instruction, not a field: the server answers it
       // with onboarded_at, and that response is what flips the route gate. Merging the
       // flag here would put a key in settings that no GET ever returns.
       const fields: Partial<types.UserSettings> = { ...patch }
       delete (fields as { onboarding_done?: boolean }).onboarding_done
+      const keys = Object.keys(fields)
+      const owner = account
+      const save = ++saves
+      const mine = () => keys.filter((k) => newest.get(k) === save)
+      for (const k of keys) {
+        // Its first save since the last answer: what is there now is what the server has.
+        if (!newest.has(k) && !(k in confirmed)) Object.assign(confirmed, pick(get().settings, [k]))
+        newest.set(k, save)
+      }
       set((state) => ({ settings: { ...state.settings, ...fields } }))
+
+      const send = async () => {
+        if (owner !== account) throw new Error('signed out')
+        return client.userAPI.updateSettings(patch)
+      }
+      // A field is never on its way twice, or the server could keep the older of the two.
+      const earlier = keys.flatMap((k) => sending.get(k) ?? [])
+      const answer = earlier.length > 0 ? Promise.all(earlier).then(send) : send()
+      const settled = answer.then(() => undefined, () => undefined)
+      for (const k of keys) sending.set(k, settled)
+
       try {
-        const updated = await client.userAPI.updateSettings(patch)
-        const prefs = await clientPrefs(storage)
-        set({
-          settings: { ...updated, ...prefs },
-          ...(patch.onboarding_done ? { debugReplayOnboarding: false } : {}),
+        const updated = await answer
+        if (owner !== account) return
+        Object.assign(confirmed, fields, pick(updated, keys))
+        set((state) => {
+          const { workout_layout, rest_enabled, rest_seconds_default } = state.settings
+          return {
+            settings: {
+              // Standing on defaults after a failed read: anything the server says is better.
+              ...(state.loadFailed ? { ...updated, workout_layout, rest_enabled, rest_seconds_default, ...pick(state.settings, [...newest.keys()]) } : state.settings),
+              ...pick(updated, mine()),
+              ...(patch.onboarding_done ? pick(updated, ['onboarded_at']) : {}),
+            },
+            ...(patch.onboarding_done ? { debugReplayOnboarding: false } : {}),
+          }
         })
       } catch (err) {
-        // Restore only the keys this patch touched: anything else may have been
-        // changed by another action while the write was in flight.
-        const rollback = Object.fromEntries(
-          Object.keys(fields).map((k) => [k, before[k as keyof types.UserSettings]]),
-        ) as Partial<types.UserSettings>
-        set((state) => ({ settings: { ...state.settings, ...rollback } }))
+        if (owner === account) set((state) => ({ settings: { ...state.settings, ...pick(confirmed, mine()) } }))
         throw err
+      } finally {
+        if (owner === account) {
+          for (const k of mine()) newest.delete(k)
+          for (const k of keys) if (sending.get(k) === settled) sending.delete(k)
+        }
       }
     },
 
@@ -239,7 +281,12 @@ export function createSettingsStore(
     // until the next settings fetch returns. A gym-mode user who reaches the active
     // workout screen inside that window is stuck in the list layout for the whole
     // session, because that election is a mount-only effect and never re-runs.
-    reset: () =>
+    reset: () => {
+      // Whatever is still on its way belongs to the account that just left.
+      account++
+      confirmed = {}
+      newest.clear()
+      sending.clear()
       set((state) => ({
         settings: {
           ...BASE_DEFAULTS,
@@ -251,6 +298,7 @@ export function createSettingsStore(
         loadFailed: false,
         onboardingGate: null,
         debugReplayOnboarding: false,
-      })),
+      }))
+    },
   }))
 }
