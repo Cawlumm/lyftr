@@ -49,6 +49,8 @@ type ExerciseFilter struct {
 	// exercises; without it a list is the catalog alone.
 	UserID int64
 	Mine   bool
+	// Yours narrows to what the caller has logged or made, the last logged first. Mine wins over it.
+	Yours bool
 }
 
 // offset converts the 1-based page into a SQL offset.
@@ -175,6 +177,13 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	if f.Mine {
 		q += " AND e.owner_user_id = ? AND e.archived_at IS NULL"
 		args = append(args, f.UserID)
+	} else if f.Yours {
+		// A row the catalog stopped listing stays for whoever has history on it.
+		q = sel + ` WHERE (e.id IN (SELECT we.exercise_id FROM workout_exercises we
+			JOIN workouts w ON w.id = we.workout_id WHERE w.user_id = ?)
+			OR (e.owner_user_id = ? AND e.archived_at IS NULL))
+			AND (e.owner_user_id IS NULL OR (e.owner_user_id = ? AND e.archived_at IS NULL))`
+		args = append(args, f.UserID, f.UserID, f.UserID)
 	} else {
 		q += " AND e.owner_user_id IS NULL"
 	}
@@ -184,8 +193,12 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 		args = append(args, like, locale, BaseLanguage(locale), like)
 	}
 	if f.MuscleGroup != "" {
-		q += " AND e.muscle_group = ?"
-		args = append(args, f.MuscleGroup)
+		// A comma-separated list is a body part: any of its muscles.
+		muscles := strings.Split(f.MuscleGroup, ",")
+		q += " AND e.muscle_group IN (?" + strings.Repeat(",?", len(muscles)-1) + ")"
+		for _, m := range muscles {
+			args = append(args, strings.TrimSpace(m))
+		}
 	}
 	if f.Category != "" {
 		q += " AND e.category = ?"
@@ -199,6 +212,10 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 	if f.Query != "" {
 		order = searchRank + ", " + localizedName + ", e.id"
 		args = append(args, f.Query, f.Query, f.Query)
+	} else if f.Yours && !f.Mine {
+		order = `(SELECT MAX(substr(w.started_at, 1, 19)) FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id
+			WHERE we.exercise_id = e.id AND w.user_id = ?) DESC, ` + order
+		args = append(args, f.UserID)
 	}
 	q += " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.offset())

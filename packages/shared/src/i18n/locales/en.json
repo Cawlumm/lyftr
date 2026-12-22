@@ -1793,7 +1793,19 @@
       "muscle": "Muscle",
       "equipment": "Equipment",
       "noMatchTitle": "No exercises match",
-      "noMatchBody": "Try another search or reset the filters."
+      "noMatchBody": "Try another search or reset the filters.",
+      "yours": "Yours",
+      "all": "All",
+      "chips": "Which exercises",
+      "show_one": "Show {{count}}",
+      "show_other": "Show {{count}}",
+      "showMore_one": "Show {{count}}+",
+      "showMore_other": "Show {{count}}+",
+      "oneMuscle": "One muscle of {{part}}",
+      "onlyMine": "Only my own exercises",
+      "yoursMark": "Yours",
+      "bestRow": "your best {{set}}, {{day}}",
+      "noSuchName": "Nothing in the library has this name"
     },
     "picker": {
       "catalogEmpty": {
@@ -1832,7 +1844,17 @@
       },
       "noInstructions": "No instructions for this exercise yet.",
       "musclesWorkedLabel": "Works {{primary}}; also {{secondary}}",
-      "musclesWorkedLabelOne": "Works {{primary}}"
+      "musclesWorkedLabelOne": "Works {{primary}}",
+      "muscles": "Muscles",
+      "howTo": "How to",
+      "also": "also {{list}}",
+      "showMuscles": "Show the muscles",
+      "addTo": "Add to {{day}}",
+      "added": "Added to {{day}}",
+      "addFailed": "Couldn't add it to your program",
+      "addToProgram": "Add to a program",
+      "log": "What you log: {{type}}",
+      "yours": "Yours"
     },
     "history": {
       "lastTime": "Last time · {{when}}",
@@ -1923,7 +1945,9 @@
         "notYet": "Not yet",
         "bestSet": "Best set",
         "mostTotal": "Most total",
-        "heaviestAdded": "Heaviest added"
+        "heaviestAdded": "Heaviest added",
+        "heading": "Heaviest for each number of reps",
+        "headingBw": "Your most reps"
       },
       "recent": {
         "title": "Recent workouts",
@@ -1956,7 +1980,19 @@
         "addedWeight": "+{{value}} {{unit}}"
       },
       "loading": "Loading your history",
-      "loadFailed": "Couldn't load your history"
+      "loadFailed": "Couldn't load your history",
+      "best": "your best",
+      "repsWord_one": "rep",
+      "repsWord_other": "reps",
+      "bestOn": "your best, {{day}}",
+      "perSide": "{{plates}} a side.",
+      "lastTimeRow": "Last time, {{day}}",
+      "times": "Every time",
+      "all": "All {{amount}}",
+      "moved": "How it moved",
+      "up": "Up {{amount}} since {{date}}",
+      "down": "Down {{amount}} since {{date}}",
+      "same": "The same as on {{date}}"
     },
     "custom": {
       "badge": "Custom",
@@ -2085,6 +2121,14 @@
       "scope": "Applies to sets you log from now on, including a workout in progress. Past workouts keep the values they were logged with.",
       "changed": "Tracking updated.",
       "changedInWorkout": "Tracking updated, including your workout in progress."
+    },
+    "part": {
+      "chest": "Chest",
+      "back": "Back",
+      "shoulders": "Shoulders",
+      "arms": "Arms",
+      "legs": "Legs",
+      "core": "Core"
     }
   },
   "home": {

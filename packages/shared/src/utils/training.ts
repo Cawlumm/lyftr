@@ -42,7 +42,8 @@ export const liftKindOf = (equipment: string | undefined): LiftKind => {
   return BODY_ONLY.has(eq) ? 'beads' : KINDS[eq] ?? 'other'
 }
 
-const liftKind = (b: ExerciseBests): LiftKind | null => {
+/** What a lift is drawn as; null when any drawing would claim something that did not happen. */
+export const liftKind = (b: Pick<ExerciseBests, 'equipment' | 'bodyweight' | 'heaviest'>): LiftKind | null => {
   const eq = equipmentOf(b.equipment ?? '')
   if (!b.bodyweight) return KINDS[eq] ?? 'other'
   // A bar or a stack with no weight noted would be drawn as something it was not.

@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
-import { exerciseFilterGroups, parseFilters } from '@lyftr/shared'
+import { parseFilters } from '@lyftr/shared'
 import { ExerciseBrowser } from '../../../src/components/workouts/ExerciseBrowser'
+import { browseGroups } from '../../../src/components/exercises/words'
 import { TrainHeader } from '../../../src/components/shell/TabHeader'
 
 // Read-only exercise catalogue, the Exercises part of Train. Lives in the workouts stack so
@@ -15,7 +16,7 @@ export default function WorkoutsExercises() {
     <ExerciseBrowser
       header={(add) => <TrainHeader part="exercises" action={add} />}
       initialQuery={first(params.q)?.trim() ?? ''}
-      initialFilters={parseFilters(exerciseFilterGroups({ includeMine: true }), (key) => first(params[key as keyof typeof params]) ?? null)}
+      initialFilters={parseFilters(browseGroups({ includeMine: true }), (key) => first(params[key as keyof typeof params]) ?? null)}
     />
   )
 }

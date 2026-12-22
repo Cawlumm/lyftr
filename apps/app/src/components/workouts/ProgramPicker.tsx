@@ -11,13 +11,15 @@ import { pickProgramDay } from '../programs/DayPickerSheet'
 interface Props {
   onSelect: (program: Program, day: ProgramDay) => void
   onClose: () => void
+  /** What the pick is for; without it, loading a program into the workout form. */
+  title?: string
 }
 
 // Port of web/components/ProgramPicker.tsx: a sheet with the
 // same two-step pick-a-program-then-pick-a-day flow (a single-workout-day program
 // skips the day step, same as web). One directed addition over web: a search field —
 // client-side name filter, since the program list is a single un-paginated fetch.
-export function ProgramPicker({ onSelect, onClose }: Props) {
+export function ProgramPicker({ onSelect, onClose, title: purpose }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
   const [programs, setPrograms] = useState<Program[]>([])
@@ -45,7 +47,7 @@ export function ProgramPicker({ onSelect, onClose }: Props) {
   // DayPickerSheet.tsx's pickProgramDay — reused here instead of re-branching it.
   const pickProgram = (p: Program) => pickProgramDay(p, onSelect, setDayPickFor)
 
-  const title = dayPickFor ? dayPickFor.name : t('workouts.form.programPicker.title')
+  const title = dayPickFor ? dayPickFor.name : purpose ?? t('workouts.form.programPicker.title')
   const subtitle = dayPickFor ? t('workouts.form.programPicker.pickDay') : t('workouts.form.programPicker.pickProgram')
 
   const { height } = useWindowDimensions()

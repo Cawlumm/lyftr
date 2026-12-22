@@ -22,7 +22,7 @@ const PULL_DISTANCE = 110
 const PULL_FAST = 24
 const PULL_VELOCITY = 0.5
 
-const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbell', dumbbell: 'dumbbell', cable: 'cable', machine: 'bench', 'e-z-curl-bar': 'ez-bar', bands: 'bands', 'body-only': 'bodyweight' }
+export const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbell', dumbbell: 'dumbbell', cable: 'cable', machine: 'bench', 'e-z-curl-bar': 'ez-bar', bands: 'bands', 'body-only': 'bodyweight' }
 
 const SIDES = ['front', 'back'] as const
 
@@ -57,7 +57,7 @@ function Muscles({ exercise }: { exercise: Exercise }) {
   )
 }
 
-function StepRow({ step, number, open, onToggle, onPlace }: {
+export function StepRow({ step, number, open, onToggle, onPlace }: {
   step: HowToStep
   /** Absent for a custom exercise's own lines. */
   number?: number

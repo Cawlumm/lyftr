@@ -18,10 +18,6 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
-jest.mock('./CustomBadge', () => {
-  const { Text } = require('react-native')
-  return { CustomBadge: () => <Text>Custom</Text> }
-}, { virtual: true })
 jest.mock('./MergeExerciseSheet', () => ({ MergeExerciseSheet: () => null }))
 jest.mock('./MuscleDiagram', () => ({ MuscleDiagram: () => null }))
 let mockSupported = true
@@ -31,9 +27,10 @@ jest.mock('@lyftr/shared', () => {
   return { ...actual, customExercises: () => mockSupported, customExercisePhotos: () => mockPhotos }
 })
 // The history block reads the server's capability flag; the unit tests assume a current server.
+let mockInfo: Record<string, boolean> = { exercise_history: true }
 jest.mock('../../lib/lyftr', () => {
   const actual = jest.requireActual('../../lib/lyftr')
-  return { ...actual, useServerInfo: () => ({ exercise_history: true }) }
+  return { ...actual, useServerInfo: () => mockInfo }
 })
 const mockPick = jest.fn()
 jest.mock('../../lib/exercisePhoto', () => ({
@@ -67,22 +64,22 @@ const load = async (ex: Exercise) => {
   await screen.findByText(ex.name)
 }
 
-beforeEach(() => { mockSupported = true; mockPhotos = true; mockPick.mockReset() })
+beforeEach(() => { mockInfo = { exercise_history: true }; mockSupported = true; mockPhotos = true; mockPick.mockReset() })
 afterEach(() => { jest.restoreAllMocks(); mockReplace.mockReset(); useWorkoutSession.getState().cancelSession() })
 
 describe('ExerciseDetailScreen custom exercises', () => {
-  it('leaves a catalog row exactly as before: no badge, no actions, Instructions', async () => {
+  it('gives a catalog row with nothing to change no menu', async () => {
     await load({ ...base, description: '1. Stand tall' })
-    expect(screen.queryByText('Custom')).toBeNull()
+    expect(screen.getByText('Calves, bodyweight')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Exercise actions' })).toBeNull()
-    expect(screen.getByText('Instructions')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'How to' })).toBeTruthy()
   })
 
-  it('shows the badge, the actions button and the same Instructions card for a custom row', async () => {
+  it('says a custom row is yours and gives it the menu', async () => {
     await load(customRow)
-    expect(screen.getByText('Custom')).toBeTruthy()
+    expect(screen.getByText('Calves, bodyweight, Yours')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Exercise actions' })).toBeTruthy()
-    expect(screen.getByText('Instructions')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'How to' })).toBeTruthy()
     expect(screen.queryByText('Notes')).toBeNull()
   })
 
@@ -96,7 +93,7 @@ describe('ExerciseDetailScreen custom exercises', () => {
   it('numbers the server\'s list, not the description', async () => {
     await load({ ...base, description: '1. Old text', instructions: ['First step', 'Second step'] })
     expect(screen.getByText(/First step/)).toBeTruthy()
-    expect(screen.getByText('2.')).toBeTruthy()
+    expect(screen.getByText('2')).toBeTruthy()
     expect(screen.queryByText(/Old text/)).toBeNull()
   })
 
@@ -253,22 +250,21 @@ describe('ExerciseDetailScreen large picture', () => {
 })
 
 describe('ExerciseDetailScreen history', () => {
-  it('shows how to do it and what it works before the lifter\'s own history', async () => {
+  it('leads one never done with the steps, then the muscles, and says nothing of history', async () => {
     await load(base)
-    expect(await screen.findByText('Your progress starts here')).toBeTruthy()
+    await waitFor(() => expect(client.exerciseAPI.getSummary).toHaveBeenCalled())
     const text = JSON.stringify(screen.toJSON())
-    const instructions = text.indexOf('Instructions')
-    const muscles = text.indexOf('Muscles worked')
-    expect(instructions).toBeGreaterThan(-1)
-    expect(instructions).toBeLessThan(muscles)
-    expect(muscles).toBeLessThan(text.indexOf('Your progress starts here'))
+    expect(text.indexOf('How to')).toBeGreaterThan(-1)
+    expect(text.indexOf('How to')).toBeLessThan(text.indexOf('"Muscles"'))
+    expect(screen.queryByText('Every time')).toBeNull()
+    expect(screen.queryByText('How it moved')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Start a workout with it' })).toBeTruthy()
   })
 
   it('no longer asks for the old prs and history endpoints', async () => {
     const prs = jest.spyOn(client.exerciseAPI, 'getPRs')
     const hist = jest.spyOn(client.exerciseAPI, 'getHistory')
     await load(base)
-    await screen.findByText('Your progress starts here')
     expect(prs).not.toHaveBeenCalled()
     expect(hist).not.toHaveBeenCalled()
   })
@@ -280,6 +276,49 @@ describe('ExerciseDetailScreen history', () => {
     expect(await screen.findByText("Couldn't load your history")).toBeTruthy()
     expect(screen.getByText('Soleus Slouch')).toBeTruthy()
     expect(screen.queryByText("Couldn't load this exercise")).toBeNull()
+  })
+})
+
+describe('ExerciseDetailScreen pinned button', () => {
+  it('starts a workout with the exercise when none is running', async () => {
+    await load(base)
+    await fireEvent.press(screen.getByRole('button', { name: 'Start a workout with it' }))
+    expect(useWorkoutSession.getState().session?.exercises.map((e) => e.exercise_id)).toEqual([5])
+    expect(mockPush).toHaveBeenCalledWith('/workouts/active')
+  })
+
+  it('adds it to the running workout and opens it', async () => {
+    useWorkoutSession.getState().startSession('W', [])
+    await load(base)
+    await fireEvent.press(screen.getByRole('button', { name: 'Add it to your workout' }))
+    expect(useWorkoutSession.getState().session?.exercises.map((e) => e.exercise_id)).toEqual([5])
+  })
+
+  it('only goes to the workout when it already has the exercise', async () => {
+    useWorkoutSession.getState().startSession('W', [{ exercise_id: 5, exercise: base, notes: '', sets: [] }])
+    await load(base)
+    await fireEvent.press(screen.getByRole('button', { name: 'Go to your workout' }))
+    expect(useWorkoutSession.getState().session?.exercises).toHaveLength(1)
+    expect(mockPush).toHaveBeenCalledWith('/workouts/active')
+  })
+
+  it('adds to the day that is up next, and Undo takes it out again', async () => {
+    mockInfo = { exercise_history: true, program_edits: true }
+    const day = { id: 2, name: 'Push A', is_rest_day: false, order_index: 0, exercises: [{ id: 90, exercise_id: 1, sets: [] }] }
+    jest.spyOn(client.programAPI, 'list').mockResolvedValue([{ id: 1, name: 'PPL', current_day_index: 0, days: [day] }] as never)
+    const add = jest.spyOn(client.programAPI, 'addExercises').mockImplementation(async (_p, _d, data) => ({
+      days: [{ ...day, exercises: [...day.exercises, { id: 91, exercise_id: 5, client_id: data.exercises[0].client_id, sets: [] }] }],
+    }) as never)
+    const remove = jest.spyOn(client.programAPI, 'removeExercise').mockResolvedValue({ days: [day] } as never)
+    await load(base)
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add to Push A' }))
+    expect(add).toHaveBeenCalledWith(1, 2, { exercises: [expect.objectContaining({ exercise_id: 5, sets: [{ target_reps: 0, target_weight: 0 }] })] })
+    // It is in the day now, so the button goes back to starting.
+    expect(await screen.findByRole('button', { name: 'Start a workout with it' })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 2, 91))
+    expect(await screen.findByRole('button', { name: 'Add to Push A' })).toBeTruthy()
   })
 })
 
@@ -352,28 +391,34 @@ describe('ExerciseDetailScreen photo', () => {
 
 describe('ExerciseDetailScreen tracking type', () => {
   const catalog: Exercise = { ...base, tracking_type: 'weight_reps', tracking_type_overridden: false }
+  const openLog = async (now: string) => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))
+    await fireEvent.press(await screen.findByText(`What you log: ${now}`))
+    await screen.findByRole('button', { name: 'Save' }, { timeout: 2000 })
+  }
 
   it('ExerciseDetailScreen: catalog exercise can change and reset its tracking type', async () => {
     const set = jest.spyOn(client.exerciseAPI, 'setTrackingType').mockResolvedValue({ ...catalog, tracking_type: 'time', tracking_type_overridden: true })
     const clear = jest.spyOn(client.exerciseAPI, 'clearTrackingType').mockResolvedValue(catalog)
     await load(catalog)
-    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await openLog('Weight and reps')
     expect(screen.queryByText('Reset to default')).toBeNull()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(set).toHaveBeenCalledWith(5, 'time'))
-    expect(await screen.findByRole('button', { name: 'Tracking: Time' })).toBeTruthy()
+    expect(await screen.findByText('Tracking updated.')).toBeTruthy()
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Time' }))
+    await openLog('Time')
     await fireEvent.press(await screen.findByRole('button', { name: 'Reset to default' }))
     await waitFor(() => expect(clear).toHaveBeenCalledWith(5))
-    expect(await screen.findByRole('button', { name: 'Tracking: Weight and reps' })).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))
+    expect(await screen.findByText('What you log: Weight and reps')).toBeTruthy()
   })
 
   it('ExerciseDetailScreen: the sheet says which sets change and that past workouts keep their values', async () => {
     await load(catalog)
-    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await openLog('Weight and reps')
     expect(await screen.findByText(/including a workout in progress\. Past workouts keep the values they were logged with/)).toBeTruthy()
   })
 
@@ -383,7 +428,7 @@ describe('ExerciseDetailScreen tracking type', () => {
       { exercise_id: 5, exercise: catalog, notes: '', sets: [{ set_number: 1, target_reps: 0, target_weight: 0, actual_reps: 5, actual_weight: 50, completed: true }] },
     ] as never)
     await load(catalog)
-    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await openLog('Weight and reps')
     await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Tracking updated, including your workout in progress.')).toBeTruthy()
@@ -395,7 +440,7 @@ describe('ExerciseDetailScreen tracking type', () => {
   it('ExerciseDetailScreen: outside a workout the confirmation does not mention one', async () => {
     jest.spyOn(client.exerciseAPI, 'setTrackingType').mockResolvedValue({ ...catalog, tracking_type: 'time', tracking_type_overridden: true })
     await load(catalog)
-    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await openLog('Weight and reps')
     await fireEvent.press(await screen.findByRole('radio', { name: 'Time' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Tracking updated.')).toBeTruthy()
@@ -404,22 +449,23 @@ describe('ExerciseDetailScreen tracking type', () => {
   it('ExerciseDetailScreen: override failure stays in the sheet', async () => {
     const set = jest.spyOn(client.exerciseAPI, 'setTrackingType').mockRejectedValue(new Error('boom'))
     await load(catalog)
-    await fireEvent.press(screen.getByRole('button', { name: 'Tracking: Weight and reps' }))
+    await openLog('Weight and reps')
     await fireEvent.press(await screen.findByRole('radio', { name: 'Distance and time' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(set).toHaveBeenCalled())
     expect(await screen.findByText("Can't reach the server right now.")).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Tracking: Weight and reps' })).toBeTruthy()
   })
 
-  it('ExerciseDetailScreen: custom exercise has no override row', async () => {
+  it('ExerciseDetailScreen: a custom exercise changes it in its own form', async () => {
     await load({ ...customRow, tracking_type: 'weight_reps' })
-    expect(screen.queryByRole('button', { name: /^Tracking:/ })).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))
+    await fireEvent.press(await screen.findByText('What you log: Weight and reps'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/workouts/exercise/5/edit'), { timeout: 2000 })
   })
 
-  it('has no row on a server that does not send the type', async () => {
+  it('offers no tracking on a server that does not send the type', async () => {
     await load(base)
-    expect(screen.queryByRole('button', { name: /^Tracking:/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Exercise actions' })).toBeNull()
   })
 })

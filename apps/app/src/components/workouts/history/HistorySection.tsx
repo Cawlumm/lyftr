@@ -1,102 +1,126 @@
+import { useEffect, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { apiErrorCode, exerciseHistory, formatNumber, isNotFound, formatSets, uiMessage, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
-import { AppText, Card, ErrorState, Skeleton, SkeletonStatRow, HistoryStatTile, interactive, linkProps } from '../../ui'
-import { Calendar, ChevronRight, Gauge, Trophy } from '../../ui/icons'
+import { apiErrorCode, exerciseHistory, formatNumber, isNotFound, uiMessage, useTranslation, workoutDay, type Exercise, type ExerciseSummary } from '@lyftr/shared'
+import { AppText, ErrorState, Skeleton, interactive, linkProps } from '../../ui'
 import { useServerInfo } from '../../../lib/lyftr'
-import { useTheme } from '../../../theme/useTheme'
-import { HistoryEmpty } from './HistoryEmpty'
-import { LastTimeRow } from './LastTimeRow'
+import { LiftStage, sidePlates, type Plates } from '../../exercises/LiftThing'
+import { SetPlates } from '../../exercises/SetPlates'
+import { usePlates } from '../../exercises/useDone'
+import { pastDay } from '../../exercises/words'
+import { setSpoken, setValue } from '../../progress/words'
 import { LegacyHistory } from './LegacyHistory'
 import { ProgressCard } from './ProgressCard'
 import { RecordsGrid } from './RecordsGrid'
-import { WorkoutRow } from './WorkoutRow'
-import { repsText, weightText } from './format'
+import { openWorkout, workoutHref } from './links'
 import { useExerciseHistory } from './useExerciseHistory'
 
-function Tiles({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
+// The best set really lifted: the thing it was, the numbers, and the day. A tap opens that workout.
+function Best({ exercise, summary, unit, plates }: { exercise: Exercise; summary: ExerciseSummary; unit: string; plates: Plates }) {
   const { t } = useTranslation()
   const best = summary.best_set
-  const bestSet = !best ? '—' : summary.bodyweight ? repsText(best.reps) : formatSets([{ weight: best.weight, reps: best.reps }], unit, false)
-  const second = summary.bodyweight
-    ? { label: t('exercises.history.tiles.totalReps'), value: summary.bodyweight_records?.best_total_reps ? repsText(summary.bodyweight_records.best_total_reps.value) : '—' }
-    : { label: t('exercises.history.tiles.estMax'), value: summary.est_1rm ? weightText(summary.est_1rm, unit) : '—' }
+  if (!best) return null
+  const lift = { best, of: { equipment: exercise.equipment, bodyweight: summary.bodyweight, heaviest: Math.max(best.weight, ...(summary.records ?? []).map((r) => r.weight ?? 0)) } }
+  const day = pastDay(workoutDay(best), t)
+  const side = sidePlates(lift, plates)
+  const caption = [t('exercises.history.bestOn', { day }), side.length ? t('exercises.history.perSide', { plates: side.map((p) => formatNumber(p, { decimals: 2 })).join(' + ') }) : ''].filter(Boolean).join('. ')
+  const href = workoutHref(best.workout_id)
   return (
-    <View className="flex-row gap-2.5">
-      <HistoryStatTile icon={Trophy} tone="gold" label={t('exercises.history.tiles.bestSet')} value={bestSet} />
-      <HistoryStatTile icon={Gauge} tone="brand" label={second.label} value={second.value} />
-      <HistoryStatTile icon={Calendar} label={t('exercises.history.tiles.workouts')} value={formatNumber(summary.workouts, { decimals: 0 })} />
+    <Pressable
+      testID="best-set"
+      {...linkProps(href, () => openWorkout(best.workout_id))}
+      accessibilityLabel={`${t('exercises.history.bestOn', { day })}: ${setSpoken(best, unit, t)}. ${t('exercises.history.openWorkout')}`}
+      className={`active:opacity-80 ${interactive('hover:opacity-90', { inset: true })}`}
+    >
+      <LiftStage lift={lift} plates={plates} />
+      <AppText variant="display" className="text-center text-[38px] leading-[44px]" style={{ fontVariant: ['tabular-nums'] }}>{setValue(best, summary.bodyweight, unit, t)}</AppText>
+      <AppText variant="body" color="secondary" className="text-center">{caption}</AppText>
+    </Pressable>
+  )
+}
+
+// Every recent time as plates, newest first, and the way to all of them.
+function Times({ summary, unit, listHref }: { summary: ExerciseSummary; unit: string; listHref: string }) {
+  const { t } = useTranslation()
+  const rows = summary.recent?.length ? summary.recent : summary.last ? [summary.last] : []
+  const amount = formatNumber(summary.workouts, { decimals: 0 })
+  const best = summary.best_set
+  return (
+    <View className="gap-1">
+      <View className="min-h-11 flex-row items-center justify-between gap-3">
+        <AppText variant="heading" headingLevel={2} className="min-w-0 shrink">{t('exercises.history.times')}</AppText>
+        <Pressable
+          {...linkProps(listHref, () => router.push(listHref as unknown as Href))}
+          accessibilityLabel={t('exercises.history.recent.seeAll', { count: summary.workouts, amount })}
+          className={`min-h-11 min-w-11 items-center justify-center px-1 active:opacity-70 ${interactive('hover:opacity-80')}`}
+        >
+          <AppText variant="bodySemibold" color="brand">{t('exercises.history.all', { amount })}</AppText>
+        </Pressable>
+      </View>
+      {rows.map((entry, i) => {
+        const day = pastDay(workoutDay(entry), t)
+        return (
+          <SetPlates
+            key={entry.workout_id}
+            day={day}
+            record={entry.is_record ? t('exercises.history.recent.record') : undefined}
+            sets={entry.sets}
+            best={best && best.workout_id === entry.workout_id ? entry.sets.findIndex((s) => s.reps === best.reps && Math.abs(s.weight - best.weight) < 0.005) : -1}
+            unit={unit}
+            href={workoutHref(entry.workout_id)}
+            label={[i === 0 ? t('exercises.history.lastTimeRow', { day }) : day, entry.name, entry.is_record ? t('exercises.history.recent.record') : ''].filter(Boolean).join(', ')}
+          />
+        )
+      })}
     </View>
   )
 }
 
-function Recent({ summary, unit, listHref }: { summary: ExerciseSummary; unit: string; listHref: string }) {
-  const { t } = useTranslation()
-  const { accent } = useTheme()
-  const rows = summary.recent ?? []
-  const more = summary.workouts > rows.length
-  const amount = formatNumber(summary.workouts, { decimals: 0 })
-  return (
-    <Card className="rounded-2xl pb-1.5">
-      <View className="mb-2 flex-row items-center justify-between gap-2">
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
-          <Calendar size={20} color={accent} />
-          <AppText variant="heading" numberOfLines={1} className="shrink">{t('exercises.history.recent.title')}</AppText>
-        </View>
-        <AppText variant="caption" color="muted" className="text-[13px]">
-          {summary.workouts === 1
-            ? t('exercises.history.recent.soFar', { count: summary.workouts, amount })
-            : t('exercises.history.recent.total', { count: summary.workouts, amount })}
-        </AppText>
-      </View>
-      {rows.map((entry, i) => (
-        <WorkoutRow key={entry.workout_id} entry={entry} unit={unit} bodyweight={summary.bodyweight} divider={i < rows.length - 1 || more} />
-      ))}
-      {more ? (
-        <Pressable
-          {...linkProps(listHref, () => router.push(listHref as unknown as Href))}
-          className={`min-h-[52px] flex-row items-center justify-center gap-1.5 active:opacity-70 ${interactive('hover:opacity-80')}`}
-        >
-          <AppText variant="bodySemibold" style={{ color: accent }}>{t('exercises.history.recent.seeAll', { count: summary.workouts, amount })}</AppText>
-          <ChevronRight size={16} color={accent} strokeWidth={2.5} />
-        </Pressable>
-      ) : null}
-    </Card>
-  )
-}
-
-// The block under an exercise's title: last time, three headline tiles, your progress, personal
-// records and recent workouts, or the one empty card. Its slot never changes: skeleton, error and
-// content all sit in the same place. A server without the history endpoints keeps the old cards.
-export function HistorySection({ exercise, unit, listHref }: { exercise: Exercise; unit: string; listHref: string }) {
+// What this person has done with the exercise: the best, every time, how it moved and the reps
+// table. Nothing at all for one never done: the page goes straight to how it is done. A server
+// without the history endpoints keeps the old cards.
+export function HistorySection({ exercise, unit, listHref, arrange, onNever }: {
+  exercise: Exercise
+  unit: string
+  listHref: string
+  /** Puts the two halves where a wide page wants them; without it they stand in one column. */
+  arrange?: (top: ReactNode, rest: ReactNode) => ReactNode
+  /** Whether this one was never done, once known: the page then leads with the steps. */
+  onNever?: (never: boolean) => void
+}) {
   const { t } = useTranslation()
   const info = useServerInfo()
+  const plates = usePlates()
   // Unknown info (the probe failed and is not retried) tries the new endpoints anyway; an older
   // server answers them with a bare 404 (its router has no such route, so no API error code).
   const supported = exerciseHistory(info)
   const h = useExerciseHistory(exercise.id, supported || info === null)
+  const never = h.summary.status === 'ready' && h.summary.data.workouts === 0
+  useEffect(() => { onNever?.(never) }, [never, onNever])
+  const place = arrange ?? ((top: ReactNode, rest: ReactNode) => (top || rest ? <View className="gap-6">{top}{rest}</View> : null))
 
-  if (info !== null && !supported) return <LegacyHistory exerciseId={exercise.id} unit={unit} />
-  if (h.summary.status === 'loading') return <HistorySkeleton />
+  if (info !== null && !supported) return <>{place(null, <LegacyHistory exerciseId={exercise.id} unit={unit} />)}</>
+  if (h.summary.status === 'loading') return <>{place(<HistorySkeleton />, null)}</>
   if (h.summary.status === 'error') {
     const cause = h.summary.error.cause
-    if (info === null && isNotFound(cause) && !apiErrorCode(cause)) return <LegacyHistory exerciseId={exercise.id} unit={unit} />
-    return (
-      <Card className="rounded-2xl">
-        <ErrorState title={t('exercises.history.loadFailed')} message={uiMessage(h.summary.error)} onRetry={h.retry} />
-      </Card>
-    )
+    if (info === null && isNotFound(cause) && !apiErrorCode(cause)) return <>{place(null, <LegacyHistory exerciseId={exercise.id} unit={unit} />)}</>
+    return <>{place(<ErrorState title={t('exercises.history.loadFailed')} message={uiMessage(h.summary.error)} onRetry={h.retry} />, null)}</>
   }
   const summary = h.summary.data
-  if (summary.workouts === 0) return <HistoryEmpty exercise={exercise} />
+  if (summary.workouts === 0) return <>{place(null, null)}</>
   return (
-    <View className="gap-4">
-      {summary.last ? <LastTimeRow entry={summary.last} unit={unit} bodyweight={summary.bodyweight} /> : null}
-      <Tiles summary={summary} unit={unit} />
-      <ProgressCard summary={summary} unit={unit} range={h.range} onRange={h.setRange} progress={h.progress} onRetry={h.retryProgress} />
-      <RecordsGrid summary={summary} unit={unit} />
-      <Recent summary={summary} unit={unit} listHref={listHref} />
-    </View>
+    <>
+      {place(
+        <View className="gap-4">
+          <Best exercise={exercise} summary={summary} unit={unit} plates={plates} />
+          <Times summary={summary} unit={unit} listHref={listHref} />
+        </View>,
+        <View className="gap-6">
+          <ProgressCard summary={summary} unit={unit} range={h.range} onRange={h.setRange} progress={h.progress} onRetry={h.retryProgress} />
+          <RecordsGrid summary={summary} unit={unit} />
+        </View>,
+      )}
+    </>
   )
 }
 
@@ -104,9 +128,9 @@ function HistorySkeleton() {
   const { t } = useTranslation()
   return (
     <View className="gap-4" accessibilityLabel={t('exercises.history.loading')} accessibilityLiveRegion="polite">
+      <Skeleton height={140} radius={16} />
       <Skeleton height={72} radius={16} />
-      <SkeletonStatRow />
-      <Skeleton height={380} radius={16} />
+      <Skeleton height={260} radius={16} />
     </View>
   )
 }

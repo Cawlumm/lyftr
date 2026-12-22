@@ -58,6 +58,8 @@ export interface ServerInfo {
   synced_preferences?: boolean
   // Optional: an older server has no /stats/bests, /workouts/summaries or /programs/:id/rounds.
   best_sets?: boolean
+  // Optional: an older server has no /exercises?yours=true and takes one muscle_group only.
+  exercise_yours?: boolean
   workout_summaries?: boolean
   program_rounds?: boolean
 }
@@ -639,10 +641,12 @@ export function createClient(
       // Only the signed-in user's own exercises, from the server's own table. Without it
       // the list is the catalog alone, so the two are fetched and shown apart.
       mine?: boolean
+      // What the user has logged or made, the last logged first (ServerInfo.exercise_yours).
+      yours?: boolean
     }) => {
-      const { mine, ...rest } = params ?? {}
+      const { mine, yours, ...rest } = params ?? {}
       return api.get<{ data: types.Exercise[] }>('/exercises', {
-        params: { limit: DEFAULT_EXERCISE_PAGE_SIZE, ...rest, ...(mine ? { mine: 'true' } : {}) },
+        params: { limit: DEFAULT_EXERCISE_PAGE_SIZE, ...rest, ...(mine ? { mine: 'true' } : {}), ...(yours ? { yours: 'true' } : {}) },
         ...listTimeout(params?.limit),
       }).then(unwrap)
     },

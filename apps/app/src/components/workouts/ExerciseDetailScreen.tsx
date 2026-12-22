@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, View } from 'react-native'
+import { Image, Platform, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { LinearGradient } from 'expo-linear-gradient'
-import { Archive, ArchiveRestore, ArrowLeft, Camera, ChevronRight, Dumbbell, ImagePlus, Merge, MoreVertical, Trash2 } from '../ui/icons'
+import Body, { type Slug } from 'react-native-body-highlighter'
+import { Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Dumbbell, ImagePlus, Merge, MoreHorizontal, Play, Plus, Repeat, Trash2 } from '../ui/icons'
 import Animated, {
   Easing,
   cancelAnimation,
@@ -18,12 +18,15 @@ import {
   customExercises,
   uiMessage,
   exerciseSteps,
+  dayLabel,
+  hasEquipmentToShow,
+  howToSteps,
   trackingTypeOf,
   type Exercise,
   type UiMessage, useTranslation
 } from '@lyftr/shared'
-import { interactive, PRESS, TOUCH_MIN, touchTarget } from '../ui/interaction'
-import { ActionSheet, AppText, Button, CollapsibleChips, ErrorState, IconButton, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
+import { interactive, PRESS, TOUCH_MIN } from '../ui/interaction'
+import { ActionSheet, AppText, Button, ErrorState, Menu, Screen, scrollBleed, Toast, editAction, linkProps, type SheetAction } from '../ui'
 import { Sky } from '../ui/Sky'
 import { MuscleDiagram } from './MuscleDiagram'
 import { HistorySection } from './history/HistorySection'
@@ -33,21 +36,24 @@ import { cameraSupported, uploadPart, type PhotoSource } from '../../lib/exercis
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
 import { usePhotoPicker } from '../../hooks/usePhotoPicker'
 import { useTheme } from '../../theme/useTheme'
-import { equipmentLabel, categoryLabel } from '../../utils/exerciseUtils'
-import { MuscleBadge } from './MuscleBadge'
+import { equipmentLabel, muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
 import { useTabBarInset } from '../shell/barLayout'
-import { CustomBadge } from './CustomBadge'
 import { ExerciseImage } from './ExerciseImage'
 import { ExerciseMotion } from './ExerciseMotion'
-import { InstructionSteps } from './InstructionSteps'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
 import { TrackingTypeSheet } from './TrackingTypeSheet'
+import { OBJECT_FOR, StepRow } from './HowTo'
+import { ProgramPicker } from './ProgramPicker'
+import { bodyFigure, withRest } from './bodyFigure'
+import { OBJECT_IMAGES } from '../ui/objects/images'
+import { useStartWithExercise } from '../exercises/useStartWithExercise'
+import { useDueDay, type Due } from '../exercises/useDueDay'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 
-// An exercise's page: muscles worked (front/back diagram), image, tags, other muscles, history
-// (last time, records, progress, recent workouts) and instructions. On one of your own exercises it also edits, changes
-// the photo, archives (undone from the toast) and merges into another.
+// An exercise's page: the movement in the sky, the name, what you have done with it (history/),
+// the muscles and the steps, with one button pinned at the foot. Tracking, the program and, on one of
+// your own, edit, photo, merge and put away are in the menu.
 //
 // This is the SHARED screen body: it's mounted by a thin route in every tab stack that
 // links to an exercise (workouts/exercise/[id] + programs/exercise/[id]). Duplicating the
@@ -55,22 +61,60 @@ import { useDisplayUnit } from '../../lib/useUnitKnown'
 // — pushing a workouts-tab route from the programs tab jumps tabs and strands the back
 // stack. `backFallback` is where a deep-link with no history returns to (its own tab root).
 
-const PHOTO_BACK_HIT = touchTarget(40, 40)
+// The movement is three wide to two high, the whole frame, and no taller than this.
+const MOST_PICTURE = 320
 
-// Over the hero photo: a white arrow on a dark scrim, which reads on any picture.
-function PhotoBackButton({ label, onPress }: { label: string; onPress: () => void }) {
+// Back and the menu: on a picture they sit in light discs, which read on any photo.
+function RoundButton({ label, onPress, disc, disabled, children }: { label: string; onPress: () => void; disc: boolean; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={PHOTO_BACK_HIT.style}
-      className={`absolute left-4 top-3 ${PRESS.control} ${PHOTO_BACK_HIT.outer}`}
-    >
-      <View className={`h-10 w-10 items-center justify-center rounded-full bg-black/40 group-active/hit:bg-black/60 ${PHOTO_BACK_HIT.inner}`}>
-        <ArrowLeft size={20} color="#ffffff" />
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} className={`h-11 w-11 items-center justify-center rounded-full ${disc ? 'bg-surface-base/85' : ''} ${disabled ? 'opacity-40' : ''} ${PRESS.control} ${interactive('hover:opacity-80')}`}>
+      {children}
+    </Pressable>
+  )
+}
+
+// The working muscles on a figure small enough to stand beside the name; a tap goes to the large ones.
+function SmallFigure({ exercise, label, onPress }: { exercise: Exercise; label: string; onPress: () => void }) {
+  const { isDark } = useTheme()
+  const figure = bodyFigure(isDark)
+  const data = muscleToBodySlugs(exercise.muscle_group).map((slug) => ({ slug: slug as Slug, intensity: 2 }))
+  if (data.length === 0) return null
+  const back = ['lats', 'middle-back', 'lower-back', 'traps', 'glutes', 'hamstrings', 'triceps'].includes(exercise.muscle_group)
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID="small-figure" className={`min-h-11 min-w-11 items-center justify-center ${PRESS.control} ${interactive('hover:opacity-80')}`}>
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+        <Body data={withRest(data, figure.rest)} side={back ? 'back' : 'front'} scale={0.18} colors={figure.colors} defaultFill={figure.rest} border="none" />
       </View>
     </Pressable>
+  )
+}
+
+// The how-to's steps, each cut to its first sentence; a tap unfolds one.
+function Steps({ exercise, answered, addHref, onAdd }: { exercise: Exercise; answered: boolean; addHref?: string; onAdd?: () => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
+  const steps = howToSteps(exerciseSteps(exercise), exercise.is_custom)
+  // While the running workout's copy stands in, missing steps are "not known yet", not "none".
+  if (steps.length === 0 && !answered) return null
+  const toggle = (i: number) => setOpen((o) => {
+    const next = new Set(o)
+    if (!next.delete(i)) next.add(i)
+    return next
+  })
+  return (
+    <View>
+      <AppText variant="heading" headingLevel={2} className="mb-1">{t('exercises.detail.howTo')}</AppText>
+      {steps.map((step, i) => (
+        <StepRow key={`${i}:${step.first}`} step={step} number={exercise.is_custom ? undefined : i + 1} open={open.has(i)} onToggle={() => toggle(i)} onPlace={() => {}} />
+      ))}
+      {steps.length > 0 ? null : addHref && onAdd ? (
+        <Pressable {...linkProps(addHref, onAdd)} className={`min-h-[44px] justify-center ${interactive('hover:opacity-80')}`}>
+          <AppText variant="bodySemibold" color="brand">{t('exercises.custom.addInstructions')}</AppText>
+        </Pressable>
+      ) : (
+        <AppText variant="body" color="muted">{t('exercises.detail.noInstructions')}</AppText>
+      )}
+    </View>
   )
 }
 
@@ -127,6 +171,12 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const canManage = customExercises(serverInfo)
   const photosOn = customExercisePhotos(serverInfo)
   const pickPhoto = usePhotoPicker()
+  const { width: windowWidth } = useWindowDimensions()
+  const scroll = useRef<ScrollViewInstance>(null)
+  const musclesAt = useRef(0)
+  const restAt = useRef(0)
+  const [never, setNever] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const heroPhoto = useExercisePhoto(exercise?.id ?? 0, 'full', exercise?.photo_id)
@@ -141,6 +191,10 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     setToast({ variant: 'success', title: t('exercises.custom.merge.done', { from: merged }) })
     router.setParams({ merged: undefined })
   }, [merged, t])
+
+  const start = useStartWithExercise(exercise)
+  const addable = !!serverInfo?.program_edits && !!exercise && !exercise.archived
+  const due = useDueDay(addable && !session, Number(exerciseId))
 
   useEffect(() => {
     const id = Number(exerciseId)
@@ -264,8 +318,37 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     ...(cameraSupported ? [{ label: t('exercises.custom.photo.take'), icon: Camera, onPress: () => { void changePhoto('camera') } }] : []),
   ]
   const editPath = `${detailPath(exercise.id)}/edit`
+  const openEdit = () => router.push(editPath as unknown as Href)
+
+  const addTo = async (target: Due) => {
+    const name = dayLabel(target.day, target.day.order_index)
+    try {
+      const undo = await due.add(target)
+      setToast({
+        variant: 'success',
+        title: t('exercises.detail.added', { day: name }),
+        action: { label: t('common.undo'), onPress: () => { setToast(null); void undo().catch((err) => setToast({ variant: 'error', title: apiErrorMessage(err, t('exercises.detail.addFailed')) })) } },
+      })
+    } catch (err) {
+      setToast({ variant: 'error', title: apiErrorMessage(err, t('exercises.detail.addFailed')) })
+    }
+  }
+  // The pinned button: the running workout first, then the day that is up next, else a workout of its own.
+  const toDue = !start.running ? due.due : null
+  const primary = exercise.merged_into_id ? null : toDue
+    ? { title: t('exercises.detail.addTo', { day: due.name }), icon: Plus, run: () => { void addTo(toDue) } }
+    : { title: t(start.labelKey), icon: start.running ? Plus : Play, run: start.run }
+  // A catalog exercise's tracking type is changed here (a custom one's is in its form). Not offered
+  // by a server that does not send it: it has no endpoint to save to.
+  const canTrack = !custom && exercise.tracking_type !== undefined
+  const trackingLabel = t(TRACKING_TYPE_OPTIONS.find((o) => o.value === trackingTypeOf(exercise))?.labelKey ?? 'exercises.tracking.option.weight_reps')
   const menuActions: SheetAction[] = [
-    editAction(() => router.push(editPath as unknown as Href)),
+    ...(toDue ? [{ label: t(start.labelKey), icon: Play, onPress: start.run }] : []),
+    ...(addable ? [{ label: t('exercises.detail.addToProgram'), icon: BookOpen, onPress: () => setPicking(true) }] : []),
+    ...(canTrack ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: () => setTrackingOpen(true) }] : []),
+    ...(!showActions ? [] : [
+    editAction(openEdit),
+    ...(exercise.tracking_type !== undefined ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: openEdit }] : []),
     { label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) },
     ...(photosOn ? [
       { label: t(exercise.photo_id ? 'exercises.custom.photo.replace' : 'exercises.custom.photo.add'), icon: ImagePlus, onPress: () => setSourceOpen(true) },
@@ -274,56 +357,27 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
     exercise.archived
       ? { label: t('exercises.custom.actions.unarchive'), icon: ArchiveRestore, onPress: () => { void setArchived(false) } }
       : { label: t('exercises.custom.actions.archive'), icon: Archive, onPress: () => { void setArchived(true) } },
+    ]),
   ]
-  // The ⋮ trigger: on a photo it sits on a dark scrim with a white glyph so it reads on any picture,
-  // elsewhere it is the usual bordered box. 44px either way.
-  const kebab = (hero: boolean) => (
-    <View className={`h-11 w-11 items-center justify-center rounded-xl ${hero ? 'bg-black/55' : 'border border-surface-border bg-surface-muted'}`}>
-      <MoreVertical size={20} color={hero ? '#ffffff' : colors.txMuted} />
-    </View>
-  )
   // The web gets the anchored dropdown the cards use; a phone gets the sheet, with the exercise it acts on in its header.
-  const actionsButton = (hero = false) => {
-    if (!showActions) return null
+  const actionsButton = (disc: boolean) => {
+    if (menuActions.length === 0) return null
     const busy = archiving || photoBusy
+    const dots = <MoreHorizontal size={22} color={colors.txPrimary} />
     return Platform.OS === 'web' ? (
       <Menu
         label={t('exercises.custom.actions.menu')}
         items={menuActions.map((a) => ({ label: a.label, icon: a.icon, destructive: a.destructive, onSelect: a.onPress }))}
         disabled={busy}
-        className="rounded-xl"
+        className="rounded-full"
       >
-        {kebab(hero)}
+        <View className={`h-11 w-11 items-center justify-center rounded-full ${disc ? 'bg-surface-base/85' : ''}`}>{dots}</View>
       </Menu>
     ) : (
-      <Pressable accessibilityRole="button" accessibilityLabel={t('exercises.custom.actions.menu')} disabled={busy} onPress={() => setMenuOpen(true)} className={`${PRESS.control} ${busy ? 'opacity-40' : ''}`}>
-        {kebab(hero)}
-      </Pressable>
+      <RoundButton label={t('exercises.custom.actions.menu')} onPress={() => setMenuOpen(true)} disc={disc} disabled={busy}>{dots}</RoundButton>
     )
   }
-  // A catalog exercise's tracking type is changed here (a custom one's is in its form). Not offered
-  // by a server that does not send it: it has no endpoint to save to.
-  const canTrack = !custom && exercise.tracking_type !== undefined
-  const trackingLabel = t(TRACKING_TYPE_OPTIONS.find((o) => o.value === trackingTypeOf(exercise))?.labelKey ?? 'exercises.tracking.option.weight_reps')
-  const trackingRow = canTrack ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${t('exercises.tracking.label')}: ${trackingLabel}`}
-      onPress={() => setTrackingOpen(true)}
-      style={{ minHeight: TOUCH_MIN }}
-      className={`flex-row items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface-raised px-4 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
-    >
-      <AppText variant="label" color="muted">{t('exercises.tracking.label')}</AppText>
-      <View className="flex-1 flex-row items-center justify-end gap-1.5">
-        <AppText variant="bodySemibold" numberOfLines={1} className="shrink">{trackingLabel}</AppText>
-        <ChevronRight size={16} color={colors.txMuted} />
-      </View>
-    </Pressable>
-  ) : null
-  const trackingSheet = canTrack ? (
-    <TrackingTypeSheet exercise={exercise} open={trackingOpen} onClose={() => setTrackingOpen(false)} onChanged={trackingChanged} />
-  ) : null
-  const overlays = showActions ? (
+  const overlays = (
     <>
       {Platform.OS !== 'web' ? (
         <ActionSheet
@@ -331,58 +385,88 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
           onClose={() => setMenuOpen(false)}
           header={
             <View className="flex-row items-center gap-3">
-              <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" />
+              <ExerciseImage sky url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" />
               <View className="flex-1">
-                <AppText variant="subheading" numberOfLines={1}>{exercise.name}</AppText>
-                <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">{t('exercises.custom.badgeLabel')}</AppText>
+                <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
+                {custom ? <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">{t('exercises.custom.badgeLabel')}</AppText> : null}
               </View>
             </View>
           }
           actions={menuActions}
         />
       ) : null}
-      <ActionSheet open={sourceOpen} title={t('exercises.custom.photo.sourceTitle')} subtitle={exercise.name} actions={sourceActions} onClose={() => setSourceOpen(false)} />
-      <MergeExerciseSheet
-        source={exercise}
-        open={merging}
-        onClose={() => setMerging(false)}
-        onMerged={(result) => { setMerging(false); router.replace({ pathname: detailPath(result.into.id), params: { merged: exercise.name } } as unknown as Href) }}
-      />
+      {picking ? (
+        <ProgramPicker title={t('exercises.detail.addToProgram')} onClose={() => setPicking(false)} onSelect={(program, day) => { setPicking(false); void addTo({ program, day }) }} />
+      ) : null}
+      {showActions ? (
+        <>
+          <ActionSheet open={sourceOpen} title={t('exercises.custom.photo.sourceTitle')} subtitle={exercise.name} actions={sourceActions} onClose={() => setSourceOpen(false)} />
+          <MergeExerciseSheet
+            source={exercise}
+            open={merging}
+            onClose={() => setMerging(false)}
+            onMerged={(result) => { setMerging(false); router.replace({ pathname: detailPath(result.into.id), params: { merged: exercise.name } } as unknown as Href) }}
+          />
+        </>
+      ) : null}
+      {canTrack ? <TrackingTypeSheet exercise={exercise} open={trackingOpen} onClose={() => setTrackingOpen(false)} onChanged={trackingChanged} /> : null}
     </>
-  ) : null
-  // Outside the custom-only overlays: a catalog exercise's tracking change is confirmed here too.
+  )
   const toastView = toast ? <Toast variant={toast.variant} title={toast.title} action={toast.action} onDismiss={() => setToast(null)} /> : null
 
-  const equipLabel = equipmentLabel(exercise.equipment)
-
-  // A custom exercise's own picture replaces the catalog image; while it loads the hero's space is
-  // held so the page does not jump, and a failed load drops back to the no-image layout.
+  // A custom exercise's own picture replaces the catalog movement; while it loads its space is held
+  // so the page does not jump, and a failed load leaves the thing it is done with.
   const hasOwnPhoto = !!exercise.photo_id
-  const hasImage = hasOwnPhoto ? !heroPhoto.failed : !!exercise.image_url && !imgFailed
+  const lost = hasOwnPhoto ? heroPhoto.failed : imgFailed
+  const hasImage = !lost && (hasOwnPhoto || !!exercise.image_url)
   const heroSource = hasOwnPhoto ? (heroPhoto.uri ? { uri: heroPhoto.uri } : undefined) : { uri: exercise.image_url }
   const heroEnd = hasOwnPhoto ? undefined : exercise.image_url_end
+  const object = OBJECT_IMAGES[OBJECT_FOR[exercise.equipment] ?? 'kettlebell']
 
-  const backButton = <IconButton icon={ArrowLeft} label={t('common.back')} variant="ghost" size="md" onPress={goBack} className="-ml-2.5" />
-  // Title + identity badges (muscle group + equipment + category, grouped).
-  const titleBlock = (
-    <View>
-      <AppText variant="title">{exercise.name}</AppText>
-      <View className="mt-2 flex-row flex-wrap items-center gap-2">
-        {custom ? <CustomBadge pill /> : null}
-        <MuscleBadge muscle={exercise.muscle_group} pill />
-        {equipLabel && exercise.equipment !== 'other' ? (
-          <View className="rounded-full border border-surface-border bg-surface-muted px-3 py-1">
-            <AppText variant="caption" color="secondary">{equipLabel}</AppText>
-          </View>
-        ) : null}
-        {exercise.category ? (
-          <View className="rounded-full border border-brand-500/20 bg-brand-500/10 px-3 py-1">
-            <AppText variant="caption" className="capitalize" style={{ color: accent }}>{categoryLabel(exercise.category)}</AppText>
-          </View>
-        ) : null}
+  const bar = (disc: boolean) => (
+    <View pointerEvents="box-none" className="flex-row items-center justify-between px-3 py-1">
+      <RoundButton label={t('common.back')} onPress={goBack} disc={disc}><ArrowLeft size={22} color={colors.txPrimary} /></RoundButton>
+      {actionsButton(disc)}
+    </View>
+  )
+  const picture = (column: boolean) => (hasImage ? (
+    <View testID="exercise-top">
+      {/* The box is the photo's own shape, so nothing of it is cut off. */}
+      <View className={column ? 'w-full overflow-hidden rounded-3xl' : 'w-full'} style={{ aspectRatio: 3 / 2, maxHeight: MOST_PICTURE }}>
+        {heroSource ? <ExerciseMotion sky framed={column} source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-full w-full" /> : null}
       </View>
+      {column ? null : <View pointerEvents="box-none" className="absolute left-0 right-0 top-1">{bar(true)}</View>}
+    </View>
+  ) : (
+    <View testID="exercise-top">
+      {column ? null : bar(false)}
+      <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="items-center">
+        <Image source={object} resizeMode="contain" style={{ width: 150, height: 150 }} />
+      </View>
+    </View>
+  ))
+
+  const equipment = hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : null
+  const what = [muscleChipLabel(exercise.muscle_group), equipment?.toLocaleLowerCase(), custom ? t('exercises.detail.yours') : null].filter(Boolean).join(', ')
+  const toMuscles = () => scroll.current?.scrollTo({ y: restAt.current + musclesAt.current, animated: true })
+  const name = (
+    <View className="gap-3">
+      {lost ? <AppText variant="caption" color="secondary">{t('workouts.howTo.noSignalOnly')}</AppText> : null}
+      <View className="flex-row items-start gap-3">
+        <View className="min-w-0 flex-1">
+          <AppText variant="title">{exercise.name}</AppText>
+          <AppText variant="body" color="secondary" >{what}</AppText>
+        </View>
+        <SmallFigure exercise={exercise} label={t('exercises.detail.showMuscles')} onPress={toMuscles} />
+      </View>
+      {showActions && photosOn && !exercise.photo_id ? (
+        <Pressable onPress={() => setSourceOpen(true)} accessibilityRole="button" className={`min-h-11 flex-row items-center gap-2 self-start ${PRESS.control}`}>
+          <Camera size={18} color={accent} />
+          <AppText variant="bodySemibold" color="brand">{t('workouts.howTo.addPhoto')}</AppText>
+        </Pressable>
+      ) : null}
       {custom && exercise.archived ? (
-        <View className="mt-3 rounded-xl border border-surface-border bg-surface-muted px-3 py-2.5">
+        <View className="rounded-2xl border border-surface-border bg-surface-muted px-3 py-2.5">
           <AppText variant="caption" color="secondary">
             {exercise.merged_into_id ? t('exercises.custom.mergedNote') : t('exercises.custom.archivedNote')}
           </AppText>
@@ -409,66 +493,46 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       ) : null}
     </View>
   )
-  const musclesCard = (
-    <View className="rounded-2xl border border-surface-border bg-surface-raised p-4">
-      <AppText variant="label" color="muted" className="mb-3">{t('exercises.detail.musclesWorked')}</AppText>
+  const muscles = muscleToBodySlugs(exercise.muscle_group).length ? (
+    <View onLayout={(e) => { musclesAt.current = e.nativeEvent.layout.y }}>
+      <AppText variant="heading" headingLevel={2} className="mb-2">{t('exercises.detail.muscles')}</AppText>
       <MuscleDiagram exercise={exercise} />
     </View>
-  )
-  const secondaryBlock = exercise.secondary_muscles?.length > 0 ? (
-    <View>
-      <AppText variant="label" color="muted" className="mb-2">{t('exercises.detail.alsoWorks')}</AppText>
-      <View className="flex-row flex-wrap items-center gap-1.5">
-        <CollapsibleChips compact items={exercise.secondary_muscles} renderChip={(m) => <MuscleBadge key={m} muscle={m} wide />} />
-      </View>
+  ) : null
+  const steps = <Steps exercise={exercise} answered={answered} addHref={showActions ? editPath : undefined} onAdd={showActions ? openEdit : undefined} />
+  // One never done: how it is done comes first.
+  const after = never ? <>{steps}{muscles}</> : <>{muscles}{steps}</>
+  // The button that is pinned waits only to know what it is called; its room is held meanwhile.
+  const action = primary ? (
+    <View className="min-h-[52px]">
+      {due.ready || start.running ? <Button title={primary.title} icon={primary.icon} onPress={primary.run} /> : null}
     </View>
   ) : null
-  // After the how-to: what the exercise is comes first, then the lifter's own numbers. Being below
-  // the static content, the block can load without moving anything above it.
-  const historyBlock = (
-    <HistorySection exercise={exercise} unit={shownUnit} listHref={`${detailPath(exercise.id)}/workouts`} />
-  )
-  // While the running workout's copy stands in, missing steps are "not known yet", not "none".
-  const steps = exerciseSteps(exercise)
-  const instructionsCard = steps.length === 0 && !answered ? null : (
-    <InstructionSteps
-      steps={steps}
-      numbered={!exercise.is_custom}
-      addHref={showActions ? editPath : undefined}
-      onAdd={showActions ? () => router.push(editPath as unknown as Href) : undefined}
-    />
+  const history = (arrange: (top: React.ReactNode, rest: React.ReactNode) => React.ReactNode) => (
+    <HistorySection exercise={exercise} unit={shownUnit} listHref={`${detailPath(exercise.id)}/workouts`} onNever={setNever} arrange={arrange} />
   )
 
-  // Wide web: the reference (photo, muscles) on the left and the lifter's own numbers and the
-  // how-to on the right, under one title row, instead of a phone column stretched to the window.
+  // Wide web: what it is about and its button on the left, what belongs to it on the right.
   if (wide) {
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
         <Sky page />
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 + barInset }}>
-          <View className="mx-auto w-full max-w-6xl gap-6 px-5 py-6">
-            <View className="flex-row items-start gap-3">
-              <View className="pt-1">{backButton}</View>
-              <View className="flex-1">{titleBlock}</View>
-              {actionsButton()}
-            </View>
-            <View className="flex-row items-start gap-6">
-              <View className="gap-5" style={{ flexGrow: 5, flexShrink: 1, flexBasis: 0 }}>
-                {hasImage ? (
-                  <ExerciseMotion source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-72 w-full rounded-2xl bg-surface-muted" />
-                ) : null}
-                {musclesCard}
-                {secondaryBlock}
+        <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 + barInset }}>
+          <View className="mx-auto w-full max-w-6xl px-5 py-4">
+            {bar(false)}
+            {history((top, rest) => (
+              <View className="flex-row items-start gap-8">
+                <View className="gap-5" style={{ flexGrow: 6, flexShrink: 1, flexBasis: 0 }}>
+                  {picture(true)}{name}{top}{action}
+                </View>
+                <View className="gap-6" style={{ flexGrow: 6, flexShrink: 1, flexBasis: 0 }} onLayout={(e) => { restAt.current = e.nativeEvent.layout.y }}>
+                  {rest}{after}
+                </View>
               </View>
-              <View className="gap-5" style={{ flexGrow: 7, flexShrink: 1, flexBasis: 0 }}>
-                {trackingRow}
-                {instructionsCard}
-                {historyBlock}
-              </View>
-            </View>
+            ))}
           </View>
         </ScrollView>
-        {overlays}{trackingSheet}{toastView}
+        {overlays}{toastView}
       </SafeAreaView>
     )
   }
@@ -476,46 +540,16 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
       <Sky page />
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
-        {/* Hero image — full-bleed, with an overlaid back button (mirrors the gym
-            exercise-info treatment). Falls back to a plain back row when there's no photo. */}
-        {hasImage ? (
-          <View>
-            <ExerciseMotion source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-64 w-full bg-surface-muted" />
-            {/* Top scrim so the white back chevron reads on any photo. */}
-            <LinearGradient
-              colors={['rgba(0,0,0,0.45)', 'transparent']}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 96 }}
-              pointerEvents="none"
-            />
-            <PhotoBackButton label={t('common.back')} onPress={goBack} />
-            {showActions ? <View className="absolute right-3 top-2">{actionsButton(true)}</View> : null}
-          </View>
-        ) : null}
-
-        <View className="gap-5 px-5 py-4">
-          {/* Back row only when there's no hero image to host the button. */}
-          {!hasImage ? (
-            <View className="flex-row items-center justify-between">
-              {backButton}
-              {showActions ? <View style={{ marginRight: -8 }}>{actionsButton()}</View> : null}
-            </View>
-          ) : null}
-
-          {titleBlock}
-
-          {trackingRow}
-
-          {instructionsCard}
-
-          {musclesCard}
-
-          {secondaryBlock}
-
-          {historyBlock}
+      <ScrollView ref={scroll} style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+        {picture(false)}
+        <View className="gap-4 px-5 pt-2" onLayout={(e) => { restAt.current = e.nativeEvent.layout.y }}>
+          {name}
+          {history((top, rest) => (top || rest ? <>{top}{rest}</> : null))}
+          {after}
         </View>
       </ScrollView>
-      {overlays}{trackingSheet}{toastView}
+      {action ? <View className="px-5 pt-2" style={{ paddingBottom: 8 + barInset, maxWidth: windowWidth }}>{action}</View> : null}
+      {overlays}{toastView}
     </SafeAreaView>
   )
 }

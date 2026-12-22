@@ -1,0 +1,65 @@
+import { memo } from 'react'
+import { Image, Pressable, View, useWindowDimensions } from 'react-native'
+import { router, type Href } from 'expo-router'
+import { hasEquipmentToShow, useTranslation, type Exercise } from '@lyftr/shared'
+import { AppText, COMPACT_MAX_FONT_SCALE, interactive, linkProps } from '../ui'
+import { ChevronRight } from '../ui/icons'
+import { PRESS } from '../ui/interaction'
+import { useTheme } from '../../theme/useTheme'
+import { equipmentLabel, muscleChipLabel } from '../../utils/exerciseUtils'
+import { ExerciseImage } from '../workouts/ExerciseImage'
+import { OBJECT_FOR } from '../workouts/HowTo'
+import { OBJECT_IMAGES } from '../ui/objects/images'
+import { LiftThing, type Lift, type Plates } from './LiftThing'
+
+export const exercisePath = (id: number) => `/workouts/exercise/${id}`
+
+/** What this person has done with an exercise, already in their notation. */
+export interface Done {
+  value: string
+  spoken: string
+  day: string
+  lift?: Lift
+}
+
+// Picture, name, and either your best with its day and what it is done with, or muscle and
+// equipment. Memoised: a keystroke in the search box must not re-render hundreds of rows.
+export const ExerciseRow = memo(function ExerciseRow({ exercise, done, plates, card = false }: {
+  exercise: Exercise
+  done?: Done
+  plates: Plates
+  /** In the wide grid a row is a card of its own. */
+  card?: boolean
+}) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const { fontScale, width } = useWindowDimensions()
+  const equipment = hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment).toLocaleLowerCase() : null
+  const what = [exercise.is_custom ? t('exercises.browse.yoursMark') : null, muscleChipLabel(exercise.muscle_group), equipment].filter(Boolean).join(', ')
+  const label = [exercise.name, exercise.is_custom ? t('exercises.custom.badge') : null, muscleChipLabel(exercise.muscle_group), equipment, done ? t('exercises.browse.bestRow', { set: done.spoken, day: done.day }) : null].filter(Boolean).join(', ')
+  // At large text, or on a narrow window, the name takes the room the drawing had.
+  const drawn = !!done?.lift && fontScale <= COMPACT_MAX_FONT_SCALE && width >= 350
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      {...linkProps(exercisePath(exercise.id), () => router.push(exercisePath(exercise.id) as unknown as Href))}
+      className={`min-h-[72px] flex-row items-center gap-3 py-2 ${card
+        ? `${PRESS.card} rounded-2xl border border-surface-border bg-surface-raised px-3 ${interactive('hover:border-brand-500/40')}`
+        : `${PRESS.row} ${interactive('hover:bg-surface-muted/60', { inset: true })}`}`}
+    >
+      <ExerciseImage sky url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" fallback={exercise.is_custom ? (
+        // One of your own with no photo stands as the thing it is done with.
+        <View className="h-14 w-14 items-center justify-center rounded-xl bg-brand-500/10">
+          <Image source={OBJECT_IMAGES[OBJECT_FOR[exercise.equipment] ?? 'kettlebell']} resizeMode="contain" style={{ width: 46, height: 46 }} />
+        </View>
+      ) : undefined} />
+      <View className="min-w-0 flex-1">
+        <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
+        <AppText variant="body" color="secondary" className="text-[14px]" numberOfLines={2}>
+          {done ? <><AppText variant="bodySemibold" className="text-[14px]">{done.value}</AppText>{`, ${done.day}`}</> : what}
+        </AppText>
+      </View>
+      {drawn ? <LiftThing lift={done!.lift!} plates={plates} /> : done ? null : <ChevronRight size={16} color={colors.txMuted} />}
+    </Pressable>
+  )
+})
