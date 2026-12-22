@@ -6,6 +6,7 @@ import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES } from '../ui/brand'
 import { SKY } from '../ui/objects/hues'
 import { PLANK } from '../dashboard/rackArt'
+import { SHARE_FONT } from '../share/fonts'
 import { ART, BAR, SHELF_INK } from './liftArt'
 import { ROW, barScale, barShapes, stillShapes, type Shape, type TowerLayout } from './liftLayout'
 import type { RackRow } from './LiftRack'
@@ -21,7 +22,9 @@ const HEAD = 70
 const FOOT = 44
 const NAMES = 22
 const ROW_H = NAMES + ROW.tall.box
-const FONT = 'Helvetica, Arial, sans-serif'
+// The mark and the wordmark as they were drawn (218 by 96), side by side.
+const MARK = 26
+const WORD = { w: 59, h: 26 }
 // How a picture that is not its box's shape is laid in: the post from its top, the mascot whole.
 const FROM_TOP = 'xMidYMin slice'
 const WHOLE = 'xMidYMid meet'
@@ -46,8 +49,8 @@ const Drawn = ({ shapes }: { shapes: Shape[] }) => (
   </>
 )
 
-// A size that keeps a line on the card (Helvetica averages 0.56 of its size a character).
-const fit = (text: string, base: number) => Math.min(base, Math.floor((CARD_W - 40) / (Math.max(1, [...text].length) * 0.56)))
+// A size that keeps a line on the card (the type averages 0.57 of its size a character).
+const fit = (text: string, base: number) => Math.min(base, Math.floor((CARD_W - 40) / (Math.max(1, [...text].length) * 0.57)))
 
 function Card({ height, title, children }: { height: number; title: string; children: ReactNode }) {
   const { isDark, colors } = useTheme()
@@ -69,9 +72,10 @@ function Card({ height, title, children }: { height: number; title: string; chil
       </Defs>
       <Rect x={0} y={0} width={CARD_W} height={height} fill={colors.base} />
       <Rect x={0} y={0} width={CARD_W} height={height} fill="url(#tr-sky)" />
-      <SvgText x={20} y={44} fontFamily={FONT} fontWeight="700" fontSize={fit(title, 25)} fill={colors.txPrimary}>{title}</SvgText>
+      <SvgText x={20} y={44} fontFamily={SHARE_FONT.display} fontSize={fit(title, 25)} fill={colors.txPrimary}>{title}</SvgText>
       {children}
-      <SvgText x={20} y={height - 16} fontFamily={FONT} fontWeight="700" fontSize={19} fill={colors.txPrimary}>lyftr</SvgText>
+      <Picture image={BRAND_IMAGES.logoMark as number} x={20} y={height - MARK - 10} w={MARK} h={MARK} fit={WHOLE} />
+      <Picture image={(isDark ? BRAND_IMAGES.wordmarkWhite : BRAND_IMAGES.wordmarkNavy) as number} x={20 + MARK + 6} y={height - WORD.h - 10} w={WORD.w} h={WORD.h} fit={WHOLE} />
     </Svg>
   )
 }
@@ -87,8 +91,8 @@ export function BarsCard({ title, rows }: { title: string; rows: RackRow[] }) {
         {[POST.inset, RACK_W - POST.inset - POST.w].map((x) => <Picture key={x} image={ART.post} x={x} y={0} w={POST.w} h={rack} fit={FROM_TOP} />)}
         {rows.map((r, i) => (
           <G key={r.key} transform={`translate(0 ${i * ROW_H})`}>
-            <SvgText x={46} y={16} fontFamily={FONT} fontWeight="700" fontSize={14} fill={colors.txPrimary}>{[...r.name].length > 22 ? `${[...r.name].slice(0, 21).join('')}…` : r.name}</SvgText>
-            <SvgText x={RACK_W - 46} y={16} textAnchor="end" fontFamily={FONT} fontWeight="700" fontSize={16} fill={colors.txPrimary}>{r.value}</SvgText>
+            <SvgText x={46} y={16} fontFamily={SHARE_FONT.bold} fontSize={14} fill={colors.txPrimary}>{[...r.name].length > 22 ? `${[...r.name].slice(0, 21).join('')}…` : r.name}</SvgText>
+            <SvgText x={RACK_W - 46} y={16} textAnchor="end" fontFamily={SHARE_FONT.display} fontSize={16} fill={colors.txPrimary}>{r.value}</SvgText>
             <G transform={`translate(0 ${NAMES})`}>
               <Drawn shapes={r.draw.kind === 'bar' ? barShapes(r.draw.on, RACK_W, size.line, z) : stillShapes(r.draw, RACK_W, size, isDark)} />
             </G>

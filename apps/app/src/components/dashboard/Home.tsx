@@ -3,7 +3,7 @@ import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensi
 import { router } from 'expo-router'
 import {
   displayWeight, formatDate, formatElapsed, formatNumber, hasOwnTargets, nameInitial,
-  sessionTitle, todayStr, uiMessage, upcomingDayLabel, useElapsedSeconds, useTranslation, weightShort, workoutDay, formatDay,
+  sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, scrollBleed, Toast, touchTarget } from '../ui'
 import { Apple, CloudOff, Scale } from '../ui/icons'
@@ -29,7 +29,7 @@ import { Rack, rackSize } from './Rack'
 import { useBuildPlan } from './useBuildPlan'
 import { hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
-import { daySummary, homeDay, rackWeek, workingSets } from './week'
+import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
 
@@ -85,10 +85,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
           quiet: other,
         }
       }
-      // When the next one is, as far as the person ever said.
-      const when = !state.on || state.on <= today ? t('home.day.next', { next: name })
-        : upcomingDayLabel(state.on) === t('common.day.tomorrow') ? t('home.day.nextTomorrow', { next: name })
-          : t('home.day.nextOn', { next: name, day: formatDay(state.on, 'weekdayLong') })
+      const when = nextWhen(state.on, today, name, t)
       if (state.mode === 'weekDone') {
         return {
           title: t('home.day.weekDone', { count: state.count }),

@@ -326,3 +326,9 @@ export function howToSteps(steps: readonly string[], custom = false): HowToStep[
     return [{ first, more, tip: tip.charAt(0).toLocaleUpperCase() + tip.slice(1) }]
   })
 }
+
+/**
+ * A catalogue name as a list has room for it: the grip that is the usual one is left unsaid
+ * ("Barbell Bench Press - Medium Grip"). Other grips stay: they are another lift.
+ */
+export const shortExerciseName = (name: string): string => name.replace(/\s+-\s+Medium Grip$/i, '')

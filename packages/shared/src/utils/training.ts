@@ -36,6 +36,12 @@ const KINDS: Record<string, LiftKind> = {
 }
 const equipmentOf = (equipment: string) => equipment.trim().toLowerCase()
 
+/** What an exercise is drawn as, from its equipment; one done with the body alone is beads. */
+export const liftKindOf = (equipment: string | undefined): LiftKind => {
+  const eq = equipmentOf(equipment ?? '')
+  return BODY_ONLY.has(eq) ? 'beads' : KINDS[eq] ?? 'other'
+}
+
 const liftKind = (b: ExerciseBests): LiftKind | null => {
   const eq = equipmentOf(b.equipment ?? '')
   if (!b.bodyweight) return KINDS[eq] ?? 'other'
@@ -188,6 +194,20 @@ const USUAL_DAYS = ['push', 'pull', 'legs']
 // "Push A" and "Push B" are one kind of day. A workout does not say which program day it was.
 const dayKind = (name: string) => name.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
 
+/**
+ * A colour (0 to 3) for each kind of day. Push, pull and legs keep their own; other kinds take
+ * theirs in the order they first came up, so names are given oldest first and the colours stay put.
+ */
+export function dayColours(names: string[]): (name: string) => number {
+  const other: string[] = []
+  for (const name of names) {
+    const kind = dayKind(name)
+    if (!USUAL_DAYS.includes(kind) && !other.includes(kind)) other.push(kind)
+  }
+  const kinds = names.some((n) => USUAL_DAYS.includes(dayKind(n))) ? [...USUAL_DAYS, ...other] : other
+  return (name) => kinds.indexOf(dayKind(name)) % 4
+}
+
 export function towerOf(workouts: Workout[], today: string, range: Range): Tower {
   const days = RANGE_DAYS[range]
   const from = range === 'y' ? addDays(mondayOf(today), -51 * 7) : addDays(today, 1 - days)
@@ -207,19 +227,12 @@ export function towerOf(workouts: Workout[], today: string, range: Range): Tower
     return { plates: [...weeks.values()], before: [], workouts: inside.length, lbs }
   }
 
-  // Push, pull and legs keep their own colours; other kinds of day take theirs in the order they
-  // first came up, oldest first, so they stay put.
-  const other: string[] = []
-  for (const w of [...inside].reverse()) {
-    const kind = dayKind(w.name)
-    if (!USUAL_DAYS.includes(kind) && !other.includes(kind)) other.push(kind)
-  }
-  const kinds = inside.some((w) => USUAL_DAYS.includes(dayKind(w.name))) ? [...USUAL_DAYS, ...other] : other
+  const colourOf = dayColours([...inside].reverse().map((w) => w.name))
   const was = addDays(from, -days)
   return {
     plates: inside.map((w) => ({
       key: String(w.id), workoutId: w.id, name: w.name, day: workoutDay(w), lbs: calcVolume(w), workouts: 1,
-      colour: kinds.indexOf(dayKind(w.name)) % 4,
+      colour: colourOf(w.name),
     })),
     before: ordered.filter((w) => workoutDay(w) >= was && workoutDay(w) < from).map((w) => calcVolume(w)),
     workouts: inside.length,

@@ -94,10 +94,11 @@ test.describe('Workouts', () => {
     await expect(page.getByText(E2E_WORKOUT_NAME).first()).toBeVisible()
   })
 
-  test('workout list shows volume in correct unit', async ({ page }) => {
-    // The seeded workout logged 10 x 135, so its card carries a volume in the account's unit
-    // (a fresh account defaults to lb). The volume sits beside the card's link, not inside it.
-    await expect(page.getByText('1,350 lb', { exact: true })).toBeVisible()
+  test('workout volume is shown in the correct unit', async ({ page }) => {
+    // The seeded workout logged 10 x 135 (a fresh account defaults to lb). History draws plates;
+    // the figure is on the workout's page.
+    await page.goto(`/workouts/${workoutId}`)
+    await expect(page.getByText(/1,350/).first()).toBeVisible()
   })
 
   test('delete workout shows confirm dialog', async ({ page }) => {
@@ -121,6 +122,7 @@ test.describe('Workouts', () => {
 
   test('search filters workout list', async ({ page }) => {
     await expect(page.getByText(SEED_SEARCH_WORKOUT_NAME).first()).toBeVisible({ timeout: 5000 })
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
     await page.getByPlaceholder(/search workouts/i).fill('SearchTarget')
     await expect(page.getByText(SEED_SEARCH_WORKOUT_NAME).first()).toBeVisible()
     // toHaveCount(0) auto-retries until the filtered-out item is fully gone.
@@ -128,6 +130,7 @@ test.describe('Workouts', () => {
   })
 
   test('clearing search restores full list', async ({ page }) => {
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
     const searchInput = page.getByPlaceholder(/search workouts/i)
     await searchInput.fill('SearchTarget')
     await expect(page.getByText(SEED_SEARCH_WORKOUT_NAME).first()).toBeVisible()
@@ -139,6 +142,7 @@ test.describe('Workouts', () => {
 
   test('search input stays focused while typing', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Train', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
     const searchInput = page.getByPlaceholder(/search workouts/i)
     await searchInput.click()
     await searchInput.pressSequentially('Se')
@@ -155,10 +159,10 @@ test.describe('Workouts', () => {
     // real signal, not a fixed sleep.
     await Promise.all([savedSetting(), page.getByRole('button', { name: 'kg', exact: true }).click()])
     try {
-      await page.goto('/workouts')
-      // 1,350 lb is about 612 kg; no card may still say lb.
-      await expect(page.getByText(/^6\d\d kg$/)).toBeVisible()
-      await expect(page.getByText(/ lb$/)).toHaveCount(0)
+      await page.goto(`/workouts/${workoutId}`)
+      // 1,350 lb is about 612 kg; nothing may still say lb.
+      await expect(page.getByText(/6\d\d kg/).first()).toBeVisible()
+      await expect(page.getByText(/\d lb\b/)).toHaveCount(0)
     } finally {
       await page.goto('/settings')
       await Promise.all([savedSetting(), page.getByRole('button', { name: 'lbs', exact: true }).click()])

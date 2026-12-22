@@ -77,6 +77,9 @@ it('opens the picture of the bars, with a switch for the weights', async () => {
   await waitFor(() => expect(screen.getByLabelText('Share your bars')).toBeTruthy())
   await fireEvent.press(screen.getByLabelText('Share your bars'))
   expect(screen.getByLabelText(/My bars, .*, Bench Press 190 × 8/)).toBeTruthy()
+  // Hiding takes every number off the picture; the plates stay.
+  await fireEvent(screen.getByRole('switch', { name: 'Hide numbers' }), 'valueChange', true)
+  expect(screen.getByLabelText(/^My bars, [A-Za-z]+ \d{4}, Bench Press$/)).toBeTruthy()
 })
 
 it('picks the plate under the finger, and opens it on the second tap', async () => {
