@@ -61,6 +61,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // navigates out of itself. Sibling groups, not nested ones: each carries its own redirectTo.
 // Its last screen can start the first workout; the session is then already in the store when the
 // guard flips, and the redirect opens it instead of Home.
+
+// Onboarding and the finish page open with a move of their own out of the screen before them, so
+// nothing slides under it.
+const SWAP = 'none' as const
+
 function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: boolean; needsOnboarding: boolean; workoutRunning: boolean }) {
   const inApp = isAuthed && !needsOnboarding
   const { colors } = useTheme()
