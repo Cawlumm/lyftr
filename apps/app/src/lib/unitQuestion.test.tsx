@@ -1,3 +1,4 @@
+import { Dimensions, Platform } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n, type ActiveSession } from '@lyftr/shared'
@@ -105,6 +106,22 @@ it('nothing is asked when the unit is the account\'s own', async () => {
   useSettingsStore.setState({ loaded: true, loadFailed: false })
   await render(<AddWorkout />)
   expect(screen.queryByText(QUESTION)).toBeNull()
+})
+
+// The weigh-in page draws a wide browser window with a layout of its own.
+it('a wide window asks too, by itself and at a press on the locked field', async () => {
+  const web = jest.replaceProperty(Platform, 'OS', 'web')
+  const wide = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1280, height: 720, scale: 1, fontScale: 1 })
+  try {
+    await render(<Weight />)
+    await asked()
+    await act(async () => { useUnitAsk.getState().ask(false) })
+    await fireEvent.press(screen.getByTestId('unit-lock'))
+    expect(screen.getByText(QUESTION)).toBeTruthy()
+  } finally {
+    wide.mockRestore()
+    web.restore()
+  }
 })
 
 it('closing the question leaves the screen usable, and the weight field takes nothing but asks again', async () => {
