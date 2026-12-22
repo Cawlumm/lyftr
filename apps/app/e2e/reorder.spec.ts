@@ -73,6 +73,9 @@ async function touchDrag(page: Page, x: number, y: number, dy: number, holdMs: n
 async function openSheet(page: Page): Promise<Locator> {
   const entry = page.getByRole('button', { name: 'Reorder exercises' })
   await expect(entry).toHaveCount(1)
+  // The workout's own dialog fades in: react-native-web takes it for the top one when that ends, so
+  // a sheet opened before then is left without its role. No thumb is that fast.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
   await entry.click()
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
@@ -90,7 +93,7 @@ async function openSheet(page: Page): Promise<Locator> {
 async function openOrder(page: Page, workout: number): Promise<Locator> {
   await page.goto(`/workouts/${workout}`)
   await page.getByRole('button', { name: 'More for this workout' }).click()
-  await page.getByRole('button', { name: 'Order of the exercises' }).click()
+  await page.getByRole('menuitem', { name: 'Order of the exercises' }).click()
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
   let at = NaN
@@ -356,26 +359,28 @@ test.describe('Reorder a long workout (#166)', () => {
   test('on touch, a swipe scrolls the list and a long press drags a row @mobile', async ({ page, browserName }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const sheet = await openOrder(page, longId)
+    // As it stands now: each move is saved, so the test before this one has left its own order.
+    const start = await sheetOrder(sheet)
     const list = sheet.getByTestId('reorder-list')
-    const body = async (i: number) => (await sheet.getByTestId(`reorder-body-${i}`).getByText(names[i], { exact: true }).boundingBox())!
+    const body = async (i: number) => (await sheet.getByTestId(`reorder-body-${i}`).getByText(start[i], { exact: true }).boundingBox())!
 
     // A swipe that starts on a row, with no hold: nothing lifts, and with real touches the
     // list scrolls under it.
     const b2 = await body(2)
     await touchDrag(page, b2.x + b2.width / 2, b2.y + b2.height / 2, -150, 0)
-    expect(await sheetOrder(sheet)).toEqual(names)
+    expect(await sheetOrder(sheet)).toEqual(start)
     if (browserName === 'chromium') await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
     await list.evaluate((el) => { el.scrollTop = 0 })
 
     // A short hold lifts the row, and the drag moves it without scrolling the list.
     const b1 = await body(1)
     await touchDrag(page, b1.x + b1.width / 2, b1.y + b1.height / 2, 2 * 58, 400)
-    const moved = [names[0], names[2], names[3], names[1], ...names.slice(4)]
+    const moved = [start[0], start[2], start[3], start[1], ...start.slice(4)]
     await expect.poll(() => sheetOrder(sheet)).toEqual(moved)
     expect(await list.evaluate((el) => el.scrollTop)).toBe(0)
 
     // The arrows still take a press after a drag.
-    await sheet.getByRole('button', { name: `Move ${names[1]} up` }).click()
-    expect(await sheetOrder(sheet)).toEqual([names[0], names[2], names[1], names[3], ...names.slice(4)])
+    await sheet.getByRole('button', { name: `Move ${start[1]} up` }).click()
+    expect(await sheetOrder(sheet)).toEqual([start[0], start[2], start[1], start[3], ...start.slice(4)])
   })
 })

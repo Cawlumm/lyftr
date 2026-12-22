@@ -49,9 +49,7 @@ const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => 
 }
 
 const web = Platform.OS === 'web'
-
-// The exercise gym mode opens on: the first one with a set still to do, else the first.
-export const firstOpenExercise = (rows: { sets: { completed?: boolean }[] }[]) => Math.max(0, nextOpenExercise(rows))
+const UNSEEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const
 
 // react-native-web never fires onEndEditing, so on web the note saves on blur (Enter blurs a
 // single-line field). Escape puts back what was saved, as the Vite page did, and is kept from
@@ -269,10 +267,12 @@ export function GymModeWorkout() {
     // Back and Escape put How to away first.
     <GymFrame onClose={phase === 'exercise-info' ? () => setGymState('exercise', activeIdx, activeSetIdx) : handleMinimize}>
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1 }} className="bg-surface-base">
+      {/* The page's heading for a screen reader and the browser; to the eye the plate says where one is. */}
+      {web ? <Text role="heading" aria-level={1} style={UNSEEN}>{sessionTitle(session)}</Text> : null}
       {children}
       {/* There from the start: a region that arrives with its words is not read out. */}
       {web ? (
-        <Text role="status" aria-live="polite" testID="gym-announcement" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}>{announcement}</Text>
+        <Text role="status" aria-live="polite" testID="gym-announcement" style={UNSEEN}>{announcement}</Text>
       ) : null}
       <UnitAsk />
       <ConfirmSheet
@@ -490,7 +490,6 @@ export function GymModeWorkout() {
   if (!ex) return null
 
   // ── Exercise sets ─────────────────────────────────────────
-  const set = ex.sets[shownIdx]
 
   return overlay(
     <>
@@ -524,19 +523,18 @@ export function GymModeWorkout() {
           <ExerciseNotes key={activeIdx} exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} onDraft={(text) => { noteDraft.current = { exIdx: activeIdx, text } }} />
         </View>
       </Sheet>
-      {set || optionsFor != null ? (
-        <SetOptionsSheet
-          open={optionsFor != null}
-          onClose={() => setOptionsFor(null)}
-          setLabel={ex.sets[optionsFor ?? shownIdx] ? setOrdinalLabel(t, setOrdinals(ex.sets)[optionsFor ?? shownIdx]) : ''}
-          exerciseName={ex.exercise.name}
-          isWarmup={!!ex.sets[optionsFor ?? shownIdx]?.is_warmup}
-          rpe={ex.sets[optionsFor ?? shownIdx]?.rpe}
-          onWarmupChange={(on) => setWarmup(activeIdx, optionsFor ?? shownIdx, on)}
-          onRpeChange={(v) => setRpe(activeIdx, optionsFor ?? shownIdx, v)}
-          onRemove={ex.sets.length > 1 && optionsFor != null ? () => removeSet(activeIdx, optionsFor) : undefined}
-        />
-      ) : null}
+      {/* There from the start: it has to outlive its own closing to do the removal. */}
+      <SetOptionsSheet
+        open={optionsFor != null}
+        onClose={() => setOptionsFor(null)}
+        setLabel={ex.sets[optionsFor ?? shownIdx] ? setOrdinalLabel(t, setOrdinals(ex.sets)[optionsFor ?? shownIdx]) : ''}
+        exerciseName={ex.exercise.name}
+        isWarmup={!!ex.sets[optionsFor ?? shownIdx]?.is_warmup}
+        rpe={ex.sets[optionsFor ?? shownIdx]?.rpe}
+        onWarmupChange={(on) => setWarmup(activeIdx, optionsFor ?? shownIdx, on)}
+        onRpeChange={(v) => setRpe(activeIdx, optionsFor ?? shownIdx, v)}
+        onRemove={ex.sets.length > 1 && optionsFor != null ? () => removeSet(activeIdx, optionsFor) : undefined}
+      />
     </>,
   )
 }

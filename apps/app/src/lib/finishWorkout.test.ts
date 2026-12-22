@@ -61,7 +61,7 @@ describe('runFinish', () => {
   it('an answer in time is today\'s save', async () => {
     const t = make(async () => ({ outcome: 'sent', workout: { id: 42, progression: undefined } }))
     await expect(runFinish(t.deps)).resolves.toBe('saved')
-    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'saved', workoutId: 42, progression: undefined })
+    expect(t.setOutcome).toHaveBeenCalledWith({ kind: 'saved', workoutId: 42, clientId: 'cid-1', progression: undefined })
     expect(t.cancelSession).toHaveBeenCalled()
     expect(t.enqueue).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'cid-1', user_id: 7, state: 'pending', attempts: 0 }))
   })

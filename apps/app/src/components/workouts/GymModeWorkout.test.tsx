@@ -4,7 +4,7 @@ import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import * as finishModule from '../../lib/finishWorkout'
-import { GymModeWorkout, firstOpenExercise } from './GymModeWorkout'
+import { GymModeWorkout } from './GymModeWorkout'
 import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
 
 jest.mock('expo-router', () => ({
@@ -489,11 +489,6 @@ describe('opening the gym screen', () => {
     return { ...session(), exercises: [ex(1, true), ex(2, false), ex(3, false)] }
   }
 
-  it('firstOpenExercise: the first exercise with a set to do, else the first', () => {
-    expect(firstOpenExercise(three().exercises)).toBe(1)
-    expect(firstOpenExercise(three().exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, completed: true })) })))).toBe(0)
-    expect(firstOpenExercise([])).toBe(0)
-  })
 
   it('a workout with no exercises opens on adding one', async () => {
     useWorkoutSession.getState().clearRest()

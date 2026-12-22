@@ -395,6 +395,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   // keyboard, and pressing one of them mid-workout is unrecoverable.
   test('the gym overlay is a modal dialog and focus never leaves it', async ({ page }) => {
     await seedGym(page, 'E2E A11y Test', [ex('Bench Press', 'Chest', [set(1)])])
+    // A dialog below the wide layout; beside the side column it is part of the page.
+    await page.setViewportSize({ width: 800, height: 900 })
     await openGym(page)
     await expect(dialog(page)).toHaveAttribute('aria-modal', 'true')
 
@@ -449,7 +451,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await seedGym(page, 'E2E Stepper Test', [ex('OHP', 'Shoulders', [{ ...set(1, 8, 60), actual_reps: 0, actual_weight: 0 }])])
     await openGym(page)
 
-    const reps = dialog(page).getByRole('textbox', { name: /^reps/i })
+    // The plate's own field; wide, the list beside it has one for the set too.
+    const reps = dialog(page).getByRole('textbox', { name: 'Reps', exact: true })
     // NumberField selects its text on focus in a setTimeout(0); type after that tick.
     await reps.click()
     await page.evaluate(() => new Promise(r => setTimeout(r, 0)))

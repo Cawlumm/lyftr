@@ -223,6 +223,8 @@ describe('the plate and the bar', () => {
     for (let i = 0; i < 16 + 4; i++) await press()
     expect(store().session!.exercises.flatMap((e) => e.sets).every((s) => s.completed)).toBe(true)
     const finish = jest.spyOn(finishModule, 'finishWorkout').mockReturnValue(new Promise(() => {}))
+    // Not at once: a double tap on the last set is not an answer to Finish.
+    await wait(800)
     await press()
     await wait(1000)
     expect(finish).toHaveBeenCalledTimes(1)

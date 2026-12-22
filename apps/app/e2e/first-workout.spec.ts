@@ -92,9 +92,19 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
     expect(count).toBeGreaterThan(0)
     for (let n = 1; n <= count; n++) {
       await toDo(page).first().click()
-      await expect(ticked(page)).toHaveCount(n)
+      // A hold with no time is timed rather than saved empty: the first tick starts it, the next logs it.
+      await page.waitForTimeout(200)
+      if ((await page.getByRole('timer', { name: /^Time / }).count()) > 0) {
+        await page.waitForTimeout(1000)
+        await toDo(page).first().click()
+      }
+      // After an exercise's last set a phone's list goes on by itself, and its ticks fold away.
+      if (n < count || i === exercises - 1) await expect(ticked(page)).toHaveCount(n)
     }
     sets += count
+    // Wide, the plate stands beside the list and its button goes on; a phone's list goes on by itself.
+    const on = page.getByTestId('gym-main-button')
+    if (i < exercises - 1 && (await on.innerText()).startsWith('Next')) await on.click()
   }
   await finish(page)
 

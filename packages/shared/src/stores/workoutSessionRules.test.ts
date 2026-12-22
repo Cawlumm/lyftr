@@ -184,14 +184,14 @@ describe('undoLast', () => {
     expect(t.done(1)).toEqual([true, false, false, false])
   })
 
-  it('does nothing to the sets when the exercise of the last ticked one has been removed', () => {
+  it('takes back the one before at the first press when the exercise of the last ticked one has been removed', () => {
     const t = start(exercise(1, four()), exercise(2, four()))
     t.store().completeSet(0, 0)
     t.store().completeSet(1, 0)
     t.store().removeExercise(1)
-    expect(t.store().undoLast()).toBeNull()
-    expect(t.done(0)[0]).toBe(true)
+    // One press, not one that only buzzes and then another.
     expect(t.store().undoLast()).toEqual({ exIdx: 0, setIdx: 0 })
+    expect(t.done(0)[0]).toBe(false)
   })
 
   it('works after a restart, without bringing a rest back', async () => {

@@ -1,11 +1,10 @@
 import type { TFunction } from 'i18next'
-import { useId, useRef, useState } from 'react'
-import { Platform, Pressable, TextInput, View } from 'react-native'
-import { formatRpe, useTranslation } from '@lyftr/shared'
+import { useId, useRef } from 'react'
+import { Pressable, View } from 'react-native'
+import { useTranslation } from '@lyftr/shared'
 import { AppText, Sheet, SheetHead, SheetButton, Toggle } from '../ui'
-import { MoreVertical, Trash2 } from '../ui/icons'
-import { Icon } from '../ui/Icon'
-import { TOUCH_MIN, interactive, touchTarget } from '../ui/interaction'
+import { Trash2 } from '../ui/icons'
+import { TOUCH_MIN, interactive } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { RpeChips } from './RpeChips'
 
@@ -30,11 +29,12 @@ export function SetOptionsSheet({
 }: SheetProps) {
   const { t } = useTranslation()
   const headingId = useId()
-  const pendingRemove = useRef(false)
+  // Held from the press: by the time the sheet has gone, its owner may no longer say which set it was.
+  const pendingRemove = useRef<(() => void) | undefined>(undefined)
   const closed = () => {
-    if (!pendingRemove.current) return
-    pendingRemove.current = false
-    onRemove?.()
+    const remove = pendingRemove.current
+    pendingRemove.current = undefined
+    remove?.()
   }
   const set = rpe || undefined
   return (
@@ -82,7 +82,7 @@ export function SetOptionsSheet({
               label={t('workouts.form.removeSet')}
               icon={Trash2}
               variant="destructive"
-              onPress={() => { pendingRemove.current = true; onClose() }}
+              onPress={() => { pendingRemove.current = onRemove; onClose() }}
             />
           ) : null}
           <SheetButton label={t('common.done')} variant="muted" onPress={onClose} />
@@ -90,11 +90,6 @@ export function SetOptionsSheet({
       </View>
     </Sheet>
   )
-}
-
-interface ButtonProps extends Omit<SheetProps, 'open' | 'onClose'> {
-  /** icon: the bare button in a set row. text: a labelled button that echoes the state (gym mode). */
-  variant: 'icon' | 'text'
 }
 
 type Translate = TFunction
@@ -107,57 +102,3 @@ export const setOrdinalLabel = (t: Translate, o: SetOrdinal): string =>
 // The same name inside a sentence: "Complete set 2, Bench Press", "Next: Row, warm-up 1".
 export const setOrdinalInline = (t: Translate, o: SetOrdinal): string =>
   t(o.warmup ? 'workouts.set.warmupNumberedInline' : 'workouts.set.numberedInline', { number: o.ordinal })
-
-// The state a set carries, in words: "Warm-up · RPE 8". Empty for a plain set.
-export function setOptionsSummary(t: Translate, isWarmup: boolean, rpe: number | undefined): string {
-  return [isWarmup ? t('workouts.set.warmup') : '', rpe ? t('workouts.set.rpeValue', { value: formatRpe(rpe) }) : ''].filter(Boolean).join(' · ')
-}
-
-// Android hands window focus back to the last focused EditText when the Modal closes, which
-// reopens the keyboard under the sheet's result. Blurring before the sheet opens leaves nothing
-// to give it back to. Web restores focus to the opener itself.
-const blurFocusedField = () => {
-  if (Platform.OS === 'web') return
-  TextInput.State.currentlyFocusedInput()?.blur()
-}
-
-// The ⋮ that opens SetOptionsSheet. It owns the open state, so a row only passes the set's state.
-export function SetOptionsButton({ variant, ...rest }: ButtonProps) {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  const [open, setOpen] = useState(false)
-  const label = t('workouts.set.optionsFor', { set: rest.setLabel, name: rest.exerciseName })
-  const openSheet = () => { blurFocusedField(); setOpen(true) }
-  const hit = touchTarget(36, 44)
-  const summary = setOptionsSummary(t, rest.isWarmup, rest.rpe)
-  return (
-    <>
-      {variant === 'icon' ? (
-        <Pressable
-          onPress={openSheet}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ expanded: open }}
-          className={hit.outer}
-          style={hit.style}
-        >
-          <View className={`h-11 w-9 items-center justify-center rounded-lg group-hover/hit:bg-surface-muted ${hit.inner}`}>
-            <Icon icon={MoreVertical} size="sm" color={colors.txMuted} />
-          </View>
-        </Pressable>
-      ) : (
-        <Pressable
-          onPress={openSheet}
-          accessibilityRole="button"
-          accessibilityLabel={summary ? `${label}, ${summary}` : label}
-          accessibilityState={{ expanded: open }}
-          className={`min-h-11 flex-row items-center justify-center gap-1.5 rounded-lg px-3 active:opacity-60 ${interactive('hover:opacity-70')}`}
-        >
-          <Icon icon={MoreVertical} size="sm" color={colors.txMuted} />
-          <AppText variant="caption" color="muted">{summary || t('workouts.set.options')}</AppText>
-        </Pressable>
-      )}
-      <SetOptionsSheet {...rest} open={open} onClose={() => setOpen(false)} />
-    </>
-  )
-}

@@ -1,13 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
+import { Platform, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import {
-  applyDurationInput, type DurationEdit, durationEditOf,
   distanceUnitLabel, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
   useTranslation, type TrackingType,
 } from '@lyftr/shared'
 import type { TFunction } from 'i18next'
 import { useTheme } from '../../theme/useTheme'
 import { useUnitKnown } from '../../lib/useUnitKnown'
+import { useDurationText } from '../ui/useDurationText'
 import { UnitLock } from '../settings/UnitQuestion'
 import { semanticInk } from '../../theme/theme'
 
@@ -102,7 +102,8 @@ interface Props {
   onNext?: () => void
   /** `plate` is the gym screen's list. */
   look?: 'plate'
-  onFocus?: () => void
+  /** A field was tapped or clicked. Not focus alone: Tab passes through fields it has nothing to do with. */
+  onPress?: () => void
 }
 
 // A set's inputs for an exercise's tracking type, and nothing else: no set number, no done
@@ -122,7 +123,7 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext, look, onFocus }: RowProps) {
+function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext, look, onPress }: RowProps) {
   const { colors, accent } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
@@ -145,7 +146,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           editable: !disabled && !locked,
           className: look ? CELL_PLATE : `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
           selectOnFocus: compact || !!look,
-          onFocus,
+          onPress,
           inputAccessoryViewID,
           onNext: advance,
         }
@@ -185,14 +186,16 @@ interface CellProps {
   selectOnFocus: boolean
   inputAccessoryViewID?: string
   onNext?: () => void
-  onFocus?: () => void
+  onPress?: () => void
 }
 
 function cellProps(p: CellProps) {
   return {
     ref: p.inputRef,
     editable: p.editable,
-    onFocus: p.onFocus,
+    onPressIn: p.onPress,
+    // The browser's: react-native-web's TextInput has no onPressIn.
+    ...(Platform.OS === 'web' && { onPointerDown: p.onPress }),
     returnKeyType: p.onNext ? ('next' as const) : ('done' as const),
     submitBehavior: p.onNext ? ('submit' as const) : ('blurAndSubmit' as const),
     onSubmitEditing: p.onNext,
@@ -243,27 +246,6 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
       }}
     />
   )
-}
-
-// Time is a digit mask (digits fill from the right as h mm ss, so "130" reads 1:30) until a
-// colon is typed, after which the text is read left to right as m:ss or h:mm:ss. The text
-// typed is the field's own buffer; it is rewritten only when the seconds change from outside
-// (a stepper, a stopwatch). A refused edit puts the previous text back.
-// Leaving the field shows the stored value in its own notation ("100:00" reads 1:40:00).
-// The latest edit lives in a ref too, so two changes in one render each read the one before.
-export function useDurationText(seconds: number, onChange: (s: number) => void): [string, (raw: string) => void, () => void] {
-  const [edit, setEdit] = useState(() => durationEditOf(seconds))
-  const latest = useRef(edit)
-  const put = (next: DurationEdit) => { latest.current = next; setEdit(next) }
-  useEffect(() => {
-    if (latest.current.seconds !== seconds) put(durationEditOf(seconds))
-  }, [seconds])
-  const type = (raw: string) => {
-    const next = applyDurationInput(raw, latest.current)
-    put({ ...next })
-    if (next.seconds !== seconds) onChange(next.seconds)
-  }
-  return [edit.text, type, () => put(durationEditOf(latest.current.seconds))]
 }
 
 function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: number; onChange: (s: number) => void }) {

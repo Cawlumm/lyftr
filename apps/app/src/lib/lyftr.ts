@@ -202,7 +202,7 @@ export const useWorkoutOutbox = createWorkoutOutbox(storage, {
     const created = await client.workoutAPI.create(payload)
     useLastSets.getState().learn(payload, from, created?.id)
     useBests.getState().changed()
-    useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
+    useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, clientId: String(payload.client_id ?? ''), progression: created.progression })
     return created
   },
   probe: (serverUrl) => testServerConnection(serverUrl),

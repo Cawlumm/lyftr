@@ -8,7 +8,6 @@ import { WIDTH_GROUPS, noHorizontalScroll, sweepWidths } from './widths'
 // focus stays inside it, Escape minimizes it, and from lg it is a centred panel instead of a
 // phone screen across a desktop. Browser Back leaves it exactly as Minimize does: the session
 // lives in the store, and the bar's plate resumes it. Native keeps the in-screen overlay.
-const MAX_W_2XL = 672
 const SESSION = 'E2E Gym Layout'
 
 let exerciseId: number
@@ -66,7 +65,8 @@ const storedNames = async (page: Page) => (await storedSession(page)).exercises.
 // that order, none over another, all inside the panel, every control a 44px target, and the menu the
 // right-most of them.
 async function barFits(page: Page, labels: { minimize: string; more: string; finish: string }) {
-  const gym = page.getByRole('dialog').filter({ has: page.getByTestId('gym-panel') })
+  // By what it holds, not its name: the name is in the page's language.
+  const gym = page.getByRole('dialog').filter({ has: page.getByTestId('gym-clock') })
   const panel = await box(page.getByTestId('gym-panel'))
   const row = [
     await box(button(gym, labels.minimize)),
@@ -116,6 +116,8 @@ test('the main button stays where it is through an exercise @mobile', async ({ p
   places.push(await box(main))
   await main.click()
   places.push(await box(main))
+  // The exercise is done: its plates closed up, and open again at a tap.
+  await dialog(page).getByTestId('gym-bar-closed').click()
   await dialog(page).getByRole('button', { name: /^Set 1, done/ }).click()
   places.push(await box(main))
   expect(new Set(places.map((b) => `${b.x} ${b.y} ${b.width} ${b.height}`)).size).toBe(1)
@@ -132,7 +134,7 @@ for (const widths of WIDTH_GROUPS) {
 
 test('the overlay is a modal dialog and focus never leaves it in 25 Tabs', async ({ page }) => {
   await seed(page)
-  await openGym(page, 1280)
+  await openGym(page, 800)
   await expect(dialog(page)).toHaveAttribute('aria-modal', 'true')
   for (let i = 0; i < 25; i++) {
     await page.keyboard.press('Tab')
@@ -141,13 +143,16 @@ test('the overlay is a modal dialog and focus never leaves it in 25 Tabs', async
   }
 })
 
-test('at 1280 gym mode is a centred panel no wider than max-w-2xl', async ({ page }) => {
+test('at 1280 gym mode fills the page beside the side column, with the list beside the plate', async ({ page }) => {
   await seed(page)
   await openGym(page, 1280)
   const panel = await box(page.getByTestId('gym-panel'))
-  expect(panel.width).toBeLessThanOrEqual(MAX_W_2XL)
-  expect(Math.abs(panel.x + panel.width / 2 - 640)).toBeLessThanOrEqual(2)
-  expect(panel.y).toBeGreaterThan(0)
+  const nav = await box(page.getByRole('navigation', { name: 'Primary' }))
+  expect(panel.x).toBeGreaterThanOrEqual(nav.x + nav.width)
+  expect(panel.x + panel.width).toBeLessThanOrEqual(1280)
+  await expect(dialog(page)).not.toHaveAttribute('aria-modal', 'true')
+  await expect(dialog(page).getByTestId('gym-set-plate')).toBeVisible()
+  await expect(dialog(page).getByTestId('gym-set-list')).toBeVisible()
 })
 
 test('at 390 gym mode fills the screen @mobile', async ({ page }) => {
@@ -168,7 +173,8 @@ for (const width of [390, 1280]) {
       await expect(heading(page)).toHaveAccessibleName('Exercises, 1 of 3, Bench Press, chest, 0/2 sets done')
     await expect(heading(page)).toContainText('Bench Press')
     // The name is shown once, in the heading; nothing in the top row repeats it.
-    await expect(dialog(page).getByText('Bench Press', { exact: true })).toHaveCount(1)
+    // Wide, the list beside the plate names it too.
+    await expect(dialog(page).getByText('Bench Press', { exact: true })).toHaveCount(width === 390 ? 1 : 2)
     await expect(button(dialog(page), 'Back')).toHaveCount(0)
     await expect(dialog(page).getByTestId('gym-clock')).toContainText('0/6 sets')
     await barFits(page, EN_BAR)
@@ -251,7 +257,8 @@ test('the list is one tap away and back, at the same exercise', async ({ page })
   await openGym(page, 390, 844)
   await button(dialog(page), 'Next exercise').click()
   await button(dialog(page), 'Show as a list').click()
-  await expect(dialog(page)).toBeHidden()
+  await expect(dialog(page).getByTestId('gym-set-list')).toBeVisible()
+  await expect(dialog(page).getByTestId('gym-set-plate')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('lyftr_workout_layout'))).toBe('list')
   await page.getByRole('button', { name: 'Show one set at a time' }).click()
   await expect(heading(page)).toHaveAccessibleName(/^Exercises, 2 of 3, Barbell Row/)
@@ -312,12 +319,14 @@ test('the menu opens the picker, the reorder list and the exercise list', async 
 
 test('keyboard: Minimize, Finish, the menu, then the heading; Escape returns focus to what opened it', async ({ page }) => {
   await seed(page, { names: NAMES })
-  await openGym(page, 1280)
+  // The widest that is still a dialog with the switch between plate and list.
+  await openGym(page, 800)
   const minimize = button(dialog(page), 'Minimize')
   const more = button(dialog(page), 'More options')
   const finish = button(dialog(page), 'Finish')
   await tabTo(page, minimize)
-  for (const next of [button(dialog(page), 'Show as a list'), finish, more, heading(page)]) {
+  // The set count first: it opens the exercises too.
+  for (const next of [dialog(page).getByTestId('gym-jump'), button(dialog(page), 'Show as a list'), finish, more, heading(page)]) {
     await page.keyboard.press('Tab')
     await expect(next).toBeFocused()
   }
@@ -621,20 +630,13 @@ test.describe('Supersets', () => {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
-  test('the rest-over check does not pulse', async ({ page }) => {
+  test('the end of a rest is said where the clock was, with nothing moving', async ({ page }) => {
     await seed(page, { rest: true })
     await openGym(page, 1280)
-      await logButton(dialog(page)).click()
-    // The banner with the check is the list view's; the plate has its own strip.
-    await button(dialog(page), 'Show as a list').click()
+    await logButton(dialog(page)).click()
     await page.getByRole('button', { name: 'Shorten rest by 15 seconds' }).click()
-    const chip = page.getByTestId('rest-done-pulse')
-    await expect(chip).toBeVisible()
-    expect((await chip.boundingBox())?.width).toBe(48)
-    for (let i = 0; i < 5; i++) {
-      expect(await chip.evaluate(el => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
-      await page.waitForTimeout(80)
-    }
+    await expect(dialog(page).getByText('Rested. Whenever you are ready.')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length)).toBe(0)
   })
 })
 

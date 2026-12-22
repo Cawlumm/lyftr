@@ -574,9 +574,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       )
       const updated = { ...session, exercises, logged: logged.slice(0, -1) }
       saveLocal(updated)
+      // Its exercise has gone: nothing to take back there, so the one before is what is undone.
       if (!at) {
         set({ session: updated })
-        return null
+        return get().undoLast()
       }
       const { restExIdx, restSetIdx, restEndsAt, restPausedRemainingMs } = get()
       const resting = restEndsAt != null || restPausedRemainingMs != null

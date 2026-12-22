@@ -63,7 +63,7 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   const saved = await runQueuedSave(deps.outbox, entry, deps.waitMs ?? FINISH_WAIT_MS)
   if (saved.status === 'saved') {
     const { workout } = saved.sent
-    deps.setOutcome({ kind: 'saved', workoutId: workout.id, progression: workout.progression })
+    deps.setOutcome({ kind: 'saved', workoutId: workout.id, clientId, progression: workout.progression })
     clearFinished()
     return 'saved'
   }
