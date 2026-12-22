@@ -873,72 +873,18 @@
   "weight": {
     "errors": {
       "invalid": "Ingresa un peso válido",
-      "tooHigh": "El peso debe ser menor de {{max}} {{unit}}",
-      "trendFailed": "No se pudo cargar tu tendencia de peso.",
-      "statsFailed": "No se pudieron cargar tus estadísticas de peso."
+      "tooHigh": "El peso debe ser menor de {{max}} {{unit}}"
     },
-    "duplicateWarning": "Ya registraste tu peso el {{date}} ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
     "loadFailed": "No se pudo cargar tu peso",
     "deleteTitle": "¿Eliminar registro?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "No se pudo eliminar el registro",
     "log": {
-      "title": "Registrar peso",
-      "last": "último: {{weight}} {{unit}}",
       "weightField": "Peso",
-      "dateAndNote": "Fecha y nota",
-      "collapse": "Contraer",
-      "notePlaceholder": "Nota — p. ej., por la mañana, después de correr",
-      "addDateAndNote": "Agregar fecha y nota",
-      "submit": "Registrar peso",
       "submitting": "Registrando…",
-      "tip": "Mejor registrarlo por la mañana, después de ir al baño",
       "failed": "No se pudo registrar el peso"
     },
-    "hero": {
-      "current": "Peso actual",
-      "empty": "La báscula aún no sabe que existes. Arréglalo.",
-      "changeGained": "Ganaste {{amount}} {{unit}} {{period}}",
-      "changeLost": "Perdiste {{amount}} {{unit}} {{period}}",
-      "changeNone": "{{amount}} {{unit}}, sin cambios {{period}}"
-    },
-    "period": {
-      "chip": {
-        "7d": "7 d",
-        "30d": "30 d",
-        "90d": "90 d",
-        "All": "Todo"
-      },
-      "span": {
-        "7d": "en 7 días",
-        "30d": "en 30 días",
-        "90d": "en 90 días",
-        "All": "en todo el historial"
-      }
-    },
-    "stats": {
-      "avg": {
-        "label": "Prom.",
-        "failed": "No se pudo cargar el peso promedio"
-      },
-      "low": {
-        "label": "Mín.",
-        "failed": "No se pudo cargar el peso mínimo"
-      },
-      "high": {
-        "label": "Máx.",
-        "failed": "No se pudo cargar el peso máximo"
-      }
-    },
-    "stale": "No se pudieron actualizar; se muestra lo último que cargamos.",
-    "trend": {
-      "title": "Tendencia",
-      "loadFailed": "No se pudo cargar tu tendencia",
-      "noData": "Sin datos para este periodo",
-      "needMore": "Registra otro peso para ver la tendencia"
-    },
     "history": {
-      "title": "Historial",
       "loadMoreFailed": "No se pudieron cargar más registros"
     },
     "detail": {
@@ -952,14 +898,53 @@
       "date": "Fecha"
     },
     "row": {
-      "options": "Opciones de {{weight}} {{unit}}",
-      "link": "{{weight}} {{unit}}, {{date}}",
-      "editNamed": "Editar {{weight}} {{unit}}, {{date}}",
-      "deleteNamed": "Eliminar {{weight}} {{unit}}, {{date}}"
+      "link": "{{weight}} {{unit}}, {{date}}"
     },
     "notePlaceholder": "p. ej., por la mañana, después de entrenar",
-    "logAnyway": "Registrar igual",
-    "noTarget": "Sin peso fijado"
+    "noTarget": "Sin peso fijado",
+    "page": {
+      "less": "Unas {{amount}} {{unit}} menos que hace una semana",
+      "more": "Unas {{amount}} {{unit}} más que hace una semana",
+      "same": "Más o menos como hace una semana",
+      "averageNote": "La línea es la media de 7 días; los puntos, cada día.",
+      "chartLabel": "Media de 7 días, de {{from}} el {{start}} a {{to}} el {{end}}",
+      "todayMark": "hoy, {{weight}}",
+      "dayMark": "{{day}}, {{weight}}",
+      "range": {
+        "month": "Mes",
+        "quarter": "3 meses",
+        "year": "Año",
+        "all": "Todo"
+      },
+      "lowest": "mínimo",
+      "average": "media",
+      "highest": "máximo",
+      "every": "Cada pesada",
+      "thisMorning": "{{unit}}, esta mañana",
+      "todayUnit": "{{unit}}, hoy",
+      "last": "{{day}} {{weight}}",
+      "lastSame": "{{day}}, lo mismo",
+      "log": "Anotar {{weight}} {{unit}}",
+      "again": "Pesarme otra vez",
+      "enter": "Anotar mi peso",
+      "firstTitle": "¿Cuánto pesas hoy?",
+      "firstSub": "Basta un número. La línea aparece con el segundo.",
+      "second": "La primera. Pésate otro día y aquí empieza una línea.",
+      "waits": "Espera en este teléfono",
+      "waitsSub": "Se sube solo cuando haya señal.",
+      "missing": "El historial no ha llegado",
+      "missingSub": "Puedes anotar igual.",
+      "alreadyTitle": "Hoy ya te pesaste",
+      "alreadyBody": "{{weight}} {{unit}} a las {{time}}. ¿Y el nuevo?",
+      "alreadyBodyToday": "{{weight}} {{unit}} hoy. ¿Y el nuevo?",
+      "useNew": "Usar el nuevo",
+      "keepBoth": "Guardar los dos",
+      "now": "Hoy, {{time}}",
+      "addNote": "Añadir una nota",
+      "remove": "Quitar {{weight}} {{unit}}",
+      "removed": "{{weight}} {{unit}} quitado",
+      "undo": "Deshacer"
+    }
   },
   "programs": {
     "day": {
@@ -2078,8 +2063,7 @@
       "logAria": "Registrar peso"
     },
     "quickWeighIn": {
-      "title": "Registrar peso",
-      "duplicateToday": "Ya registraste tu peso hoy ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
+      "title": "Pesarme",
       "weight": "Peso",
       "date": "Fecha",
       "note": "Nota"

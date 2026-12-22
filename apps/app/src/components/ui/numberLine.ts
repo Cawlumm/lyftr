@@ -1,4 +1,4 @@
-import { BODYWEIGHT_STEP, REP_STEP, clampStep, fmtClock, formatNumber, maxWeight, sanitizeNumericInput, setStep } from '@lyftr/shared'
+import { REP_STEP, bodyweightStep, clampStep, fmtClock, formatNumber, maxWeight, sanitizeNumericInput, setStep } from '@lyftr/shared'
 
 // What each number a sheet changes may be: what one press of minus or plus adds, where it stops,
 // and how it is typed. Steps come from number.ts, in the unit the person reads.
@@ -11,13 +11,15 @@ export interface NumberRule {
   max: number
   /** 'clock' is seconds, shown and typed as minutes:seconds. */
   mode: 'numeric' | 'decimal' | 'clock'
+  /** Written with its decimal even when it is 0, as a scale does. */
+  fixed?: boolean
 }
 
-export function numberRule(kind: NumberKind, opts: { unit?: string; equipment?: string; smallPlates?: boolean } = {}): NumberRule {
+export function numberRule(kind: NumberKind, opts: { unit?: string; equipment?: string; smallPlates?: boolean; /** Body weight: the last weigh-ins in pounds, newest first. */ recent?: readonly number[] } = {}): NumberRule {
   const unit = opts.unit ?? ''
   switch (kind) {
     case 'weight': return { step: setStep('weight', opts), min: 0, max: maxWeight(unit), mode: 'decimal' }
-    case 'bodyweight': return { step: BODYWEIGHT_STEP, min: 0, max: maxWeight(unit), mode: 'decimal' }
+    case 'bodyweight': return { step: bodyweightStep(unit, opts.recent), min: 0, max: maxWeight(unit), mode: 'decimal', fixed: true }
     case 'reps': return { step: REP_STEP, min: 0, max: 999, mode: 'numeric' }
     case 'sets': return { step: 1, min: 1, max: 99, mode: 'numeric' }
     case 'rest': return { step: 15, min: 0, max: 3600, mode: 'clock' }
@@ -30,11 +32,11 @@ export const stepValue = (value: string, direction: 1 | -1, rule: NumberRule): s
   String(clampStep(parseFloat(value) || 0, direction * rule.step, { min: rule.min, max: rule.max }))
 
 /** The canonical value as a person reads it. A half-typed "182." keeps its separator. */
-export function showValue(value: string, mode: NumberRule['mode']): string {
+export function showValue(value: string, mode: NumberRule['mode'], fixed = false): string {
   const n = parseFloat(value)
   if (!Number.isFinite(n)) return '0'
   if (mode === 'clock') return fmtClock(n)
-  const shown = formatNumber(n)
+  const shown = formatNumber(n, { fixed: fixed && !value.endsWith('.') })
   return value.endsWith('.') ? shown + decimalMark() : shown
 }
 

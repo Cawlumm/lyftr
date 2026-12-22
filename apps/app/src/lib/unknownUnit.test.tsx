@@ -72,7 +72,7 @@ it('the weight page shows no unit and no figure in one until it is known', async
   expect(screen.queryAllByLabelText(/\d\s?(lb|lbs|kg)\b|\((lb|lbs|kg)\)/, { includeHiddenElements: true })).toEqual([])
   await arrive()
   expect(screen.getAllByText(/90\.7/).length).toBeGreaterThan(0)
-  expect(screen.getByText('Weight (kg)')).toBeTruthy()
+  expect(screen.getByLabelText(/^weight, 90\.7 kg/)).toBeTruthy()
 })
 
 const claimsNothing = () => {

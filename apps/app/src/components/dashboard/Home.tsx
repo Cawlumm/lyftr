@@ -308,6 +308,7 @@ export function Home() {
         open={sheetOpen}
         lastValue={unit && latest ? displayWeight(latest.weight, unit) : null}
         lastLog={latest ?? null}
+        recent={weightLogs.map((w) => w.weight)}
         onClose={() => setSheetOpen(false)}
         onHeight={weighLine.onSheetHeight}
         onQueued={() => setQueuedToast(true)}

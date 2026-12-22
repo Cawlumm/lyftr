@@ -65,11 +65,17 @@ const logFood = async (page: Page) => {
 const logWeight = async (page: Page) => {
   await page.goto('/weight')
   await expect(page.getByRole('main')).toBeVisible()
-  await page.getByText('Add date & note', { exact: true }).locator('visible=true').click()
+  // Nothing weighed yet, today's number or yesterday's: each has a way into the same sheet.
+  await page.getByRole('button', { name: /^(Enter my weight|Weigh in again)$|Type it$/ }).locator('visible=true').first().click()
+  const sheet = page.getByRole('dialog', { name: /^(Weigh in|Weight)$/ })
+  if (await sheet.getByRole('textbox', { name: /^weight/ }).count() === 0) await sheet.getByRole('button', { name: /Type it$/ }).click()
+  await sheet.getByRole('textbox', { name: /^weight/ }).fill('171.3')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: /^Today/ }).click()
   await page.locator('input[type="date"]').fill(WEIGH_DAY)
+  await page.getByRole('button', { name: 'Add a note' }).click()
   await page.getByPlaceholder(/morning/).fill(WEIGHT_NOTE)
-  await page.locator('input[inputmode="decimal"]').first().fill('171.3')
-  await page.getByRole('button', { name: 'Log weight', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
 test.describe('Saving food and weight without signal', () => {

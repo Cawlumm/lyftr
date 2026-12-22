@@ -256,7 +256,7 @@ export function Sheet({
 }
 
 /** A sheet's first row: what it is, one line under it, and a quiet way out on the right. */
-export function SheetHead({ title, sub, titleId, onClose, closeLabel, children, right }: {
+export function SheetHead({ title, sub, titleId, onClose, closeLabel, closeName, children, right }: {
   title?: string
   sub?: string
   /** nativeID of what names the dialog (web). */
@@ -264,6 +264,8 @@ export function SheetHead({ title, sub, titleId, onClose, closeLabel, children, 
   /** Draws the way out; a question has its own at the foot instead. */
   onClose?: () => void
   closeLabel?: string
+  /** What a screen reader calls it, where the word alone does not say what it closes. */
+  closeName?: string
   /** A richer head than a title, such as the row the menu acts on. */
   children?: ReactNode
   /** Beside the way out, such as Reset. */
@@ -286,6 +288,7 @@ export function SheetHead({ title, sub, titleId, onClose, closeLabel, children, 
       {onClose ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={closeName}
           onPress={onClose}
           className={`min-h-11 min-w-11 items-end justify-center rounded-lg active:opacity-60 ${interactive('hover:opacity-70')}`}
         >

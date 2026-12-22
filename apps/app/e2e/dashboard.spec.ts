@@ -112,7 +112,7 @@ test('at 390 Home is one column, and ends clear of the bar @mobile', async ({ pa
 test('the plus on a line goes where the figure is added', async ({ page }) => {
   await openDashboard(page, 390, 844)
   await page.getByRole('button', { name: 'Log weight' }).click()
-  await expect(page.getByRole('dialog', { name: 'Log weight' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Weigh in' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Log food' }).click()
   await expect(page).toHaveURL(/\/nutrition\/log$/)

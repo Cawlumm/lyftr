@@ -114,6 +114,8 @@ it('nothing is asked when the unit is the account\'s own', async () => {
 it('a wide window asks too, by itself and at a press on the locked field', async () => {
   const web = jest.replaceProperty(Platform, 'OS', 'web')
   const wide = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1280, height: 720, scale: 1, fontScale: 1 })
+  // The number to lock stands on the page once there is a weigh-in from another day.
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([{ id: 1, weight: 200, logged_on: '2020-01-01', logged_at: '2020-01-01T12:00:00Z' }] as never)
   try {
     await render(<Weight />)
     await asked()
@@ -154,10 +156,12 @@ it('a set typed as kg stays that weight when the account turns out to be in lb',
 it('a weigh-in typed as kg is shown in lb when that arrives, and saves the same weight', async () => {
   await render(<Weight />)
   await choose('kg')
-  await fireEvent.changeText(screen.getByLabelText('Weight'), '100')
+  await act(async () => { fireEvent.press(await screen.findByRole('button', { name: 'Enter my weight' })) })
+  await fireEvent.changeText(screen.getByLabelText('weight, kg'), '100')
   await arrive('lbs')
-  expect(screen.getByLabelText('Weight').props.value).toBe('220.5')
-  await act(async () => { fireEvent.press(screen.getByRole('button', { name: /^Log weight/ })) })
+  expect(screen.getByLabelText('weight, lb').props.value).toBe('220.5')
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Save' })) })
   expect(jest.mocked(saveWeightLog).mock.calls[0][0].weight).toBeCloseTo(100 * LB_PER_KG, 6)
 })
 

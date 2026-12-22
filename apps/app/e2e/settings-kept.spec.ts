@@ -25,8 +25,11 @@ async function kgLifter(request: APIRequestContext, page: Page): Promise<FreshUs
 }
 
 async function logHundred(page: Page) {
-  await page.getByLabel('Weight', { exact: true }).filter({ visible: true }).fill('100')
-  await page.getByRole('button', { name: /^Log weight/ }).filter({ visible: true }).click()
+  // A new account has no weigh-in: the page's button opens the sheet on its keys.
+  await page.getByRole('button', { name: 'Enter my weight' }).filter({ visible: true }).click()
+  await page.getByRole('textbox', { name: /^weight/ }).fill('100')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
 test('a new phone that cannot read the settings asks for the unit, and 100 is 100 kg', { tag: '@mobile' }, async ({ page, request }) => {
@@ -43,10 +46,10 @@ test('a new phone that cannot read the settings asks for the unit, and 100 is 10
 test('a phone that has read them once opens in kg at once, asking nothing', async ({ page, request }) => {
   const user = await kgLifter(request, page)
   await page.goto('/weight')
-  await expect(page.getByText('Weight (kg)').filter({ visible: true }).first()).toBeVisible(SLOW)
+  await expect(page.getByRole('button', { name: 'Enter my weight' })).toBeVisible(SLOW)
   await blackholeUntilSignal(page, '**/api/v1/settings')
   await page.reload()
-  await expect(page.getByText('Weight (kg)').filter({ visible: true }).first()).toBeVisible(SLOW)
+  await expect(page.getByRole('button', { name: 'Enter my weight' })).toBeVisible(SLOW)
   await expect(page.getByText('Do you lift in kg or lb?')).toHaveCount(0)
   await logHundred(page)
   await expect.poll(async () => (await weights(request, user)).length, SLOW).toBe(1)

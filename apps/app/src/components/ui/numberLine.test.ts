@@ -10,14 +10,15 @@ describe('number line rules', () => {
   it('steps as number.ts says, in the unit read', () => {
     expect(numberRule('weight', { unit: 'lbs', equipment: 'barbell' }).step).toBe(5)
     expect(numberRule('weight', { unit: 'kg', equipment: 'barbell' }).step).toBe(2.5)
-    expect(numberRule('bodyweight', { unit: 'lbs' }).step).toBe(0.1)
+    expect(numberRule('bodyweight', { unit: 'lbs' }).step).toBe(0.2)
+    expect(numberRule('bodyweight', { unit: 'lbs', recent: [182.5] }).step).toBe(0.1)
     expect(numberRule('bodyweight', { unit: 'kg' }).step).toBe(0.1)
   })
 
   it('stops at its ends', () => {
     expect(stepValue('1', -1, numberRule('sets'))).toBe('1')
     expect(stepValue('', 1, numberRule('grams'))).toBe('10')
-    expect(stepValue('182.4', 1, numberRule('bodyweight', { unit: 'lbs' }))).toBe('182.5')
+    expect(stepValue('182.4', 1, numberRule('bodyweight', { unit: 'lbs' }))).toBe('182.6')
   })
 
   it('starts over at the first key, and keeps one decimal place', () => {
@@ -36,6 +37,7 @@ describe('number line rules', () => {
   it('shows the separator the person reads', async () => {
     await i18n.changeLanguage('es')
     expect(showValue('182.4', 'decimal')).toBe('182,4')
-    expect(showValue('182.', 'decimal')).toBe('182,')
+    expect(showValue('182.', 'decimal', true)).toBe('182,')
+    expect(showValue('182', 'decimal', true)).toBe('182,0')
   })
 })

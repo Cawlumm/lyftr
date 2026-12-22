@@ -122,7 +122,7 @@ export function useHomeData() {
     // Same order the server returns (logged_on DESC, logged_at DESC), so the optimistic row sits
     // where the next refetch will put it. Sorting by the instant alone can place a cross-zone entry
     // above or below its own label.
-    setWeightLogs((prev) => [log, ...prev].sort((a, b) => entryDay(b).localeCompare(entryDay(a)) || new Date(b.logged_at).getTime() - new Date(a.logged_at).getTime()))
+    setWeightLogs((prev) => [log, ...prev.filter((p) => p.id !== log.id)].sort((a, b) => entryDay(b).localeCompare(entryDay(a)) || new Date(b.logged_at).getTime() - new Date(a.logged_at).getTime()))
     // Dropping the stats rather than keeping them: the entry just logged is in them, so a failed
     // refetch leaves a 7d trend that is wrong, not merely old. The change hides when they are absent.
     client.weightAPI.stats().then(setWeightStats).catch(() => setWeightStats(null))

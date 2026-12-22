@@ -14,6 +14,14 @@ import { i18n } from '../i18n'
 // weight screens.
 export const BODYWEIGHT_STEP = 0.1
 
+// What one press of minus or plus changes on a weigh-in sheet: two tenths of a pound, one tenth
+// of a kilo. A scale in pounds that reads odd tenths gets single tenths, so that its number can
+// always be reached: known from the person's last ten weigh-ins, given newest first in pounds.
+export function bodyweightStep(unit: string, recentLbs: readonly number[] = []): number {
+  const odd = recentLbs.slice(0, 10).some((lbs) => Math.round(lbs * 10) % 2 !== 0)
+  return unit === 'kg' || odd ? BODYWEIGHT_STEP : 2 * BODYWEIGHT_STEP
+}
+
 // Reps are whole.
 export const REP_STEP = 1
 
@@ -183,12 +191,12 @@ export function sanitizeNumericInput(raw: string, mode: 'numeric' | 'decimal'): 
 // query params) stays canonical and never comes through here. It follows the app language, as
 // formatDate does, so one line of copy never mixes two notations.
 const formatters = new Map<string, Intl.NumberFormat>()
-export function formatNumber(n: number, opts: { decimals?: number; grouped?: boolean } = {}): string {
-  const { decimals = 1, grouped = false } = opts
-  const key = `${i18n.language}|${decimals}|${grouped}`
+export function formatNumber(n: number, opts: { decimals?: number; grouped?: boolean; fixed?: boolean } = {}): string {
+  const { decimals = 1, grouped = false, fixed = false } = opts
+  const key = `${i18n.language}|${decimals}|${grouped}|${fixed}`
   let f = formatters.get(key)
   if (!f) {
-    f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, useGrouping: grouped })
+    f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, minimumFractionDigits: fixed ? decimals : 0, useGrouping: grouped })
     formatters.set(key, f)
   }
   // Not a number is one that cannot be said, a weight in an unknown unit above all.

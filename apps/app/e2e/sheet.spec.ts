@@ -135,7 +135,7 @@ test('the weigh-in number stands on the middle of its sheet', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.getByRole('button', { name: /^(Log weight|Track body weight)$/ }).click()
-  const dialog = page.getByRole('dialog', { name: 'Log weight' })
+  const dialog = page.getByRole('dialog', { name: 'Weigh in' })
   const off = () => dialog.getByTestId('number-ghost').evaluate((ghost) => {
     const middle = (el: Element) => el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2
     return Math.abs(middle(ghost.nextElementSibling!) - middle(ghost.closest('[role="dialog"]')!.querySelector('[data-testid="sheet-sky"]')!))

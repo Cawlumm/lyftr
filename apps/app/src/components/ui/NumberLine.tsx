@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type ImageSourcePropType } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { sanitizeNumericInput, useTranslation } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
@@ -31,7 +31,21 @@ function useOwnKeys() {
   return !window.matchMedia?.('(pointer: fine)').matches
 }
 
+/** A thing the number stands in the window of, such as a scale: its picture at the size shown,
+ *  where the window is, and how far down it the minus and plus sit. */
+export interface NumberWindow {
+  source: ImageSourcePropType
+  width: number
+  height: number
+  box: { left: number; top: number; width: number; height: number }
+  nudge: { top: number; width: number; height: number }
+}
+
+// Ink on the dark window of an object, in both themes.
+const WINDOW_INK = { number: '#F1F8FF', unit: '#B9CCE6' } as const
+
 interface Props {
+  window?: NumberWindow
   rule: NumberRule
   /** Canonical, as the store keeps it. */
   value: string
@@ -49,12 +63,13 @@ interface Props {
 
 // One number of a sheet: the digits on the sheet's middle axis whatever their length, the unit
 // hanging beside them, minus and plus at the edges, a tap to type.
-export function NumberLine({ rule, value, onChange, name, unit, typing, onTypingChange, locked = false, size = 54 }: Props) {
+export function NumberLine({ rule, value, onChange, name, unit, typing, onTypingChange, locked = false, size = 54, window: frame }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const { fontScale } = useWindowDimensions()
   // Large text: the unit goes under the number, which stays in the middle.
-  const stacked = fontScale >= 1.6
+  // In a window there is no room under it: the unit stays beside.
+  const stacked = fontScale >= 1.6 && !frame
   const ownKeys = useOwnKeys()
   const [room, setRoom] = useState(0)
   const [unitWidth, setUnitWidth] = useState(0)
@@ -64,8 +79,10 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
   latest.current = value
 
   const shownUnit = locked ? '' : unit
-  const text = locked ? '–' : typing ? value.replace('.', decimalMark()) : showValue(value, rule.mode)
-  const shown = locked ? '–' : typing && rule.mode !== 'clock' ? text : showValue(value, rule.mode)
+  const read = showValue(value, rule.mode, rule.fixed)
+  const text = locked ? '–' : typing ? value.replace('.', decimalMark()) : read
+  const shown = locked ? '–' : typing && rule.mode !== 'clock' ? text : read
+  const framed = frame && !typing
   const free = room - (stacked ? 0 : unitWidth * 2)
   const fit = room > 0 && free > 0 ? Math.min(size, Math.floor(free / (Math.max(1, shown.length) * DIGIT))) : size
 
@@ -98,7 +115,7 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
       maxFontSizeMultiplier={1.6}
       onLayout={ghost ? undefined : (e) => setUnitWidth(e.nativeEvent.layout.width)}
       className={`font-sans-semibold text-[15px] text-tx-secondary ${stacked ? '' : ghost ? 'pr-1.5' : 'pl-1.5'}`}
-      style={ghost ? { opacity: 0 } : undefined}
+      style={ghost ? { opacity: 0 } : framed ? { color: WINDOW_INK.unit } : undefined}
     >
       {shownUnit}
     </Text>
@@ -128,7 +145,7 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
     />
   ) : (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-      <RollingDigits text={shown} size={fit} color={colors.txPrimary} roll={change.roll} direction={change.direction} />
+      <RollingDigits text={shown} size={fit} color={framed ? WINDOW_INK.number : colors.txPrimary} roll={change.roll} direction={change.direction} />
     </View>
   )
 
@@ -149,24 +166,37 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
     },
   }
 
+  const number = typing ? axis : (
+    <Pressable
+      accessibilityLabel={t('numberLine.type', { name, value: shown, unit: shownUnit })}
+      onPress={type}
+      disabled={locked}
+      className={`${framed ? 'h-full' : 'min-h-[58px]'} items-center justify-center rounded-2xl active:opacity-60 ${interactive('hover:opacity-80')}`}
+      {...adjust}
+    >
+      {axis}
+    </Pressable>
+  )
+
   return (
     <UnitLock locked={locked}>
-      <View className="min-h-[64px] flex-row items-center px-[22px]">
-        {typing ? null : <Nudge icon={Minus} label={t('common.stepper.decrease', { name })} disabled={locked} onStep={(held) => step(-1, held)} />}
-        <View className="min-w-0 flex-1" onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
-          {typing ? axis : (
-            <Pressable
-              accessibilityLabel={t('numberLine.type', { name, value: shown, unit: shownUnit })}
-              onPress={type}
-              disabled={locked}
-              className={`min-h-[58px] items-center justify-center rounded-2xl active:opacity-60 ${interactive('hover:opacity-80')}`}
-              {...adjust}
-            >
-              {axis}
-            </Pressable>
-          )}
-        </View>
-        {typing ? null : <Nudge icon={Plus} label={t('common.stepper.increase', { name })} disabled={locked} onStep={(held) => step(1, held)} />}
+      <View className={`min-h-[64px] flex-row ${framed ? 'items-start justify-center px-3' : 'items-center px-[22px]'}`}>
+        {typing ? null : <Nudge icon={Minus} label={t('common.stepper.decrease', { name })} disabled={locked} size={framed ? frame.nudge : undefined} onStep={(held) => step(-1, held)} />}
+        {framed ? (
+          <View className="min-w-0 flex-1 items-center">
+            <View style={{ width: frame.width, height: frame.height }}>
+              <Image source={frame.source} resizeMode="stretch" style={{ position: 'absolute', width: frame.width, height: frame.height }} />
+              <View style={{ position: 'absolute', ...frame.box }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+                {number}
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View className="min-w-0 flex-1" onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+            {typing ? axis : number}
+          </View>
+        )}
+        {typing ? null : <Nudge icon={Plus} label={t('common.stepper.increase', { name })} disabled={locked} size={framed ? frame.nudge : undefined} onStep={(held) => step(1, held)} />}
       </View>
       {typing && ownKeys ? <NumberKeys decimal={rule.mode === 'decimal'} onKey={key} /> : null}
     </UnitLock>
@@ -174,7 +204,7 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
 }
 
 // Minus or plus: one press is one step, a hold runs on until the finger lifts.
-function Nudge({ icon, label, disabled, onStep }: { icon: LucideIcon; label: string; disabled: boolean; onStep: (held: boolean) => void }) {
+function Nudge({ icon, label, disabled, size, onStep }: { icon: LucideIcon; label: string; disabled: boolean; size?: NumberWindow['nudge']; onStep: (held: boolean) => void }) {
   const { isDark, colors } = useTheme()
   const run = useRef<ReturnType<typeof setTimeout>>(undefined)
   const step = useRef(onStep)
@@ -199,8 +229,8 @@ function Nudge({ icon, label, disabled, onStep }: { icon: LucideIcon; label: str
       onLongPress={hold}
       delayLongPress={HOLD.delay}
       onPressOut={stop}
-      style={{ backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] }}
-      className={`h-[50px] w-[72px] items-center justify-center rounded-full active:scale-95 ${disabled ? 'opacity-40' : ''} ${interactive('hover:opacity-80', { disabled })}`}
+      style={{ backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'], marginTop: size?.top, width: size?.width ?? 72, height: size?.height ?? 50 }}
+      className={`items-center justify-center rounded-full active:scale-95 ${disabled ? 'opacity-40' : ''} ${interactive('hover:opacity-80', { disabled })}`}
     >
       <Icon icon={icon} size="lg" color={colors.txPrimary} />
     </Pressable>
