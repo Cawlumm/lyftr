@@ -33,9 +33,6 @@ interface Props extends Pick<StepFrame, 'step' | 'total'> {
   onChangeAnswers: () => void
   /** Finish onboarding with no plan, from a failed build. */
   onWithoutPlan: () => void
-  /** The save behind `onWithoutPlan`. */
-  busy: boolean
-  error: string | null
 }
 
 // The answers in the words they were picked in. A skipped question is left out.
@@ -70,7 +67,7 @@ function AnswerPills({ said }: { said: string[] }) {
 // step moves on. A failure says so in the title, tips the bar over where it hangs with the
 // answers it still has under it, and offers the same request again, a change of answers, or going on without a plan. All three, whatever the
 // server said: "no plan fits" is also what a new server says while its exercises are still syncing.
-export function BuildingStep({ step, total, answers, clientId, unsettled, onUnsettled, program, onBuilt, onDone, onChangeAnswers, onWithoutPlan, busy, error }: Props) {
+export function BuildingStep({ step, total, answers, clientId, unsettled, onUnsettled, program, onBuilt, onDone, onChangeAnswers, onWithoutPlan }: Props) {
   const { t } = useTranslation()
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   const { reduced } = useMotion()
@@ -135,7 +132,7 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
 
   const caption = t(snap.caption === 'ready' ? 'onboarding.building.captions.ready' : snap.caption === 'match' ? 'onboarding.building.captions.match' : 'onboarding.building.captions.split')
   const failed = snap.errorShown ? failure : null
-  const back = failed && !busy ? onChangeAnswers : undefined
+  const back = failed ? onChangeAnswers : undefined
   useHardwareBack(back)
   const tryAgain = () => {
     setFailure(null)
@@ -150,12 +147,12 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
       onBack={back}
       title={t(failed ? 'onboarding.building.failedTitle' : 'onboarding.building.title')}
       subtitle={failed ? t('onboarding.building.failedSubtitle') : answersSaid(t, answers).join(' · ') || t('onboarding.building.subtitle')}
-      cta={!failed ? undefined : { label: t('common.tryAgain'), onPress: tryAgain, disabled: busy, arrow: false }}
+      cta={!failed ? undefined : { label: t('common.tryAgain'), onPress: tryAgain, arrow: false }}
       others={!failed ? undefined : [
-        { label: t('onboarding.building.changeAnswers'), onPress: onChangeAnswers, disabled: busy },
-        { label: t('onboarding.building.withoutPlan'), onPress: onWithoutPlan, busy },
+        { label: t('onboarding.building.changeAnswers'), onPress: onChangeAnswers },
+        { label: t('onboarding.building.withoutPlan'), onPress: onWithoutPlan },
       ]}
-      error={failed ? error ?? starterPlanFailure(failed.cause, t('onboarding.building.error')).message : null}
+      error={failed ? starterPlanFailure(failed.cause, t('onboarding.building.error')).message : null}
       onWords={building?.words}
     >
       {failed ? (building?.pills === false ? null : <View key="answers" style={{ paddingTop: building?.captionGap }}><Arrive at={1}><AnswerPills said={answersSaid(t, answers, true)} /></Arrive></View>) : (

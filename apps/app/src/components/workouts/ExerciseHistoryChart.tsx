@@ -5,6 +5,7 @@ import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop } 
 import { formatNumber, useTranslation } from '@lyftr/shared'
 import { AppText, ChartTooltip } from '../ui'
 import { niceScale, pickXTicks } from './chartTicks'
+import { NoFigures } from '../ui/NoFigures'
 import { useTheme } from '../../theme/useTheme'
 
 // Weight-progression chart for ExerciseDetail. Ported from web's recharts LineChart
@@ -109,6 +110,8 @@ export function ExerciseHistoryChart({
   }
   const fmt = formatValue ?? ((v: number) => `${formatNumber(v)} ${unit}`)
   if (data.length < 2 || width <= 0) return null
+  // Weights in an unknown unit are no numbers (useDisplayUnit); reps still draw.
+  if (data.some((d) => Number.isNaN(d.weight))) return <NoFigures height={height} />
 
   const padRight = 12
   const padTop = 12

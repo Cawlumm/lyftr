@@ -7,6 +7,7 @@ import { FoodEntryRow } from '../nutrition/FoodEntryRow'
 import { WeightEntryRow } from '../weight/WeightEntryRow'
 import { useServerInfo, useLogOutbox, useSettingsStore } from '../../lib/lyftr'
 import { outboxReason, pendingAsFoodLog, pendingAsWeightLog, serverHost, useCurrentServerUrl } from '../../lib/pendingUploads'
+import { useDisplayUnit } from '../../lib/useUnitKnown'
 
 interface Props {
   entry: LogOutboxEntry
@@ -24,7 +25,7 @@ export function PendingLogRow({ entry, first = true, onEdit }: Props) {
   const { t } = useTranslation()
   const serverUrl = useCurrentServerUrl()
   const info = useServerInfo()
-  const unit = useSettingsStore((s) => s.settings.weight_unit)
+  const unit = useDisplayUnit()
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
 

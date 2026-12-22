@@ -2,22 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { AlertCircle, BookOpen, CalendarDays, FileText } from '../../../../src/components/ui/icons'
-import { useAsyncAction, displayToLbs, hasWorkoutExercises, lbsToDisplay, weightShort, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, formSetLbs, hasWorkoutExercises, lbsToDisplay, weightShort, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Field, PageHeader, Loading, Screen, scrollBleed } from '../../../../src/components/ui'
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramDaysEditor } from '../../../../src/components/programs/ProgramDaysEditor'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
+import { useProgramFormInUnit } from '../../../../src/lib/useFormInUnit'
 import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
 import type { DayDraft } from '../../../../src/components/programs/types'
 import { FieldHeader, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
+import { useDisplayUnit } from '../../../../src/lib/useUnitKnown'
 
 interface ProgramFormData {
   name: string
   notes: string
   days: DayDraft[]
+  /** The unit the weights below are in. */
+  unit: string
 }
 
 const KEYPAD_DONE_ID = 'program-edit-keypad-done'
@@ -28,7 +32,7 @@ export default function EditProgram() {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const settingsGate = useSettingsReady()
-  const wUnit = weightShort(settings.weight_unit)
+  const wUnit = weightShort(useDisplayUnit())
   const { brand, isDark } = useTheme()
   const { lg } = useBreakpoint()
   // Web from lg: the form actions size to their labels.
@@ -47,7 +51,8 @@ export default function EditProgram() {
   const [loadError, setLoadError] = useState<UiMessage | null>(null)
   const [retryKey, setRetryKey] = useState(0)
   const [pickerExercises, setPickerExercises] = useState<Record<number, Exercise>>({})
-  const [formData, setFormData] = useState<ProgramFormData>({ name: '', notes: '', days: [] })
+  const [formData, setFormData] = useState<ProgramFormData>({ name: '', notes: '', days: [], unit: settings.weight_unit })
+  useProgramFormInUnit(formData, setFormData, settings.weight_unit)
   const scrollRef = useRef<ScrollViewInstance>(null)
 
 
@@ -66,6 +71,7 @@ export default function EditProgram() {
         setFormData({
           name: p.name,
           notes: p.notes || '',
+          unit: settings.weight_unit,
           days: (p.days || []).map((d, i) => ({
             id: d.id,
             order_index: d.order_index ?? i,
@@ -120,7 +126,7 @@ export default function EditProgram() {
     sets: ex.sets.map((s) => ({
     set_number: s.set_number,
     target_reps: s.reps,
-    target_weight: displayToLbs(s.weight, settings.weight_unit),
+    target_weight: formSetLbs(s, formData.unit),
     target_duration: s.duration ?? 0,
     target_distance: s.distance ?? 0,
     })),

@@ -7,6 +7,7 @@ import { History } from '../../ui/icons'
 import { client, useSettingsStore } from '../../../lib/lyftr'
 import { useSessionPillInset } from '../SessionPill'
 import { WorkoutRow } from './WorkoutRow'
+import { useDisplayUnit } from '../../../lib/useUnitKnown'
 
 const PAGE = 20
 
@@ -17,7 +18,7 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
   const pillInset = useSessionPillInset()
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>()
   const id = Number(exerciseId)
-  const unit = useSettingsStore((s) => s.settings.weight_unit)
+  const unit = useDisplayUnit()
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const [exercise, setExercise] = useState<Exercise | null>(null)
   const [summary, setSummary] = useState<ExerciseSummary | null>(null)

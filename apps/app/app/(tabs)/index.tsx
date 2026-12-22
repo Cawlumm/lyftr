@@ -9,7 +9,7 @@ import {
 import {
   Activity, ArrowRight, CloudOff, Dumbbell, Flame, Plus, Scale, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
-import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, FIRST_WORKOUTS, hasOwnTargets, sessionTitle, displayVolume, displayWeight, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, FIRST_WORKOUTS, hasOwnTargets, sessionTitle, displayVolume, displayWeight, weightShort, shownWeight, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Card, ErrorState, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, Toast, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
@@ -33,6 +33,7 @@ import { useBreakpoint } from '../../src/lib/useBreakpoint'
 import { ONE_THIRD, TWO_THIRDS } from '../../src/components/dashboard/layout'
 import { useSessionPillInset } from '../../src/components/workouts/SessionPill'
 import { YearReviewBanner, useYearReviewBanner } from '../../src/components/yearReview/YearReviewBanner'
+import { useDisplayUnit } from '../../src/lib/useUnitKnown'
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
 // sheet-opens, a firmer impact for the primary Start action (NextWorkoutCard).
@@ -117,7 +118,7 @@ export default function Dashboard() {
   const user = useAuthStore((s) => s.user)
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const unit = settings.weight_unit
+  const unit = useDisplayUnit()
   const wUnit = weightShort(unit)
   const { colors, accent, brand, isDark, mode } = useTheme()
 
@@ -643,7 +644,7 @@ export default function Dashboard() {
         <Pressable accessibilityRole="button" onPress={() => { haptic.select(); setSheetOpen(true) }} className={`rounded-lg active:scale-[0.99] ${cell}`} accessibilityLabel={t('home.weight.logAria')}>
           <View className="mb-2 flex-row items-center justify-between">
             <View className="flex-row items-baseline gap-1.5">
-              <AppText variant="display" style={{ fontSize: 30, lineHeight: 34, fontVariant: ['tabular-nums'] }}>{displayWeight(weightLogs[0].weight, unit)}</AppText>
+              <AppText variant="display" style={{ fontSize: 30, lineHeight: 34, fontVariant: ['tabular-nums'] }}>{shownWeight(weightLogs[0].weight, unit)}</AppText>
               <AppText variant="caption" color="muted">{wUnit}</AppText>
             </View>
             <View className="flex-row items-center gap-2">
@@ -651,7 +652,7 @@ export default function Dashboard() {
                 // No stats is not "no change": say nothing rather than a trend we
                 // never got — and a null or absent delta is no stats at all, not 0.
                 const delta = weightStats?.change_7d
-                if (typeof delta !== 'number' || !Number.isFinite(delta)) return null
+                if (!unit || typeof delta !== 'number' || !Number.isFinite(delta)) return null
                 if (delta === 0) return <AppText variant="caption" color="muted">{t('home.weight.noChange7d')}</AppText>
                 return (
                   <Text className="text-xs" style={{ color: trendInk(delta, mode), fontVariant: ['tabular-nums'] }}>
@@ -769,7 +770,7 @@ export default function Dashboard() {
 
       <QuickWeighInSheet
         open={sheetOpen}
-        lastValue={weightLogs[0] ? displayWeight(weightLogs[0].weight, unit) : null}
+        lastValue={unit && weightLogs[0] ? displayWeight(weightLogs[0].weight, unit) : null}
         lastLog={weightLogs[0] ?? null}
         onClose={() => setSheetOpen(false)}
         onQueued={() => setQueuedToast(true)}

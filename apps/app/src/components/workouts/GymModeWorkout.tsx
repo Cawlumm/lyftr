@@ -9,7 +9,7 @@ import {
   LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, sessionTitle, setOrdinals, shownWeight, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
   formatSet, formatTarget, sessionSetEffort, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
@@ -18,6 +18,7 @@ import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, K
 import { SetFields, useNarrow, type SetField } from './SetFields'
 import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { RestPicker } from './RestPicker'
+import { UnitAsk } from '../settings/UnitQuestion'
 import { WeightTip } from './HowToCard'
 import { InstructionSteps } from './InstructionSteps'
 import { ExercisePicker } from './ExercisePicker'
@@ -44,6 +45,7 @@ import { muscleLabel, equipmentLabel, categoryLabel } from '../../utils/exercise
 import { MuscleBadge } from './MuscleBadge'
 import { SupersetMarker } from './SupersetMarker'
 import { ExerciseThumb, SupersetSheet, useGroupColors } from './superset'
+import { useDisplayUnit } from '../../lib/useUnitKnown'
 
 const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => {
   const g = groupOf(rows, i)
@@ -104,7 +106,7 @@ function useEffort(unit: string) {
       return formatSet({ weight: set.actual_weight || set.target_weight, ...sessionSetEffort(set, trackingTypeOf(ex.exercise)) }, { unit, t })
     }
     return weightLbs > 0
-      ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
+      ? t('gym.superset.effort', { weight: `${shownWeight(weightLbs, unit)} ${unit}`.trim(), reps })
       : t('common.count.reps', { count: reps })
   }
 }
@@ -317,7 +319,8 @@ export function GymModeWorkout() {
   const settings = useSettingsStore((s) => s.settings)
   const stage = useSessionLifter()
   const weightTip = useWeightTip(stage)
-  const wUnit = weightShort(settings.weight_unit)
+  const shownUnit = useDisplayUnit()
+  const wUnit = weightShort(shownUnit)
   const { colors, accent } = useTheme()
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
@@ -439,12 +442,13 @@ export function GymModeWorkout() {
       {/* Docked in-flow below every phase's bottom actions so it never covers them; owns
           the bottom safe-area inset while shown. */}
       <RestTimerBanner />
+      <UnitAsk />
       <ConfirmSheet
         open={confirmFinish}
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
         destructive={finishCopy.nothingToSave}
         title={finishCopy.title}
-        summary={confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, settings.weight_unit) || undefined : undefined}
+        summary={confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, shownUnit) || undefined : undefined}
         message={finishCopy.message}
         confirmLabel={finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy}
         error={finish.error}

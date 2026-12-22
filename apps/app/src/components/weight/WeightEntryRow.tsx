@@ -14,7 +14,7 @@ interface Props {
   item: WeightLog
   /** The next (older) entry, for the day-over-day delta chip. */
   next?: WeightLog
-  unit: 'lbs' | 'kg'
+  unit: 'lbs' | 'kg' | ''
   /** Called after a successful server delete — the screen reloads list + stats + chart. */
   onDeleted: (id: number) => void
   /** A weigh-in that is only on this phone: the same row with a status icon after its figure. A tap

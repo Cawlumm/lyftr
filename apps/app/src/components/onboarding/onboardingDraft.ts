@@ -47,6 +47,7 @@ function parseDraft(raw: string | null, owner: SessionOwner): FlowState | null {
     index: STEPS[index] === 'plan' && !program ? STEPS.indexOf('building') : index,
     answers: readAnswers(v.answers),
     listOpen: v.listOpen === true && STEPS[index] === 'where',
+    unit: v.unit === 'kg' || v.unit === 'lbs' ? v.unit : null,
     clientId: v.clientId,
     unsettled: isRecord(v.unsettled) ? (v.unsettled as unknown as StarterPlanRequest) : null,
     program,

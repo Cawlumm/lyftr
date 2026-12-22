@@ -33,7 +33,7 @@ const onWithoutPlan = jest.fn()
 const step = (props: Partial<ComponentProps<typeof BuildingStep>> = {}) => (
   <BuildingStep
     step={4} total={5} answers={EMPTY_ANSWERS} clientId="c1" unsettled={null} onUnsettled={jest.fn()} program={null}
-    onBuilt={onBuilt} onDone={onDone} onChangeAnswers={onChangeAnswers} onWithoutPlan={onWithoutPlan} busy={false} error={null} {...props}
+    onBuilt={onBuilt} onDone={onDone} onChangeAnswers={onChangeAnswers} onWithoutPlan={onWithoutPlan} {...props}
   />
 )
 const mount = () => render(step())
@@ -169,13 +169,5 @@ describe('a failed build', () => {
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Try again' })) })
     await advance(LANDED_MS + READY_MS + 10)
     expect(onDone).toHaveBeenCalledTimes(1)
-  })
-
-  it('a failed save of "without a plan" shows its own error', async () => {
-    createStarter.mockRejectedValueOnce(new Error('down'))
-    const view = await mount()
-    await advance(LANDED_MS + 10)
-    await view.rerender(step({ error: 'boom' }))
-    expect(screen.getByText('boom')).toBeTruthy()
   })
 })

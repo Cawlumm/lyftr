@@ -1355,6 +1355,7 @@
       "time": "Tiempo",
       "distanceWithUnit": "Distancia ({{unit}})",
       "distanceShort": "Dist. ({{unit}})",
+      "weightUnknown": "Peso",
       "weightShort": "Peso ({{unit}})",
       "setTimeLabel": "Tiempo de la serie",
       "setDistanceLabel": "Distancia de la serie",
@@ -2349,6 +2350,11 @@
     "editAndRetry": "Editar y reintentar",
     "weighInName": "{{weight}} {{unit}} el {{date}}",
     "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo."
+  },
+  "unitQuestion": {
+    "title": "¿Entrenas en kg o en lb?",
+    "body": "Tus ajustes aún no se han cargado.",
+    "ask": "Elige primero kg o lb"
   },
   "onboarding": {
     "skip": "Omitir",

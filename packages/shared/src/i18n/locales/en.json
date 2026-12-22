@@ -1314,6 +1314,7 @@
       "time": "Time",
       "distanceWithUnit": "Distance ({{unit}})",
       "distanceShort": "Dist ({{unit}})",
+      "weightUnknown": "Weight",
       "weightShort": "Wt ({{unit}})",
       "setTimeLabel": "Set time",
       "setDistanceLabel": "Set distance",
@@ -2262,6 +2263,11 @@
     "editAndRetry": "Edit and retry",
     "weighInName": "{{weight}} {{unit}} on {{date}}",
     "deleteFailed": "Couldn't delete this. Try again."
+  },
+  "unitQuestion": {
+    "title": "Do you lift in kg or lb?",
+    "body": "Your settings have not loaded yet.",
+    "ask": "Choose kg or lb first"
   },
   "onboarding": {
     "skip": "Skip",

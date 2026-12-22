@@ -53,16 +53,18 @@ const DOUBLE_TAP_MS = 400
 const partFor = (reached: boolean, answered: boolean) => (!reached ? null : answered ? 'answer' : 'skip')
 
 // The five steps, driven by the flow reducer. Continue moves at once and the answers are saved
-// behind it (useSaveOnboarding): a save that fails is told on whatever step is up, with Try again,
-// and nothing is lost, because the last step sends every answer again with onboarding_done. The
-// route guard flips when the account answers that with onboarded_at, so there is no navigation
-// here. Starting the workout fills the session first, and the guard then opens the running workout
+// behind it (useSaveOnboarding): a save that fails is told on the question that is up, with Try
+// again, and nothing is lost, because finishing keeps every answer on the phone and the store sends
+// them with onboarding_done. The route guard flips as they are kept, with no network, so there is
+// no navigation here. Starting the workout fills the session first, and the guard then opens the running workout
 // instead of Home (app/_layout.tsx).
 function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean }) {
   const flow = useOnboardingFlow(initial)
-  const { save, finish: finishSave, retry, busy, error: behindError, finishError } = useSaveOnboarding()
-  const unit = useSettingsStore((s) => s.settings.weight_unit)
+  const { save, stop, retry, error: behindError } = useSaveOnboarding()
+  const finishOnboarding = useSettingsStore((s) => s.finishOnboarding)
+  const settingsUnit = useSettingsStore((s) => s.settings.weight_unit)
   const { state, step } = flow
+  const unit = state.unit ?? settingsUnit
   const { answers, listOpen, program } = state
 
   useEffect(() => {
@@ -92,13 +94,17 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
     }
     const payload = stepPayload(step, answers)
     // The last question also settles the unit, from the device's region; the last screen can change it.
+    if (step === 'where') flow.setUnit(deviceUnit())
     save(step === 'where' ? { ...payload, weight_unit: deviceUnit() } : payload)
     flow.next()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow, step, answers, listOpen, save])
 
   const onSkip = useCallback(() => {
-    if (step === 'where') save({ weight_unit: deviceUnit() })
+    if (step === 'where') {
+      flow.setUnit(deviceUnit())
+      save({ weight_unit: deviceUnit() })
+    }
     flow.skip()
   }, [flow, step, save])
 
@@ -107,15 +113,13 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
   // A session this plan already started is a tap whose answer was lost (the app closed on it): it
   // is not a workout anyone is in, so it is started again or dropped with the choice made now. Any
   // other running workout is kept.
-  const lastFinish = useRef<ProgramDay | null>(null)
-  // `busy` is drawn; two taps in one frame both see it as it was before the first.
+  // Two taps in one frame both get here.
   const finishing = useRef(false)
   const finish = useCallback(
     async (day: ProgramDay | null) => {
       if (finishing.current) return
       finishing.current = true
       try {
-        lastFinish.current = day
         const { session, cancelSession } = useWorkoutSession.getState()
         const ours = !!session && !!program && session.program_id === program.id
         const starting = !!day && !!program && (!session || ours)
@@ -125,16 +129,16 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
         } else if (ours) {
           cancelSession()
         }
-        const saved = await finishSave({ ...stepPayload('goal', answers), ...stepPayload('training', answers), ...stepPayload('where', answers) })
-        if (saved) {
-          done.current = true
-          clearFlow()
-        } else if (starting) cancelSession()
+        stop()
+        done.current = true
+        const kept = await finishOnboarding({ ...stepPayload('goal', answers), ...stepPayload('training', answers), ...stepPayload('where', answers), weight_unit: unit })
+        // A phone that could not keep the answers keeps the draft, to carry on from after a restart.
+        if (kept) clearFlow()
       } finally {
         finishing.current = false
       }
     },
-    [program, answers, finishSave],
+    [program, answers, unit, stop, finishOnboarding],
   )
 
   const canGoBack = listOpen || step === 'training' || step === 'where'
@@ -190,8 +194,6 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
             onDone={flow.next}
             onChangeAnswers={onBack}
             onWithoutPlan={() => void finish(null)}
-            busy={busy}
-            error={finishError}
           />
         )
       case 'plan':
@@ -202,12 +204,12 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
             program={program}
             answers={answers}
             unit={unit}
-            onChangeUnit={(u) => save({ weight_unit: u })}
+            onChangeUnit={(u) => {
+              flow.setUnit(u)
+              save({ weight_unit: u })
+            }}
             onStart={(day) => void finish(day)}
             onNotNow={() => void finish(null)}
-            busy={busy}
-            error={finishError ?? behindError}
-            onRetry={finishError ? () => void finish(lastFinish.current) : retry}
           />
         ) : null
     }

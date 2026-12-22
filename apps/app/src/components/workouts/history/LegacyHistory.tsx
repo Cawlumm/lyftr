@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
 import { subDays } from 'date-fns'
-import { displayWeight, formatDate, weightShort, useTranslation, type ExerciseHistoryPoint, type PersonalRecord } from '@lyftr/shared'
+import { displayWeight, shownWeight, formatDate, weightShort, useTranslation, type ExerciseHistoryPoint, type PersonalRecord } from '@lyftr/shared'
 import { AppText, SegmentedControl } from '../../ui'
 import { Trophy } from '../../ui/icons'
 import { ExerciseHistoryChart, type ChartPoint } from '../ExerciseHistoryChart'
@@ -65,7 +65,7 @@ export function LegacyHistory({ exerciseId, unit }: { exerciseId: number; unit: 
 
       <View className="mt-3 flex-row items-end gap-2">
         <Text className="font-display text-3xl text-tx-primary" style={{ fontVariant: ['tabular-nums'] }}>
-          {displayWeight(pr.weight, wUnit)}
+          {shownWeight(pr.weight, wUnit)}
         </Text>
         <AppText variant="body" color="muted" className="mb-1">{t('exercises.detail.bestSet', { unit: wUnit, count: pr.reps })}</AppText>
       </View>
@@ -73,7 +73,7 @@ export function LegacyHistory({ exerciseId, unit }: { exerciseId: number; unit: 
       <View className="mt-3 flex-row items-center justify-between border-t border-warning-500/15 pt-3">
         <AppText variant="caption" color="muted">{t('exercises.detail.estimated1rm')}</AppText>
         <AppText variant="bodySemibold" style={{ fontVariant: ['tabular-nums'] }}>
-          {displayWeight(pr.estimated_1rm, wUnit)} {wUnit}
+          {shownWeight(pr.estimated_1rm, wUnit)} {wUnit}
         </AppText>
       </View>
     </View>

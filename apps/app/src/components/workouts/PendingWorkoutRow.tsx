@@ -7,6 +7,7 @@ import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
 import { WorkoutCard } from './WorkoutCard'
 import { useServerInfo, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { outboxReason, pendingAsWorkout, serverHost, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
+import { useDisplayUnit } from '../../lib/useUnitKnown'
 
 // A workout finished on this phone that the server does not have yet, drawn by the list's own
 // row (WorkoutCard) with a status icon. Not counted in stats, history or PRs until it uploads.
@@ -108,7 +109,7 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
 // failed to load): they are local, so they never wait for the server.
 export function PendingWorkouts() {
   const entries = usePendingUploads()
-  const unit = weightShort(useSettingsStore((s) => s.settings.weight_unit))
+  const unit = weightShort(useDisplayUnit())
   if (!entries.length) return null
   return (
     <View className="gap-3">

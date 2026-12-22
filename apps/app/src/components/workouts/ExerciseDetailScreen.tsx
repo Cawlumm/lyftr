@@ -41,6 +41,7 @@ import { InstructionSteps } from './InstructionSteps'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
 import { TrackingTypeSheet } from './TrackingTypeSheet'
+import { useDisplayUnit } from '../../lib/useUnitKnown'
 
 // An exercise's page: muscles worked (front/back diagram), image, tags, other muscles, history
 // (last time, records, progress, recent workouts) and instructions. On one of your own exercises it also edits, changes
@@ -97,7 +98,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const { t } = useTranslation()
   const { exerciseId, merged } = useLocalSearchParams<{ exerciseId: string; merged?: string }>()
   const session = useWorkoutSession((s) => s.session)
-  const settings = useSettingsStore((s) => s.settings)
+  const shownUnit = useDisplayUnit()
   const fetchSettings = useSettingsStore((s) => s.fetch)
   // A bookmarked or redirected link opens here first, before any screen has read the unit.
   useEffect(() => {
@@ -422,7 +423,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // After the how-to: what the exercise is comes first, then the lifter's own numbers. Being below
   // the static content, the block can load without moving anything above it.
   const historyBlock = (
-    <HistorySection exercise={exercise} unit={settings.weight_unit} listHref={`${detailPath(exercise.id)}/workouts`} />
+    <HistorySection exercise={exercise} unit={shownUnit} listHref={`${detailPath(exercise.id)}/workouts`} />
   )
   // While the running workout's copy stands in, missing steps are "not known yet", not "none".
   const steps = exerciseSteps(exercise)

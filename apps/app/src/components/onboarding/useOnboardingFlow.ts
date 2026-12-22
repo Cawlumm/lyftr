@@ -21,6 +21,9 @@ export interface FlowState {
   answers: Answers
   // The full equipment list is open over "Where do you train?": the same step, one level in.
   listOpen: boolean
+  // The unit settled on: from the device's region at the last question, or changed on the last
+  // screen. Kept here, so a save that fails cannot put the screen back on the other one.
+  unit: WeightUnit | null
   // Names the starter plan request for the whole of onboarding, restarts included, so a retry
   // asks the server for the same program instead of making another.
   clientId: string
@@ -38,6 +41,7 @@ export type FlowAction =
   | { type: 'set'; patch: Partial<Omit<Answers, 'place' | 'equipment'>> }
   | { type: 'setPlace'; place: Place }
   | { type: 'openList' }
+  | { type: 'unit'; unit: WeightUnit }
   | { type: 'toggleEquipment'; value: string }
   | { type: 'unsettled'; request: StarterPlanRequest | null }
   | { type: 'built'; program: Program }
@@ -54,7 +58,7 @@ const FIELDS: Record<StepKey, readonly (keyof Answers)[]> = {
 export const EMPTY_ANSWERS: Answers = { goal: null, days_per_week: null, experience: null, place: null, equipment: [] }
 
 export function initialFlow(answers: Partial<Answers> = {}, clientId: string = uuidV4()): FlowState {
-  return { index: 0, answers: { ...EMPTY_ANSWERS, ...answers }, listOpen: false, clientId, unsettled: null, program: null }
+  return { index: 0, answers: { ...EMPTY_ANSWERS, ...answers }, listOpen: false, unit: null, clientId, unsettled: null, program: null }
 }
 
 // The goal and the place need a pick (or Skip) before moving on, because the plan is built from
@@ -104,6 +108,8 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
       const equipment = has ? state.answers.equipment.filter((v) => v !== action.value) : [...state.answers.equipment, action.value]
       return { ...state, answers: { ...state.answers, equipment } }
     }
+    case 'unit':
+      return { ...state, unit: action.unit }
     case 'unsettled':
       return { ...state, unsettled: action.request }
     case 'built':
@@ -149,6 +155,7 @@ export function useOnboardingFlow(initial: FlowState) {
       setPlace: (place: Place) => dispatch({ type: 'setPlace', place }),
       openList: () => dispatch({ type: 'openList' }),
       toggleEquipment: (value: string) => dispatch({ type: 'toggleEquipment', value }),
+      setUnit: (unit: WeightUnit) => dispatch({ type: 'unit', unit }),
       setUnsettled: (request: StarterPlanRequest | null) => dispatch({ type: 'unsettled', request }),
       built: (program: Program) => dispatch({ type: 'built', program }),
     }),

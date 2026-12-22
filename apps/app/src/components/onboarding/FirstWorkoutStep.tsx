@@ -17,9 +17,7 @@ import { ASSUMED } from './starterPlan'
 import type { StepFrame } from './stepProps'
 import type { Answers } from './useOnboardingFlow'
 
-interface Props extends Pick<StepFrame, 'step' | 'total' | 'error' | 'onRetry'> {
-  /** The save behind Start or Not now. */
-  busy: boolean
+interface Props extends Pick<StepFrame, 'step' | 'total'> {
   program: Program
   answers: Answers
   unit: WeightUnit
@@ -37,7 +35,7 @@ function daysAfter(program: Program, day: ProgramDay): ProgramDay[] {
 
 // The last step: the session to do first with its real exercises, the rest of the plan one tap
 // away, and a button that starts it. A skipped question is described by what the plan assumed.
-export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart, onNotNow, busy, error, onRetry, step, total }: Props) {
+export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart, onNotNow, step, total }: Props) {
   const { t } = useTranslation()
   const { accent, colors, isDark } = useTheme()
   const [open, setOpen] = useState(false)
@@ -55,10 +53,8 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
         total={total}
         title={t('onboarding.plan.title')}
         subtitle={`${t('onboarding.plan.day', { total: answers.days_per_week ?? ASSUMED.days_per_week })} ${madeFor}`}
-        cta={{ label: t('onboarding.plan.start'), onPress: () => onStart(first), busy, icon: Play }}
-        others={[{ label: t('onboarding.plan.notNow'), onPress: onNotNow, disabled: busy }]}
-        error={error}
-        onRetry={onRetry}
+        cta={{ label: t('onboarding.plan.start'), onPress: () => onStart(first), icon: Play }}
+        others={[{ label: t('onboarding.plan.notNow'), onPress: onNotNow }]}
         titleDelay={STEP_MOTION.card.titleDelay}
       >
         <PlanArrival card={<DayCard day={first} />}>
@@ -83,7 +79,6 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
                 accessibilityRole="button"
                 accessibilityLabel={t('onboarding.plan.changeTo', { unit: weightShort(other) })}
                 onPress={() => onChangeUnit(other)}
-                disabled={busy}
                 className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-2 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
               >
                 <AppText variant="bodySemibold" className="text-sm" style={{ color: accent }}>{t('onboarding.plan.change')}</AppText>

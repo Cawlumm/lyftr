@@ -8,6 +8,7 @@ import { WEB_BUTTON, currentStep, interactive, touchTarget } from '../../../src/
 import { KeyboardAvoid, useKeyboardUp } from '../../../src/components/ui/KeyboardAvoid'
 import { sessionFinishLine } from '../../../src/components/workouts/finishSummaryLine'
 import { RestTimerBanner } from '../../../src/components/workouts/RestTimerBanner'
+import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { applyRestOnToggle } from '../../../src/lib/restOnSetToggle'
 import { ActiveExerciseCard, SupersetStatusToast } from '../../../src/components/workouts/ActiveExerciseCard'
 import { useNarrow } from '../../../src/components/workouts/SetFields'
@@ -33,6 +34,7 @@ import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { markRedirectedStack, resetTabToRoot } from '../../../src/lib/tabStacks'
 import { haptic } from '../../../src/lib/haptics'
 import { useTheme } from '../../../src/theme/useTheme'
+import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // The list's top padding and the gap between cards; jumpToExercise adds up positions with it.
 const CARD_GAP = 12
@@ -72,7 +74,8 @@ export default function ActiveWorkout() {
 
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const wUnit = weightShort(settings.weight_unit)
+  const shownUnit = useDisplayUnit()
+  const wUnit = weightShort(shownUnit)
   const { colors, accent } = useTheme()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -280,7 +283,7 @@ export default function ActiveWorkout() {
   const { done: completedSets, total: totalSets } = sessionProgress(session.exercises)
   const allComplete = totalSets > 0 && completedSets === totalSets
   const finishCopy = finishConfirmCopy(t, completedSets, totalSets, session.exercises.reduce((n, ex) => n + ex.sets.filter((s) => s.completed).length, 0))
-  const summaryLine = confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, settings.weight_unit) : ''
+  const summaryLine = confirmFinish && !finishCopy.nothingToSave ? sessionFinishLine(t, session, shownUnit) : ''
   const rowKeys = occurrenceKeys(session.exercises.map((e) => e.exercise_id))
   keysRef.current = rowKeys
   guidedRef.current = guided
@@ -512,6 +515,8 @@ export default function ActiveWorkout() {
         </View>
       )}
       </KeyboardAvoid>
+
+      <UnitAsk />
 
       {/* Finish confirm */}
       <ConfirmSheet

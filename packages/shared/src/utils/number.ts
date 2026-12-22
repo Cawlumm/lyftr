@@ -175,7 +175,8 @@ export function formatNumber(n: number, opts: { decimals?: number; grouped?: boo
     f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, useGrouping: grouped })
     formatters.set(key, f)
   }
-  return f.format(n)
+  // Not a number is one that cannot be said, a weight in an unknown unit above all.
+  return Number.isNaN(n) ? '–' : f.format(n)
 }
 
 // Interpolation for copy that says a count: `count` picks the plural form, `n` is what the reader

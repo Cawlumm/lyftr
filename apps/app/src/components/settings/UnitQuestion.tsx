@@ -1,0 +1,83 @@
+import { useEffect, useId, type ReactNode } from 'react'
+import { Pressable, View } from 'react-native'
+import { useIsFocused } from 'expo-router'
+import { useTranslation, weightShort } from '@lyftr/shared'
+import { useSettingsStore } from '../../lib/lyftr'
+import { useUnitAsk, useUnitKnown } from '../../lib/useUnitKnown'
+import { Sheet } from '../ui/Sheet'
+import { SheetButton } from '../ui/SheetButton'
+import { AppText } from '../ui/Typography'
+
+// "Do you lift in kg or lb?", for a weight field that would otherwise guess. The answer is kept on
+// this phone and gives way to the account's own unit when that arrives.
+export function UnitQuestion({ titleId }: { titleId?: string }) {
+  const { t } = useTranslation()
+  const assumeUnit = useSettingsStore((s) => s.assumeUnit)
+  return (
+    <View className="px-6">
+      <AppText nativeID={titleId} variant="heading" className="mb-1.5 text-center">{t('unitQuestion.title')}</AppText>
+      <AppText variant="body" color="muted" className="mb-6 text-center">{t('unitQuestion.body')}</AppText>
+      <View className="flex-row gap-3">
+        {(['kg', 'lbs'] as const).map((unit) => (
+          <View key={unit} className="flex-1">
+            <SheetButton label={weightShort(unit)} variant="brandOutline" onPress={() => assumeUnit(unit)} />
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+// A read a little over the start's two seconds must not raise the question only to take it away.
+export const ASK_AFTER_MS = 1500
+
+// The screen's one sheet for the question: up when a screen with weight fields is in front and the
+// unit is unknown, and again when a locked field is pressed. Closing it leaves the rest usable.
+export function UnitAsk() {
+  return useUnitKnown() ? null : <Asking />
+}
+
+function Asking() {
+  const titleId = useId()
+  const focused = useIsFocused()
+  const asking = useUnitAsk((s) => s.asking)
+  const ask = useUnitAsk((s) => s.ask)
+  useEffect(() => {
+    if (!focused) return
+    const timer = setTimeout(() => ask(true), ASK_AFTER_MS)
+    // A locked field pressed first has already asked, and closing that must stay closed.
+    const off = useUnitAsk.subscribe((s) => { if (s.asking) clearTimeout(timer) })
+    return () => {
+      clearTimeout(timer)
+      off()
+      ask(false)
+    }
+  }, [focused, ask])
+  return (
+    <Sheet open={focused && asking} onClose={() => ask(false)} haptic="selection" labelledBy={titleId} width="sm">
+      <UnitQuestion titleId={titleId} />
+    </Sheet>
+  )
+}
+
+// Over a field that must not take a number yet: the press asks instead. The caller also makes the
+// field read only, for a keyboard that gets to it some other way.
+export function UnitLock({ locked, className, children }: { locked: boolean; className?: string; children: ReactNode }) {
+  const { t } = useTranslation()
+  const ask = useUnitAsk((s) => s.ask)
+  if (!locked) return <>{children}</>
+  return (
+    <View className={className}>
+      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={className}>
+        {children}
+      </View>
+      <Pressable
+        testID="unit-lock"
+        accessibilityRole="button"
+        accessibilityLabel={t('unitQuestion.ask')}
+        onPress={() => ask(true)}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      />
+    </View>
+  )
+}

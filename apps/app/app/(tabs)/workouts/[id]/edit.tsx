@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import {
   AlertCircle, CalendarDays, Clock, Dumbbell, FileText, Plus, Zap,
 } from '../../../../src/components/ui/icons'
-import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, formatNumber, moveItem, normaliseSupersets, occurrenceKeys, dayToInstant, weightShort, apiSetToForm, formSetToReq, convertFormExercises, formSummary, newFormSet, removeFormSet, setFormSetRpe, setFormSetWarmup, type FormSet, type Exercise, workoutDay, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, DateInput, EmptyState, ErrorState, Field, Loading, PageHeader, Screen, scrollBleed } from '../../../../src/components/ui'
 import { FieldHeader, FieldTitle, RequiredLegend } from '../../../../src/components/ui/FieldHeader'
 import { interactive } from '../../../../src/components/ui/interaction'
@@ -18,10 +18,12 @@ import { ReorderButton, ReorderExercisesSheet } from '../../../../src/components
 import { KeyboardDoneAccessory } from '../../../../src/components/ui/KeyboardDoneAccessory'
 import { KeyboardAvoid } from '../../../../src/components/ui/KeyboardAvoid'
 import { client, useSettingsStore } from '../../../../src/lib/lyftr'
+import { useFormInUnit } from '../../../../src/lib/useFormInUnit'
 import { useSettingsReady } from '../../../../src/lib/useSettingsReady'
 import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
+import { useDisplayUnit } from '../../../../src/lib/useUnitKnown'
 
 // Edit-form shape. Mobile is a superset of web's edit form: it lets you correct the
 // workout's `date` (local YYYY-MM-DD) and per-exercise `rest_seconds` too. Weights/
@@ -30,6 +32,8 @@ interface WorkoutFormData {
   name: string
   notes: string
   date: string
+  /** The unit the weights below are in. */
+  unit: string
   duration: number
   exercises: {
     exercise_id: number
@@ -53,7 +57,7 @@ export default function EditWorkout() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
   const settingsGate = useSettingsReady()
-  const wUnit = weightShort(settings.weight_unit)
+  const wUnit = weightShort(useDisplayUnit())
   const { brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
   // Below 360 the half-width duration stepper has no room for three digits and "min": stack Date and Duration.
@@ -77,8 +81,9 @@ export default function EditWorkout() {
   const [loadError, setLoadError] = useState<UiMessage | null>(null)
   const [retryKey, setRetryKey] = useState(0)
   const [pickerExercises, setPickerExercises] = useState<Record<number, Exercise>>({})
-  const [formData, setFormData] = useState<WorkoutFormData>({ name: '', notes: '', date: '', duration: 0, exercises: [] })
+  const [formData, setFormData] = useState<WorkoutFormData>({ name: '', notes: '', date: '', duration: 0, unit: settings.weight_unit, exercises: [] })
   const [originalStartedAt, setOriginalStartedAt] = useState('')
+  useFormInUnit(formData, setFormData, settings.weight_unit, (form, from, to) => ({ ...form, exercises: convertFormExercises(form.exercises, from, to) }))
   const scrollRef = useRef<ScrollViewInstance>(null)
 
 
@@ -107,6 +112,7 @@ export default function EditWorkout() {
           // the device would put that instant on now. Prefilling the latter and
           // saving it would move the workout for anyone viewing from another zone.
           date: workoutDay(workout),
+          unit: settings.weight_unit,
           duration: Math.round(workout.duration / 60),
           exercises: (workout.exercises || []).map((ex) => ({
             exercise_id: ex.exercise_id,
@@ -212,8 +218,9 @@ export default function EditWorkout() {
   }, [])
 
   const save = useAsyncAction(async () => {
+    const { unit, ...form } = formData
     const payload = {
-    ...formData,
+    ...form,
     duration: formData.duration * 60,
     // Move only the day; keep the logged time-of-day from the original timestamp.
     started_at: formData.date
@@ -221,7 +228,7 @@ export default function EditWorkout() {
     : originalStartedAt || new Date().toISOString(),
     exercises: formData.exercises.map((ex) => ({
     ...ex,
-    sets: ex.sets.map((s) => formSetToReq(s, settings.weight_unit)),
+    sets: ex.sets.map((s) => formSetToReq(s, unit)),
     })),
     }
     await client.workoutAPI.update(Number(id), payload)
@@ -267,7 +274,7 @@ export default function EditWorkout() {
 
   const selectedIds = formData.exercises.map((e) => e.exercise_id)
   const rowKeys = occurrenceKeys(selectedIds)
-  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, settings.weight_unit)
+  const { exerciseCount, setCount, volume } = formSummary(formData.exercises, formData.unit)
   const counts = {
     exercises: t('common.count.exercises', { count: exerciseCount }),
     sets: t('common.count.sets', { count: setCount }),

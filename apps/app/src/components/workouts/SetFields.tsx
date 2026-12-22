@@ -10,6 +10,8 @@ import {
 import type { TFunction } from 'i18next'
 import { AppText, NumberField, StepperTile } from '../ui'
 import { useTheme } from '../../theme/useTheme'
+import { useUnitKnown } from '../../lib/useUnitKnown'
+import { UnitLock } from '../settings/UnitQuestion'
 import { semanticInk } from '../../theme/theme'
 
 export type SetField = 'weight' | 'reps' | 'distance' | 'duration'
@@ -26,6 +28,8 @@ export interface SetFieldValues {
 // The one place that says which inputs a set shows, and in what order: reps, weight,
 // distance, time (reps first, as the list always read). Headers and rows both read it, so they cannot shear.
 const DURATION: SetField = 'duration'
+// What a typed number means here depends on the unit: kg or lb, and km or mi with it.
+const inUnits = (f: SetField) => f === 'weight' || f === 'distance'
 const FIELD_ORDER: SetField[] = ['reps', 'weight', 'distance', 'duration']
 export const setFieldColumns = (type: TrackingType): SetField[] => FIELD_ORDER.filter((f) => setInputs(type)[f])
 
@@ -37,9 +41,10 @@ export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
 // `short` is for narrow phones, where a full header would wrap over two lines.
 export function setColumnLabel(field: SetField, unit: string, t: TFunction, short = false): string {
   switch (field) {
-    case 'weight': return short ? t('workouts.form.weightShort', { unit }) : t('common.weightWithUnit', { unit })
+    // No unit, none claimed: just the field's name.
+    case 'weight': return !unit ? t('workouts.form.weightUnknown') : short ? t('workouts.form.weightShort', { unit }) : t('common.weightWithUnit', { unit })
     case 'reps': return t('workouts.form.reps')
-    case 'distance': return t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
+    case 'distance': return !unit ? t('gym.labels.distance') : t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
     case 'duration': return t('workouts.form.time')
   }
 }
@@ -55,7 +60,8 @@ const trimNoise = (n: number) => Math.round(n * 1e6) / 1e6
 // A field's value as the canonical text its input buffer holds ('' when unset).
 function valueText(field: SetField, v: SetFieldValues, unit: string): string {
   const n = v[field] ?? 0
-  if (!(n > 0)) return ''
+  // A number in an unknown unit would be a guess.
+  if (!(n > 0) || (!unit && inUnits(field))) return ''
   return String(field === 'distance' ? round2(metersToDisplay(n, unit)) : n)
 }
 
@@ -125,6 +131,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
   const { t } = useTranslation()
   const narrow = useNarrow()
   const single = fields.length === 1
+  const known = useUnitKnown()
   // A finished set reads at full contrast, still not editable: no fill, no border, no fade.
   const skin = disabled ? 'border-transparent bg-transparent' : 'border-surface-border/60 bg-surface-overlay'
   return (
@@ -132,13 +139,14 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
       {fields.map((field, i) => {
         const last = i === fields.length - 1
         const advance = last ? onNext : () => refs.current[i + 1]?.focus()
+        const locked = !known && !disabled && inUnits(field)
         const common = {
           inputRef: (r: TextInputInstance | null) => { refs.current[i] = r },
-          placeholder: placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0'),
+          placeholder: !unit && inUnits(field) ? '–' : placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0'),
           placeholderColor: invites?.[field] ? accent : colors.txMuted,
           accessibilityLabel: labels?.[field],
           accessibilityHint: field === 'duration' ? t('workouts.form.timeHint') : undefined,
-          editable: !disabled,
+          editable: !disabled && !locked,
           className: `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
           selectOnFocus: compact,
           inputAccessoryViewID,
@@ -146,6 +154,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
         }
         return (
           <View key={field} className={`min-w-0 ${single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
+            <UnitLock locked={locked} className="w-full">
             {field === 'duration'
               ? <DurationCell {...common} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} />
               : (
@@ -157,6 +166,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                   onChange={(text) => onChange(field, fromText(field, text, unit))}
                 />
               )}
+            </UnitLock>
           </View>
         )
       })}
@@ -282,6 +292,7 @@ function useDistanceTileText(meters: number, unit: string): [string, (typed: str
 function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
   const { t } = useTranslation()
   const [distanceText, setDistanceTyped] = useDistanceTileText(value.distance ?? 0, unit)
+  const known = useUnitKnown()
 
   const step = (field: SetField, delta: number) => {
     if (field === 'reps') onChange('reps', Math.round(clampStep(value.reps ?? 0, delta, { min: 0 })))
@@ -297,11 +308,13 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
       {fields.map((field) => {
         const label = field === 'reps' ? t('gym.labels.reps') : field === 'duration' ? t('gym.labels.time') : setColumnLabel(field, unit, t)
         const name = t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[field])
-        const placeholder = placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0')
+        const placeholder = !unit && inUnits(field) ? '–' : placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0')
         const key = `${field}-${resetKey}`
+        const locked = !known && !disabled && inUnits(field)
         return (
           <View key={field} className="flex-1">
-            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled || (field === DURATION && runningSince != null)} onStep={(d) => step(field, d)}>
+            <UnitLock locked={locked} className="grow">
+            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled || locked || (field === DURATION && runningSince != null)} onStep={(d) => step(field, d)}>
               {field === 'duration' ? (
                 runningSince != null
                   ? <RunningClock since={runningSince} base={value.duration ?? 0} />
@@ -310,13 +323,13 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
                 <NumberField
                   key={key}
                   inputMode={field === 'reps' ? 'numeric' : 'decimal'}
-                  value={field === 'distance' ? distanceText : valueText(field, value, unit)}
+                  value={field === 'distance' && unit ? distanceText : valueText(field, value, unit)}
                   onChange={(text) => {
                     if (field === 'distance') setDistanceTyped(text)
                     onChange(field, field === 'reps' ? Math.round(clampValue(text)) : field === 'weight' ? clampValue(text) : fromText(field, text, unit))
                   }}
                   placeholder={placeholder}
-                  disabled={disabled}
+                  disabled={disabled || locked}
                   accessibilityLabel={field === 'distance' ? t('gym.labels.distance') : t(field === 'reps' ? 'gym.labels.reps' : 'gym.labels.weight')}
                   inputAccessoryViewID={inputAccessoryViewID}
                   selectOnFocus={false}
@@ -327,6 +340,7 @@ function TileFields({ fields, value, onChange, unit, disabled = false, placehold
                 : null}
               {field === 'duration' ? timer : null}
             </StepperTile>
+            </UnitLock>
           </View>
         )
       })}
