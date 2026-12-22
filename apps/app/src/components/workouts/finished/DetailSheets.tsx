@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
-import { Alert, DateInput, Field, Sheet, SheetHead } from '../../ui'
+import { DateInput, Sheet, SheetHead } from '../../ui'
 import { NumberLine } from '../../ui/NumberLine'
 import { numberRule, type NumberRule } from '../../ui/numberLine'
+import { TextSheet } from '../../ui/TextSheet'
 import { useKept } from './useKept'
 
 type Info = Extract<WorkoutChange, { t: 'info' }>['patch']
@@ -44,38 +45,21 @@ type FormProps = Omit<Props, 'detail'> & { open: boolean }
 // `at`: the exercise whose note it is; the workout's own without it.
 function TextForm({ open, field, at, workout, onClose, onChange, onExercise }: FormProps & { field: 'name' | 'note'; at?: string }) {
   const { t } = useTranslation()
-  const titleId = useId()
   const exercise = at ? workout.exercises.find((e) => e.key === at) : undefined
-  const was = field === 'name' ? workout.name : (at ? exercise?.notes : workout.notes) ?? ''
-  const [text, setText] = useState(was)
-  const [blank, setBlank] = useState(false)
-  const done = () => {
-    const next = text.trim()
-    // A second close leaves the name as it was.
-    if (field === 'name' && !next && !blank) { setBlank(true); return }
-    if (next !== was && (next || field === 'note')) {
-      if (at) onExercise(at, { notes: next })
-      else onChange(field === 'name' ? { name: next } : { notes: next })
-    }
-    onClose()
-  }
-  const title = field === 'name' ? t('workouts.form.name') : t('common.notes')
   return (
-    <Sheet open={open} onClose={done} labelledBy={titleId}>
-      <SheetHead title={title} sub={exercise?.exercise?.name} titleId={titleId} onClose={done} closeLabel={t('common.done')} />
-      <View className="gap-3 px-[22px] pt-2">
-        <Field
-          accessibilityLabel={title}
-          autoFocus
-          value={text}
-          onChangeText={(v) => { setBlank(false); setText(v) }}
-          multiline={field === 'note'}
-          onSubmitEditing={field === 'name' ? done : undefined}
-          returnKeyType={field === 'name' ? 'done' : undefined}
-        />
-        {blank ? <Alert variant="error" size="compact">{t('workouts.form.errors.nameRequired')}</Alert> : null}
-      </View>
-    </Sheet>
+    <TextSheet
+      open={open}
+      title={field === 'name' ? t('workouts.form.name') : t('common.notes')}
+      sub={exercise?.exercise?.name}
+      value={field === 'name' ? workout.name : (at ? exercise?.notes : workout.notes) ?? ''}
+      required={field === 'name' ? t('workouts.form.errors.nameRequired') : undefined}
+      multiline={field === 'note'}
+      onSave={(next) => {
+        if (at) onExercise(at, { notes: next })
+        else onChange(field === 'name' ? { name: next } : { notes: next })
+      }}
+      onClose={onClose}
+    />
   )
 }
 

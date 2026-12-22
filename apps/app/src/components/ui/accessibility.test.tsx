@@ -28,12 +28,11 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByLabelText('Go back')).toBeTruthy()
   })
 
-  it('every back button on the five screens is labelled with common.goBack', () => {
+  it('every back button on the form screens is labelled with common.goBack', () => {
     const files = [
       'app/(tabs)/workouts/new.tsx',
       'app/(tabs)/workouts/start.tsx',
       'app/(tabs)/programs/new.tsx',
-      'app/(tabs)/programs/[id]/edit.tsx',
       'src/components/food/AddFood.tsx',
     ]
     for (const f of files) {

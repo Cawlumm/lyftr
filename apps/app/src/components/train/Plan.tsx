@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { Image, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  acceptOffer, activeSessionExercisesForDay, dayLabel, dayOffer, displayWeight, fillFromLast, formatNumber,
-  formatSet, nextPlannedDay, plannedLifts, sessionTitle, shortExerciseName, todayStr, useTranslation, weightShort,
+  acceptOffer, activeSessionExercisesForDay, dayLabel, dayOffer, fillFromLast, nextPlannedDay, plannedLifts, sessionTitle, shortExerciseName, todayStr, useTranslation, weightShort,
   workoutDay, type PlannedLift, type Program, type ProgramDay,
 } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton, interactive, linkProps, Screen, SearchField } from '../ui'
@@ -25,6 +24,7 @@ import { LiftThing } from './LiftThing'
 import { Round } from './Round'
 import { TextLink } from './TextLink'
 import { useOffer } from './useOffer'
+import { liftFigures, weightText } from './words'
 import { usePlan } from './usePlan'
 
 // Programs are searched once there are too many to see at once.
@@ -109,15 +109,10 @@ export function Plan() {
     />
   ) : null
 
-  const weightText = (lbs: number) => `${formatNumber(displayWeight(lbs, wUnit), { decimals: 2 })} ${wUnit}`
-  const figures = (l: PlannedLift) => {
-    if (l.first) return [t('common.count.sets', { count: l.sets }), formatSet(l.first, { unit: wUnit, t: t as never })]
-    return [l.reps === null ? t('common.count.sets', { count: l.sets }) : t('train.lift', { sets: l.sets, reps: l.reps }), l.weight && wUnit ? weightText(l.weight) : '']
-  }
   const liftRow = (l: PlannedLift, i: number) => {
-    const [amount, weight] = figures(l)
+    const [amount, weight] = liftFigures(l, wUnit, t as never)
     const href = `/workouts/exercise/${l.exerciseId}`
-    const was = l.was !== undefined && wUnit ? weightText(l.was) : ''
+    const was = l.was !== undefined && wUnit ? weightText(l.was, wUnit) : ''
     return (
       <Pressable
         key={`${l.exerciseId}:${i}`}
@@ -149,7 +144,7 @@ export function Plan() {
       <Image source={PLATE} accessible={false} aria-hidden style={{ width: 32, height: 44 }} resizeMode="contain" />
       <AppText variant="bodySemibold" className="min-w-0 flex-1" accessibilityLiveRegion="polite">
         {taken ? t('train.putDone')
-          : waiting.more !== null && wUnit ? t('train.ready', { count: waiting.lifts, more: weightText(waiting.more) })
+          : waiting.more !== null && wUnit ? t('train.ready', { count: waiting.lifts, more: weightText(waiting.more, wUnit) })
             : t('train.readyMore', { count: waiting.lifts })}
       </AppText>
       <TextLink

@@ -3,7 +3,7 @@ import { router, usePathname, type Href } from 'expo-router'
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, TextInput, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { ArrowLeft, Dumbbell, Play, Plus, Search, X } from '../ui/icons'
+import { ArrowLeft, Check, Dumbbell, Play, Plus, Search, X } from '../ui/icons'
 import { exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton } from '../ui'
 import { FIELD_FOCUS_RING, interactive, NO_INPUT_OUTLINE } from '../ui/interaction'
@@ -35,14 +35,16 @@ interface Props {
   muscle?: string
   /** What How to's foot button says: what a pick from it does. */
   howToAction?: string
+  /** Picks several: a tap marks a row, and the button at the foot adds them in the order marked. */
+  many?: { label: (count: number) => string; onAdd: (exercises: Exercise[]) => void }
 }
 
 
 // Memoised with a stable onSelect: a keystroke in the search box re-rendered every row (~180)
 // and rebuilt every separator, during a live workout.
-const PickerRow = memo(function PickerRow({ exercise, onSelect, onLook }: { exercise: Exercise; onSelect: (exercise: Exercise) => void; onLook: (exercise: Exercise) => void }) {
+const PickerRow = memo(function PickerRow({ exercise, onSelect, onLook, marked }: { exercise: Exercise; onSelect: (exercise: Exercise) => void; onLook: (exercise: Exercise) => void; marked?: boolean }) {
   const { t } = useTranslation()
-  const { accent } = useTheme()
+  const { accent, colors } = useTheme()
   const label = [exercise.name, exercise.is_custom ? t('exercises.custom.badge') : null, muscleChipLabel(exercise.muscle_group), hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : null].filter(Boolean).join(', ')
   return (
     // Two targets side by side: the picture shows how it is done, the rest of the line picks it.
@@ -60,7 +62,9 @@ const PickerRow = memo(function PickerRow({ exercise, onSelect, onLook }: { exer
         </View>
       </Pressable>
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={marked === undefined ? 'button' : 'checkbox'}
+      accessibilityState={marked === undefined ? undefined : { checked: marked }}
+      aria-checked={marked}
       accessibilityLabel={label}
       onPress={() => onSelect(exercise)}
       className="min-w-0 flex-1 flex-row items-center gap-3 py-3 pl-3 pr-3 active:bg-surface-muted/60"
@@ -84,6 +88,11 @@ const PickerRow = memo(function PickerRow({ exercise, onSelect, onLook }: { exer
           ) : null}
         </View>
       </View>
+      {marked === undefined ? null : (
+        <View className={`h-8 w-8 items-center justify-center rounded-full ${marked ? 'bg-cta' : ''}`}>
+          {marked ? <Check size={18} color={colors.ctaInk} /> : <Plus size={20} color={accent} />}
+        </View>
+      )}
     </Pressable>
     </View>
   )
@@ -129,8 +138,16 @@ type ListItem = Exercise | typeof CREATE_ITEM
 const CREATE_KEY = 'create'
 const itemKey = (e: ListItem) => ('createRow' in e ? CREATE_KEY : String(e.id))
 
-export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction }: Props) {
-  const select = useStableCallback(onSelect)
+export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction, many }: Props) {
+  const [marked, setMarked] = useState<Exercise[]>([])
+  const select = useStableCallback((exercise: Exercise) => {
+    if (!many) { onSelect(exercise); return }
+    setMarked((m) => (m.some((e) => e.id === exercise.id) ? m.filter((e) => e.id !== exercise.id) : [...m, exercise]))
+  })
+  // One made just now is added at once: the picker is gone by the time it is saved.
+  const created = useStableCallback((exercise: Exercise) => (many ? many.onAdd([exercise]) : onSelect(exercise)))
+  const several = !!many
+  const isMarked = (exercise: Exercise) => (many ? marked.some((e) => e.id === exercise.id) : undefined)
   // How to over the list; the list and the search stay as they were behind it.
   const [looking, setLooking] = useState<Exercise | null>(null)
   const { t } = useTranslation()
@@ -193,18 +210,19 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   // underneath it. What the caller does with the created exercise is parked with the request
   // and run by the page on save, exactly as for a pick.
   const openCreate = useCallback(() => {
-    const request = requestExerciseCreate(select)
+    const request = requestExerciseCreate(created)
     onClose()
     router.push({ pathname: `${base}/exercise/new`, params: { name: createName, request } } as unknown as Href)
-  }, [select, onClose, base, createName])
+  }, [created, onClose, base, createName])
   const createRow = useMemo(() => showCreate ? <CreateRow name={createName} onPress={openCreate} /> : null, [showCreate, createName, openCreate])
   const listData = useMemo<ListItem[]>(
     () => catalogExact > 0 ? [...available.slice(0, catalogExact), CREATE_ITEM, ...available.slice(catalogExact)] : available,
     [available, catalogExact],
   )
   const renderRow = useCallback(
-    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : <PickerRow exercise={item} onSelect={select} onLook={setLooking} />,
-    [select, createRow],
+    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : <PickerRow exercise={item} onSelect={select} onLook={setLooking} marked={isMarked(item)} />,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [select, createRow, marked, several],
   )
   // From lg on web a centred panel over the dimmed app, like gym mode (GymFrame.web), rather
   // than a phone screen stretched across the desktop and over the sidebar.
@@ -303,7 +321,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
                       {myRows.map((e, i) => (
                         <View key={e.id}>
                           {i > 0 ? <RowSeparator /> : null}
-                          <PickerRow exercise={e} onSelect={select} onLook={setLooking} />
+                          <PickerRow exercise={e} onSelect={select} onLook={setLooking} marked={isMarked(e)} />
                           {i === mineExact - 1 ? <><RowSeparator />{createRow}</> : null}
                         </View>
                       ))}
@@ -364,6 +382,11 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
             }
           />
         )}
+        {many && marked.length ? (
+          <View className="px-4 pb-2 pt-2">
+            <Button size="pill" title={many.label(marked.length)} onPress={() => many.onAdd(marked)} />
+          </View>
+        ) : null}
       </SafeAreaView>
       </SafeAreaProvider>
       <HowToSheet

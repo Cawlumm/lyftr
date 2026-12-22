@@ -234,9 +234,11 @@ test.describe('Workouts', () => {
 
       // Approve on the routine: target becomes 105, suggestion cleared.
       await page.goto(`/programs/${progId}`)
-      await expect(page.getByText('New targets from your last workout')).toBeVisible({ timeout: 5000 })
-      await page.getByRole('button', { name: /Apply all/ }).click()
-      await expect(page.getByText('New targets from your last workout')).toHaveCount(0, { timeout: 5000 })
+      await expect(page.getByText('Ready for more on 1 exercise')).toBeVisible({ timeout: 5000 })
+      await page.getByRole('button', { name: 'Use', exact: true }).click()
+      // Saved once Undo has had its time.
+      await expect(page.getByText('Ready for more on 1 exercise')).toHaveCount(0)
+      await expect.poll(async () => (await (await request.get(`${API}/programs/${progId}`, { headers })).json()).data.days[0].exercises[0].sets[0].target_weight, { timeout: 10_000 }).toBe(105)
 
       const after = await (await request.get(`${API}/programs/${progId}`, { headers })).json()
       expect(after.data.days[0].exercises[0].sets[0].target_weight).toBe(105)
