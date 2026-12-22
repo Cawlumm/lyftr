@@ -108,26 +108,33 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
   // is not a workout anyone is in, so it is started again or dropped with the choice made now. Any
   // other running workout is kept.
   const lastFinish = useRef<ProgramDay | null>(null)
+  // `busy` is drawn; two taps in one frame both see it as it was before the first.
+  const finishing = useRef(false)
   const finish = useCallback(
     async (day: ProgramDay | null) => {
-      if (busy) return
-      lastFinish.current = day
-      const { session, cancelSession } = useWorkoutSession.getState()
-      const ours = !!session && !!program && session.program_id === program.id
-      const starting = !!day && !!program && (!session || ours)
-      if (starting) {
-        haptic.commit()
-        startProgramDay(program, day)
-      } else if (ours) {
-        cancelSession()
+      if (finishing.current) return
+      finishing.current = true
+      try {
+        lastFinish.current = day
+        const { session, cancelSession } = useWorkoutSession.getState()
+        const ours = !!session && !!program && session.program_id === program.id
+        const starting = !!day && !!program && (!session || ours)
+        if (starting) {
+          haptic.commit()
+          startProgramDay(program, day)
+        } else if (ours) {
+          cancelSession()
+        }
+        const saved = await finishSave({ ...stepPayload('goal', answers), ...stepPayload('training', answers), ...stepPayload('where', answers) })
+        if (saved) {
+          done.current = true
+          clearFlow()
+        } else if (starting) cancelSession()
+      } finally {
+        finishing.current = false
       }
-      const saved = await finishSave({ ...stepPayload('goal', answers), ...stepPayload('training', answers), ...stepPayload('where', answers) })
-      if (saved) {
-        done.current = true
-        clearFlow()
-      } else if (starting) cancelSession()
     },
-    [busy, program, answers, finishSave],
+    [program, answers, finishSave],
   )
 
   const canGoBack = listOpen || step === 'training' || step === 'where'

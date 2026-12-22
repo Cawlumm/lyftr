@@ -133,8 +133,8 @@ export function stepPayload(step: StepKey, answers: Answers): SavePayload {
   return out
 }
 
-// The state of the flow and its moves. No network here: a screen saves (stepPayload) and then
-// calls next, so a failed save leaves the step where it was.
+// The state of the flow and its moves. No network here: a screen moves on at once and saves behind it
+// (stepPayload, useSaveOnboarding), so a failed save never holds a step up.
 export function useOnboardingFlow(initial: FlowState) {
   const [state, dispatch] = useReducer(flowReducer, initial)
   return useMemo(

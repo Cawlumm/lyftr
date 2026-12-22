@@ -46,6 +46,19 @@ describe('useSaveOnboarding', () => {
     expect(onboardedAt()).toBe('now')
   })
 
+  it('is busy from the moment it is asked to finish, also while an earlier save is still out', async () => {
+    const { result } = await renderHook(() => useSaveOnboarding())
+    await act(async () => { result.current.save({ weight_unit: 'kg' }) })
+    expect(result.current.busy).toBe(false)
+    await act(async () => { void result.current.finish({}) })
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(result.current.busy).toBe(true)
+    await answer[0]()
+    expect(result.current.busy).toBe(true)
+    await answer[1]()
+    expect(result.current.busy).toBe(false)
+  })
+
   it('something changed while finishing is saved after it, and leaves onboarding finished', async () => {
     const { result } = await renderHook(() => useSaveOnboarding())
     await act(async () => { void result.current.finish({}) })

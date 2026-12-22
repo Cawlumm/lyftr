@@ -128,13 +128,14 @@ export default function ActiveWorkout() {
   }, [])
 
   // A finished first workout is left by a page opened over it (leaveFinishedWorkout). Out of sight, this
-  // screen has nothing more to show, so the tab goes back to its list.
+  // screen has nothing more to show, so the tab goes back to its list. Only then: a workout discarded from
+  // the Start page also ends out of sight, and the person is in the middle of that page.
   const firstDone = useFirstFinish((s) => s.finish !== null)
   const focused = useIsFocused()
   const ended = !session
   useEffect(() => {
-    if (ended && !focused) navigation.getParent()?.dispatch(resetTabToRoot('workouts') as never)
-  }, [ended, focused, navigation])
+    if (ended && firstDone && !focused) navigation.getParent()?.dispatch(resetTabToRoot('workouts') as never)
+  }, [ended, firstDone, focused, navigation])
 
   const goHome = () => router.replace('/workouts')
 

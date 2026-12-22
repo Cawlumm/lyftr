@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useAsyncAction, useTranslation, type UserSettingsPatch } from '@lyftr/shared'
 import { useSettingsStore } from '../../lib/lyftr'
 import type { SavePayload } from './useOnboardingFlow'
@@ -18,6 +18,7 @@ export function useSaveOnboarding() {
   const held = useRef<SavePayload>({})
   const running = useRef<Promise<unknown> | null>(null)
   const finishing = useRef(false)
+  const [busy, setBusy] = useState(false)
 
   const { run: runBehind, reset: resetBehind } = behind
   const { run: runLast } = last
@@ -45,6 +46,7 @@ export function useSaveOnboarding() {
     async (answers: SavePayload): Promise<boolean> => {
       if (finishing.current) return false
       finishing.current = true
+      setBusy(true)
       let saved = false
       try {
         // Never beside another save. Each answer replaces the settings whole, so one that left
@@ -57,6 +59,7 @@ export function useSaveOnboarding() {
         else held.current = { ...unsaved, ...held.current }
       } finally {
         finishing.current = false
+        setBusy(false)
       }
       if (saved) flush()
       return saved
@@ -67,8 +70,8 @@ export function useSaveOnboarding() {
   return {
     save,
     finish,
-    /** `finish` is on its way: the only save anyone waits for. */
-    busy: last.busy,
+    /** `finish` was asked for and has not answered, waiting for an earlier save included. */
+    busy,
     finishError: last.error || null,
     /** Something answered earlier is not on the account yet. */
     error: behind.error || null,

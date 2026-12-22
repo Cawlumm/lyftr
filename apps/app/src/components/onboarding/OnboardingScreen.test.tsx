@@ -272,6 +272,23 @@ describe('Your first workout', () => {
     expect(update).toHaveBeenCalledTimes(before + 2)
   })
 
+  it('a second tap on Start while an earlier save is out changes nothing, and the button says it is busy', async () => {
+    await open()
+    await toPlan()
+    const answers: (() => void)[] = []
+    update.mockImplementation(() => new Promise<void>((r) => { answers.push(r) }))
+    await press(cta('Change weights to kg'))
+    const start = cta('Start workout')
+    // Both in one frame, before anything can be drawn again.
+    await act(async () => { fireEvent.press(start); fireEvent.press(start) })
+    expect(screen.getByRole('button', { name: /Start workout/ }).props.accessibilityState).toMatchObject({ disabled: true })
+    expect(cta('Not now').props.accessibilityState).toMatchObject({ disabled: true })
+    await act(async () => { answers[0]() })
+    await act(async () => { answers[1]() })
+    expect(answers).toHaveLength(2)
+    expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+  })
+
   it('an answer still on its way when the plan is up is waited for too, and one that failed goes with Start', async () => {
     update.mockRejectedValue(http(500, 'boom'))
     await open()
