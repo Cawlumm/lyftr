@@ -165,9 +165,9 @@ export interface WorkoutSessionStore {
   // session takes it, so the inputs follow. Logged values stay; a stopwatch on a set that no
   // longer has a time field is dropped, since nothing could stop it.
   setExerciseTrackingType: (exerciseId: number, trackingType: string) => void
-  // The how-to a session started without: a listed program carries it for the due day only. Only
-  // exercises that have none take it.
-  fillInstructions: (steps: ReadonlyMap<number, string[]>) => void
+  // The how-to a session started without (steps and the movement's end picture): a listed program
+  // carries it for the due day only. Only what an exercise lacks is taken.
+  fillInstructions: (steps: ReadonlyMap<number, string[]>, endPictures?: ReadonlyMap<number, string>) => void
   addSet: (exIdx: number) => void
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
@@ -498,12 +498,18 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ session: updated })
     },
 
-    fillInstructions: (steps) => {
+    fillInstructions: (steps, endPictures) => {
       const session = get().session
       if (!session) return
-      const lacks = (ex: types.ActiveSessionExercise) => !ex.exercise.instructions?.length && !!steps.get(ex.exercise_id)?.length
-      if (!session.exercises.some(lacks)) return
-      const exercises = session.exercises.map((ex) => (lacks(ex) ? { ...ex, exercise: { ...ex.exercise, instructions: steps.get(ex.exercise_id) } } : ex))
+      let changed = false
+      const exercises = session.exercises.map((ex) => {
+        const instructions = ex.exercise.instructions?.length ? undefined : steps.get(ex.exercise_id)
+        const image_url_end = ex.exercise.image_url_end ? undefined : endPictures?.get(ex.exercise_id)
+        if (!instructions?.length && !image_url_end) return ex
+        changed = true
+        return { ...ex, exercise: { ...ex.exercise, ...(instructions?.length ? { instructions } : {}), ...(image_url_end ? { image_url_end } : {}) } }
+      })
+      if (!changed) return
       const updated = { ...session, exercises }
       saveLocal(updated)
       set({ session: updated })

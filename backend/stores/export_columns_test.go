@@ -53,7 +53,7 @@ func TestExportCoversEveryColumnOfTheStructTables(t *testing.T) {
 			"user_id": "the caller's own id", "exercise_id": "written as the exercise ref",
 		}},
 		{"exercises", ExportCustomExercise{}, map[string]string{
-			"owner_user_id": "the caller's own id", "oedb_id": catalogOnly, "slug": catalogOnly, "image_url": catalogOnly, "video_url": catalogOnly,
+			"owner_user_id": "the caller's own id", "oedb_id": catalogOnly, "slug": catalogOnly, "image_url": catalogOnly, "image_url_end": catalogOnly, "video_url": catalogOnly,
 			"upstream_missing_at": catalogOnly, "photo_id": "an uploaded picture, not row data",
 		}},
 	}
