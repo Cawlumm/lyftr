@@ -367,7 +367,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const toDue = !start.running ? due.due : null
   const primary = exercise.merged_into_id ? null : toDue
     ? { title: t('exercises.detail.addTo', { day: due.name }), icon: Plus, run: () => { void addTo(toDue) } }
-    : { title: t(start.labelKey), icon: start.running ? Plus : Play, run: start.run }
+    : { title: t(start.labelKey), icon: start.icon, run: start.run }
   // A catalog exercise's tracking type is changed here (a custom one's is in its form). Not offered
   // by a server that does not send it: it has no endpoint to save to.
   const canTrack = !custom && exercise.tracking_type !== undefined

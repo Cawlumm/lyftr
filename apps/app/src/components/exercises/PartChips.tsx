@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native'
+import { ScrollView, View, Platform } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { OptionChip } from '../ui/IconTileGroup'
 import { haptic } from '../../lib/haptics'
@@ -21,7 +21,9 @@ export function PartChips({ yoursOn, yoursView, muscle, parts, onTab, onPart }: 
   const yours = () => onTab(TABS.yours)
   const all = () => onTab(TABS.all)
   const chip = (key: string, label: string, on: boolean, onPress: () => void) => (
-    <OptionChip key={key} check={false} accessibilityRole="button" accessibilityState={{ selected: on }} label={label} on={on} onPress={() => { haptic.select(); onPress() }} />
+    <OptionChip key={key} check={false} accessibilityRole="button" accessibilityState={{ selected: on }}
+      // react-native-web does not turn accessibilityState into DOM attributes.
+      {...(Platform.OS === 'web' ? { 'aria-pressed': on } : {})} label={label} on={on} onPress={() => { haptic.select(); onPress() }} />
   )
   return (
     <View role="group" aria-label={t('exercises.browse.chips')}>

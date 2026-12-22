@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { Image, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import {
   busiestMonth, countsReps, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n,
-  timeOfDay, usualHour, useTranslation, volumeComparison, weightShort, type YearReview,
+  timeOfDay, usualHour, useTranslation, formatDay, shortExerciseName, volumeComparison, weightShort, type YearReview,
 } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { BodyHeatMap } from '../workouts/BodyHeatMap'
@@ -17,7 +17,11 @@ import { useMotion } from '../../lib/useMotion'
 import { DURATION, EASING } from '../../theme/motion'
 import { useTheme } from '../../theme/useTheme'
 import { SKY } from '../ui/objects/hues'
-import { PEGS_H, pegShapes } from './pegs'
+import { BRAND_IMAGES } from '../ui/brand'
+import { PLANK } from '../dashboard/rackArt'
+import { LiftThing, THING } from '../train/LiftThing'
+import { useSettingsStore } from '../../lib/lyftr'
+import { pegShapes } from './pegs'
 import type { CardKind } from './types'
 
 export interface CardProps {
@@ -128,20 +132,50 @@ export function splitValue(t: unknown, key: string, value: string, count?: numbe
 }
 const headlineLabel = (t: unknown, key: string, count: number) => splitValue(t, key, '', count).label
 
-const Heading = ({ children }: { children: string }) => <AppText variant="heading" headingLevel={2} className="mb-2 mt-6">{children}</AppText>
+const Heading = ({ children }: { children: string }) => <AppText variant="heading" headingLevel={2} className="mb-1 mt-4">{children}</AppText>
 
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
-/** Pegs with a plate for each workout, and what each peg is under it. */
-function PegRack({ counts, labels, label }: { counts: number[]; labels: string[]; label: string }) {
-  const [width, setWidth] = useState(0)
+// The one big thing of a page: the room the words leave, and never less than `min`. It is measured
+// and the thing is laid over it, so what is drawn cannot change what was measured.
+function Fill({ min, children }: { min: number; children: (width: number, height: number) => ReactNode }) {
+  const [size, setSize] = useState({ width: 0, height: 0 })
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={label} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} className="mt-4">
-      <View {...HIDDEN} style={{ height: PEGS_H }}>
-        <Shapes shapes={pegShapes(counts, width)} />
-      </View>
-      <View {...HIDDEN} className="mt-1 flex-row">
-        {labels.map((l, i) => <AppText key={i} variant="caption" maxFontSizeMultiplier={1.4} className="flex-1 text-center">{l}</AppText>)}
+    <View
+      className="mt-3 flex-1"
+      style={{ minHeight: min }}
+      onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
+    >
+      {size.width > 0 ? (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
+          {children(size.width, size.height)}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+// The blue shelf of Home's rack, which everything here stands on.
+const Shelf = () => <LinearGradient colors={PLANK} style={{ height: 14, borderRadius: 7 }} />
+
+const LABEL_H = 20
+
+/** Tall pegs on their shelf with a plate for each workout, and what each peg is under it. */
+function PegRack({ counts, labels, label, min = 150 }: { counts: number[]; labels: string[]; label: string; min?: number }) {
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={label} className="flex-1">
+      <Fill min={min}>
+        {(width, height) => (
+          <View {...HIDDEN} style={{ height: height - 14 - LABEL_H }}>
+            <Shapes shapes={pegShapes(counts, width, height - 14 - LABEL_H)} />
+          </View>
+        )}
+      </Fill>
+      <View {...HIDDEN}>
+        <Shelf />
+        <View className="flex-row" style={{ minHeight: LABEL_H }}>
+          {labels.map((l, i) => <AppText key={i} variant="caption" maxFontSizeMultiplier={1.4} numberOfLines={1} className="flex-1 text-center">{l}</AppText>)}
+        </View>
       </View>
     </View>
   )
@@ -150,11 +184,11 @@ function PegRack({ counts, labels, label }: { counts: number[]; labels: string[]
 const months = (year: number, style: 'monthShort' | 'monthLong') => Array.from({ length: 12 }, (_, i) => formatDate(monthStart(year, i), style))
 const initials = (year: number) => months(year, 'monthShort').map((m) => Array.from(m)[0])
 
-export function MonthRack({ review }: { review: YearReview }) {
+function MonthRack({ review, min }: { review: YearReview; min?: number }) {
   const { t } = useTranslation()
   const counts = (review.months ?? []).map((m) => m.workouts)
   const names = months(review.year, 'monthLong')
-  return <PegRack counts={counts} labels={initials(review.year)} label={t('yearReview.hello.monthsAlt', { list: counts.map((n, i) => `${names[i]} ${big(n)}`).join(', ') })} />
+  return <PegRack min={min} counts={counts} labels={initials(review.year)} label={t('yearReview.hello.monthsAlt', { list: counts.map((n, i) => `${names[i]} ${big(n)}`).join(', ') })} />
 }
 
 /** Three figures side by side. */
@@ -174,15 +208,15 @@ function Trio({ items }: { items: { value: string; label: string }[] }) {
 export function HelloCard({ review, name }: CardProps) {
   const { t } = useTranslation()
   return (
-    <View>
-      <AppText variant="display" className="mt-4 text-[96px] leading-[104px]" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+    <View className="flex-1">
+      <AppText variant="display" className="mt-3 text-[104px] leading-[112px]" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
         {String(review.year)}
       </AppText>
       <AppText variant="heading" headingLevel={2} className="text-[26px] leading-[31px]">
         {name ? t('yearReview.hello.greeting', { name }) : t('yearReview.hello.greetingNoName')}
       </AppText>
+      <AppText variant="body" color="secondary" className="mt-1">{t('yearReview.hello.plates', { count: review.workouts, value: big(review.workouts) })}</AppText>
       <MonthRack review={review} />
-      <AppText variant="body" color="secondary" className="mt-3">{t('yearReview.hello.plates', { count: review.workouts, value: big(review.workouts) })}</AppText>
     </View>
   )
 }
@@ -193,82 +227,107 @@ export function HowOftenCard({ review, active = true }: CardProps) {
   const weeks = review.weeks ?? []
   const peak = Math.max(1, ...weeks)
   return (
-    <View>
+    <View className="flex-1">
       <Headline to={review.workouts} label={headlineLabel(t, 'yearReview.howOften.workouts', review.workouts)} active={active} />
-      <AppText variant="bodySemibold" className="mt-3">{t('yearReview.howOften.time', { value: hoursOf(review.duration_seconds) })}</AppText>
+      <AppText variant="bodySemibold" className="mt-2">{t('yearReview.howOften.time', { value: hoursOf(review.duration_seconds) })}</AppText>
       <AppText variant="bodySemibold">{t('yearReview.howOften.streak', { count: review.best_week_streak })}</AppText>
       <Heading>{t('yearReview.howOften.weeksCaption')}</Heading>
-      <View accessible accessibilityRole="image" accessibilityLabel={t('yearReview.howOften.weeksAlt', { active: review.active_weeks, total: weeks.length })}>
-        <View {...HIDDEN} className="h-[104px] flex-row items-end gap-0.5">
-          {weeks.map((n, i) => (
-            <View key={i} className={`flex-1 rounded-sm ${n ? '' : 'bg-surface-border'}`} style={{ height: n ? 8 + (n / peak) * 96 : 4, backgroundColor: n ? accent : undefined }} />
-          ))}
-        </View>
+      <AppText variant="caption">{t('yearReview.howOften.legend')}</AppText>
+      <View className="flex-1" accessible accessibilityRole="image" accessibilityLabel={t('yearReview.howOften.weeksAlt', { active: review.active_weeks, total: weeks.length })}>
+        <Fill min={130}>
+          {(_, height) => (
+            <View {...HIDDEN} className="flex-row items-end gap-0.5" style={{ height }}>
+              {weeks.map((n, i) => (
+                <View key={i} className={`flex-1 rounded-t-sm ${n ? '' : 'bg-surface-border'}`} style={{ height: n ? (n / peak) * height : 4, backgroundColor: n ? accent : undefined }} />
+              ))}
+            </View>
+          )}
+        </Fill>
+        <Shelf />
       </View>
-      <AppText variant="caption" className="mt-2">{t('yearReview.howOften.legend')}</AppText>
     </View>
   )
 }
 
-const TOWER_WIDTH = 320
+// The tower's own drawing is 300 wide with him beside it; a narrower or wider page draws all of it
+// smaller or larger.
+const TOWER_WIDE = 300
+const MOST_SCALE = 1.3
+// From one plate to the next: as far apart as they can be and still be a stack.
+const MOST_STEP = 18
+// A year's tower: a plate for a week.
+const PITCHED = 'y'
 
 // The year stacked as Progress stacks it: a plate for each week trained, January at the bottom, a
-// colour for each quarter, wider the more workouts the week had.
+// colour for each quarter, wider the more workouts the week had. As high as the page allows.
 export function TotalCard({ review, weightUnit, active = true }: CardProps) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
-  const [width, setWidth] = useState(0)
   const reps = countsReps(review)
   const cmp = reps ? null : volumeComparison(review.volume_lbs)
   const weeks = review.weeks ?? []
   const trained = weeks.map((n, i) => ({ lbs: n, colour: Math.min(3, Math.floor((i * 4) / Math.max(1, weeks.length))) })).filter((w) => w.lbs > 0).reverse()
-  const layout = towerLayout(trained, [], width || TOWER_WIDTH, 'y', isDark)
   return (
-    <View>
+    <View className="flex-1">
       {reps ? (
         <Headline to={review.reps} label={headlineLabel(t, 'yearReview.total.reps', review.reps)} active={active} />
       ) : (
         <CountUp to={displayVolume(review.volume_lbs, weightUnit)} format={big} active={active}>
-          {(text) => <AppText variant="numeric" className="mt-4 text-[48px] leading-[54px]">{`${text} ${weightShort(weightUnit)}`}</AppText>}
+          {(text) => <AppText variant="numeric" className="mt-3 text-[56px] leading-[62px]" numberOfLines={1} adjustsFontSizeToFit>{`${text} ${weightShort(weightUnit)}`}</AppText>}
         </CountUp>
       )}
       {cmp ? (
         <AppText variant="body" color="secondary">{t('yearReview.total.compareLead', { object: t(`yearReview.total.compare.${cmp.key}`, { count: cmp.count }) })}</AppText>
       ) : null}
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={t('yearReview.total.weeksStacked', { count: trained.length })}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        className="mt-3"
-      >
-        <View {...HIDDEN}>
-          {width > 0 ? <Tower layout={layout} width={width} picked={0} onPick={() => {}} fall={active} /> : null}
-        </View>
+      <AppText variant="caption">{t('yearReview.total.plateIs')}</AppText>
+      <View className="flex-1" accessible accessibilityRole="image" accessibilityLabel={t('yearReview.total.weeksStacked', { count: trained.length })}>
+        <Fill min={210}>
+          {(width, height) => {
+            const scale = Math.min(MOST_SCALE, width / TOWER_WIDE)
+            const step = Math.max(4, Math.min(MOST_STEP, (height / scale - 80) / Math.max(1, trained.length)))
+            const layout = towerLayout(trained, [], width / scale, PITCHED, isDark, step)
+            return (
+              <View {...HIDDEN} style={{ height: layout.height * scale, marginBottom: 10 }}>
+                <View style={{ width: width / scale, height: layout.height, transform: [{ scale }], transformOrigin: 'top left' }}>
+                  <Tower layout={layout} width={width / scale} picked={0} onPick={() => {}} fall={active} />
+                </View>
+              </View>
+            )
+          }}
+        </Fill>
       </View>
-      <AppText variant="caption" className="mt-2">{t('yearReview.total.plateIs')}</AppText>
     </View>
   )
 }
+
+// What the two figures of the body take besides their own height.
+const FIGURE_WORDS = 24
 
 export function TopLiftsCard({ review }: CardProps) {
   const { t } = useTranslation()
   const muscles = review.muscles ?? []
   const totalSets = muscles.reduce((n, m) => n + m.sets, 0)
   return (
-    <View>
+    <View className="flex-1">
       <Heading>{t('yearReview.top.label')}</Heading>
       {(review.top_exercises ?? []).slice(0, 3).map((e) => (
-        <View key={e.exercise_id} accessible className="min-h-[56px] flex-row flex-wrap items-center justify-between gap-x-3 border-b border-surface-border py-2">
-          <AppText variant="bodySemibold" className="min-w-0 shrink">{e.name}</AppText>
+        <View key={e.exercise_id} accessible className="min-h-[48px] flex-row flex-wrap items-center justify-between gap-x-3 border-b border-surface-border py-1.5">
+          <AppText variant="bodySemibold" className="min-w-0 shrink">{shortExerciseName(e.name)}</AppText>
           <AppText variant="caption">{t('yearReview.top.workouts', { count: e.workouts, value: big(e.workouts) })}</AppText>
         </View>
       ))}
       {muscles.length > 0 ? (
         <>
           <Heading>{t('yearReview.top.muscles')}</Heading>
-          <View className="items-center"><View style={{ width: 200 }}><BodyHeatMap muscles={muscles} /></View></View>
-          <View className="mt-3 flex-row flex-wrap justify-center gap-x-4 gap-y-1">
+          {/* The figure is 400 high where the two are 416 wide: the width is chosen by the height left. */}
+          <Fill min={160}>
+            {(width, height) => (
+              <View className="items-center justify-center" style={{ height }}>
+                <View style={{ width: Math.min(width, height - FIGURE_WORDS + 16) }}><BodyHeatMap muscles={muscles} /></View>
+              </View>
+            )}
+          </Fill>
+          <View className="mt-2 flex-row flex-wrap justify-center gap-x-4 gap-y-1">
             {muscles.slice(0, 4).map((m) => (
               <AppText key={m.muscle} variant="body">
                 <AppText variant="bodySemibold">{muscleChipLabel(m.muscle)}</AppText>
@@ -282,44 +341,61 @@ export function TopLiftsCard({ review }: CardProps) {
   )
 }
 
+const PLATE = ART.discBest
+
 export function RecordsCard({ review, weightUnit, active = true }: CardProps) {
   const { t } = useTranslation()
+  const settings = useSettingsStore((s) => s.settings)
   const unit = weightShort(weightUnit)
   const w = (lbs: number) => formatNumber(displayWeight(lbs, weightUnit), { grouped: true })
   const { count, top } = review.records ?? { count: 0, top: [] }
-  const list = top ?? []
-  const hero = list.reduce<(typeof list)[number] | undefined>((best, r) => (!best || r.gain_lbs > best.gain_lbs ? r : best), undefined)
-  const rest = list.filter((r) => r !== hero).slice(0, 2)
+  const hero = (top ?? []).reduce<YearReview['records']['top'][number] | undefined>((best, r) => (!best || r.gain_lbs > best.gain_lbs ? r : best), undefined)
+  // A server that sends no reps says the weight alone.
+  const set = (lbs: number, reps?: number) => (reps ? `${w(lbs)} × ${big(reps)}` : `${w(lbs)} ${unit}`)
   // A new best is the cream plate, wherever it is said.
-  const plate = (size: number) => <Animated.Image source={ART.discBest} accessible={false} style={{ width: size, height: size }} />
-  if (count === 0) {
+  const plate = (size: number) => <Image source={PLATE} accessible={false} alt="" style={{ width: size, height: size }} />
+  const headline = <Headline to={count} label={headlineLabel(t, 'yearReview.records.count', count)} active={active} />
+  if (count === 0 || !hero) {
     return (
-      <View className="items-center gap-4 pt-10">
-        {plate(120)}
-        <AppText variant="subheading" className="text-center">{t('yearReview.records.none')}</AppText>
+      <View className="flex-1">
+        {count === 0 ? <AppText variant="heading" headingLevel={2} className="mt-4">{t('yearReview.records.none')}</AppText> : headline}
+        <Fill min={180}>
+          {(width, height) => (
+            <View className="items-center justify-center" style={{ height }}>{plate(Math.min(width, height, 320))}</View>
+          )}
+        </Fill>
       </View>
     )
   }
-  const row = (r: (typeof list)[number]) => (
-    <View key={r.exercise_id} accessible className="min-h-[56px] flex-row flex-wrap items-center justify-between gap-x-3 border-b border-surface-border py-2">
-      <View className="min-w-0 shrink">
-        <AppText variant="bodySemibold">{r.name}</AppText>
-        <AppText variant="caption">{`${w(r.before_lbs)} → ${w(r.best_lbs)} ${unit}`}</AppText>
-      </View>
-      <AppText variant="bodySemibold" color="brand">{`+${w(r.gain_lbs)} ${unit}`}</AppText>
-    </View>
-  )
+  const equipment = hero.equipment
+  const was = set(hero.before_lbs, hero.before_reps)
   return (
-    <View>
-      <Headline to={count} label={headlineLabel(t, 'yearReview.records.count', count)} active={active} />
-      <View className="items-center py-4">{plate(160)}</View>
-      {hero ? (
-        <>
-          <Heading>{t('yearReview.records.biggest')}</Heading>
-          {row(hero)}
-          {rest.map(row)}
-        </>
-      ) : null}
+    <View className="flex-1">
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="min-w-0 flex-1">{headline}</View>
+        {plate(112)}
+      </View>
+      <Heading>{t('yearReview.records.biggest')}</Heading>
+      <AppText variant="subheading">{t('yearReview.records.more', { name: shortExerciseName(hero.name), amount: `${w(hero.gain_lbs)} ${unit}` })}</AppText>
+      <Fill min={equipment ? 90 : 0}>
+        {(width, height) => {
+          if (!equipment) return null
+          const k = Math.min(width / THING.w, height / THING.h, 3)
+          return (
+            <View className="items-center justify-center" style={{ height }}>
+              <View style={{ width: THING.w * k, height: THING.h * k }}>
+                <View style={{ transform: [{ scale: k }], transformOrigin: 'top left', width: THING.w }}>
+                  <LiftThing equipment={equipment} lbs={hero.best_lbs} reps={hero.best_reps ?? 1} unit={weightUnit} settings={settings} heaviest={hero.best_lbs} />
+                </View>
+              </View>
+            </View>
+          )
+        }}
+      </Fill>
+      <AppText variant="numeric" className="text-center text-[56px] leading-[62px]">{set(hero.best_lbs, hero.best_reps)}</AppText>
+      <AppText variant="body" color="secondary" className="text-center">
+        {hero.best_day ? t('yearReview.records.wasOn', { day: formatDay(hero.best_day, 'monthDayLong'), set: was }) : t('yearReview.records.was', { set: was })}
+      </AppText>
     </View>
   )
 }
@@ -332,7 +408,7 @@ export function RhythmCard({ review }: CardProps) {
   const peakMonth = busiestMonth(review.months ?? [])
   const peakHour = usualHour(review.hours ?? []) ?? 0
   return (
-    <View>
+    <View className="flex-1">
       {bucket ? (
         <>
           <AppText variant="display" headingLevel={2} className="mt-4 text-[40px] leading-[45px]">{t(`yearReview.rhythm.${bucket}`)}</AppText>
@@ -342,13 +418,13 @@ export function RhythmCard({ review }: CardProps) {
       {peakMonth !== null ? (
         <AppText variant="body" color="secondary">{t('yearReview.rhythm.busiest', { month: formatDate(monthStart(review.year, peakMonth), 'monthLong') })}</AppText>
       ) : null}
+      {peakDay !== null ? <AppText variant="body" color="secondary">{t('yearReview.rhythm.favourite', { day: formatDate(dayToLocalDate(`2024-01-0${peakDay + 1}`), 'weekdayLong') })}</AppText> : null}
       <Heading>{t('yearReview.rhythm.byWeekday')}</Heading>
       <PegRack
         counts={days}
         labels={days.map((_, i) => weekdayName(i))}
         label={days.map((n, i) => `${weekdayName(i)} ${big(n)}`).join(', ')}
       />
-      {peakDay !== null ? <AppText variant="bodySemibold" className="mt-3">{t('yearReview.rhythm.favourite', { day: formatDate(dayToLocalDate(`2024-01-0${peakDay + 1}`), 'weekdayLong') })}</AppText> : null}
     </View>
   )
 }
@@ -365,7 +441,7 @@ export function summaryOf(t: unknown, review: YearReview, weightUnit: 'lbs' | 'k
   const moved = countsReps(review)
     ? (t as Translate)('yearReview.summary.reps', { count: review.reps, value: big(review.reps) })
     : (t as Translate)('yearReview.summary.lifted', { value: volumeText(review.volume_lbs, weightUnit) })
-  const most = fav ? (t as Translate)('yearReview.summary.mostDone', { name: fav.name }) : ''
+  const most = fav ? (t as Translate)('yearReview.summary.mostDone', { name: shortExerciseName(fav.name) }) : ''
   return { trio, moved, most }
 }
 
@@ -375,14 +451,17 @@ export function SummaryCard({ review, name, weightUnit }: CardProps) {
   const year = String(review.year)
   const { trio, moved, most } = summaryOf(t, review, weightUnit)
   return (
-    <View className="mt-4 overflow-hidden rounded-[32px] border border-surface-border p-5">
+    <View className="mt-3 flex-1 overflow-hidden rounded-[32px] border border-surface-border p-4">
       <LinearGradient colors={[SKY[isDark ? 'dark' : 'light'][0], SKY[isDark ? 'dark' : 'light'][1]]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      <AppText variant="heading" headingLevel={2}>{name ? t('yearReview.summary.label', { name, year }) : year}</AppText>
-      <MonthRack review={review} />
+      <AppText variant="heading" headingLevel={2} className="text-[26px] leading-[31px]">{name ? t('yearReview.summary.label', { name, year }) : year}</AppText>
+      <MonthRack review={review} min={120} />
       <Trio items={trio} />
-      <AppText variant="bodySemibold" className="mt-3 text-center">{moved}</AppText>
+      <AppText variant="bodySemibold" className="mt-2 text-center">{moved}</AppText>
       {most ? <AppText variant="bodySemibold" className="text-center">{most}</AppText> : null}
-      <AppText variant="subheading" className="mt-3">lyftr</AppText>
+      <View accessible accessibilityRole="image" accessibilityLabel={t('auth.welcome.logoLabel')} className="mt-2 flex-row items-center gap-1.5">
+        <Image source={BRAND_IMAGES.logoMark} style={{ width: 26, height: 26 }} resizeMode="contain" />
+        <Image source={isDark ? BRAND_IMAGES.wordmarkWhite : BRAND_IMAGES.wordmarkNavy} style={{ width: 59, height: 26 }} resizeMode="contain" />
+      </View>
     </View>
   )
 }

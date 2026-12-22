@@ -68,7 +68,7 @@ describe('ShareCardSheet', () => {
     await render(sheet())
     expect(screen.queryByText('Save image')).toBeNull()
     await fireEvent.press(screen.getByText('Share…'))
-    expect(mocked.prepareCardImage).toHaveBeenCalledWith(expect.anything(), { year: 2026, kind: 'summary', width: 1080, height: 1410 })
+    expect(mocked.prepareCardImage).toHaveBeenCalledWith(expect.anything(), { year: 2026, kind: 'summary', width: 1080, height: 1920 })
     expect(mocked.shareCardImage).toHaveBeenCalledWith(IMAGE, { dialogTitle: 'Share your year' })
   })
 

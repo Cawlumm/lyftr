@@ -5,8 +5,8 @@ import { cleanupSeed } from './seedHelpers'
 // Ports web/e2e/exercises.spec.ts one test to one test. Differences from the Vite app:
 //  - the detail page is /workouts/exercise/:id now (/exercises/:id redirects there, and
 //    the redirect itself is covered by the legacy-route specs, not here);
-//  - the Expo page's history block says "Your progress" and "Personal records" (the Vite page had a
-//    "Your Best" card).
+//  - the Expo page's history block says your best, "Every time", "How it moved" and the heaviest
+//    for each number of reps (the Vite page had a "Your Best" card).
 
 let authToken: string
 let exerciseId: number
@@ -71,18 +71,20 @@ test.describe('Exercise Detail', () => {
 
   test('exercise detail shows records when history exists', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Personal records')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText('Heaviest for each number of reps')).toBeVisible({ timeout: 5000 })
+    // The best is the heavier of the two seeded sets.
+    await expect(page.getByText('110 × 5', { exact: true }).first()).toBeVisible()
   })
 
   test('exercise detail shows the progress chart when history exists', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Your progress')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText('How it moved')).toBeVisible({ timeout: 5000 })
     await expect(page.getByRole('img', { name: 'Est. max' })).toBeVisible()
   })
 
   test('the recent workouts open the full list', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Recent workouts')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText('Every time', { exact: true })).toBeVisible({ timeout: 5000 })
     await page.goto(`/workouts/exercise/${exerciseId}/workouts`)
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Workouts with')
   })
@@ -96,7 +98,7 @@ test.describe('Exercise Detail', () => {
 
   test('muscle diagram renders', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Muscles worked')).toBeVisible()
+    await expect(page.getByText('Muscles', { exact: true })).toBeVisible()
   })
 })
 
@@ -109,11 +111,15 @@ test.describe('Exercise browser URL filters', () => {
     await page.goto('/workouts/exercises?q=press&muscle=chest&equipment=barbell')
     const search = page.getByPlaceholder('Search exercises…').locator('visible=true')
     await expect(search).toHaveValue('press')
-    await expect(page.getByRole('button', { name: 'Remove filter: Chest' })).toBeVisible()
+    // A whole part of the body is marked on its own chip; only the rest is listed to take off.
+    const chest = page.getByRole('button', { name: 'Chest', exact: true })
+    await expect(chest).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Remove filter: Chest' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Remove filter: Barbell' })).toBeVisible()
 
     await page.reload()
     await expect(search).toHaveValue('press')
+    await expect(chest).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Remove filter: Barbell' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Remove filter: Barbell' }).click()
@@ -140,6 +146,8 @@ test.describe('Exercise browser paging', () => {
     const pageTwo = page.waitForRequest((r) => r.url().includes('/exercises?') && r.url().includes('page=2'))
     await page.goto('/workouts/exercises')
     await expect(page.locator('a[href^="/workouts/exercise/"]').first()).toBeVisible()
+    // The list opens on what this account has trained, which other specs may have added to.
+    await page.getByRole('button', { name: 'All', exact: true }).click()
 
     await expect(async () => {
       await page.mouse.move(195, 600)

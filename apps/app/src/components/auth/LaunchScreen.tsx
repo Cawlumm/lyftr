@@ -10,7 +10,7 @@ const WIDE = 250
 const Z = 0.62
 const PLATE = LOAD[45]
 
-// While the app opens: the loaded bar on the sky, then the page. Still, as the picture it is.
+// While the app opens, and while a page is on its way: the loaded bar on the sky. Still, as the picture it is.
 export function LaunchScreen() {
   const { t } = useTranslation()
   const { isDark } = useTheme()

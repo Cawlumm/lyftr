@@ -105,9 +105,6 @@
         },
         "summary": {
           "range": "{{from}} a {{to}}",
-          "workouts_one": "{{n}} entreno",
-          "workouts_other": "{{n}} entrenos",
-          "workouts_many": "{{n}} entrenos",
           "alreadyImported_one": "{{n}} ya está en Lyftr y se omitirá",
           "alreadyImported_other": "{{n}} ya están en Lyftr y se omitirán",
           "alreadyImported_many": "{{n}} ya están en Lyftr y se omitirán",
@@ -2293,7 +2290,10 @@
       "count_many": "{{value}} de nuevos récords",
       "count_other": "{{value}} nuevos récords",
       "none": "Ningún récord nuevo este año. El próximo está por estrenar.",
-      "biggest": "Mayor salto"
+      "biggest": "Mayor salto",
+      "more": "{{name}}, {{amount}} más",
+      "was": "Antes: {{set}}.",
+      "wasOn": "El {{day}}. Antes: {{set}}."
     },
     "rhythm": {
       "label": "Tu ritmo",

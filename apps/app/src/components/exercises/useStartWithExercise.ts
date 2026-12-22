@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router'
 import { defaultWorkoutName, type Exercise } from '@lyftr/shared'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { newSessionExercise } from '../../lib/sessionExercise'
+import { ArrowRight, Play, Plus } from '../ui/icons'
 
 // What starting with an exercise does depends on the workout in progress: none, so start one with
 // it; one without it, so add it; one that already has it, so go there.
@@ -17,5 +18,7 @@ export function useStartWithExercise(exercise: Exercise | null) {
     else if (!has) addExercise(newSessionExercise(exercise))
     router.push('/workouts/active' as unknown as Href)
   }
-  return { labelKey, running: !!session, run } as const
+  // A plus only where something is added: going back to the workout adds nothing.
+  const icon = !session ? Play : has ? ArrowRight : Plus
+  return { labelKey, icon, running: !!session, run } as const
 }

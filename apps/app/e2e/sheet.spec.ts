@@ -21,7 +21,7 @@ async function openFromKeyboard(page: Page, opener: Locator) {
 const languageRow = (page: Page) => page.getByRole('button', { name: /^Language/ })
 // The row, not the sheet's confirm button of the same name: aria-modal is what tells assistive
 // tech the page behind is out of reach, so the page's buttons stay in Playwright's role tree.
-const deleteRow = (page: Page) => page.getByRole('button', { name: /^Delete account$/ })
+const deleteRow = (page: Page) => page.getByRole('main').getByRole('button', { name: /^Delete account$/ })
 
 for (const width of WIDTHS) {
   test.describe(`at ${width}px`, () => {
@@ -183,6 +183,7 @@ test.describe('a short window', () => {
 
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport()
-    await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport()
+    // Its foot button, which says how many it will show.
+    await expect(dialog.getByRole('button', { name: /^Show \d+/ })).toBeInViewport()
   })
 })

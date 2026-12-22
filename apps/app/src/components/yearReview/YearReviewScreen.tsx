@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Platform, Pressable, ScrollView, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native'
 import { router } from 'expo-router'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -113,6 +113,9 @@ export function YearReviewScreen({ year }: { year: number }) {
   const { lg } = useBreakpoint()
   const { reduced } = useMotion()
   const pager = useRef<ScrollViewInstance>(null)
+  // Where the pages begin on screen, to tell which half a tap fell on.
+  const frame = useRef<ComponentRef<typeof View>>(null)
+  const left = useRef(0)
   const settling = useRef<number | null>(null)
   const [pageW, setPageW] = useState(0)
   const [pageH, setPageH] = useState(0)
@@ -185,7 +188,12 @@ export function YearReviewScreen({ year }: { year: number }) {
         <Segments index={index} />
         <Close />
       </View>
-      <View className="flex-1">
+      <View
+        ref={frame}
+        className="flex-1"
+        collapsable={false}
+        onLayout={() => frame.current?.measureInWindow((x) => { left.current = x })}
+      >
         <ScrollView
           ref={pager}
           testID="year-review-pager"
@@ -210,7 +218,18 @@ export function YearReviewScreen({ year }: { year: number }) {
                 {/* Only the shown card's scroller takes focus: browsers make any overflowing box tabbable, and
                     Tab into a hidden card scrolled the pager three cards ahead. */}
                 <ScrollView focusable={active} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 4, paddingBottom: 16 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-                  <CardView kind={kind} active={active} review={review} name={name} weightUnit={weightUnit} />
+                  {/* A tap on the right half goes on, on the left half back, beside the arrows, which are
+                      what a screen reader and a keyboard use. */}
+                  <Pressable
+                    testID={`year-page-${kind}`}
+                    accessible={false}
+                    focusable={false}
+                    {...(Platform.OS === 'web' ? { tabIndex: -1 as const } : {})}
+                    onPress={(e) => goTo(e.nativeEvent.pageX - left.current < width / 2 ? i - 1 : i + 1)}
+                    style={{ flexGrow: 1 }}
+                  >
+                    <CardView kind={kind} active={active} review={review} name={name} weightUnit={weightUnit} />
+                  </Pressable>
                 </ScrollView>
               </View>
             )

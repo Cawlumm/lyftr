@@ -90,4 +90,5 @@ export { editAction, deleteAction, deleteConfirmProps } from './sheetActions'
 export { ChartTooltip } from './ChartTooltip'
 export { Menu } from './Menu'
 export type { MenuItem } from './Menu'
-export { Loading } from './Loading'
+// A page still on its way shows what the app's opening does: the loaded bar on the sky.
+export { LaunchScreen as Loading } from '../auth/LaunchScreen'

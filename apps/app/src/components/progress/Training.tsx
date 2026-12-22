@@ -55,7 +55,10 @@ export function Training() {
   const [picked, setPicked] = useState(0)
   const [fall, setFall] = useState(false)
   const [towerWidth, setTowerWidth] = useState(0)
+  // Which picture was last asked for, and whether its sheet is up. The sheet stays mounted when it
+  // closes: an iPhone shares only once it has gone, and one taken out of the page never says so.
   const [sharing, setSharing] = useState<'bars' | 'tower' | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [shareFailed, setShareFailed] = useState('')
   const [said, setSaid] = useState('')
@@ -89,8 +92,8 @@ export function Training() {
   }, [window.height])
   useFocusEffect(useCallback(() => () => setFall(false), []))
 
-  const shareBars = () => setSharing('bars')
-  const shareTower = () => setSharing('tower')
+  const shareBars = () => { setSharing('bars'); setShareOpen(true) }
+  const shareTower = () => { setSharing('tower'); setShareOpen(true) }
   const looks: Look[] = [...RANGES.filter((r) => available.includes(r)), 'now']
 
   const header = (
@@ -319,8 +322,8 @@ export function Training() {
       )}
       {sharing && cardH ? (
         <ShareImageSheet
-          open
-          onClose={() => setSharing(null)}
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
           onShareFailed={setShareFailed}
           preview={{ width: (previewH * CARD_W) / cardH, height: previewH }}
           info={{ kind: sharing, width: PNG_W, height: Math.round((PNG_W * cardH) / CARD_W) }}

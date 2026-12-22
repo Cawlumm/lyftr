@@ -2,8 +2,18 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { addDays, i18n, todayStr, type ExerciseBests, type Workout } from '@lyftr/shared'
 import { router } from 'expo-router'
+import { Platform } from 'react-native'
 import { client, useBests, useSettingsStore } from '../../lib/lyftr'
 import { Training } from './Training'
+import * as shareImage from '../yearReview/shareImage'
+import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
+
+jest.mock('../yearReview/shareImage', () => ({
+  prepareCardImage: jest.fn(async () => ({ uri: 'file:///card.png' })),
+  shareCardImage: jest.fn(async () => {}),
+  saveCardImage: jest.fn(async () => {}),
+  canShareImageFiles: () => true,
+}))
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn(), useNavigation: () => ({ getParent: () => undefined }) }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -80,6 +90,23 @@ it('opens the picture of the bars, with a switch for the weights', async () => {
   // Hiding takes every number off the picture; the plates stay.
   await fireEvent(screen.getByRole('switch', { name: 'Hide numbers' }), 'valueChange', true)
   expect(screen.getByLabelText(/^My bars, [A-Za-z]+ \d{4}, Bench Press$/)).toBeTruthy()
+})
+
+it('on an iPhone sends the picture once its sheet has gone', async () => {
+  jest.useFakeTimers()
+  const os = Platform.OS
+  Platform.OS = 'ios'
+  try {
+    await page([trained(1, 190)])
+    await fireEvent.press(screen.getByLabelText('Share your bars'))
+    await fireEvent.press(screen.getByText('Share picture'))
+    expect(shareImage.shareCardImage).not.toHaveBeenCalled()
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS + 100) })
+    expect(shareImage.shareCardImage).toHaveBeenCalledTimes(1)
+  } finally {
+    Platform.OS = os
+    jest.useRealTimers()
+  }
 })
 
 it('picks the plate under the finger, and opens it on the second tap', async () => {

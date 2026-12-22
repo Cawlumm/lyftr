@@ -705,6 +705,11 @@ export interface YearReviewRecord {
   before_lbs: number
   best_lbs: number
   gain_lbs: number
+  // Absent from a server older than these.
+  equipment?: string
+  before_reps?: number
+  best_reps?: number
+  best_day?: string
 }
 
 export interface YearReview {

@@ -133,30 +133,33 @@ test('hover reveals the card actions, and so does keyboard focus', async ({ page
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('the exercise browser is a three-column grid at 1280 and its rows are links', async ({ page }) => {
+test('the exercise browser is a two-column grid at 1280 and its rows are links', async ({ page }) => {
   await open(page, '/workouts/exercises', 1280)
-  // The catalog's rows: exercises of your own, which other specs leave on this worker's
-  // account, are a group of their own above the grid.
-  const links = page.locator('a[href^="/workouts/exercise/"]').filter({ hasNotText: 'Custom' }).locator('visible=true')
+  // The whole catalog, not only what this account has trained. Exercises of your own, which other
+  // specs leave on this worker's account (every one named Zz), are a group of their own above it.
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  const links = page.locator('a[href^="/workouts/exercise/"]').filter({ hasNotText: /Yours,|Zz / }).locator('visible=true')
   await expect(links.first()).toBeVisible()
-  const read = () => Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!))
+  const read = () => Promise.all([0, 1, 2].map(async (i) => (await links.nth(i).boundingBox())!))
   // The columns follow the measured width, so the first frame can still be one column.
-  await expect.poll(async () => { const b = await read(); return Math.abs(b[0].y - b[2].y) }).toBeLessThanOrEqual(1)
+  await expect.poll(async () => { const b = await read(); return Math.abs(b[0].y - b[1].y) }).toBeLessThanOrEqual(1)
   const boxes = await read()
-  expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height)
+  expect(boxes[1].x).toBeGreaterThan(boxes[0].x + boxes[0].width - 1)
+  expect(boxes[2].y).toBeGreaterThan(boxes[0].y + boxes[0].height - 1)
+  expect(Math.abs(boxes[2].x - boxes[0].x)).toBeLessThanOrEqual(1)
 })
 
 test('the exercise detail is two columns at 1280', async ({ page }) => {
   await open(page, '/workouts/exercises', 1280)
   await page.locator('a[href^="/workouts/exercise/"]').locator('visible=true').first().click()
   await expect(page).toHaveURL(/\/workouts\/exercise\/\d+/)
-  const label = page.getByText('Muscles worked', { exact: true }).locator('visible=true')
+  const label = page.getByText('Muscles', { exact: true }).locator('visible=true')
   await expect(label).toBeVisible()
-  // The muscles card is the left column, well under the content width a phone column would fill.
-  const card = await label.locator('..').boundingBox()
-  if (!card) throw new Error('no muscles card')
-  expect(card.width).toBeLessThan(600)
-  expect(card.x).toBeGreaterThan(240)
+  // The picture and name are the left column; what was done and the muscles stand beside them.
+  const muscles = (await label.boundingBox())!
+  const name = (await page.getByRole('heading', { level: 1 }).locator('visible=true').boundingBox())!
+  expect(name.x).toBeGreaterThan(240)
+  expect(muscles.x).toBeGreaterThan(name.x + 300)
 })
 
 test.describe('exercise browser URL', () => {
