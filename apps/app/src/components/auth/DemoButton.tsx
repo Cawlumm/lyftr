@@ -16,9 +16,11 @@ type Props = {
   demoEnabled: boolean
   signIn: (email: string, password: string) => Promise<void>
   onFailed: (err: unknown) => void
+  // 'pill' where the buttons above it are pills (Welcome).
+  size?: 'pill'
 }
 
-export function DemoButton({ demoEnabled, signIn, onFailed }: Props) {
+export function DemoButton({ demoEnabled, signIn, onFailed, size }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const isWeb = Platform.OS === 'web'
@@ -36,7 +38,7 @@ export function DemoButton({ demoEnabled, signIn, onFailed }: Props) {
   }
   return (
     <View style={{ marginTop: 12 }}>
-      <Button variant="secondary" title={t('auth.login.demo')} icon={Play} onPress={press} disabled={busy} />
+      <Button variant="secondary" size={size} title={t('auth.login.demo')} icon={Play} onPress={press} disabled={busy} />
       <Text style={{ marginTop: 6, textAlign: 'center', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: colors.txSecondary }}>
         {t('auth.login.demoHint')}
       </Text>
