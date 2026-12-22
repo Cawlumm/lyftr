@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
-import { isHome, isOnboarding, registerFreshUser, signInAs } from './onboardingHelpers'
+import { isHome, isOnboarding, registerFreshUser, signInAs, submitRegister } from './onboardingHelpers'
 
 // The gate and the flow behind it. A brand-new account is sent to /onboarding until
 // settings.onboarded_at is set; every other spec finishes it through onboardingHelpers, so this
@@ -61,7 +61,7 @@ test('a new account registers into onboarding, answers, and lands on Home for go
   await page.getByLabel('Email', { exact: true }).filter({ visible: true }).fill(`e2e-onb+${Date.now()}@lyftr.local`)
   await page.getByLabel('Password', { exact: true }).filter({ visible: true }).fill('password123')
   await page.getByLabel('Confirm password', { exact: true }).filter({ visible: true }).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
 
   await expect(title(page, GOAL)).toBeVisible(SLOW)
   expect(isOnboarding(page.url())).toBe(true)

@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test'
 import path from 'path'
 import { recordCreatedUser } from './userRegistry'
-import { skipOnboarding } from './onboardingHelpers'
+import { skipOnboarding, submitRegister } from './onboardingHelpers'
 
 // Duplicate ids: expo-router keeps earlier stack screens mounted but hidden (display:none),
 // so while register is open the DOM holds two #email and two #password (login's and
@@ -41,7 +41,7 @@ export const test = base.extend<object, { workerAuth: WorkerAuth }>({
     await page.locator('#email').locator('visible=true').fill(email)
     await page.locator('#password').locator('visible=true').fill(password)
     await page.locator('#password-confirm').locator('visible=true').fill(password)
-    await page.getByRole('button', { name: 'Create account', exact: true }).click()
+    await submitRegister(page, () => page.getByRole('button', { name: 'Create account', exact: true }).click())
     // A new account is gated onto /onboarding; finish it on the server so every spec starts on Home.
     const token = await skipOnboarding(page)
     await context.storageState({ path: storageStatePath })
@@ -54,7 +54,7 @@ export const test = base.extend<object, { workerAuth: WorkerAuth }>({
     recordCreatedUser(token)
 
     await use({ token, email })
-  }, { scope: 'worker' }],
+  }, { scope: 'worker', timeout: 120_000 }],
 
   // Logged-in specs get this worker's freshly-registered storage state.
   storageState: async ({ workerAuth }, use, workerInfo) => {

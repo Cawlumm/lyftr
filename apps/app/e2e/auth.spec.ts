@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { recordCreatedUser } from './userRegistry'
 import { API_BASE } from './config'
-import { skipOnboarding, finishOnboarding } from './onboardingHelpers'
+import { skipOnboarding, finishOnboarding, register, submitRegister } from './onboardingHelpers'
 
 // Ports web/e2e/auth.spec.ts one test to one test, in the same order. Where the Expo app
 // differs from the Vite app the assertion is adapted, not dropped:
@@ -12,7 +12,7 @@ import { skipOnboarding, finishOnboarding } from './onboardingHelpers'
 //  - the field placeholder is the example URL, not "Leave blank to use this site";
 //  - Settings rows are buttons that navigate, not links, so "Change" / "Change email" are
 //    the Password and Email rows;
-//  - one test is added: the demo button, once shown, really signs in on web (C06 — on native
+//  - one test is added: the demo button, once shown, really signs in on web (C06 - on native
 //    it opens the hosted demo instead);
 //  - the password-too-long rule reads "At most 72 characters (...)".
 
@@ -31,7 +31,7 @@ test('registers a new user and lands on the dashboard', { tag: '@mobile' }, asyn
   await emailField(page).fill(email)
   await passwordField(page).fill('password123')
   await confirmField(page).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
   // A new account is sent to onboarding first (onboarding.spec.ts walks it); this test is about
   // the app shell, so finish it on the server and land on Home.
   const token = await skipOnboarding(page)
@@ -121,7 +121,7 @@ test('changes the password, then signs in with the new one', { tag: '@mobile' },
   await emailField(page).fill(email)
   await passwordField(page).fill(oldPassword)
   await confirmField(page).fill(oldPassword)
-  await page.getByRole('button', { name: /create account/i }).click()
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
   const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
@@ -166,7 +166,7 @@ test('a wrong current password shows an error without signing the user out', asy
   await emailField(page).fill(email)
   await passwordField(page).fill('password123')
   await confirmField(page).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
   const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
@@ -194,7 +194,7 @@ test('changes the account email and signs in with the new address', async ({ pag
   await emailField(page).fill(email)
   await passwordField(page).fill(password)
   await confirmField(page).fill(password)
-  await page.getByRole('button', { name: /create account/i }).click()
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
   const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
@@ -239,7 +239,7 @@ test('a wrong current password on change email shows an error without signing th
   await emailField(page).fill(email)
   await passwordField(page).fill('password123')
   await confirmField(page).fill('password123')
-  await page.getByRole('button', { name: /create account/i }).click()
+  await submitRegister(page, () => page.getByRole('button', { name: /create account/i }).click())
   const token = await skipOnboarding(page)
   if (token) recordCreatedUser(token)
 
@@ -328,9 +328,7 @@ test('demo sign-in button appears when the server reports demo mode', async ({ p
 // than opening the hosted demo. This stack has no demo account, so the test registers one
 // under the demo credentials (and records it for teardown) behind the same demo_mode intercept.
 test('demo sign-in button signs in on web', async ({ page, request }) => {
-  const res = await request.post(`${API_BASE}/auth/register`, {
-    data: { email: 'demo@lyftr.local', password: 'password123' },
-  })
+  const res = await register(request, 'demo@lyftr.local', 'password123')
   // Already there (a server that really seeds it) is fine: the credentials are the same.
   if (res.ok()) {
     const token = (await res.json()).data.token

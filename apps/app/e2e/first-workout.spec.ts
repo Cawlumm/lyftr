@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { API_BASE as API } from './config'
 import { blackholeUntilSignal } from './faults'
-import { finishOnboarding, isHome, isOnboarding, registerFreshUser, signInAs } from './onboardingHelpers'
+import { finishOnboarding, isHome, isOnboarding, registerFreshUser, signInAs, submitRegister } from './onboardingHelpers'
 import { recordCreatedUser } from './userRegistry'
 import { sweepWidths } from './widths'
 
@@ -60,7 +60,7 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
   await page.getByLabel('Email', { exact: true }).filter({ visible: true }).fill(`e2e-first+${Date.now()}@lyftr.local`)
   await page.getByLabel('Password', { exact: true }).filter({ visible: true }).fill('password123')
   await page.getByLabel('Confirm password', { exact: true }).filter({ visible: true }).fill('password123')
-  await press(page, 'Create account')
+  await submitRegister(page, () => press(page, 'Create account'))
   await expect.poll(() => isOnboarding(page.url()), SLOW).toBe(true)
   const token = (await page.evaluate(() => localStorage.getItem('access_token')))!
   recordCreatedUser(token)

@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 import { gateway, revoked, countRequests, corruptStorage } from './faults'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
-import { finishOnboarding } from './onboardingHelpers'
+import { finishOnboarding, register } from './onboardingHelpers'
 
 // The #145 doctrine, end to end: silence is not a verdict.
 //
@@ -141,8 +141,8 @@ test.describe('A workout in progress belongs to the account that started it', ()
     const stamp = `${Date.now()}-${test.info().parallelIndex}`
     const name = `E2E Owned Session ${stamp}`
     const password = 'password123'
-    const register = async (email: string) => {
-      const created = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
+    const signUp = async (email: string) => {
+      const created = await register(request, email, password)
       expect(created.ok()).toBeTruthy()
       const token: string = (await created.json()).data.token
       recordCreatedUser(token)
@@ -151,8 +151,8 @@ test.describe('A workout in progress belongs to the account that started it', ()
     }
     const owner = `e2e-owner-${stamp}@lyftr.local`
     const other = `e2e-other-${stamp}@lyftr.local`
-    const ownerToken = await register(owner)
-    await register(other)
+    const ownerToken = await signUp(owner)
+    await signUp(other)
 
     const exercise = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers: { Authorization: `Bearer ${ownerToken}` } })).json()).data[0].id
     const session = {

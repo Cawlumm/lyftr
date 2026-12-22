@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
 
@@ -36,6 +36,36 @@ export async function skipOnboarding(page: Page): Promise<string | null> {
   return token
 }
 
+// The server lets one address register 10 accounts at once and then 10 a minute, and every worker here
+// is one address. A 429 says how long to wait; the time spent waiting is not the test's.
+const LIMIT_TRIES = 12
+async function waitOutLimit(retryAfter: string | undefined): Promise<void> {
+  const ms = (Number(retryAfter) || 6) * 1000 + Math.floor(Math.random() * 500)
+  const info = test.info()
+  info.setTimeout(info.timeout + ms)
+  await new Promise((r) => setTimeout(r, ms))
+}
+
+/** POST /auth/register, waiting its turn when the server asks for that. */
+export async function register(request: APIRequestContext, email: string, password: string): Promise<APIResponse> {
+  for (let i = 1; ; i++) {
+    const res = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
+    if (res.status() !== 429 || i === LIMIT_TRIES) return res
+    await waitOutLimit(res.headers()['retry-after'])
+  }
+}
+
+/** The same through the form: presses the button, and again after the wait when the server asks for one. */
+export async function submitRegister(page: Page, press: () => Promise<void>): Promise<void> {
+  for (let i = 1; ; i++) {
+    const answer = page.waitForResponse((r) => r.url().endsWith('/auth/register') && r.request().method() === 'POST')
+    await press()
+    const res = await answer
+    if (res.status() !== 429 || i === LIMIT_TRIES) return
+    await waitOutLimit(res.headers()['retry-after'])
+  }
+}
+
 export type FreshUser = {
   token: string
   email: string
@@ -47,7 +77,7 @@ export type FreshUser = {
 export async function registerFreshUser(request: APIRequestContext, label = 'onb'): Promise<FreshUser> {
   const email = `e2e-${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@lyftr.local`
   const password = 'password123'
-  const res = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
+  const res = await register(request, email, password)
   if (!res.ok()) throw new Error(`register failed (${res.status()}): ${await res.text()}`)
   const auth = (await res.json()).data
   recordCreatedUser(auth.token)
