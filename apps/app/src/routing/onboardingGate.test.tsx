@@ -101,7 +101,7 @@ function seed(opts: { authed: boolean; settings?: Partial<UserSettings> | 'fail'
 beforeEach(() => {
   useSettingsStore.getState().reset()
   useWorkoutSession.getState().cancelSession()
-  useAuthStore.setState({ user: null, isAuthenticated: false, isHydrated: false })
+  useAuthStore.setState({ user: null, isAuthenticated: false, isHydrated: false, justRegistered: false })
 })
 afterEach(() => jest.restoreAllMocks())
 
@@ -145,6 +145,10 @@ describe('onboarding route gate', () => {
       return (s: Partial<UserSettings>) => resolve({ ...base, ...s } as UserSettings)
     }
 
+    function seedSignedOut() {
+      for (const k of Object.keys(mockSecure)) delete mockSecure[k]
+    }
+
     it('shows the tabs after the grace while the read is still pending', async () => {
       seedDeferred()
       await renderRouter(routes, { initialUrl: '/' })
@@ -170,6 +174,21 @@ describe('onboarding route gate', () => {
       await act(async () => { finish({ onboarded_at: '2026-01-01T00:00:00Z' }) })
       await waitFor(() => expect(screen.getByText('SESSION')).toBeTruthy())
       expect(screen.getByText('HOME')).toBeTruthy()
+    }, 10000)
+
+    // Letting a new account in would only pull it out again once the read says it has not onboarded.
+    it('someone who just signed up waits for the read, past the grace, and goes to onboarding', async () => {
+      const finish = seedDeferred()
+      jest.spyOn(client.authAPI, 'register').mockResolvedValue({ token: 'a', refresh_token: 'r', user: { id: 1, email: 'a@b.c' } } as never)
+      seedSignedOut()
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('WELCOME')).toBeTruthy())
+      await act(async () => { await useAuthStore.getState().register('a@b.c', 'long-enough') })
+      await act(async () => { await jest.advanceTimersByTimeAsync(SETTINGS_GATE_GRACE_MS + 400) })
+      expect(screen.queryByText('HOME')).toBeNull()
+      expect(screen.getByText('WELCOME')).toBeTruthy()
+      await act(async () => { finish({ onboarded_at: null }) })
+      await waitFor(() => expect(screen.getByText('ONBOARDING')).toBeTruthy())
     }, 10000)
 
     it('a fast read never shows the tabs before it lands', async () => {

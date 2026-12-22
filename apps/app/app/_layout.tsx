@@ -128,7 +128,10 @@ export default function RootLayout() {
   const ready = isHydrated && themeHydrated && languageHydrated && fontsReady
   const waitingOnSettings = ready && isAuthed && !settingsLoaded
   const gateGraceOver = useSettingsGateGrace(waitingOnSettings)
-  const undecided = waitingOnSettings && !gateGraceOver
+  // Someone who just signed up goes to onboarding next. Letting them into the app meanwhile would only
+  // pull them out of it again, so the form waits for the read itself, however slow.
+  const justRegistered = useAuthStore((s) => s.justRegistered)
+  const undecided = waitingOnSettings && (justRegistered || !gateGraceOver)
   // Signing in leaves the form up, busy, until the settings say where to go: a loader in between
   // would be a flash. A launch that is already signed in has no form to stay on and gets the loader.
   const signedOutHere = useRef(false)
