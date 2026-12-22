@@ -16,11 +16,11 @@ server.
 The fastest way to see Lyftr is the hosted demo — no install required.
 
 - **URL:** [lyftr-demo.fly.dev](https://lyftr-demo.fly.dev)
-- **Sign in:** use the one-tap demo button on the sign-in screen, or `demo@lyftr.local` /
+- **Sign in:** tap **Try demo account** on the first screen, or use `demo@lyftr.local` /
   `password123`.
 
-It's pre-loaded with a push/pull/legs program, 8 weeks of workouts, 90 days of weight logs and a
-week of meals, so every page has data to explore. It's a shared instance that **resets every
+It's pre-loaded with a four-day upper/lower program, 10 weeks of workouts, 90 days of weigh-ins
+and four weeks of meals, all sample data dated up to today. It's a shared instance that **resets every
 hour**, so feel free to change anything — or register your own throwaway account.
 
 Those credentials are for the hosted demo only. Your own install does **not** come with that
@@ -30,8 +30,12 @@ up on it.
 
 ## What's in it
 
-- **Workouts** — an 800+ exercise library with photos and instructions, reusable programs, and
-  set-by-set logging with a rest timer.
+A new account on your server answers three questions and gets a first plan to start from.
+
+- **Workouts** — an 800+ exercise library with photos and instructions, your own exercises, reusable
+  programs, and set-by-set logging with supersets, cardio and timed sets, RPE and a rest timer. A
+  workout finished without signal is saved on the phone and sent later.
+- **Import** — workout history from a CSV with one row per set, under **Settings → Import & export**.
 - **Gym Mode** — one exercise at a time with large controls: full screen on a phone, a focused
   dialog on a desktop. Choose it under **Settings → Workout**.
 - **Progress** — personal bests and a weight-progression chart per exercise, a muscle diagram,
@@ -53,7 +57,7 @@ up on it.
 
 ## Next steps
 
-- **[Self-Hosting](../self-hosting/)** — get your own instance running in one Docker command.
+- **[Self-Hosting](../self-hosting/)** — get your own instance running with Docker Compose.
 - **[Configuration](../configuration/)** — environment variables and the self-hosting gotchas.
 - **[HTTPS & Reverse Proxy](../https/)** — expose it publicly with automatic TLS.
 - **[Mobile App](../mobile/)** — install the Android app and point it at your server.

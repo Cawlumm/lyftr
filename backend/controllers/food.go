@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/stores"
@@ -216,7 +217,13 @@ func (h *Handler) GetFoodHistory(c *gin.Context) {
 
 	// The window is counted back from the user's today — the one question a stored
 	// day still cannot answer on its own.
-	points, err := h.s.Food.History(uid, h.daysAgoDay(uid, days))
+	// The demo's diary is filled a day ahead, for visitors already there (seed.seedFoodLogs);
+	// a chart must not show one still behind its "tomorrow". Everyone else keeps every row.
+	until := "9999-12-31"
+	if config.C.DemoMode {
+		until = h.daysAgoDay(uid, 0)
+	}
+	points, err := h.s.Food.History(uid, h.daysAgoDay(uid, days), until)
 	if utils.DBError(c, err) {
 		return
 	}

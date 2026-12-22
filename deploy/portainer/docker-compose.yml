@@ -4,7 +4,7 @@
 #
 # Images default to `stable`, which CI moves on every release tag (see ci.yml). It does not
 # exist until the first release tagged after it was added; until then set LYFTR_VERSION to a
-# version tag, e.g. v0.1.0-beta.9.
+# version tag, e.g. vX.Y.Z.
 services:
   backend:
     image: cwlumm/lyftr-backend:${LYFTR_VERSION:-stable}

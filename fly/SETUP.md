@@ -43,41 +43,21 @@ The first deploy will:
   `fly.toml` sets `DEMO_MODE = "true"`. It is off by default everywhere else, and
   without it the demo deploys with no account to log into
 - Begin importing the whole exercise catalog (800+ exercises, English and Spanish) from open-exercise-db in the background (under a minute)
-- `DemoData` goroutine waits for exercises then seeds 8 weeks of workouts,
-  90 days of weight logs, and 7 days of food logs automatically
+- Once the catalog is in, seeds the sample data: a four-day program, 10 weeks of workouts,
+  90 days of weigh-ins and four weeks of food
 
-## 5. Create the seed snapshot
+## 5. The reset
 
-Once exercises and demo data are fully seeded (~60s after first deploy):
+Nothing to set up. At every start, and at the top of every hour, `fly/reset.sh` runs
+`lyftr-api demo-reset --delete-every-account`: it deletes **every account** and everything in
+it, then writes the demo account again with sample data built from `backend/seed`, its dates
+counted from that moment. So the demo never ages, and a deploy is all it takes to change what
+it shows.
 
-```bash
-fly ssh console --app lyftr-demo -C "/app/snapshot.sh"
-```
-
-The DB runs in WAL mode, so recent writes can still be sitting in `lyftr.db-wal`
-rather than folded into `lyftr.db` — `snapshot.sh` stops the backend first (it
-restarts on its own within seconds, same as `reset.sh`) and copies the
-`-wal`/`-shm` side files too, when present, so the snapshot doesn't silently
-miss whatever hasn't been checkpointed yet.
-
-From this point the hourly cron (`reset.sh`) will restore this snapshot every hour,
-keeping the demo clean regardless of what visitors do.
-
-The reset restores user data only. It keeps the live exercise catalog and its
-`catalog_sync` record (the last catalog pass), so the restarted backend sees a
-catalog synced under 24 hours ago and does not download it from open-exercise-db
-again; the daily refresh still happens, on the first restart after it falls due.
-This needs a snapshot that has the `catalog_sync` table, i.e. one taken on a build
-that includes it. With an older snapshot the reset logs "could not keep the live
-exercise catalog" and every hourly restart re-syncs the whole catalog. To fix that,
-take a fresh snapshot from a clean, synced database:
-
-```bash
-fly ssh console --app lyftr-demo -C "/app/reset.sh"
-# wait until the logs show: exercises: synced ... in "es"
-fly logs --app lyftr-demo
-fly ssh console --app lyftr-demo -C "/app/snapshot.sh"
-```
+- It keeps the exercise catalog, exercise ids and the last catalog sync.
+- It is one transaction, so the server keeps running and a failed reset changes nothing.
+- The command refuses to run unless `DEMO_MODE` is on. Never put it on a real instance.
+- A `lyftr.seed.db` left on the volume by an earlier build is not read. Delete it if you like.
 
 ## 6. Custom domain (optional)
 
@@ -100,19 +80,18 @@ fly ssh console --app lyftr-demo -C "cat /app/data/reset.log"
 # Manual reset
 fly ssh console --app lyftr-demo -C "/app/reset.sh"
 
+# A restart resets too
+fly apps restart lyftr-demo
+
 # Redeploy after code changes
 fly deploy --app lyftr-demo
-
-# Update seed snapshot after improving demo data
-fly ssh console --app lyftr-demo -C "/app/snapshot.sh"
 ```
 
 ## Architecture
 
 Single Fly machine running:
 - **nginx** (port 80) — serves React SPA, proxies `/api/` → localhost:3000
-- **Go backend** (port 3000) — in a restart loop (so reset.sh can kill and restart it)
-- **crond** — runs `reset.sh` at the top of every hour
+- **Go backend** (port 3000) — in a restart loop
+- **a shell loop** — runs `reset.sh` at the top of every hour
 
 SQLite DB lives on a persistent Fly volume at `/app/data/lyftr.db`.
-Seed snapshot lives alongside it at `/app/data/lyftr.seed.db`.

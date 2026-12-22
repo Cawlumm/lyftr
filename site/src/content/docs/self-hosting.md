@@ -1,13 +1,13 @@
 ---
 title: Self-Hosting
-description: Run your own Lyftr instance in one Docker command — on a VPS, Raspberry Pi, or NAS.
+description: Run your own Lyftr instance with Docker Compose, on a VPS, Raspberry Pi, or NAS.
 ---
 
 Lyftr runs anywhere Docker does. No clone, no build, no Go install — just Docker.
 
 ## Quick start
 
-Download the compose file and an env template:
+Two downloads, one edit and two commands. Download the compose file and an env template:
 
 ```bash
 curl -o docker-compose.yml https://raw.githubusercontent.com/Cawlumm/lyftr/main/docker-compose.yml

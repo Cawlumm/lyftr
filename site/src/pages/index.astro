@@ -35,7 +35,7 @@ const ogImage = new URL(banner.src, Astro.site).href;
 const logoUrl = new URL('logo.svg', Astro.site).href;
 
 const proof = [
-  { label: '300+ GitHub stars', href: REPO }, // hand-maintained; bump it when it drifts
+  { label: 'Source on GitHub', href: REPO },
   { label: 'Featured in selfh.st', href: 'https://selfh.st/weekly/2026-04-24/' },
   { label: 'Runs on Pi · NAS · $5 VPS' },
   { label: 'AGPL-3.0 · Free · No subscription' },
@@ -93,7 +93,7 @@ const features = [
 
 // Why self-host — the value props (no competitor comparison).
 const values = [
-  { t: 'Self-hosted', d: 'Your logs never leave your server. No cloud account required.' },
+  { t: 'Self-hosted', d: 'Your logs stay on your server; a food search or barcode goes to Open Food Facts. No cloud account required.' },
   { t: 'Open source (AGPL-3.0)', d: 'No black box. Read it, fork it, audit it, extend it.' },
   { t: 'Free', d: 'No subscription and no paywalled features.' },
   { t: 'Own your data', d: 'Everything lives in one SQLite file you fully control. Backing up is copying it.' },
@@ -160,7 +160,7 @@ const check = 'M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 011
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content={banner.width.toString()} />
     <meta property="og:image:height" content={banner.height.toString()} />
-    <meta property="og:image:alt" content="Lyftr — self-hosted workout tracker on phone and desktop" />
+    <meta property="og:image:alt" content="Lift it. Write it down. Keep it. The Lyftr kettlebell mascot holding a barbell." />
     <meta property="og:site_name" content="Lyftr" />
     <meta property="og:locale" content="en_US" />
     <!-- Twitter -->
