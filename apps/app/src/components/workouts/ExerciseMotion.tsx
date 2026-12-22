@@ -46,7 +46,7 @@ function useInFront() {
   }, []))
   const [active, setActive] = useState(() => AppState.currentState !== 'background')
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'))
+    const sub = AppState.addEventListener('change', (state) => setActive(state !== 'background'))
     return () => sub.remove()
   }, [])
   return focused && active
