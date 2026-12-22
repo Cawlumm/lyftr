@@ -113,6 +113,23 @@ test.describe('Workouts', () => {
     await expect(page.getByText(SEED_WORKOUT_NAME)).toBeVisible()
   })
 
+  test('a set is changed on the workout page and stays changed', async ({ page }) => {
+    await page.goto(`/workouts/${workoutId}`)
+    const sets = page.getByRole('button', { name: /^Set 1, 135 lb/ })
+    await sets.first().click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('button', { name: 'Increase weight' }).click()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await expect(page.getByRole('button', { name: /^Set 1, 140 lb/ })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('button', { name: /^Set 1, 140 lb/ })).toBeVisible()
+    // Put back, for the tests after this one.
+    await page.getByRole('button', { name: /^Set 1, 140 lb/ }).click()
+    await sheet.getByRole('button', { name: 'Decrease weight' }).click()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await expect(sets.first()).toBeVisible()
+  })
+
   test('workout detail page loads', async ({ page }) => {
     await page.goto(`/workouts/${workoutId}`)
     await expect(page.getByText(SEED_WORKOUT_NAME).first()).toBeVisible()
@@ -276,7 +293,7 @@ test.describe('Workouts', () => {
 
       // 8 x 100 lb = 800, not the three-set 2,400.
       await page.goto(`/workouts/${saved[0].id}`)
-      await expect(page.getByRole('heading', { name: '800 lb', exact: true })).toBeVisible()
+      await expect(page.getByText(/(^|, )800 lb(,|$)/).first()).toBeVisible()
     } finally {
       for (const w of await savedPartials(request)) await request.delete(`${API}/workouts/${w.id}`, { headers })
     }

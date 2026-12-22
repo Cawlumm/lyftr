@@ -16,6 +16,7 @@ import { ExercisePicker } from '../../../src/components/workouts/ExercisePicker'
 import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
 import { KeyboardDoneAccessory } from '../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramPicker } from '../../../src/components/workouts/ProgramPicker'
+import { LoadedBar } from '../../../src/components/workouts/finished/LoadedBar'
 import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useFormInUnit } from '../../../src/lib/useFormInUnit'
@@ -257,6 +258,9 @@ export default function AddWorkout() {
         <View className="gap-6 py-4">
           {/* Back + title */}
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.form.logTitle')} subtitle={summary} />
+
+          {/* The same bar a finished workout is shown as: it loads as the sets go in. */}
+          <LoadedBar groups={formData.exercises.map((e) => e.sets.filter((set) => !set.is_warmup).length).filter((n) => n > 0)} />
 
           <RequiredLegend />
 

@@ -160,22 +160,22 @@ const PICTURE_H = 70 / 66
  * for a hair, so they can be counted. Never wider than `width`: then all of it gets smaller. `from`
  * is where the bar comes in, left of 0 when it runs off the page.
  */
-export function sleeveShapes(groups: number[], width: number, tail: number, from = 0): Shape[] {
+export function sleeveShapes(groups: number[], width: number, tail: number, from = 0, tall: number = SLEEVE_H): Shape[] {
   if (!groups.length || !(width > 0)) return []
   const sets = groups.reduce((a, b) => a + b, 0)
-  let h = SLEEVE_H
+  let h = tall
   const wide = ((sets - groups.length) * SET.pitch + groups.length * SET.w) * h / SET.d + (groups.length - 1) * h * 0.07
   if (wide + LEAD + 16 > width) h *= (width - LEAD - 16) / wide
   const z = h / SET.d
   const w = SET.w * z
   const rod = Math.max(3, h * 0.16)
-  const y = SLEEVE_H / 2 + 2 - rod / 2
+  const y = tall / 2 + 2 - rod / 2
   let x = LEAD
   let last = 0
   const plates: Shape[] = []
   groups.forEach((n, k) => {
     for (let j = 0; j < n; j++) {
-      plates.push({ image: SLEEVE_PLATES[k % SLEEVE_PLATES.length], x: x - w / 2, y: (SLEEVE_H + 4 - h * PICTURE_H) / 2, w, h: h * PICTURE_H })
+      plates.push({ image: SLEEVE_PLATES[k % SLEEVE_PLATES.length], x: x - w / 2, y: (tall + 4 - h * PICTURE_H) / 2, w, h: h * PICTURE_H })
       last = x
       x += SET.pitch * z
     }
