@@ -236,6 +236,204 @@ describe('settings store — a write that fails', () => {
   })
 })
 
+describe('settings store — saves that overlap', () => {
+  // Answers each save when the test says so, and keeps what a server would hold: one field at a time.
+  function slowServer(over: Partial<UserSettings> = {}) {
+    let row = serverSettings(over)
+    const waiting: { patch: Partial<UserSettings>; settle: (fail?: boolean) => Promise<void> }[] = []
+    const client = {
+      userAPI: {
+        getSettings: async () => row,
+        updateSettings: (patch: Partial<UserSettings>) =>
+          new Promise<UserSettings>((resolve, reject) => {
+            let answer: UserSettings | null = null
+            waiting.push({
+              patch,
+              settle: async (fail) => {
+                if (fail) reject(new Error('network'))
+                else {
+                  const { onboarding_done, ...fields } = patch as Partial<UserSettings> & { onboarding_done?: boolean }
+                  row = { ...row, ...fields, ...(onboarding_done ? { onboarded_at: '2026-01-01T00:00:00Z' } : {}) }
+                  answer = answer ?? row
+                  resolve(answer)
+                }
+                await flush()
+              },
+            })
+          }),
+      },
+    } as unknown as LyftrClient
+    return { client, waiting, row: () => row }
+  }
+  const loadedStore = async (client: LyftrClient) => {
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    return store
+  }
+
+  it('kg, then lb with the first answer late: lb stays, here and on the server', async () => {
+    const { client, waiting, row } = slowServer({ weight_unit: 'lbs' })
+    const store = await loadedStore(client)
+    const first = store.getState().update({ weight_unit: 'kg' })
+    const second = store.getState().update({ weight_unit: 'lbs' })
+    // The same field is not sent twice at once, or the server could end on the older one.
+    expect(waiting).toHaveLength(1)
+    await waiting[0].settle()
+    expect(store.getState().settings.weight_unit).toBe('lbs')
+    expect(waiting).toHaveLength(2)
+    await waiting[1].settle()
+    await Promise.all([first, second])
+    expect(store.getState().settings.weight_unit).toBe('lbs')
+    expect(row().weight_unit).toBe('lbs')
+  })
+
+  it('an older answer does not undo another field saved since, and neither waits for the other', async () => {
+    const { client, waiting } = slowServer({ calorie_target: 2000 })
+    const store = await loadedStore(client)
+    const unit = store.getState().update({ weight_unit: 'kg' })
+    const target = store.getState().update({ calorie_target: 2500 })
+    expect(waiting).toHaveLength(2)
+    // The unit's answer was written before the target reached the server.
+    await waiting[0].settle()
+    expect(store.getState().settings.calorie_target).toBe(2500)
+    await waiting[1].settle()
+    await Promise.all([unit, target])
+    expect(store.getState().settings).toMatchObject({ weight_unit: 'kg', calorie_target: 2500 })
+  })
+
+  it('a failed older save leaves the newer value, and a failed newer one goes back to what the server holds', async () => {
+    const { client, waiting } = slowServer({ calorie_target: 2000 })
+    const store = await loadedStore(client)
+    const first = store.getState().update({ calorie_target: 2200 }).catch(() => 'failed')
+    const second = store.getState().update({ calorie_target: 2500 }).catch(() => 'failed')
+    await waiting[0].settle(true)
+    expect(await first).toBe('failed')
+    expect(store.getState().settings.calorie_target).toBe(2500)
+    await waiting[1].settle(true)
+    expect(await second).toBe('failed')
+    expect(store.getState().settings.calorie_target).toBe(2000)
+  })
+
+  it('an answer that left before onboarding finished does not reopen it', async () => {
+    const { client, waiting } = slowServer({ onboarded_at: null })
+    const store = await loadedStore(client)
+    const unit = store.getState().update({ weight_unit: 'kg' })
+    const done = store.getState().update({ goal: 'build_muscle', onboarding_done: true })
+    await waiting[1].settle()
+    await waiting[0].settle()
+    await Promise.all([unit, done])
+    expect(store.getState().settings.onboarded_at).toBe('2026-01-01T00:00:00Z')
+  })
+
+  it('an answer for the account that signed out changes nothing for the next, and its queued save is not sent', async () => {
+    const { client, waiting } = slowServer({ weight_unit: 'lbs' })
+    const store = await loadedStore(client)
+    const first = store.getState().update({ weight_unit: 'kg' })
+    const second = store.getState().update({ weight_unit: 'lbs' }).catch(() => 'dropped')
+    store.getState().reset()
+    await waiting[0].settle()
+    await first
+    expect(await second).toBe('dropped')
+    expect(waiting).toHaveLength(1)
+    expect(store.getState().settings.weight_unit).toBe('lbs')
+  })
+
+  it('a change made before the first read lands survives it', async () => {
+    const { client, waiting } = slowServer({ weight_unit: 'lbs', calorie_target: 1800 })
+    const store = createSettingsStore(client, createMemoryStorage())
+    const change = store.getState().update({ weight_unit: 'kg' })
+    await store.getState().fetch()
+    expect(store.getState().settings).toMatchObject({ weight_unit: 'kg', calorie_target: 1800 })
+    await waiting[0].settle()
+    await change
+    expect(store.getState().settings.weight_unit).toBe('kg')
+  })
+})
+
+describe('settings store — reads that overlap something else', () => {
+  // Hands every read and save to the test, to answer in the order it wants.
+  function byHand() {
+    const reads: { ok: (s: UserSettings) => Promise<void>; fail: () => Promise<void> }[] = []
+    const saves: { ok: (s: UserSettings) => Promise<void> }[] = []
+    const client = {
+      userAPI: {
+        getSettings: () => new Promise<UserSettings>((resolve, reject) => {
+          reads.push({
+            ok: async (s) => { resolve(s); await flush() },
+            fail: async () => { reject(new Error('timeout')); await flush() },
+          })
+        }),
+        updateSettings: () => new Promise<UserSettings>((resolve) => {
+          saves.push({ ok: async (s) => { resolve(s); await flush() } })
+        }),
+      },
+    } as unknown as LyftrClient
+    return { store: createSettingsStore(client, createMemoryStorage()), reads, saves }
+  }
+
+  it('a read that succeeds after signing out is not shown to the next person', async () => {
+    const { store, reads } = byHand()
+    void store.getState().fetch()
+    await flush()
+    store.getState().reset()
+    await reads[0].ok(serverSettings({ display_name: 'Somebody else', calorie_target: 3300 }))
+    expect(store.getState().loaded).toBe(false)
+    expect(store.getState().settings.calorie_target).toBe(2000)
+    // And the next person's own read goes out.
+    void store.getState().fetch()
+    await flush()
+    expect(reads).toHaveLength(2)
+    await reads[1].ok(serverSettings({ calorie_target: 1800 }))
+    expect(store.getState()).toMatchObject({ loaded: true, loadFailed: false })
+    expect(store.getState().settings.calorie_target).toBe(1800)
+  })
+
+  it('a read that fails after signing out does not decide onboarding for the next person', async () => {
+    const { store, reads } = byHand()
+    void store.getState().fetch()
+    await flush()
+    store.getState().reset()
+    void store.getState().fetch()
+    await flush()
+    await reads[0].fail()
+    expect(store.getState()).toMatchObject({ loaded: false, loadFailed: false, onboardingGate: null })
+    await reads[1].ok(serverSettings({ onboarded_at: null }))
+    expect(store.getState().onboardingGate).toBe(true)
+  })
+
+  it('two screens asking at once share one read', async () => {
+    const { store, reads } = byHand()
+    const both = Promise.all([store.getState().fetch(), store.getState().fetch()])
+    await flush()
+    expect(reads).toHaveLength(1)
+    await reads[0].ok(serverSettings())
+    await both
+    expect(store.getState()).toMatchObject({ loaded: true, loadFailed: false })
+  })
+
+  it('a failed read can be tried again', async () => {
+    const { store, reads } = byHand()
+    void store.getState().fetch()
+    await flush()
+    await reads[0].fail()
+    expect(store.getState().loadFailed).toBe(true)
+    void store.getState().fetch()
+    await flush()
+    expect(reads).toHaveLength(2)
+  })
+
+  it('a read that left before a save and answers after it does not undo the save', async () => {
+    const { store, reads, saves } = byHand()
+    void store.getState().fetch()
+    await flush()
+    const save = store.getState().update({ weight_unit: 'kg', onboarding_done: true })
+    await saves[0].ok(serverSettings({ weight_unit: 'kg', onboarded_at: '2026-01-01T00:00:00Z' }))
+    await save
+    await reads[0].ok(serverSettings({ weight_unit: 'lbs', onboarded_at: null, calorie_target: 1800 }))
+    expect(store.getState().settings).toMatchObject({ weight_unit: 'kg', calorie_target: 1800, onboarded_at: '2026-01-01T00:00:00Z' })
+  })
+})
+
 describe('settings store — a read that fails', () => {
   // Measured in a browser before this flag existed: with the GET failing, the settings
   // page rendered the DEFAULTS in its target inputs with no error, and pressing Save
@@ -270,3 +468,135 @@ describe('settings store — a read that fails', () => {
     expect(store.getState().settings.calorie_target).toBe(3175)
   })
 })
+
+describe('needsOnboarding', () => {
+  const { needsOnboarding } = jest.requireActual('./settings') as typeof import('./settings')
+  it('gates only a loaded, successful read with an explicit null onboarded_at', () => {
+    expect(needsOnboarding(serverSettings({ onboarded_at: null }), true, false)).toBe(true)
+  })
+  it('does not gate once onboarded', () => {
+    expect(needsOnboarding(serverSettings({ onboarded_at: '2026-01-01T00:00:00Z' }), true, false)).toBe(false)
+  })
+  it('does not gate an old backend that omits the key', () => {
+    expect(needsOnboarding(serverSettings(), true, false)).toBe(false)
+  })
+  it('does not decide before the read, or after a failed one', () => {
+    expect(needsOnboarding(serverSettings({ onboarded_at: null }), false, false)).toBe(false)
+    expect(needsOnboarding(serverSettings({ onboarded_at: null }), true, true)).toBe(false)
+  })
+})
+
+describe('settings store — onboarding writes', () => {
+  it('sends onboarding_done but never merges it, and takes onboarded_at from the response', async () => {
+    const stored = serverSettings({ onboarded_at: null })
+    const calls: unknown[] = []
+    const client = {
+      userAPI: {
+        getSettings: async () => stored,
+        updateSettings: async (patch: Record<string, unknown>) => {
+          calls.push(patch)
+          return { ...stored, goal: patch.goal, onboarded_at: '2026-01-01T00:00:00Z' }
+        },
+      },
+    } as unknown as LyftrClient
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    const pending = store.getState().update({ goal: 'build_muscle', onboarding_done: true })
+    expect(store.getState().settings).not.toHaveProperty('onboarding_done')
+    expect(store.getState().settings.onboarded_at).toBeNull()
+    await pending
+    expect(calls).toEqual([{ goal: 'build_muscle', onboarding_done: true }])
+    expect(store.getState().settings.onboarded_at).toBe('2026-01-01T00:00:00Z')
+    expect(store.getState().settings).not.toHaveProperty('onboarding_done')
+  })
+
+  it('rolls back only real fields when the write fails', async () => {
+    const { client } = fakeClient(serverSettings({ onboarded_at: null, goal: '' }), { fail: true })
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    await expect(store.getState().update({ goal: 'lose_weight', onboarding_done: true })).rejects.toThrow()
+    expect(store.getState().settings.goal).toBe('')
+    expect(store.getState().settings.onboarded_at).toBeNull()
+  })
+})
+
+describe('settings store — onboarding gate latch', () => {
+  const { needsOnboarding } = jest.requireActual('./settings') as typeof import('./settings')
+  const gated = (s: ReturnType<ReturnType<typeof createSettingsStore>['getState']>) =>
+    needsOnboarding(s.settings, s.loaded, s.loadFailed, s.onboardingGate)
+
+  it('a first read that found the account not onboarded gates, and the account\'s own save ends it', async () => {
+    const stored = serverSettings({ onboarded_at: null })
+    const client = {
+      userAPI: { getSettings: async () => stored, updateSettings: async () => ({ ...stored, onboarded_at: '2026-01-01T00:00:00Z' }) },
+    } as unknown as LyftrClient
+    const store = createSettingsStore(client, createMemoryStorage())
+    expect(gated(store.getState())).toBe(false)
+    await store.getState().fetch()
+    expect(gated(store.getState())).toBe(true)
+    await store.getState().update({ onboarding_done: true })
+    expect(gated(store.getState())).toBe(false)
+  })
+
+  it('a failed first read goes to the tabs, and a later successful read does not pull the user into onboarding', async () => {
+    let fail = true
+    const client = {
+      userAPI: {
+        getSettings: async () => {
+          if (fail) throw new Error('network')
+          return serverSettings({ onboarded_at: null })
+        },
+        updateSettings: async (p: Partial<UserSettings>) => ({ ...serverSettings(), ...p }),
+      },
+    } as unknown as LyftrClient
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    expect(store.getState().loadFailed).toBe(true)
+    expect(gated(store.getState())).toBe(false)
+    fail = false
+    await store.getState().fetch()
+    expect(store.getState().loadFailed).toBe(false)
+    expect(store.getState().settings.onboarded_at).toBeNull()
+    expect(gated(store.getState())).toBe(false)
+  })
+
+  it('reset() clears the latch so the next signed-in user is judged on their own first read', async () => {
+    const { client } = fakeClient(serverSettings({ onboarded_at: null }))
+    const store = createSettingsStore(client, createMemoryStorage())
+    await store.getState().fetch()
+    expect(store.getState().onboardingGate).toBe(true)
+    store.getState().reset()
+    expect(store.getState().onboardingGate).toBeNull()
+    await store.getState().fetch()
+    expect(gated(store.getState())).toBe(true)
+  })
+})
+
+describe('debugReplayOnboarding', () => {
+  it('starts false, is set by the setter, and reset() clears it', () => {
+    const { client } = fakeClient(serverSettings())
+    const store = createSettingsStore(client, createMemoryStorage())
+    expect(store.getState().debugReplayOnboarding).toBe(false)
+    store.getState().setDebugReplayOnboarding(true)
+    expect(store.getState().debugReplayOnboarding).toBe(true)
+    store.getState().reset()
+    expect(store.getState().debugReplayOnboarding).toBe(false)
+  })
+
+  it('is cleared by a successful onboarding_done save, not by other saves or a failed one', async () => {
+    const { client } = fakeClient(serverSettings())
+    const store = createSettingsStore(client, createMemoryStorage())
+    store.getState().setDebugReplayOnboarding(true)
+    await store.getState().update({ calorie_target: 1800 })
+    expect(store.getState().debugReplayOnboarding).toBe(true)
+    await store.getState().update({ onboarding_done: true })
+    expect(store.getState().debugReplayOnboarding).toBe(false)
+
+    const failing = fakeClient(serverSettings(), { fail: true })
+    const s2 = createSettingsStore(failing.client, createMemoryStorage())
+    s2.getState().setDebugReplayOnboarding(true)
+    await expect(s2.getState().update({ onboarding_done: true })).rejects.toThrow()
+    expect(s2.getState().debugReplayOnboarding).toBe(true)
+  })
+})
+

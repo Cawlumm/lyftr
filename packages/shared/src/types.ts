@@ -28,7 +28,21 @@ export interface UserSettings {
    * settings payload from an instance older than this field simply omits it.
    */
   display_name?: string
+  /**
+   * When onboarding finished, or null while it is pending. Optional AND nullable on
+   * purpose: an instance older than onboarding omits the key, which means "done", while
+   * an explicit null means "this account has not onboarded". See `needsOnboarding`.
+   */
+  onboarded_at?: string | null
+  goal?: '' | 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
+  /** 0 = unset, otherwise 1..7. */
+  days_per_week?: number
+  experience?: '' | 'new' | 'some' | 'experienced'
+  equipment?: string[]
 }
+
+/** The write body of PUT /settings: any settings field, plus the write-only completion flag. */
+export type UserSettingsPatch = Partial<UserSettings> & { onboarding_done?: boolean }
 
 export interface Exercise {
   id: number
@@ -298,10 +312,23 @@ export interface Program {
   current_day_index: number
 }
 
+// What POST /programs/starter takes: the onboarding answers plus a client_id that makes a retry
+// return the program the first call built.
+export interface StarterPlanRequest {
+  client_id: string
+  goal: 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
+  days_per_week: number
+  experience: 'new' | 'some' | 'experienced'
+  equipment: string[]
+}
+
 export interface ActiveSessionSet {
   set_number: number
   target_reps: number
   target_weight: number
+  // Seconds and meters, from the plan; absent or 0 is no target.
+  target_duration?: number
+  target_distance?: number
   actual_reps: number
   actual_weight: number
   completed: boolean
@@ -327,8 +354,22 @@ export interface ActiveSessionExercise {
   sets: ActiveSessionSet[]
 }
 
+// What the plan says about a session, copied when it starts so the workout and its finish screen
+// need no request.
+export interface SessionPlan {
+  /** The day being trained, as the plan names it. */
+  day_name: string
+  /** The workout day after it; null when the plan has no other. */
+  next_day_name: string | null
+}
+
 export interface ActiveSession {
   program_id?: number
+  plan?: SessionPlan
+  /** Workouts this account had finished when this one started; absent when that was not known. */
+  finished_before?: number
+  /** The experience answered at onboarding, as it stood when this one started ('' when never asked); absent when settings had not been read. */
+  experience?: string
   // WHICH day of the program's cycle this session was started under — persisted on
   // the created workout so the server's due-day tracker follows what was actually
   // logged (not a blind count). Absent for freestyle sessions.

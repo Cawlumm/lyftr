@@ -2,9 +2,12 @@ package stores
 
 import (
 	"database/sql"
+	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // ProgramStore owns all SQL for programs, program_days, program_exercises and
@@ -63,7 +66,7 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 	// of that, and SetMaxOpenConns(1) serializes every one of them on the process's
 	// single connection.
 	for i := range programs {
-		days, err := s.loadDays(programs[i].ID, locale)
+		days, err := s.loadDays(programs[i].ID, locale, false)
 		if err != nil {
 			return nil, err
 		}
@@ -76,7 +79,59 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 	for i := range programs {
 		programs[i].CurrentDayIndex = idxByID[programs[i].ID]
 	}
+	if err := s.loadDueSteps(programs, locale); err != nil {
+		return nil, err
+	}
 	return programs, nil
+}
+
+// loadDueSteps gives a listed program's due day its exercises' instructions, so the workout Home
+// starts has its how-to. The other days go without: a hundred programs would repeat the same steps
+// for days nobody is about to train, and one read on its own (Get) has them all.
+func (s *ProgramStore) loadDueSteps(programs []models.Program, locale string) error {
+	due := map[int64]*models.Exercise{} // by program_exercises.id
+	for i := range programs {
+		p := &programs[i]
+		if p.CurrentDayIndex >= len(p.Days) {
+			continue
+		}
+		exercises := p.Days[p.CurrentDayIndex].Exercises
+		for j := range exercises {
+			due[exercises[j].ID] = &exercises[j].Exercise
+		}
+	}
+	ids := make([]int64, 0, len(due))
+	for id := range due {
+		ids = append(ids, id)
+	}
+	join, joinArgs := translationJoin(locale)
+	for chunk := range slices.Chunk(ids, 500) { // under SQLite's bound-variable limit
+		args := slices.Clone(joinArgs)
+		for _, id := range chunk {
+			args = append(args, id)
+		}
+		rows, err := s.db.Query(
+			`SELECT pe.id, `+localizedInstructions+` FROM program_exercises pe JOIN exercises e ON e.id = pe.exercise_id`+join+`
+			 WHERE pe.id IN (?`+strings.Repeat(",?", len(chunk)-1)+`)`, args...)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var id int64
+			var raw string
+			if err := rows.Scan(&id, &raw); err != nil {
+				rows.Close()
+				return err
+			}
+			json.Unmarshal([]byte(raw), &due[id].Instructions)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+	}
+	return nil
 }
 
 // Get returns a user-owned program with its days/exercises/sets, or sql.ErrNoRows.
@@ -107,7 +162,7 @@ func (s *ProgramStore) get(id int64, locale string) (models.Program, error) {
 // hydrate loads a program's Days (with their Exercises/Sets) and computes
 // CurrentDayIndex in place.
 func (s *ProgramStore) hydrate(p *models.Program, locale string) error {
-	days, err := s.loadDays(p.ID, locale)
+	days, err := s.loadDays(p.ID, locale, true)
 	if err != nil {
 		return err
 	}
@@ -257,23 +312,39 @@ func (s *ProgramStore) currentDayIndex(uid int64, programs []models.Program) (ma
 
 func (s *ProgramStore) Create(uid int64, req models.CreateProgramRequest, locale string) (models.Program, error) {
 	pid, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
-		res, err := tx.Exec(`INSERT INTO programs (user_id, name, notes) VALUES (?, ?, ?)`, uid, req.Name, req.Notes)
-		if err != nil {
-			return 0, err
-		}
-		pid, err := res.LastInsertId()
-		if err != nil {
-			return 0, err
-		}
-		if err := insertProgramDays(tx, pid, req.Days); err != nil {
-			return 0, err
-		}
-		return pid, nil
+		return createProgramTx(tx, uid, req, "")
 	})
 	if err != nil {
 		return models.Program{}, err
 	}
 	return s.get(pid, locale)
+}
+
+// createProgramTx inserts a program with its days/exercises/sets in the caller's transaction.
+// clientID names it for replay detection; "" stores NULL.
+func createProgramTx(tx *sql.Tx, uid int64, req models.CreateProgramRequest, clientID string) (int64, error) {
+	res, err := tx.Exec(`INSERT INTO programs (user_id, name, notes, client_id) VALUES (?, ?, ?, ?)`,
+		uid, req.Name, req.Notes, nullableClientID(clientID))
+	if err != nil {
+		return 0, err
+	}
+	pid, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	if err := insertProgramDays(tx, pid, req.Days); err != nil {
+		return 0, err
+	}
+	return pid, nil
+}
+
+// ByClientID returns the program this user built under clientID, or sql.ErrNoRows.
+func (s *ProgramStore) ByClientID(uid int64, clientID, locale string) (models.Program, error) {
+	var id int64
+	if err := s.db.QueryRow(`SELECT id FROM programs WHERE user_id = ? AND client_id = ?`, uid, clientID).Scan(&id); err != nil {
+		return models.Program{}, err
+	}
+	return s.get(id, locale)
 }
 
 // Update replaces a user-owned program and its days/exercises/sets in one tx.
@@ -689,7 +760,7 @@ func insertProgramExercises(tx *sql.Tx, programID, dayID int64, exercises []mode
 
 // loadDays scans + closes the parent cursor BEFORE loading each day's exercises
 // (#36 — same close-then-load discipline as loadExercises/loadSets below).
-func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.ProgramDay, error) {
+func (s *ProgramStore) loadDays(programID int64, locale string, instructions bool) ([]models.ProgramDay, error) {
 	rows, err := s.db.Query(
 		`SELECT id, program_id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index`,
 		programID,
@@ -719,7 +790,7 @@ func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.Progra
 			days[i].Exercises = []models.ProgramExercise{}
 			continue
 		}
-		ex, err := s.loadExercises(days[i].ID, locale)
+		ex, err := s.loadExercises(days[i].ID, locale, instructions)
 		if err != nil {
 			return nil, err
 		}
@@ -730,12 +801,12 @@ func (s *ProgramStore) loadDays(programID int64, locale string) ([]models.Progra
 
 // loadExercises scans + closes the parent cursor BEFORE loading each exercise's
 // sets (#36), and surfaces scan errors.
-func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.ProgramExercise, error) {
+func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bool) ([]models.ProgramExercise, error) {
 	join, joinArgs := translationJoin(locale)
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
-		        `+localizedName+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
 		        `+trackCols+`
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
@@ -749,9 +820,10 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 	for rows.Next() {
 		var pe models.ProgramExercise
 		var group sql.NullInt64
+		var instructionsRaw string
 		if err := rows.Scan(
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
-			&pe.Exercise.Name, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
+			&pe.Exercise.Name, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
 			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden,
 		); err != nil {
@@ -760,6 +832,9 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string) ([]models.Progr
 		}
 		pe.SupersetGroup = nullableInt(group)
 		pe.Exercise.ID = pe.ExerciseID
+		if instructions {
+			json.Unmarshal([]byte(instructionsRaw), &pe.Exercise.Instructions)
+		}
 		exercises = append(exercises, pe)
 	}
 	if err := rows.Err(); err != nil {
@@ -808,4 +883,75 @@ func (s *ProgramStore) loadSets(programExerciseID int64) ([]models.ProgramSet, e
 		sets = append(sets, st)
 	}
 	return sets, rows.Err()
+}
+
+// CreateStarter builds a starter plan from the answers and saves it in one transaction, or
+// returns the program this user already built under clientID (created false). Exercises are
+// resolved from the local catalog before the transaction opens: the single connection is held
+// by it for the whole write.
+func (s *ProgramStore) CreateStarter(uid int64, clientID string, a StarterAnswers, locale string) (models.Program, bool, error) {
+	if p, err := s.ByClientID(uid, clientID, locale); err == nil {
+		return p, false, nil
+	} else if err != sql.ErrNoRows {
+		return models.Program{}, false, err
+	}
+	var lookupErr error
+	found := map[string]*starterMatch{} // nil: not in this catalog
+	req, err := BuildStarter(a, func(p starterPick) (starterMatch, bool) {
+		m, seen := found[p.Slug]
+		if !seen {
+			var err error
+			if m, err = s.catalogMatch(uid, p); err != nil {
+				lookupErr = err
+			}
+			found[p.Slug] = m
+		}
+		if m == nil {
+			return starterMatch{}, false
+		}
+		return *m, true
+	})
+	if lookupErr != nil {
+		return models.Program{}, false, lookupErr
+	}
+	if err != nil {
+		return models.Program{}, false, err
+	}
+	nameStarter(&req, locale)
+	pid, err := inTx(s.db, func(tx *sql.Tx) (int64, error) {
+		return createProgramTx(tx, uid, req, clientID)
+	})
+	if err != nil && utils.IsUniqueViolation(err) {
+		if p, rerr := s.ByClientID(uid, clientID, locale); rerr == nil {
+			return p, false, nil
+		}
+	}
+	if err != nil {
+		return models.Program{}, false, err
+	}
+	p, err := s.get(pid, locale)
+	return p, err == nil, err
+}
+
+// catalogMatch finds a catalog exercise (never a user's own) by slug, then by name pattern, with its
+// tracking type as uid sees it. Nil when the catalog has neither.
+func (s *ProgramStore) catalogMatch(uid int64, p starterPick) (*starterMatch, error) {
+	trackCols, trackJoin := ResolvedTrackingTypeSQL("?")
+	sel := `SELECT e.id, ` + trackCols + ` FROM exercises e` + trackJoin +
+		` WHERE e.owner_user_id IS NULL AND e.upstream_missing_at IS NULL AND e.archived_at IS NULL AND e.merged_into_id IS NULL AND `
+	for _, q := range []struct{ where, arg string }{
+		{`e.slug = ? LIMIT 1`, p.Slug},
+		{`LOWER(e.name) LIKE ? ORDER BY e.id LIMIT 1`, p.Name},
+	} {
+		var m starterMatch
+		var overridden bool
+		err := s.db.QueryRow(sel+q.where, uid, q.arg).Scan(&m.ID, &m.Tracking, &overridden)
+		if err == nil {
+			return &m, nil
+		}
+		if err != sql.ErrNoRows {
+			return nil, err
+		}
+	}
+	return nil, nil
 }

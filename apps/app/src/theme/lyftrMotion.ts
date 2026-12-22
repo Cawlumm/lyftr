@@ -1,0 +1,156 @@
+import { ReduceMotion } from 'react-native-reanimated'
+
+// Every tuning number of the Lyftr barbell and of the screens that move with it: onboarding, sets in a
+// workout and the mascot on the signed-out screens. Edit here to change the feel; nothing that draws or moves them
+// holds a number of its own.
+//
+// Springs are stiffness/damping with mass 1 (Reanimated's own default mass is 4). `velocity` is in
+// units per second of the value it moves. Distances are px, up is negative; angles are degrees,
+// positive turns clockwise (the right end goes down).
+//
+// Reanimated drops a spring's starting velocity when it points away from the target, so a bounce
+// off a value the bar already rests at is written as a short timing to its peak, then the spring.
+
+// Reanimated cuts every animation short when the OS asks for less motion. A short fade that stands in
+// for a move under that setting passes this, so it is a fade and not a jump.
+export const FADE_ALWAYS = ReduceMotion.Never
+
+const spring = (stiffness: number, damping: number) => ({ stiffness, damping, mass: 1 })
+
+export const LYFTR_BAR = {
+  // The bar as progress. `y` is its centre below the safe area, `width` its length; `band` is the
+  // height it takes. `compact` is for a screen with less than `compactUnder` px between the insets.
+  header: {
+    y: 40, width: 100, band: 76,
+    compact: { y: 30, width: 74, band: 58 },
+    compactUnder: 640,
+  },
+  // The bar at full size: where its centre sits, as a share of the screen height.
+  building: { centre: 0.465 },
+  // One answer on its way from its card to the bar.
+  flight: {
+    ms: 480, msPerPx: 0.22, freePx: 170, maxMs: 560,
+    /** Share of the flight spent as the card's object; the rest is a pair of plates. */
+    split: 0.36,
+    /** When the left plate lands; the right one lands at 1. */
+    leftLands: 0.87,
+    /** Where in its own path a plate has turned edge on again (`big`: landing on the full-size bar). */
+    shut: 0.84, shutBig: 0.64,
+    /** How far round to its face a plate turns, 1 being square on. */
+    face: 0.94,
+    backMs: 360, backMinMs: 140,
+  },
+  // What the bar does as a pair lands: it sinks, tips to the first plate, levels with the second.
+  land: {
+    dipIn: 60, dipOut: 150,
+    header: { dip: 5, tilt: 4.5, kick: 45, into: spring(240, 11), level: spring(210, 8.5), whip: 9 },
+    big: { dip: 7, tilt: 3.5, kick: 25, into: spring(170, 10), level: spring(170, 7), whip: 7 },
+  },
+  unload: { lift: 3, upMs: 70, backMs: 200, kick: 45, whip: -6 },
+  // How far the bar sags with 0 to 3 pairs on. 1 is the app icon.
+  bend: { rest: [0, 0.35, 0.65, 1], spring: spring(260, 9), /** Plates ride the bar's ends as it whips, icon units per unit of bend. */ ride: -4.5 },
+  // Header to full size, and between steps.
+  drop: { delay: 30, y: spring(120, 16), scale: spring(120, 15) },
+  travel: { x: spring(200, 26), y: spring(220, 25), scale: spring(220, 27) },
+  // The bar's own entrance: the app mark's barbell sheds its plates and becomes one to load.
+  intro: { x: spring(190, 22), y: spring(260, 20), scale: spring(170, 16), shedMs: 330, shedDelay: 90, tilt: -5, tiltMs: 110, straightenAt: 150, outlinesAt: 260, outlinesMs: 180 },
+  // Waiting on a slow server.
+  rock: { after: 1000, deg: 1.3, cycleMs: 1700 },
+  // The plan is ready: load up, jump, land as the app icon, hop once more.
+  ready: {
+    loadMs: 120, loadDip: 16, loadBend: 1.55,
+    jumpPx: 96, jumpMinPx: 36, upMs: 250, downMs: 200, airBend: 0.15,
+    tilt: [-5, 4], apart: 1,
+    icon: 264, tile: { from: 0.8, spring: spring(420, 17) }, landBend: 1.65, squash: 1,
+    pauseMs: 70, hopPx: 30, hopUpMs: 140, hopDownMs: 120, hopBend: 1.3, hopSquash: 0.8,
+    sparkMs: 420, restMs: 150,
+  },
+  // No plan came back: it stays at full size, `centre` of the screen high, tips over and goes grey.
+  failed: { centre: 0.43, tilt: -7, bend: 0.55, spring: spring(170, 10), greyMs: 200, backMs: 160 },
+  // Full size back up to the header, as the plan opens under it.
+  press: { dip: 12, dipMs: 80, bend: 1.3, delay: 60, y: spring(230, 26), scale: spring(210, 26), tileMs: 80 },
+  skipMs: 160,
+  /** Stand-in for every move under reduced motion: a short fade. */
+  reducedMs: 150,
+} as const
+
+const R = LYFTR_BAR.ready
+/** From "the plan is ready" to its icon landing, and to moving on. */
+export const READY_LANDS_MS = R.loadMs + R.upMs + R.downMs
+export const READY_MS = READY_LANDS_MS + R.pauseMs + R.hopUpMs + R.hopDownMs + R.restMs
+
+// One onboarding step giving way to the next. The new one takes taps from the first frame.
+export const STEP_MOTION = {
+  out: { ms: 90, y: -14 },
+  // Blocks arrive in reading order: how far below each starts, and when.
+  arrive: { y: [18, 34, 30, 26, 22, 20], delay: [70, 92, 112, 130, 145, 157], fadeMs: 140, spring: spring(320, 26) },
+  // Nothing was answered: everything together, barely moving.
+  quiet: { y: 6, delay: 60, ms: 180 },
+  // Into Building the words wait for the bar to pass them.
+  buildingDelay: 100,
+  chromeMs: 160, chromeOutMs: 110,
+  // The icon's tile turns into the first workout's card, which follows the bar up.
+  card: { scale: spring(260, 24), scaleDelay: 60, y: spring(210, 24), yDelay: 80, fadeMs: 110, rows: [90, 137, 180, 220, 254], rowY: 18, rowSpring: spring(260, 22), titleDelay: 240, restDelay: 260 },
+  reduced: { outMs: 80, inMs: 150, delay: 60 },
+} as const
+
+// The mascot between Welcome and the corner of the sign-in screens.
+export const MASCOT_MOTION = { x: spring(230, 25), y: spring(135, 18), scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320 } as const
+
+// The mascot on Welcome: he jumps up into the screen when the app opens, and hops when tapped. Heights
+// are shares of his picture; a squash is how much shorter he gets, a stretch how much taller.
+export const WELCOME_MOTION = {
+  arrive: { delayMs: 180, over: 0.13, upMs: 380, downMs: 230, stretch: 0.1 },
+  hop: { crouch: 0.09, crouchMs: 70, over: 0.12, upMs: 170, downMs: 150, stretch: 0.07, leanDeg: 7, leanSpring: spring(170, 9) },
+  land: { squash: 0.14, inMs: 65, spring: spring(280, 11) },
+  /** A picture that has not come by now: he is put in his place without it. */
+  giveUpMs: 2500,
+} as const
+
+// The buddy's entrance, when the app is opened signed out. His own times are in the
+// pictures' data (auth/entrance); these are what the page does about them.
+export const ENTRANCE_MOTION = {
+  /** His pictures are not there by now: the quick jump instead, and the entrance another time. */
+  giveUpMs: 700,
+  /** Where the screen is wider than the column he runs in, he fades in at its edge. */
+  fadeInMs: 150,
+  // The headline: up and back as he lands, along with him and back as he skids.
+  headline: { hopPx: 5, hopMs: 420, nudgePx: 6, nudgeMs: 560 },
+  // The light behind him, as he says hi: a second one over it that swells and goes.
+  bloom: { ms: 800, rise: 0.3, from: 0.85, to: 1.25 },
+  // Sizes and places are shares of his picture. A puff each side as he lands; while he skids, puffs
+  // left behind him and a little spray ahead of his heels.
+  dust: {
+    lifeMs: 460,
+    risePx: 14,
+    w: [0.08, 0.27],
+    h: [0.05, 0.18],
+    land: { out: 0.16, drift: 0.13, alpha: 1 },
+    trail: { out: 0.08, drift: 0.13, alpha: 0.8 },
+    spray: { out: 0.05, drift: 0.07, alpha: 0.6 },
+  },
+} as const
+
+// Ticking sets off. It happens some fifteen times a workout, so it is over before the finger is back:
+// the check turns over like a plate, and the small bar beside the exercise takes one more part.
+export const SET_MOTION = {
+  turnMs: 170,
+  bar: { width: 50, partMs: 110, dip: 2.5, dipInMs: 50, dipOutMs: 130, /** How far past its new sag it whips. */ whip: 0.35, whipMs: 60, swapMs: 120 },
+  // The last set of an exercise.
+  hop: { px: 9, upMs: 130, downMs: 110 },
+} as const
+
+// The first workout done: the bar from the workout drops in, he comes up behind it with his hands on
+// it, and lifts. The lift itself is pictures on their own clock (ui/brand/liftFrames), and the page
+// follows it: `sinkAt` and `driveAt` are times on that clock.
+export const FINISH_MOTION = {
+  fall: { x: spring(190, 22), scale: spring(170, 18), upMs: 90, upPx: 14, downMs: 230 },
+  land: { dip: 5, dipInMs: 45, dipOutMs: 120, whip: 0.45, whipMs: 60 },
+  // He rises from behind the bar, which hides where he comes from; then his own bar takes over.
+  rise: { from: 0.3, spring: spring(330, 19), fadeMs: 50, swapAt: 130, swapMs: 70 },
+  /** From the landing to the lift's first picture. */
+  liftAfter: 200,
+  drive: { sinkAt: 260, sinkMs: 240, sink: 5, driveAt: 545, upMs: 190, up: -14, spring: spring(250, 12), /** A tap for one more. */ pump: { sinkAt: 40, driveAt: 190, share: 0.5 } },
+  swell: { by: 0.1, spring: spring(300, 13) },
+  sparkMs: 440,
+} as const

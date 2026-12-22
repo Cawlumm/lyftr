@@ -2,6 +2,7 @@ package stores
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -174,15 +175,32 @@ func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, err
 	return int(v), err
 }
 
-const userSettingsSelect = `SELECT user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name FROM user_settings`
+const settingsColumns = `user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment`
+
+const userSettingsSelect = `SELECT ` + settingsColumns + ` FROM user_settings`
+
+type rowScanner interface{ Scan(dest ...any) error }
+
+// scanSettings reads settingsColumns. Equipment is stored as a JSON array and comes back as a
+// non-nil slice, so it never serialises as null.
+func scanSettings(row rowScanner) (models.UserSettings, error) {
+	var st models.UserSettings
+	var equipment string
+	if err := row.Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget,
+		&st.Timezone, &st.DisplayName, &st.OnboardedAt, &st.Goal, &st.DaysPerWeek, &st.Experience, &equipment); err != nil {
+		return models.UserSettings{}, err
+	}
+	st.Equipment = []string{}
+	if err := json.Unmarshal([]byte(equipment), &st.Equipment); err != nil || st.Equipment == nil {
+		st.Equipment = []string{}
+	}
+	return st, nil
+}
 
 // GetSettings returns the user's settings row, or sql.ErrNoRows if none (the
 // controller owns the default fallback).
 func (s *UserStore) GetSettings(uid int64) (models.UserSettings, error) {
-	var st models.UserSettings
-	err := s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid).
-		Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
-	return st, err
+	return scanSettings(s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid))
 }
 
 // UpsertSettings applies a partial update and returns the merged row in a single
@@ -193,12 +211,32 @@ func (s *UserStore) GetSettings(uid int64) (models.UserSettings, error) {
 // concurrent partial updates could lose one another's change, and returns the
 // stored row without a second SELECT. A nil pointer binds as SQL NULL; a non-nil
 // pointer (incl. an explicit 0) binds as its value, so intentional zeros survive.
+//
+// onboarded_at is the exception to "the request carries the value": it is the server's
+// clock, stamped only when onboarding_done is true, and never overwritten once set.
 func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) (models.UserSettings, error) {
 	d := models.DefaultUserSettings(uid)
-	var st models.UserSettings
-	err := s.db.QueryRow(
-		`INSERT INTO user_settings (user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name)
-		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?))
+	var equipment *string
+	if req.Equipment != nil {
+		list := *req.Equipment
+		if list == nil {
+			list = []string{}
+		}
+		b, err := json.Marshal(list)
+		if err != nil {
+			return models.UserSettings{}, err
+		}
+		str := string(b)
+		equipment = &str
+	}
+	var doneAt *string
+	if req.OnboardingDone != nil && *req.OnboardingDone {
+		now := time.Now().UTC().Format(time.RFC3339)
+		doneAt = &now
+	}
+	return scanSettings(s.db.QueryRow(
+		`INSERT INTO user_settings (`+settingsColumns+`)
+		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?))
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   weight_unit    = COALESCE(?, user_settings.weight_unit),
 		   calorie_target = COALESCE(?, user_settings.calorie_target),
@@ -206,8 +244,13 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		   carb_target    = COALESCE(?, user_settings.carb_target),
 		   fat_target     = COALESCE(?, user_settings.fat_target),
 		   timezone       = COALESCE(?, user_settings.timezone),
-		   display_name   = COALESCE(?, user_settings.display_name)
-		 RETURNING user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name`,
+		   display_name   = COALESCE(?, user_settings.display_name),
+		   onboarded_at   = COALESCE(user_settings.onboarded_at, ?),
+		   goal           = COALESCE(?, user_settings.goal),
+		   days_per_week  = COALESCE(?, user_settings.days_per_week),
+		   experience     = COALESCE(?, user_settings.experience),
+		   equipment      = COALESCE(?, user_settings.equipment)
+		 RETURNING `+settingsColumns,
 		uid,
 		req.WeightUnit, d.WeightUnit,
 		req.CalorieTarget, d.CalorieTarget,
@@ -216,12 +259,14 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		req.FatTarget, d.FatTarget,
 		req.Timezone, d.Timezone,
 		req.DisplayName, d.DisplayName,
+		doneAt,
+		req.Goal, d.Goal,
+		req.DaysPerWeek, d.DaysPerWeek,
+		req.Experience, d.Experience,
+		equipment, "[]",
 		req.WeightUnit, req.CalorieTarget, req.ProteinTarget, req.CarbTarget, req.FatTarget, req.Timezone, req.DisplayName,
-	).Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
-	if err != nil {
-		return models.UserSettings{}, err
-	}
-	return st, nil
+		doneAt, req.Goal, req.DaysPerWeek, req.Experience, equipment,
+	))
 }
 
 // ErrRegistrationClosed means the instance is in first-user mode and the slot was

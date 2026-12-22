@@ -1,5 +1,5 @@
 import { StackRouter, TabRouter } from 'expo-router/build/react-navigation/routers/index'
-import { resetTabToRoot, tabPressListener, tabRouterOverride } from './tabStacks'
+import { expectRedirectedStack, markRedirectedStack, markTabLinked, resetTabToRoot, tabPressListener, tabRouterOverride } from './tabStacks'
 
 const NAMES = ['index', 'workouts', 'programs', 'settings']
 const OPTS = { routeNames: NAMES, routeParamList: {}, routeGetIdList: {} } as never
@@ -158,6 +158,30 @@ describe.each(['firstRoute', 'fullHistory'] as const)('tabRouterOverride (%s)', 
     const next = run(start, resetTabToRoot('workouts'))
     expect(next.routes[1].params).toBeUndefined()
     expect(next.routes[1].state).toBeUndefined()
+  })
+})
+
+describe('a stack the onboarding redirect opened', () => {
+  const { run } = setup('firstRoute')
+
+  it('is marked as a link\'s, so a switch to it or a re-tap returns to the root', () => {
+    const start = tabsState('workouts', { workouts: stack(['x']) }, ['index', 'workouts'])
+    const marked = run(start, markTabLinked('workouts'))
+    expect(names(nestedOf(marked, 'workouts'))).toEqual(['x'])
+    const dispatch = jest.fn()
+    tabPressListener({ navigation: { getState: () => marked, dispatch }, route: { key: 'workouts-tab', name: 'workouts' } }).tabPress({ preventDefault: () => {} })
+    expect(dispatch).toHaveBeenCalledWith(resetTabToRoot('workouts'))
+  })
+
+  it('is only marked when the layout expected it, and once', () => {
+    const dispatch = jest.fn()
+    markRedirectedStack({ dispatch }, 'workouts')
+    expect(dispatch).not.toHaveBeenCalled()
+    expectRedirectedStack(true)
+    markRedirectedStack({ dispatch }, 'workouts')
+    markRedirectedStack({ dispatch }, 'workouts')
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith(markTabLinked('workouts'))
   })
 })
 

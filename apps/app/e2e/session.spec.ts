@@ -2,6 +2,7 @@ import { test, expect } from './fixtures'
 import { gateway, revoked, countRequests, corruptStorage } from './faults'
 import { API_BASE } from './config'
 import { recordCreatedUser } from './userRegistry'
+import { finishOnboarding, register } from './onboardingHelpers'
 
 // The #145 doctrine, end to end: silence is not a verdict.
 //
@@ -29,7 +30,7 @@ test.describe('A failing request does not end the session', () => {
     // bounced to the login screen. Asserting the nav rather than the URL because a URL
     // assertion passes on the first tick and would not catch a redirect that lands late.
     await expect(page.getByRole('navigation')).toBeVisible()
-    expect(page.url()).not.toContain('/login')
+    expect(page.url()).not.toMatch(/\/(login|welcome)$/)
 
     const token = await page.evaluate(() => window.localStorage.getItem('access_token'))
     expect(token).toBeTruthy()
@@ -44,11 +45,11 @@ test.describe('A failing request does not end the session', () => {
     // The server revoked it — the one answer that may end a session.
     //
     // onAuthFailure calls useAuthStore.logout(), which clears the tokens and flips
-    // isAuthenticated; the layout gate then routes to /login client-side (no reload).
+    // isAuthenticated; the layout gate then routes to /welcome client-side (no reload).
     // So wait on what the user ends up looking at, then poll the token rather than
     // reading it once - the gate's redirect and the storage clear are separate steps.
-    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible()
-    expect(page.url()).toContain('/login')
+    await expect(page.getByRole('link', { name: 'I already have an account' })).toBeVisible()
+    expect(page.url()).toContain('/welcome')
     await expect
       .poll(() => page.evaluate(() => window.localStorage.getItem('access_token')))
       .toBeFalsy()
@@ -140,17 +141,18 @@ test.describe('A workout in progress belongs to the account that started it', ()
     const stamp = `${Date.now()}-${test.info().parallelIndex}`
     const name = `E2E Owned Session ${stamp}`
     const password = 'password123'
-    const register = async (email: string) => {
-      const created = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
+    const signUp = async (email: string) => {
+      const created = await register(request, email, password)
       expect(created.ok()).toBeTruthy()
       const token: string = (await created.json()).data.token
       recordCreatedUser(token)
+      await finishOnboarding(request, token)
       return token
     }
     const owner = `e2e-owner-${stamp}@lyftr.local`
     const other = `e2e-other-${stamp}@lyftr.local`
-    const ownerToken = await register(owner)
-    await register(other)
+    const ownerToken = await signUp(owner)
+    await signUp(other)
 
     const exercise = (await (await request.get(`${API_BASE}/exercises?limit=1`, { headers: { Authorization: `Bearer ${ownerToken}` } })).json()).data[0].id
     const session = {
@@ -187,7 +189,7 @@ test.describe('A workout in progress belongs to the account that started it', ()
         await expect(sheet).toContainText('stays on this phone')
         await sheet.getByRole('button', { name: 'Sign out', exact: true }).click()
       }
-      await expect(page).toHaveURL(/\/login$/, { timeout: 20000 })
+      await expect(page).toHaveURL(/\/welcome$/, { timeout: 20000 })
     }
     const stored = (key: string) => page.evaluate((k) => window.localStorage.getItem(k), key)
 

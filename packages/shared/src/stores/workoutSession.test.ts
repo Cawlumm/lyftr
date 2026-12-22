@@ -676,6 +676,63 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
   })
 })
 
+describe('workoutSession timed targets', () => {
+  const hold = { set_number: 1, target_reps: 0, target_weight: 0, target_duration: 20, actual_reps: 0, actual_weight: 0, completed: false }
+  const seed = (type: string, set: object) => {
+    const ctx = setup()
+    ctx.store().startSession('T', [{ exercise_id: 1, exercise: { id: 1, name: 'Plank', tracking_type: type }, notes: '', sets: [set] }] as any)
+    return ctx
+  }
+
+  it('a ticked hold left empty is saved as its target, and a logged time wins', () => {
+    const a = seed('time', { ...hold, completed: true })
+    expect(a.store().buildPayload().exercises[0].sets[0].duration).toBe(20)
+    a.store().updateSet(0, 0, 'duration', 35)
+    expect(a.store().buildPayload().exercises[0].sets[0].duration).toBe(35)
+  })
+
+  it('a distance logged without its time does not claim the target time', () => {
+    const s = seed('distance_time', { ...hold, target_distance: 1000, completed: true, distance: 800 })
+    expect(s.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, distance: 800, program_set_id: null })
+  })
+
+  it('an added set asks for the same time', () => {
+    const s = seed('time', hold)
+    s.store().addSet(0)
+    expect(s.store().session!.exercises[0].sets[1]).toMatchObject({ target_duration: 20, completed: false })
+  })
+})
+
+describe('workoutSession start', () => {
+  const start = (lifter?: () => { finished: number | null; experience: string | undefined }) => {
+    const useStore = createWorkoutSession(createMemoryStorage(), { lifter })
+    useStore.getState().startSession('Plan \u2014 A', [], 1, 2, { day_name: 'A', next_day_name: 'B' })
+    return useStore.getState()
+  }
+
+  it('keeps who started it and what the plan has next, off the payload', () => {
+    const s = start(() => ({ finished: 0, experience: 'experienced' }))
+    expect(s.session).toMatchObject({ finished_before: 0, experience: 'experienced', plan: { day_name: 'A', next_day_name: 'B' } })
+    for (const own of ['finished_before', 'experience', 'plan']) expect(s.buildPayload()).not.toHaveProperty(own)
+  })
+
+  it('says nothing about what it does not know, which is not the same as "never asked"', () => {
+    for (const s of [start(() => ({ finished: null, experience: undefined })), start()]) {
+      expect(s.session).not.toHaveProperty('finished_before')
+      expect(s.session).not.toHaveProperty('experience')
+    }
+    expect(start(() => ({ finished: 0, experience: '' })).session).toHaveProperty('experience', '')
+  })
+
+  it('fillInstructions gives the how-to only to exercises that came without one', () => {
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const ex = (id: number, instructions?: string[]) => ({ exercise_id: id, exercise: { id, name: `E${id}`, instructions }, notes: '', sets: [] })
+    useStore.getState().startSession('T', [ex(1, []), ex(2, ['Own.']), ex(3)] as any)
+    useStore.getState().fillInstructions(new Map([[1, ['A.']], [2, ['B.']], [3, []]]))
+    expect(useStore.getState().session!.exercises.map((e) => e.exercise.instructions)).toEqual([['A.'], ['Own.'], undefined])
+  })
+})
+
 describe('workoutSession set options (warm-up and RPE)', () => {
   const blank = { target_reps: 0, target_weight: 0, actual_reps: 0, actual_weight: 0, completed: false }
   const seed = () => {

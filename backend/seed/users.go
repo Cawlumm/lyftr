@@ -40,7 +40,7 @@ func DemoUser(db *sql.DB) {
 	}
 
 	userID, _ := res.LastInsertId()
-	db.Exec(`INSERT INTO user_settings (user_id) VALUES (?)`, userID)
+	db.Exec(`INSERT INTO user_settings (user_id, onboarded_at) VALUES (?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`, userID)
 	log.Println("seed: demo user created (demo@lyftr.local / password123)")
 }
 
@@ -89,6 +89,11 @@ func resetDemoAccount(db *sql.DB) {
 	}
 	if _, err := db.Exec(`UPDATE users SET is_admin = 0 WHERE email = ? COLLATE NOCASE AND is_admin != 0`, DemoEmail); err != nil {
 		log.Printf("seed: clearing demo admin flag: %v", err)
+	}
+	// The published account must never be sent through onboarding, whatever its row holds.
+	if _, err := db.Exec(`UPDATE user_settings SET onboarded_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+		WHERE onboarded_at IS NULL AND user_id IN (SELECT id FROM users WHERE email = ? COLLATE NOCASE)`, DemoEmail); err != nil {
+		log.Printf("seed: pinning demo onboarding: %v", err)
 	}
 }
 

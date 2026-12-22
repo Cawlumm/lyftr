@@ -1,0 +1,30 @@
+// The colours of the onboarding art and of what it stands on, in one place, so no screen carries a
+// colour of its own. One blue for every option and one teal for the pick.
+
+/** The next workout's card on Home. */
+export const CARD_TINT = { light: '#E0EFFD', dark: '#1B3558' } as const
+
+// An option: its fill from the picture's side to the words' (`rest` ends on the raised surface), its
+// edge, the light its picture stands in and the shadow under it.
+export const CHOICE = {
+  light: { rest: '#D9ECFB', picked: ['#7FDDEE', '#D3F3FA'], edge: 'rgba(20,60,110,0.10)', light: '#FFFFFF', lightOpacity: 0.95, shadow: '#143C6E', shadowOpacity: 0.2 },
+  dark: { rest: '#1F4378', picked: ['#1791AC', '#17508A'], edge: 'rgba(148,190,235,0.14)', light: '#A0D2FF', lightOpacity: 0.34, shadow: '#000000', shadowOpacity: 0.45 },
+} as const
+
+// The tile an exercise's picture sits on in the plan: a light in the middle of a blue.
+export const PLAN_TILE = { light: { middle: '#FFFFFF', edge: '#CBE5FC' }, dark: { middle: '#4D7FB8', edge: '#1F4C86' } } as const
+// On the app icon's navy, which is the plan card's heading in both themes.
+export const ON_NAVY = { text: '#F1F5F9', quiet: '#B9C7DC' } as const
+
+// The sky behind the signed-out screens, onboarding and the first finished workout: top, middle, page.
+export const SKY = { light: ['#A9D8F7', '#D6ECFB'], dark: ['#14305A', '#112448'] } as const
+// The light the mascot stands in and the shadow under him: `lift` as he holds the bar on the finish
+// page, `welcome` under the larger one who jumps in on the first screen.
+export const MASCOT_LIGHT = { light: { color: '#FFFFFF', opacity: 0.6 }, dark: { color: '#22B8CF', opacity: 0.2 } } as const
+export const MASCOT_SHADOW = { light: { color: '#143C6E', lift: 0.22, welcome: 0.3 }, dark: { color: '#000000', lift: 0.5, welcome: 0.55 } } as const
+// The dust he throws up on his way in.
+export const MASCOT_DUST = { light: { color: '#5C86B4', opacity: 0.6 }, dark: { color: '#96C3DC', opacity: 0.45 } } as const
+// The light behind the barbell.
+export const BAR_LIGHT = { light: { color: '#FFFFFF', opacity: 0.75 }, dark: { color: '#22B8CF', opacity: 0.22 } } as const
+// A call to action that cannot be pressed yet, on the sky: the muted surface is lost there.
+export const QUIET_PILL = { light: '#E8EEF6', dark: '#1A2744' } as const

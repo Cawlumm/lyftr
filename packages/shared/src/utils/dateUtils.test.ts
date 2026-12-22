@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
+import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, upcomingDayLabel, addDays, weekdayOf, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
 import { i18n } from '../i18n'
 
 
@@ -296,6 +296,7 @@ describe('display format names', () => {
     monthDayTime: 'Oct 10, 12:00 PM',
     weekdayShort: 'Sat',
     monthLong: 'October',
+    weekdayLong: 'Saturday',
   }
 
   it.each(Object.entries(en))('en %s', (name, expected) => {
@@ -339,6 +340,29 @@ describe('relativeDayLabel', () => {
     } finally {
       await i18n.changeLanguage('en')
     }
+  })
+})
+
+describe('days ahead', () => {
+  it('addDays crosses months, years and clock changes, and refuses what is not a day', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2026-03-08', 1)).toBe('2026-03-09')
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+    expect(addDays('soon', 1)).toBe('')
+  })
+
+  it('weekdayOf counts from Sunday', () => {
+    expect(weekdayOf('2026-10-10')).toBe(6)
+    expect(weekdayOf('2026-10-11')).toBe(0)
+    expect(weekdayOf('')).toBe(-1)
+  })
+
+  it('upcomingDayLabel: today, tomorrow, a weekday, and a date once the weekday repeats', () => {
+    const today = todayStr()
+    expect(upcomingDayLabel(today)).toBe('Today')
+    expect(upcomingDayLabel(addDays(today, 1))).toBe('Tomorrow')
+    expect(upcomingDayLabel(addDays(today, 3))).toBe(formatDay(addDays(today, 3), 'weekdayLong'))
+    expect(upcomingDayLabel(addDays(today, 7))).toBe(formatDay(addDays(today, 7), 'weekdayMonthDay'))
   })
 })
 

@@ -1292,3 +1292,29 @@ describe('onReachable', () => {
     expect(failing).not.toHaveBeenCalled()
   })
 })
+
+describe('programAPI.createStarter', () => {
+  const body = { client_id: 'c1', goal: 'build_muscle' as const, days_per_week: 3, experience: 'new' as const, equipment: ['barbell'] }
+  const run = async (status: number) => {
+    const seen: Array<{ url?: string; method?: string; data?: string }> = []
+    const client = createClient(memStorage())
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push({ url: config.url, method: config.method, data: config.data })
+      return { data: { data: { id: 7, name: 'Starter plan', days: [] } }, status, statusText: '', headers: {}, config }
+    }
+    const program = await client.programAPI.createStarter(body)
+    return { program, seen }
+  }
+
+  it('posts the answers to /programs/starter and unwraps the Program', async () => {
+    const { program, seen } = await run(201)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({ url: '/programs/starter', method: 'post' })
+    expect(JSON.parse(seen[0].data as string)).toEqual(body)
+    expect(program).toMatchObject({ id: 7, name: 'Starter plan' })
+  })
+
+  it('a replay (200) resolves to the same shape as a new one (201)', async () => {
+    expect((await run(200)).program).toEqual((await run(201)).program)
+  })
+})

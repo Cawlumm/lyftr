@@ -7,6 +7,9 @@ export interface DaySetDraft {
   set_number: number
   reps: number
   weight: number
+  /** Seconds and meters, for exercises that ask for them. */
+  duration?: number
+  distance?: number
 }
 
 export interface DayExerciseDraft {

@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, exerciseSteps, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
+import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, exerciseSteps, previewStep, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
 
 // A stand-in for the per-platform tables — the rule under test is the lookup, not any
 // particular library's slug vocabulary.
@@ -350,5 +350,44 @@ describe('exerciseNameMatchesQuery', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('previewStep', () => {
+  it('stays quick on a very long run of spaces', () => {
+    const started = Date.now()
+    expect(previewStep(`Push.${' '.repeat(200_000)}Then rest.`)).toBe('Push. Then rest.')
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+
+  // The catalog's own text: the longest first steps a starter plan can hand out, in both languages.
+  const LEG_PRESS = "Using a leg press machine, sit down on the machine and place your legs on the platform directly in front of you at a medium (shoulder width) foot stance. (Note: For the purposes of this discussion we will use the medium stance described above which targets overall development; however you can choose any of the three stances described in the foot positioning section)."
+  const LEG_PRESS_ES = "En una máquina de prensa de piernas, siéntate y coloca los pies sobre la plataforma justo frente a ti con una postura media (al ancho de los hombros). (Nota: Para esta explicación usaremos la postura media descrita arriba, que trabaja el desarrollo general; sin embargo, puedes elegir cualquiera de las tres posturas descritas en la sección de posición de los pies)."
+  const LEG_EXTENSIONS = "For this exercise you will need to use a leg extension machine. First choose your weight and sit on the machine with your legs under the pad (feet pointed forward) and the hands holding the side bars. This will be your starting position. Tip: You will need to adjust the pad so that it falls on top of your lower leg (just above your feet). Also, make sure that your legs form a 90-degree angle between the lower and upper leg. If the angle is less than 90-degrees then that means the knee is over the toes which in turn creates undue stress at the knee joint. If the machine is designed that way, either look for another machine or just make sure that when you start executing the exercise you stop going down once you hit the 90-degree angle."
+  const LEG_EXTENSIONS_ES = "Para este ejercicio necesitarás una máquina de extensión de piernas. Primero elige el peso y siéntate en la máquina con las piernas bajo la almohadilla (con los pies apuntando al frente) y las manos sujetando las barras laterales. Esta será tu posición inicial. Consejo: Deberás ajustar la almohadilla para que quede sobre la parte inferior de la pierna (justo por encima de los pies). Además, asegúrate de que las piernas formen un ángulo de 90 grados entre la parte inferior y la superior de la pierna. Si el ángulo es menor de 90 grados, significa que la rodilla queda por delante de los dedos de los pies, lo que genera un estrés excesivo en la articulación de la rodilla. Si la máquina está diseñada así, busca otra máquina o asegúrate de dejar de bajar cuando llegues al ángulo de 90 grados al comenzar el ejercicio."
+
+  it('leaves out the aside and keeps the instruction whole', () => {
+    expect(previewStep(LEG_PRESS)).toBe(LEG_PRESS.slice(0, LEG_PRESS.indexOf(' (Note')))
+    expect(previewStep(LEG_PRESS_ES)).toBe(LEG_PRESS_ES.slice(0, LEG_PRESS_ES.indexOf(' (Nota')))
+  })
+
+  it('stops after the last whole sentence that fits', () => {
+    expect(previewStep(LEG_EXTENSIONS)).toBe('For this exercise you will need to use a leg extension machine. First choose your weight and sit on the machine with your legs under the pad (feet pointed forward) and the hands holding the side bars.')
+    for (const step of [LEG_EXTENSIONS, LEG_EXTENSIONS_ES]) {
+      const shown = previewStep(step)
+      expect(shown.length).toBeLessThanOrEqual(200)
+      expect(step.startsWith(shown)).toBe(true)
+      expect(shown).toMatch(/\.$/)
+    }
+  })
+
+  it('shows one long sentence whole, and a short or unpunctuated step as it is', () => {
+    const long = `Lie down ${'and breathe '.repeat(40)}slowly.`
+    expect(previewStep(`${long} Then stop.`)).toBe(long)
+    for (const s of ['Push.', 'elbows in, chest up', 'Hold 2.5 cm. wide. Then rest (palms up). Repeat.', '']) expect(previewStep(s)).toBe(s)
+  })
+
+  it('keeps every other bracket: they are part of the instruction', () => {
+    expect(previewStep('Grab the bar (palms facing down). Lift.')).toBe('Grab the bar (palms facing down). Lift.')
   })
 })

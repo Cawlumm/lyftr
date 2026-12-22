@@ -81,6 +81,8 @@ export default function EditProgram() {
                 reps: s.target_reps,
                 // Web parity: unrounded prefill (kg users see long decimals).
                 weight: lbsToDisplay(s.target_weight, settings.weight_unit),
+                duration: s.target_duration,
+                distance: s.target_distance,
               })),
             })),
           })),
@@ -119,6 +121,8 @@ export default function EditProgram() {
     set_number: s.set_number,
     target_reps: s.reps,
     target_weight: displayToLbs(s.weight, settings.weight_unit),
+    target_duration: s.duration ?? 0,
+    target_distance: s.distance ?? 0,
     })),
     })),
     })),

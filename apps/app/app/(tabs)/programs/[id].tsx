@@ -6,7 +6,7 @@ import {
   Layers, Moon, Pencil, Play, TimerOff, TrendingUp, Trash2, X,
 } from '../../../src/components/ui/icons'
 import { useAsyncAction,
-  activeSessionExercisesForDay, allExercises, dayLabel, displayWeight, sessionNameForDay,
+  allExercises, dayLabel, displayWeight, formatSet, formatTarget,
   weightShort, type Program, type ProgramSet, formatDate, uiMessage, useTranslation, type UiMessage
 } from '@lyftr/shared'
 import { AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, scrollBleed, deleteConfirmProps } from '../../../src/components/ui'
@@ -15,6 +15,7 @@ import { linkProps } from '../../../src/components/ui/link'
 import { ExerciseImage } from '../../../src/components/workouts/ExerciseImage'
 import { ExerciseThumb } from '../../../src/components/workouts/superset'
 import { client, useSettingsStore, useWorkoutSession } from '../../../src/lib/lyftr'
+import { startProgramDay } from '../../../src/lib/startProgramDay'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useTheme } from '../../../src/theme/useTheme'
 import { SupersetList, ReadOnlyRest, supersetPlace, useSupersetCardLabel } from '../../../src/components/workouts/SupersetReadOnly'
@@ -44,8 +45,7 @@ function SetChip({ set, isBest, hasSuggestion, unit }: { set: ProgramSet; isBest
       }`}
     >
       <AppText variant="caption" color={hasSuggestion ? 'secondary' : isBest ? 'brand' : 'secondary'} style={{ fontVariant: ['tabular-nums'] }}>
-        {set.target_reps > 0 ? set.target_reps : '—'} ×{' '}
-        {set.target_weight > 0 ? `${displayWeight(set.target_weight, unit)} ${unit}` : t('weight.bodyweightShort')}
+        {formatTarget(set, { unit, t })}
       </AppText>
     </View>
   )
@@ -86,10 +86,6 @@ export default function ProgramDetail() {
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const wUnit = weightShort(settings.weight_unit)
   const restOn = settings.rest_enabled ?? true
-  // Only the action, not the session: subscribing to the whole store re-rendered this (often
-  // hidden, still-mounted) screen on every set tick of a live workout. Whether one is running is
-  // read when Start is pressed.
-  const startSession = useWorkoutSession((s) => s.startSession)
   const { colors, brand, accent, isDark } = useTheme()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
@@ -195,7 +191,7 @@ export default function ProgramDetail() {
     // navigate (not push): programs → workouts is a cross-tab jump; push corrupts the
     // native tab/back stack (the "can't get off the workout from a program" bug).
     if (useWorkoutSession.getState().session) { router.navigate(startHref); return }
-    startSession(sessionNameForDay(program, selectedDay), activeSessionExercisesForDay(selectedDay), program.id, selectedDay.id)
+    startProgramDay(program, selectedDay)
     router.navigate(activeHref)
   }
 
@@ -242,8 +238,8 @@ export default function ProgramDetail() {
         const repsChanged = sr !== s.target_reps
         let oldLabel: string, newLabel: string
         if (weightChanged && repsChanged) {
-          oldLabel = `${s.target_reps} × ${targetWeightLabel(s.target_weight, wUnit)}`
-          newLabel = `${sr} × ${targetWeightLabel(sw, wUnit)}`
+          oldLabel = formatTarget(s, { unit: wUnit, t })
+          newLabel = formatSet({ reps: sr, weight: sw }, { unit: wUnit, t })
         } else if (weightChanged) {
           oldLabel = targetWeightLabel(s.target_weight, wUnit)
           newLabel = targetWeightLabel(sw, wUnit)

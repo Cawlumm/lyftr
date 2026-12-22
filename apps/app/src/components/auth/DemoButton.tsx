@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { Linking, Platform } from 'react-native'
+import { Linking, Platform, Text, View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
-import { SecondaryButton } from '../authui'
+import { Button } from '../ui/Button'
+import { Play } from '../ui/icons'
+import { useTheme } from '../../theme/useTheme'
 
 // Public hosted demo (Fly). Native has no server to sign in to here, so it opens this.
 export const DEMO_URL = 'https://lyftr-demo.fly.dev'
@@ -18,6 +20,7 @@ type Props = {
 
 export function DemoButton({ demoEnabled, signIn, onFailed }: Props) {
   const { t } = useTranslation()
+  const { colors } = useTheme()
   const isWeb = Platform.OS === 'web'
   const [busy, setBusy] = useState(false)
   // A ref as well as state: two presses in one frame both read the stale state.
@@ -31,5 +34,12 @@ export function DemoButton({ demoEnabled, signIn, onFailed }: Props) {
     setBusy(true)
     signIn(DEMO_EMAIL, DEMO_PASSWORD).catch(onFailed).finally(() => { inFlight.current = false; setBusy(false) })
   }
-  return <SecondaryButton title={t('auth.login.demo')} hint={t('auth.login.demoHint')} onPress={press} disabled={busy} />
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Button variant="secondary" title={t('auth.login.demo')} icon={Play} onPress={press} disabled={busy} />
+      <Text style={{ marginTop: 6, textAlign: 'center', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12.5, color: colors.txSecondary }}>
+        {t('auth.login.demoHint')}
+      </Text>
+    </View>
+  )
 }

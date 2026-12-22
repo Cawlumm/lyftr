@@ -1,0 +1,148 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { router } from 'expo-router'
+import { i18n, type ActiveSession, type OutboxEntry } from '@lyftr/shared'
+import { firstFinishOf, useFirstFinish } from '../../lib/firstFinish'
+import { haptic } from '../../lib/haptics'
+import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { useWorkoutOutcome } from '../../lib/workoutOutcome'
+import { LIFT_FRAMES } from '../ui/brand/liftFrames'
+import { FirstFinishScreen } from './FirstFinishScreen'
+
+jest.mock('expo-router', () => {
+  const { Text } = jest.requireActual('react-native')
+  return { router: { dismissTo: jest.fn(), navigate: jest.fn() }, Redirect: ({ href }: { href: string }) => <Text>{`redirect ${href}`}</Text> }
+})
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}))
+
+// 23:30 on Monday 2026-12-21 in New York; the UTC instant is already Tuesday.
+const STARTED = '2026-12-22T04:30:00.000Z'
+const set = (completed: boolean) => ({ set_number: 1, target_reps: 10, target_weight: 0, actual_reps: 10, actual_weight: 0, completed })
+const session = (sets: boolean[], over: Partial<ActiveSession> = {}) => ({
+  name: 'Starter plan', started_at: STARTED, tz_offset_minutes: -300, client_id: 'cid',
+  plan: { day_name: 'Full body A', next_day_name: 'Full body B' },
+  exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Leg Press' }, notes: '', sets: sets.map(set) }],
+  ...over,
+}) as unknown as ActiveSession
+const show = async (s: ActiveSession, minutes = 38) => {
+  useFirstFinish.getState().set(firstFinishOf(s, Date.parse(STARTED) + minutes * 60_000))
+  await render(<FirstFinishScreen />)
+}
+
+beforeEach(async () => {
+  jest.clearAllMocks()
+  jest.useFakeTimers({ now: new Date('2026-12-21T17:00:00.000Z') })
+  await i18n.changeLanguage('en')
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, days_per_week: 3 } }))
+  useWorkoutOutbox.setState({ entries: [] })
+})
+afterEach(async () => { await act(async () => useFirstFinish.getState().clear()); jest.useRealTimers() })
+
+// The lift is stepped through 50 ms at a time, each a full render pass: about a hundred of them need
+// more than 5 s on a busy CI runner.
+jest.setTimeout(30_000)
+
+describe('FirstFinishScreen', () => {
+  it('says what was done and what comes next, on the day the workout happened where it happened', async () => {
+    await show(session([true, true, true]))
+    expect(screen.getByText('First workout done!')).toBeTruthy()
+    expect(screen.getByLabelText('1 exercise')).toBeTruthy()
+    expect(screen.getByLabelText('3 sets')).toBeTruthy()
+    expect(screen.getByLabelText('38 minutes')).toBeTruthy()
+    expect(screen.getByText('Full body B')).toBeTruthy()
+    expect(screen.getByText('Wednesday')).toBeTruthy()
+    expect(screen.getByText('A rest day in between helps you recover.')).toBeTruthy()
+    expect(screen.queryByTestId('finish-queued')).toBeNull()
+    await fireEvent.press(screen.getByText('Done'))
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
+  })
+
+  it('does not call a few sets of a short one a whole workout', async () => {
+    await show(session([true, false, false]), 0)
+    expect(screen.getByText('You made a start')).toBeTruthy()
+    expect(screen.getByText('1 of 3 sets done. That counts.')).toBeTruthy()
+    expect(screen.getByLabelText('<1 minute')).toBeTruthy()
+  })
+
+  it('claims no rest day when the next one is tomorrow', async () => {
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, days_per_week: 5 } }))
+    await show(session([true]))
+    expect(screen.getByText('Tomorrow')).toBeTruthy()
+    expect(screen.queryByText('A rest day in between helps you recover.')).toBeNull()
+  })
+
+  it('a workout that was not from a plan still says when to come back', async () => {
+    await show(session([true], { plan: undefined }))
+    expect(screen.getByText('Your next workout')).toBeTruthy()
+  })
+
+  it('says it is on the phone while the upload waits, and stops once it lands', async () => {
+    useWorkoutOutbox.setState({ entries: [{ client_id: 'cid' } as OutboxEntry] })
+    await show(session([true]))
+    expect(screen.getByTestId('finish-queued')).toBeTruthy()
+    await act(async () => useWorkoutOutbox.setState({ entries: [] }))
+    expect(screen.queryByTestId('finish-queued')).toBeNull()
+  })
+
+  it('leads to the plan\'s review when there is something to review, over Home', async () => {
+    useFirstFinish.getState().set(firstFinishOf(session([true]), Date.parse(STARTED), { program_id: 5, program_name: 'P', count: 3 }))
+    await render(<FirstFinishScreen />)
+    expect(screen.getByText('3 sets to check in your plan')).toBeTruthy()
+    await fireEvent.press(screen.getByText("Use today's numbers next time"))
+    expect(router.dismissTo).toHaveBeenCalledWith('/')
+    expect(router.navigate).toHaveBeenCalledWith('/programs/5')
+  })
+
+  it('has no such line when nothing was suggested, and shows it when a late upload brings one', async () => {
+    await show(session([true]))
+    expect(screen.queryByTestId('finish-review')).toBeNull()
+    await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 1, progression: { program_id: 5, program_name: 'P', count: 1 } }))
+    expect(screen.getByText('1 set to check in your plan')).toBeTruthy()
+    expect(useWorkoutOutcome.getState().outcome).toBeNull()
+  })
+
+  // In steps, because each part of the move starts from what the one before it rendered.
+  const wait = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { jest.advanceTimersByTime(50) }) }
+  const arrive = async (...frames: number[]) => {
+    for (const i of frames) await fireEvent(screen.getByTestId(`lift-frame-${i}`, { includeHiddenElements: true }), 'load')
+  }
+  const everyFrame = LIFT_FRAMES.map((_, i) => i)
+
+  it('the bar lands, then he lifts it once his pictures are there, and again for a tap', async () => {
+    const landed = jest.spyOn(haptic, 'tap').mockImplementation(() => {})
+    const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+    await show(session([true]))
+    await wait(400)
+    expect(landed).toHaveBeenCalledTimes(1)
+    await wait(1000)
+    expect(lockedOut).not.toHaveBeenCalled()
+    await arrive(...everyFrame)
+    await wait(2500)
+    expect(lockedOut).toHaveBeenCalledTimes(1)
+    await fireEvent.press(screen.getByTestId('mascot-lift'))
+    expect(landed).toHaveBeenCalledTimes(2)
+    await wait(1000)
+    expect(lockedOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not lift while a picture is missing, and does when the last one comes, however late', async () => {
+    jest.spyOn(haptic, 'tap').mockImplementation(() => {})
+    const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+    await show(session([true]))
+    await arrive(...everyFrame.slice(0, -1))
+    await wait(10_000)
+    expect(lockedOut).not.toHaveBeenCalled()
+    await arrive(everyFrame.length - 1)
+    await wait(2500)
+    expect(lockedOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes Home when opened by its address', async () => {
+    await render(<FirstFinishScreen />)
+    expect(screen.getByText('redirect /')).toBeTruthy()
+  })
+})

@@ -1,6 +1,7 @@
 import '../src/lib/polyfills'
 import '../global.css'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { View } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -13,10 +14,13 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans'
+import { useNeedsOnboarding } from '../src/lib/useNeedsOnboarding'
 import { useDocumentChrome } from '../src/lib/useDocumentChrome'
 import { useOutboxTriggers } from '../src/lib/useOutboxTriggers'
 import { useDocumentTitle } from '../src/lib/useDocumentTitle'
+import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
+import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
 import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { Loading } from '../src/components/ui'
@@ -47,17 +51,38 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // login. Making the loop unrepresentable beats detecting it.
 //
 // redirectTo is explicit because SDK 58 renders a guarded screen as a redirect to it, and
-// the default is the navigator's anchor, which this stack does not have. Without it a
-// signed-out cold start at "/" (a fresh install, or relaunching after sign-out) landed on
-// "Unmatched Route" with no way into the login screen. Signed-in launches were unaffected.
-function RootStack({ isAuthed }: { isAuthed: boolean }) {
+// the default is the navigator's anchor, which this stack does not have. Signed out it is
+// /welcome. Without it a signed-out cold start at "/" (a fresh install, or relaunching after
+// sign-out) landed on "Unmatched Route" with no way into the sign-in screens. Signed-in launches were unaffected.
+//
+// Onboarding is a second pair of complementary guards on the same principle. A new account
+// (settings say `onboarded_at: null`) can reach only /onboarding; everyone else can reach
+// only the app. Finishing flips the store and the stack redirects, so the flow never
+// navigates out of itself. Sibling groups, not nested ones: each carries its own redirectTo.
+// Its last screen can start the first workout; the session is then already in the store when the
+// guard flips, and the redirect opens it instead of Home.
+
+// Onboarding and the finish page open with a move of their own out of the screen before them, so
+// nothing slides under it.
+const SWAP = 'none' as const
+
+function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: boolean; needsOnboarding: boolean; workoutRunning: boolean }) {
+  const inApp = isAuthed && !needsOnboarding
+  const { colors } = useTheme()
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={isAuthed} redirectTo="/login">
+    // The app's own surface behind every screen: the navigator's is near white, and shows whenever a
+    // route's code is still on its way.
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base } }}>
+      <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/welcome'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
+        <Stack.Screen name="workout-done" options={{ animation: SWAP }} />
       </Stack.Protected>
-      <Stack.Protected guard={!isAuthed} redirectTo="/">
+      <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : '/'}>
+        <Stack.Screen name="onboarding" options={{ animation: SWAP }} />
+      </Stack.Protected>
+      {/* Straight to onboarding: by way of "/" it would load and mount the tabs only to leave them. */}
+      <Stack.Protected guard={!isAuthed} redirectTo={needsOnboarding ? '/onboarding' : '/'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>
@@ -78,7 +103,15 @@ export default function RootLayout() {
   const themeHydrated = useThemeStore((s) => s.isHydrated)
   const languageHydrated = useLanguageStore((s) => s.isHydrated)
   const isAuthed = useAuthStore((s) => s.isAuthenticated)
-  const { mode, isDark } = useTheme()
+  const fetchSettings = useSettingsStore((s) => s.fetch)
+  const settingsLoaded = useSettingsStore((s) => s.loaded)
+  const needsOnboarding = useNeedsOnboarding()
+  const workoutRunning = useWorkoutSession((s) => s.session !== null)
+  // While onboarding is up, a session in the store is the first workout its last step just started.
+  useEffect(() => {
+    if (needsOnboarding) expectRedirectedStack(workoutRunning)
+  }, [needsOnboarding, workoutRunning])
+  const { mode, isDark, colors } = useTheme()
   useDocumentTitle(useSegments())
   // Warm the server-info cache while the session is restored, so screens that decide on a
   // server flag in their first render (the year-review banner) usually have it by then.
@@ -95,6 +128,16 @@ export default function RootLayout() {
   })
   const fontsReady = useFontFallback(fontsLoaded || !!fontError)
   const ready = isHydrated && themeHydrated && languageHydrated && fontsReady
+  const waitingOnSettings = ready && isAuthed && !settingsLoaded
+  const gateGraceOver = useSettingsGateGrace(waitingOnSettings)
+  // Someone who just signed up goes to onboarding next. Letting them into the app meanwhile would only
+  // pull them out of it again, so the form waits for the read itself, however slow.
+  const justRegistered = useAuthStore((s) => s.justRegistered)
+  const undecided = waitingOnSettings && (justRegistered || !gateGraceOver)
+  // Signing in leaves the form up, busy, until the settings say where to go: a loader in between
+  // would be a flash. A launch that is already signed in has no form to stay on and gets the loader.
+  const signedOutHere = useRef(false)
+  if (ready && !waitingOnSettings) signedOutHere.current = !isAuthed
 
   useEffect(() => {
     hydrateAuth()
@@ -110,6 +153,14 @@ export default function RootLayout() {
     // web closes in its own hydrate step.
     hydratePrefs()
   }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydrateLogOutbox, hydratePrefs])
+
+  // Whether to show the app or onboarding is decided by the account's settings, so they are
+  // read here once signed in. `settingsLoaded` drops back to false on sign-out or a user
+  // switch (reset), which re-runs this for the next account. A failed read still sets it,
+  // so this cannot loop; it reads as "not gated" (see needsOnboarding).
+  useEffect(() => {
+    if (ready && isAuthed && !settingsLoaded) void fetchSettings()
+  }, [ready, isAuthed, settingsLoaded, fetchSettings])
 
   // React has mounted → the barbell loader (or the app, if already ready) is on screen.
   // Drop the native splash now so it flows straight into the animated loader.
@@ -127,10 +178,23 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <KeyboardRoot>
-        {ready ? <RootStack isAuthed={isAuthed} /> : <Loading />}
+        {/* While signed in but settings unread, show the loader rather than a stack: the
+            gate cannot tell tabs from onboarding yet, and guessing flashes the wrong one
+            (and a refresh on /onboarding would bounce to the tabs). Only for a short grace:
+            on a dead or slow network the app renders anyway (needsOnboarding reads false until
+            loaded), and a first read that later succeeds with onboarded_at null redirects then. */}
+        {ready && (!undecided || signedOutHere.current) ? (
+          // Android shows what is behind the stack for a moment when one group of screens gives way to
+          // another; without this that is the window itself, which is black.
+          <View style={{ flex: 1, backgroundColor: colors.base }}>
+            <RootStack isAuthed={isAuthed && !undecided} needsOnboarding={needsOnboarding} workoutRunning={workoutRunning} />
+          </View>
+        ) : (
+          <Loading />
+        )}
         {/* Always-mounted session UI (gym overlay + minimized pill), above the tabs so it
             covers the tab bar — mirrors web's Layout. Self-hides when authed/no session. */}
-        {ready && isAuthed ? <WorkoutSessionLayer /> : null}
+        {ready && isAuthed && settingsLoaded && !needsOnboarding ? <WorkoutSessionLayer /> : null}
       </KeyboardRoot>
     </SafeAreaProvider>
   )

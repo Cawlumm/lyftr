@@ -8,6 +8,8 @@ export interface AuthStore {
   isAuthenticated: boolean
   isHydrated: boolean            // true once initial storage read completes
   isLoading: boolean
+  /** The account was made in this run of the app, so onboarding is still to come. In memory only. */
+  justRegistered: boolean
   // The inputs of the message, not its text: the screen runs it through uiMessage() at render, so
   // a failure already on screen follows a language switch.
   error: UiMessage | null
@@ -34,6 +36,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
     isAuthenticated: false,
     isHydrated: false,
     isLoading: false,
+    justRegistered: false,
     error: null,
 
     hydrate: async () => {
@@ -66,7 +69,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
         await storage.set(STORAGE_KEYS.access, data.token)
         await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
         await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
-        set({ user: data.user, isAuthenticated: true, isLoading: false })
+        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: false })
       } catch (err: any) {
         // Same message logic as the web login page: server-provided error if present,
         // else a status-aware hint (network/CORS, 5xx, misconfigured URL) via apiErrorMessage.
@@ -87,7 +90,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
         await storage.set(STORAGE_KEYS.access, data.token)
         await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
         await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
-        set({ user: data.user, isAuthenticated: true, isLoading: false })
+        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: true })
       } catch (err: any) {
         set({ error: { key: 'auth.register.failed', cause: err, detail: 'full' }, isLoading: false })
         throw err
@@ -103,7 +106,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
       await storage.remove(STORAGE_KEYS.access)
       await storage.remove(STORAGE_KEYS.refresh)
       await storage.remove(STORAGE_KEYS.user)
-      set({ user: null, isAuthenticated: false, error: null })
+      set({ user: null, isAuthenticated: false, justRegistered: false, error: null })
       if (refreshToken) {
         try {
           void Promise.resolve(client.authAPI.logout(refreshToken)).catch(() => {})

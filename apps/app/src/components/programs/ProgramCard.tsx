@@ -4,13 +4,14 @@ import { router, type Href } from 'expo-router'
 import { BookOpen, ChevronRight, Dumbbell, Edit2, Layers, Moon, MoreVertical, Play, Sun, Trash2 } from '../ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { useAsyncAction,
-  activeSessionExercisesForDay, allExercises, dayLabel, isDayStartable, programExerciseCount, programSetCount,
-  sessionNameForDay, todaysDay, formatDate, useTranslation
+  allExercises, dayLabel, isDayStartable, programExerciseCount, programSetCount,
+  todaysDay, formatDate, useTranslation
 } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { client, useWorkoutSession } from '../../lib/lyftr'
+import { startProgramDay } from '../../lib/startProgramDay'
 import { ExerciseImage } from '../workouts/ExerciseImage'
 import { DayPickerSheet, pickProgramDay } from './DayPickerSheet'
 
@@ -32,10 +33,6 @@ const activeHref = '/workouts/active' as unknown as Href
 export function ProgramCard({ program, onPress, onDeleted }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
-  // Only the action, not the session: subscribing to the whole store re-rendered this (often
-  // hidden, still-mounted) screen on every set tick of a live workout. Whether one is running is
-  // read when Start is pressed.
-  const startSession = useWorkoutSession((s) => s.startSession)
   const [confirming, setConfirming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dayPickFor, setDayPickFor] = useState<Program | null>(null)
@@ -49,7 +46,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   const thumbnailPhoto = firstEx ? { exerciseId: firstEx.exercise_id, photoId: firstEx.exercise?.photo_id } : undefined
 
   const beginSession = (day: ProgramDay) => {
-    startSession(sessionNameForDay(program, day), activeSessionExercisesForDay(day), program.id, day.id)
+    startProgramDay(program, day)
     setDayPickFor(null)
     router.navigate(activeHref)
   }

@@ -1,6 +1,6 @@
 import {
-  activeSessionExercisesForDay, allExercises, dayLabel, hasWorkoutExercises, isDayStartable, programExerciseCount,
-  programSetCount, sessionNameForDay, todaysDay, workoutDays,
+  activeSessionExercisesForDay, allExercises, dayAfter, dayLabel, hasWorkoutExercises, isDayStartable, programExerciseCount,
+  programSetCount, sessionNameForDay, sessionPlan, todaysDay, workoutDays,
 } from './programUtils'
 import type { Program, ProgramDay } from '../types'
 
@@ -175,4 +175,31 @@ describe('hasWorkoutExercises', () => {
   it('false for an empty list', () => {
     expect(hasWorkoutExercises([])).toBe(false)
   })
+})
+
+describe('the day after', () => {
+  const work = { exercises: [{ id: 1 }] as never }
+  const a = day({ id: 1, order_index: 0, name: 'Full body A', ...work })
+  const rest = day({ id: 2, order_index: 1, is_rest_day: true })
+  const empty = day({ id: 3, order_index: 2 })
+  const b = day({ id: 4, order_index: 3, name: 'Full body B', ...work })
+  const p = program([a, rest, empty, b])
+
+  it('passes over rest days and days without exercises, and wraps', () => {
+    expect(dayAfter(p, a)).toBe(b)
+    expect(dayAfter(p, b)).toBe(a)
+  })
+
+  it('is none for a plan of one day, and a session from it says so', () => {
+    expect(dayAfter(program([a]), a)).toBeUndefined()
+    expect(sessionPlan(program([a]), a)).toEqual({ day_name: 'Full body A', next_day_name: null })
+    expect(sessionPlan(p, a)).toEqual({ day_name: 'Full body A', next_day_name: 'Full body B' })
+  })
+})
+
+it('a timed target is carried beside the logged time, not into it: a stopwatch would add to it', () => {
+  const d = day({ exercises: [{ exercise_id: 9, exercise: { id: 9, name: 'Plank' }, sets: [{ id: 1, set_number: 1, target_reps: 0, target_weight: 0, target_duration: 20 }] }] as any })
+  const [set] = activeSessionExercisesForDay(d)[0].sets
+  expect(set.target_duration).toBe(20)
+  expect(set.duration).toBeUndefined()
 })

@@ -50,6 +50,7 @@ import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, 
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
+import { DeveloperSettings } from '../../../src/components/settings/developerSettings'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -426,6 +427,8 @@ export default function SettingsScreen() {
               onPress={() => router.push('/settings/data')}
             />
           </SettingsGroup>
+
+          {DeveloperSettings ? <DeveloperSettings /> : null}
 
           {/* Account actions */}
           <SettingsGroup title={t('settings.danger.actionsTitle')}>

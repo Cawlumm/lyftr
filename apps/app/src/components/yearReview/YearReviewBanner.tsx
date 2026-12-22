@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { recapYearFor, todayStr, useTranslation, yearReview, yearReviewDismissedKey } from '@lyftr/shared'
+import { FIRST_WORKOUTS, recapYearFor, todayStr, useTranslation, yearReview, yearReviewDismissedKey } from '@lyftr/shared'
 import { AppText, IconButton } from '../ui'
 import { ArrowRight, Star, X } from '../ui/icons'
 import { Icon } from '../ui/Icon'
@@ -34,7 +34,7 @@ export function useYearReviewBanner(): YearReviewBannerState {
   const { year, showBanner } = recapYearFor(todayStr())
   const [dismissed, setDismissed] = useState<boolean | null>(showBanner ? null : true)
   const [waited, setWaited] = useState(!showBanner)
-  // The year's own workout count: a recap of nothing is not "ready". A failed read hides the
+  // The year's own workout count: a recap of nothing, or of someone's first workout, is not "ready". A failed read hides the
   // banner, since the recap behind it would fail the same way.
   const [workouts, setWorkouts] = useState<number | null>(showBanner ? null : 0)
 
@@ -69,7 +69,7 @@ export function useYearReviewBanner(): YearReviewBannerState {
   // Decided once the dismissal is read and the flag is known (or the wait is over). A server
   // answer that missed the wait stays away for this visit; the info is cached for the next one.
   // A count that misses the wait does not: the wait only caps the skeleton, and the banner
-  // appears when a count above zero arrives.
+  // appears when a count that is enough arrives.
   // Fixed in the very render it becomes known, so it can never flip to "show" a frame after the
   // content appeared.
   const decided = useRef<boolean | null>(showBanner ? null : false)
@@ -77,7 +77,7 @@ export function useYearReviewBanner(): YearReviewBannerState {
     decided.current = canShow
   }
 
-  return { pending: decided.current === null, show: !!decided.current && dismissed === false && (workouts ?? 0) > 0, year, dismiss }
+  return { pending: decided.current === null, show: !!decided.current && dismissed === false && (workouts ?? 0) >= FIRST_WORKOUTS, year, dismiss }
 }
 
 export function YearReviewBanner({ state }: { state: YearReviewBannerState }) {

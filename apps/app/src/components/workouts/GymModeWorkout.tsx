@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { AccessibilityInfo, Image, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View, type PressableInstance } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
@@ -8,20 +9,22 @@ import {
   LayoutList, Link2, List, Play, Plus, Repeat, Timer, TimerOff, Trash2, Unlink2,
 } from '../ui/icons'
 import {
-  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  formatSet, setInputs, trackingTypeOf, type ActiveSessionSet,
+  useAsyncAction, displayToLbs, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, type ActiveSessionExercise, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
+  formatSet, formatTarget, sessionSetEffort, setInputs, trackingTypeOf, type ActiveSessionSet,
   exerciseSteps, formatDuration, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, roundRecap, roundRest, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
 import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, type MenuItem } from '../ui'
-import { SetFields, type SetField } from './SetFields'
+import { SetFields, useNarrow, type SetField } from './SetFields'
 import { SetOptionsButton, setOrdinalInline, setOrdinalLabel } from './SetOptionsSheet'
 import { RestPicker } from './RestPicker'
+import { WeightTip } from './HowToCard'
 import { InstructionSteps } from './InstructionSteps'
 import { ExercisePicker } from './ExercisePicker'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock, ProgressSegments } from './GymProgress'
 import { MuscleDiagram } from './MuscleDiagram'
+import { SetsBar, setHaptic, usePlateTurn } from './setMotion'
 import { RestTimerBanner } from './RestTimerBanner'
 import { applyRestOnToggle } from '../../lib/restOnSetToggle'
 import { GymFrame } from './GymFrame'
@@ -30,6 +33,8 @@ import { swallowEscapeKeyup } from '../ui/overlay'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { finishConfirmCopy } from '../../lib/finishConfirm'
 import { finishWorkout } from '../../lib/finishWorkout'
+import { leaveFinishedWorkout } from '../../lib/leaveFinishedWorkout'
+import { useSessionLifter, useWeightTip } from '../../lib/useSessionLifter'
 import { sessionFinishLine } from './finishSummaryLine'
 import { newSessionExercise } from '../../lib/sessionExercise'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
@@ -96,7 +101,7 @@ function useEffort(unit: string) {
   const { t } = useTranslation()
   return (weightLbs: number, reps: number, ex?: ActiveSessionExercise, set?: ActiveSessionSet) => {
     if (ex && set && !setInputs(trackingTypeOf(ex.exercise)).reps) {
-      return formatSet({ weight: set.actual_weight || set.target_weight, duration: set.duration, distance: set.distance }, { unit, t })
+      return formatSet({ weight: set.actual_weight || set.target_weight, ...sessionSetEffort(set, trackingTypeOf(ex.exercise)) }, { unit, t })
     }
     return weightLbs > 0
       ? t('gym.superset.effort', { weight: `${displayWeight(weightLbs, unit)} ${unit}`, reps })
@@ -276,6 +281,8 @@ function ExerciseSwitcher({ name, current, total, title, details, superset, onPr
 
 export function GymModeWorkout() {
   // Also re-renders on a language switch for the labels read from the catalog.
+  const plate = usePlateTurn()
+  const narrow = useNarrow()
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
   const minimizeGym = useWorkoutSession((s) => s.minimizeGym)
@@ -308,6 +315,8 @@ export function GymModeWorkout() {
   const setExerciseRest = useWorkoutSession((s) => s.setExerciseRest)
 
   const settings = useSettingsStore((s) => s.settings)
+  const stage = useSessionLifter()
+  const weightTip = useWeightTip(stage)
   const wUnit = weightShort(settings.weight_unit)
   const { colors, accent } = useTheme()
   const insets = useSafeAreaInsets()
@@ -388,7 +397,7 @@ export function GymModeWorkout() {
     if (result === 'saved') haptic.success()
     else haptic.tap()
     minimizeGym()
-    router.replace('/workouts')
+    leaveFinishedWorkout()
   }, t('workouts.active.saveFailed'))
 
   if (!session) return null
@@ -554,7 +563,7 @@ export function GymModeWorkout() {
     <Menu
       label={t('gym.menu.more')}
       title={t('gym.workout')}
-      subtitle={session.name ? t('gym.menu.subtitle', { name: session.name, sets: setProgress }) : setProgress}
+      subtitle={session.name ? t('gym.menu.subtitle', { name: sessionTitle(session), sets: setProgress }) : setProgress}
       items={menuItems}
       className="h-11 w-11 items-center justify-center rounded-xl active:bg-surface-muted"
     >
@@ -604,7 +613,7 @@ export function GymModeWorkout() {
           {minimizeButton}
           <View className="min-w-0 flex-1">
             <AppText variant="label" color="muted" className="uppercase">{t('gym.workout')}</AppText>
-            <AppText variant="heading" numberOfLines={1}>{session.name}</AppText>
+            <AppText variant="heading" numberOfLines={1}>{sessionTitle(session)}</AppText>
           </View>
           <View className="flex-row items-center gap-1">
             {session.exercises.length > 1 ? (
@@ -696,6 +705,7 @@ export function GymModeWorkout() {
     const equipLabel = equipmentLabel(exercise.equipment)
     const descLines = exerciseSteps(exercise)
     const repsVals = ex.sets.map((s) => s.target_reps).filter((r) => r > 0)
+    const durVals = inputs.duration ? ex.sets.map((s) => s.target_duration ?? 0).filter((d) => d > 0) : []
     const wtVals = ex.sets.map((s) => displayWeight(s.target_weight, wUnit)).filter((w) => w > 0)
     const infoDetails = [
       muscleLabel(exercise.muscle_group),
@@ -705,7 +715,9 @@ export function GymModeWorkout() {
     const planStats = [
       { icon: Layers, label: t('gym.labels.sets'), value: String(progressOf(ex.sets).total) },
       ...(inputs.reps ? [{ icon: Repeat, label: t('gym.labels.reps'), value: numericRange(repsVals) }] : []),
-      ...(inputs.weight ? [{ icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` }] : []),
+      ...(durVals.length > 0 ? [{ icon: Timer, label: t('gym.labels.time'), value: formatTarget({ target_duration: Math.max(...durVals) }, { unit: wUnit, t }) }] : []),
+      // No target weight is nothing to show, not "— lb".
+      ...(inputs.weight && wtVals.length > 0 ? [{ icon: Dumbbell, label: t('gym.labels.weight'), value: `${numericRange(wtVals)} ${wUnit}` }] : []),
     ]
     return overlay(
       <>
@@ -798,8 +810,9 @@ export function GymModeWorkout() {
     Keyboard.dismiss()
     if (applyRestOnToggle(activeIdx, setIdx)) return
     // Satisfying "clunk" when a set lands (native-feel; web has none).
-    haptic.commit()
     const rows = useWorkoutSession.getState().session?.exercises ?? []
+    if (rows[activeIdx]) setHaptic(rows[activeIdx].sets)
+    plate.turn()
     const to = nextSupersetTarget(rows, activeIdx, setIdx)
     if (!to) return
     if (to.exIdx === activeIdx) { setActiveSetIdx(to.setIdx); return }
@@ -864,6 +877,7 @@ export function GymModeWorkout() {
               <Trash2 size={16} color={colors.txMuted} />
             </Pressable>
           ) : null}
+          {narrow ? null : <View className="mr-2"><SetsBar id={`${activeIdx}:${ex.exercise_id}`} sets={ex.sets} /></View>}
         </View>
         <View className="mt-2">
           <ExerciseNotes exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} />
@@ -905,12 +919,13 @@ export function GymModeWorkout() {
           </View>
 
           {/* target reference */}
-          {set.target_reps > 0 || set.target_weight > 0 ? (
+          {set.target_reps > 0 || set.target_weight > 0 || set.target_duration || set.target_distance ? (
             <AppText variant="body" color="muted" className="text-center">
-              {t('gym.target.label')}{' '}<Text className="font-sans-semibold" style={{ color: colors.txSecondary, fontVariant: ['tabular-nums'] }}>{set.target_reps > 0 ? t('common.count.reps', { count: set.target_reps }) : t('gym.target.repsUnknown')}</Text>
-              {set.target_weight > 0 ? <Text> · <Text className="font-sans-semibold" style={{ color: colors.txSecondary, fontVariant: ['tabular-nums'] }}>{displayWeight(set.target_weight, wUnit)} {wUnit}</Text></Text> : null}
+              {t('gym.target.label')}{' '}<Text className="font-sans-semibold" style={{ color: colors.txSecondary, fontVariant: ['tabular-nums'] }}>{formatTarget(set, { unit: wUnit, t })}</Text>
             </AppText>
           ) : null}
+
+          {weightTip(ex) ? <WeightTip /> : null}
 
           {/* the inputs this exercise's tracking type asks for */}
           <SetFields
@@ -928,6 +943,7 @@ export function GymModeWorkout() {
             placeholders={{
               reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
               weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, wUnit)) : undefined,
+              duration: set.target_duration ? formatDuration(set.target_duration) : undefined,
             }}
             inputAccessoryViewID={KEYBOARD_DONE_ID}
             resetKey={`${activeIdx}-${clampedSetIdx}`}
@@ -947,7 +963,7 @@ export function GymModeWorkout() {
 
           <View className="w-full items-center gap-3">
             <Pressable onPress={() => handleCompleteSetGym(clampedSetIdx)} accessibilityRole={WEB_BUTTON} className={`w-full flex-row items-center justify-center gap-3 rounded-2xl py-5 active:scale-95 ${set.completed ? 'border-2 border-brand-500/40 bg-brand-500/15' : 'bg-primary'} ${interactive(set.completed ? 'hover:bg-brand-500/25' : 'hover:bg-primary-hover')}`}>
-              <CheckCircle2 size={24} color={set.completed ? accent : '#ffffff'} />
+              <Animated.View style={plate.style}><CheckCircle2 size={24} color={set.completed ? accent : '#ffffff'} /></Animated.View>
               <Text className={`font-sans-bold text-base ${set.completed ? '' : 'text-white'}`} style={set.completed ? { color: accent } : undefined}>{set.completed ? t('gym.completed') : t('gym.completeSet')}</Text>
             </Pressable>
             {then ? <ThenCard label={then.label} rest={then.rest} target={then.target} colorIndex={groupColorIndex(session.exercises, activeIdx)} /> : null}

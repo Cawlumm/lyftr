@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"database/sql"
+	"errors"
 	"strconv"
 
 	"github.com/Cawlumm/lyftr-backend/middleware"
@@ -192,4 +193,42 @@ func programExerciseIDs(req *models.CreateProgramRequest) []*int64 {
 		}
 	}
 	return ids
+}
+
+// CreateStarterProgram builds a starter plan from the onboarding answers. 201 for a new plan; 200
+// with the stored one when client_id already made a plan for this user.
+func (h *Handler) CreateStarterProgram(c *gin.Context) {
+	uid := middleware.UserID(c)
+	var req models.StarterProgramRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BindError(c, err)
+		return
+	}
+	if err := validate.Struct(req); err != nil {
+		utils.ValidationError(c, err)
+		return
+	}
+	if !clientIDPattern.MatchString(req.ClientID) {
+		utils.Fail(c, utils.CodeInvalidClientID, nil)
+		return
+	}
+	if !validEquipmentList(req.Equipment) {
+		utils.Fail(c, utils.CodeInvalidTaxonomy, map[string]any{"field": "equipment"})
+		return
+	}
+	p, created, err := h.s.Program.CreateStarter(uid, req.ClientID, stores.StarterAnswers{
+		Goal: req.Goal, Experience: req.Experience, DaysPerWeek: req.DaysPerWeek, Equipment: req.Equipment,
+	}, requestLocale(c))
+	if errors.Is(err, stores.ErrStarterUnavailable) {
+		utils.Fail(c, utils.CodeStarterUnavailable, nil)
+		return
+	}
+	if utils.DBError(c, err) {
+		return
+	}
+	if !created {
+		utils.OK(c, p)
+		return
+	}
+	utils.Created(c, p)
 }

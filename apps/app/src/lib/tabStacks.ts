@@ -18,9 +18,23 @@ const ROOT = 'index'
 // Kept on the nested stack state: the stack routers spread state, and browser history restores whole snapshots.
 const LINKED = 'lyftrOpenedByLink'
 const RESET_TAB = 'LYFTR_RESET_TAB_TO_ROOT'
+const LINK_TAB = 'LYFTR_MARK_TAB_LINKED'
 const SWITCHING = new Set(['NAVIGATE', 'PUSH', 'JUMP_TO', 'REPLACE'])
 
 export const resetTabToRoot = (name: string) => ({ type: RESET_TAB, payload: { name } }) as const
+
+// A tab stack the root layout's redirect opened: the first workout started from onboarding. The
+// redirect mounts the tabs on it, which looks like a cold deep link, but nobody typed an address: it
+// is a link into the tab and follows the same rule. The layout says so here, and the screen it opens
+// marks its tab once that is mounted.
+let redirected = false
+export const expectRedirectedStack = (on: boolean) => { redirected = on }
+export function markRedirectedStack(tabs: { dispatch(action: ReturnType<typeof markTabLinked>): void } | undefined, name: string): void {
+  if (!redirected) return
+  redirected = false
+  tabs?.dispatch(markTabLinked(name))
+}
+export const markTabLinked = (name: string) => ({ type: LINK_TAB, payload: { name } }) as const
 
 const nested = (route: TabRoute | undefined) => route?.state as NestedState | undefined
 // A stack a cross-tab link left: tagged by the link, and still without the tab's root under it.
@@ -69,6 +83,11 @@ export function tabRouterOverride(original: Router<TabsState, NavigationAction>)
         const name = (action.payload as { name: string }).name
         const next = clearTabs(state, (r) => r.name === name)
         return { state: next, affectedRouteKey: next.routes[next.index]?.key }
+      }
+      if (action.type === LINK_TAB) {
+        const name = (action.payload as { name: string }).name
+        const routes = state.routes.map((r) => (r.name === name && r.state ? { ...r, state: { ...r.state, [LINKED]: true } } : r)) as TabRoute[]
+        return { state: { ...state, routes }, affectedRouteKey: state.routes[state.index]?.key }
       }
       const payload = action.payload as { name?: string; state?: NestedState & { routes: object[] } } | undefined
       const targetName = payload?.name

@@ -483,7 +483,7 @@ export function createClient(
   const userAPI = {
     me:             () => api.get<{ data: types.User }>('/me').then(unwrap),
     getSettings:    () => api.get<{ data: types.UserSettings }>('/settings').then(unwrap),
-    updateSettings: (data: Partial<types.UserSettings>) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
+    updateSettings: (data: types.UserSettingsPatch) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
     // The password rides in the body (axios sends `data` on DELETE) because the server
     // re-checks it before destroying the account, as it does for a password or email change.
     deleteAccount:  (currentPassword: string) => api.delete('/me', { data: { current_password: currentPassword } }),
@@ -662,6 +662,9 @@ export function createClient(
     create: (data: any) => api.post<{ data: types.Program }>('/programs', data).then(unwrap),
     update: (id: number, data: any) => api.put<{ data: types.Program }>(`/programs/${id}`, data).then(unwrap),
     delete: (id: number) => api.delete(`/programs/${id}`),
+    // Onboarding's starter plan, built server-side from the answers. Idempotent per client_id:
+    // 201 the first time, 200 with the same program on a replay; both resolve to the Program.
+    createStarter: (data: types.StarterPlanRequest) => api.post<{ data: types.Program }>('/programs/starter', data).then(unwrap),
     // Accept/dismiss staged auto-progression suggestions (#40); returns the updated program.
     resolveSuggestions: (id: number, data: { accept: number[]; dismiss: number[] }) =>
       api.post<{ data: types.Program }>(`/programs/${id}/suggestions/resolve`, data).then(unwrap),

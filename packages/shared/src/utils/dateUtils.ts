@@ -136,6 +136,22 @@ export const daysBetween = (dayA: string, dayB: string): number => {
   return Number.isNaN(n) ? 0 : Math.max(0, n)
 }
 
+// A YYYY-MM-DD as UTC midnight, only to count days on; NaN for anything else.
+const utcDay = (day: string): number =>
+  /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) : NaN
+
+/** The calendar day `n` days after `day` (before it when negative). Counted on the day strings, so DST never moves it. '' when `day` is not one. */
+export const addDays = (day: string, n: number): string => {
+  const ms = utcDay(day)
+  return Number.isNaN(ms) ? '' : new Date(ms + n * 86_400_000).toISOString().slice(0, 10)
+}
+
+/** A calendar day's weekday, 0 = Sunday; -1 when it is not a day. */
+export const weekdayOf = (day: string): number => {
+  const ms = utcDay(day)
+  return Number.isNaN(ms) ? -1 : new Date(ms).getUTCDay()
+}
+
 /**
  * The device's UTC offset in minutes at `iso` (default: now). New York in summer is
  * -240.
@@ -288,6 +304,17 @@ export const relativeDayLabel = (day: string): string => {
   if (day === todayStr()) return i18n.t('common.day.today')
   if (day === daysAgoStr(1)) return i18n.t('common.day.yesterday')
   return formatDay(day, 'weekdayMonthDay')
+}
+
+/**
+ * Today / Tomorrow for a day ahead, its weekday inside the coming week, else the weekday and date
+ * (a week from now has today's name). Looked up when called, like relativeDayLabel.
+ */
+export const upcomingDayLabel = (day: string): string => {
+  const ahead = daysBetween(todayStr(), day)
+  if (ahead === 0) return i18n.t('common.day.today')
+  if (ahead === 1) return i18n.t('common.day.tomorrow')
+  return formatDay(day, ahead < 7 ? 'weekdayLong' : 'weekdayMonthDay')
 }
 
 /** The name a quick-start workout gets: "Workout — Oct 10". Stored, so never re-translated. */

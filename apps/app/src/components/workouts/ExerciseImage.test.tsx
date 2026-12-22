@@ -1,3 +1,4 @@
+import { Text } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { ExerciseImage, forgetBrokenThumbs } from './ExerciseImage'
@@ -24,6 +25,15 @@ beforeEach(() => { jest.useFakeTimers() })
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks() })
 
 describe('ExerciseImage', () => {
+  it('a stand-in is under the picture until it loads, and is what is left when it fails', async () => {
+    await render(<ExerciseImage url={A} fallback={<Text>stand-in</Text>} />)
+    expect(images()).toHaveLength(1)
+    expect(screen.getByText('stand-in')).toBeTruthy()
+    await fail()
+    expect(images()).toHaveLength(0)
+    expect(screen.getByText('stand-in')).toBeTruthy()
+  })
+
   it('shows the glyph after a failure, then tries the same url once more after a delay', async () => {
     await render(<ExerciseImage url={A} />)
     await fail()

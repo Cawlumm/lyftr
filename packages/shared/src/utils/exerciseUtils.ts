@@ -274,3 +274,21 @@ export function exerciseSteps(e: { instructions?: string[] | null; description?:
   if (e.instructions) return e.instructions
   return e.is_custom ? textLines(e.description) : instructionSteps(e.description)
 }
+
+const PREVIEW_CHARS = 200
+// "(Note: For the purposes of this discussion ...)": the catalog's asides about its own text.
+const ASIDE = /([.!?]?) ?\((?:note|nota)\b[^()]*\)\.?/gi
+// A sentence with the space after it. The next one has to start like one, so "20 cm. wide" is not a break.
+const SENTENCE = /.*?[.!?]["\u201d)]*(?:\s+(?=[A-ZÁÉÍÓÚÜÑ¿¡])|$)|.+$/gsu
+
+// The start of a step, for a preview: its first sentences, as many as fit and always at least one
+// whole, without the catalog's asides. The step itself is where the rest is.
+export function previewStep(step: string): string {
+  const sentences = step.replace(/\s+/g, ' ').replace(ASIDE, (aside: string, end: string) => end || (aside.endsWith('.') ? '.' : '')).trim().match(SENTENCE) ?? []
+  let out = ''
+  for (const s of sentences) {
+    if (out && (out + s).trimEnd().length > PREVIEW_CHARS) break
+    out += s
+  }
+  return out.trimEnd()
+}

@@ -49,7 +49,8 @@ function seed(page: Page, { rest = false, count = 1, names = [] as string[], onc
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Workout' })
 const button = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true })
-const pill = (page: Page) => page.getByText(SESSION, { exact: true }).locator('visible=true')
+// The pill's own button: Home's card names the running workout too.
+const pill = (page: Page) => page.getByRole('button', { name: new RegExp(`^${SESSION} `) }).locator('visible=true')
 const box = async (l: Locator) => (await l.boundingBox())!
 const isFocused = (l: Locator) => l.evaluate(el => el === document.activeElement)
 const storedSession = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('lyftr_active_session') ?? 'null'))

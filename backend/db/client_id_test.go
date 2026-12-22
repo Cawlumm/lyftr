@@ -92,3 +92,29 @@ func TestLogClientIDMigration_Idempotent(t *testing.T) {
 		t.Errorf("tombstones after the user was deleted = %d (%v), want 0", n, err)
 	}
 }
+
+func TestProgramClientIDIsUniquePerUser(t *testing.T) {
+	setupMigrationTestDB(t)
+	if _, err := DB.Exec(`INSERT INTO users (id, email, password_hash) VALUES (1, 'a@x.com', 'x'), (2, 'b@x.com', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	programClientIDMigration() // a second boot changes nothing
+	insert := func(user int, id any) error {
+		_, err := DB.Exec(`INSERT INTO programs (user_id, name, client_id) VALUES (?, 'p', ?)`, user, id)
+		return err
+	}
+	for i := 0; i < 2; i++ {
+		if err := insert(1, nil); err != nil {
+			t.Fatalf("programs without a client_id never clash: %v", err)
+		}
+	}
+	if err := insert(1, "k"); err != nil {
+		t.Fatal(err)
+	}
+	if insert(1, "k") == nil {
+		t.Error("one user holds a client_id twice")
+	}
+	if err := insert(2, "k"); err != nil {
+		t.Errorf("another user's program with the same client_id: %v", err)
+	}
+}

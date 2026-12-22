@@ -1,5 +1,6 @@
 import type { ActiveSession, AttemptResult, OutboxEntry } from '@lyftr/shared'
-import { useAuthStore, useServerStore, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { firstFinishOf, useFirstFinish } from './firstFinish'
+import { useAuthStore, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
 import { runQueuedSave, SAVE_WAIT_MS } from './queuedSave'
 import { useWorkoutOutcome, type WorkoutOutcome } from './workoutOutcome'
 
@@ -69,9 +70,24 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   return 'queued'
 }
 
-export const finishWorkout = () => runFinish({
-  session: () => useWorkoutSession.getState(),
-  outbox: useWorkoutOutbox.getState(),
-  identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
-  setOutcome: useWorkoutOutcome.getState().setOutcome,
-})
+export async function finishWorkout(): Promise<FinishResult> {
+  const { session } = useWorkoutSession.getState()
+  const finishedAt = Date.now()
+  // The larger of the two: the count on the session is from when it started.
+  const before = Math.max(session?.finished_before ?? -1, useTrainingHistory.getState().finished ?? -1)
+  const result = await runFinish({
+    session: () => useWorkoutSession.getState(),
+    outbox: useWorkoutOutbox.getState(),
+    identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
+    setOutcome: useWorkoutOutcome.getState().setOutcome,
+  })
+  useTrainingHistory.getState().noteFinished()
+  // Only a count known to be zero is a first workout; an unknown one makes no claim.
+  if (session && before === 0) {
+    const { outcome } = useWorkoutOutcome.getState()
+    useFirstFinish.getState().set(firstFinishOf(session, finishedAt, outcome?.kind === 'saved' ? outcome.progression : undefined))
+    // The screen says all the toast would: that it was saved, and that there are targets to review.
+    useWorkoutOutcome.getState().clear()
+  }
+  return result
+}

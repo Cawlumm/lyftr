@@ -88,6 +88,8 @@ interface Props {
   compact?: boolean
   disabled?: boolean
   placeholders?: Partial<Record<SetField, string>>
+  /** Row only: fields whose placeholder asks to be tapped ("Add"), drawn in the accent. */
+  invites?: Partial<Record<SetField, boolean>>
   /** Row only: each input's accessibility label (the caller knows the set and exercise). */
   labels?: Partial<Record<SetField, string>>
   inputAccessoryViewID?: string
@@ -118,8 +120,8 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, labels, inputAccessoryViewID, onNext }: RowProps) {
-  const { colors } = useTheme()
+function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext }: RowProps) {
+  const { colors, accent } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
   const single = fields.length === 1
@@ -133,7 +135,7 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
         const common = {
           inputRef: (r: TextInputInstance | null) => { refs.current[i] = r },
           placeholder: placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0'),
-          placeholderColor: colors.txMuted,
+          placeholderColor: invites?.[field] ? accent : colors.txMuted,
           accessibilityLabel: labels?.[field],
           accessibilityHint: field === 'duration' ? t('workouts.form.timeHint') : undefined,
           editable: !disabled,

@@ -1,5 +1,5 @@
 import type { Program, ProgramDay } from '../types'
-import { isDayStartable, todaysDay } from './programUtils'
+import { dayAfter, isDayStartable, todaysDay } from './programUtils'
 import { todayStr } from './dateUtils'
 import { i18n } from '../i18n'
 import type en from '../i18n/locales/en.json'
@@ -106,4 +106,19 @@ export function nextStartableDay(programs: Program[]): { program: Program; day: 
     if (isDayStartable(day)) return { program: p, day }
   }
   return null
+}
+
+// The workout to do next, counting finished ones still waiting to upload: the server's own due day
+// does not know about those, and Home would offer the same workout again.
+export function nextPlannedDay(
+  programs: Program[],
+  queued: { program_id?: number | null; program_day_id?: number | null; started_at?: string }[],
+): { program: Program; day: ProgramDay } | null {
+  const due = nextStartableDay(programs)
+  if (!due) return null
+  const last = queued
+    .filter((q) => q.program_id === due.program.id && q.program_day_id != null)
+    .reduce<(typeof queued)[number] | null>((a, b) => (!a || String(b.started_at) > String(a.started_at) ? b : a), null)
+  const trained = last && (due.program.days ?? []).find((d) => d.id === last.program_day_id)
+  return { program: due.program, day: (trained && dayAfter(due.program, trained)) || due.day }
 }

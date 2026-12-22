@@ -3,7 +3,7 @@ import { Pressable, View, type PressableInstance } from 'react-native'
 import type { LucideIcon } from './icons'
 import { useTheme } from '../../theme/useTheme'
 import { Icon, type IconSize } from './Icon'
-import { PRESS, touchTarget } from './interaction'
+import { PRESS, TOUCH_MIN, touchTarget } from './interaction'
 
 type IconButtonVariant = 'brand' | 'danger' | 'ghost' | 'secondary' | 'solid'
 
@@ -15,6 +15,9 @@ interface Props {
   variant?: IconButtonVariant
   size?: IconSize
   disabled?: boolean
+  /** On the sky, at the left edge of the page: its glyph sits on the margin (the tap area stays inside
+   *  it) and is dark enough to read there. */
+  onSky?: boolean
   className?: string
   /** For a caller that has to put focus back on the button after re-rendering it. */
   ref?: Ref<PressableInstance>
@@ -25,6 +28,8 @@ const BOX: Record<IconSize, { px: number; cls: string }> = {
   md: { px: 40, cls: 'w-10 h-10 rounded-xl' },
   lg: { px: 48, cls: 'w-12 h-12 rounded-xl' },
 }
+
+const SKY_GLYPH = 24
 
 const VARIANT: Record<IconButtonVariant, { bg: string; hover: string }> = {
   brand: { bg: 'bg-brand-500/10 border border-brand-500/20', hover: 'group-hover/hit:bg-brand-500/20' },
@@ -44,6 +49,7 @@ export function IconButton({
   variant = 'ghost',
   size = 'sm',
   disabled = false,
+  onSky = false,
   className = '',
   ref,
 }: Props) {
@@ -52,7 +58,7 @@ export function IconButton({
     brand: accent,
     // errorSoft reads well on dark but washes out on light — same split as AuthError.
     danger: isDark ? brand.errorSoft : brand.error,
-    ghost: colors.txMuted,
+    ghost: onSky ? colors.txSecondary : colors.txMuted,
     secondary: colors.txPrimary,
     solid: '#ffffff',
   }
@@ -65,11 +71,15 @@ export function IconButton({
       accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
-      style={hit.style}
+      style={onSky ? [hit.style, { minWidth: TOUCH_MIN, minHeight: TOUCH_MIN }] : hit.style}
       className={`items-center justify-center ${PRESS.control} ${disabled ? 'opacity-40' : ''} ${hit.outer} ${className}`}
     >
-      <View className={`items-center justify-center ${box.cls} ${VARIANT[variant].bg} ${disabled ? '' : VARIANT[variant].hover} ${hit.inner}`}>
-        <Icon icon={icon} size={size} color={iconColor[variant]} />
+      <View
+        // The glyph's own box is moved 6px past the margin: that is the air a chevron carries in it.
+        style={onSky ? { transform: [{ translateX: -(box.px - SKY_GLYPH) / 2 - 6 }] } : undefined}
+        className={`items-center justify-center ${box.cls} ${VARIANT[variant].bg} ${disabled ? '' : VARIANT[variant].hover} ${hit.inner}`}
+      >
+        <Icon icon={icon} size={onSky ? SKY_GLYPH : size} color={iconColor[variant]} />
       </View>
     </Pressable>
   )

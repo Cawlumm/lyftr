@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { QUIET_PILL, SKY } from '../components/ui/objects/hues'
 import { palettes } from './theme'
 
 // Muted and secondary text are small print that must still be read: AA on every surface they
@@ -28,6 +29,12 @@ describe.each(['light', 'dark'] as const)('%s palette', (mode) => {
   )
   it.each(cases)('%s on %s is at least 4.5:1', (ink, surface) => {
     expect(contrast(p[ink], p[surface])).toBeGreaterThanOrEqual(AA)
+  })
+  it('secondary text is readable all the way up the sky', () => {
+    for (const colour of SKY[mode]) expect(contrast(p.txSecondary, colour)).toBeGreaterThanOrEqual(AA)
+  })
+  it('a button that waits is readable', () => {
+    expect(contrast(p.txMuted, QUIET_PILL[mode])).toBeGreaterThanOrEqual(AA)
   })
 })
 

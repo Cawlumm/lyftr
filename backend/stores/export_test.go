@@ -18,7 +18,7 @@ import (
 func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOffset int) int64 {
 	t.Helper()
 	uid := mustExec(t, conn, `INSERT INTO users (email, password_hash) VALUES (?, 'x')`, email)
-	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, timezone, display_name) VALUES (?, ?, 'America/New_York', ?)`, uid, unit, "name-"+tag)
+	mustExec(t, conn, `INSERT INTO user_settings (user_id, weight_unit, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment) VALUES (?, ?, 'America/New_York', ?, '2026-02-03T04:05:06Z', 'get_stronger', 3, 'some', '["barbell","cable"]')`, uid, unit, "name-"+tag)
 	cat := mustExec(t, conn, `INSERT INTO exercises (name, oedb_id, slug) VALUES (?, ?, ?)`, "Catalog "+tag, "oedb-"+tag, "slug-"+tag)
 	cust := mustExec(t, conn, `INSERT INTO exercises (name, owner_user_id, custom_uuid, secondary_muscles, instructions, created_at)
 		VALUES (?, ?, ?, '["biceps"]', '["step one"]', '2026-01-02 03:04:05')`, "Custom "+tag, uid, "uuid-"+tag)
@@ -191,6 +191,11 @@ func TestExportJSONContent(t *testing.T) {
 	}
 	if doc["settings"].(map[string]any)["weight_unit"] != "lbs" {
 		t.Errorf("settings weight_unit = %v", doc["settings"].(map[string]any)["weight_unit"])
+	}
+	st := doc["settings"].(map[string]any)
+	if st["onboarded_at"] != "2026-02-03T04:05:06Z" || st["goal"] != "get_stronger" || st["days_per_week"] != float64(3) ||
+		st["experience"] != "some" || len(st["equipment"].([]any)) != 2 {
+		t.Errorf("onboarding fields missing from the export: %v", st)
 	}
 	if doc["settings"].(map[string]any)["timezone"] != "America/New_York" {
 		t.Errorf("settings = %v", doc["settings"])

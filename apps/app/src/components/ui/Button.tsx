@@ -4,11 +4,12 @@ import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 import type { LucideIcon } from './icons'
 import { Icon } from './Icon'
-import { interactive, PRESS, touchTarget } from './interaction'
+import { QUIET_PILL } from './objects/hues'
+import { interactive, PRESS, TOUCH_MIN, touchTarget } from './interaction'
 import type { linkProps } from './link'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
-type ButtonSize = 'md' | 'sm'
+type ButtonSize = 'md' | 'sm' | 'pill'
 
 interface Props {
   title: string
@@ -22,14 +23,22 @@ interface Props {
   disabled?: boolean
   /** A disabled button that still takes a tap, to say why (scroll to the unmet field). It stays dimmed and is announced as disabled. */
   onDisabledPress?: () => void
-  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. */
+  /** `sm` is a 36px pill for actions beside content (Start, Edit); its tap area is still 44. `pill` is the 56px full-width
+   *  rounded call to action that closes a step; disabled it goes quiet (muted fill) instead of faded. */
   size?: ButtonSize
   /** A 16px glyph left of the label, in the label's colour. */
   icon?: LucideIcon
+  /** A 18px glyph right of the label (the pill's arrow), in the label's colour. */
+  trailingIcon?: LucideIcon
   /** A button that opens a page: spread `linkProps(href, go)` so web renders a real <a>. Replaces `onPress`. */
   link?: ReturnType<typeof linkProps>
   /** The accessible name when it should say more than the visible title. */
   accessibilityLabel?: string
+  /** A ghost button on the sky, where muted text is too faint to read. */
+  onSky?: boolean
+  /** A small button at the right margin of a page: its label ends there. The look moves, the tap area stays
+   *  inside the parent, where Android still delivers touches. */
+  flushEnd?: boolean
   className?: string
 }
 
@@ -41,6 +50,9 @@ const SM_LOOK: Record<ButtonVariant, { bg: string; hover: string }> = {
   ghost: { bg: '', hover: 'group-hover/hit:bg-surface-muted' },
   danger: { bg: 'bg-error-500/10 border border-error-500/20', hover: 'group-hover/hit:bg-error-500/20' },
 }
+
+// px-3, the small button's own padding.
+const SM_PAD = 12
 
 const VARIANT: Record<ButtonVariant, { bg: string; hover: string; text: string; tone?: SemanticTone }> = {
   primary: { bg: 'bg-primary active:bg-primary-pressed', hover: 'hover:bg-primary-hover', text: 'text-white' },
@@ -62,18 +74,27 @@ export function Button({
   onDisabledPress,
   size = 'md',
   icon,
+  trailingIcon,
   link,
   accessibilityLabel,
+  onSky = false,
+  flushEnd = false,
   className = '',
 }: Props) {
-  const { accent, isDark, colors } = useTheme()
+  const { accent, isDark, colors, brand } = useTheme()
   const v = VARIANT[variant]
   const toneColor = v.tone ? semanticInk[isDark ? 'dark' : 'light'][v.tone] : undefined
   const isDisabled = disabled || loading
   const small = size === 'sm'
+  const pill = size === 'pill'
+  const quiet = pill && isDisabled && !loading
   const hit = touchTarget(44, 36, { disabled: isDisabled })
-  const labelColor = toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? colors.txMuted : colors.txPrimary)
-  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : 'text-sm'} ${v.text}`
+  // The pill call to action is navy with a white label on light and brand cyan with dark ink on dark: the
+  // surface's own strongest text and inverse tokens, so a theme change moves it. Only a primary pill.
+  const solidPill = pill && variant === 'primary' && !quiet
+  const pillFill = isDark ? brand.cyanLight : colors.txPrimary
+  const labelColor = quiet ? colors.txMuted : solidPill ? colors.txInverse : toneColor ?? (variant === 'primary' ? '#ffffff' : variant === 'ghost' ? (onSky ? colors.txSecondary : colors.txMuted) : colors.txPrimary)
+  const labelCls = `shrink text-center font-sans-bold ${small ? 'text-[13px]' : pill ? 'text-base' : 'text-sm'} ${quiet || solidPill ? '' : v.text}`
   const explains = disabled && !loading && !!onDisabledPress
   const ref = useRef<ComponentRef<typeof Pressable>>(null)
   // react-native-web's Pressable writes aria-disabled itself from `disabled`, after any prop we
@@ -98,13 +119,14 @@ export function Button({
     // White only sits on the brand-filled primary; other variants keep the surface
     // background, where a white spinner would vanish on the light theme.
     <>
-      <ActivityIndicator color={variant === 'primary' ? '#fff' : accent} />
-      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
+      <ActivityIndicator color={solidPill ? colors.txInverse : variant === 'primary' ? '#fff' : accent} />
+      {loadingTitle ? <Text numberOfLines={numberOfLines} className={labelCls} style={solidPill ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{loadingTitle}</Text> : null}
     </>
   ) : (
     <>
       {icon ? <Icon icon={icon} size={16} color={labelColor} /> : null}
-      <Text numberOfLines={numberOfLines} className={labelCls} style={toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      <Text numberOfLines={numberOfLines} className={labelCls} style={quiet || solidPill || onSky ? { color: labelColor } : toneColor ? { color: toneColor } : undefined}>{title}</Text>
+      {trailingIcon ? <Icon icon={trailingIcon} size={18} color={labelColor} /> : null}
     </>
   )
   return (
@@ -124,15 +146,15 @@ export function Button({
       // centred button with none had its text touching both edges.
       // The small pill stretches across its pressable (no items-center), so a button given flex-1
       // or a width shows that width; one that sizes to its label is the pill's width anyway.
-      style={small ? hit.style : undefined}
+      style={small ? { ...hit.style, minHeight: TOUCH_MIN } : solidPill ? { backgroundColor: pillFill } : quiet ? { backgroundColor: QUIET_PILL[isDark ? 'dark' : 'light'] } : undefined}
       className={
         small
           ? `justify-center ${PRESS.control} ${isDisabled ? 'opacity-40' : ''} ${hit.outer} ${className}`
-          : `min-h-12 px-4 py-2 rounded-xl flex-row items-center justify-center gap-2 ${PRESS.control} ${v.bg} ${isDisabled ? 'opacity-40' : ''} ${interactive(v.hover, { disabled: isDisabled })} ${className}`
+          : `${pill ? 'min-h-14 rounded-full px-6' : 'min-h-12 rounded-xl px-4'} py-2 flex-row items-center justify-center ${pill ? 'gap-2.5' : 'gap-2'} ${PRESS.control} ${quiet || solidPill ? '' : v.bg} ${isDisabled && !pill ? 'opacity-40' : ''} ${solidPill ? '' : interactive(v.hover, { disabled: isDisabled })} ${className}`
       }
     >
       {small ? (
-        <View className={`h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl px-3 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
+        <View style={flushEnd ? { transform: [{ translateX: SM_PAD }] } : undefined} className={`min-h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl px-3 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
           {content}
         </View>
       ) : (

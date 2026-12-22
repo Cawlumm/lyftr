@@ -20,7 +20,7 @@ const NON_COPY_PROPS = [
   // values, not labels
   'value', 'defaultValue', 'min', 'max', 'step', 'tabIndex',
   // enums and tokens the component switches on
-  'variant', 'size', 'tone', 'icon', 'kind', 'mode', 'layout', 'edges', 'behavior',
+  'variant', 'size', 'tone', 'icon', 'kind', 'mode', 'control', 'layout', 'edges', 'behavior',
   'haptic', 'descriptionTone', 'descriptionId', 'animationType', 'presentation',
   'resizeMode', 'resizeMethod', 'contentFit', 'pointerEvents', 'role', 'accessibilityRole', 'backBehavior',
   // keyboard, scrolling, camera and live-region behaviour
@@ -32,7 +32,7 @@ const NON_COPY_PROPS = [
   // colours and geometry
   'color', 'colors', 'defaultFill', 'thumbColor', 'fill', 'fillOpacity', 'stroke',
   'strokeOpacity', 'strokeLinecap', 'strokeLinejoin', 'textAnchor', 'bg', 'border',
-  'background', 'xmlns', 'viewBox', 'd',
+  'background', 'xmlns', 'viewBox', 'd', 'transform',
   // chart wiring
   'dataKey', 'stackId', 'domain', 'interval',
   // the aria-* props that are state or ids, not text (aria-label, aria-description
@@ -101,6 +101,8 @@ const noLiteralString = {
       // setters and updaters whose string argument names a state or a field
       'setPhase', 'setGymState', 'setExercisesSheet', 'setTab', 'updateSet', 'onUpdateSet', 'changeFilter',
       'sanitizeNumericInput',
+      // an answer key of the onboarding flow: flow.setAnswer('goal', value)
+      'setAnswer', 'flow\\.setAnswer',
       // navigation, class names and logging are not copy
       'router\\..*', 'navigate', 'cn', 'clsx', 'console\\..*',
     ],

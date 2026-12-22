@@ -15,10 +15,12 @@ import {
   createWorkoutSession,
   createWorkoutOutbox,
   createLogOutbox,
+  createTrainingHistory,
   i18n,
   testServerConnection,
   useServerInfoFor,
   refreshServerInfoFor,
+  type SessionOwner,
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -74,16 +76,43 @@ export const useLanguageStore = createLanguageStore(storage, detectLanguages)
 //
 // A session belongs to the account that started it: the same user + server pair the outboxes key on.
 // Unknown (not hydrated yet) or signed out is null, which the store reads as "change nothing".
+const signedInAs = (): SessionOwner | null => {
+  const auth = useAuthStore.getState()
+  const server = useServerStore.getState()
+  if (!auth.isHydrated || !server.isHydrated || !auth.isAuthenticated || !auth.user) return null
+  return { user_id: auth.user.id, server_url: server.serverUrl }
+}
 export const useWorkoutSession = createWorkoutSession(storage, {
-  owner: () => {
-    const auth = useAuthStore.getState()
-    const server = useServerStore.getState()
-    if (!auth.isHydrated || !server.isHydrated || !auth.isAuthenticated || !auth.user) return null
-    return { user_id: auth.user.id, server_url: server.serverUrl }
+  owner: signedInAs,
+  lifter: () => {
+    const { settings, loaded, loadFailed } = useSettingsStore.getState()
+    return { finished: useTrainingHistory.getState().finished, experience: loaded && !loadFailed ? settings.experience ?? '' : undefined }
   },
 })
+// How many workouts this account has finished, for the help a first workout gets. Home's own list
+// fills it; it is asked for by itself only where a first workout can start without Home.
+export const useTrainingHistory = createTrainingHistory({
+  list: (limit) => client.workoutAPI.list({ limit }),
+  owner: signedInAs,
+  queued: () => {
+    const me = signedInAs()
+    return me ? useWorkoutOutbox.getState().entries.filter((e) => e.user_id === me.user_id && e.server_url === me.server_url).length : 0
+  },
+})
+useSettingsStore.subscribe((now, before) => {
+  if (!now.loaded || before.loaded) return
+  const { onboarded_at, experience } = now.settings
+  if (onboarded_at === null || experience === 'new') void useTrainingHistory.getState().refresh()
+})
 // The pending toast goes too: its "Tap to undo" holds the last account's discarded workout.
+let historyOf: string | null = null
 const followAccount = () => {
+  const me = signedInAs()
+  const account = me ? `${me.user_id}@${me.server_url}` : null
+  if (account !== historyOf) {
+    historyOf = account
+    useTrainingHistory.getState().reset()
+  }
   useWorkoutOutcome.getState().clear()
   void useWorkoutSession.getState().syncOwner()
 }

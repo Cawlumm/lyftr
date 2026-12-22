@@ -15,11 +15,11 @@ describe('SetChip', () => {
     expect(screen.getByText('5 km · 25:00')).toBeTruthy()
   })
 
-  it('SetChip shows a lifted set and bodyweight reps', async () => {
+  it('SetChip shows a lifted set, and reps alone when no weight was noted', async () => {
     await render(<SetChip set={set({ reps: 8, weight: 100 })} isBest={false} unit="lb" />)
     expect(screen.getByText('100 lb × 8')).toBeTruthy()
     await render(<SetChip set={set({ reps: 12 })} isBest={false} unit="lb" />)
-    expect(screen.getByText(/^12 × /)).toBeTruthy()
+    expect(screen.getByText('12 reps')).toBeTruthy()
   })
 
   it('SetChip marks a warm-up and never highlights it', async () => {

@@ -263,6 +263,8 @@ func alterMigrations() {
 	deletedWorkoutClientIDsMigration()
 	logClientIDMigration()
 	userConsentMigration()
+	onboardingMigration()
+	programClientIDMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1167,7 +1169,12 @@ CREATE TABLE IF NOT EXISTS user_settings (
   carb_target    INTEGER NOT NULL DEFAULT 250,
   fat_target     INTEGER NOT NULL DEFAULT 65,
   timezone       TEXT    NOT NULL DEFAULT 'UTC',
-  display_name   TEXT    NOT NULL DEFAULT ''
+  display_name   TEXT    NOT NULL DEFAULT '',
+  onboarded_at   TEXT,
+  goal           TEXT    NOT NULL DEFAULT '',
+  days_per_week  INTEGER NOT NULL DEFAULT 0,
+  experience     TEXT    NOT NULL DEFAULT '',
+  equipment      TEXT    NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS exercises (
@@ -1312,6 +1319,14 @@ func workoutClientIDMigration() {
 	ensureIndex("idx_workouts_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_workouts_client_id ON workouts(user_id, client_id) WHERE client_id IS NOT NULL`)
 }
 
+// programClientIDMigration lets the starter-plan request name the program it builds, so a retry
+// after a lost response finds the first program instead of making a second. NULL for every
+// program made any other way, which the partial unique index leaves alone.
+func programClientIDMigration() {
+	ensureColumn("programs", "client_id", `ALTER TABLE programs ADD COLUMN client_id TEXT`)
+	ensureIndex("idx_programs_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_programs_client_id ON programs(user_id, client_id) WHERE client_id IS NOT NULL`)
+}
+
 // deletedWorkoutClientIDsMigration remembers the client_id of every workout a user deletes, so
 // a phone that never heard the first save answered (and still holds the workout) cannot
 // re-create it by retrying after the delete. Only the id is kept, nothing about the workout.
@@ -1349,4 +1364,68 @@ func logClientIDMigration() {
 // server that advertises them. NULL for every account made without that step.
 func userConsentMigration() {
 	ensureColumn("users", "consent_at", `ALTER TABLE users ADD COLUMN consent_at DATETIME`)
+}
+
+// onboardingMigration adds what the first-run flow asks and when it was finished. onboarded_at
+// is NULL for an account that has not been through it, which is what gates the app on it, so
+// every account that exists when the column is added is stamped, and gets a settings row if it
+// had none. That happens only on the boot that adds the column: a user made after it is NULL
+// on purpose and must stay so, and a later boot must never stamp them. The column additions and
+// the backfill share one transaction (SQLite DDL is transactional), so a crash in between
+// leaves the old shape and the next boot redoes all of it, never just the backfill's absence.
+func onboardingMigration() {
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("onboarding migration: %v", err)
+	}
+	defer tx.Rollback()
+	has := func(column string) bool {
+		rows, err := tx.Query("PRAGMA table_info(user_settings)")
+		if err != nil {
+			log.Fatalf("onboarding migration: check user_settings.%s: %v", column, err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var cid, notnull, pk int
+			var name, typ string
+			var dflt interface{}
+			if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+				log.Fatalf("onboarding migration: scan user_settings.%s: %v", column, err)
+			}
+			if name == column {
+				return true
+			}
+		}
+		return false
+	}
+	added := false
+	for _, c := range []struct{ name, sql string }{
+		{"onboarded_at", `ALTER TABLE user_settings ADD COLUMN onboarded_at TEXT`},
+		{"goal", `ALTER TABLE user_settings ADD COLUMN goal TEXT NOT NULL DEFAULT ''`},
+		{"days_per_week", `ALTER TABLE user_settings ADD COLUMN days_per_week INTEGER NOT NULL DEFAULT 0`},
+		{"experience", `ALTER TABLE user_settings ADD COLUMN experience TEXT NOT NULL DEFAULT ''`},
+		{"equipment", `ALTER TABLE user_settings ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]'`},
+	} {
+		if has(c.name) {
+			continue
+		}
+		if _, err := tx.Exec(c.sql); err != nil {
+			log.Fatalf("alter user_settings add %s: %v", c.name, err)
+		}
+		log.Printf("migration: added user_settings.%s", c.name)
+		added = true
+	}
+	if added {
+		const now = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
+		if _, err := tx.Exec(`INSERT INTO user_settings (user_id)
+			SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM user_settings)`); err != nil {
+			log.Fatalf("onboarding backfill insert: %v", err)
+		}
+		if _, err := tx.Exec(`UPDATE user_settings SET onboarded_at = ` + now + ` WHERE onboarded_at IS NULL`); err != nil {
+			log.Fatalf("onboarding backfill update: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("onboarding migration commit: %v", err)
+	}
 }

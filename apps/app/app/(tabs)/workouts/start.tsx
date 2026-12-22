@@ -3,12 +3,13 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-
 import { router } from 'expo-router'
 import { BookOpen, ChevronRight, Play, Timer, Trash2, Zap } from '../../../src/components/ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
-import { activeSessionExercisesForDay, sessionNameForDay, defaultWorkoutName, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { defaultWorkoutName, sessionTitle, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { AppText, ErrorState, PageHeader, ResponsiveGrid, Screen, scrollBleed } from '../../../src/components/ui'
 import { PRESS, WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { DayPickerSheet, pickProgramDay } from '../../../src/components/programs/DayPickerSheet'
 import { client, useWorkoutSession } from '../../../src/lib/lyftr'
+import { startProgramDay } from '../../../src/lib/startProgramDay'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
@@ -57,7 +58,7 @@ export default function StartWorkout() {
   }
 
   const startFromProgram = (program: Program, day: ProgramDay) => {
-    startSession(sessionNameForDay(program, day), activeSessionExercisesForDay(day), program.id, day.id)
+    startProgramDay(program, day)
     setDayPickFor(null)
     router.push('/workouts/active')
   }
@@ -76,7 +77,7 @@ export default function StartWorkout() {
                   <Timer size={20} color="#f59e0b" />
                 </View>
                 <View className="flex-1">
-                  <AppText variant="bodySemibold" numberOfLines={1}>{session.name}</AppText>
+                  <AppText variant="bodySemibold" numberOfLines={1}>{sessionTitle(session)}</AppText>
                   <AppText variant="caption" style={{ color: '#f59e0b' }}>{t('workouts.start.inProgress')}</AppText>
                 </View>
               </View>

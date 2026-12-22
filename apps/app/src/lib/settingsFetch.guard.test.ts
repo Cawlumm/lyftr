@@ -1,7 +1,9 @@
 import { offenders } from '../testing/sourceScan'
 
 // A screen that shows a weight in the user's unit has to load settings itself. Each screen
-// fetches its own (the store makes the second call free); there is no app-wide load. A
+// fetches its own (the store makes the second call free); there is no app-wide load for
+// units. (The root layout also reads settings once signed in, but only to decide between the
+// tabs and onboarding; it renders no weight, so this rule does not depend on it.) A
 // screen that relied on another having run first showed lb to a kg user whenever it was
 // the first one open: a bookmark, a reload, or an old /exercises/:id link redirected to it.
 // Components are covered by the screen that renders them, so only screens are checked.

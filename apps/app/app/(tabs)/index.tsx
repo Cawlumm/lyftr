@@ -7,20 +7,24 @@ import {
   eachDayOfInterval, endOfWeek, format, isSameDay, startOfWeek, subWeeks,
 } from 'date-fns'
 import {
-  Activity, ArrowRight, BookOpen, ChevronRight, CloudOff, Dumbbell, Flame, Play, Plus, Scale, TrendingUp, Utensils,
+  Activity, ArrowRight, CloudOff, Dumbbell, Flame, Plus, Scale, TrendingUp, Utensils,
 } from '../../src/components/ui/icons'
-import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, activeSessionExercisesForDay, dayLabel, displayVolume, displayWeight, sessionNameForDay, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, nextStartableDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, Button, Card, ErrorState, IconButton, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, Toast, touchPad, touchTarget } from '../../src/components/ui'
+import { trackingTypeOf, summarizeSets, muscleBalanceSets, countWorkingSets, isDailyStats, FIRST_WORKOUTS, hasOwnTargets, sessionTitle, displayVolume, displayWeight, weightShort, type DailyStats, type Program, type WeightLog, type WeightStats, type Workout, workoutDay, entryDay, muscleRoast, muscleHex, calcVolume, greeting, formatDay, formatNumber, nameInitial, lifterQuip, formatDate, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { AppText, Button, Card, ErrorState, Label, Screen, scrollBleed, SectionHeader, SegmentedControl, StatFailure, Toast, touchPad, touchTarget } from '../../src/components/ui'
 import type { LucideIcon } from '../../src/components/ui/icons'
 import { ExerciseImage } from '../../src/components/workouts/ExerciseImage'
 import {
   MuscleDonut, MuscleSparkline, VolumeBarChart, WeightSparkline,
 } from '../../src/components/dashboard/DashboardCharts'
 import { QuickWeighInSheet } from '../../src/components/dashboard/QuickWeighInSheet'
-import { GetStartedCard, isFirstRun } from '../../src/components/dashboard/GetStartedCard'
+import { homeNext } from '../../src/components/dashboard/homeNext'
+import { NextWorkoutCard } from '../../src/components/dashboard/NextWorkoutCard'
+import { useQueuedWorkouts } from '../../src/components/dashboard/useQueuedWorkouts'
+import { TrackCard } from '../../src/components/dashboard/TrackCard'
+import { WeekCard } from '../../src/components/dashboard/WeekCard'
 import { DashboardSkeleton } from '../../src/components/dashboard/DashboardSkeleton'
-import { client, useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../src/lib/lyftr'
-import { usePendingUploads } from '../../src/lib/pendingUploads'
+import { client, useAuthStore, useDisplayName, useSettingsStore, useTrainingHistory, useWorkoutSession } from '../../src/lib/lyftr'
+import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../src/lib/pendingUploads'
 import { muscleLabel } from '../../src/utils/exerciseUtils'
 import { MuscleBadge } from '../../src/components/workouts/MuscleBadge'
 import { useTheme } from '../../src/theme/useTheme'
@@ -31,11 +35,13 @@ import { useSessionPillInset } from '../../src/components/workouts/SessionPill'
 import { YearReviewBanner, useYearReviewBanner } from '../../src/components/yearReview/YearReviewBanner'
 
 // Native tap feedback (matches the rest of the app): selection tick for navigations /
-// sheet-opens, a firmer impact for the primary Start action.
+// sheet-opens, a firmer impact for the primary Start action (NextWorkoutCard).
 
 const DEFAULT_FOOD: DailyStats = {
   date: '', total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0, total_fiber: 0, workout_count: 0,
 }
+
+const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
 
 // The seven weekday rows of the heatmap; every other one carries a letter.
 const WEEKDAY_ROWS = [0, 1, 2, 3, 4, 5, 6] as const
@@ -107,8 +113,7 @@ export default function Dashboard() {
   const [now, setNow] = useState(() => new Date())
   // The name only (null when no workout runs): selecting the session object re-rendered Home,
   // which stays mounted, on every set tick of a live workout.
-  const sessionName = useWorkoutSession((s) => s.session?.name ?? null)
-  const startSession = useWorkoutSession((s) => s.startSession)
+  const sessionName = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
   const user = useAuthStore((s) => s.user)
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -130,6 +135,9 @@ export default function Dashboard() {
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
   const [food, setFood] = useState<DailyStats>(DEFAULT_FOOD)
+  // Whether food was logged lately, asked only when today has none and the targets are the defaults:
+  // the nutrition card belongs to people who use it, in the morning too.
+  const [ateLately, setAteLately] = useState(false)
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([])
   const [weightStats, setWeightStats] = useState<WeightStats | null>(null)
   const [loading, setLoading] = useState(true)
@@ -168,7 +176,7 @@ export default function Dashboard() {
     const note = (what: string, err: unknown) => {
       absent[what] = { key: 'errors.unknown', cause: err }
     }
-    const [ws, ps, fs, wl, wst] = await Promise.all([
+    const [ws, ps, [fs, lately], wl, wst] = await Promise.all([
       // Uncaught on purpose, mirroring web: this is the primary request, and it is
       // what lets a total outage reject load() and reach the ErrorState below. With
       // all five caught, load() could never fail, so the error screen was
@@ -179,13 +187,22 @@ export default function Dashboard() {
         // A 200 carrying the wrong shape never reaches the catch; unchecked, the missing
         // field goes through Math.round and the card reads "NaN".
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))
-        .catch((err) => { note("today's food", err); return DEFAULT_FOOD }),
+        .catch((err) => { note("today's food", err); return DEFAULT_FOOD })
+        .then(async (fs): Promise<[DailyStats, boolean]> => {
+          if (hasFood(fs) || hasOwnTargets(useSettingsStore.getState().settings)) return [fs, true]
+          // A failed read is not "never logs food".
+          return [fs, await client.foodAPI.history(90).then((h) => rows(h).length > 0).catch(() => true)]
+        }),
       client.weightAPI.list({ limit: 14 }).then(rows).catch((err) => { note('your weight', err); return [] as WeightLog[] }),
       client.weightAPI.stats().catch((err) => { note('your weight', err); return null }),
     ])
     setWorkouts(ws)
     setPrograms(ps)
     setFood(fs || DEFAULT_FOOD)
+    setAteLately(lately)
+    useTrainingHistory.getState().learn(ws)
+    // A read that works ends an earlier failure, whichever way it was asked for.
+    setError(null)
     setWeightLogs(wl)
     setWeightStats(wst)
     setMissing(absent)
@@ -221,7 +238,9 @@ export default function Dashboard() {
 
   // Above the early returns — see web's Dashboard: a hook must run every render.
   const username = useDisplayName()
-  const pending = usePendingUploads()
+  const serverUrl = useCurrentServerUrl()
+  const queued = useQueuedWorkouts(workouts, load)
+  const pendingFood = useLogUploads().some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
 
@@ -249,34 +268,20 @@ export default function Dashboard() {
   }
 
   // ── Derived data (unchanged from the 1:1 port) ─────────────────────────────
-  const weekStart = startOfWeek(now, { weekStartsOn: 1 })
-  // Compared as days, not instants: the dot strip below buckets by workoutDay, so a
-  // count taken from the raw timestamp can disagree with the dots it sits above for a
-  // workout logged near the week boundary in another zone.
-  const weekStartDay = format(weekStart, 'yyyy-MM-dd')
-  const weekWorkouts = workouts.filter((w) => workoutDay(w) >= weekStartDay)
   const lastWorkout = workouts[0] ?? null
 
-  // "Up next": the first (most recently created) program whose due day is a
-  // startable workout day. Surfaces today's routine workout without opening the
-  // Programs tab — a routine that never shows on the dashboard never gets started.
-  const upNext = nextStartableDay(programs)
-
-  const startUpNext = () => {
-    if (!upNext) return
-    haptic.commit()
-    const { program, day } = upNext
-    startSession(sessionNameForDay(program, day), activeSessionExercisesForDay(day), program.id, day.id)
-    router.navigate('/workouts/active')
-  }
+  // Workouts still waiting to upload count here: they were done, whatever the server knows.
+  const trained = [...workouts.map(workoutDay), ...queued.map((e) => workoutDay(pendingAsWorkout(e)))]
+  const established = trained.length >= FIRST_WORKOUTS
+  const next = homeNext({ sessionName, programs, programsMissing, queued: queued.map((e) => e.payload), trained, settings })
+  const tracksFood = foodMissing || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
+  const tracksWeight = weightMissing || weightLogs.length > 0
 
   const chartData = workouts.slice(0, Number(volumePeriod)).reverse().map((w) => ({
     date: formatDay(workoutDay(w), 'numericMonthDay'),
     volume: displayVolume(calcVolume(w), unit),
     name: w.name,
   }))
-
-  const weekDays = eachDayOfInterval({ start: weekStart, end: endOfWeek(now, { weekStartsOn: 1 }) })
 
   const heatmapStart = startOfWeek(subWeeks(now, 11), { weekStartsOn: 1 })
   const heatmapEnd = endOfWeek(now, { weekStartsOn: 1 })
@@ -332,31 +337,23 @@ export default function Dashboard() {
   }))
 
   const avatarInitial = nameInitial(username)
-  const firstRun = isFirstRun({ workouts, food, weightLogs, foodMissing, weightMissing, pendingCount: pending.length, hasSession: sessionName !== null })
+
 
   // Wide web only: cards that share a row stretch to the row's height, so `cell` makes each
   // one fill its slot. On a phone it is '' and every card renders exactly as before.
   const cell = wide ? 'flex-1' : ''
   const heatCell = wide ? 20 : 12
   const heatGap = wide ? 4 : 2
-  const avatarHit = touchTarget(36, 36)
+  const avatarHit = touchTarget(40, 40)
 
   const header = (
     <>
       <View className="flex-row items-start justify-between gap-3">
         <View className="min-w-0 flex-1">
-          <Text className="font-sans-medium text-[11px] uppercase text-tx-muted" style={{ letterSpacing: 1 }} numberOfLines={1}>
-            {formatDate(now, 'weekdayMonthDayLong')}
-          </Text>
-          <AppText variant="title" className="mt-0.5" numberOfLines={2}>{greeting(now, username)}</AppText>
+          <AppText variant="caption" color="muted" className="font-sans-semibold" numberOfLines={1}>{formatDate(now, 'weekdayMonthDayLong')}</AppText>
+          <AppText variant="title" className="mt-0.5" numberOfLines={2}>{greeting(now, settings.display_name?.trim())}</AppText>
         </View>
         <View className="shrink-0 flex-row items-center gap-2">
-          <Button
-            size="sm"
-            icon={Play}
-            title={t(sessionName !== null ? 'home.header.resume' : 'home.header.start')}
-            onPress={() => { haptic.commit(); router.navigate('/workouts/start') }}
-          />
           {/* Avatar → Settings. Settings moved off the footer; this is its entry point.
               The wide web shell's sidebar user menu already holds it. */}
           {wide ? null : <Pressable
@@ -371,7 +368,7 @@ export default function Dashboard() {
                 colors={['#0891b2', '#00b8d9']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Text className="font-sans-bold text-sm text-white">{avatarInitial}</Text>
               </LinearGradient>
@@ -379,91 +376,24 @@ export default function Dashboard() {
           </Pressable>}
         </View>
       </View>
-      {/* Outside the header row: that row's left column is ~190px once Start and the
-          avatar take theirs, which wraps a sentence into four lines. */}
-      <AppText variant="caption" color="muted" className="-mt-3">{lifterQuip(user?.id ?? '')}</AppText>
+      {/* Outside the header row, which the avatar narrows. */}
+      {established ? <AppText variant="caption" color="muted" className="-mt-3">{lifterQuip(user?.id ?? '')}</AppText> : null}
     </>
   )
 
   const yearReviewBanner = <YearReviewBanner state={yearReviewState} />
 
-  /* ── Up next — today's due day on the current routine. Hidden while a
-      session is live: the header's Resume and the session pill own that. Thumbnail is
-      the due day's own first exercise (ProgramCard/WorkoutCard convention),
-      not a generic program glyph — makes the card feel like "this is what
-      you're about to do," not a bookmark. Start is a compact icon button
-      (ProgramCard's Play IconButton), not a labeled pill — the header above
-      already has a text "Start"/"Resume" button, and two buttons both saying
-      "Start" stacked this close reads as noise, not choice. ── */
-  const upNextCard = sessionName === null && upNext ? (
-    <Card className="flex-row items-center gap-3">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('home.upNext.viewRoutine', { name: upNext.program.name })}
-        onPress={() => { haptic.select(); router.navigate(`/programs/${upNext.program.id}`) }}
-        className="min-w-0 flex-1 flex-row items-center gap-3 rounded-lg active:opacity-70"
-      >
-        <ExerciseImage url={upNext.day.exercises?.[0]?.exercise?.image_url} photo={upNext.day.exercises?.[0] ? { exerciseId: upNext.day.exercises[0].exercise_id, photoId: upNext.day.exercises[0].exercise?.photo_id } : undefined} fallbackIcon={BookOpen} />
-        <View className="min-w-0 flex-1">
-          <Label numberOfLines={1}>{t('home.upNext.label', { name: upNext.program.name })}</Label>
-          <Text className="mt-0.5 font-sans-semibold text-sm text-tx-primary" numberOfLines={1}>
-            {dayLabel(upNext.day, upNext.day.order_index)}
-          </Text>
-          <AppText variant="caption" color="muted" className="mt-0.5">
-            {t('common.count.exercises', { count: (upNext.day.exercises ?? []).length })}
-          </AppText>
-        </View>
-        <ChevronRight size={16} color={colors.txMuted} />
-      </Pressable>
-      <IconButton
-        icon={Play}
-        label={t('home.upNext.start', { name: dayLabel(upNext.day, upNext.day.order_index) })}
-        variant="solid"
-        size="sm"
-        onPress={startUpNext}
-      />
-    </Card>
-  ) : sessionName === null && programsMissing ? (
-    // Programs failed, so there is no "up next" to work out — and with nothing
-    // here the screen reads as an account with no routine, which is a claim we
-    // cannot make from a request that never answered.
+  const nextCard = next.kind === 'failed' ? (
+    // Programs failed, so there is no next workout to name, and with nothing here the screen reads
+    // as an account with no plan, which a request that never answered cannot say.
     <Card>
       <ErrorState title={t('programs.list.loadFailed')} message={uiMessage(missing['your programs'])} onRetry={onRefresh} />
+      <Button variant="ghost" title={t('home.next.other')} onPress={() => { haptic.select(); router.navigate('/workouts/start') }} className="mt-2" />
     </Card>
-  ) : null
+  ) : <NextWorkoutCard next={next} onBuilt={(program) => setPrograms((ps) => [program, ...ps])} />
 
-  // ── This Week (sessions + current-week dots) ──
-  const thisWeekCard = (
-    <Card className={cell}>
-      <View className="flex-row items-start justify-between">
-        <View>
-          <Label>{t('home.thisWeek.title')}</Label>
-          <View className="mt-1 flex-row items-end gap-1.5">
-            <AppText variant="display" style={{ fontSize: 34, lineHeight: 38, fontVariant: ['tabular-nums'] }}>{weekWorkouts.length}</AppText>
-            <AppText variant="caption" color="muted" className="mb-2">{t('home.thisWeek.unit', { count: weekWorkouts.length })}</AppText>
-          </View>
-        </View>
-        <View className="h-9 w-9 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
-          <Dumbbell size={18} color={accent} />
-        </View>
-      </View>
-      <View className="mt-4 flex-row items-center justify-between px-0.5">
-        {weekDays.map((day, i) => {
-          const hasWorkout = workouts.some((w) => workoutDay(w) === format(day, 'yyyy-MM-dd'))
-          const isToday = isSameDay(day, now)
-          const isFuture = day > now
-          return (
-            <View key={i} className="items-center gap-1.5">
-              <AppText variant="label" color={isToday ? 'brand' : 'muted'} className="text-[10px]">{formatDate(day, 'weekdayNarrow')}</AppText>
-              <View className={`h-3.5 w-3.5 rounded-full ${
-                hasWorkout ? 'bg-accent' : isToday ? 'border-2 border-brand-500/60' : isFuture ? 'bg-surface-border/20' : 'bg-surface-border/60'
-              }`} />
-            </View>
-          )
-        })}
-      </View>
-    </Card>
-  )
+  const weekCard = <WeekCard trained={trained} daysPerWeek={settings.days_per_week} className={cell} />
+  const trackCard = !tracksFood || !tracksWeight ? <TrackCard food={!tracksFood} weight={!tracksWeight} onLogWeight={() => setSheetOpen(true)} /> : null
 
   // ── Volume Trend ──
   const volumeCard = (
@@ -609,21 +539,7 @@ export default function Dashboard() {
         </Card>
       </Pressable>
     )
-  })() : (
-    <Card className={`items-center justify-center gap-2 ${cell}`} style={{ minHeight: 148 }}>
-      <Dumbbell size={30} color={colors.txMuted} style={{ opacity: 0.4 }} />
-      <AppText variant="body" color="muted">{t('home.lastWorkout.empty')}</AppText>
-      {/* Suppressed when the Up Next card is already showing above — that
-          card is its own "start something" CTA, and stacking a second
-          "start your first workout" link right under it is the exact
-          redundant-buttons clutter this card exists to avoid. */}
-      {!upNext ? (
-        <Pressable onPress={() => { haptic.select(); router.navigate('/workouts/start') }} style={touchPad(120, 16)} className="active:opacity-60">
-          <AppText variant="caption" color="brand">{t('home.lastWorkout.startFirst')}</AppText>
-        </Pressable>
-      ) : null}
-    </Card>
-  )
+  })() : null
 
   // ── Muscle Balance ──
   const muscleCard = (
@@ -712,7 +628,7 @@ export default function Dashboard() {
   )
 
   // ── Weight quick-log ──
-  const weightCard = (
+  const weightCard = !tracksWeight ? null : (
     <Card className={cell}>
       <SectionHeader
         icon={Scale}
@@ -723,20 +639,6 @@ export default function Dashboard() {
       {weightLogs.length === 0 && weightMissing ? (
         // Not the "log your first weight" prompt: this reader may have years of them.
         <ErrorState title={t('home.weight.loadFailed')} message={uiMessage(missing['your weight'])} onRetry={onRefresh} />
-      ) : weightLogs.length === 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => { haptic.select(); setSheetOpen(true) }}
-          className="flex-row items-center gap-3 rounded-2xl border border-dashed border-brand-500/30 bg-brand-500/5 p-3.5 active:scale-[0.99]"
-        >
-          <View className="h-10 w-10 items-center justify-center rounded-xl border border-brand-500/20 bg-brand-500/10">
-            <Plus size={18} color={accent} />
-          </View>
-          <View>
-            <Text className="text-sm font-sans-semibold text-tx-primary">{t('home.weight.logFirst')}</Text>
-            <AppText variant="caption" color="muted">{t('home.weight.logFirstHint')}</AppText>
-          </View>
-        </Pressable>
       ) : (
         <Pressable accessibilityRole="button" onPress={() => { haptic.select(); setSheetOpen(true) }} className={`rounded-lg active:scale-[0.99] ${cell}`} accessibilityLabel={t('home.weight.logAria')}>
           <View className="mb-2 flex-row items-center justify-between">
@@ -799,9 +701,10 @@ export default function Dashboard() {
           <View className="gap-5 py-4">
             {header}
             {yearReviewBanner}
-            {upNextCard}
+            {nextCard}
             <View className="flex-row gap-5">
-              {thisWeekCard}
+              {weekCard}
+              {tracksFood ? <>
               <StatTile
                 label={t('home.kpi.calories')}
                 icon={Flame}
@@ -820,38 +723,46 @@ export default function Dashboard() {
                 color="#3b82f6"
                 failed={foodMissing ? t('home.kpi.proteinFailed') : null}
               />
+              </> : null}
             </View>
-            <View className="flex-row gap-5">
-              {lastWorkoutCard}
-              {nutritionCard}
-            </View>
+            {trackCard}
+            {lastWorkoutCard || tracksFood ? (
+              <View className="flex-row gap-5">
+                {lastWorkoutCard}
+                {tracksFood ? nutritionCard : null}
+              </View>
+            ) : null}
             {/* Muscle balance is the tallest card by far; beside it, volume and weight stack
                 in the other two thirds rather than stretching two charts to its height. */}
-            <View className="flex-row gap-5">
-              <View style={ONE_THIRD}>{muscleCard}</View>
-              <View className="gap-5" style={TWO_THIRDS}>
-                {volumeCard}
-                {weightCard}
+            {established ? (
+              <View className="flex-row gap-5">
+                <View style={ONE_THIRD}>{muscleCard}</View>
+                <View className="gap-5" style={TWO_THIRDS}>
+                  {volumeCard}
+                  {weightCard}
+                </View>
               </View>
-            </View>
-            {heatmapCard}
+            ) : weightCard}
+            {established ? heatmapCard : null}
           </View>
         ) : (
           <View className="gap-5 py-4">
             {header}
             {yearReviewBanner}
-            {upNextCard}
-            {thisWeekCard}
-            {firstRun ? <GetStartedCard onLogWeight={() => setSheetOpen(true)} /> : (
+            {nextCard}
+            {weekCard}
+            {tracksFood ? nutritionCard : null}
+            {weightCard}
+            {trackCard}
+            {lastWorkoutCard}
+            {/* Trends of one or two workouts say nothing yet. */}
+            {established ? (
               <>
-                {nutritionCard}
-                {weightCard}
-                {lastWorkoutCard}
                 {volumeCard}
                 {heatmapCard}
                 {muscleCard}
               </>
-            )}
+            ) : null}
           </View>
         )}
       </ScrollView>

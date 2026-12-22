@@ -39,6 +39,12 @@ const BASE_DEFAULTS: types.UserSettings = {
   display_name: '',
 }
 
+// Whether these are targets a person set. A new account is given the defaults, so numbers equal to
+// them are nobody's choice.
+export const hasOwnTargets = (s: types.UserSettings): boolean =>
+  s.calorie_target !== BASE_DEFAULTS.calorie_target || s.protein_target !== BASE_DEFAULTS.protein_target ||
+  s.carb_target !== BASE_DEFAULTS.carb_target || s.fat_target !== BASE_DEFAULTS.fat_target
+
 export interface SettingsStore {
   settings: types.UserSettings
   loaded: boolean
@@ -47,14 +53,42 @@ export interface SettingsStore {
   // save while this is true will write the defaults over whatever the server still
   // holds — a failed read plus one ordinary click, and the targets are gone.
   loadFailed: boolean
+  // Whether the FIRST load of this signed-in user's settings found them not yet onboarded.
+  // null until that load settles; fixed after it (a failed first load is false), cleared by
+  // reset(). The route gate reads this, so a later refetch that finally succeeds cannot pull
+  // someone out of the tabs into onboarding mid-session.
+  onboardingGate: boolean | null
+  // Dev tool, in memory only: replay onboarding for an already onboarded account. The app's gate
+  // honours it only when `__DEV__`; finishing onboarding and reset() clear it.
+  debugReplayOnboarding: boolean
+  setDebugReplayOnboarding: (on: boolean) => void
   // Device-only prefs, no network. Call before first render.
   hydratePrefs: () => Promise<void>
   fetch: () => Promise<void>
-  update: (patch: Partial<types.UserSettings>) => Promise<void>
+  update: (patch: types.UserSettingsPatch) => Promise<void>
   setWorkoutLayout: (layout: 'list' | 'gym') => Promise<void>
   setRestEnabled: (on: boolean) => Promise<void>
   setRestSeconds: (secs: number) => Promise<void>
   reset: () => void
+}
+
+// Whether the signed-in account still has to go through onboarding. One selector, because
+// three states look alike and only one of them may gate:
+//  - not loaded yet: unknown, so no (the layout shows a loader instead of deciding);
+//  - the read failed: `settings` is standing on defaults, and trapping someone behind a
+//    flow because the network blinked is worse than skipping it once;
+//  - `onboarded_at` absent: an instance older than onboarding never sends it, so there is
+//    no flow to run. Only an explicit null means "this account has not onboarded".
+//  - a later successful load never starts the flow: `gate` is what the first load found, and
+//    only its `true` can gate. The account's own save (onboarded_at set) still ends it.
+export function needsOnboarding(
+  settings: types.UserSettings,
+  loaded: boolean,
+  loadFailed: boolean,
+  gate: boolean | null = true,
+): boolean {
+  if (!loaded || loadFailed || gate !== true) return false
+  return 'onboarded_at' in settings && settings.onboarded_at === null
 }
 
 // Reports the device's IANA zone, or null when it can't be determined. Injected
@@ -92,10 +126,28 @@ export function createSettingsStore(
     }
   }
 
+  type Key = keyof types.UserSettings
+  // Saves can overlap, and on a bad connection their answers come back late or out of order. So the
+  // store knows, per field, what the server last confirmed (what a failed save falls back to) and
+  // which save is the newest; only that one may change the field when it settles.
+  let account = 0
+  let saves = 0
+  let confirmed: Partial<types.UserSettings> = {}
+  const newest = new Map<string, number>()
+  const sending = new Map<string, Promise<unknown>>()
+  let reading: Promise<void> | null = null
+  // Fields a save settled for while a read was out.
+  const savedSince = new Set<string>()
+  const pick = (from: Partial<types.UserSettings>, keys: string[]) =>
+    Object.fromEntries(keys.filter((k) => k in from).map((k) => [k, from[k as Key]])) as Partial<types.UserSettings>
+
   return create<SettingsStore>((set, get) => ({
     settings: BASE_DEFAULTS,
     loaded: false,
     loadFailed: false,
+    onboardingGate: null,
+    debugReplayOnboarding: false,
+    setDebugReplayOnboarding: (on) => set({ debugReplayOnboarding: on }),
 
     // The three client-only prefs, read from device storage with no network call.
     //
@@ -109,34 +161,56 @@ export function createSettingsStore(
       set((state) => ({ settings: { ...state.settings, ...prefs } }))
     },
 
-    fetch: async () => {
+    fetch: () => {
       // `loaded` alone would make this a no-op forever after a failed read, because the
       // failure path sets it too — so a Retry button would do nothing at all. A load that
       // fell back to defaults is exactly the one worth attempting again.
-      if (get().loaded && !get().loadFailed) return
-      const prefs = await clientPrefs(storage)
-      try {
-        const s = await client.userAPI.getSettings()
-        // Render on what we already have, then reconcile the zone in the background.
-        // Awaiting the PATCH would put a write on the critical path of loading
-        // settings — on a stalled connection every screen that gates on `loaded`
-        // waits for a socket timeout instead of showing data already in hand.
-        set({ settings: { ...s, ...prefs }, loaded: true, loadFailed: false })
-        void syncTimezone(s).then((synced) => {
-          // Only the timezone is written back. Splatting the whole response would
-          // undo anything the user changed while the PATCH was in flight — flipping
-          // to kg mid-sync would silently revert, because the response carries the
-          // pre-edit values for every other field.
-          if (synced !== s) {
-            set((state) => ({ settings: { ...state.settings, timezone: synced.timezone } }))
-          }
-        })
-      } catch {
-        // Still `loaded`, because blocking every screen on a settings read would be
-        // worse — but flagged, so a screen that can WRITE these values knows they are
-        // substitutes rather than the user's.
-        set({ settings: { ...get().settings, ...prefs }, loaded: true, loadFailed: true })
+      if (get().loaded && !get().loadFailed) return Promise.resolve()
+      // One read at a time, whoever asks: a second one that failed later would put a good load
+      // back on defaults.
+      if (reading) return reading
+      const owner = account
+      savedSince.clear()
+      const read = async () => {
+        const prefs = await clientPrefs(storage)
+        try {
+          const s = await client.userAPI.getSettings()
+          if (owner !== account) return
+          // What was saved since the read left is newer than what it brings.
+          confirmed = { ...s, ...pick(confirmed, [...savedSince]) }
+          // Render on what we already have, then reconcile the zone in the background.
+          // Awaiting the PATCH would put a write on the critical path of loading
+          // settings — on a stalled connection every screen that gates on `loaded`
+          // waits for a socket timeout instead of showing data already in hand.
+          set((state) => ({
+            settings: { ...s, ...prefs, ...pick(state.settings, [...savedSince, ...newest.keys()]) },
+            loaded: true,
+            loadFailed: false,
+            onboardingGate: state.onboardingGate ?? ('onboarded_at' in s && s.onboarded_at === null),
+          }))
+          void syncTimezone(s).then((synced) => {
+            // Only the timezone is written back. Splatting the whole response would
+            // undo anything the user changed while the PATCH was in flight — flipping
+            // to kg mid-sync would silently revert, because the response carries the
+            // pre-edit values for every other field.
+            if (synced !== s && owner === account) {
+              confirmed.timezone = synced.timezone
+              set((state) => ({ settings: { ...state.settings, timezone: synced.timezone } }))
+            }
+          })
+        } catch {
+          if (owner !== account) return
+          // Still `loaded`, because blocking every screen on a settings read would be
+          // worse — but flagged, so a screen that can WRITE these values knows they are
+          // substitutes rather than the user's.
+          set((state) => ({ settings: { ...state.settings, ...prefs }, loaded: true, loadFailed: true, onboardingGate: state.onboardingGate ?? false }))
+        }
       }
+      const mine = read().finally(() => {
+        if (reading === mine) reading = null
+      })
+      reading = mine
+      return mine
     },
 
     // Optimistic, then reconciled — but the optimism has to be undone when the write
@@ -147,20 +221,58 @@ export function createSettingsStore(
     // Rethrows: the caller still has to say what happened. Rollback answers "what does
     // the app believe", not "does the user know".
     update: async (patch) => {
-      const before = get().settings
-      set((state) => ({ settings: { ...state.settings, ...patch } }))
+      // onboarding_done is a write-only instruction, not a field: the server answers it
+      // with onboarded_at, and that response is what flips the route gate. Merging the
+      // flag here would put a key in settings that no GET ever returns.
+      const fields: Partial<types.UserSettings> = { ...patch }
+      delete (fields as { onboarding_done?: boolean }).onboarding_done
+      const keys = Object.keys(fields)
+      const owner = account
+      const save = ++saves
+      const mine = () => keys.filter((k) => newest.get(k) === save)
+      for (const k of keys) {
+        // Its first save since the last answer: what is there now is what the server has.
+        if (!newest.has(k) && !(k in confirmed)) Object.assign(confirmed, pick(get().settings, [k]))
+        newest.set(k, save)
+      }
+      set((state) => ({ settings: { ...state.settings, ...fields } }))
+
+      const send = async () => {
+        if (owner !== account) throw new Error('signed out')
+        return client.userAPI.updateSettings(patch)
+      }
+      // A field is never on its way twice, or the server could keep the older of the two.
+      const earlier = keys.flatMap((k) => sending.get(k) ?? [])
+      const answer = earlier.length > 0 ? Promise.all(earlier).then(send) : send()
+      const settled = answer.then(() => undefined, () => undefined)
+      for (const k of keys) sending.set(k, settled)
+
       try {
-        const updated = await client.userAPI.updateSettings(patch)
-        const prefs = await clientPrefs(storage)
-        set({ settings: { ...updated, ...prefs } })
+        const updated = await answer
+        if (owner !== account) return
+        const settledKeys = patch.onboarding_done ? [...keys, 'onboarded_at'] : keys
+        Object.assign(confirmed, fields, pick(updated, settledKeys))
+        for (const k of settledKeys) savedSince.add(k)
+        set((state) => {
+          const { workout_layout, rest_enabled, rest_seconds_default } = state.settings
+          return {
+            settings: {
+              // Standing on defaults after a failed read: anything the server says is better.
+              ...(state.loadFailed ? { ...updated, workout_layout, rest_enabled, rest_seconds_default, ...pick(state.settings, [...newest.keys()]) } : state.settings),
+              ...pick(updated, mine()),
+              ...(patch.onboarding_done ? pick(updated, ['onboarded_at']) : {}),
+            },
+            ...(patch.onboarding_done ? { debugReplayOnboarding: false } : {}),
+          }
+        })
       } catch (err) {
-        // Restore only the keys this patch touched: anything else may have been
-        // changed by another action while the write was in flight.
-        const rollback = Object.fromEntries(
-          Object.keys(patch).map((k) => [k, before[k as keyof types.UserSettings]]),
-        ) as Partial<types.UserSettings>
-        set((state) => ({ settings: { ...state.settings, ...rollback } }))
+        if (owner === account) set((state) => ({ settings: { ...state.settings, ...pick(confirmed, mine()) } }))
         throw err
+      } finally {
+        if (owner === account) {
+          for (const k of mine()) newest.delete(k)
+          for (const k of keys) if (sending.get(k) === settled) sending.delete(k)
+        }
       }
     },
 
@@ -189,7 +301,14 @@ export function createSettingsStore(
     // until the next settings fetch returns. A gym-mode user who reaches the active
     // workout screen inside that window is stuck in the list layout for the whole
     // session, because that election is a mount-only effect and never re-runs.
-    reset: () =>
+    reset: () => {
+      // Whatever is still on its way belongs to the account that just left.
+      account++
+      confirmed = {}
+      newest.clear()
+      sending.clear()
+      savedSince.clear()
+      reading = null
       set((state) => ({
         settings: {
           ...BASE_DEFAULTS,
@@ -199,6 +318,9 @@ export function createSettingsStore(
         },
         loaded: false,
         loadFailed: false,
-      })),
+        onboardingGate: null,
+        debugReplayOnboarding: false,
+      }))
+    },
   }))
 }
