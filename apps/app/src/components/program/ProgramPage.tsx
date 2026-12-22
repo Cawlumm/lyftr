@@ -26,7 +26,7 @@ import { liftFigures } from '../train/words'
 import { ExercisePicker } from '../workouts/ExercisePicker'
 import { ReorderExercisesSheet } from '../workouts/ReorderExercisesSheet'
 import { SupersetList } from '../workouts/SupersetReadOnly'
-import { client, editQueues, lastTimesNow, useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { client, lastTimesNow, useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -35,6 +35,7 @@ import { useTheme } from '../../theme/useTheme'
 import { DayFromSheet } from './DayFromSheet'
 import { ExerciseSheet } from './ExerciseSheet'
 import { SuggestSheet } from './SuggestSheet'
+import { useDraftOrder } from '../../hooks/useDraftOrder'
 import { useProgramEdits } from './useProgramEdits'
 import { useRounds } from './useRounds'
 import { Wall } from './Wall'
@@ -78,6 +79,11 @@ export function ProgramPage({ id }: { id: number }) {
   const [confirming, setConfirming] = useState(false)
 
   useEffect(() => { void fetchSettings(); void syncBests() }, [fetchSettings, syncBests])
+
+  const shown = edits.doc?.days
+  const orderDayList = shown?.find((d) => d.key === picked) ?? shown?.[edits.doc!.current_day_index] ?? shown?.[0]
+  const rowOrder = useDraftOrder<EditRow>(orderDayList?.exercises ?? [], (next) => orderDayList && edits.change({ t: 'order', day: orderDayList.key, rows: next.map((r) => ({ key: r.key, group: r.superset_group ?? null })) }))
+  const dayOrder = useDraftOrder<EditDay>(shown ?? [], (next) => edits.change({ t: 'dayOrder', days: next.map((d) => d.key) }))
 
   const offer = useOffer(() => {}, (taken) => {
     const doc = edits.doc
@@ -129,7 +135,7 @@ export function ProgramPage({ id }: { id: number }) {
 
   // A change made while the new weights wait sends them first, so both are of one program.
   const change = (op: ProgramOp) => { offer.flush(); edits.change(op) }
-  const openRow = (key: string) => { offer.flush(); setOpen(key) }
+  const openRow = (key: string) => { if (!edits.busy) { offer.flush(); setOpen(key) } }
 
   const showMenu = (next: Menu) => () => setMenu(next)
   const programMenu = showMenu('program')
@@ -147,14 +153,14 @@ export function ProgramPage({ id }: { id: number }) {
   const renameDay = (next: string) => { if (next && day) change({ t: 'day', day: day.key, patch: { name: next } }) }
   const changeRow = (row: string, patch: Extract<ProgramOp, { t: 'row' }>['patch'], sets?: SetsDelta) => day && change({ t: 'row', day: day.key, row, patch, ...(sets ? { sets } : {}) })
   const removeRow = (row: string) => day && change({ t: 'removeRows', day: day.key, rows: [row] })
-  const moveDay = (from: number, to: number) => change({ t: 'dayOrder', days: moveItem(days, from, to).map((d) => d.key) })
+  const moveDay = (from: number, to: number) => dayOrder.move((list) => moveItem(list, from, to))
+  const moveRow = (from: number, to: number) => rowOrder.move((list) => normaliseSupersets(moveItem(list, from, to)))
   const addRows = (exercises: Exercise[]) => { setAdding(false); if (day) change({ t: 'addRows', day: day.key, rows: exercises.map(newRow) }) }
   const orderRows = (next: EditRow[]) => day && change({ t: 'order', day: day.key, rows: next.map((r) => ({ key: r.key, group: r.superset_group ?? null })) })
   const addDay = (rest: boolean, from?: ProgramDay | EditDay) => {
     const made = freshDay(from ?? { is_rest_day: rest }, days.length)
-    // The server copies a day in one request, when nothing of ours is still on its way to it.
-    const copyOf = editQueues.pending() === 0 ? from?.id : undefined
-    change({ t: 'addDay', day: made, at: days.length, ...(copyOf != null ? { copyOf } : {}) })
+    // A copy is the server's to make, of the day as it holds it.
+    change({ t: 'addDay', day: made, at: days.length, ...(from?.id != null ? { copyOf: from.id } : {}) })
     setPicked(made.key)
   }
   const newRow = (exercise: Exercise): EditRow => {
@@ -369,14 +375,16 @@ export function ProgramPage({ id }: { id: number }) {
       >
         <EditBanners edits={edits} waiting={t('programs.page.waiting')} />
         {message && !confirming ? <Alert variant="error" size="compact" className="mb-3">{message}</Alert> : null}
-        {wide ? (
-          <View className="flex-row items-start gap-14">
-            <View className="min-w-0 flex-1">{head}</View>
-            <View className="min-w-0 flex-1">{lower}</View>
-          </View>
-        ) : (
-          <View>{head}{lower}</View>
-        )}
+        <View aria-busy={edits.busy} style={edits.busy ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
+          {wide ? (
+            <View className="flex-row items-start gap-14">
+              <View className="min-w-0 flex-1">{head}</View>
+              <View className="min-w-0 flex-1">{lower}</View>
+            </View>
+          ) : (
+            <View>{head}{lower}</View>
+          )}
+        </View>
       </ScrollView>
       {!wide && button ? <View style={{ paddingTop: 8, paddingBottom: 8 + barInset }}>{button}</View> : null}
 
@@ -459,19 +467,19 @@ export function ProgramPage({ id }: { id: number }) {
 
       <ReorderExercisesSheet
         open={ordering === 'rows'}
-        names={rows.map((r) => r.exercise?.name ?? t('workouts.form.exerciseFallback'))}
-        rowKeys={rows.map((r) => r.key)}
-        groups={rows.map((r) => r.superset_group)}
-        onMove={(from, to) => orderRows(normaliseSupersets(moveItem(rows, from, to)))}
-        onClose={() => setOrdering(null)}
+        names={rowOrder.items.map((r) => r.exercise?.name ?? t('workouts.form.exerciseFallback'))}
+        rowKeys={rowOrder.items.map((r) => r.key)}
+        groups={rowOrder.items.map((r) => r.superset_group)}
+        onMove={moveRow}
+        onClose={() => { rowOrder.close(); setOrdering(null) }}
       />
       <ReorderExercisesSheet
         open={ordering === 'days'}
         title={t('programs.page.dayOrder')}
-        names={days.map((d, i) => dayLabel(d, i))}
-        rowKeys={days.map((d) => d.key)}
+        names={dayOrder.items.map((d, i) => dayLabel(d, i))}
+        rowKeys={dayOrder.items.map((d) => d.key)}
         onMove={moveDay}
-        onClose={() => setOrdering(null)}
+        onClose={() => { dayOrder.close(); setOrdering(null) }}
       />
       {adding && day ? (
         <ExercisePicker

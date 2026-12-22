@@ -29,6 +29,7 @@ import { ProgramDaySheet, type AddedDay } from './ProgramDaySheet'
 import { SetDisc } from './SetDisc'
 import { SetSheet, type SetTarget } from './SetSheet'
 import { ShareWorkout } from './ShareWorkout'
+import { useDraftOrder } from '../../../hooks/useDraftOrder'
 import { useWorkoutEdits } from './useWorkoutEdits'
 
 /** How long Undo stands. */
@@ -84,6 +85,8 @@ export function FinishedWorkout({ id }: { id: number }) {
     await client.programAPI.removeDay(made.programId, made.dayId)
     setMade(null)
   }, t('common.saveFailed'))
+
+  const order = useDraftOrder<EditExercise>(workout?.exercises ?? [], (next) => edits.change({ t: 'rows', rows: exerciseRows(next) }))
 
   const remove = useAsyncAction(async () => {
     // What is on its way goes first; what waits for signal goes with the workout.
@@ -166,7 +169,7 @@ export function FinishedWorkout({ id }: { id: number }) {
   }
 
   const rows = (next: EditExercise[]) => edits.change({ t: 'rows', rows: exerciseRows(next) })
-  const move = (from: number, to: number) => rows(normaliseSupersets(moveItem(workout.exercises, from, to)))
+  const move = (from: number, to: number) => order.move((list) => normaliseSupersets(moveItem(list, from, to)))
   const openOrder = () => setOrdering(true)
   const editExercise = (ex: string, patch: Extract<WorkoutChange, { t: 'exercise' }>['patch']) => edits.change({ t: 'exercise', ex, patch })
 
@@ -323,14 +326,16 @@ export function FinishedWorkout({ id }: { id: number }) {
             />
           </View>
         ) : null}
-        {wide ? (
-          <View className="flex-row items-start gap-14">
-            <View className="min-w-0 flex-1">{head}</View>
-            <View className="min-w-0 flex-1">{lifts}</View>
-          </View>
-        ) : (
-          <View>{head}{lifts}</View>
-        )}
+        <View aria-busy={edits.busy} style={edits.busy ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
+          {wide ? (
+            <View className="flex-row items-start gap-14">
+              <View className="min-w-0 flex-1">{head}</View>
+              <View className="min-w-0 flex-1">{lifts}</View>
+            </View>
+          ) : (
+            <View>{head}{lifts}</View>
+          )}
+        </View>
       </ScrollView>
       {!wide ? <View style={{ paddingTop: 8, paddingBottom: 8 + barInset }}>{againButton}</View> : null}
 
@@ -355,11 +360,11 @@ export function FinishedWorkout({ id }: { id: number }) {
       <DetailSheet detail={detail} workout={workout} onClose={() => setDetail(null)} onChange={changeInfo} onExercise={editExercise} />
       <ReorderExercisesSheet
         open={ordering}
-        names={workout.exercises.map((e) => e.exercise?.name ?? t('workouts.form.exerciseFallback'))}
-        rowKeys={workout.exercises.map((e) => e.key)}
-        groups={workout.exercises.map((e) => e.superset_group)}
+        names={order.items.map((e) => e.exercise?.name ?? t('workouts.form.exerciseFallback'))}
+        rowKeys={order.items.map((e) => e.key)}
+        groups={order.items.map((e) => e.superset_group)}
         onMove={move}
-        onClose={() => setOrdering(false)}
+        onClose={() => { order.close(); setOrdering(false) }}
       />
       {picking ? <ExercisePicker selectedIds={workout.exercises.map((e) => e.exercise_id)} onSelect={addExercise} onClose={() => setPicking(false)} /> : null}
       <ShareWorkout

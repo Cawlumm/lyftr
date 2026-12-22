@@ -1,14 +1,13 @@
-import { outboxVerdict } from '../client'
 import type {
   PlannedSet, Program, ProgramChange, ProgramDay, ProgramExercise, ProgramSet, UpdateProgramExerciseRequest, Workout,
 } from '../types'
 import { normaliseSupersets } from './supersets'
-import { EditError, rowKeys, whileSaving, type Named } from './rowKeys'
+import { EditError } from './edits'
 import { uuidV4 } from './uuid'
 
-// A program changed one part at a time. Rows are named by a `key` that outlives their ids: a row
-// just added has none yet, and a server with only the whole-program save gives every exercise a
-// new one. Weights are stored pounds.
+// A program changed. `ProgramOp` is anything a person does on its page, on rows named by `key`;
+// `ProgramField` is the part of it that may wait without signal: this field of this id is now this.
+// Everything else is made on the program as just read, and never kept. Weights are stored pounds.
 
 export type EditTarget = ProgramSet & { key: string }
 export type EditRow = Omit<ProgramExercise, 'sets'> & { key: string; sets: EditTarget[] }
@@ -37,8 +36,7 @@ export type ProgramOp =
   | { t: 'restoreRow'; day: string; row: EditRow; at: number; groups: Record<string, number | null> }
   /** The exercises in their order, each with its superset. */
   | { t: 'order'; day: string; rows: { key: string; group: number | null }[] }
-  /** A day and what it holds, a copy's included: every row carries the client_id it is sent under. */
-  /** `copyOf`: the day it copies, for the server to copy in one request. */
+  /** A new day; with `copyOf`, `day` shows what the server's copy of that day will hold. */
   | { t: 'addDay'; day: EditDay; at: number; copyOf?: number }
   /** `rows` are what a day had before it became a rest day: the whole-program save has to send them again. */
   | { t: 'day'; day: string; patch: { name?: string; is_rest_day?: boolean }; rows?: EditRow[] }
@@ -48,39 +46,16 @@ export type ProgramOp =
   /** Waiting new weights, by the key of their set. */
   | { t: 'resolve'; accept: string[]; dismiss: string[] }
 
-const allRows = (days: EditDay[]): [string, Named][] => days.flatMap((d) => [
-  ['d', d] as [string, Named],
-  ...d.exercises.flatMap((r) => [['r', r] as [string, Named], ...r.sets.map((s) => ['s', s] as [string, Named])]),
-])
+// A name for a row that does not depend on where it stands: the client_id it was added with, else its id.
+const keyed = <T extends { id?: number; client_id?: string }>(prefix: string, row: T): T & { key: string } =>
+  ({ ...row, key: row.client_id || `${prefix}${row.id}` })
 
-function editDay(day: ProgramDay, key: ReturnType<typeof rowKeys>): EditDay {
-  return {
-    ...day,
-    key: key('d', day),
-    exercises: (day.exercises ?? []).map((ex) => ({ ...ex, key: key('r', ex), sets: (ex.sets ?? []).map((s) => ({ ...s, key: key('s', s) })) })),
-  }
-}
+const editDay = (day: ProgramDay): EditDay => ({
+  ...keyed('d', day),
+  exercises: (day.exercises ?? []).map((ex) => ({ ...keyed('r', ex), sets: (ex.sets ?? []).map((s) => ({ ...s, key: `s${s.id}` })) })),
+})
 
-export function editableProgram(program: Program, held?: EditableProgram): EditableProgram {
-  const key = rowKeys(held ? allRows(held.days) : [])
-  return { ...program, days: (program.days ?? []).map((d) => editDay(d, key)) }
-}
-
-// The answer to a save of the whole of `sent`: the same rows in the same places, under new ids.
-function answered(program: Program, sent: EditableProgram): EditableProgram {
-  const read = editableProgram(program, sent)
-  return {
-    ...read,
-    days: read.days.map((d, i) => ({
-      ...d,
-      key: sent.days[i]?.key ?? d.key,
-      exercises: d.exercises.map((r, j) => {
-        const was = sent.days[i]?.exercises[j]
-        return { ...r, key: was?.key ?? r.key, sets: r.sets.map((s, k) => ({ ...s, key: was?.sets[k]?.key ?? s.key })) }
-      }),
-    })),
-  }
-}
+export const editableProgram = (program: Program): EditableProgram => ({ ...program, days: (program.days ?? []).map(editDay) })
 
 /** A day to add that holds what `from` holds, every row new. */
 export function freshDay(from: Partial<Pick<ProgramDay, 'name' | 'is_rest_day'>> & { exercises?: ProgramDay['exercises'] | EditRow[] }, at: number): EditDay {
@@ -199,25 +174,6 @@ export function applyProgramOp(p: EditableProgram, op: ProgramOp): EditableProgr
   }
 }
 
-/** Whether `next` changes what `was` did. */
-export const sameProgramRow = (was: ProgramOp, next: ProgramOp): boolean => {
-  const at = (op: ProgramOp): string => {
-    switch (op.t) {
-      case 'info': return 'info'
-      case 'row': return `${op.day}:${op.row}`
-      case 'restoreRow': return `${op.day}:${op.row.key}`
-      case 'removeRows': return `${op.day}:${op.rows.join()}`
-      case 'addRows': return `${op.day}:${op.rows.map((r) => r.key).join()}`
-      case 'order': return `${op.day}:order`
-      case 'addDay': case 'restoreDay': return op.day.key
-      case 'day': case 'removeDay': return op.day
-      case 'dayOrder': return 'days'
-      case 'resolve': return [...op.accept, ...op.dismiss].join()
-    }
-  }
-  return at(was) === at(next)
-}
-
 /** What takes a change back; null when nothing does (a waiting weight is gone once answered). */
 export function undoOfProgramOp(p: EditableProgram, op: ProgramOp): ProgramOp | null {
   const day = 'day' in op && typeof op.day === 'string' ? p.days.find((d) => d.key === op.day) : undefined
@@ -244,7 +200,6 @@ export function undoOfProgramOp(p: EditableProgram, op: ProgramOp): ProgramOp | 
       const at = day?.exercises.findIndex((r) => r.key === op.rows[0]) ?? -1
       if (!day || at < 0) return null
       const row = day.exercises[at]
-      if (row.id == null) return { t: 'addRows', day: op.day, rows: [freshRow(row)], at }
       return { t: 'restoreRow', day: op.day, row, at, groups: Object.fromEntries(day.exercises.map((r) => [r.key, r.superset_group ?? null])) }
     }
     case 'order': return day ? { t: 'order', day: op.day, rows: day.exercises.map((r) => ({ key: r.key, group: r.superset_group ?? null })) } : null
@@ -260,8 +215,7 @@ export function undoOfProgramOp(p: EditableProgram, op: ProgramOp): ProgramOp | 
     }
     case 'removeDay': {
       const at = p.days.findIndex((d) => d.key === op.day)
-      if (at < 0) return null
-      return p.days[at].id == null ? { t: 'addDay', day: freshDay(p.days[at], at), at } : { t: 'restoreDay', day: p.days[at], at }
+      return at < 0 ? null : { t: 'restoreDay', day: p.days[at], at }
     }
     case 'dayOrder': return { t: 'dayOrder', days: p.days.map((d) => d.key) }
     default: return null
@@ -343,42 +297,15 @@ const newRowRequest = (r: EditRow) => ({
   client_id: r.key, exercise_id: r.exercise_id, notes: r.notes ?? '', rest_seconds: r.rest_seconds, sets: r.sets.map(planned),
 })
 
-// An answer names only the days it changed. `sent` is the program as it should now read.
-function merge(sent: EditableProgram, confirmed: EditableProgram, c: ProgramChange): EditableProgram {
-  const key = rowKeys([...allRows(confirmed.days), ...allRows(sent.days)])
+// An answer names only the days it changed.
+function merge(before: EditableProgram, c: ProgramChange): EditableProgram {
   const days = c.day_ids.flatMap((id) => {
     const changed = c.days.find((d) => d.id === id)
-    if (changed) return [editDay(changed, key)]
-    const held = confirmed.days.find((d) => d.id === id)
+    if (changed) return [editDay(changed)]
+    const held = before.days.find((d) => d.id === id)
     return held ? [held] : []
   })
-  return { ...confirmed, name: c.name, notes: c.notes, current_day_index: c.current_day_index, done_day_ids: c.done_day_ids, days }
-}
-
-// Whether what a change is about is still there. A removal of what is gone has nothing left to do.
-function lacks(p: EditableProgram, op: ProgramOp): boolean {
-  if (op.t !== 'row' && op.t !== 'day' && op.t !== 'addRows' && op.t !== 'restoreRow' && op.t !== 'order') return false
-  const day = p.days.find((d) => d.key === op.day)
-  if (op.t !== 'row') return !day
-  const row = day?.exercises.find((r) => r.key === op.row)
-  return !row || Object.keys(op.sets?.edit ?? {}).some((key) => !row.sets.some((s) => s.key === key))
-}
-
-// A set added here whose answer was lost is on the server already: one that was not known before and
-// asks for the same is taken for it, not added twice.
-function claimAdded(now: EditableProgram, known: EditableProgram, op: ProgramOp): EditableProgram {
-  if (op.t !== 'row' || !op.sets?.add.length) return now
-  const ids = new Set(known.days.flatMap((d) => d.exercises).flatMap((r) => r.sets).map((s) => s.id))
-  return onRows(now, op.day, (rows) => rows.map((r) => {
-    if (r.key !== op.row) return r
-    const sets = [...r.sets]
-    for (const { set } of op.sets!.add) {
-      if (sets.some((s) => s.key === set.key)) continue
-      const at = sets.findIndex((s) => s.id != null && !ids.has(s.id) && sameTargets(s, set))
-      if (at >= 0) sets[at] = { ...sets[at], key: set.key }
-    }
-    return { ...r, sets }
-  }))
+  return { ...before, name: c.name, notes: c.notes, current_day_index: c.current_day_index, done_day_ids: c.done_day_ids, days }
 }
 
 // What a set sends: a set the server has keeps every target not named, and with it its waiting weight.
@@ -389,22 +316,82 @@ function setRequest(set: EditTarget, was: EditTarget | undefined): PlannedSet {
   return out
 }
 
-/**
- * One change sent, answering the server's copy. Without the one-part requests (`parts` false) the
- * program is read first, the change made to what it holds now, and the whole of it saved.
- */
-export async function sendProgramOp(api: ProgramEditApi, confirmed: EditableProgram, op: ProgramOp, parts: boolean): Promise<EditableProgram> {
-  const id = confirmed.id
-  const whole = !parts && op.t !== 'resolve'
-  // The server takes a list of sets whole, so a change of sets is made on the list it holds now.
-  let now = whole || (op.t === 'row' && op.sets) ? editableProgram(await api.get(id), confirmed) : confirmed
-  now = claimAdded(now, confirmed, op)
-  if (lacks(now, op)) throw new EditError('row')
-  const after = applyProgramOp(now, op)
-  if (whole) return answered(await whileSaving(api.update(id, programRequest(after))), after)
+// ---- what may wait without signal
 
+export type ProgramField =
+  | { t: 'info'; patch: { name?: string; notes?: string } }
+  | { t: 'day'; day: number; patch: { name: string } }
+  | { t: 'row'; day: number; row: number; patch: { notes?: string; rest_seconds?: number } }
+  | { t: 'set'; day: number; row: number; set: number; patch: Partial<Record<Target, number>> }
+
+/** An op as the field changes that may wait, and what is left of it, which needs signal. */
+export function splitProgramOp(p: EditableProgram, op: ProgramOp): { fields: ProgramField[]; rest: ProgramOp | null } {
+  const none = { fields: [], rest: op }
+  if (op.t === 'info') return { fields: [op], rest: null }
+  if (op.t === 'day') {
+    const id = p.days.find((d) => d.key === op.day)?.id
+    return id != null && op.patch.name !== undefined && op.patch.is_rest_day === undefined ? { fields: [{ t: 'day', day: id, patch: { name: op.patch.name } }], rest: null } : none
+  }
+  if (op.t !== 'row' || op.patch.exercise_id !== undefined) return none
+  const day = p.days.find((d) => d.key === op.day)
+  const row = day?.exercises.find((r) => r.key === op.row)
+  if (day?.id == null || row?.id == null) return none
+  const at = { day: day.id, row: row.id }
+  const fields: ProgramField[] = Object.keys(op.patch).length ? [{ t: 'row', ...at, patch: op.patch as { notes?: string; rest_seconds?: number } }] : []
+  const edit: SetsDelta['edit'] = {}
+  for (const [key, patch] of Object.entries(op.sets?.edit ?? {})) {
+    const set = row.sets.find((s) => s.key === key)?.id
+    if (set != null) fields.push({ t: 'set', ...at, set, patch })
+    else edit[key] = patch
+  }
+  const listed = op.sets && (op.sets.add.length || op.sets.remove.length || Object.keys(edit).length)
+  return { fields, rest: listed ? { t: 'row', day: op.day, row: op.row, patch: {}, sets: { ...op.sets!, edit } } : null }
+}
+
+const onDayId = (p: EditableProgram, id: number, fn: (d: EditDay) => EditDay): EditableProgram => ({ ...p, days: p.days.map((d) => (d.id === id ? fn(d) : d)) })
+const onRowId = (p: EditableProgram, day: number, row: number, fn: (r: EditRow) => EditRow): EditableProgram =>
+  onDayId(p, day, (d) => ({ ...d, exercises: d.exercises.map((r) => (r.id === row ? fn(r) : r)) }))
+
+export function applyProgramField(p: EditableProgram, c: ProgramField): EditableProgram {
+  switch (c.t) {
+    case 'info': return { ...p, ...c.patch }
+    case 'day': return onDayId(p, c.day, (d) => ({ ...d, ...c.patch }))
+    case 'row': return onRowId(p, c.day, c.row, (r) => ({ ...r, ...c.patch }))
+    case 'set': return onRowId(p, c.day, c.row, (r) => ({ ...r, sets: r.sets.map((s) => (s.id === c.set ? withoutOffer({ ...s, ...c.patch }) : s)) }))
+  }
+}
+
+export async function sendProgramField(api: ProgramEditApi, confirmed: EditableProgram, c: ProgramField): Promise<EditableProgram> {
+  const id = confirmed.id
+  switch (c.t) {
+    case 'info': return merge(confirmed, await api.updateInfo(id, c.patch))
+    case 'day': return merge(confirmed, await api.updateDay(id, c.day, c.patch))
+    case 'row': return merge(confirmed, await api.updateExercise(id, c.day, c.row, c.patch))
+    case 'set': {
+      // The server takes an exercise's sets as one list, so it is made of the list it holds now.
+      const now = editableProgram(await api.get(id))
+      const sets = now.days.find((d) => d.id === c.day)?.exercises.find((r) => r.id === c.row)?.sets
+      if (!sets?.some((s) => s.id === c.set)) throw new EditError('row')
+      // A set named by its id alone keeps what it has.
+      return merge(now, await api.updateExercise(id, c.day, c.row, { sets: sets.map((s) => (s.id === c.set ? { id: s.id, ...c.patch } : { id: s.id })) }))
+    }
+  }
+}
+
+// ---- what needs signal
+
+/** Makes `op` on `now`, the program as just read, and answers the server's copy. Without the
+ *  one-part requests (`parts` false) the whole program is saved. */
+export async function sendProgramOp(api: ProgramEditApi, now: EditableProgram, op: ProgramOp, parts: boolean): Promise<EditableProgram> {
+  const id = now.id
   const day = 'day' in op && typeof op.day === 'string' ? now.days.find((d) => d.key === op.day) : undefined
-  const answer = (c: ProgramChange) => merge(after, now, c)
+  const row = op.t === 'row' ? day?.exercises.find((r) => r.key === op.row) : undefined
+  // Gone elsewhere since it was asked for.
+  if ((op.t === 'row' && !row) || ((op.t === 'day' || op.t === 'addRows' || op.t === 'order' || op.t === 'restoreRow') && !day)) throw new EditError('row')
+  const after = applyProgramOp(now, op)
+  if (!parts && op.t !== 'resolve') return editableProgram(await api.update(id, programRequest(after)))
+
+  const answer = (c: ProgramChange) => merge(now, c)
   switch (op.t) {
     case 'resolve': {
       const ids = (keys: string[]) => now.days.flatMap((d) => d.exercises).flatMap((r) => r.sets)
@@ -412,32 +399,14 @@ export async function sendProgramOp(api: ProgramEditApi, confirmed: EditableProg
       const data = { accept: ids(op.accept), dismiss: ids(op.dismiss) }
       // Answered already.
       if (!data.accept.length && !data.dismiss.length) return now
-      return editableProgram(await api.resolveSuggestions(id, data), now)
+      return editableProgram(await api.resolveSuggestions(id, data))
     }
     case 'info': return answer(await api.updateInfo(id, op.patch))
     case 'dayOrder': return answer(await api.orderDays(id, inOrder(now.days, op.days).flatMap((d) => (d.id != null ? [d.id] : []))))
-    case 'addDay': {
-      const added = await api.addDay(id, {
-        client_id: op.day.key, name: op.day.name || undefined, is_rest_day: op.day.is_rest_day, position: op.at,
-        ...(op.copyOf != null ? { copy_of: op.copyOf } : {}),
-      })
-      let next = answer(added)
-      if (op.copyOf != null || !op.day.exercises.length || op.day.is_rest_day) return next
-      // An id already used adds nothing and names no day: it is read.
-      const made = next.days.find((d) => d.key === op.day.key) ?? (next = editableProgram(await api.get(id), next)).days.find((d) => d.key === op.day.key)
-      if (made?.id == null) throw new EditError('row')
-      try {
-        next = merge(after, next, await api.addExercises(id, made.id, { exercises: op.day.exercises.map(newRowRequest) }))
-        const rows = next.days.find((d) => d.id === made.id)?.exercises ?? []
-        const groups = new Map(op.day.exercises.map((r) => [r.key, r.superset_group ?? null]))
-        if (rows.every((r) => (r.superset_group ?? null) === (groups.get(r.key) ?? null))) return next
-        return merge(after, next, await api.orderExercises(id, made.id, rows.map((r) => ({ id: r.id!, superset_group: groups.get(r.key) ?? null }))))
-      } catch (err) {
-        // Refused, not merely unheard: an empty day of that name would stand for nothing.
-        if (outboxVerdict(err) === 'rejected') await api.removeDay(id, made.id).catch(() => {})
-        throw err
-      }
-    }
+    case 'addDay': return answer(await api.addDay(id, {
+      client_id: op.day.key, name: op.day.name || undefined, is_rest_day: op.day.is_rest_day, position: op.at,
+      ...(op.copyOf != null ? { copy_of: op.copyOf } : {}),
+    }))
     case 'day': return answer(await api.updateDay(id, day!.id!, op.patch))
     case 'removeDay': return day?.id == null ? now : answer(await api.removeDay(id, day.id))
     case 'restoreDay': return answer(await api.restoreDay(id, op.day.id!))
@@ -445,33 +414,29 @@ export async function sendProgramOp(api: ProgramEditApi, confirmed: EditableProg
     case 'removeRows': {
       let next = now
       for (const key of op.rows) {
-        const row = day?.exercises.find((r) => r.key === key)
-        if (row?.id != null) next = merge(after, next, await api.removeExercise(id, day!.id!, row.id))
+        const gone = day?.exercises.find((r) => r.key === key)
+        if (gone?.id != null) next = merge(next, await api.removeExercise(id, day!.id!, gone.id))
       }
       return next
     }
     case 'restoreRow': {
-      const restored = merge(after, now, await api.restoreExercise(id, day!.id!, op.row.id!))
+      const restored = answer(await api.restoreExercise(id, day!.id!, op.row.id!))
       // The neighbours' superset labels were taken by the removal.
       const rows = restored.days.find((d) => d.id === day!.id)?.exercises ?? []
       if (rows.every((r) => !(r.key in op.groups) || (r.superset_group ?? null) === op.groups[r.key])) return restored
-      return merge(after, restored, await api.orderExercises(id, day!.id!, rows.flatMap((r) => (r.id != null ? [{ id: r.id, superset_group: r.key in op.groups ? op.groups[r.key] : r.superset_group ?? null }] : []))))
+      return merge(restored, await api.orderExercises(id, day!.id!, rows.flatMap((r) => (r.id != null ? [{ id: r.id, superset_group: r.key in op.groups ? op.groups[r.key] : r.superset_group ?? null }] : []))))
     }
     case 'order': {
       const rows = after.days.find((d) => d.key === op.day)!.exercises
       return answer(await api.orderExercises(id, day!.id!, rows.flatMap((r) => (r.id != null ? [{ id: r.id, superset_group: r.superset_group ?? null }] : []))))
     }
     case 'row': {
-      const row = day!.exercises.find((r) => r.key === op.row)!
       const { exercise: _exercise, sets, ...fields } = op.patch
       const data: UpdateProgramExerciseRequest = { ...fields }
       const next = after.days.find((d) => d.key === op.day)!.exercises.find((r) => r.key === op.row)!
       // A swap gives the row new sets, so none of the old ids are named.
-      if (sets || op.sets) data.sets = next.sets.map((s) => setRequest(s, op.patch.exercise_id === undefined ? row.sets.find((o) => o.key === s.key) : undefined))
-      const merged = answer(await api.updateExercise(id, day!.id!, row.id!, data))
-      if (!data.sets) return merged
-      // The answer to this row's whole list of sets: in the order sent, a new one under its name.
-      return onRows(merged, op.day, (rows) => rows.map((r) => (r.key === op.row ? { ...r, sets: r.sets.map((s, i) => ({ ...s, key: next.sets[i]?.key ?? s.key })) } : r)))
+      if (sets || op.sets) data.sets = next.sets.map((s) => setRequest(s, op.patch.exercise_id === undefined ? row!.sets.find((o) => o.key === s.key) : undefined))
+      return answer(await api.updateExercise(id, day!.id!, row!.id!, data))
     }
   }
 }

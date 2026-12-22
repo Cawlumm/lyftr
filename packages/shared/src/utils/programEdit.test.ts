@@ -1,9 +1,8 @@
 import type { Program, ProgramChange } from '../types'
 import {
-  applyProgramOp, editableProgram, sameProgramRow, sendProgramOp, setsDelta, undoOfProgramOp,
+  applyProgramField, editableProgram, freshDay, sendProgramField, sendProgramOp, setsDelta, splitProgramOp, undoOfProgramOp,
   type EditableProgram, type ProgramEditApi, type ProgramOp,
 } from './programEdit'
-import { createEditQueues, type EditQueue } from '../stores/editQueues'
 
 const ex = (id: number, name: string) => ({ id, name, muscle_group: 'chest', tracking_type: 'weight_reps' })
 const set = (id: number, weight = 100) => ({ id, set_number: 1, target_reps: 8, target_weight: weight })
@@ -60,187 +59,107 @@ function fakeServer() {
   return { api, calls, now: () => p }
 }
 
-const phone = () => {
-  let kept: string | null = null
-  return { get: async () => kept, set: async (_k: string, v: string) => { kept = v }, remove: async () => { kept = null } }
-}
-const me = { user_id: 1, server_url: '' }
-
-function queueOf(api: ProgramEditApi, parts: boolean): EditQueue<EditableProgram, ProgramOp> {
-  const queues = createEditQueues({
-    storage: phone(),
-    owner: () => me,
-    kinds: { program: { apply: applyProgramOp, same: sameProgramRow, whole: () => !parts, send: (doc: EditableProgram, op: ProgramOp) => sendProgramOp(api, doc, op, parts) } },
-  })
-  return queues.open<EditableProgram, ProgramOp>('program', 3, editableProgram(program()), parts)!
-}
-
 const names = (p: EditableProgram, d = 0) => p.days[d].exercises.map((r) => r.exercise_id)
 const reps = (p: EditableProgram, at: number, value: number): ProgramOp => {
   const row = p.days[0].exercises[at]
   return { t: 'row', day: p.days[0].key, row: row.key, patch: {}, sets: setsDelta(row.sets, row.sets.map((s) => ({ ...s, target_reps: value })))! }
 }
 
-describe('a program changed one part at a time', () => {
-  it('sends two quick changes in the order made, and the last word wins', async () => {
+const at = (p: EditableProgram, i: number) => p.days[0].exercises[i]
+const editReps = (p: EditableProgram, i: number, value: number): ProgramOp => {
+  const row = at(p, i)
+  return { t: 'row', day: p.days[0].key, row: row.key, patch: {}, sets: setsDelta(row.sets, row.sets.map((s) => ({ ...s, target_reps: value })))! }
+}
+const moreSet = (p: EditableProgram): ProgramOp => {
+  const row = at(p, 0)
+  return { t: 'row', day: p.days[0].key, row: row.key, patch: {}, sets: setsDelta(row.sets, [...row.sets, { key: 'more', set_number: 2, target_reps: 3, target_weight: 100 }])! }
+}
+const start = () => editableProgram(program())
+
+describe('what may wait without signal', () => {
+  it('is each field of each id of a sheet, and a name; what adds or removes a set is left over', () => {
+    const p = start()
+    const row = at(p, 0)
+    const op: ProgramOp = { t: 'row', day: p.days[0].key, row: row.key, patch: { rest_seconds: 120 }, sets: { edit: { [row.sets[0].key]: { target_reps: 5 } }, add: [{ at: 1, set: { key: 'n', set_number: 2, target_reps: 3, target_weight: 1 } }], remove: [] } }
+    expect(splitProgramOp(p, op)).toEqual({
+      fields: [{ t: 'row', day: 1, row: 1, patch: { rest_seconds: 120 } }, { t: 'set', day: 1, row: 1, set: 10, patch: { target_reps: 5 } }],
+      rest: { t: 'row', day: p.days[0].key, row: row.key, patch: {}, sets: { edit: {}, add: (op as { sets: { add: unknown[] } }).sets.add, remove: [] } },
+    })
+    expect(splitProgramOp(p, { t: 'info', patch: { name: 'A' } }).rest).toBeNull()
+    expect(splitProgramOp(p, { t: 'day', day: p.days[0].key, patch: { name: 'A' } })).toEqual({ fields: [{ t: 'day', day: 1, patch: { name: 'A' } }], rest: null })
+  })
+
+  it.each([
+    ['a free day', (p: EditableProgram): ProgramOp => ({ t: 'day', day: p.days[0].key, patch: { is_rest_day: true } })],
+    ['a removed day', (p: EditableProgram): ProgramOp => ({ t: 'removeDay', day: p.days[0].key })],
+    ['a new order', (p: EditableProgram): ProgramOp => ({ t: 'order', day: p.days[0].key, rows: [] })],
+    ['a removed exercise', (p: EditableProgram): ProgramOp => ({ t: 'removeRows', day: p.days[0].key, rows: [at(p, 0).key] })],
+    ['a swap', (p: EditableProgram): ProgramOp => ({ t: 'row', day: p.days[0].key, row: at(p, 0).key, patch: { exercise_id: 9 } })],
+    ['accepted weights', (): ProgramOp => ({ t: 'resolve', accept: ['s10'], dismiss: [] })],
+  ])('is not %s', (_name, op) => {
+    const made = op(start())
+    expect(splitProgramOp(start(), made)).toEqual({ fields: [], rest: made })
+  })
+
+  it('sends one set as it is now beside the others named by id alone, so their values stay', async () => {
     const { api, calls, now } = fakeServer()
-    const q = queueOf(api, true)
-    q.push(reps(q.state().view, 0, 9))
-    q.push(reps(q.state().view, 0, 10))
-    expect(q.state().view.days[0].exercises[0].sets[0].target_reps).toBe(10)
-    await q.settled()
-    expect(calls.map((c) => (c[3] as { sets: { target_reps: number }[] }).sets[0].target_reps)).toEqual([9, 10])
-    expect(now().days[0].exercises[0].sets[0].target_reps).toBe(10)
+    now().days[0].exercises[0].sets.push(set(11, 140) as never)
+    const field = { t: 'set', day: 1, row: 1, set: 10, patch: { target_weight: 190 } } as const
+    expect(applyProgramField(start(), field).days[0].exercises[0].sets[0].target_weight).toBe(190)
+    await sendProgramField(api, start(), field)
+    expect(calls[0][3]).toEqual({ sets: [{ id: 10, target_weight: 190 }, { id: 11 }] })
   })
 
-  it('names only what changed, so another set keeps its waiting weight', async () => {
+  it('says so when the set it is for is gone', async () => {
     const { api, calls } = fakeServer()
-    const q = queueOf(api, true)
-    const view = q.state().view
-    const r = view.days[0].exercises[0]
-    const more = { key: 'more', set_number: 2, target_reps: 8, target_weight: 100 }
-    q.push({ t: 'row', day: view.days[0].key, row: r.key, patch: { rest_seconds: 120 }, sets: { edit: {}, add: [{ at: 1, set: more }], remove: [] } })
-    // Before any answer: the page keeps the waiting weight too.
-    expect(q.state().view.days[0].exercises[0].sets[0].suggested_weight).toBe(105)
-    await q.settled()
-    expect(calls[0][3]).toEqual({ rest_seconds: 120, sets: [{ id: 10 }, { target_reps: 8, target_weight: 100, target_duration: 0, target_distance: 0 }] })
-    expect(q.state().view.days[0].exercises[0].sets[0].suggested_weight).toBe(105)
+    await expect(sendProgramField(api, start(), { t: 'set', day: 1, row: 1, set: 99, patch: {} })).rejects.toMatchObject({ edit: 'row' })
+    expect(calls).toEqual([])
+  })
+})
+
+describe('what needs signal', () => {
+  it('adds a set to the list as it was just read, keeping what another device changed', async () => {
+    const { api, calls, now } = fakeServer()
+    const op = moreSet(start())
+    now().days[0].exercises[0].sets[0].target_weight = 140
+    const made = await sendProgramOp(api, editableProgram(now()), op, true)
+    expect(calls[0][3]).toEqual({ sets: [{ id: 10 }, { target_reps: 3, target_weight: 100, target_duration: 0, target_distance: 0 }] })
+    expect(made.days[0].exercises[0].sets.map((s) => s.target_weight)).toEqual([140, 100])
   })
 
-  it('puts a refused change back and says why', async () => {
+  it.each([true, false])('gives back a removed exercise in its place (one-part requests: %s)', async (parts) => {
     const { api } = fakeServer()
-    const refused = { response: { status: 422, data: { error: 'no', code: 'INVALID' } } }
-    api.updateExercise = async () => { throw refused }
-    const q = queueOf(api, true)
-    q.push(reps(q.state().view, 1, 3))
-    await q.settled()
-    expect(q.state().view.days[0].exercises[1].sets[0].target_reps).toBe(8)
-    expect(q.state().failure).toEqual(refused)
+    const remove: ProgramOp = { t: 'removeRows', day: 'd1', rows: ['r2'] }
+    const back = undoOfProgramOp(start(), remove)!
+    const gone = await sendProgramOp(api, start(), remove, parts)
+    expect(names(gone)).toEqual([1])
+    expect(names(await sendProgramOp(api, gone, back, parts))).toEqual([1, 2])
   })
 
-  it('keeps changes without signal and sends them in order when it is back', async () => {
-    const { api, calls, now } = fakeServer()
-    const real = api.updateInfo
-    api.updateInfo = async () => { throw new Error('offline') }
-    const q = queueOf(api, true)
-    q.push({ t: 'info', patch: { name: 'A' } })
-    q.push({ t: 'info', patch: { name: 'B' } })
-    await q.settled()
-    expect(q.state()).toMatchObject({ waiting: true, pending: 2 })
-    expect(q.state().view.name).toBe('B')
-    api.updateInfo = real
-    q.retry()
-    await q.settled()
-    expect(calls.map((c) => c[1])).toEqual([{ name: 'A' }, { name: 'B' }])
-    expect(now().name).toBe('B')
-  })
-
-  it.each([true, false])('gives back a removed exercise in its place with its superset (one-part requests: %s)', async (parts) => {
+  it('copies a day in the server’s one request', async () => {
     const { api, calls } = fakeServer()
-    const q = queueOf(api, parts)
-    const day = q.state().view.days[0].key
-    q.push({ t: 'order', day, rows: q.state().view.days[0].exercises.map((r) => ({ key: r.key, group: 1 })) })
-    await q.settled()
-    const remove: ProgramOp = { t: 'removeRows', day, rows: [q.state().view.days[0].exercises[1].key] }
-    const back = undoOfProgramOp(q.state().view, remove)!
-    q.push(remove)
-    await q.settled()
-    expect(names(q.state().view)).toEqual([1])
-    q.push(back)
-    await q.settled()
-    expect(q.state().failure).toBeNull()
-    expect(names(q.state().view)).toEqual([1, 2])
-    expect(q.state().view.days[0].exercises.map((r) => r.superset_group)).toEqual([1, 1])
-    expect(calls.map((c) => c[0])).toContain(parts ? 'restoreExercise' : 'update')
+    await sendProgramOp(api, start(), { t: 'addDay', day: freshDay(start().days[0], 2), at: 2, copyOf: 1 }, true)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][1]).toMatchObject({ copy_of: 1, position: 2 })
   })
 
-  it('gives back a removed day with its ids', async () => {
+  it('saves the whole program on an old server, with every day named', async () => {
     const { api, calls } = fakeServer()
-    const q = queueOf(api, true)
-    const remove: ProgramOp = { t: 'removeDay', day: q.state().view.days[0].key }
-    const back = undoOfProgramOp(q.state().view, remove)!
-    q.push(remove)
-    q.push(back)
-    await q.settled()
-    expect(calls.map((c) => c.slice(0, 2))).toEqual([['removeDay', 1], ['restoreDay', 1]])
-    expect(q.state().view.days.map((d) => d.id)).toEqual([1, 2])
-  })
-
-  it('gives a day its exercises again after being made a free day, on an old server', async () => {
-    const { api, now } = fakeServer()
-    const q = queueOf(api, false)
-    const op: ProgramOp = { t: 'day', day: q.state().view.days[0].key, patch: { is_rest_day: true } }
-    const back = undoOfProgramOp(q.state().view, op)!
-    q.push(op)
-    await q.settled()
-    expect(now().days[0].exercises).toEqual([])
-    q.push(back)
-    await q.settled()
-    expect(now().days[0].exercises.map((r) => r.exercise_id)).toEqual([1, 2])
-  })
-
-  it('changes a row added a moment ago, before it had an id', async () => {
-    const { api, calls } = fakeServer()
-    const q = queueOf(api, true)
-    const day = q.state().view.days[0].key
-    q.push({ t: 'addRows', day, rows: [{ key: 'new', client_id: 'new', exercise_id: 9, exercise: ex(9, 'E9') as never, sets: [{ key: 'n1', set_number: 1, target_reps: 10, target_weight: 0 }] }] })
-    q.push({ t: 'row', day, row: 'new', patch: { notes: 'slow' } })
-    await q.settled()
-    // The key goes along, so a repeated request adds nothing twice.
-    expect(calls[0][2]).toMatchObject({ exercises: [{ client_id: 'new' }] })
-    const last = calls[calls.length - 1]
-    expect(last.slice(0, 2)).toEqual(['updateExercise', 1])
-    expect(q.state().view.days[0].exercises.map((r) => r.key)).toContain('new')
-    expect(q.state().view.days[0].exercises[2].notes).toBe('slow')
-  })
-
-  it('saves the whole program on an old server, weights in pounds, with every day named', async () => {
-    const { api, calls } = fakeServer()
-    const q = queueOf(api, false)
-    q.push({ t: 'info', patch: { name: 'New' } })
-    await q.settled()
+    await sendProgramOp(api, start(), { t: 'info', patch: { name: 'New' } }, false)
     expect(calls[0][1]).toMatchObject({ name: 'New', day_ids_known: true, days: [{ id: 1 }, { id: 2 }] })
   })
 
   it('takes a waiting weight by the id of its set', async () => {
     const { api, calls } = fakeServer()
-    const q = queueOf(api, true)
-    const s = q.state().view.days[0].exercises[0].sets[0]
-    q.push({ t: 'resolve', accept: [s.key], dismiss: [] })
-    expect(q.state().view.days[0].exercises[0].sets[0].target_weight).toBe(105)
-    await q.settled()
+    await sendProgramOp(api, start(), { t: 'resolve', accept: ['s10'], dismiss: [] }, true)
     expect(calls[0]).toEqual(['resolve', { accept: [10], dismiss: [] }])
   })
 
-  it.each([
-    ['exercise', (q: ReturnType<typeof queueOf>): [ProgramOp, ProgramOp] => {
-      const day = q.state().view.days[0].key
-      const add: ProgramOp = { t: 'addRows', day, rows: [{ key: 'new', client_id: 'new', exercise_id: 9, exercise: ex(9, 'E9') as never, sets: [{ key: 'n1', set_number: 1, target_reps: 10, target_weight: 0 }] }] }
-      return [add, { t: 'removeRows', day, rows: ['new'] }]
-    }],
-    ['day', (): [ProgramOp, ProgramOp] => {
-      const day = { key: 'd', client_id: 'd', order_index: 2, is_rest_day: false, name: 'Legs', exercises: [] }
-      return [{ t: 'addDay', day, at: 2 }, { t: 'removeDay', day: 'd' }]
-    }],
-  ])('gives back a new %s removed before it was sent', async (what, ops) => {
-    const { api, now } = fakeServer()
-    const real = api.addDay
-    const realAdd = api.addExercises
-    api.addDay = async () => { throw new Error('offline') }
-    api.addExercises = async () => { throw new Error('offline') }
-    const q = queueOf(api, true)
-    const [add, remove] = ops(q)
-    q.push(add)
-    const back = undoOfProgramOp(q.state().view, remove)!
-    q.push(remove)
-    q.push(back)
-    await q.settled()
-    api.addDay = real
-    api.addExercises = realAdd
-    q.retry()
-    await q.settled()
-    expect(q.state().pending).toBe(0)
-    if (what === 'day') expect(now().days.map((d) => d.name)).toEqual(['Push', 'Pull', 'Legs'])
-    else expect(now().days[0].exercises.map((r) => r.exercise_id)).toEqual([1, 2, 9])
+  it('says so for a row another device removed', async () => {
+    const { api, calls, now } = fakeServer()
+    const op = editReps(start(), 1, 3)
+    now().days[0].exercises.pop()
+    await expect(sendProgramOp(api, editableProgram(now()), op, true)).rejects.toMatchObject({ edit: 'row' })
+    expect(calls).toEqual([])
   })
 })

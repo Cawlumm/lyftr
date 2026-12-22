@@ -29,8 +29,8 @@ import {
   type LastTimes,
   type OutboxEntry,
   type SessionOwner,
-  applyProgramOp, applyWorkoutChange, createEditQueues, editableProgram, editableWorkout, sameProgramRow, sameWorkoutRow, savesWhole, sendProgramOp, sendWorkoutChange,
-  type ProgramEditApi, type ProgramOp,
+  applyProgramField, applyWorkoutField, createEditQueues, sendProgramField, sendWorkoutField,
+  type ProgramEditApi,
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -227,13 +227,9 @@ export const editQueues = createEditQueues({
   // Nobody signed in is an owner of its own (0), so a page always has a queue and no one's is it.
   owner: () => ({ user_id: useAuthStore.getState().user?.id ?? 0, server_url: useServerStore.getState().serverUrl }),
   tabs: Platform.OS === 'web',
-  ask: async (kind) => {
-    const answer = await testServerConnection(useServerStore.getState().serverUrl)
-    return answer.ok ? !!answer.info[kind === 'program' ? 'program_edits' : 'workout_edits'] : undefined
-  },
   kinds: {
-    workout: { read: async (id, held) => editableWorkout(await client.workoutAPI.get(id), held), apply: applyWorkoutChange, same: sameWorkoutRow, whole: savesWhole, send: (doc, change, parts) => sendWorkoutChange(client.workoutAPI, doc, change, parts) },
-    program: { read: async (id, held) => editableProgram(await client.programAPI.get(id), held), apply: applyProgramOp, same: sameProgramRow, whole: (op: ProgramOp, parts) => !parts && op.t !== 'resolve', send: (doc, op, parts) => sendProgramOp(client.programAPI as ProgramEditApi, doc, op, parts) },
+    workout: { apply: applyWorkoutField, send: (doc, field) => sendWorkoutField(client.workoutAPI, doc, field) },
+    program: { apply: applyProgramField, send: (doc, field) => sendProgramField(client.programAPI as ProgramEditApi, doc, field) },
   },
 })
 // Deleted from wherever it was: what waited for it goes too.

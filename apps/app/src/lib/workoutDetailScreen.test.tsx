@@ -98,7 +98,7 @@ it('keeps a change on screen with no signal, says so, and sends it on Try again'
   updateSet.mockRejectedValueOnce(new Error('Network Error'))
   await show()
   await heavier(/^Set 1, 135 lb/)
-  expect(screen.getByText(/Your changes wait on this phone/)).toBeTruthy()
+  expect(screen.getByText(/sets wait on this phone/)).toBeTruthy()
   expect(screen.getByRole('button', { name: /^Set 1, 140 lb/ })).toBeTruthy()
   await press('Try again')
   expect(updateSet).toHaveBeenCalledTimes(2)
@@ -207,6 +207,9 @@ it('changes the order of the exercises on the page', async () => {
   await show()
   await pick('More for this workout', 'Order of the exercises')
   await press('Move Run up')
+  // The order is saved once, as the sheet closes.
+  expect(update).not.toHaveBeenCalled()
+  await press('Done')
   expect(sent(update)).toEqual([[2, null], [1, null]])
   expect(router.push).not.toHaveBeenCalled()
 })

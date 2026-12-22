@@ -18,7 +18,7 @@ function useFailureText() {
 
 /** The page's own lines: what was refused, and what still waits. */
 export function EditBanners({ edits, waiting }: {
-  edits: { failure: EditFailure | null; waiting: boolean; unsaved: boolean; retry: () => void; dismiss: () => void; discard: () => void }
+  edits: { failure: EditFailure | null; waiting: boolean; saving: boolean; unsaved: boolean; retry: () => void; dismiss: () => void; discard: () => void }
   /** Says that changes wait, in the page's words. */
   waiting: string
 }) {
@@ -26,6 +26,7 @@ export function EditBanners({ edits, waiting }: {
   const say = useFailureText()
   return (
     <>
+      {edits.saving ? <AppText variant="caption" role="status" className="mb-2">{t('common.edits.saving')}</AppText> : null}
       {edits.failure ? (
         <View className="mb-3">
           <Alert variant="error" size="compact">{say(edits.failure)}</Alert>

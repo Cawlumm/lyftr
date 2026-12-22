@@ -517,13 +517,14 @@
     "undo": "Deshacer",
     "edits": {
       "row": "Lo que cambiaste ya no está, así que ese cambio no se guardó.",
-      "signal": "Ese cambio necesita señal. No se cambió nada.",
+      "signal": "Eso necesita señal. No se cambió nada.",
       "deleted": "Se eliminó en otro lugar, así que sus cambios no se guardaron.",
       "unsaved": "Aún sin enviar, y este teléfono no pudo guardarlo. Deja la app abierta hasta que se envíe.",
       "discard": "Descartar estos cambios",
       "refused": "{{name}}: un cambio no se guardó",
       "unsure": "No sabemos si eso se guardó. Lo comprobamos antes de cambiar nada más.",
-      "checked": "No sabemos si eso se guardó. Esto es lo que hay guardado ahora."
+      "checked": "No sabemos si eso se guardó. Esto es lo que hay guardado ahora.",
+      "saving": "Guardando…"
     }
   },
   "bodyMap": {
@@ -1034,7 +1035,7 @@
       "useAll": "Usar todos",
       "keepAll": "Mantener los pesos anteriores",
       "later": "Luego",
-      "waiting": "Aún sin enviar. Los cambios de este programa esperan en este teléfono. Copiarlo o eliminarlo necesita conexión.",
+      "waiting": "Aún sin enviar. Los cambios de pesos, repeticiones, nombres y notas esperan en este teléfono. Añadir, quitar y ordenar necesitan señal.",
       "start": "Empezar {{name}}",
       "undo": {
         "info": "Programa cambiado",
@@ -1581,7 +1582,7 @@
       "setRemoved": "Serie quitada",
       "exerciseAdded": "Ejercicio agregado",
       "exerciseRemoved": "Ejercicio quitado",
-      "waiting": "Aún sin enviar. Tus cambios esperan en este teléfono. Para eliminar hace falta señal.",
+      "waiting": "Aún sin enviar. Los cambios de nombre, día, duración, nota y series esperan en este teléfono. Lo demás necesita señal.",
       "share": "Compartir",
       "shareImage": "Compartir imagen",
       "saveImage": "Guardar imagen",

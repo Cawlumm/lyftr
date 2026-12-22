@@ -43,7 +43,7 @@ beforeEach(async () => {
 })
 afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks() })
 
-const open = () => editQueues.open<unknown, unknown>('program', 3, program(), true)!
+const open = () => editQueues.open<unknown, { t: string; patch: object }>('program', 3, program())!
 const rename = (name: string) => ({ t: 'info', patch: { name } })
 
 it('keeps the changes of a session that has ended while the sign-out is still on its way', async () => {
@@ -120,4 +120,88 @@ it('clears an account’s kept changes', async () => {
   await act(async () => { const q = open(); q.push(rename('A')); await q.settled() })
   await act(async () => { await editQueues.removeForUser(1) })
   expect(editQueues.pending()).toBe(0)
+})
+
+// ---- what needs signal
+
+const bench = { id: 1, name: 'Bench Press', muscle_group: 'chest', equipment: 'barbell', tracking_type: 'weight_reps' }
+const full = () => ({
+  ...program(),
+  days: [{ ...program().days[0], exercises: [{ id: 11, exercise_id: 1, exercise: bench, rest_seconds: 120, superset_group: null, sets: [{ id: 1, set_number: 1, target_reps: 8, target_weight: 185 }] }] }],
+})
+const changed = () => ({ program_id: 3, name: 'PPL', notes: '', current_day_index: 0, done_day_ids: [], day_ids: [1, 2], days: [] })
+const press = async (label: string | RegExp) => { await act(async () => { fireEvent.press(screen.getByLabelText(label)) }) }
+const SIGNAL = 'That needs signal. Nothing was changed.'
+
+const show = async (data = full()) => {
+  const get = jest.spyOn(client.programAPI, 'get').mockResolvedValue(data as never)
+  await setPounds()
+  await render(<ProgramPage id={3} />)
+  await screen.findByText('PPL')
+  return get
+}
+const setPounds = async () => {
+  useSettingsStore.setState({ settings: { ...useSettingsStore.getState().settings, weight_unit: 'lbs' } } as never)
+}
+const remove = async () => {
+  await press(/^Change Bench Press/)
+  await press('Remove Bench Press')
+}
+const freeDay = async () => {
+  await press('Push, day options')
+  await act(async () => { fireEvent.press(screen.getByText('Make it a free day')) })
+  await act(async () => { await new Promise((r) => setTimeout(r, 900)) })
+}
+const moreSets = async () => {
+  await press(/^Change Bench Press/)
+  await press(/^Increase sets/i)
+  await act(async () => { fireEvent.press(screen.getByText('Done')) })
+}
+
+it.each([
+  ['removing an exercise', remove],
+  ['a free day', freeDay],
+  ['another set', moreSets],
+])('says %s needs signal and leaves the page as it was', async (_name, doIt) => {
+  const get = await show()
+  get.mockRejectedValue(new Error('Network Error'))
+  const write = [jest.spyOn(client.programAPI, 'removeExercise'), jest.spyOn(client.programAPI, 'updateDay'), jest.spyOn(client.programAPI, 'updateExercise')]
+  await doIt()
+  expect(screen.getByText(SIGNAL)).toBeTruthy()
+  expect(screen.getByText(/1 × 8 · 185 lb/)).toBeTruthy()
+  write.forEach((w) => expect(w).not.toHaveBeenCalled())
+  expect(editQueues.pending()).toBe(0)
+})
+
+it('is off while it could not tell, and on again once the program has been read', async () => {
+  const get = await show()
+  jest.spyOn(client.programAPI, 'removeExercise').mockImplementation(async () => {
+    get.mockRejectedValue(new Error('Network Error'))
+    throw new Error('Network Error')
+  })
+  const patch = jest.spyOn(client.programAPI, 'updateInfo').mockResolvedValue(changed() as never)
+  await remove()
+  expect(screen.getByText(/We could not tell whether that was saved. Checking/)).toBeTruthy()
+  // A change now is not taken, and the page is seen to be off.
+  await press('Rename PPL')
+  expect(screen.queryByLabelText('Program name')).toBeNull()
+  expect(patch).not.toHaveBeenCalled()
+  get.mockResolvedValue(program() as never)
+  await act(async () => { fireEvent.press(screen.getByText('Try again')) })
+  expect(screen.getByText(/This is what is saved now/)).toBeTruthy()
+  expect(screen.queryByLabelText(/^Change Bench Press/)).toBeNull()
+})
+
+it('makes two quick changes that need signal one after the other, dropping neither', async () => {
+  const two = () => ({ ...full(), days: [{ ...full().days[0], exercises: [{ ...full().days[0].exercises[0], sets: [1, 2].map((n) => ({ id: n, set_number: n, target_reps: 8, target_weight: 100, suggested_reps: 8, suggested_weight: 100 + n })) }] }] })
+  await show(two())
+  const releases: (() => void)[] = []
+  const resolve = jest.spyOn(client.programAPI, 'resolveSuggestions').mockImplementation(() => new Promise((done) => { releases.push(() => done(two() as never)) }))
+  await act(async () => { fireEvent.press(screen.getByText('See each one')) })
+  await press('Use 101 lb × 8 for Bench Press')
+  await press('Use 102 lb × 8 for Bench Press')
+  expect(resolve).toHaveBeenCalledTimes(1)
+  await act(async () => { releases[0]() })
+  expect(resolve.mock.calls.map((c) => c[1].accept)).toEqual([[1], [2]])
+  await act(async () => { releases[1]() })
 })

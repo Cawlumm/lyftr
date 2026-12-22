@@ -62,7 +62,8 @@ it('takes a heavier weight for every set in three taps and sends only what chang
   await press(/^Change Barbell Bench Press/)
   await press(/^Increase weight/i)
   await pressText('Done')
-  expect(patch).toHaveBeenCalledWith(3, 1, 11, { sets: [{ id: 1, target_weight: 190 }, { id: 2, target_weight: 190 }] })
+  // Each set by its own id, the others named by id alone so they keep what they hold.
+  expect(patch.mock.calls.map((c) => c[3])).toEqual([{ sets: [{ id: 1, target_weight: 190 }, { id: 2 }] }, { sets: [{ id: 1 }, { id: 2, target_weight: 190 }] }])
 })
 
 it('removes an exercise at once and Undo restores it on the server', async () => {
@@ -85,7 +86,7 @@ it('says so when changes wait for signal, and keeps the new name on screen', asy
   await press('Rename PPL')
   await act(async () => { fireEvent.changeText(screen.getByLabelText('Program name'), 'Upper') })
   await pressText('Done')
-  expect(screen.getByText(/Changes to this program wait on this phone/)).toBeTruthy()
+  expect(screen.getByText(/names and notes wait on this phone/)).toBeTruthy()
   expect(screen.getByLabelText('Rename Upper')).toBeTruthy()
 })
 

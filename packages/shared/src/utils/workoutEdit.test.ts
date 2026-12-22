@@ -1,8 +1,8 @@
 import type { Workout } from '../types'
 import { workoutDay } from './dateUtils'
 import {
-  applyWorkoutChange, editableWorkout, movedToDay, sendWorkoutChange, sessionFromWorkout, undoOfWorkoutChange,
-  workoutUpdateRequest, type EditableWorkout, type WorkoutChange,
+  applyWorkoutChange, applyWorkoutField, editableWorkout, movedToDay, sendWorkoutChange, sendWorkoutField, sessionFromWorkout,
+  splitWorkoutChange, undoOfWorkoutChange, workoutUpdateRequest, type EditableWorkout, type WorkoutChange,
 } from './workoutEdit'
 
 const set = (id: number, weight: number, extra = {}) => ({ id, set_number: 1, reps: 8, weight, duration: 0, distance: 0, rpe: 0, is_warmup: false, ...extra })
@@ -55,53 +55,58 @@ it("moves a workout by days from its own day, whoever is reading", () => {
   expect(movedToDay(raw, '2026-03-08')).toBe('2026-03-08T23:30:00.000Z')
 })
 
-// The server keeps what was last saved, and names an added set by the id it was sent with.
-const api = () => {
-  let held: unknown = raw
-  return ({
-  get: jest.fn(async () => held),
+const api = () => ({
   updateInfo: jest.fn(async (_id, data) => ({ ...raw, exercises: undefined, ...data })),
   addSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 1, sets: [set(101, 185.188), { ...set(300, 100), client_id: 'new' }, set(102, 190)] })),
   updateSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 1, sets: [set(101, 200), set(102, 190)] })),
   removeSet: jest.fn(async () => ({ workout_id: 5, workout_exercise_id: 0, sets: [] })),
-  update: jest.fn(async (_id, data) => (held = {
+  update: jest.fn(async (_id, data) => ({
     ...raw, ...data,
     exercises: data.exercises.map((e: any, i: number) => ({ ...e, id: 900 + i, exercise: {}, sets: e.sets.map((s: any, j: number) => ({ ...s, id: 1000 + i * 10 + j })) })),
   })),
 }) as any
-}
 
-it('asks for one part where the server can, and keeps each row its key', async () => {
+it('names a row by the client_id it was added with, else its id, never by its place', () => {
+  const read = editableWorkout({ ...raw, exercises: [{ ...raw.exercises[0], sets: [set(102, 190), { ...set(300, 1), client_id: 'mine' }] }] })
+  expect(read.exercises[0].sets.map((s) => s.key)).toEqual(['s102', 'mine'])
+})
+
+it('makes a change that may wait out of a finished set the server has, and of nothing else', () => {
+  expect(splitWorkoutChange(doc(), { t: 'set', ex: 'e1', set: 's101', patch: { reps: 3 } })).toEqual({ fields: [{ t: 'set', set: 101, patch: { reps: 3 } }], rest: null })
+  expect(splitWorkoutChange(doc(), { t: 'info', patch: { name: 'Pull' } }).rest).toBeNull()
+  for (const [, c] of changes.filter(([, c]) => c.t !== 'info' && c.t !== 'set')) {
+    expect(splitWorkoutChange(doc(), c)).toEqual({ fields: [], rest: c })
+  }
+})
+
+it('sends a waiting set to its own id, whatever stands before it now', async () => {
+  const a = api()
+  const field = { t: 'set', set: 102, patch: { weight: 190 } } as const
+  expect(weights(applyWorkoutField(doc(), field))[0]).toEqual([185.188, 190])
+  await sendWorkoutField(a, doc(), field)
+  expect(a.updateSet).toHaveBeenCalledWith(5, 102, { weight: 190 })
+})
+
+it('asks for one part where the server can', async () => {
   const a = api()
   const added = await sendWorkoutChange(a, doc(), { t: 'addSet', ex: 'e1', key: 'new', values: { weight: 100 }, at: 1 }, true)
   expect(a.addSet).toHaveBeenCalledWith(5, 1, { weight: 100, client_id: 'new', set_number: 2 })
   expect(added.exercises[0].sets.map((s) => [s.key, s.id])).toEqual([['s101', 101], ['new', 300], ['s102', 102]])
-  await sendWorkoutChange(a, added, { t: 'set', ex: 'e1', set: 'new', patch: { reps: 3 } }, true)
-  expect(a.updateSet).toHaveBeenCalledWith(5, 300, { reps: 3 })
   expect(a.update).not.toHaveBeenCalled()
 })
 
-it('sends everything to an older server, and a later change still finds its row under the new ids', async () => {
+it('saves everything to an older server, and a whole exercise on any', async () => {
   const a = api()
   const once = await sendWorkoutChange(a, doc(), { t: 'set', ex: 'e1', set: 's101', patch: { weight: 200 } }, false)
-  expect(a.update).toHaveBeenCalledTimes(1)
   expect(once.exercises[0].id).toBe(900)
-  const twice = await sendWorkoutChange(a, once, { t: 'set', ex: 'e1', set: 's102', patch: { reps: 2 } }, false)
-  expect(weights(twice)[0]).toEqual([200, 190])
-  expect(twice.exercises[0].sets[1]).toMatchObject({ key: 's102', reps: 2 })
-})
-
-it('adds or removes a whole exercise through the full update even where parts are served', async () => {
-  const a = api()
   await sendWorkoutChange(a, doc(), { t: 'removeExercise', ex: 'e2' }, true)
-  expect(a.update).toHaveBeenCalledTimes(1)
-  expect(a.update.mock.calls[0][1].exercises).toHaveLength(1)
+  expect(a.update).toHaveBeenCalledTimes(2)
+  expect(a.update.mock.calls[1][1].exercises).toHaveLength(1)
 })
 
 it('says so, and sends nothing, for a row that is not there', async () => {
   const a = api()
-  const start = doc()
-  await expect(sendWorkoutChange(a, start, { t: 'set', ex: 'e1', set: 'gone', patch: { reps: 1 } }, true)).rejects.toMatchObject({ edit: 'row' })
+  await expect(sendWorkoutChange(a, doc(), { t: 'set', ex: 'e1', set: 'gone', patch: { reps: 1 } }, true)).rejects.toMatchObject({ edit: 'row' })
   expect(a.updateSet).not.toHaveBeenCalled()
 })
 
@@ -117,17 +122,5 @@ it('sends a new order, superset, rest or note with everything, having no request
   const moved = await sendWorkoutChange(a, doc(), { t: 'rows', rows: [{ key: 'e2', group: null }, { key: 'e1', group: null }] }, true)
   expect(a.update.mock.calls[0][1].exercises.map((e: { exercise_id: number; superset_group: number | null }) => [e.exercise_id, e.superset_group]))
     .toEqual([[12, null], [11, null]])
-  expect(moved.exercises.map((e) => e.key)).toEqual(['e2', 'e1'])
-  await sendWorkoutChange(a, moved, { t: 'exercise', ex: 'e1', patch: { rest_seconds: 45 } }, true)
-  expect(a.update.mock.calls[1][1].exercises[1]).toMatchObject({ exercise_id: 11, rest_seconds: 45 })
-})
-
-it('keeps the names of rows by id when a read lands, and never hands one to another row', () => {
-  const read = (first: number) => ({ id: 1, exercises: [{ id: first, exercise_id: 7, sets: [{ id: first + 1, set_number: 1, reps: 5, weight: 100 }] }] }) as never
-  const held = editableWorkout(read(10))
-  expect(editableWorkout(read(10), held).exercises[0].sets[0].key).toBe(held.exercises[0].sets[0].key)
-  // Saved whole by another device: other rows, so other names.
-  const again = editableWorkout(read(20), held)
-  expect(again.exercises[0].key).toBe('e20')
-  expect(again.exercises[0].sets[0].key).toBe('s21')
+  expect(moved.exercises.map((e) => e.exercise_id)).toEqual([12, 11])
 })

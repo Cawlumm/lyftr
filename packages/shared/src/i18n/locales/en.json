@@ -488,13 +488,14 @@
     "undo": "Undo",
     "edits": {
       "row": "What you changed is not there any more, so that change was not saved.",
-      "signal": "That change needs signal. Nothing was changed.",
+      "signal": "That needs signal. Nothing was changed.",
       "deleted": "This was deleted elsewhere, so changes to it were not saved.",
       "unsaved": "Not sent yet, and this phone could not keep it. Leave the app open until it is sent.",
       "discard": "Discard these changes",
       "refused": "{{name}}: a change was not saved",
-      "unsure": "We could not tell whether that was saved. Checking again before anything else is changed.",
-      "checked": "We could not tell whether that was saved. This is what is saved now."
+      "unsure": "We could not tell whether that was saved. Checking before anything else is changed.",
+      "checked": "We could not tell whether that was saved. This is what is saved now.",
+      "saving": "Saving…"
     }
   },
   "bodyMap": {
@@ -1002,7 +1003,7 @@
       "useAll": "Use all",
       "keepAll": "Keep the old weights",
       "later": "Later",
-      "waiting": "Not sent yet. Changes to this program wait on this phone. Copying or deleting it needs a connection.",
+      "waiting": "Not sent yet. Changes to weights, reps, names and notes wait on this phone. Adding, removing and reordering need signal.",
       "start": "Start {{name}}",
       "undo": {
         "info": "Program changed",
@@ -1527,7 +1528,7 @@
       "setRemoved": "Set removed",
       "exerciseAdded": "Exercise added",
       "exerciseRemoved": "Exercise removed",
-      "waiting": "Not sent yet. Your changes wait on this phone. Deleting needs signal.",
+      "waiting": "Not sent yet. Changes to the name, day, length, note and sets wait on this phone. The rest needs signal.",
       "share": "Share",
       "shareImage": "Share picture",
       "saveImage": "Save picture",

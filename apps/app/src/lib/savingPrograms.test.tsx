@@ -62,7 +62,7 @@ it('counts changes not yet sent at sign-out, and the outbox flush sends them', a
   jest.spyOn(useLogOutbox.getState(), 'flush').mockResolvedValue({ sent: 0, rejected: 0, stopped: null })
   const counts = await renderHook(() => useUploadCounts())
   await editQueues.hydrated
-  const queue = editQueues.open('program', 3, { ...program(), days: [] }, true)!
+  const queue = editQueues.open('program', 3, { ...program(), days: [] })!
   await act(async () => { queue.push({ t: 'info', patch: { name: 'Upper' } } as never); await queue.settled() })
   expect(counts.result.current.waiting).toBe(1)
   expect(await mockAsyncStorage.getItem('lyftr_edit_queue')).toContain('Upper')
