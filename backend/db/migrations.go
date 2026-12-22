@@ -263,6 +263,7 @@ func alterMigrations() {
 	deletedWorkoutClientIDsMigration()
 	logClientIDMigration()
 	userConsentMigration()
+	workoutExercisesIndexMigration()
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1349,4 +1350,12 @@ func logClientIDMigration() {
 // server that advertises them. NULL for every account made without that step.
 func userConsentMigration() {
 	ensureColumn("users", "consent_at", `ALTER TABLE users ADD COLUMN consent_at DATETIME`)
+}
+
+// workoutExercisesIndexMigration indexes the two columns workout_exercises is looked up by: the
+// exercise merge and the history/PR queries filter on exercise_id, and workout loads and deletes
+// filter on workout_id. Without them each is a full scan that grows with every workout logged.
+func workoutExercisesIndexMigration() {
+	ensureIndex("idx_workout_exercises_exercise", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_exercise ON workout_exercises(exercise_id)`)
+	ensureIndex("idx_workout_exercises_workout", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_workout ON workout_exercises(workout_id)`)
 }
