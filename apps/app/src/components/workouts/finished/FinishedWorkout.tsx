@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { shortExerciseName, workoutTitle,
-  apiErrorMessage, calcVolume, countWorkingSets, displayVolume, exerciseRows, fmtClock, formatDay, formatDistance, formatNumber,
+  calcVolume, countWorkingSets, displayVolume, exerciseRows, fmtClock, formatDay, formatDistance, formatNumber,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, unlinkFromNext, 
   rowOfWorkout, sessionFromWorkout, trackingTypeOf, uiMessage, useAsyncAction, useTranslation, uuidV4, weightShort,
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
@@ -14,6 +14,7 @@ import {
 import { edgeBleed } from '../../ui/ContentColumn'
 import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Edit2, FileText, ArrowUpDown, Clock, Link2, MoreVertical, Plus, Unlink2, Repeat, Share, Trash2 } from '../../ui/icons'
 import { useTabBarInset } from '../../shell/barLayout'
+import { EditBanners } from '../../train/EditNotices'
 import { TextLink } from '../../train/TextLink'
 import { ExercisePicker } from '../ExercisePicker'
 import { ReorderExercisesSheet } from '../ReorderExercisesSheet'
@@ -310,18 +311,7 @@ export function FinishedWorkout({ id }: { id: number }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: wide ? 32 + barInset : 72 }}
       >
-        {edits.failure ? (
-          <View className="mb-3">
-            <Alert variant="error" size="compact">{apiErrorMessage(edits.failure, t('common.saveFailed'))}</Alert>
-            <View className="flex-row justify-end"><TextLink title={t('common.close')} onPress={edits.dismiss} /></View>
-          </View>
-        ) : null}
-        {edits.waiting ? (
-          <View className="mb-3">
-            <Alert variant="warning" size="compact">{t('workouts.page.waiting')}</Alert>
-            <View className="flex-row justify-end"><TextLink title={t('common.tryAgain')} onPress={edits.retry} /></View>
-          </View>
-        ) : null}
+        <EditBanners edits={edits} waiting={t('workouts.page.waiting')} />
         {onlyOne ? <Alert variant="warning" size="compact" className="mb-3">{t('workouts.page.onlyExercise')}</Alert> : null}
         {made && undoMade.error ? <Alert variant="error" size="compact" className="mb-3">{undoMade.error}</Alert> : null}
         {made ? (

@@ -485,7 +485,15 @@
       "moreLabel": "Show {{count}} more",
       "less": "Show less"
     },
-    "undo": "Undo"
+    "undo": "Undo",
+    "edits": {
+      "row": "What you changed is not there any more, so that change was not saved.",
+      "signal": "That change needs signal. Nothing was changed.",
+      "deleted": "This was deleted elsewhere, so changes to it were not saved.",
+      "unsaved": "Not sent yet, and this phone could not keep it. Leave the app open until it is sent.",
+      "discard": "Discard these changes",
+      "refused": "{{name}}: a change was not saved"
+    }
   },
   "bodyMap": {
     "map": "Map",
@@ -992,7 +1000,7 @@
       "useAll": "Use all",
       "keepAll": "Keep the old weights",
       "later": "Later",
-      "waiting": "No signal. Changes to this program wait on this phone. Copying or deleting it needs a connection.",
+      "waiting": "Not sent yet. Changes to this program wait on this phone. Copying or deleting it needs a connection.",
       "start": "Start {{name}}",
       "undo": {
         "info": "Program changed",
@@ -1521,7 +1529,7 @@
       "setRemoved": "Set removed",
       "exerciseAdded": "Exercise added",
       "exerciseRemoved": "Exercise removed",
-      "waiting": "No answer from the server. Your changes wait on this phone. Deleting needs signal.",
+      "waiting": "Not sent yet. Your changes wait on this phone. Deleting needs signal.",
       "share": "Share",
       "shareImage": "Share picture",
       "saveImage": "Save picture",

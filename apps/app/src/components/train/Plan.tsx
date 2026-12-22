@@ -19,6 +19,7 @@ import { startProgramDay } from '../../lib/startProgramDay'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { EditNotices } from './EditNotices'
 import { LastWorkout } from './LastWorkout'
 import { LiftThing } from './LiftThing'
 import { Round } from './Round'
@@ -237,6 +238,7 @@ export function Plan() {
       >
         <View className="gap-3 pt-4">
           {header}
+          <EditNotices />
           {wide ? (
             <View className="flex-row items-start gap-14">
               <View className="min-w-0 flex-1">{todayPart}</View>

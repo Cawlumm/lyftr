@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Image, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import {
-  activeSessionExercisesForDay, apiErrorMessage, applyProgramOp, dayLabel, dayOffer, formatDay, isDayStartable,
+  activeSessionExercisesForDay, applyProgramOp, dayLabel, dayOffer, formatDay, freshDay, isDayStartable,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, plannedLifts, programRequest, setInputs, shortExerciseName,
   trackingTypeOf, uiMessage, unlinkFromNext, useAsyncAction, useTranslation, uuidV4, weightShort,
   type EditDay, type EditRow, type Exercise, type ProgramDay, type ProgramOp,
@@ -17,6 +17,7 @@ import {
 } from '../ui/icons'
 import { TextSheet } from '../ui/TextSheet'
 import { useTabBarInset } from '../shell/barLayout'
+import { EditBanners } from '../train/EditNotices'
 import { LiftThing } from '../train/LiftThing'
 import { DISCS } from '../progress/liftArt'
 import { TextLink } from '../train/TextLink'
@@ -31,7 +32,6 @@ import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
-import { newDay } from './dayCopy'
 import { DayFromSheet } from './DayFromSheet'
 import { ExerciseSheet } from './ExerciseSheet'
 import { SuggestSheet } from './SuggestSheet'
@@ -150,9 +150,9 @@ export function ProgramPage({ id }: { id: number }) {
   const moveDay = (from: number, to: number) => change({ t: 'dayOrder', days: moveItem(days, from, to).map((d) => d.key) })
   const addRows = (exercises: Exercise[]) => { setAdding(false); if (day) change({ t: 'addRows', day: day.key, rows: exercises.map(newRow) }) }
   const orderRows = (next: EditRow[]) => day && change({ t: 'order', day: day.key, rows: next.map((r) => ({ key: r.key, group: r.superset_group ?? null })) })
-  const addDay = (rest: boolean, from?: ProgramDay | EditDay, copyOf?: number) => {
-    const made = newDay(days.length, rest, from)
-    change({ t: 'addDay', day: made, at: days.length, copyOf })
+  const addDay = (rest: boolean, from?: ProgramDay | EditDay) => {
+    const made = freshDay(from ?? { is_rest_day: rest }, days.length)
+    change({ t: 'addDay', day: made, at: days.length })
     setPicked(made.key)
   }
   const newRow = (exercise: Exercise): EditRow => {
@@ -365,19 +365,8 @@ export function ProgramPage({ id }: { id: number }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: wide || !button ? 32 + barInset : 24 }}
       >
-        {edits.failure ? (
-          <View className="mb-3">
-            <Alert variant="error" size="compact">{apiErrorMessage(edits.failure, t('common.saveFailed'))}</Alert>
-            <View className="flex-row justify-end"><TextLink title={t('common.close')} onPress={edits.dismiss} /></View>
-          </View>
-        ) : null}
+        <EditBanners edits={edits} waiting={t('programs.page.waiting')} />
         {message && !confirming ? <Alert variant="error" size="compact" className="mb-3">{message}</Alert> : null}
-        {edits.waiting ? (
-          <View className="mb-3">
-            <Alert variant="warning" size="compact">{t('programs.page.waiting')}</Alert>
-            <View className="flex-row justify-end"><TextLink title={t('common.tryAgain')} onPress={edits.retry} /></View>
-          </View>
-        ) : null}
         {wide ? (
           <View className="flex-row items-start gap-14">
             <View className="min-w-0 flex-1">{head}</View>
@@ -422,7 +411,7 @@ export function ProgramPage({ id }: { id: number }) {
           ...(day.is_rest_day
             ? [{ label: t('programs.page.makeWorkout'), icon: Dumbbell, onPress: setRest(false) }]
             : [{ label: t('programs.page.makeRest'), icon: Moon, onPress: setRest(true) }]),
-          ...(day.id != null ? [{ label: t('programs.page.copyDay'), icon: Copy, onPress: () => addDay(false, day, day.id) }] : []),
+          ...[{ label: t('programs.page.copyDay'), icon: Copy, onPress: () => addDay(false, day) }],
           { label: t('programs.page.removeDay'), icon: Trash2, destructive: true, onPress: removeDay },
         ] : []}
       />
@@ -433,11 +422,11 @@ export function ProgramPage({ id }: { id: number }) {
         actions={[
           { label: t('programs.page.workoutDay'), icon: Dumbbell, onPress: () => addDay(false) },
           { label: t('programs.page.restDay'), icon: Moon, onPress: () => addDay(true) },
-          ...(day && !day.is_rest_day && day.id != null ? [{ label: t('programs.page.copyOf', { name }), icon: Copy, onPress: () => addDay(false, day, day.id) }] : []),
+          ...(day && !day.is_rest_day ? [{ label: t('programs.page.copyOf', { name }), icon: Copy, onPress: () => addDay(false, day) }] : []),
           { label: t('programs.page.fromOther'), icon: BookOpen, onPress: () => setFromOther(true) },
         ]}
       />
-      <DayFromSheet open={fromOther} program={id} onClose={() => setFromOther(false)} onPick={(from) => addDay(false, from, from.id)} />
+      <DayFromSheet open={fromOther} program={id} onClose={() => setFromOther(false)} onPick={(from) => addDay(false, from)} />
 
       <ExerciseSheet
         row={opened}

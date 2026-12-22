@@ -86,7 +86,7 @@ it('shows two quick changes at once and sends them in order', async () => {
 })
 
 it('puts a refused change back and says why', async () => {
-  updateSet.mockRejectedValue({ response: { status: 422, data: { error: 'weight is too high' } } })
+  updateSet.mockRejectedValue({ response: { status: 422, data: { error: 'weight is too high', code: 'INVALID_WEIGHT' } } })
   await show()
   await heavier(/^Set 1, 135 lb/)
   expect(screen.getByRole('button', { name: /^Set 1, 135 lb/ })).toBeTruthy()
