@@ -33,7 +33,7 @@ export function WeightHill({ points, unit }: { points: readonly TrendPoint[]; un
   const high = Math.max(...averages) + 0.5
   const span = Math.max(1, daysBetween(first.day, last.day))
   const x = (day: string) => Math.round((daysBetween(first.day, day) / span) * (width - END))
-  const y = (v: number) => Math.round(26 + ((high - v) * (HEIGHT - 62)) / (high - low))
+  const y = (v: number) => Math.round(44 + ((high - v) * (HEIGHT - 80)) / (high - low))
   const top = points.map((p, i): [number, number] => [x(p.day), y(averages[i])])
   const [endX, endY] = top[top.length - 1]
   const ground = `${smooth(top)}L${width} ${endY}`
@@ -73,7 +73,8 @@ export function WeightHill({ points, unit }: { points: readonly TrendPoint[]; un
               <Circle key={p.day} cx={top[i][0]} cy={Math.min(HEIGHT - 34, Math.max(top[i][1] + 5, top[i][1] + 15 - (displayWeight(p.lbs, unit) - averages[i]) * 9))} r={2.8} fill="#FFFFFF" opacity={0.65} />
             ))}
           </Svg>
-          <Text maxFontSizeMultiplier={1.5} className="absolute font-display text-[18px] text-tx-primary" style={{ left: 20, top: Math.max(0, top[0][1] - 40) }}>{shown(first.average)}</Text>
+          {/* Above the highest the ground and its ridge get under it, not only where they start. */}
+          <Text maxFontSizeMultiplier={1.5} className="absolute font-display text-[18px] text-tx-primary" style={{ left: 20, top: Math.max(0, Math.min(...top.filter(([px]) => px <= 80).map(([, py]) => py)) - 44) }}>{shown(first.average)}</Text>
           <Text maxFontSizeMultiplier={1.5} className="absolute bottom-[10px] left-5 font-sans-semibold text-[14px] text-white">{formatDay(first.day, 'monthDayLong')}</Text>
           <Text maxFontSizeMultiplier={1.5} className="absolute bottom-[10px] right-4 font-sans-semibold text-[14px] text-white">{end}</Text>
           <Image source={require('../../../assets/brand/mascot-buddy.webp')} style={{ position: 'absolute', width: MASCOT, height: MASCOT, left: endX - 34, top: endY - 69 }} />

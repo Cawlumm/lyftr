@@ -8,7 +8,7 @@ import { haptic } from './haptics'
 
 export interface FoodNotice {
   id: number
-  kind: 'added' | 'saved' | 'removed'
+  kind: 'added' | 'saved' | 'removed' | 'stays'
   /** One food's name, or nothing when there were several. */
   name?: string
   count: number
@@ -18,13 +18,35 @@ export interface FoodNotice {
   undo?: () => Promise<void>
 }
 
-export const useFoodNotice = create<{ notice: FoodNotice | null; clear: () => void }>((set) => ({
+export const useFoodNotice = create<{
+  notice: FoodNotice | null
+  clear: () => void
+  /** Counts what was taken back: a day on screen reads again when it moves. */
+  changed: number
+  touch: () => void
+}>((set) => ({
   notice: null,
   clear: () => set({ notice: null }),
+  changed: 0,
+  touch: () => set((s) => ({ changed: s.changed + 1 })),
 }))
 
 let nextId = 0
 export const say = (notice: Omit<FoodNotice, 'id'>) => useFoodNotice.setState({ notice: { ...notice, id: ++nextId } })
+
+/** Takes a queued entry off the phone. A request already on its way cannot be called back, so when
+ *  it lands what it wrote is deleted. */
+export async function withdraw(clientId: string): Promise<void> {
+  const outbox = useLogOutbox.getState()
+  await outbox.remove(clientId)
+  // With the entry gone this sends nothing: it only hands back a request that is still out.
+  void outbox.attempt(clientId).then(async (r) => {
+    const id = r.outcome === 'sent' && clientId ? (r.result as FoodLog).id : null
+    if (id == null) return
+    await client.foodAPI.delete(id)
+    useFoodNotice.getState().touch()
+  }).catch(() => { say({ kind: 'stays', count: 1 }) })
+}
 
 interface Options {
   meal: FoodMeal
@@ -38,7 +60,7 @@ interface Options {
 async function save(food: FoodPortion, { meal, day, own, replaces }: Options) {
   const saved = await saveFoodLog({ food: { ...portionOf(food), ...(own ? { own: true } : {}) }, meal, day, replaces })
   if (saved.status === 'queued') {
-    return { queued: true, undo: () => useLogOutbox.getState().remove(saved.clientId) }
+    return { queued: true, undo: () => withdraw(saved.clientId) }
   }
   const id = (saved.sent as unknown as { result?: FoodLog }).result?.id
   return { queued: false, undo: async () => { if (id != null) await client.foodAPI.delete(id) } }

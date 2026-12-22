@@ -15,8 +15,8 @@ it('keeps the answer on the phone and reads it back with no signal', async () =>
   await createUsualFoodStore(client(jest.fn().mockResolvedValue(answer())), storage, () => me).getState().sync('2026-05-02', 8)
   const offline = createUsualFoodStore(client(jest.fn().mockRejectedValue(new Error('offline'))), storage, () => me)
   await offline.getState().sync('2026-05-02', 8)
-  expect(offline.getState().usual).toEqual([oats])
-  expect(offline.getState().yesterday).toEqual([oats])
+  expect(offline.getState().usual).toEqual([expect.objectContaining(oats)])
+  expect(offline.getState().yesterday).toEqual([expect.objectContaining(oats)])
 })
 
 it("never shows another account's copy or answer", async () => {

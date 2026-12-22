@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, foodResultKey, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount } from './food'
+import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, foodResultKey, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount, cleanBrand } from './food'
 import type { FoodLog, SavedFood } from '../types'
 
 const log = (over: Partial<FoodLog> = {}): FoodLog => ({
@@ -401,4 +401,11 @@ describe('stored defaults', () => {
     expect(storedFoodName()).toBe('Custom entry')
     expect(scaleServing({ name: '', calories: 100, protein: 1, carbs: 1, fat: 1, fiber: 0 } as never, 1).name).toBe('Custom entry')
   })
+})
+
+it('takes the language prefix off a brand saved with it, and matches it as the same food', () => {
+  expect(cleanBrand('xx:quaker, fr:Carrefour')).toBe('quaker, Carrefour')
+  expect(cleanBrand('Re:Load')).toBe('Re:Load')
+  const saved = [{ id: 1, name: 'Oats', brand: 'xx:quaker' }] as never
+  expect(findSavedFood(saved, { name: 'Oats', brand: 'quaker' })).toBeDefined()
 })

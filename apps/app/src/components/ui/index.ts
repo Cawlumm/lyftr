@@ -19,7 +19,6 @@ export { StatFailure } from './StatFailure'
 
 // Headers (web-parity)
 export { PageHeader } from './PageHeader'
-export { SectionHeader } from './SectionHeader'
 
 // Controls
 export { Button } from './Button'

@@ -22,6 +22,7 @@ import { haptic } from '../../lib/haptics'
 import { client, useUsualFood } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
+import { Chips } from './Chips'
 import { FoodPickRow } from './FoodPickRow'
 import { FoodContainer } from '../ui/FoodContainer'
 import { FoodToast } from './FoodToast'
@@ -101,8 +102,10 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     const q = term.toLocaleLowerCase()
     return q ? all.filter((f) => `${f.name} ${f.brand ?? ''}`.toLocaleLowerCase().includes(q)) : []
   }, [lists, term])
+  // A product nobody entered figures for comes last: the sort keeps the rest as the search ranked it.
   const found = results.map((r) => ({ result: r, food: had.find((f) => key(f) === key(r)) ?? portion(r) }))
     .filter(({ food }) => !had.includes(food))
+    .sort((a, b) => Number(!!a.result.no_numbers) - Number(!!b.result.no_numbers))
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/nutrition'))
   const add = useAsyncAction(async (foods: FoodPortion[], into: FoodMeal, on: string, own?: boolean) => {
@@ -140,7 +143,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     setUnknown(null)
     setLookup({ code, error: null })
     try {
-      open(portion(await client.foodAPI.barcode(code)))
+      const product = await client.foodAPI.barcode(code)
+      open(portion(product), product.no_numbers ? t('food.add.noNumbersNote') : undefined)
       setLookup(null)
     } catch (err) {
       // Only a 404 means the product is not there; anything else is no answer.
@@ -160,8 +164,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     return <OwnFoodForm name={ownStart.name} calories={ownStart.calories} onBack={() => toList()} onAdd={async (food) => { await addFoods([food], { meal, day, own: true }); done() }} />
   }
 
-  const row = (food: FoodPortion, k: string, onOpen = () => open(food), onTake = () => toggle(food), busy = false) => (
-    <FoodPickRow key={k} food={food} taken={taken(food)} busy={busy} onOpen={onOpen} onTake={onTake} />
+  const row = (food: FoodPortion, k: string, onOpen = () => open(food), onTake = () => toggle(food), busy = false, noNumbers = false) => (
+    <FoodPickRow key={k} food={food} taken={taken(food)} busy={busy} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
   )
   const action = (icon: typeof Plus, title: string, sub: string | null, onPress: () => void) => {
     const IconFor = icon
@@ -230,22 +234,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
             </View>
             {cameraAvailable ? <IconButton icon={ScanBarcode} size="lg" variant="secondary" label={t('food.log.scanLabel')} onPress={startScan} disabled={!!lookup && !lookup.error} /> : null}
           </View>
-          {!term ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0" contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
-              {LISTS.map((l) => (
-                <Pressable
-                  key={l}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: chip === l }}
-                  aria-pressed={chip === l}
-                  onPress={() => { haptic.select(); setChip(l) }}
-                  className={`min-h-11 justify-center rounded-full px-4 ${chip === l ? 'bg-cta' : 'border border-surface-border bg-surface-raised'} ${interactive('hover:opacity-80')}`}
-                >
-                  <AppText variant="bodySemibold" color={chip === l ? 'inverse' : 'primary'}>{t(`food.add.list.${l}`)}</AppText>
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : null}
+          {!term ? <Chips options={LISTS.map((l) => ({ value: l, label: t(`food.add.list.${l}`) }))} value={chip} onChange={setChip} /> : null}
           <ScrollView
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
@@ -282,9 +271,10 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                 {found.length ? <AppText variant="caption" className="pt-2">{t('food.add.everything')}</AppText> : null}
                 {found.map(({ result, food }, i) => row(
                   food, `${result.barcode}${key(food)}${i}`,
-                  () => { void withResult(result, food, open) },
+                  () => { void withResult(result, food, (f) => open(f, result.no_numbers ? t('food.add.noNumbersNote') : undefined)) },
                   () => { if (taken(food)) toggle(food); else void withResult(result, food, toggle) },
                   !!reading && reading === result.barcode,
+                  result.no_numbers,
                 ))}
                 {searching ? <AppText variant="body" color="secondary" className="py-4 text-center">{t('food.log.search.searching')}</AppText> : null}
                 {failed === 'busy' ? notice(Clock, t('food.add.busy'), t('food.add.busyHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}

@@ -59,7 +59,7 @@ for (const [screen, path] of [['diary', '/nutrition'], ['log', '/nutrition/log']
 test('over time does not scroll horizontally at any width', async ({ page }) => {
   for (const width of WIDTHS) {
     await open(page, '/nutrition/trends', width)
-    await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /kcal a day|Nothing written down/ })).toBeVisible()
     expect(await noHorizontalScroll(page), `at ${width}`).toBe(true)
   }
 })
@@ -141,7 +141,7 @@ for (const [name, path, width, trends] of [
   test(`axe: the ${name} screen has no structural violations`, async ({ page }) => {
     await open(page, path, width)
     if (trends) {
-      await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: /kcal a day|Nothing written down/ })).toBeVisible()
     }
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

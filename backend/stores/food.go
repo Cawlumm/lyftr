@@ -199,7 +199,7 @@ func (s *FoodStore) History(uid int64, sinceDay, untilDay string) ([]models.Food
 	rows, err := s.db.Query(
 		`SELECT `+foodDay+` AS day,
 		        COALESCE(SUM(calories),0), COALESCE(SUM(protein),0),
-		        COALESCE(SUM(carbs),0), COALESCE(SUM(fat),0)
+		        COALESCE(SUM(carbs),0), COALESCE(SUM(fat),0), COALESCE(SUM(fiber),0)
 		 FROM food_logs
 		 WHERE user_id = ? AND `+foodDay+` >= ? AND `+foodDay+` <= ?
 		 GROUP BY day
@@ -214,7 +214,7 @@ func (s *FoodStore) History(uid int64, sinceDay, untilDay string) ([]models.Food
 	points := []models.FoodHistoryPoint{}
 	for rows.Next() {
 		var p models.FoodHistoryPoint
-		if err := rows.Scan(&p.Date, &p.Calories, &p.Protein, &p.Carbs, &p.Fat); err != nil {
+		if err := rows.Scan(&p.Date, &p.Calories, &p.Protein, &p.Carbs, &p.Fat, &p.Fiber); err != nil {
 			return nil, err
 		}
 		points = append(points, p)
