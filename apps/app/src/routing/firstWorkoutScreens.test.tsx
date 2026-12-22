@@ -220,8 +220,11 @@ describe('the running workout', () => {
     const steps = () => useWorkoutSession.getState().session!.exercises.map((e) => e.exercise.instructions)
     await act(async () => startProgramDay(bare, bare.days[0]))
     expect(steps()).toEqual([[], [], []])
+    // Each start is of a new workout: a running one is not written over.
+    await act(async () => useWorkoutSession.getState().cancelSession())
     await act(async () => startProgramDay(bare, bare.days[0]))
     expect(steps()).toEqual([['Do it.'], ['Do it.'], ['Do it.']])
+    await act(async () => useWorkoutSession.getState().cancelSession())
     await act(async () => startProgramDay(plan, plan.days[0]))
     expect(get).toHaveBeenCalledTimes(2)
   })

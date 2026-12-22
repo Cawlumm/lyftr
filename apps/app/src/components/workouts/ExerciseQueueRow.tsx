@@ -24,7 +24,7 @@ export function ExerciseQueueRow({ ex, index, next, onOpen }: { ex: ActiveSessio
       style={{ height: QUEUE_ROW_H }}
       className={`flex-row items-center gap-3.5 rounded-[20px] border border-surface-border bg-surface-raised px-3.5 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
     >
-      <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />
+      <ExerciseImage sky url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />
       <View className="min-w-0 flex-1">
         <AppText variant="caption" color="secondary" numberOfLines={1}>{state}</AppText>
         <AppText variant="bodySemibold" numberOfLines={1}>{shortExerciseName(ex.exercise.name)}</AppText>

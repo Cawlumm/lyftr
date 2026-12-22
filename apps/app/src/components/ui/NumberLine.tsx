@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 import { Minus, Plus, type LucideIcon } from './icons'
 import { interactive } from './interaction'
 import { NumberKeys } from './NumberKeys'
+import { useDurationText } from './useDurationText'
 import { RollingDigits } from './RollingDigits'
 import { decimalMark, showValue, stepValue, typeKey, type NumberRule } from './numberLine'
 import { SHEET_SOFT } from './sheetColors'
@@ -80,8 +81,14 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
 
   const shownUnit = locked ? '' : unit
   const read = showValue(value, rule.mode, rule.fixed)
-  const text = locked ? '–' : typing ? value.replace('.', decimalMark()) : read
-  const shown = locked ? '–' : typing && rule.mode !== 'clock' ? text : read
+  // A time keeps the digits typed and shows them as a clock, never as its seconds.
+  const clock = rule.mode === 'clock'
+  const [time, typeTime] = useDurationText(clock ? Math.round(Number(value)) || 0 : 0, (seconds) => {
+    latest.current = String(seconds)
+    onChange(latest.current)
+  })
+  const text = locked ? '–' : !typing ? read : clock ? time : value.replace('.', decimalMark())
+  const shown = locked ? '–' : typing && !clock ? text : read
   const framed = frame && !typing
   const free = room - (stacked ? 0 : unitWidth * 2)
   const fit = room > 0 && free > 0 ? Math.min(size, Math.floor(free / (Math.max(1, shown.length) * DIGIT))) : size
@@ -134,8 +141,8 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
       onSubmitEditing={() => onTypingChange(false)}
       onChangeText={(raw) => {
         fresh.current = false
-        const clean = sanitizeNumericInput(raw, rule.mode === 'decimal' ? 'decimal' : 'numeric')
-        const next = rule.mode === 'clock' ? String(Math.floor(Number(clean) / 100) * 60 + (Number(clean) % 100)) : clean
+        if (clock) { typeTime(raw); return }
+        const next = sanitizeNumericInput(raw, rule.mode === 'decimal' ? 'decimal' : 'numeric')
         latest.current = next
         onChange(next)
       }}

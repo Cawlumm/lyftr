@@ -19,7 +19,7 @@ const clean = async (request: APIRequestContext) => {
 
 const startFromProgram = async (page: Page) => {
   await page.goto(`/programs/${programId}`)
-  await page.getByRole('button', { name: 'Start workout' }).click()
+  await page.getByRole('button', { name: 'Start A', exact: true }).click()
   await page.waitForURL('**/workouts/active')
 }
 
@@ -77,7 +77,7 @@ test.describe('Last time', () => {
     // The read gets no answer from here on, so after a reload only the phone's copy can know.
     await blackholeUntilSignal(page, '**/api/v1/exercises/last-sets')
     await page.reload()
-    await page.getByRole('button', { name: 'Start workout' }).click()
+    await page.getByRole('button', { name: 'Start A', exact: true }).click()
     await page.waitForURL('**/workouts/active')
     await expectLastTime(page)
   })

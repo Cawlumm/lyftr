@@ -139,6 +139,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
             unit={unit}
             value={{ weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, duration: set.duration, distance: set.distance }}
             onChange={(field, v) => {
+              actions.onFocusSet(exIdx, setIdx)
               const store = useWorkoutSession.getState()
               if (field === 'reps') store.updateSet(exIdx, setIdx, 'actual_reps', v)
               else if (field === 'weight') store.updateSet(exIdx, setIdx, 'actual_weight', displayToLbs(v, weightUnit))
@@ -158,7 +159,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
               distance: t('workouts.active.distanceLabel', labelArgs),
             }}
             inputAccessoryViewID={KEYBOARD_DONE_ID}
-            onFocus={() => actions.onFocusSet(exIdx, setIdx)}
+            onPress={() => actions.onFocusSet(exIdx, setIdx)}
             onNext={setIdx < row.sets.length - 1 ? () => onNext(exIdx, setIdx) : undefined}
           />
         )}

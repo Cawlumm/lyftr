@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Image, View } from 'react-native'
+import { Image, View, type StyleProp, type ViewStyle } from 'react-native'
 import { exerciseThumbUrl } from '@lyftr/shared'
 import { Dumbbell } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
@@ -46,6 +46,20 @@ const BOX: Record<Size, { box: string; icon: number }> = {
   hero: { box: 'w-14 h-14', icon: 24 },
 }
 
+/** A picture in the sky's colours: it gives only its light and dark to the sky behind it, as the
+ *  movement on the exercise's page does (ExerciseMotion). As it is where blending is not there. */
+export function Tinted({ className, style, children }: { className?: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { isDark } = useTheme()
+  if (!MOTION_SKY.tint) return <>{children}</>
+  const look = MOTION_SKY[isDark ? 'dark' : 'light']
+  return (
+    <View testID="sky-picture" className={`overflow-hidden ${className ?? ''}`} style={[{ isolation: 'isolate', backgroundColor: look.sky[isDark ? 0 : 1] }, style]}>
+      <View style={{ mixBlendMode: 'luminosity' }}>{children}</View>
+      <View pointerEvents="none" className="absolute inset-0" style={{ backgroundColor: look.gloss }} />
+    </View>
+  )
+}
+
 // Exercise thumbnail with the web's onError fallback: missing/broken image_url →
 // brand-tinted Dumbbell chip. The web hides the <img> element on error; RN Images
 // can't be restyled after failing, so we swap components via state instead.
@@ -53,7 +67,6 @@ const BOX: Record<Size, { box: string; icon: number }> = {
 // once - a server older than the app has no such route - every row falls back to the original
 // for good, and the original gets useImageRetry's usual single retry.
 export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumbbell, fallback, photo, sky }: Props) {
-  const { isDark } = useTheme()
   // Icon color is an SVG prop (documented className exception) — accent keeps the
   // cyan legible on both themes.
   const { accent } = useTheme()
@@ -72,13 +85,7 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
       <Fallback size={s.icon} color={accent} strokeWidth={2} />
     </View>
   )
-  // The photo gives only its light and dark to the sky behind it (ExerciseMotion does the same).
-  const tinted = (picture: ReactNode) => (sky && MOTION_SKY.tint ? (
-    <View className={`${s.box} overflow-hidden rounded-xl`} style={{ isolation: 'isolate', backgroundColor: MOTION_SKY[isDark ? 'dark' : 'light'].sky[isDark ? 0 : 1] }}>
-      <View style={{ mixBlendMode: 'luminosity' }}>{picture}</View>
-      <View pointerEvents="none" className="absolute inset-0" style={{ backgroundColor: MOTION_SKY[isDark ? 'dark' : 'light'].gloss }} />
-    </View>
-  ) : picture)
+  const tinted = (picture: ReactNode) => (sky ? <Tinted className={`${s.box} rounded-xl`}>{picture}</Tinted> : picture)
   const over = (picture: ReactNode) => (fallback ? <View className={s.box}>{fallback}<View className="absolute inset-0">{tinted(picture)}</View></View> : tinted(picture))
   const ground = fallback ? '' : 'bg-surface-muted'
   if (photo?.photoId) {

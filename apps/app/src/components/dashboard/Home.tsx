@@ -72,8 +72,8 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
       return {
         title: next.name,
         sub: t('home.day.counts', counts(exercises || 0, sets || 0)),
+        // No way on to another start from here: this one is running.
         main: { title: backTo, play: true, onPress: () => { haptic.commit(); router.navigate('/workouts/active') } } as HeroButton,
-        quiet: other,
       }
     }
     case 'plan': {

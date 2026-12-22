@@ -157,7 +157,12 @@ describe('the list', () => {
     expect(state().session!.exercises[1].sets[1].completed).toBe(true)
     await fireEvent.press(screen.getByLabelText('Completed set 2, Overhead Press'))
     expect(state().session!.exercises[1].sets[1].completed).toBe(false)
+    // Focus alone (Tab passing through) leaves the button's set; a tap moves it.
+    const words = () => screen.getByTestId('gym-main-button').props.accessibilityLabel
+    const was = words()
     await fireEvent(screen.getByLabelText('Weight, set 2, Bench Press'), 'focus')
+    expect(words()).toBe(was)
+    await fireEvent(screen.getByLabelText('Weight, set 2, Bench Press'), 'pressIn')
     expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Set 2 done')
     await view.unmount()
   })

@@ -104,7 +104,7 @@ describe('FinishScreen', () => {
   it('has no such line when nothing was suggested, and shows it when a late upload brings one', async () => {
     await show(session([true]))
     expect(screen.queryByTestId('finish-review')).toBeNull()
-    await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 1, progression: { program_id: 5, program_name: 'P', count: 1 } }))
+    await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 1, clientId: 'cid', progression: { program_id: 5, program_name: 'P', count: 1 } }))
     expect(screen.getByText('1 set to check in your plan')).toBeTruthy()
     expect(useWorkoutOutcome.getState().outcome).toBeNull()
   })

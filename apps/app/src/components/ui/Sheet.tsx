@@ -10,6 +10,7 @@ import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
 import { interactive } from './interaction'
+import { KeyboardAvoid } from './KeyboardAvoid'
 import { SHEET_SKY, SHEET_VEIL } from './sheetColors'
 import { SheetBackdrop, SheetSurface, dialogA11y, useSheetDialog } from './SheetFrame'
 
@@ -206,51 +207,55 @@ export function Sheet({
       onRequestClose={onClose}
       {...dialogA11y(labelledBy, describedBy)}
     >
-      <SheetBackdrop
-        onClose={onClose}
-        dialog={dialog}
-        veil={<RNAnimated.View style={[StyleSheet.absoluteFill, { pointerEvents: 'none', backgroundColor: SHEET_VEIL, opacity: veil }]} />}
-      >
-        {dialog ? (
-          // The width sits on a plain View: on the Animated.View carrying `entering` the class
-          // did not apply (measured).
-          // The surface is capped to the viewport and scrolls: a short window (a phone in landscape)
-          // would otherwise clip a sheet that has no ScrollView of its own, past both edges.
-          <RNAnimated.View style={{ opacity: veil, width: '100%', alignItems: 'center' }}>
-            <View className={`w-full ${DIALOG_WIDTH[width]}`}>
-              <Animated.View entering={reduced ? undefined : dialogEnter.duration(DURATION.base)}>
+      {/* Every sheet with a field stands on the keyboard: the Modal is its own window, which nothing
+          else resizes. */}
+      <KeyboardAvoid fullBleed>
+        <SheetBackdrop
+          onClose={onClose}
+          dialog={dialog}
+          veil={<RNAnimated.View style={[StyleSheet.absoluteFill, { pointerEvents: 'none', backgroundColor: SHEET_VEIL, opacity: veil }]} />}
+        >
+          {dialog ? (
+            // The width sits on a plain View: on the Animated.View carrying `entering` the class
+            // did not apply (measured).
+            // The surface is capped to the viewport and scrolls: a short window (a phone in landscape)
+            // would otherwise clip a sheet that has no ScrollView of its own, past both edges.
+            <RNAnimated.View style={{ opacity: veil, width: '100%', alignItems: 'center' }}>
+              <View className={`w-full ${DIALOG_WIDTH[width]}`}>
+                <Animated.View entering={reduced ? undefined : dialogEnter.duration(DURATION.base)}>
+                  <SheetSurface
+                    style={{ paddingBottom: bottomInset, backgroundColor: sky[2] }}
+                    className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-[34px] pt-[22px]"
+                  >
+                    {surface}
+                  </SheetSurface>
+                </Animated.View>
+              </View>
+            </RNAnimated.View>
+          ) : (
+            <Animated.View style={{ flexShrink: 1 }} entering={reduced ? undefined : SlideInDown.duration(SHEET.open).easing(EASING.enter)}>
+              <RNAnimated.View
+                onLayout={(e) => {
+                  sheetHeight.current = e.nativeEvent.layout.height
+                  onHeight?.(e.nativeEvent.layout.height)
+                }}
+                style={{ flexShrink: 1, transform: [{ translateY: dragY }] }}
+              >
                 <SheetSurface
-                  style={{ paddingBottom: bottomInset, backgroundColor: sky[2] }}
-                  className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-[34px] pt-[22px]"
+                  style={{ paddingBottom: insets.bottom + bottomInset, backgroundColor: sky[2], maxHeight: windowHeight * 0.94, flexShrink: 1 }}
+                  className="overflow-hidden rounded-t-[34px] pt-[22px]"
                 >
+                  {/* Grabber — signals a dismissible sheet, and is the handle you swipe down. */}
+                  <View testID="sheet-grabber" {...pan.panHandlers} className="absolute left-0 right-0 top-0 z-10 h-[22px] items-center pt-2">
+                    <View className="h-[5px] w-[38px] rounded-full bg-tx-muted/40" />
+                  </View>
                   {surface}
                 </SheetSurface>
-              </Animated.View>
-            </View>
-          </RNAnimated.View>
-        ) : (
-          <Animated.View entering={reduced ? undefined : SlideInDown.duration(SHEET.open).easing(EASING.enter)}>
-            <RNAnimated.View
-              onLayout={(e) => {
-                sheetHeight.current = e.nativeEvent.layout.height
-                onHeight?.(e.nativeEvent.layout.height)
-              }}
-              style={{ transform: [{ translateY: dragY }] }}
-            >
-              <SheetSurface
-                style={{ paddingBottom: insets.bottom + bottomInset, backgroundColor: sky[2], maxHeight: windowHeight * 0.94 }}
-                className="overflow-hidden rounded-t-[34px] pt-[22px]"
-              >
-                {/* Grabber — signals a dismissible sheet, and is the handle you swipe down. */}
-                <View testID="sheet-grabber" {...pan.panHandlers} className="absolute left-0 right-0 top-0 z-10 h-[22px] items-center pt-2">
-                  <View className="h-[5px] w-[38px] rounded-full bg-tx-muted/40" />
-                </View>
-                {surface}
-              </SheetSurface>
-            </RNAnimated.View>
-          </Animated.View>
-        )}
-      </SheetBackdrop>
+              </RNAnimated.View>
+            </Animated.View>
+          )}
+        </SheetBackdrop>
+      </KeyboardAvoid>
     </Modal>
   )
 }

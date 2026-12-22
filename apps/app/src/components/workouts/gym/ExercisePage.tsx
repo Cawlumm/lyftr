@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { usePathname } from 'expo-router'
 import type { TFunction } from 'i18next'
 import { BackHandler, Keyboard, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type PressableInstance, type TextInputInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -138,13 +139,15 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
   const howTo = useWorkoutSession((s) => s.gymPhase === 'exercise-info')
   // Another lift of today looked at in How to; the workout itself does not move.
   const [pick, setPick] = useState<number | null>(null)
+  const pathname = usePathname()
   useEffect(() => { if (!howTo) setPick(null) }, [howTo])
   useEffect(() => {
     // The browser has no such button; its Escape reaches the frame instead.
-    if (!howTo || Platform.OS === 'web') return
+    // Nor from under a page opened over the workout: that press is the page's.
+    if (!howTo || Platform.OS === 'web' || pathname !== '/workouts/active') return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeHowTo(); return true })
     return () => sub.remove()
-  }, [howTo])
+  }, [howTo, pathname])
   const { isDark, colors, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   const insets = useSafeAreaInsets()
@@ -195,7 +198,9 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
   const shownIdx = shown?.setIdx ?? -1
   useEffect(() => { onShown(shownIdx) }, [shownIdx, onShown])
   // Set below, once there is a row to log: hooks come before the early return.
-  const logRef = useRef<(i: number, setIdx: number) => void>(() => {})
+  const pressRef = useRef<() => void>(() => {})
+  // A tick in the list asks its own row's field, also where the plate stands beside it.
+  const fromList = useRef(false)
   const goRef = useRef<(i: number, setIdx: number) => void>(() => {})
   const tick = useStableCallback((i: number, setIdx: number) => {
     if (rowsNow()[i]?.sets[setIdx]?.completed) {
@@ -206,8 +211,11 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
       setFinished(null)
       return
     }
-    session().setGymState('exercise', i, setIdx)
-    logRef.current(i, setIdx)
+    // The same checks as the main button: a number still missing is asked for, a hold is started.
+    goRef.current(i, setIdx)
+    fromList.current = true
+    pressRef.current()
+    fromList.current = false
   })
   const focusSet = useStableCallback((i: number, setIdx: number) => {
     if (session().gymExIdx !== i || session().gymSetIdx !== setIdx) goRef.current(i, setIdx)
@@ -311,8 +319,6 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
     ].filter(Boolean).join('. '))
   }
 
-  logRef.current = logSet
-
   const startWatch = (i: number, setIdx: number) => {
     session().startSetTimer(i, setIdx)
     announce(t('gym.timer.started'))
@@ -341,7 +347,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
     if (weightAsked && !(asking?.actual_weight > 0) && Date.now() - askedAt.current < QUICK_MS) return
     setMoment(null)
     const focus = (input: typeof weightInput) => {
-      if (listOnly) { listRef.current?.focus(i, at.setIdx, input === weightInput ? 'weight' : 'reps'); return }
+      if (listOnly || fromList.current) { listRef.current?.focus(i, at.setIdx, input === weightInput ? 'weight' : 'reps'); return }
       // Once the plate is back in sight: a hidden field takes no focus on web.
       if (wasReading) setTimeout(() => input.current?.focus())
       else input.current?.focus()
@@ -349,7 +355,8 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
     switch (actionFor(all, i, at, weightAsked)) {
       case 'back': setEdit(null); Keyboard.dismiss(); return
       case 'next': haptic.tap(); goTo(nextOpenExercise(all, i)); return
-      case 'finish': onFinish(); return
+      // Nor is it an answer to Finish: the last set's button has only just turned into it.
+      case 'finish': if (Date.now() - lastLog.current >= QUICK_MS) onFinish(); return
       case 'weight':
         // No number is typed in a guessed unit: the button asks, as a press on the plate does.
         if (!unitKnown(useSettingsStore.getState())) { useUnitAsk.getState().ask(true); return }
@@ -369,6 +376,8 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
       case 'log': logSet(i, at.setIdx)
     }
   }
+
+  pressRef.current = press
 
   const update = (field: SetField, v: number) => {
     const i = exIdx

@@ -75,7 +75,9 @@ for (const width of WIDTHS) {
     test('opening locks the page without shifting it', async ({ page }) => {
       const opener = deleteRow(page)
       await opener.scrollIntoViewIfNeeded()
-      const before = await opener.boundingBox()
+      // The element itself: the open sheet has a button of the same name.
+      const row = (await opener.elementHandle())!
+      const before = await row.boundingBox()
       const docWidth = await page.evaluate(() => document.documentElement.clientWidth)
 
       await opener.click()
@@ -85,7 +87,7 @@ for (const width of WIDTHS) {
       await page.mouse.wheel(0, 800)
       await page.waitForTimeout(200)
 
-      expect(await opener.boundingBox()).toEqual(before)
+      expect(await row.boundingBox()).toEqual(before)
       expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(docWidth)
     })
 

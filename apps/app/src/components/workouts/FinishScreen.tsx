@@ -49,9 +49,10 @@ function Page({ finish }: { finish: Finished }) {
   const outcome = useWorkoutOutcome((s) => s.outcome)
   useEffect(() => {
     if (outcome?.kind !== 'saved') return
-    useFinished.getState().answered(outcome)
+    // Another workout's upload can land while this page is open: its bests are not this one's.
+    if (outcome.clientId === finish.clientId) useFinished.getState().answered(outcome)
     useWorkoutOutcome.getState().clear()
-  }, [outcome])
+  }, [outcome, finish.clientId])
   const review = finish.progression && finish.progression.count > 0 ? finish.progression : null
 
   const drive = useDrive()
