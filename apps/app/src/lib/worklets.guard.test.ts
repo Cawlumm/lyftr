@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
+import { readdirSync, readFileSync, statSync } from 'fs'
 import { dirname, join, relative } from 'path'
 import { transformSync, traverse, types as t } from '@babel/core'
 
@@ -45,8 +45,14 @@ const nameOf = (n: t.Identifier | t.StringLiteral) => (t.isIdentifier(n) ? n.nam
 const parsed = new Map<string, t.File>()
 function load(file: string): t.File | null {
   if (!parsed.has(file)) {
-    if (!existsSync(file) || statSync(file).isDirectory()) return null
-    parsed.set(file, parse(readFileSync(file, 'utf8'), file, false))
+    let source: string
+    try {
+      source = readFileSync(file, 'utf8')
+    } catch (e) {
+      if (['ENOENT', 'EISDIR', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) return null
+      throw e
+    }
+    parsed.set(file, parse(source, file, false))
   }
   return parsed.get(file)!
 }

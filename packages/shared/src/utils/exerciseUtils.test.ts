@@ -354,6 +354,12 @@ describe('exerciseNameMatchesQuery', () => {
 })
 
 describe('previewStep', () => {
+  it('stays quick on a very long run of spaces', () => {
+    const started = Date.now()
+    expect(previewStep(`Push.${' '.repeat(200_000)}Then rest.`)).toBe('Push. Then rest.')
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+
   // The catalog's own text: the longest first steps a starter plan can hand out, in both languages.
   const LEG_PRESS = "Using a leg press machine, sit down on the machine and place your legs on the platform directly in front of you at a medium (shoulder width) foot stance. (Note: For the purposes of this discussion we will use the medium stance described above which targets overall development; however you can choose any of the three stances described in the foot positioning section)."
   const LEG_PRESS_ES = "En una máquina de prensa de piernas, siéntate y coloca los pies sobre la plataforma justo frente a ti con una postura media (al ancho de los hombros). (Nota: Para esta explicación usaremos la postura media descrita arriba, que trabaja el desarrollo general; sin embargo, puedes elegir cualquiera de las tres posturas descritas en la sección de posición de los pies)."

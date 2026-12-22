@@ -54,7 +54,7 @@ describe('ServerDisclosure (native)', () => {
   it('never renders the hosted address', async () => {
     setNative({ cloudOffered: true, defaultServerUrl: 'https://cloud.example.com', serverUrl: 'https://cloud.example.com', choice: 'cloud' })
     await render(<ServerDisclosure><Body /></ServerDisclosure>)
-    expect(screen.queryByText(/cloud\.example\.com/)).toBeNull()
+    expect(screen.queryByText('cloud.example.com', { exact: false })).toBeNull()
     expect(screen.getByText('server.disclosure.label')).toBeTruthy()
   })
 
