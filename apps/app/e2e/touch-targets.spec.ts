@@ -178,7 +178,6 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('workout detail', async ({ page }) => { await check(page, `/workouts/${workoutId}`) })
   test('programs', async ({ page }) => { await check(page, '/programs') })
   test('program detail', async ({ page }) => { await check(page, `/programs/${programId}`) })
-  test('program edit', async ({ page }) => { await check(page, `/programs/${programId}/edit`) })
   test('exercise new', async ({ page }) => { await check(page, '/workouts/exercise/new') })
   test('training progress', async ({ page }) => { await check(page, '/progress') })
   test('nutrition', async ({ page }) => { await check(page, '/nutrition') })

@@ -49,6 +49,8 @@ const LIFTED_SHADOW = Platform.select({
 
 interface Props {
   open: boolean
+  /** What is being put in order, when not exercises. */
+  title?: string
   /** Exercise names, in their current order. */
   names: string[]
   /** One stable key per row (occurrenceKeys), so a row keeps its identity as it moves. */
@@ -99,12 +101,12 @@ export function ReorderButton({ onPress, size = 'form', className = '' }: {
 // workout trackers do (a "Reorder exercises" button, or drag and drop from the exercise menu): dragging a
 // whole exercise card, set table and all, past other tall cards is the hard version of the
 // same task. Every move applies at once; Done just closes.
-export function ReorderExercisesSheet({ open, names, rowKeys, groups, onMove, onClose }: Props) {
+export function ReorderExercisesSheet({ open, title, names, rowKeys, groups, onMove, onClose }: Props) {
   const { t } = useTranslation()
   const titleId = useId()
   return (
     <Sheet open={open} onClose={onClose} labelledBy={titleId} width="sm">
-      <SheetHead title={t('workouts.reorder.title')} sub={t('workouts.reorder.hint')} titleId={titleId} />
+      <SheetHead title={title ?? t('workouts.reorder.title')} sub={t('workouts.reorder.hint')} titleId={titleId} />
       <View className="gap-2 px-[22px]">
         <ReorderList names={names} rowKeys={rowKeys} groups={groups} onMove={onMove} />
         <View className="mt-3">

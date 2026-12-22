@@ -162,24 +162,16 @@ test.describe('Programs', () => {
       .map((e: { superset_group: number | null }) => e.superset_group)
     expect(await groups()).toEqual([null, null])
 
-    await page.goto(`/programs/${id}/edit`)
-    await expect(page.getByRole('heading', { name: 'Edit program' })).toBeVisible()
-    await page.getByRole('button', { name: /^Superset .+ with .+/ }).click()
-    const sheet = page.getByRole('dialog', { name: 'Make a superset' })
-    await expect(sheet).toBeVisible()
-    await sheet.getByRole('button', { name: 'Create superset', exact: true }).click()
-    await expect(sheet).toBeHidden()
-    await expect(page.getByRole('group', { name: /^Superset A, 2 exercises/ })).toBeVisible()
-    await page.getByRole('button', { name: 'Save changes' }).click()
+    await page.goto(`/programs/${id}`)
+    await page.getByRole('button', { name: /^Change / }).first().click()
+    await page.getByRole('button', { name: /^Superset with / }).click()
     await expect.poll(async () => (await groups()).every((g: number | null) => g !== null)).toBe(true)
     const saved = await groups()
     expect(saved[0]).toBe(saved[1])
 
-    await page.goto(`/programs/${id}/edit`)
+    await page.reload()
     await expect(page.getByRole('group', { name: /^Superset A, 2 exercises/ })).toBeVisible()
-
-    await page.goto(`/programs/${id}`)
-    await page.getByRole('button', { name: 'Start workout' }).click()
+    await page.getByRole('button', { name: 'Start Upper' }).click()
     await expect.poll(() => page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('lyftr_active_session') ?? 'null')
       return s ? s.exercises.map((e: { superset_group: number | null }) => e.superset_group !== null) : null
@@ -199,9 +191,9 @@ test.describe('Programs', () => {
     await expect(page.getByRole('link', { name: SEED_PROGRAM_NAME, exact: true })).toBeVisible()
   })
 
-  test('edit program preserves existing data', async ({ page }) => {
+  test('the old edit address leads to the program, which is changed where it is read', async ({ page }) => {
     await page.goto(`/programs/${programId}/edit`)
-    await expect(page.getByRole('heading', { name: 'Edit program' })).toBeVisible()
-    await expect(page.getByRole('textbox').first()).toHaveValue(SEED_PROGRAM_NAME)
+    await expect(page).toHaveURL(new RegExp(`/programs/${programId}$`))
+    await expect(page.getByRole('button', { name: `Rename ${SEED_PROGRAM_NAME}` })).toBeVisible()
   })
 })

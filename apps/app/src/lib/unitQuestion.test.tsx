@@ -11,7 +11,6 @@ import Weight from '../../app/(tabs)/weight/index'
 import WeightDetail from '../../app/(tabs)/weight/[id]'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import { GymModeWorkout } from '../components/workouts/GymModeWorkout'
-import EditProgram from '../../app/(tabs)/programs/[id]/edit'
 import { ASK_AFTER_MS } from '../components/settings/UnitQuestion'
 import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
 
@@ -251,23 +250,4 @@ it('a set typed as kg reads the same after a restart that finds the account in l
   await render(<ActiveWorkout />)
   expect(screen.getByLabelText(WEIGHT_FIELD).props.value).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
-})
-
-it('a program saved after the unit changed under it stores what was typed', async () => {
-  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, settings: { ...s.settings, weight_unit: 'kg' } }))
-  jest.spyOn(client.programAPI, 'get').mockResolvedValue({
-    id: 7, name: 'PPL', notes: '',
-    days: [{ id: 1, order_index: 0, is_rest_day: false, name: 'Push', exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Squat', tracking_type: 'weight_reps' }, notes: '', rest_seconds: 60, sets: [{ set_number: 1, target_reps: 5, target_weight: 100 }] }] }],
-  } as never)
-  const update = jest.spyOn(client.programAPI, 'update').mockResolvedValue({} as never)
-  await render(<EditProgram />)
-  const field = () => screen.getByLabelText(/^Set weight/i)
-  await screen.findByText('Squat')
-  await fireEvent.changeText(field(), '100')
-  await arrive('lbs')
-  expect(field().props.value).toBe('220.5')
-  await fireEvent.press(screen.getByText('Save changes'))
-  await waitFor(() => expect(update).toHaveBeenCalled())
-  const sent = update.mock.calls[0][1] as unknown as { days: { exercises: { sets: { target_weight: number }[] }[] }[] }
-  expect(sent.days[0].exercises[0].sets[0].target_weight).toBeCloseTo(100 * LB_PER_KG, 6)
 })

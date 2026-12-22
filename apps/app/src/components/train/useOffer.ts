@@ -11,12 +11,18 @@ export interface Taken { programId: number; dayId: number; setIds: number[] }
 // "Put on" shows the new weights at once and saves them when Undo has had its time: when the line
 // closes, when the workout starts or when the page is left. The server drops a suggestion it has
 // accepted, so an undo after the save could not bring the offer back.
-export function useOffer(onSaved: (program: Program) => void) {
+export function useOffer(onSaved: (program: Program) => void, send?: (taken: Taken) => void) {
   const { t } = useTranslation()
   const [taken, setTaken] = useState<Taken | null>(null)
   const [error, setError] = useState('')
   const waiting = useRef<Taken | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const sender = useRef(send)
+  sender.current = send
+  // `flush` must stay the same function: a new one each render would run the last as a clean-up.
+  const saved = useRef(onSaved)
+  saved.current = onSaved
 
   const clear = () => {
     if (timer.current) clearTimeout(timer.current)
@@ -28,12 +34,14 @@ export function useOffer(onSaved: (program: Program) => void) {
     const now = waiting.current
     if (!now) return
     clear()
+    // A page with its own order of changes sends it there.
+    if (sender.current) { sender.current(now); setTaken(null); return }
     client.programAPI.resolveSuggestions(now.programId, { accept: now.setIds, dismiss: [] }).then(
       // Saved: the answer carries the new targets, so nothing on screen moves.
-      (program) => { onSaved(program); setTaken(null) },
+      (program) => { saved.current(program); setTaken(null) },
       (cause) => { setTaken(null); setError(apiErrorMessage(cause, t('train.putFailed'))) },
     )
-  }, [onSaved, t])
+  }, [t])
 
   const put = (next: Taken) => {
     flush()

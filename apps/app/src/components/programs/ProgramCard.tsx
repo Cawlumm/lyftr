@@ -121,7 +121,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
                 label={t('programs.card.optionsNamed', { name: program.name })}
                 disabled={remove.busy}
                 items={[
-                  { label: t('common.edit'), namedLabel: t('programs.card.editNamed', { name: program.name }), icon: Edit2, onSelect: () => router.push(`/programs/${program.id}/edit`) },
+                  { label: t('common.edit'), namedLabel: t('programs.card.editNamed', { name: program.name }), icon: Edit2, onSelect: () => router.push(`/programs/${program.id}`) },
                   { label: t('common.delete'), namedLabel: t('programs.card.deleteNamed', { name: program.name }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
                 ]}
               />
@@ -163,7 +163,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
           </View>
         }
         actions={[
-          editAction(() => router.push(`/programs/${program.id}/edit`)),
+          editAction(() => router.push(`/programs/${program.id}`)),
           deleteAction(() => setConfirming(true)),
         ]}
       />

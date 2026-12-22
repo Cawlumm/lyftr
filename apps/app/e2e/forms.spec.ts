@@ -59,7 +59,6 @@ const screens = () => [
   ['workout-start', '/workouts/start'],
   ['program-new', '/programs/new'],
   ['program-detail', `/programs/${programId}`],
-  ['program-edit', `/programs/${programId}/edit`],
 ] as const
 
 async function open(page: Page, path: string, width: number, height = 800) {
@@ -145,31 +144,21 @@ test('at 390 the form is the phone column: date under the name, actions sharing 
   expect(Math.abs(cancel.width - save.width)).toBeLessThanOrEqual(2)
 })
 
-test('at 1280 the program days wrap instead of scrolling sideways', async ({ page }) => {
+test('at 1280 every day of a program has its column, and a press picks it', async ({ page }) => {
   await open(page, `/programs/${programId}`, 1280)
-  const days = page.getByRole('button', { name: /^Day \d/ }).locator('visible=true')
+  const days = page.getByRole('button', { name: /^Day \d, / }).locator('visible=true')
   await expect(days).toHaveCount(8)
-  const column = await box(main(page))
-  const tops = new Set<number>()
-  for (const d of await days.all()) {
-    const b = await box(d)
-    expect(b.x + b.width).toBeLessThanOrEqual(column.x + column.width)
-    tops.add(Math.round(b.y))
-  }
-  expect(tops.size).toBeGreaterThan(1)
   await days.nth(2).click()
   await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true')
   await expect(days.nth(0)).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('exercises on both details are links to the exercise; the program\'s Edit is a link', async ({ page }) => {
+test('exercises on both details are links to the exercise', async ({ page }) => {
   for (const [path, base] of [[`/workouts/${workoutId}`, '/workouts'], [`/programs/${programId}`, '/programs']] as const) {
     await open(page, path, 1280)
     const cards = main(page).locator(`a[href^="${base}/exercise/"]`)
     expect(await cards.count(), path).toBeGreaterThan(0)
     await expect(cards.first()).toHaveAttribute('aria-label', /\S/)
-    // A finished workout is changed where it is read: it has no Edit of its own.
-    if (base === '/programs') await expect(main(page).getByRole('link', { name: /^Edit / })).toHaveAttribute('href', `${path}/edit`)
   }
   await open(page, `/workouts/${workoutId}`, 1280)
   const card = main(page).locator('a[href^="/workouts/exercise/"]').first()
@@ -227,7 +216,7 @@ test('keyboard only: create a workout from the name field to Save', async ({ pag
 
 for (const [name, width] of [
   ['workout-new', 1280], ['workout-new', 390], ['workout-detail', 1280],
-  ['workout-start', 1280], ['program-new', 1280], ['program-detail', 1280], ['program-edit', 1280],
+  ['workout-start', 1280], ['program-new', 1280], ['program-detail', 1280],
 ] as const) {
   test(`axe: ${name} at ${width} has no structural violations`, async ({ page }) => {
     await open(page, screens().find(([n]) => n === name)![1], width)

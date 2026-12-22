@@ -1,0 +1,337 @@
+import type {
+  PlannedSet, Program, ProgramChange, ProgramDay, ProgramExercise, ProgramSet, UpdateProgramExerciseRequest,
+} from '../types'
+import { normaliseSupersets } from './supersets'
+import { uuidV4 } from './uuid'
+
+// A program changed one part at a time. Rows are named by a `key` that outlives their ids: a row
+// just added has none yet, and a server with only the whole-program save gives every exercise a
+// new one. Weights are stored pounds.
+
+export type EditTarget = ProgramSet & { key: string }
+export type EditRow = Omit<ProgramExercise, 'sets'> & { key: string; sets: EditTarget[] }
+export type EditDay = Omit<ProgramDay, 'exercises'> & { key: string; exercises: EditRow[] }
+export type EditableProgram = Omit<Program, 'days'> & { days: EditDay[] }
+
+export type RowPatch = Partial<Pick<EditRow, 'exercise_id' | 'exercise' | 'notes' | 'rest_seconds' | 'sets'>>
+
+export type ProgramOp =
+  | { t: 'info'; patch: { name?: string; notes?: string } }
+  | { t: 'row'; day: string; row: string; patch: RowPatch }
+  /** `rows` carry their keys, which are also the client_ids they are sent under. */
+  | { t: 'addRows'; day: string; rows: EditRow[] }
+  | { t: 'removeRows'; day: string; rows: string[] }
+  /** `groups` gives back the superset labels a removal took from the neighbours. */
+  | { t: 'restoreRow'; day: string; row: EditRow; at: number; groups: Record<string, number | null> }
+  /** The exercises in their order, each with its superset. */
+  | { t: 'order'; day: string; rows: { key: string; group: number | null }[] }
+  /** `copyOf` is the id of any of the account's days; `day` then shows what the copy will hold. */
+  | { t: 'addDay'; day: EditDay; at: number; copyOf?: number }
+  /** `rows` are what a day had before it became a rest day: the whole-program save has to send them again. */
+  | { t: 'day'; day: string; patch: { name?: string; is_rest_day?: boolean }; rows?: EditRow[] }
+  | { t: 'removeDay'; day: string }
+  | { t: 'restoreDay'; day: EditDay; at: number }
+  | { t: 'dayOrder'; days: string[] }
+  /** Waiting new weights, by the key of their set. */
+  | { t: 'resolve'; accept: string[]; dismiss: string[] }
+
+type Keys = Map<string, string>
+
+const keyed = <T extends { id?: number; client_id?: string }>(prefix: string, item: T, keys: Keys, fallback: string | undefined): string =>
+  (item.id != null ? keys.get(`${prefix}${item.id}`) : undefined)
+  ?? (item.client_id ? keys.get(`${prefix}c${item.client_id}`) : undefined)
+  ?? fallback
+  ?? (item.client_id || (item.id != null ? `${prefix}${item.id}` : uuidV4()))
+
+// The keys rows are known by, so a fresh answer keeps them.
+function keysOf(days: EditDay[]): Keys {
+  const keys: Keys = new Map()
+  const note = (prefix: string, item: { key: string; id?: number; client_id?: string }) => {
+    if (item.id != null) keys.set(`${prefix}${item.id}`, item.key)
+    keys.set(`${prefix}c${item.client_id ?? item.key}`, item.key)
+  }
+  for (const d of days) {
+    note('d', d)
+    for (const r of d.exercises) {
+      note('r', r)
+      r.sets.forEach((s) => note('s', s))
+    }
+  }
+  return keys
+}
+
+// `before` supplies the keys: by id or client_id, and else by place.
+function editDay(day: ProgramDay, keys: Keys, before: EditDay | undefined): EditDay {
+  return {
+    ...day,
+    key: keyed('d', day, keys, undefined),
+    exercises: (day.exercises ?? []).map((ex, i) => {
+      // By place only when it is the same exercise, so a new row never takes another's name.
+      const was = before?.exercises[i]?.exercise_id === ex.exercise_id ? before.exercises[i] : undefined
+      const key = keyed('r', ex, keys, was?.key)
+      const row = before?.exercises.find((r) => r.key === key)
+      return {
+        ...ex,
+        key,
+        sets: (ex.sets ?? []).map((s, j) => ({ ...s, key: keyed('s', s, keys, row?.sets[j]?.key) })),
+      }
+    }),
+  }
+}
+
+export function editableProgram(program: Program, before?: EditableProgram): EditableProgram {
+  const keys = before ? keysOf(before.days) : new Map<string, string>()
+  const days = program.days ?? []
+  return {
+    ...program,
+    days: days.map((d, i) => editDay(d, keys, before?.days.find((b) => b.id === d.id) ?? (before?.days[i]?.id == null ? before?.days[i] : undefined))),
+  }
+}
+
+const order = (days: EditDay[]): EditDay[] => days.map((d, i) => (d.order_index === i ? d : { ...d, order_index: i }))
+
+const onDay = (p: EditableProgram, key: string, fn: (d: EditDay) => EditDay): EditableProgram => ({
+  ...p,
+  days: p.days.map((d) => (d.key === key ? fn(d) : d)),
+})
+
+const onRows = (p: EditableProgram, key: string, fn: (rows: EditRow[]) => EditRow[]): EditableProgram =>
+  onDay(p, key, (d) => ({ ...d, exercises: fn(d.exercises) }))
+
+const inOrder = <T extends { key: string }>(items: T[], keys: string[]): T[] => {
+  const at = new Map(items.map((i) => [i.key, i]))
+  const named = keys.flatMap((k) => (at.has(k) ? [at.get(k)!] : []))
+  return [...named, ...items.filter((i) => !keys.includes(i.key))]
+}
+
+const insert = <T extends { key: string }>(items: T[], at: number, item: T): T[] =>
+  (items.some((i) => i.key === item.key) ? items : [...items.slice(0, at), item, ...items.slice(at)])
+
+const withoutOffer = (s: EditTarget): EditTarget => ({ ...s, suggested_reps: undefined, suggested_weight: undefined, suggested_is_pr: undefined })
+
+const TARGETS = ['target_reps', 'target_weight', 'target_duration', 'target_distance'] as const
+
+const sameTargets = (a: ProgramSet, b: ProgramSet): boolean => TARGETS.every((f) => (a[f] ?? 0) === (b[f] ?? 0))
+
+export function applyProgramOp(p: EditableProgram, op: ProgramOp): EditableProgram {
+  switch (op.t) {
+    case 'info': return { ...p, ...op.patch }
+    case 'row': return onRows(p, op.day, (rows) => rows.map((r) => {
+      if (r.key !== op.row) return r
+      // A set whose target changes loses its waiting weight, as on the server.
+      const sets = op.patch.sets?.map((s) => {
+        const was = r.sets.find((o) => o.key === s.key)
+        return was && !sameTargets(was, s) ? withoutOffer(s) : s
+      })
+      return { ...r, ...op.patch, ...(sets ? { sets: sets.map((s, i) => ({ ...s, set_number: i + 1 })) } : {}) }
+    }))
+    case 'addRows': return onRows(p, op.day, (rows) => [...rows, ...op.rows.filter((n) => !rows.some((r) => r.key === n.key))])
+    case 'removeRows': return onRows(p, op.day, (rows) => normaliseSupersets(rows.filter((r) => !op.rows.includes(r.key))))
+    case 'restoreRow': return onRows(p, op.day, (rows) =>
+      insert(rows, op.at, op.row).map((r) => (r.key in op.groups ? { ...r, superset_group: op.groups[r.key] } : r)))
+    case 'order': return onRows(p, op.day, (rows) => {
+      const groups = new Map(op.rows.map((r) => [r.key, r.group]))
+      return inOrder(rows, op.rows.map((r) => r.key)).map((r) => (groups.has(r.key) ? { ...r, superset_group: groups.get(r.key) } : r))
+    })
+    case 'addDay': return { ...p, days: order(insert(p.days, op.at, op.day)) }
+    case 'day': return onDay(p, op.day, (d) => ({
+      ...d,
+      ...op.patch,
+      // A rest day shows nothing.
+      exercises: op.patch.is_rest_day ? [] : op.rows ?? d.exercises,
+    }))
+    case 'removeDay': return { ...p, days: order(p.days.filter((d) => d.key !== op.day)) }
+    case 'restoreDay': return { ...p, days: order(insert(p.days, op.at, op.day)) }
+    case 'dayOrder': return { ...p, days: order(inOrder(p.days, op.days)) }
+    case 'resolve': return {
+      ...p,
+      days: p.days.map((d) => ({
+        ...d,
+        exercises: d.exercises.map((r) => ({
+          ...r,
+          sets: r.sets.map((s) => {
+            if (s.suggested_reps == null) return s
+            if (op.accept.includes(s.key)) return withoutOffer({ ...s, target_reps: s.suggested_reps, target_weight: s.suggested_weight ?? s.target_weight })
+            return op.dismiss.includes(s.key) ? withoutOffer(s) : s
+          }),
+        })),
+      })),
+    }
+  }
+}
+
+/** What takes a change back; null when nothing does (a waiting weight is gone once answered). */
+export function undoOfProgramOp(p: EditableProgram, op: ProgramOp): ProgramOp | null {
+  const day = 'day' in op && typeof op.day === 'string' ? p.days.find((d) => d.key === op.day) : undefined
+  switch (op.t) {
+    case 'info': return { t: 'info', patch: { ...(op.patch.name !== undefined ? { name: p.name } : {}), ...(op.patch.notes !== undefined ? { notes: p.notes ?? '' } : {}) } }
+    case 'row': {
+      const row = day?.exercises.find((r) => r.key === op.row)
+      if (!row) return null
+      const patch: RowPatch = {}
+      for (const field of Object.keys(op.patch) as (keyof RowPatch)[]) Object.assign(patch, { [field]: row[field] })
+      // A swap can rewrite the sets, so they come back with it.
+      if (op.patch.exercise_id !== undefined) patch.sets = row.sets
+      return { t: 'row', day: op.day, row: op.row, patch }
+    }
+    case 'addRows': return { t: 'removeRows', day: op.day, rows: op.rows.map((r) => r.key) }
+    case 'removeRows': {
+      // One at a time is all the page takes out.
+      const at = day?.exercises.findIndex((r) => r.key === op.rows[0]) ?? -1
+      if (!day || at < 0) return null
+      return { t: 'restoreRow', day: op.day, row: day.exercises[at], at, groups: Object.fromEntries(day.exercises.map((r) => [r.key, r.superset_group ?? null])) }
+    }
+    case 'order': return day ? { t: 'order', day: op.day, rows: day.exercises.map((r) => ({ key: r.key, group: r.superset_group ?? null })) } : null
+    case 'addDay': return { t: 'removeDay', day: op.day.key }
+    case 'day': {
+      if (!day) return null
+      return {
+        t: 'day',
+        day: op.day,
+        patch: { ...(op.patch.name !== undefined ? { name: day.name ?? '' } : {}), ...(op.patch.is_rest_day !== undefined ? { is_rest_day: day.is_rest_day } : {}) },
+        ...(op.patch.is_rest_day ? { rows: day.exercises } : {}),
+      }
+    }
+    case 'removeDay': {
+      const at = p.days.findIndex((d) => d.key === op.day)
+      return at < 0 ? null : { t: 'restoreDay', day: p.days[at], at }
+    }
+    case 'dayOrder': return { t: 'dayOrder', days: p.days.map((d) => d.key) }
+    default: return null
+  }
+}
+
+const planned = (s: ProgramSet): PlannedSet => ({
+  target_reps: s.target_reps, target_weight: s.target_weight, target_duration: s.target_duration ?? 0, target_distance: s.target_distance ?? 0,
+})
+
+/** The whole program as POST and PUT /programs take it. */
+export function programRequest(p: EditableProgram) {
+  return {
+    name: p.name,
+    notes: p.notes ?? '',
+    day_ids_known: true,
+    days: p.days.map((d, i) => ({
+      id: d.id,
+      order_index: i,
+      is_rest_day: d.is_rest_day,
+      name: d.name ?? '',
+      exercises: d.exercises.map((ex) => ({
+        exercise_id: ex.exercise_id,
+        notes: ex.notes ?? '',
+        rest_seconds: ex.rest_seconds ?? 0,
+        superset_group: ex.superset_group ?? null,
+        sets: ex.sets.map((s, j) => ({ set_number: j + 1, ...planned(s) })),
+      })),
+    })),
+  }
+}
+
+export interface ProgramEditApi {
+  get: (id: number) => Promise<Program>
+  update: (id: number, data: unknown) => Promise<Program>
+  updateInfo: (id: number, data: { name?: string; notes?: string }) => Promise<ProgramChange>
+  orderDays: (id: number, ids: number[]) => Promise<ProgramChange>
+  addDay: (id: number, data: { client_id?: string; name?: string; is_rest_day?: boolean; position?: number; copy_of?: number }) => Promise<ProgramChange>
+  updateDay: (id: number, dayId: number, data: { name?: string; is_rest_day?: boolean }) => Promise<ProgramChange>
+  removeDay: (id: number, dayId: number) => Promise<ProgramChange>
+  restoreDay: (id: number, dayId: number) => Promise<ProgramChange>
+  addExercises: (id: number, dayId: number, data: { exercises: { client_id?: string; exercise_id: number; notes?: string; rest_seconds?: number; sets?: PlannedSet[] }[] }) => Promise<ProgramChange>
+  updateExercise: (id: number, dayId: number, rowId: number, data: UpdateProgramExerciseRequest) => Promise<ProgramChange>
+  removeExercise: (id: number, dayId: number, rowId: number) => Promise<ProgramChange>
+  restoreExercise: (id: number, dayId: number, rowId: number) => Promise<ProgramChange>
+  orderExercises: (id: number, dayId: number, rows: { id: number; superset_group: number | null }[]) => Promise<ProgramChange>
+  resolveSuggestions: (id: number, data: { accept: number[]; dismiss: number[] }) => Promise<Program>
+}
+
+// An answer names only the days it changed. `sent` is the program as it should now read, whose
+// keys the answer's new rows take.
+function merge(sent: EditableProgram, confirmed: EditableProgram, c: ProgramChange): EditableProgram {
+  const keys = keysOf([...confirmed.days, ...sent.days])
+  const days = c.day_ids.flatMap((id) => {
+    const changed = c.days.find((d) => d.id === id)
+    if (changed) {
+      const before = sent.days.find((d) => d.id === id || (d.id == null && d.key === keyed('d', changed, keys, undefined)))
+      return [editDay(changed, keys, before)]
+    }
+    const held = confirmed.days.find((d) => d.id === id)
+    return held ? [held] : []
+  })
+  return { ...confirmed, name: c.name, notes: c.notes, current_day_index: c.current_day_index, done_day_ids: c.done_day_ids, days }
+}
+
+// What a set sends: a set the server has keeps every target not named, and with it its waiting weight.
+function setRequest(set: EditTarget, was: EditTarget | undefined): PlannedSet {
+  if (was?.id == null) return planned(set)
+  const out: PlannedSet = { id: was.id }
+  for (const f of TARGETS) if ((set[f] ?? 0) !== (was[f] ?? 0)) out[f] = set[f] ?? 0
+  return out
+}
+
+/**
+ * One change sent, answering the server's copy. Without the one-part requests (`parts` false) the
+ * whole program is saved, which older servers take. A change to a row that is not there any more
+ * is dropped.
+ */
+export async function sendProgramOp(api: ProgramEditApi, confirmed: EditableProgram, op: ProgramOp, parts: boolean): Promise<EditableProgram> {
+  const id = confirmed.id
+  const after = applyProgramOp(confirmed, op)
+  const day = 'day' in op && typeof op.day === 'string' ? confirmed.days.find((d) => d.key === op.day) : undefined
+
+  if (op.t === 'resolve') {
+    const ids = (keys: string[]) => confirmed.days.flatMap((d) => d.exercises).flatMap((r) => r.sets)
+      .filter((s) => keys.includes(s.key) && s.id != null && s.suggested_reps != null).map((s) => s.id!)
+    const data = { accept: ids(op.accept), dismiss: ids(op.dismiss) }
+    if (!data.accept.length && !data.dismiss.length) return confirmed
+    return editableProgram(await api.resolveSuggestions(id, data), confirmed)
+  }
+
+  if (!parts) return editableProgram(await api.update(id, programRequest(after)), after)
+
+  const answer = (c: ProgramChange) => merge(after, confirmed, c)
+  switch (op.t) {
+    case 'info': return answer(await api.updateInfo(id, op.patch))
+    case 'dayOrder': return answer(await api.orderDays(id, inOrder(confirmed.days, op.days).flatMap((d) => (d.id != null ? [d.id] : []))))
+    case 'addDay': return answer(await api.addDay(id, {
+      client_id: op.day.key, name: op.day.name || undefined, is_rest_day: op.day.is_rest_day, position: op.at,
+      ...(op.copyOf != null ? { copy_of: op.copyOf } : {}),
+    }))
+    case 'day': return day?.id == null ? confirmed : answer(await api.updateDay(id, day.id, op.patch))
+    case 'removeDay': return day?.id == null ? confirmed : answer(await api.removeDay(id, day.id))
+    case 'restoreDay': return op.day.id == null ? confirmed : answer(await api.restoreDay(id, op.day.id))
+    case 'addRows': return day?.id == null ? confirmed : answer(await api.addExercises(id, day.id, {
+      exercises: op.rows.map((r) => ({ client_id: r.key, exercise_id: r.exercise_id, notes: r.notes ?? '', rest_seconds: r.rest_seconds, sets: r.sets.map(planned) })),
+    }))
+    case 'removeRows': {
+      let now = confirmed
+      if (day?.id == null) return now
+      for (const key of op.rows) {
+        const row = day.exercises.find((r) => r.key === key)
+        if (row?.id != null) now = merge(after, now, await api.removeExercise(id, day.id, row.id))
+      }
+      return now
+    }
+    case 'restoreRow': {
+      if (day?.id == null || op.row.id == null) return confirmed
+      const restored = merge(after, confirmed, await api.restoreExercise(id, day.id, op.row.id))
+      // The neighbours' superset labels were taken by the removal.
+      const rows = restored.days.find((d) => d.id === day.id)?.exercises ?? []
+      if (rows.every((r) => !(r.key in op.groups) || (r.superset_group ?? null) === op.groups[r.key])) return restored
+      return merge(after, restored, await api.orderExercises(id, day.id, rows.flatMap((r) => (r.id != null ? [{ id: r.id, superset_group: r.key in op.groups ? op.groups[r.key] : r.superset_group ?? null }] : []))))
+    }
+    case 'order': {
+      const rows = after.days.find((d) => d.key === op.day)?.exercises ?? []
+      return day?.id == null ? confirmed : answer(await api.orderExercises(id, day.id, rows.flatMap((r) => (r.id != null ? [{ id: r.id, superset_group: r.superset_group ?? null }] : []))))
+    }
+    case 'row': {
+      const row = day?.exercises.find((r) => r.key === op.row)
+      if (day?.id == null || row?.id == null) return confirmed
+      const { exercise: _exercise, sets, ...fields } = op.patch
+      const data: UpdateProgramExerciseRequest = { ...fields }
+      const next = after.days.find((d) => d.key === op.day)!.exercises.find((r) => r.key === op.row)!
+      // A swap gives the row new sets, so none of the old ids are named.
+      if (sets) data.sets = next.sets.map((s) => setRequest(s, op.patch.exercise_id === undefined ? row.sets.find((o) => o.key === s.key) : undefined))
+      return answer(await api.updateExercise(id, day.id, row.id, data))
+    }
+  }
+}

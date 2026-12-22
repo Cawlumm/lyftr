@@ -210,11 +210,12 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     },
     '/programs/:id': {
       path: () => `/programs/${seeded.programId}`,
-      ready: async page => { await expect(page.getByText('TODAY', { exact: true }).first()).toBeVisible() },
-      // Picking another day makes TODAY the unselected chip, a different pairing.
+      ready: async page => { await expect(page.getByRole('button', { name: /^Rename / })).toBeVisible() },
+      // Picking another day moves the highlight to a column that is not the next one.
       then: async page => {
-        await page.getByText('Day 2', { exact: true }).first().click()
-        await expect(page.getByText('TODAY', { exact: true }).first()).toBeVisible()
+        const other = page.getByRole('button', { name: /^Day 2, / })
+        await other.click()
+        await expect(other).toHaveAttribute('aria-pressed', 'true')
       },
     },
   }
