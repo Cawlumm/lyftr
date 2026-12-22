@@ -34,21 +34,21 @@ afterEach(() => {
 })
 
 describe('ServerChoice (en-US)', () => {
-  it('with no cloud address it is today\'s server row and no radios', async () => {
+  it('with no cloud address it is the address form and no radios', async () => {
     gateOff()
     await render(<ServerChoice />)
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
-    expect(screen.getByText('Server settings')).toBeTruthy()
+    expect(screen.getByLabelText('Server URL')).toBeTruthy()
+    expect(screen.getByText('Test & save')).toBeTruthy()
   })
 
-  it('Cloud chosen renders no URL field and no server row', async () => {
+  it('Cloud chosen renders no URL field', async () => {
     offerCloud()
     await render(<ServerChoice />)
     expect(screen.getAllByRole('radio')).toHaveLength(2)
     expect(screen.getByRole('radio', { name: 'Lyftr Cloud' }).props.accessibilityState.checked).toBe(true)
     expect(screen.getByText('Hosted for you. Nothing to set up.')).toBeTruthy()
     expect(screen.queryByLabelText('Server URL')).toBeNull()
-    expect(screen.queryByText('Server settings')).toBeNull()
   })
 
   it('Self-hosted with nothing saved shows only the URL step', async () => {
@@ -58,19 +58,17 @@ describe('ServerChoice (en-US)', () => {
     expect(screen.getByText('Enter the address of the Lyftr server you run.')).toBeTruthy()
     expect(screen.getByLabelText('Server URL')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy()
-    expect(screen.queryByText('Server settings')).toBeNull()
     expect(useServerStore.getState().serverUrl).toBe(CLOUD)
   })
 
-  it('Connect saves and shows the server row', async () => {
+  it('Connect saves, and says what it found', async () => {
     offerCloud({ choice: 'self' })
     await render(<ServerChoice />)
     await fireEvent.changeText(screen.getByLabelText('Server URL'), 'https://gym.example.com')
     await fireEvent.press(screen.getByRole('button', { name: 'Connect' }))
-    await waitFor(() => expect(screen.getByText('Server settings')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Connected to lyftr v1.2')).toBeTruthy())
     expect(useServerStore.getState().serverUrl).toBe('https://gym.example.com')
     expect(mockProbe).toHaveBeenCalledWith('https://gym.example.com')
-    expect(screen.getByText('Connected to lyftr v1.2')).toBeTruthy()
     expect(screen.getByLabelText('Server URL').props.value).toBe('https://gym.example.com')
   })
 
@@ -81,7 +79,6 @@ describe('ServerChoice (en-US)', () => {
     expect(await screen.findByText('Enter your server\'s address, or choose Lyftr Cloud.')).toBeTruthy()
     expect(mockProbe).not.toHaveBeenCalled()
     expect(useServerStore.getState().serverUrl).toBe(CLOUD)
-    expect(screen.queryByText('Server settings')).toBeNull()
   })
 
   it('typing the cloud address on the sign-in sheet is choosing Cloud', async () => {
@@ -103,6 +100,16 @@ describe('ServerChoice (en-US)', () => {
     expect(useServerStore.getState().choice).toBe('cloud')
     expect(useServerStore.getState().lastOwnUrl).toBe('https://gym.example.com')
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText('Server settings')).toBeNull()
+  })
+
+  it('locked, nothing in it can change the server', async () => {
+    offerCloud({ choice: 'self', serverUrl: 'https://gym.example.com' })
+    await render(<ServerChoice locked />)
+    await fireEvent.press(screen.getByRole('radio', { name: 'Lyftr Cloud' }))
+    await fireEvent.changeText(screen.getByLabelText('Server URL'), 'https://other.example.com')
+    await fireEvent.press(screen.getByText('Test & save'))
+    await act(async () => {})
+    expect(useServerStore.getState()).toMatchObject({ choice: 'self', serverUrl: 'https://gym.example.com' })
+    expect(mockProbe).not.toHaveBeenCalled()
   })
 })

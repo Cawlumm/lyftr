@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, Text, View } from 'react-native'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
 import { IconInput, AuthError, AuthLink } from '../../src/components/authui'
 import { Button } from '../../src/components/ui/Button'
 import { ArrowRight } from '../../src/components/ui/icons'
 import { ServerChoice } from '../../src/components/auth/ServerChoice'
-import { ServerDisclosure } from '../../src/components/auth/ServerDisclosure'
+import { ServerDisclosure, useServerFirst } from '../../src/components/auth/ServerDisclosure'
 import { DemoButton } from '../../src/components/auth/DemoButton'
 import { demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
@@ -33,6 +33,10 @@ export default function Login() {
   const serverInfo = useServerInfo()
   const isOpen = registrationOpen(serverInfo)
   const urlStep = useServerStore(needsOwnServerUrl)
+  const serverFirst = useServerFirst()
+  // A password typed for one server is not carried to another, however the address was changed.
+  const serverUrl = useServerStore((s) => s.serverUrl)
+  useEffect(() => setPassword(''), [serverUrl])
   useEffect(preloadHome, [])
 
   // Clear both the client-side and the server error when a field is edited.
@@ -72,53 +76,52 @@ export default function Login() {
     </View>
   )
 
-  // A password typed for one server is not carried to another.
-  const disclosure = (
-    <ServerDisclosure>
-      <ServerChoice headerless onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
+  // One element with one key, whatever is drawn around it: what Connect found out is in it.
+  const server = (
+    <ServerDisclosure key="server">
+      <ServerChoice locked={loading} onChange={() => { clearError(); setLocalError(null); setPassword('') }} />
     </ServerDisclosure>
   )
 
   return (
     <AuthScaffold heading={t('auth.login.heading')} subtitle={t('auth.login.subtitle')}>
-      {urlStep ? (
-        <>
-          {disclosure}
-          {otherScreen}
-        </>
-      ) : (
-        <>
-          <IconInput
-            id="email"
-            label={t('auth.field.email')}
-            icon="mail"
-            value={email}
-            onChangeText={onChange(setEmail)}
-            keyboardType="email-address"
-            // Browser autofill tokens, as the Vite page had; native keeps its defaults.
-            autoComplete={Platform.OS === 'web' ? 'email' : undefined}
-            placeholder={t('auth.field.emailPlaceholder')}
-          />
-          <IconInput
-            id="password"
-            label={t('auth.field.password')}
-            icon="lock"
-            password
-            value={password}
-            onChangeText={onChange(setPassword)}
-            autoComplete={Platform.OS === 'web' ? 'current-password' : undefined}
-            placeholder="••••••••"
-            onSubmitEditing={submit}
-          />
-          {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
-          <View style={{ marginTop: 26 }}>
-            <Button size="pill" title={t('auth.login.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.login.submit')} trailingIcon={ArrowRight} />
-          </View>
-          {otherScreen}
-          <DemoButton demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />
-          {disclosure}
-        </>
-      )}
+      {[
+        serverFirst ? server : null,
+        // No credential field while there is no server for it to go to.
+        urlStep ? null : (
+          <Fragment key="form">
+            <IconInput
+              id="email"
+              label={t('auth.field.email')}
+              icon="mail"
+              value={email}
+              onChangeText={onChange(setEmail)}
+              keyboardType="email-address"
+              // Browser autofill tokens, as the Vite page had; native keeps its defaults.
+              autoComplete={Platform.OS === 'web' ? 'email' : undefined}
+              placeholder={t('auth.field.emailPlaceholder')}
+            />
+            <IconInput
+              id="password"
+              label={t('auth.field.password')}
+              icon="lock"
+              password
+              value={password}
+              onChangeText={onChange(setPassword)}
+              autoComplete={Platform.OS === 'web' ? 'current-password' : undefined}
+              placeholder="••••••••"
+              onSubmitEditing={submit}
+            />
+            {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
+            <View style={{ marginTop: 26 }}>
+              <Button size="pill" title={t('auth.login.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.login.submit')} trailingIcon={ArrowRight} />
+            </View>
+          </Fragment>
+        ),
+        <Fragment key="other">{otherScreen}</Fragment>,
+        urlStep ? null : <DemoButton key="demo" demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />,
+        serverFirst ? null : server,
+      ]}
       <View style={{ marginTop: 16, paddingBottom: 16, alignItems: 'center' }}>
         <Pressable
           {...linkProps(PRIVACY_URL, () => { Linking.openURL(PRIVACY_URL).catch(() => {}) })}

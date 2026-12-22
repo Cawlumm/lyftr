@@ -12,34 +12,39 @@ const BODY = 'PlusJakartaSans_600SemiBold'
 const webTurn = (ms: number) => (Platform.OS === 'web' && ms ? ({ transitionProperty: 'transform', transitionDuration: `${ms}ms` } as object) : null)
 const CONTENT_ID = 'server-disclosure-content'
 
-// The server choice folded under one row: closed where the default server is fine, open where
-// there is none. Open state follows the store but never closes itself, so a Connect that
-// succeeds keeps its result on screen. `required` has no row: the content is the step.
-export function ServerDisclosure({ children }: { onChange?: () => void; children: ReactNode }) {
-  const { t } = useTranslation()
-  const { colors, brand } = useTheme()
-  const motion = useMotion()
+function useMode() {
   const cloudOffered = useServerStore((s) => s.cloudOffered)
   const own = useServerStore(ownServerUrl)
   const urlStep = useServerStore(needsOwnServerUrl)
   const choice = useServerStore((s) => s.choice)
   const isHydrated = useServerStore((s) => s.isHydrated)
-  const mode = serverDisclosureMode({
-    platform: Platform.OS,
-    cloudOffered,
-    ownServerUrl: own,
-    needsOwnServerUrl: urlStep,
-    choice,
-    isHydrated,
-  })
+  return serverDisclosureMode({ platform: Platform.OS, cloudOffered, ownServerUrl: own, needsOwnServerUrl: urlStep, choice, isHydrated })
+}
+
+/** Whether this screen starts with the server: there is none yet, so nothing below it could work. Once it
+ *  did, it stays that way, so what Connect found out is not moved from under the person's eyes. */
+export function useServerFirst(): boolean {
+  const { initialOpen } = useMode()
+  const [first, setFirst] = useState(false)
+  if (initialOpen && !first) setFirst(true)
+  return first || initialOpen
+}
+
+// The server choice folded under one row: closed where the default server is fine, open where
+// there is none. Open state follows the store but never closes itself, so a Connect that
+// succeeds keeps its result on screen; for that the screen keeps this one element, wherever it
+// moves it (`key`). `required` has no row: the content is the step.
+export function ServerDisclosure({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  const { colors, brand } = useTheme()
+  const motion = useMotion()
+  const mode = useMode()
 
   const [latched, setLatched] = useState<boolean | null>(null)
   useEffect(() => {
     if (mode.initialOpen) setLatched(true)
   }, [mode.initialOpen])
   const open = latched ?? mode.initialOpen
-
-  if (mode.required) return <View style={{ marginTop: 12 }}>{children}</View>
 
   const label =
     mode.label === 'using'
@@ -53,7 +58,7 @@ export function ServerDisclosure({ children }: { onChange?: () => void; children
 
   return (
     <View style={{ marginTop: 12 }}>
-      <Pressable
+      {mode.required ? null : <Pressable
         onPress={() => setLatched(!open)}
         role={WEB_BUTTON}
         accessibilityRole="button"
@@ -86,9 +91,9 @@ export function ServerDisclosure({ children }: { onChange?: () => void; children
         <View style={[{ transform: [{ rotate: open ? '180deg' : '0deg' }] }, webTurn(motion.fast)]}>
           <ChevronDown size={14} color={colors.txMuted} strokeWidth={2.4} />
         </View>
-      </Pressable>
-      {open ? (
-        <View nativeID={CONTENT_ID} style={{ marginTop: 8 }}>
+      </Pressable>}
+      {open || mode.required ? (
+        <View nativeID={CONTENT_ID} style={{ marginTop: mode.required ? 0 : 8 }}>
           {children}
         </View>
       ) : null}
