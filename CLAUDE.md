@@ -16,7 +16,7 @@ Most rules here were paid for by a bug. Where one names a file, that file is the
 | the API client, saving or sign-out | [Failing Requests](docs/guides/failing-requests.md) | Every request settles, and only the server may end a session. |
 | how a set is entered, shown or counted | [Tracking types](docs/guides/tracking-types.md) | The exercise says what to ask for; the set says what it is. |
 | a form page | [Form pages](docs/guides/form-pages.md) | Build it from `FormPage` and the shared field pieces. |
-| onboarding, starter plans or first workouts | [Onboarding](docs/guides/onboarding.md) | Nothing blocks, and every path ends in one plan. |
+| onboarding, starter plans or first workouts | [Onboarding](docs/guides/onboarding.md) | No question blocks, and no retry makes a second plan. |
 | a screen with an input near the bottom | [Keyboard](docs/guides/keyboard.md) | Give way through `KeyboardAvoid`; nothing else measures the keyboard. |
 | a link into another tab | [Tabs and cross-tab links](docs/guides/tabs.md) | `router.navigate(href)`; `tabStacks.ts` decides the stack. |
 | the server URL or the sign-in sheet | [Server choice](docs/guides/server-choice.md) | The hosted service is a name, never an address. |

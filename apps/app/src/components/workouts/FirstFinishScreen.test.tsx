@@ -42,6 +42,10 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => useFirstFinish.getState().clear()); jest.useRealTimers() })
 
+// The lift is stepped through 50 ms at a time, each a full render pass: about a hundred of them need
+// more than 5 s on a busy CI runner.
+jest.setTimeout(30_000)
+
 describe('FirstFinishScreen', () => {
   it('says what was done and what comes next, on the day the workout happened where it happened', async () => {
     await show(session([true, true, true]))

@@ -1,6 +1,6 @@
 # Onboarding and first workouts
 
-**The rule: a question never blocks. Every step can be skipped, every answer saves behind the screen, and whatever is answered, skipped or retried ends in exactly one plan.**
+**The rule: a question never blocks. Every step can be skipped, every answer saves behind the screen, and however often it is retried, nobody ends up with two plans.**
 
 ## Who sees it
 
@@ -12,7 +12,7 @@
 ## Answers
 
 - `useOnboardingFlow.ts` holds the steps, the moves and what each step sends. It knows nothing of the network. The questions' options are data, in `options.ts` and `places.ts`.
-- **Skip sends nothing.** What the account already holds stays; for the plan, `ASSUMED` in `starterPlan.ts` says what a skipped question stands for, and the server assumes bodyweight only when no equipment was given.
+- **Skip sends no answer.** What the account already holds stays; for the plan, `ASSUMED` in `starterPlan.ts` says what a skipped question stands for, and the server assumes bodyweight only when no equipment was given.
 - `useSaveOnboarding.ts` saves behind the screens. A failed save is kept and goes again with the next one.
 - The draft on the phone (`onboardingDraft.ts`) names its account and its server, so another person on the same phone starts clean.
 - The unit is never asked. `defaultWeightUnit.ts` reads it from the phone, and the last step can switch it.
@@ -33,5 +33,5 @@
 ## Motion and pictures
 
 - Every tuning number is in `theme/lyftrMotion.ts`; see [Web](web.md).
-- Pictures are fetched one screen ahead (`preloadSteps.ts`): this screen's first, then the next one's. A picture that is late shows a tile of the same size, and nothing waits for it.
+- Pictures are fetched ahead (`preloadSteps.ts`): the first question's from the sign-up form, then this screen's and the ones after it, in order. A late one shows a tile of the same size, and no question waits for it. Only the mascot does: he jumps in once his picture is there, or after 2.5 seconds, and lifts at the finish once all of his are.
 - With Reduce Motion on, every step ends in the same place without the moves.

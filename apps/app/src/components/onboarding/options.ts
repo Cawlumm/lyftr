@@ -3,8 +3,8 @@ import type { ObjectKey } from '../ui/objects'
 import type { ParseKeys } from 'i18next'
 
 // What the questions offer to pick from. `labelKey` and `detailKey` name an option's words in
-// en.json/es.json. `objectKey` names the object (ui/objects, a rendered picture
-// the screen draws). This module is imported by the onboarding screens only, never the app entry.
+// en.json/es.json. `objectKey` names the object, a rendered picture (ui/objects).
+// Imported by onboarding and by sign-up, which loads the first pictures ahead; never by the app entry.
 
 export type Goal = 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
 export type WeightUnit = 'lbs' | 'kg'

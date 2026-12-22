@@ -71,6 +71,8 @@ export function IconInput({
           // can cut the characters off (see Field.tsx); it also makes the whole box take the tap.
           style={[{ flex: 1, height: 52, fontFamily: FONT.body, fontSize: 15, color: colors.txPrimary }, NO_INPUT_OUTLINE]}
           placeholderTextColor={colors.txMuted}
+          // As large as one line of the box can hold.
+          maxFontSizeMultiplier={2.5}
           secureTextEntry={hide}
           accessibilityLabel={label}
           // Sign-in and sign-up ask only for what they need: every field is required, so none
