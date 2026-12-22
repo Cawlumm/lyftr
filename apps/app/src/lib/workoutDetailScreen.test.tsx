@@ -181,3 +181,52 @@ it('keeps a waiting change to a set just added when the page is left and opened 
   await press('Try again')
   expect(updateSet).toHaveBeenLastCalledWith(9, 30, { weight: 145 })
 })
+
+// What the old edit page did: order, supersets, rest and an exercise's note.
+const full = () => jest.spyOn(client.workoutAPI, 'update').mockImplementation(async (_id, data) => ({
+  ...workout(), ...data,
+  exercises: data.exercises.map((e: { exercise_id: number; sets: object[] }, i: number) => ({ ...e, id: 50 + i, exercise: (e.exercise_id === 1 ? bench([]) : run).exercise })),
+}) as never)
+const pick = async (menu: string, item: string | RegExp) => {
+  await press(menu)
+  await press(item)
+  await act(() => new Promise((r) => setTimeout(r, 900)))
+}
+const sent = (spy: jest.SpyInstance, call = 0) => spy.mock.calls[call][1].exercises.map((e: { exercise_id: number; superset_group: number | null }) => [e.exercise_id, e.superset_group])
+
+it('joins two exercises to a superset and splits them again', async () => {
+  const update = full()
+  await show()
+  await pick('Options for Bench Press', 'Superset with Run')
+  expect(sent(update)).toEqual([[1, 1], [2, 1]])
+  await pick('Options for Bench Press', 'Split from Run')
+  expect(sent(update, 1)).toEqual([[1, null], [2, null]])
+})
+
+it('changes the order of the exercises on the page', async () => {
+  const update = full()
+  await show()
+  await pick('More for this workout', 'Order of the exercises')
+  await press('Move Run up')
+  expect(sent(update)).toEqual([[2, null], [1, null]])
+  expect(router.push).not.toHaveBeenCalled()
+})
+
+it('saves an exercise\'s rest and reads it as a clock', async () => {
+  const update = full()
+  await show()
+  expect(screen.getByText('Rest 2:00')).toBeTruthy()
+  await pick('Options for Bench Press', 'Rest')
+  await press('Increase rest')
+  await press('Done')
+  expect(update.mock.calls[0][1].exercises[0].rest_seconds).toBe(135)
+  expect(screen.getByText('Rest 2:15')).toBeTruthy()
+})
+
+it('takes no weight while the account\'s unit is unknown', async () => {
+  useSettingsStore.setState({ unitKnown: false, loaded: false } as never)
+  await show()
+  await press(/^Set 1, —/)
+  expect(screen.queryByRole('button', { name: 'Increase weight' })).toBeNull()
+  expect(updateSet).not.toHaveBeenCalled()
+})

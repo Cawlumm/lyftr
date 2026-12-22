@@ -73,7 +73,7 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
       ) : (
         <View style={{ width: size, height: size, opacity: warmup ? 0.55 : 1 }}>
           <Image source={best ? NUM_BEST : NUM} style={{ position: 'absolute', width: size, height: size }} />
-          <View className="flex-1 items-center justify-between" style={{ paddingVertical: size * 0.1 }}>
+          <View className="flex-1 items-center justify-between" style={{ paddingTop: size * 0.1, paddingBottom: size * 0.1 + 2 }}>
             <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold text-[16px] leading-[19px]" style={{ color: INK, fontVariant: ['tabular-nums'] }}>{top}</AppText>
             <AppText maxFontSizeMultiplier={1.3} numberOfLines={1} className="font-sans-bold text-[13px] leading-[16px]" style={{ color: INK, fontVariant: ['tabular-nums'] }}>{bottom}</AppText>
           </View>

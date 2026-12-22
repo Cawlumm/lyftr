@@ -172,7 +172,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
               label={t('workouts.card.optionsNamed', { name: workout.name })}
               disabled={remove.busy}
               items={[
-                { label: t('common.edit'), namedLabel: t('workouts.card.editNamed', { name: workout.name }), icon: Edit2, onSelect: () => router.push(`/workouts/${workout.id}/edit`) },
+                { label: t('common.edit'), namedLabel: t('workouts.card.editNamed', { name: workout.name }), icon: Edit2, onSelect: () => router.push(`/workouts/${workout.id}`) },
                 { label: t('common.delete'), namedLabel: t('workouts.card.deleteNamed', { name: workout.name }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
               ]}
             />
@@ -232,7 +232,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
           </View>
         }
         actions={[
-          editAction(() => router.push(`/workouts/${workout.id}/edit`)),
+          editAction(() => router.push(`/workouts/${workout.id}`)),
           deleteAction(() => setConfirming(true)),
         ]}
       />

@@ -23,6 +23,8 @@ const changes: [string, WorkoutChange][] = [
   ['a set removed', { t: 'removeSet', ex: 'e1', set: 's101' }],
   ['an exercise removed', { t: 'removeExercise', ex: 'e1' }],
   ['an exercise added', { t: 'addExercise', row: { key: 'n', exercise_id: 13, exercise: {} as never, sets: [] }, at: 2 }],
+  ['a new order', { t: 'rows', rows: [{ key: 'e2', group: null }, { key: 'e1', group: null }] }],
+  ['a rest and a note', { t: 'exercise', ex: 'e2', patch: { rest_seconds: 90, notes: 'fast' } }],
 ]
 
 it.each(changes)('Undo takes back %s', (_name, change) => {
@@ -103,4 +105,14 @@ it('does a workout again with its sets as targets and nothing ticked', () => {
   expect(session[0].sets[1]).toMatchObject({ set_number: 2, target_weight: 190, actual_weight: 190, completed: false })
   expect(session[1].sets[0].is_warmup).toBe(true)
   expect(session[0].superset_group).toBe(1)
+})
+
+it('sends a new order, superset, rest or note with everything, having no request of its own', async () => {
+  const a = api()
+  const moved = await sendWorkoutChange(a, doc(), { t: 'rows', rows: [{ key: 'e2', group: null }, { key: 'e1', group: null }] }, true)
+  expect(a.update.mock.calls[0][1].exercises.map((e: { exercise_id: number; superset_group: number | null }) => [e.exercise_id, e.superset_group]))
+    .toEqual([[12, null], [11, null]])
+  expect(moved.exercises.map((e) => e.key)).toEqual(['e2', 'e1'])
+  await sendWorkoutChange(a, moved, { t: 'exercise', ex: 'e1', patch: { rest_seconds: 45 } }, true)
+  expect(a.update.mock.calls[1][1].exercises[1]).toMatchObject({ exercise_id: 11, rest_seconds: 45 })
 })

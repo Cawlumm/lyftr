@@ -56,7 +56,6 @@ test.afterAll(async ({ request }) => {
 const screens = () => [
   ['workout-new', '/workouts/new'],
   ['workout-detail', `/workouts/${workoutId}`],
-  ['workout-edit', `/workouts/${workoutId}/edit`],
   ['workout-start', '/workouts/start'],
   ['program-new', '/programs/new'],
   ['program-detail', `/programs/${programId}`],
@@ -227,7 +226,7 @@ test('keyboard only: create a workout from the name field to Save', async ({ pag
 })
 
 for (const [name, width] of [
-  ['workout-new', 1280], ['workout-new', 390], ['workout-detail', 1280], ['workout-edit', 1280],
+  ['workout-new', 1280], ['workout-new', 390], ['workout-detail', 1280],
   ['workout-start', 1280], ['program-new', 1280], ['program-detail', 1280], ['program-edit', 1280],
 ] as const) {
   test(`axe: ${name} at ${width} has no structural violations`, async ({ page }) => {

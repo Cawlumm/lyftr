@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
 import { client, useSettingsStore } from './lyftr'
-import EditWorkout from '../../app/(tabs)/workouts/[id]/edit'
 import AddWorkout from '../../app/(tabs)/workouts/new'
 import { SHEET_CLOSE_MAX_MS } from '../components/ui/Sheet'
 
@@ -39,14 +38,6 @@ const ex = (id: number, group: number | null) => ({
   superset_group: group, sets: [{ set_number: 1, reps: 5, weight: 100 }],
 })
 
-const pickMenu = async (idx: number, item: string) => {
-  jest.useFakeTimers()
-  await fireEvent.press(screen.getAllByLabelText('More options')[idx])
-  await fireEvent.press(await screen.findByText(item))
-  await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS + 50) })
-  jest.useRealTimers()
-}
-
 beforeEach(async () => {
   await i18n.changeLanguage('en')
   useSettingsStore.setState({ loaded: true, loadFailed: false })
@@ -55,34 +46,6 @@ afterEach(() => jest.restoreAllMocks())
 
 const groups = (payload: { exercises: { superset_group?: number | null }[] }) =>
   payload.exercises.map((e) => e.superset_group)
-
-it('edit: a linked workout is still linked after load and save', async () => {
-  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue({
-    id: 7, name: 'Legs', notes: '', duration: 3600, started_at: '2026-04-25T10:00:00Z', tz_offset_minutes: 0,
-    exercises: [ex(1, 1), ex(2, 1), ex(3, null)],
-  } as never)
-  const update = jest.spyOn(client.workoutAPI, 'update').mockResolvedValue({} as never)
-  await render(<EditWorkout />)
-  await screen.findByLabelText(/^Superset A, 2 exercises/)
-  expect(screen.getByLabelText('Superset Move 2 with Move 3')).toBeTruthy()
-  await fireEvent.press(screen.getByText('Save changes'))
-  await waitFor(() => expect(update).toHaveBeenCalled())
-  expect(groups(update.mock.calls[0][1] as never)).toEqual([1, 1, null])
-})
-
-it('edit: unlinking the pair saves null groups', async () => {
-  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue({
-    id: 7, name: 'Legs', notes: '', duration: 3600, started_at: '2026-04-25T10:00:00Z', tz_offset_minutes: 0,
-    exercises: [ex(1, 1), ex(2, 1), ex(3, null)],
-  } as never)
-  const update = jest.spyOn(client.workoutAPI, 'update').mockResolvedValue({} as never)
-  await render(<EditWorkout />)
-  await screen.findByLabelText(/^Superset A, 2 exercises/)
-  await pickMenu(0, 'Remove from superset A')
-  await fireEvent.press(screen.getByText('Save changes'))
-  await waitFor(() => expect(update).toHaveBeenCalled())
-  expect(groups(update.mock.calls[0][1] as never)).toEqual([null, null, null])
-})
 
 it('new: loading a program day keeps its superset into the saved workout', async () => {
   const create = jest.spyOn(client.workoutAPI, 'create').mockResolvedValue({} as never)

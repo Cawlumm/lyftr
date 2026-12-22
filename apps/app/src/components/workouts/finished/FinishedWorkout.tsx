@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import {
-  apiErrorMessage, calcVolume, countWorkingSets, displayVolume, formatDay, formatDistance, formatNumber, restLabel,
+  apiErrorMessage, calcVolume, countWorkingSets, displayVolume, exerciseRows, fmtClock, formatDay, formatDistance, formatNumber,
+  isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, unlinkFromNext, 
   rowOfWorkout, sessionFromWorkout, trackingTypeOf, uiMessage, useAsyncAction, useTranslation, uuidV4, weightShort,
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
 } from '@lyftr/shared'
@@ -11,10 +12,11 @@ import {
   interactive, linkProps,
 } from '../../ui'
 import { edgeBleed } from '../../ui/ContentColumn'
-import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Edit2, FileText, ArrowUpDown, MoreVertical, Plus, Repeat, Share, Trash2 } from '../../ui/icons'
+import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Edit2, FileText, ArrowUpDown, Clock, Link2, MoreVertical, Plus, Unlink2, Repeat, Share, Trash2 } from '../../ui/icons'
 import { useTabBarInset } from '../../shell/barLayout'
 import { TextLink } from '../../train/TextLink'
 import { ExercisePicker } from '../ExercisePicker'
+import { ReorderExercisesSheet } from '../ReorderExercisesSheet'
 import { SupersetList } from '../SupersetReadOnly'
 import { client, useServerInfo, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { useBreakpoint } from '../../../lib/useBreakpoint'
@@ -33,7 +35,7 @@ export const UNDO_MS = 6000
 
 const UNDO_TITLE = {
   info: 'workouts.page.changed', set: 'workouts.page.setChanged', addSet: 'workouts.page.setAdded', removeSet: 'workouts.page.setRemoved',
-  addExercise: 'workouts.page.exerciseAdded', removeExercise: 'workouts.page.exerciseRemoved',
+  addExercise: 'workouts.page.exerciseAdded', removeExercise: 'workouts.page.exerciseRemoved', rows: 'workouts.page.changed', exercise: 'workouts.page.changed',
 } as const satisfies Record<WorkoutChange['t'], string>
 
 // Working sets and warm-ups are counted apart, as they are named in a workout.
@@ -64,6 +66,7 @@ export function FinishedWorkout({ id }: { id: number }) {
   const [open, setOpen] = useState<{ ex: string; set: string } | null>(null)
   const [acts, setActs] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  const [ordering, setOrdering] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [making, setMaking] = useState(false)
   const [made, setMade] = useState<AddedDay | null>(null)
@@ -154,6 +157,26 @@ export function FinishedWorkout({ id }: { id: number }) {
     edits.change({ t: 'removeExercise', ex: ex.key })
   }
 
+  const rows = (next: EditExercise[]) => edits.change({ t: 'rows', rows: exerciseRows(next) })
+  const move = (from: number, to: number) => rows(normaliseSupersets(moveItem(workout.exercises, from, to)))
+  const openOrder = () => setOrdering(true)
+  const editExercise = (ex: string, patch: Extract<WorkoutChange, { t: 'exercise' }>['patch']) => edits.change({ t: 'exercise', ex, patch })
+
+  // What an exercise's own menu offers: its sets, rest, note and place, and the superset it is in.
+  const exerciseActions = (ex: EditExercise) => {
+    const i = workout.exercises.indexOf(ex)
+    const linked = isLinkedToNext(workout.exercises, i)
+    const last = i === workout.exercises.length - 1
+    return [
+      { label: t('workouts.page.addSet'), icon: Plus, onPress: () => addSet(ex) },
+      { label: t('workouts.page.restTitle'), icon: Clock, onPress: () => setDetail({ ex: ex.key, line: 'rest' }) },
+      { label: t('common.notes'), icon: FileText, onPress: () => setDetail({ ex: ex.key, line: 'note' }) },
+      ...(!last && !linked ? [{ label: t('workouts.page.supersetNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Link2, onPress: () => rows(linkWithNext(workout.exercises, i)) }] : []),
+      ...(linked ? [{ label: t('workouts.page.unlinkNext', { name: workout.exercises[i + 1].exercise?.name ?? '' }), icon: Unlink2, onPress: () => rows(unlinkFromNext(workout.exercises, i)) }] : []),
+      { label: t('workouts.page.removeExercise'), icon: Trash2, destructive: true, onPress: () => removeExercise(ex) },
+    ]
+  }
+
   const again = () => {
     if (!running) useWorkoutSession.getState().startSession(workout.name, sessionFromWorkout(workout))
     router.navigate('/workouts/active')
@@ -170,7 +193,7 @@ export function FinishedWorkout({ id }: { id: number }) {
     const type = trackingTypeOf(ex.exercise)
     const name = ex.exercise?.name ?? t('workouts.form.exerciseFallback')
     const href = `/workouts/exercise/${ex.exercise_id}` as Href
-    const rest = restOn && !grouped && ex.rest_seconds ? t('workouts.page.rest', { rest: restLabel(ex.rest_seconds) }) : ''
+    const rest = restOn && !grouped && ex.rest_seconds ? t('workouts.page.rest', { rest: fmtClock(ex.rest_seconds) }) : ''
     return (
       <View key={ex.key} className={grouped ? 'px-2 py-2' : 'mt-3'}>
         <View className="flex-row items-center gap-1">
@@ -314,7 +337,7 @@ export function FinishedWorkout({ id }: { id: number }) {
           { label: t('workouts.page.when'), icon: CalendarDays, onPress: editWhen },
           { label: t('workouts.page.rename'), icon: Edit2, onPress: editName },
           { label: t('common.notes'), icon: FileText, onPress: editNote },
-          { label: t('workouts.page.order'), icon: ArrowUpDown, onPress: () => router.push(`/workouts/${id}/edit`) },
+          ...(workout.exercises.length > 1 ? [{ label: t('workouts.page.order'), icon: ArrowUpDown, onPress: openOrder }] : []),
           ...(info?.program_edits ? [{ label: t('workouts.page.makeDay'), icon: BookOpen, onPress: () => setMaking(true) }] : []),
           { label: t('workouts.detail.deleteLabel'), icon: Trash2, destructive: true, onPress: () => setConfirming(true) },
         ]}
@@ -323,10 +346,7 @@ export function FinishedWorkout({ id }: { id: number }) {
         open={!!acted}
         onClose={() => setActs(null)}
         title={acted?.exercise?.name}
-        actions={acted ? [
-          { label: t('workouts.page.addSet'), icon: Plus, onPress: () => addSet(acted) },
-          { label: t('workouts.page.removeExercise'), icon: Trash2, destructive: true, onPress: () => removeExercise(acted) },
-        ] : []}
+        actions={acted ? exerciseActions(acted) : []}
       />
       <SetSheet
         target={target}
@@ -335,7 +355,15 @@ export function FinishedWorkout({ id }: { id: number }) {
         onAdd={(values) => target && addSet(target.exercise, values as EditExercise['sets'][number], target.exercise.sets.indexOf(target.set) + 1)}
         onRemove={removeSet}
       />
-      <DetailSheet detail={detail} workout={workout} onClose={() => setDetail(null)} onChange={changeInfo} />
+      <DetailSheet detail={detail} workout={workout} onClose={() => setDetail(null)} onChange={changeInfo} onExercise={editExercise} />
+      <ReorderExercisesSheet
+        open={ordering}
+        names={workout.exercises.map((e) => e.exercise?.name ?? t('workouts.form.exerciseFallback'))}
+        rowKeys={workout.exercises.map((e) => e.key)}
+        groups={workout.exercises.map((e) => e.superset_group)}
+        onMove={move}
+        onClose={() => setOrdering(false)}
+      />
       {picking ? <ExercisePicker selectedIds={workout.exercises.map((e) => e.exercise_id)} onSelect={addExercise} onClose={() => setPicking(false)} /> : null}
       <ShareWorkout
         open={sharing} onClose={() => setSharing(false)} name={workout.name} unit={unit} groups={groups}

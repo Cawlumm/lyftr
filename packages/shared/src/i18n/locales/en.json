@@ -1,7 +1,6 @@
 {
   "numberLine": {
-    "type": "{{name}}, {{value}} {{unit}}. Type it",
-    "last": "Last {{weight}} {{unit}}, {{date}}"
+    "type": "{{name}}, {{value}} {{unit}}. Type it"
   },
   "settings": {
     "title": "Settings",
@@ -845,7 +844,6 @@
       "invalid": "Enter a valid weight",
       "tooHigh": "Weight must be under {{max}} {{unit}}"
     },
-    "loadFailed": "Couldn't load your weight",
     "deleteTitle": "Delete entry?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "Failed to delete entry",
@@ -853,9 +851,6 @@
       "weightField": "Weight",
       "submitting": "Logging…",
       "failed": "Failed to log weight"
-    },
-    "history": {
-      "loadMoreFailed": "Couldn't load more entries"
     },
     "detail": {
       "loadFailed": "Couldn't load this entry",
@@ -934,19 +929,8 @@
       },
       "loadFailed": "Couldn't load your programs"
     },
-    "stats": {
-      "total": "Total",
-      "totalUnit_one": "program",
-      "totalUnit_other": "programs",
-      "totalFailed": "Couldn't load total",
-      "avgExercises": "Avg exercises",
-      "avgExercisesFailed": "Couldn't load avg exercises",
-      "perProgram": "per program"
-    },
     "card": {
-      "summary": "{{exercises}} · {{sets}}",
       "restToday": "Rest today",
-      "today": "Today: {{day}}",
       "optionsNamed": "{{name}} options",
       "editNamed": "Edit {{name}}",
       "deleteNamed": "Delete {{name}}",
@@ -1083,7 +1067,6 @@
     },
     "log": {
       "editLoadFailed": "Couldn't load that entry.",
-      "scan": "Scan",
       "scanLabel": "Scan barcode",
       "enterManually": "Enter it manually",
       "rereadFailed": "Couldn't re-read this product.",
@@ -1093,7 +1076,6 @@
       },
       "staleServing": "{{note}} Showing search results, which are always per {{serving}}.",
       "per": "per {{serving}}",
-      "servings": "Servings",
       "enterAmount": "Enter an amount to log this",
       "enterAmountIn": "Enter an amount in {{unit}} to log this",
       "servingsOf_one": "{{count}} serving of {{serving}}",
@@ -1220,18 +1202,6 @@
   "workouts": {
     "keepAwakeUnavailable": "The screen may turn off during your workout. Open Lyftr over HTTPS to keep it awake.",
     "defaultName": "Workout {{date}}",
-    "stats": {
-      "total": "Total",
-      "logged": "logged",
-      "thisMonth": "This month",
-      "sessions_one": "session",
-      "sessions_other": "sessions",
-      "avgTime": "Avg time",
-      "min": "min",
-      "totalFailed": "Couldn't load total",
-      "thisMonthFailed": "Couldn't load this month",
-      "avgTimeFailed": "Couldn't load avg time"
-    },
     "list": {
       "logWorkout": "Log workout",
       "searchPlaceholder": "Search workouts…",
@@ -1265,14 +1235,8 @@
       "loadFailed": "Couldn't load this workout",
       "gone": "That workout no longer exists.",
       "backToWorkouts": "Back to workouts",
-      "editLabel": "Edit workout",
       "deleteLabel": "Delete workout",
-      "duration": "Duration",
-      "minutesUnit": "min",
-      "sets": "Sets",
-      "volume": "Volume",
-      "distance": "Distance",
-      "best": "best"
+      "minutesUnit": "min"
     },
     "start": {
       "title": "Start workout",
@@ -1289,7 +1253,6 @@
     },
     "form": {
       "logTitle": "Log workout",
-      "editTitle": "Edit workout",
       "summary": "{{exercises}} • {{sets}}",
       "summaryWithWeight": "{{exercises}} • {{sets}} • {{weight}} {{unit}}",
       "errors": {
@@ -1297,7 +1260,6 @@
         "noExercises": "Add at least one exercise"
       },
       "createFailed": "Failed to create workout",
-      "updateFailed": "Failed to update workout",
       "name": "Workout name",
       "namePlaceholder": "e.g., Leg Day, Push Day",
       "date": "Date",
@@ -1323,9 +1285,7 @@
       "saveWorkout": "Save workout",
       "empty": {
         "createTitle": "No exercises yet",
-        "createHint": "Add an exercise or load a program to start",
-        "editTitle": "No exercises",
-        "editHint": "Add an exercise to this workout"
+        "createHint": "Add an exercise or load a program to start"
       },
       "durationField": {
         "decrease": "Decrease duration",
@@ -1364,26 +1324,18 @@
       "setsDone_other": "{{done}}/{{count}} sets done",
       "finish": "Finish",
       "empty": {
-        "title": "No exercises yet",
-        "hint": "Add exercises below"
+        "title": "No exercises yet"
       },
       "setProgress": "{{done}}/{{total}} sets",
-      "removeExercise": "Remove exercise",
       "notes": {
         "placeholderMobile": "+ Add note…",
         "label": "Notes, {{name}}"
-      },
-      "columns": {
-        "set": "Set",
-        "done": "Done"
       },
       "completeSet": "Complete {{set}}, {{name}}",
       "completedSet": "Completed {{set}}, {{name}}",
       "repsLabel": "Reps, {{set}}, {{name}}",
       "weightLabel": "Weight, {{set}}, {{name}}",
-      "previous": "Previous exercise",
       "addSet": "Add set",
-      "next": "Next",
       "addExercise": "Add exercise",
       "cancelWorkout": "Cancel workout",
       "saveFailed": "Failed to save workout",
@@ -1399,10 +1351,6 @@
       "nothingToSave": {
         "title": "Nothing to save yet",
         "message": "No sets are done yet. Mark a set done to save it, or discard this workout."
-      },
-      "cancelConfirm": {
-        "title": "Cancel workout?",
-        "message": "All progress will be lost."
       },
       "timeLabel": "Time, {{set}}, {{name}}",
       "distanceLabel": "Distance, {{set}}, {{name}}",
@@ -1446,7 +1394,6 @@
       "restThen": "Rest {{rest}} after {{name}}, then round {{n}}",
       "restThenLast": "Rest {{rest}} after {{name}}",
       "upNext": "Up next",
-      "toastNext": "{{done}} done. {{next}} is up, no rest.",
       "menuPair": "Superset with…",
       "menuRemove": "Remove from superset {{letter}}",
       "addPill": "Superset",
@@ -1472,13 +1419,7 @@
       "secondsUnit": "sec",
       "label": {
         "paused": "Paused",
-        "resting": "Rest",
-        "over": "Rest over",
-        "setDonePaused": "{{done}} done · paused",
-        "setDoneNext": "{{done}} done · {{next}} next",
-        "setDoneNextExercise": "{{done}} done · {{name}} next",
-        "setDoneResting": "{{done}} done · resting",
-        "overNext": "Rest over · {{next}} next"
+        "over": "Rest over"
       },
       "pause": "Pause rest timer",
       "resume": "Resume rest timer",
@@ -1576,7 +1517,7 @@
       "again": "Do it again",
       "backToRunning": "Back to your workout",
       "more": "More for this workout",
-      "order": "Order, supersets and rest",
+      "order": "Order of the exercises",
       "exerciseOptions": "Options for {{name}}",
       "removeExercise": "Remove exercise",
       "onlyExercise": "A workout needs one exercise. To remove all of it, delete the workout.",
@@ -1598,7 +1539,11 @@
       "dayFailed": "Couldn't add the day",
       "dayMade": "Added to {{program}}",
       "days_one": "{{count}} day",
-      "days_other": "{{count}} days"
+      "days_other": "{{count}} days",
+      "restTitle": "Rest",
+      "restName": "rest",
+      "supersetNext": "Superset with {{name}}",
+      "unlinkNext": "Split from {{name}}"
     }
   },
   "gym": {
@@ -1648,10 +1593,8 @@
       "confirm": "Remove"
     },
     "superset": {
-      "pill": "Superset {{letter}} · Round {{n}} of {{total}}",
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
       "thenStraight": "Straight to {{name}} · {{set}}, no rest",
-      "roundDone": "Round {{n}} of {{total}} done",
       "next": "Next: {{name}}, {{set}}"
     },
     "timer": {
@@ -2646,7 +2589,6 @@
     "wall": "Wall",
     "earlier": "Earlier months",
     "dayLabel": "{{date}}, {{names}}",
-    "noWorkouts": "No workouts",
     "count_one": "{{count}} workout",
     "count_other": "{{count}} workouts",
     "weekInMonth": "{{month}} {{from}} to {{to}}"

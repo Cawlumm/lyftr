@@ -21,6 +21,9 @@ export type WorkoutChange =
   /** `groups` gives back the superset labels a removal took from its neighbours. */
   | { t: 'addExercise'; row: EditExercise; at: number; groups?: Record<string, number | null> }
   | { t: 'removeExercise'; ex: string }
+  /** The exercises in their order, each with its superset. No server changes this on its own. */
+  | { t: 'rows'; rows: { key: string; group: number | null }[] }
+  | { t: 'exercise'; ex: string; patch: { notes?: string; rest_seconds?: number } }
 
 export const editableWorkout = (w: Workout): EditableWorkout => ({
   ...w,
@@ -53,6 +56,14 @@ export function applyWorkoutChange(w: EditableWorkout, c: WorkoutChange): Editab
       const rows = [...w.exercises.slice(0, c.at), c.row, ...w.exercises.slice(c.at)]
       return { ...w, exercises: c.groups ? rows.map((r) => (r.key in c.groups! ? { ...r, superset_group: c.groups![r.key] } : r)) : rows }
     }
+    case 'exercise': return onExercise(w, c.ex, (ex) => ({ ...ex, ...c.patch }))
+    case 'rows': {
+      const at = new Map(w.exercises.map((ex) => [ex.key, ex]))
+      const named = c.rows.flatMap((r) => (at.has(r.key) ? [{ ...at.get(r.key)!, superset_group: r.group }] : []))
+      // One added since stays, after them.
+      const listed = new Set(c.rows.map((r) => r.key))
+      return { ...w, exercises: normaliseSupersets([...named, ...w.exercises.filter((ex) => !listed.has(ex.key))]) }
+    }
     case 'removeExercise': return { ...w, exercises: normaliseSupersets(w.exercises.filter((ex) => ex.key !== c.ex)) }
   }
 }
@@ -61,6 +72,10 @@ const setValues = (s: EditSet): SetPatch => ({
   reps: s.reps, weight: s.weight, duration: s.duration ?? 0, distance: s.distance ?? 0, rpe: s.rpe ?? 0, is_warmup: !!s.is_warmup,
 })
 
+/** The exercises as a `rows` change names them. */
+export const exerciseRows = (exercises: Pick<EditExercise, 'key' | 'superset_group'>[]) =>
+  exercises.map((ex) => ({ key: ex.key, group: ex.superset_group ?? null }))
+
 /** The change that takes `c` back, read from the workout as it was before it. */
 export function undoOfWorkoutChange(before: EditableWorkout, c: WorkoutChange): WorkoutChange | null {
   if (c.t === 'info') {
@@ -68,11 +83,16 @@ export function undoOfWorkoutChange(before: EditableWorkout, c: WorkoutChange): 
     return { t: 'info', patch: Object.fromEntries(Object.keys(c.patch).map((k) => [k, was[k as keyof typeof was]])) }
   }
   if (c.t === 'addExercise') return { t: 'removeExercise', ex: c.row.key }
+  if (c.t === 'rows') return { t: 'rows', rows: exerciseRows(before.exercises) }
   const at = before.exercises.findIndex((ex) => ex.key === c.ex)
   const ex = before.exercises[at]
   if (!ex) return null
   if (c.t === 'removeExercise') {
     return { t: 'addExercise', row: ex, at, groups: Object.fromEntries(before.exercises.map((r) => [r.key, r.superset_group ?? null])) }
+  }
+  if (c.t === 'exercise') {
+    const was = { notes: ex.notes ?? '', rest_seconds: ex.rest_seconds ?? 0 }
+    return { t: 'exercise', ex: c.ex, patch: Object.fromEntries(Object.keys(c.patch).map((k) => [k, was[k as keyof typeof was]])) }
   }
   if (c.t === 'addSet') return { t: 'removeSet', ex: c.ex, set: c.key }
   const i = ex.sets.findIndex((s) => s.key === c.set)
@@ -120,7 +140,7 @@ export interface WorkoutWrites {
  *  at a time (/info `workout_edits`); without it, and for a whole exercise, everything is sent. */
 export async function sendWorkoutChange(api: WorkoutWrites, confirmed: EditableWorkout, c: WorkoutChange, parts: boolean): Promise<EditableWorkout> {
   const next = applyWorkoutChange(confirmed, c)
-  if (!parts || c.t === 'addExercise' || c.t === 'removeExercise') {
+  if (!parts || c.t === 'addExercise' || c.t === 'removeExercise' || c.t === 'rows' || c.t === 'exercise') {
     const saved = await api.update(confirmed.id, workoutUpdateRequest(next))
     return {
       ...saved,

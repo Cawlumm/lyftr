@@ -1,7 +1,6 @@
 {
   "numberLine": {
-    "type": "{{name}}, {{value}} {{unit}}. Escribir",
-    "last": "Último {{weight}} {{unit}}, {{date}}"
+    "type": "{{name}}, {{value}} {{unit}}. Escribir"
   },
   "settings": {
     "title": "Ajustes",
@@ -879,7 +878,6 @@
       "invalid": "Ingresa un peso válido",
       "tooHigh": "El peso debe ser menor de {{max}} {{unit}}"
     },
-    "loadFailed": "No se pudo cargar tu peso",
     "deleteTitle": "¿Eliminar registro?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "No se pudo eliminar el registro",
@@ -887,9 +885,6 @@
       "weightField": "Peso",
       "submitting": "Registrando…",
       "failed": "No se pudo registrar el peso"
-    },
-    "history": {
-      "loadMoreFailed": "No se pudieron cargar más registros"
     },
     "detail": {
       "loadFailed": "No se pudo cargar este registro",
@@ -968,20 +963,8 @@
       },
       "loadFailed": "No se pudieron cargar tus programas"
     },
-    "stats": {
-      "total": "Total",
-      "totalUnit_one": "programa",
-      "totalUnit_many": "programas",
-      "totalUnit_other": "programas",
-      "totalFailed": "No se pudo cargar el total",
-      "avgExercises": "Ejercicios",
-      "avgExercisesFailed": "No se pudo cargar el promedio de ejercicios",
-      "perProgram": "por programa"
-    },
     "card": {
-      "summary": "{{exercises}} · {{sets}}",
       "restToday": "Descanso hoy",
-      "today": "Hoy: {{day}}",
       "optionsNamed": "Opciones de {{name}}",
       "editNamed": "Editar {{name}}",
       "deleteNamed": "Eliminar {{name}}",
@@ -1119,7 +1102,6 @@
     },
     "log": {
       "editLoadFailed": "No se pudo cargar ese registro.",
-      "scan": "Escanear",
       "scanLabel": "Escanear código de barras",
       "enterManually": "Ingrésalo manualmente",
       "rereadFailed": "No se pudo volver a leer este producto.",
@@ -1129,7 +1111,6 @@
       },
       "staleServing": "{{note}} Se muestran resultados de búsqueda, que siempre son por {{serving}}.",
       "per": "por {{serving}}",
-      "servings": "Porciones",
       "enterAmount": "Ingresa una cantidad para registrarlo",
       "enterAmountIn": "Ingresa una cantidad en {{unit}} para registrarlo",
       "servingsOf_one": "{{count}} porción de {{serving}}",
@@ -1260,19 +1241,6 @@
   "workouts": {
     "keepAwakeUnavailable": "La pantalla puede apagarse durante tu entrenamiento. Abre Lyftr por HTTPS para mantenerla encendida.",
     "defaultName": "Entrenamiento del {{date}}",
-    "stats": {
-      "total": "Total",
-      "logged": "registrados",
-      "thisMonth": "Este mes",
-      "sessions_one": "sesión",
-      "sessions_many": "sesiones",
-      "sessions_other": "sesiones",
-      "avgTime": "Promedio",
-      "min": "min",
-      "totalFailed": "No se pudo cargar el total",
-      "thisMonthFailed": "No se pudo cargar este mes",
-      "avgTimeFailed": "No se pudo cargar el tiempo promedio"
-    },
     "list": {
       "logWorkout": "Registrar entrenamiento",
       "searchPlaceholder": "Buscar entrenamientos…",
@@ -1307,14 +1275,8 @@
       "loadFailed": "No se pudo cargar este entrenamiento",
       "gone": "Ese entrenamiento ya no existe.",
       "backToWorkouts": "Volver a entrenamientos",
-      "editLabel": "Editar entrenamiento",
       "deleteLabel": "Eliminar entrenamiento",
-      "duration": "Duración",
-      "minutesUnit": "min",
-      "sets": "Series",
-      "volume": "Volumen",
-      "distance": "Distancia",
-      "best": "mejor"
+      "minutesUnit": "min"
     },
     "start": {
       "title": "Empezar entrenamiento",
@@ -1331,7 +1293,6 @@
     },
     "form": {
       "logTitle": "Registrar entrenamiento",
-      "editTitle": "Editar entrenamiento",
       "summary": "{{exercises}} • {{sets}}",
       "summaryWithWeight": "{{exercises}} • {{sets}} • {{weight}} {{unit}}",
       "errors": {
@@ -1339,7 +1300,6 @@
         "noExercises": "Agrega al menos un ejercicio"
       },
       "createFailed": "No se pudo crear el entrenamiento",
-      "updateFailed": "No se pudo actualizar el entrenamiento",
       "name": "Nombre del entrenamiento",
       "namePlaceholder": "p. ej., Día de piernas, Día de empuje",
       "date": "Fecha",
@@ -1365,9 +1325,7 @@
       "saveWorkout": "Guardar entrenamiento",
       "empty": {
         "createTitle": "Aún no hay ejercicios",
-        "createHint": "Agrega un ejercicio o carga un programa para empezar",
-        "editTitle": "Sin ejercicios",
-        "editHint": "Agrega un ejercicio a este entrenamiento"
+        "createHint": "Agrega un ejercicio o carga un programa para empezar"
       },
       "durationField": {
         "decrease": "Disminuir duración",
@@ -1408,26 +1366,18 @@
       "setsDone_many": "{{done}}/{{count}} de series completadas",
       "finish": "Terminar",
       "empty": {
-        "title": "Aún no hay ejercicios",
-        "hint": "Agrega ejercicios abajo"
+        "title": "Aún no hay ejercicios"
       },
       "setProgress": "{{done}}/{{total}} series",
-      "removeExercise": "Quitar ejercicio",
       "notes": {
         "placeholderMobile": "+ Agregar nota…",
         "label": "Notas, {{name}}"
-      },
-      "columns": {
-        "set": "N.º",
-        "done": "Listo"
       },
       "completeSet": "Completar {{set}}, {{name}}",
       "completedSet": "Completada: {{set}}, {{name}}",
       "repsLabel": "Reps, {{set}}, {{name}}",
       "weightLabel": "Peso, {{set}}, {{name}}",
-      "previous": "Ejercicio anterior",
       "addSet": "Agregar serie",
-      "next": "Siguiente",
       "addExercise": "Agregar ejercicio",
       "cancelWorkout": "Cancelar entrenamiento",
       "saveFailed": "No se pudo guardar el entrenamiento",
@@ -1445,10 +1395,6 @@
       "nothingToSave": {
         "title": "Todavía no hay nada que guardar",
         "message": "Aún no hay series hechas. Marca una serie como hecha para guardarla o descarta este entrenamiento."
-      },
-      "cancelConfirm": {
-        "title": "¿Cancelar el entrenamiento?",
-        "message": "Se perderá todo el progreso."
       },
       "timeLabel": "Tiempo, {{set}}, {{name}}",
       "distanceLabel": "Distancia, {{set}}, {{name}}",
@@ -1493,7 +1439,6 @@
       "restThen": "Descanso de {{rest}} tras {{name}}, luego ronda {{n}}",
       "restThenLast": "Descanso de {{rest}} tras {{name}}",
       "upNext": "Sigue",
-      "toastNext": "{{done}} listo. Sigue {{next}}, sin descanso.",
       "menuPair": "Superserie con…",
       "menuRemove": "Quitar de la superserie {{letter}}",
       "addPill": "Superserie",
@@ -1519,13 +1464,7 @@
       "secondsUnit": "s",
       "label": {
         "paused": "En pausa",
-        "resting": "Descanso",
-        "over": "Descanso terminado",
-        "setDonePaused": "{{done}} hecha · en pausa",
-        "setDoneNext": "{{done}} hecha · sigue {{next}}",
-        "setDoneNextExercise": "{{done}} hecha · sigue {{name}}",
-        "setDoneResting": "{{done}} hecha · descansando",
-        "overNext": "Descanso terminado · sigue {{next}}"
+        "over": "Descanso terminado"
       },
       "pause": "Pausar temporizador de descanso",
       "resume": "Reanudar temporizador de descanso",
@@ -1628,7 +1567,7 @@
       "again": "Repetir",
       "backToRunning": "Volver a tu entreno",
       "more": "Más de este entreno",
-      "order": "Orden, superseries y descanso",
+      "order": "Orden de los ejercicios",
       "exerciseOptions": "Opciones de {{name}}",
       "removeExercise": "Quitar ejercicio",
       "onlyExercise": "Un entreno necesita un ejercicio. Para quitarlo todo, elimina el entreno.",
@@ -1652,7 +1591,11 @@
       "days_one": "{{count}} día",
       "days_other": "{{count}} días",
       "minutes_many": "{{n}} minutos",
-      "days_many": "{{count}} días"
+      "days_many": "{{count}} días",
+      "restTitle": "Descanso",
+      "restName": "descanso",
+      "supersetNext": "Superserie con {{name}}",
+      "unlinkNext": "Separar de {{name}}"
     }
   },
   "gym": {
@@ -1703,10 +1646,8 @@
       "confirm": "Quitar"
     },
     "superset": {
-      "pill": "Superserie {{letter}} · Ronda {{n}} de {{total}}",
       "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
       "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
-      "roundDone": "Ronda {{n}} de {{total}} completada",
       "next": "Siguiente: {{name}}, {{set}}"
     },
     "timer": {
@@ -2754,7 +2695,6 @@
     "wall": "Pared",
     "earlier": "Meses anteriores",
     "dayLabel": "{{date}}, {{names}}",
-    "noWorkouts": "Sin entrenos",
     "count_one": "{{count}} entreno",
     "count_other": "{{count}} entrenos",
     "count_many": "{{count}} entrenos",

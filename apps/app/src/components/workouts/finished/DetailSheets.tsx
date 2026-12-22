@@ -3,13 +3,17 @@ import { ScrollView, View } from 'react-native'
 import { useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
 import { Alert, DateInput, Field, Sheet, SheetHead } from '../../ui'
 import { NumberLine } from '../../ui/NumberLine'
-import type { NumberRule } from '../../ui/numberLine'
+import { numberRule, type NumberRule } from '../../ui/numberLine'
 import { useKept } from './useKept'
 
 type Info = Extract<WorkoutChange, { t: 'info' }>['patch']
 
-export type Detail = 'name' | 'note' | 'when'
+export type Detail = 'name' | 'note' | 'when' | { ex: string; line: 'rest' | 'note' }
+type ExercisePatch = Extract<WorkoutChange, { t: 'exercise' }>['patch']
 
+// The note's own form, and the rule of a rest.
+const NOTE = 'note'
+const REST = numberRule('rest')
 const MINUTES: NumberRule = { step: 1, min: 0, max: 1440, mode: 'numeric' }
 
 interface Props {
@@ -17,36 +21,48 @@ interface Props {
   workout: EditableWorkout
   onClose: () => void
   onChange: (patch: Info) => void
+  onExercise: (ex: string, patch: ExercisePatch) => void
 }
 
 /** The name, the note, or the day and length: each saved as its sheet closes. */
 export function DetailSheet({ detail, ...rest }: Props) {
   const [kept, opening] = useKept(detail)
   if (!kept) return null
+  const open = !!detail
+  if (typeof kept !== 'string') {
+    return kept.line === 'rest'
+      ? <RestForm key={opening} open={open} at={kept.ex} {...rest} />
+      : <TextForm key={opening} open={open} field={NOTE} at={kept.ex} {...rest} />
+  }
   return kept === 'when'
-    ? <WhenForm key={opening} open={!!detail} {...rest} />
-    : <TextForm key={opening} open={!!detail} field={kept} {...rest} />
+    ? <WhenForm key={opening} open={open} {...rest} />
+    : <TextForm key={opening} open={open} field={kept} {...rest} />
 }
 
 type FormProps = Omit<Props, 'detail'> & { open: boolean }
 
-function TextForm({ open, field, workout, onClose, onChange }: FormProps & { field: 'name' | 'note' }) {
+// `at`: the exercise whose note it is; the workout's own without it.
+function TextForm({ open, field, at, workout, onClose, onChange, onExercise }: FormProps & { field: 'name' | 'note'; at?: string }) {
   const { t } = useTranslation()
   const titleId = useId()
-  const was = field === 'name' ? workout.name : workout.notes ?? ''
+  const exercise = at ? workout.exercises.find((e) => e.key === at) : undefined
+  const was = field === 'name' ? workout.name : (at ? exercise?.notes : workout.notes) ?? ''
   const [text, setText] = useState(was)
   const [blank, setBlank] = useState(false)
   const done = () => {
     const next = text.trim()
     // A second close leaves the name as it was.
     if (field === 'name' && !next && !blank) { setBlank(true); return }
-    if (next !== was && (next || field === 'note')) onChange(field === 'name' ? { name: next } : { notes: next })
+    if (next !== was && (next || field === 'note')) {
+      if (at) onExercise(at, { notes: next })
+      else onChange(field === 'name' ? { name: next } : { notes: next })
+    }
     onClose()
   }
   const title = field === 'name' ? t('workouts.form.name') : t('common.notes')
   return (
     <Sheet open={open} onClose={done} labelledBy={titleId}>
-      <SheetHead title={title} titleId={titleId} onClose={done} closeLabel={t('common.done')} />
+      <SheetHead title={title} sub={exercise?.exercise?.name} titleId={titleId} onClose={done} closeLabel={t('common.done')} />
       <View className="gap-3 px-[22px] pt-2">
         <Field
           accessibilityLabel={title}
@@ -96,6 +112,32 @@ function WhenForm({ open, workout, onClose, onChange }: FormProps) {
           size={40}
         />
       </ScrollView>
+    </Sheet>
+  )
+}
+
+function RestForm({ open, at, workout, onClose, onExercise }: FormProps & { at: string }) {
+  const { t } = useTranslation()
+  const titleId = useId()
+  const exercise = workout.exercises.find((e) => e.key === at)
+  const [seconds, setSeconds] = useState(() => String(exercise?.rest_seconds ?? 0))
+  const [typing, setTyping] = useState(false)
+  const done = () => {
+    if (Number(seconds) !== (exercise?.rest_seconds ?? 0)) onExercise(at, { rest_seconds: Math.round(Number(seconds) || 0) })
+    onClose()
+  }
+  return (
+    <Sheet open={open} onClose={done} labelledBy={titleId}>
+      <SheetHead title={t('workouts.page.restTitle')} sub={exercise?.exercise?.name} titleId={titleId} onClose={typing ? () => setTyping(false) : done} closeLabel={t('common.done')} />
+      <NumberLine
+        rule={REST}
+        value={seconds}
+        onChange={setSeconds}
+        name={t('workouts.page.restName')}
+        unit={t('workouts.page.restName')}
+        typing={typing}
+        onTypingChange={setTyping}
+      />
     </Sheet>
   )
 }
