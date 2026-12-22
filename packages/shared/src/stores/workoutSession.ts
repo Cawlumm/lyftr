@@ -7,6 +7,7 @@ import { isSetLogged, setInputs, trackingTypeOf, type TrackingType } from '../ut
 import { MAX_DURATION_SECONDS } from '../utils/duration'
 import { normaliseRpe } from '../utils/workoutSets'
 import { uuidV4 } from '../utils/uuid'
+import { addedSet, type LastTimes } from '../utils/lastSets'
 import { utcOffsetMinutes } from '../utils/dateUtils'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
@@ -239,6 +240,8 @@ export interface WorkoutSessionDeps {
   // Who is training, as known right now: workouts finished (null when not known) and the experience
   // they gave (undefined when settings have not been read). Kept on the session from its start.
   lifter?: () => { finished: number | null; experience: string | undefined }
+  // "Last time" as held right now, for the row "Add set" appends.
+  lastTimes?: () => LastTimes
 }
 
 export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessionDeps = {}) {
@@ -635,19 +638,19 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         if (i !== exIdx) return ex
         // The next set starts from the last working set: a warm-up's lighter load is not the target.
         const last = [...ex.sets].reverse().find((s) => !s.is_warmup) ?? ex.sets[ex.sets.length - 1]
-        return {
-          ...ex,
-          sets: [...ex.sets, {
-            ...blankSessionSet(ex.sets.length + 1),
-            target_reps: last?.target_reps ?? 0,
-            target_weight: last?.target_weight ?? 0,
-            ...(last?.target_duration ? { target_duration: last.target_duration } : {}),
-            ...(last?.target_distance ? { target_distance: last.target_distance } : {}),
-            actual_reps: last?.actual_reps ?? 0,
-            actual_weight: last?.actual_weight ?? 0,
-            is_warmup: false,
-          }],
+        const copy: types.ActiveSessionSet = {
+          ...blankSessionSet(ex.sets.length + 1),
+          target_reps: last?.target_reps ?? 0,
+          target_weight: last?.target_weight ?? 0,
+          ...(last?.target_duration ? { target_duration: last.target_duration } : {}),
+          ...(last?.target_distance ? { target_distance: last.target_distance } : {}),
+          ...(last?.target_from_last ? { target_from_last: true } : {}),
+          actual_reps: last?.actual_reps ?? 0,
+          actual_weight: last?.actual_weight ?? 0,
+          is_warmup: false,
         }
+        const added = last && !last.is_warmup ? addedSet(session.exercises, i, last, copy, deps.lastTimes?.() ?? {}) : copy
+        return { ...ex, sets: [...ex.sets, added] }
       })
       const updated = { ...session, exercises }
       saveLocal(updated)

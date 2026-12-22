@@ -100,6 +100,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 
 		// Exercises: the catalog is read-only; users create, edit, archive and merge their own
 		protected.GET("exercises", h.ListExercises)
+		protected.GET("exercises/last-sets", h.GetLastSets)
 		protected.GET("exercises/:id", h.GetExercise)
 		protected.GET("exercises/:id/prs", h.GetExercisePRs)
 		protected.GET("exercises/:id/history", h.GetExerciseHistory)

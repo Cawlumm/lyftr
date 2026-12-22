@@ -3,7 +3,7 @@ title: Privacy policy
 description: What the Lyftr app and website do with your data. Short version, you run the server, so your data stays on it.
 ---
 
-Effective 8 December 2026.
+Effective 22 December 2026.
 
 Lyftr is self-hosted. You, or whoever runs your server, hold your data. The Lyftr project does
 not run a server that receives it.
@@ -30,6 +30,9 @@ When you use the app, it sends this to the server you chose:
 - Notes, custom exercises and saved foods, and the pictures you attach to a custom exercise.
 - Searches in the food database. Your server forwards a food search or a scanned barcode to
   [Open Food Facts](https://world.openfoodfacts.org), a public database, and shows you the result.
+- Your answers when you first set up an account, if you give them: your goal, how many days a
+  week you train, your experience and the equipment you have.
+- Workout history files you choose to import.
 - Your settings: units, time zone and targets. Your language is stored on the device and sent
   with requests that return names (exercises, workouts, programs, food search), so the server
   can answer in it.

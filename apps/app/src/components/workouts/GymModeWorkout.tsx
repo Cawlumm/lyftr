@@ -9,7 +9,7 @@ import {
 } from '../ui/icons'
 import {
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, displayWeight, exerciseFractions, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  formatTarget, setInputs, trackingTypeOf,
+  formatTarget, planTarget, setInputs, trackingTypeOf,
   exerciseSteps, currentRound, groupColorIndex, pairWith, remapIndex, restLabel, totalRounds,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
@@ -574,7 +574,7 @@ export function GymModeWorkout() {
     const equipLabel = equipmentLabel(exercise.equipment)
     const descLines = exerciseSteps(exercise)
     const repsVals = ex.sets.map((s) => s.target_reps).filter((r) => r > 0)
-    const durVals = inputs.duration ? ex.sets.map((s) => s.target_duration ?? 0).filter((d) => d > 0) : []
+    const durVals = inputs.duration ? ex.sets.map((s) => planTarget(s).target_duration ?? 0).filter((d) => d > 0) : []
     const wtVals = ex.sets.map((s) => displayWeight(s.target_weight, wUnit)).filter((w) => w > 0)
     const infoDetails = [
       muscleLabel(exercise.muscle_group),

@@ -1452,6 +1452,10 @@
       "extend": "Extend rest by 15 seconds",
       "skip": "Skip"
     },
+    "lastTime": {
+      "line": "Last time {{value}}",
+      "label": "Last time, {{date}}: {{value}}"
+    },
     "set": {
       "warmup": "Warm-up set",
       "warmupShort": "W",

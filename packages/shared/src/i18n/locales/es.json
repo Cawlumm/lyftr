@@ -1497,6 +1497,10 @@
       "extend": "Alargar el descanso 15 segundos",
       "skip": "Saltar"
     },
+    "lastTime": {
+      "line": "Última vez {{value}}",
+      "label": "Última vez, {{date}}: {{value}}"
+    },
     "set": {
       "warmup": "Serie de calentamiento",
       "warmupShort": "C",

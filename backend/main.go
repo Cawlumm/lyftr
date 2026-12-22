@@ -58,6 +58,7 @@ func warnIfUnclaimed() {
 // server as usual.
 var subcommands = map[string]func(args []string) int{
 	"delete-account": runDeleteAccount,
+	"demo-reset":     runDemoReset,
 	"export":         runExport,
 	"reset-password": runResetPassword,
 }

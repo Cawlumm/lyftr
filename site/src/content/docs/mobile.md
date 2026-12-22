@@ -35,7 +35,7 @@ tells you when a new one is out, so you get updates without a store.
    additional options, turn on **Include prereleases**, or Obtainium will find nothing.
 4. Install it, and Obtainium keeps it current from then on.
 
-The release asset is the signed APK, named like `lyftr-v0.1.0-beta.12.apk`.
+The release asset is the signed APK, named like `lyftr-vX.Y.Z.apk`.
 
 Pick one source and stick with it. A Lyftr from Google Play is signed with a different key than
 the GitHub APK, so neither can update the other. To switch, uninstall first and sign in again;

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Keyboard, Pressable, ScrollView, Text, View, useWindowDimensions, type PressableInstance, type TextInputInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
-  bestSet, clampStep, displayToLbs, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
-  metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setStep, trackingTypeOf, useTranslation,
+  bestSet, unitKnown, clampStep, displayToLbs, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
+  lastSetFor, lastTimeWords, metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setsBefore, setStep, shownTarget, trackingTypeOf, useTranslation,
   weightShort, type ActiveSessionExercise, type ActiveSessionSet,
 } from '@lyftr/shared'
 import { AppText } from '../../ui'
@@ -13,7 +13,8 @@ import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
-import { useDisplayUnit } from '../../../lib/useUnitKnown'
+import { useDisplayUnit, useUnitAsk } from '../../../lib/useUnitKnown'
+import { useLastTimes } from '../../../lib/useLastTime'
 import { useSessionLifter, useWeightTip } from '../../../lib/useSessionLifter'
 import { applyRestOnToggle } from '../../../lib/restOnSetToggle'
 import { haptic } from '../../../lib/haptics'
@@ -81,6 +82,7 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
   const stage = useSessionLifter()
   const weightTip = useWeightTip(stage)
   const values = useValues(unit)
+  const lastTimes = useLastTimes()
   const { isDark, colors, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   const insets = useSafeAreaInsets()
@@ -173,6 +175,8 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
       case 'next': haptic.tap(); goTo(nextOpenExercise(all, i)); return
       case 'finish': onFinish(); return
       case 'weight': {
+        // No number is typed in a guessed unit: the button asks, as a press on the plate does.
+        if (!unitKnown(useSettingsStore.getState())) { useUnitAsk.getState().ask(true); return }
         const key = `${i}:${at.setIdx}`
         if (asked.current !== key) {
           asked.current = key
@@ -249,7 +253,10 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
   const nextRest = settings.rest_enabled === false || set?.timer_started_at != null ? 0
     : row.rest_seconds ?? settings.rest_seconds_default ?? 90
 
-  // The line under the plate: left is for last time's numbers (#380), right for who is next or pace.
+  const last = set ? lastTimeWords(lastSetFor(lastTimes, row.exercise_id, row.sets, shown.setIdx, setsBefore(rows, exIdx)), { unit, t }) : null
+  const planned = set ? shownTarget(set) : undefined
+
+  // The line under the plate: left is last time's numbers, right who is next or pace.
   let right: ReactNode = null
   if (group && set) {
     const sim = rows.map((r, i) => (i !== exIdx ? r : { ...r, sets: r.sets.map((s, j) => (j === shown.setIdx ? { ...s, completed: true } : s)) }))
@@ -345,8 +352,8 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
             targets={{
               reps: set.target_reps > 0 ? String(set.target_reps) : undefined,
               weight: set.target_weight > 0 ? String(displayWeight(set.target_weight, unit)) : undefined,
-              duration: set.target_duration ? formatDuration(set.target_duration) : undefined,
-              distance: set.target_distance ? String(Math.round(metersToDisplay(set.target_distance, unit) * 100) / 100) : undefined,
+              duration: planned?.target_duration ? formatDuration(planned.target_duration) : undefined,
+              distance: planned?.target_distance ? String(Math.round(metersToDisplay(planned.target_distance, unit) * 100) / 100) : undefined,
             }}
             targetSeconds={set.target_duration}
             runningSince={set.timer_started_at}
@@ -365,9 +372,9 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
         ) : hollow()}
         {typing ? null : weightTip(row) && set ? <WeightTip /> : (
           <View testID="gym-info-line" className={`min-h-11 flex-row items-center justify-between gap-3 ${large ? 'flex-wrap' : ''}`}>
-            {/* Last time's numbers go here (#380). */}
             <View testID="gym-last-time" className="min-w-0 flex-1">
               {best ? <Text numberOfLines={2} className="text-center font-sans-semibold text-base" style={{ color: accent }}>{`${row.exercise.name}: ${values(row, { ...row.sets[0], actual_weight: best.weight ?? 0, actual_reps: best.reps ?? 0, duration: best.duration, distance: best.distance }).join(' × ')}`}</Text> : null}
+              {last ? <Text testID="last-time" numberOfLines={2} accessibilityLabel={last.label} className="font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
             </View>
             {right}
           </View>

@@ -72,10 +72,12 @@ interface NumberProps {
   lower: boolean
   ink: string
   inputRef?: (r: TextInputInstance | null) => void
+  /** Under UnitLock: read only as well, for a keyboard that gets to it some other way. */
+  locked: boolean
 }
 
 // The number itself is the field: the same buffers and masks as every other set input (#141, #385).
-function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inputRef }: NumberProps) {
+function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inputRef, locked }: NumberProps) {
   const { t } = useTranslation()
   const [distance, setDistance] = useDistanceText(value.distance ?? 0, unit)
   const text = field === 'distance' && unit ? distance : valueText(field, value, unit)
@@ -91,6 +93,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
     <NumberField
       {...shared}
       inputRef={inputRef}
+      disabled={locked}
       inputMode={field === 'reps' ? 'numeric' : 'decimal'}
       value={text}
       placeholder={placeholder}
@@ -240,7 +243,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
           <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: 104 - left, width: 152, top: numberTop }}>
             {running
               ? <RunningNumber since={runningSince} base={value.duration ?? 0} target={targetSeconds} one={one} ink={ink} />
-              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : undefined} />}
+              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : undefined} locked={locked} />}
           </View>
           {running ? null : grip(true)}
           {lower || one ? unitText : null}

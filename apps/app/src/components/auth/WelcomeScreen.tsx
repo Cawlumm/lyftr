@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Image, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
-import { useTranslation } from '@lyftr/shared'
-import { preloadSignIn } from '../../lib/preloadRoutes'
+import { demoMode, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAuthStore, useServerInfo } from '../../lib/lyftr'
+import { preloadHome, preloadSignIn } from '../../lib/preloadRoutes'
 import { preloadPictures } from '../onboarding/preloadArt'
 import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
+import { AuthError } from '../authui'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from '../ui/brand'
 import { Button } from '../ui/Button'
 import { HIDDEN } from '../ui/hidden'
@@ -19,6 +21,7 @@ import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
 import { useMascotHome, useMascotStage } from './MascotStage'
 import { useBuddyJump } from './useBuddyJump'
+import { DemoButton } from './DemoButton'
 import { useBloomReaction, useHeadlineReaction } from './entrance/reactions'
 import { useEntrance, type Entrance } from './entrance/useEntrance'
 import { SoftEllipse } from '../ui/SoftEllipse'
@@ -87,6 +90,12 @@ export function WelcomeScreen() {
   const { isDark } = useTheme()
   const { width } = useWindowDimensions()
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
+  const login = useAuthStore((s) => s.login)
+  const demo = demoMode(useServerInfo())
+  const [demoError, setDemoError] = useState<UiMessage | null>(null)
+  useEffect(() => {
+    if (demo) preloadHome()
+  }, [demo])
   const stage = useMascotStage()
   // He comes onto this screen only if it is the one on show and he is not already on another.
   const [arrives] = useState(() => !stage?.from())
@@ -166,6 +175,9 @@ export function WelcomeScreen() {
           <View className="gap-1">
             <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
             <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />
+            {/* A demo server offers the way in here too, not only on the sign-in page. */}
+            {demo ? <DemoButton size="pill" demoEnabled signIn={login} onFailed={(cause) => setDemoError({ key: 'auth.login.demoFailed', cause })} /> : null}
+            {demoError ? <AuthError message={uiMessage(demoError)} /> : null}
           </View>
         </View>
       </ScrollView>

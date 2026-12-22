@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## `GET /api/v1/exercises/last-sets` (additive)
+
+The working sets of each exercise's most recent workout, for every exercise the caller has logged: `{"user_id": 1, "exercises": [{"exercise_id", "workout_id", "started_at", "tz_offset_minutes", "sets": [{"reps", "weight", "duration", "distance"}]}]}`. Weight is in lbs, duration in seconds, distance in meters. Warm-up sets are left out.
+
 ## Licence: MIT to AGPL-3.0 or later
 
 Not an API change; it is here so the next release's notes carry it. Running Lyftr on your own server

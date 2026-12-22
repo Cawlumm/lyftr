@@ -49,6 +49,10 @@ anywhere: open **Settings > Import & export** in the app and choose
 
 Exercise photos are not included; they stay in the `data` folder with the database.
 
+The same page can **import** workout history from a CSV with one row per set, including Lyftr's own
+CSV export. It brings in workouts only. The JSON export cannot be loaded back in yet, so to restore
+a whole instance, use a backup of the database.
+
 From the server's shell, the same files without signing in:
 
 ```bash
@@ -79,7 +83,7 @@ Your data volume is preserved across updates.
 `latest` is built from `main`: the newest features, and the newest rough edges. For a stable
 target, pin both images to the same released tag in your compose file — `cwlumm/lyftr-backend:<tag>`
 and `cwlumm/lyftr-frontend:<tag>`, with `<tag>` taken from the
-[Releases](https://github.com/Cawlumm/lyftr/releases) page (e.g. `v0.1.0-beta.8`).
+[Releases](https://github.com/Cawlumm/lyftr/releases) page (they look like `vX.Y.Z`).
 :::
 
 :::note

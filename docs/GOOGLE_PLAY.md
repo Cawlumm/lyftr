@@ -99,7 +99,7 @@ functionality is restricted":
 > Lyftr connects to a server the user runs. Use our public demo server.
 > 1. Open the app. On the sign-in screen tap "Server settings", enter `https://lyftr-demo.fly.dev`, tap "Test & Save".
 > 2. Sign in with email `demo@lyftr.local`, password `password123`.
-> The demo account has 8 weeks of sample workouts, food and weight data. The demo server
+> The demo account has 10 weeks of sample workouts, food and weight data. The demo server
 > resets to that sample data every hour, so anything you add disappears at the top of the
 > hour. To test account deletion (Settings → Delete account), please create a new account
 > with Sign up first, so the shared demo account stays available.

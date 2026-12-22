@@ -193,7 +193,18 @@ it('a read that lands just late never raises the question', async () => {
   jest.useRealTimers()
 })
 
-it('gym mode tiles take nothing until the unit is known, then keep what was typed', async () => {
+it('gym mode: the main button asks for the unit before it opens the weight for typing', async () => {
+  useWorkoutSession.setState({ session: session(), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+  await render(<GymModeWorkout />)
+  await act(async () => { fireEvent.press(screen.getByLabelText('Enter the weight')) })
+  expect(screen.getByText(QUESTION)).toBeTruthy()
+  // Asking is not the first of the two presses that log a set without a weight.
+  await choose('kg')
+  await act(async () => { fireEvent.press(screen.getByLabelText('Enter the weight')) })
+  expect(useWorkoutSession.getState().session!.exercises[0].sets[0].completed).toBe(false)
+})
+
+it('gym mode plate takes nothing until the unit is known, then keep what was typed', async () => {
   useWorkoutSession.setState({ session: session(), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
   await render(<GymModeWorkout />)
   expect(screen.getByLabelText('Weight', { includeHiddenElements: true }).props.editable).toBe(false)

@@ -1,11 +1,11 @@
-import { activeSessionExercisesForDay, exerciseSteps, sessionNameForDay, sessionPlan, type Program, type ProgramDay } from '@lyftr/shared'
-import { client, useWorkoutSession } from './lyftr'
+import { activeSessionExercisesForDay, exerciseSteps, fillFromLast, sessionNameForDay, sessionPlan, type Program, type ProgramDay } from '@lyftr/shared'
+import { client, lastTimesNow, useWorkoutSession } from './lyftr'
 
 // The one way a workout starts from a program day, whichever screen the tap was on. It only fills
 // the session; where to go next is the caller's. It reads the store when called: a screen that only
 // starts workouts and subscribed to it re-rendered, often hidden, on every set tick of a live one.
 export function startProgramDay(program: Program, day: ProgramDay): void {
-  const exercises = activeSessionExercisesForDay(day)
+  const exercises = fillFromLast(activeSessionExercisesForDay(day), lastTimesNow())
   useWorkoutSession.getState().startSession(sessionNameForDay(program, day), exercises, program.id, day.id, sessionPlan(program, day))
   if (exercises.some((ex) => exerciseSteps(ex.exercise).length === 0)) void fetchSteps(program.id)
 }
