@@ -1,3 +1,4 @@
+import { workoutTitle } from './programUtils'
 import type { ExerciseBests, Workout, WorkoutExercise } from '../types'
 import { addDays, weekdayOf, workoutDay } from './dateUtils'
 import { beatsSet } from './records'
@@ -232,7 +233,7 @@ export function towerOf(workouts: Workout[], today: string, range: Range): Tower
   const was = addDays(from, -days)
   return {
     plates: inside.map((w) => ({
-      key: String(w.id), workoutId: w.id, name: w.name, day: workoutDay(w), lbs: calcVolume(w), workouts: 1,
+      key: String(w.id), workoutId: w.id, name: workoutTitle(w), day: workoutDay(w), lbs: calcVolume(w), workouts: 1,
       colour: colourOf(w.name),
     })),
     before: ordered.filter((w) => workoutDay(w) >= was && workoutDay(w) < from).map((w) => calcVolume(w)),

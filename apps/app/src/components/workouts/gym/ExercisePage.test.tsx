@@ -155,7 +155,7 @@ describe('swap', () => {
     await fireEvent.press(screen.getByLabelText('Swap exercise'))
     expect(screen.getByText('Swap Bench Press')).toBeTruthy()
     expect(screen.getByText('For today only. Your program stays as it is.')).toBeTruthy()
-    expect(screen.getByTestId('exercise-picker-muscle').props.accessibilityLabel).toBe('Chest. Show all muscles')
+    expect(screen.getByRole('button', { name: 'Chest', selected: true })).toBeTruthy()
   })
 
   it('has nothing to swap once every set is done', async () => {

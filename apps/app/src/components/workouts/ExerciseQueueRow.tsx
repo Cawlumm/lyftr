@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { exerciseDone, setProgress, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
+import { shortExerciseName, exerciseDone, setProgress, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { CheckCircle2, ChevronRight } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
@@ -27,7 +27,7 @@ export function ExerciseQueueRow({ ex, index, next, onOpen }: { ex: ActiveSessio
       <ExerciseImage url={ex.exercise.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise.photo_id }} />
       <View className="min-w-0 flex-1">
         <AppText variant="caption" color="secondary" numberOfLines={1}>{state}</AppText>
-        <AppText variant="bodySemibold" numberOfLines={1}>{ex.exercise.name}</AppText>
+        <AppText variant="bodySemibold" numberOfLines={1}>{shortExerciseName(ex.exercise.name)}</AppText>
       </View>
       {done ? <CheckCircle2 size={20} color={accent} /> : <ChevronRight size={18} color={colors.txMuted} />}
     </Pressable>

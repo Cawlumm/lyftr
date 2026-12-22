@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Platform } from 'react-native'
 import { Asset } from 'expo-asset'
 import { Image as SvgImage, G, Rect, Text as SvgText } from 'react-native-svg'
-import { displayWeight, formatNumber, useTranslation } from '@lyftr/shared'
+import { shortExerciseName, displayWeight, formatNumber, useTranslation } from '@lyftr/shared'
 import { ShareImageSheet } from '../../share/ShareImageSheet'
 import { SHARE_FONT } from '../../share/fonts'
 import { Card, CARD_W } from '../../progress/ShareCards'
@@ -29,8 +29,8 @@ export function ShareWorkout({ open, onClose, name, line, groups, best, unit }: 
   const { colors } = useTheme()
   const [weights, setWeights] = useState(true)
   const lifted = best ? (weights && unit && best.weight > 0
-    ? `${best.name} ${formatNumber(displayWeight(best.weight, unit))} ${unit} × ${best.reps}`
-    : best.name) : ''
+    ? `${shortExerciseName(best.name)} ${formatNumber(displayWeight(best.weight, unit))} ${unit} × ${best.reps}`
+    : shortExerciseName(best.name)) : ''
   const shapes = sleeveShapes(groups, CARD_W, 90, 0, BAR_H)
 
   return (

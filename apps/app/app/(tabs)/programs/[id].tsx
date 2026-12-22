@@ -5,7 +5,7 @@ import {
   AlertCircle, Award, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Dumbbell,
   Layers, Moon, Pencil, Play, TimerOff, TrendingUp, Trash2, X,
 } from '../../../src/components/ui/icons'
-import { useAsyncAction,
+import { shortExerciseName, useAsyncAction,
   allExercises, dayLabel, displayWeight, formatSet, formatTarget,
   weightShort, type Program, type ProgramSet, formatDate, uiMessage, useTranslation, type UiMessage
 } from '@lyftr/shared'
@@ -540,7 +540,7 @@ export default function ProgramDetail() {
                   <View className="flex-row items-center gap-3 p-4">
                     {slot.grouped ? <ExerciseThumb url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} tag={slot.tag} colorIndex={slot.colorIndex} /> : <ExerciseImage url={ex.exercise?.image_url} photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }} />}
                     <View className="flex-1">
-                      <AppText variant="subheading" numberOfLines={1}>{ex.exercise?.name}</AppText>
+                      <AppText variant="subheading" numberOfLines={1}>{shortExerciseName(ex.exercise?.name ?? '')}</AppText>
                       <View className="flex-row items-center gap-2 mt-0.5">
                         {ex.exercise?.muscle_group ? <MuscleBadge muscle={ex.exercise.muscle_group} /> : null}
                         <AppText variant="caption" color="muted" numberOfLines={1} className="flex-shrink">

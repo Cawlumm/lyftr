@@ -7,6 +7,8 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs'
 import { useTranslation } from '@lyftr/shared'
 import { Icon, interactive, isPlainClick, type Click } from '../ui'
 import { useKeyboardUp } from '../ui/KeyboardAvoid'
+import { useWorkoutSession } from '../../lib/lyftr'
+import { useFinished } from '../../lib/finished'
 import { useNavTabs } from '../../lib/navTabs'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -21,15 +23,20 @@ import { useTabPress } from './useTabPress'
 const linkTo = (href: string, current: boolean) =>
   (Platform.OS === 'web' ? { accessibilityRole: 'link', href, 'aria-current': current ? 'page' : undefined } : { accessibilityRole: 'tab', accessibilityState: { selected: current } }) as object
 
-/** Where the bar is: beside the page (wide web), floating over it, under it (the running workout,
- *  whose own buttons are pinned to the bottom and must not be covered), or away behind the keyboard. */
+/** Where the bar is: beside the page (wide web), floating over it, or away: behind the keyboard, and
+ *  under a running workout, which takes the whole screen (its arrow and Android's back are the way
+ *  out). */
 export function useBarPlacement() {
   const { lg } = useBreakpoint()
   const { bottom } = useSafeAreaInsets()
   const { fontScale } = useWindowDimensions()
   const pathname = usePathname()
   const keyboardUp = useKeyboardUp()
-  const mode = Platform.OS === 'web' && lg ? 'side' : keyboardUp ? 'hidden' : pathname === '/workouts/active' ? 'docked' : 'floating'
+  // Until the finish page is over it, too: the bar must not show between the two.
+  const running = useWorkoutSession((s) => s.session !== null)
+  const finished = useFinished((s) => s.finish !== null)
+  const workout = pathname === '/workouts/active' && (running || finished)
+  const mode = Platform.OS === 'web' && lg ? 'side' : keyboardUp || workout ? 'hidden' : 'floating'
   const height = fontScale > 1.3 ? BAR.largeHeight : BAR.height
   const gap = barBottom(bottom)
   return { mode, height, gap, inset: mode === 'floating' ? height + gap + BAR.gap : 0 } as const
@@ -58,15 +65,12 @@ export function TabBar(props: BottomTabBarProps & { placement: ReturnType<typeof
   const marker = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }))
 
   if (placement.mode === 'hidden') return null
-  const floating = placement.mode === 'floating'
 
   return (
     <View
       testID="tab-bar"
       pointerEvents="box-none"
-      style={floating
-        ? { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: BAR.side, paddingBottom: placement.gap }
-        : { paddingHorizontal: BAR.side, paddingTop: 6, paddingBottom: placement.gap, backgroundColor: colors.base }}
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: BAR.side, paddingBottom: placement.gap }}
     >
       <View pointerEvents="box-none" className="w-full max-w-md flex-row items-center self-center" style={{ gap: BAR.gap }}>
         <View

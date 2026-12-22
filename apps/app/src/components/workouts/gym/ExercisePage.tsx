@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { BackHandler, Keyboard, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type PressableInstance, type TextInputInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
-import {
+import { shortExerciseName,
   bestSet, unitKnown, clampStep, displayToLbs, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
   formatSet, lastSetFor, lastTimeWords, nextOpenExercise, cursorSet, restLabel, sessionSetEffort, metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setsBefore, setStep, platesFor, shownTarget, trackingTypeOf, useTranslation,
   needsWeight, weightShort, againstLast, type ActiveSessionExercise, type ActiveSessionSet, type SetValues,
@@ -225,7 +225,6 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
     onJump: () => latest.current.onJump(),
     onHowTo: (i) => latest.current.onHowTo(i),
     onOpen: (i) => latest.current.onOpen(i),
-    onPair: (i) => latest.current.onPair(i),
     onAddExercise: () => latest.current.onAddExercise(),
     onReorder: () => latest.current.onReorder(),
     onDiscard: () => latest.current.onDiscard(),
@@ -429,7 +428,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
         const open = row.sets.findIndex((s) => !s.completed)
         return open < 0 ? t('gym.plate.ok') : t('gym.plate.backTo', { set: setOrdinalInline(t, ords[open]) })
       }
-      case 'next': return t('gym.plate.next', { name: rows[nextIdx].exercise.name })
+      case 'next': return t('gym.plate.next', { name: shortExerciseName(rows[nextIdx].exercise.name) })
       case 'finish': return t('gym.plate.finish')
       case 'weight': return t('gym.plate.enterWeight')
       case 'reps': return t('gym.plate.enterReps')
@@ -454,7 +453,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
   const firstTime = neverDone && !!set && !shown.editing && !set.is_warmup
     && shown.setIdx === row.sets.findIndex((s) => !s.is_warmup)
     && !rows.some((r) => r.exercise_id === row.exercise_id && r.sets.some((s) => s.completed))
-  const say = action === 'log' && set ? [label, savedWords(row, set, unit, t)].filter(Boolean).join(', ') : undefined
+  const say = action === 'next' ? t('gym.plate.next', { name: rows[nextIdx].exercise.name }) : action === 'log' && set ? [label, savedWords(row, set, unit, t)].filter(Boolean).join(', ') : undefined
 
   // The rest that the next tick will start, for the strip while none runs. In a superset the round's
   // last member says how long, and mid-round none starts.
@@ -477,7 +476,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
       const args = { name, set: setOrdinalInline(t, setOrdinals(rows[to.exIdx].sets)[to.setIdx]) }
       right = (
         <Text testID="gym-superset-then" numberOfLines={2} accessibilityLabel={rests ? t('gym.superset.thenRest', { ...args, rest: formatDuration(nextRest) }) : t('gym.superset.thenStraight', args)} className="shrink text-right font-sans-semibold text-base" style={{ color: ink.quiet }}>
-          {rests ? t('gym.plate.thenRest') : t('gym.plate.then', { name })}
+          {rests ? t('gym.plate.thenRest') : t('gym.plate.then', { name: shortExerciseName(name) })}
         </Text>
       )
     }
@@ -496,7 +495,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
         inNext.weight && (first.actual_weight || first.target_weight) > 0 ? plateNumberText(displayWeight(first.actual_weight || first.target_weight, unit)) : '',
         inNext.reps && (first.actual_reps || first.target_reps) > 0 ? String(first.actual_reps || first.target_reps) : '',
       ].filter(Boolean) : []
-      return <HollowPlate title={nextRow.exercise.name} value={parts.join(' × ')} />
+      return <HollowPlate title={shortExerciseName(nextRow.exercise.name)} value={parts.join(' × ')} />
     }
     return <HollowPlate title={t('gym.plate.allDone')} />
   }
@@ -547,7 +546,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
             accessibilityLabel={[t('gym.exercises.switcher', { current: readIdx + 1, total: rows.length, name: read.exercise.name }), ...(group && readIdx === exIdx ? [t('workouts.superset.position', { letter: group.letter, position: exIdx - group.start + 1, total: group.end - group.start + 1 })] : []), ...(upNext ? [t('workouts.howTo.next')] : []), muscleLabel(read.exercise.muscle_group), ...(readIdx === exIdx ? [setsDone] : [])].join(', ')}
             className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 active:opacity-60"
           >
-            <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="shrink font-display text-tx-primary" style={{ fontSize: read.exercise.name.length > 26 ? 21 : read.exercise.name.length > 18 || small ? 23 : 29 }}>{read.exercise.name}</Text>
+            <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="shrink font-display text-tx-primary" style={{ fontSize: shortExerciseName(read.exercise.name).length > 26 ? 21 : shortExerciseName(read.exercise.name).length > 18 || small ? 23 : 29 }}>{shortExerciseName(read.exercise.name)}</Text>
             {readTag || upNext ? (
               <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5"><Text className="font-sans-bold text-sm text-tx-inverse">{upNext ? t('workouts.howTo.next') : readTag}</Text></View>
             ) : null}
@@ -643,7 +642,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
             onSelect={select}
             bests={bests}
             closed={peek != null ? {
-              title: t('gym.done.title', { name: row.exercise.name }),
+              title: t('gym.done.title', { name: shortExerciseName(row.exercise.name) }),
               value: came ? shortWords({ ...came.top, duration: 0, distance: 0 }, unit, t) : '',
               than: came ? thanLast(came, unit, t) : '',
               delay: finished!.delay,
@@ -673,7 +672,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
         ) : weightTip(row) && set && !neverDone ? <WeightTip /> : (
           <View testID="gym-info-line" className={`min-h-11 flex-row items-center justify-between gap-3 ${large ? 'flex-wrap' : ''}`}>
             <View testID="gym-last-time" className="min-w-0 flex-1">
-              {best ? <Text numberOfLines={2} className="text-center font-sans-semibold text-base" style={{ color: accent }}>{`${row.exercise.name}: ${formatSet(best, { unit, t })}`}</Text> : null}
+              {best ? <Text numberOfLines={2} className="text-center font-sans-semibold text-base" style={{ color: accent }}>{`${shortExerciseName(row.exercise.name)}: ${formatSet(best, { unit, t })}`}</Text> : null}
               {bestLine?.exIdx === exIdx ? <Text testID="gym-best-line" numberOfLines={2} className="font-sans-bold text-base" style={{ color: accent, fontVariant: ['tabular-nums'] }}>{bestLine.text}</Text> : null}
               {last && bestLine?.exIdx !== exIdx ? <Text testID="last-time" numberOfLines={2} accessibilityLabel={last.label} className="font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
             </View>

@@ -206,9 +206,9 @@ describe('the list beside its board', () => {
   })
 
   it('else on a row only where it differs from the one above', async () => {
-    lastTimes([180, 180, 175])
+    lastTimes([180, 175, 170])
     const view = await show()
-    expect(screen.getAllByTestId('last-time').map((n) => n.props.children)).toEqual(['180 × 8', '175 × 8'])
+    expect(screen.getAllByTestId('last-time').map((n) => n.props.children)).toEqual(['180 × 8', '175 × 8', '170 × 8'])
     await view.unmount()
   })
 
@@ -250,4 +250,15 @@ describe('finishing', () => {
     expect(state().session).not.toBeNull()
     await view.unmount()
   })
+})
+
+it('says last time at the name when only the last set differed, and only that row says its own', async () => {
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'list' } }))
+  useLastSets.setState({ last: { 1: { exercise_id: 1, started_at: '2026-01-01T10:00:00Z', sets: [180, 180, 175].map((weight) => ({ reps: 8, weight, duration: 0, distance: 0 })) } } })
+  useWorkoutSession.setState({ session: { ...session(), exercises: [row(1, 'Barbell Bench Press - Medium Grip', 3, 190)] } })
+  const view = await render(<GymModeWorkout />)
+  expect(screen.getAllByTestId('last-time').map((n) => n.props.children)).toEqual(['last time 180 × 8', '175 × 8'])
+  // The short name on screen.
+  expect(screen.getByText('Barbell Bench Press')).toBeTruthy()
+  await view.unmount()
 })

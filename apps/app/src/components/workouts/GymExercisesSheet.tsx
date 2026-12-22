@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
-import { useTranslation } from '@lyftr/shared'
+import { shortExerciseName, useTranslation } from '@lyftr/shared'
 import { ArrowUpDown, CheckCircle2, Circle, CircleDot } from '../ui/icons'
 import { AppText, Sheet, SheetButton } from '../ui'
 import { currentStep, interactive } from '../ui/interaction'
@@ -156,7 +156,7 @@ function Body({
                     tag={e.superset ? `${e.superset.letter}${e.superset.position}` : undefined}
                     colorIndex={e.colorIndex ?? 0}
                   />
-                  <AppText variant={here ? 'bodySemibold' : 'body'} numberOfLines={1} className="min-w-0 flex-1">{e.name}</AppText>
+                  <AppText variant={here ? 'bodySemibold' : 'body'} numberOfLines={1} className="min-w-0 flex-1">{shortExerciseName(e.name)}</AppText>
                   <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{`${e.done}/${e.total}`}</AppText>
                   {status === 'done' ? <CheckCircle2 size={18} color={accent} />
                     : here ? <CircleDot size={18} color={accent} />

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import {
+import { shortExerciseName,
   addDays, formatDay, upcomingDayLabel, dayAfter, nextWorkoutDay, plannedDaysThisWeek, weekStartOf, workoutDay,
   type Program, type ProgramDay, type Workout,
 } from '@lyftr/shared'
@@ -106,6 +106,6 @@ export function nextWhen(on: string, today: string, name: string, t: TFunction):
 export const daySummary = (next: Extract<HomeNext, { kind: 'plan' }>) => ({
   exercises: (next.day.exercises ?? []).length,
   sets: workingSets(next.day.exercises).reduce((a, b) => a + b, 0),
-  first: next.day.exercises?.[0]?.exercise?.name,
+  first: shortExerciseName(next.day.exercises?.[0]?.exercise?.name ?? ''),
 })
 

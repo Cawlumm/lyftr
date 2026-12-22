@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import {
+import { workoutTitle,
   apiErrorMessage, uuidV4, useTranslation, type EditableWorkout, type Program,
 } from '@lyftr/shared'
 import { Alert, AppText, Sheet, SheetHead, interactive } from '../../ui'
@@ -20,7 +20,7 @@ async function addDay(program: Program, workout: EditableWorkout): Promise<Added
     })),
   }))
   const before = new Set((program.days ?? []).map((d) => d.id))
-  const added = await client.programAPI.addDay(program.id, { client_id: uuidV4(), name: workout.name })
+  const added = await client.programAPI.addDay(program.id, { client_id: uuidV4(), name: workoutTitle(workout) })
   const day = added.days.find((d) => !before.has(d.id)) ?? added.days[added.days.length - 1]
   const dayId = day.id!
   try {
@@ -76,7 +76,7 @@ export function ProgramDaySheet({ open, workout, onClose, onAdded }: {
 
   return (
     <Sheet open={open} onClose={onClose} labelledBy={titleId} width="sm">
-      <SheetHead title={t('workouts.page.makeDay')} sub={workout.name} titleId={titleId} onClose={onClose} />
+      <SheetHead title={t('workouts.page.makeDay')} sub={workoutTitle(workout)} titleId={titleId} onClose={onClose} />
       <ScrollView style={{ maxHeight: height * 0.6 }} contentContainerClassName="px-[22px]">
         {error ? <Alert variant="error" size="compact" className="mb-3">{error}</Alert> : null}
         {programs?.length === 0 ? <AppText variant="body" color="secondary">{t('workouts.page.noPrograms')}</AppText> : null}

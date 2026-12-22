@@ -1,22 +1,29 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { router, usePathname, type Href } from 'expo-router'
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, TextInput, View } from 'react-native'
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { ArrowLeft, Dumbbell, Play, Plus, Search, X } from '../ui/icons'
-import { exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
-import { AppText, Button, EmptyState, ErrorState, IconButton } from '../ui'
-import { FIELD_FOCUS_RING, interactive, NO_INPUT_OUTLINE } from '../ui/interaction'
+import { ArrowLeft, Dumbbell, Plus, X } from '../ui/icons'
+import {
+  activeFilterCount, emptyFilters, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, setFilter,
+  EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise, type FilterValues,
+} from '@lyftr/shared'
+import { ActiveFilters, AppText, Button, EmptyState, ErrorState, FilterButton, IconButton, SearchField } from '../ui'
+import { interactive } from '../ui/interaction'
+import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
-import { client } from '../../lib/lyftr'
+import { client, useServerInfo } from '../../lib/lyftr'
 import { requestExerciseCreate } from '../../lib/exerciseCreateRequests'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
 import { MAX_CUSTOM_EXERCISES, useMyExercises } from '../../hooks/useMyExercises'
 import { useTheme } from '../../theme/useTheme'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { equipmentLabel, muscleChipLabel, muscleLabel } from '../../utils/exerciseUtils'
-import { ExerciseImage } from './ExerciseImage'
-import { CustomBadge } from './CustomBadge'
+import { muscleChipLabel } from '../../utils/exerciseUtils'
+import { ExerciseFilterSheet } from '../exercises/ExerciseFilterSheet'
+import { ExerciseRow, type Pick } from '../exercises/ExerciseRow'
+import { PartChips } from '../exercises/PartChips'
+import { useDone, usePlates } from '../exercises/useDone'
+import { browseGroups, offeredParts, partFilter, partOf } from '../exercises/words'
 import { ExerciseGroupHeading } from './ExerciseGroupHeading'
 import { MyExercisesRetry } from './MyExercisesRetry'
 import { HowToSheet } from './HowToSheet'
@@ -35,64 +42,15 @@ interface Props {
   muscle?: string
   /** What How to's foot button says: what a pick from it does. */
   howToAction?: string
+  /** Given where several can be added at once: each row gets a round button, and one at the foot adds them. */
+  onSelectMany?: (exercises: Exercise[]) => void
 }
 
-
-// Memoised with a stable onSelect: a keystroke in the search box re-rendered every row (~180)
-// and rebuilt every separator, during a live workout.
-const PickerRow = memo(function PickerRow({ exercise, onSelect, onLook }: { exercise: Exercise; onSelect: (exercise: Exercise) => void; onLook: (exercise: Exercise) => void }) {
-  const { t } = useTranslation()
-  const { accent } = useTheme()
-  const label = [exercise.name, exercise.is_custom ? t('exercises.custom.badge') : null, muscleChipLabel(exercise.muscle_group), hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : null].filter(Boolean).join(', ')
-  return (
-    // Two targets side by side: the picture shows how it is done, the rest of the line picks it.
-    <View className="flex-row items-center">
-      <Pressable
-        testID={`exercise-picker-look-${exercise.id}`}
-        accessibilityRole="button"
-        accessibilityLabel={t('workouts.howTo.open', { name: exercise.name })}
-        onPress={() => onLook(exercise)}
-        className={`py-3 pl-3 active:opacity-60 ${interactive('hover:opacity-80')}`}
-      >
-        <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
-        <View className="absolute bottom-2 right-[-4px] h-5 w-5 items-center justify-center rounded-full bg-surface-raised">
-          <Play size={10} color={accent} />
-        </View>
-      </Pressable>
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => onSelect(exercise)}
-      className="min-w-0 flex-1 flex-row items-center gap-3 py-3 pl-3 pr-3 active:bg-surface-muted/60"
-    >
-      <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
-        <View className="mt-0.5 flex-row flex-wrap items-center gap-1.5">
-          {exercise.is_custom ? <CustomBadge /> : null}
-          {/* Neutral muscle chip: a whole scrolling list of loud per-muscle colors
-              reads busy and there's no "best"/PR signal here to reserve color for —
-              keep the taxonomy legible but let the exercise name be the hero. */}
-          <View className="rounded border border-surface-border bg-surface-muted px-1.5 py-0.5">
-            <AppText variant="caption" color="muted" className="capitalize">
-              {muscleLabel(exercise.muscle_group)}
-            </AppText>
-          </View>
-          {hasEquipmentToShow(exercise.equipment) ? (
-            <AppText variant="caption" color="muted">
-              {equipmentLabel(exercise.equipment)}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
-    </Pressable>
-    </View>
-  )
-})
 
 // A module-level component: an inline one is a new type every render, so React rebuilt every
 // separator on each keystroke.
 const RowSeparator = memo(function RowSeparator() {
-  return <View className="ml-[56px] h-px bg-surface-border/60" />
+  return <View className="ml-[68px] h-px bg-surface-border/60" />
 })
 
 // Port of web/components/ExercisePicker.tsx as a full-screen RN Modal (the web
@@ -123,13 +81,15 @@ const CreateRow = memo(function CreateRow({ name, onPress }: { name: string; onP
   )
 })
 
+const MUSCLE = 'muscle'
+
 // The Create row rides in the list's data so it can sit after the exact match, wherever paging is.
 const CREATE_ITEM = { createRow: true } as const
 type ListItem = Exercise | typeof CREATE_ITEM
 const CREATE_KEY = 'create'
 const itemKey = (e: ListItem) => ('createRow' in e ? CREATE_KEY : String(e.id))
 
-export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction }: Props) {
+export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle, howToAction, onSelectMany }: Props) {
   const select = useStableCallback(onSelect)
   // How to over the list; the list and the search stay as they were behind it.
   const [looking, setLooking] = useState<Exercise | null>(null)
@@ -137,12 +97,34 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const { accent, colors } = useTheme()
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [only, setOnly] = useState(muscle)
+  // The same filters as Train's exercises; a swap opens on the muscle it is for.
+  const [filters, setFilters] = useState<FilterValues>(() => ({ ...emptyFilters(browseGroups({ includeMine: true })), muscle: muscle ?? null }))
+  const { muscle: only, equipment, show } = filters
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const change = (key: string, value: string | null) => setFilters((f) => setFilter(f, key, value))
+  const info = useServerInfo()
+  const yoursOn = !!info?.exercise_yours
+  const [tab, setTab] = useState<'yours' | 'all'>('yours')
+  const plates = usePlates()
+  const doneOf = useDone()
+  // Taken several at a time, in the order ticked.
+  const [ticked, setTicked] = useState<Exercise[]>([])
+  const tick = useStableCallback((e: Exercise) => setTicked((list) => (list.some((x) => x.id === e.id) ? list.filter((x) => x.id !== e.id) : [...list, e])))
+  // With some ticked a tap on a row is one more of them; with none it is the pick, at once.
+  const several = ticked.length > 0
+  const pick = useStableCallback((e: Exercise) => (several ? tick(e) : select(e)))
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), EXERCISE_SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [query])
+
+  // Narrowed by words or filters, yours come first from all you have done; else they are a list of
+  // their own, the first one shown.
+  const filtered = !!(debouncedQuery || only || equipment)
+  const mineOn = show === 'mine'
+  const yoursView = yoursOn && tab === 'yours' && !filtered && !mineOn
+  const params = exerciseBrowseParams({ query: debouncedQuery, muscle: only, equipment })
 
   // Every page comes from the server's copy of open-exercise-db. The client
   // used to cache the whole unfiltered catalog on first open and slice it locally;
@@ -151,9 +133,14 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const fetcher = useCallback(
     (offset: number, limit: number) =>
       client.exerciseAPI
-        .list({ ...(debouncedQuery ? { q: debouncedQuery } : {}), ...(only ? { muscle_group: only } : {}), page: offset / limit + 1 })
-        .then((data) => data ?? []),
-    [debouncedQuery, only]
+        .list({ ...params, ...(mineOn ? { mine: true } : {}), ...(yoursView ? { yours: true } : {}), page: offset / limit + 1 })
+        .then((data) => {
+          // Nothing of yours yet: the whole list, rather than an empty page.
+          if (yoursView && offset === 0 && !data?.length) setTab('all')
+          return data ?? []
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [debouncedQuery, only, equipment, mineOn, yoursView]
   )
 
   const {
@@ -161,19 +148,19 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   } = useServerInfiniteList<Exercise>({
     fetcher,
     pageSize: EXERCISE_PAGE_SIZE,
-    deps: [debouncedQuery, only],
+    deps: [debouncedQuery, only, equipment, mineOn, yoursView],
   })
 
   const available = exercises.filter((e) => !selectedIds.includes(e.id))
 
   // All of yours, as the server caps them (stores.MaxCustomExercises): the merge target is picked
   // from this list, and one past a cut would be reachable only by searching for it.
-  const mine = useMyExercises({ q: debouncedQuery, muscle_group: only }, MAX_CUSTOM_EXERCISES)
+  const mine = useMyExercises(params, MAX_CUSTOM_EXERCISES, filtered && yoursOn ? 'yours' : 'mine')
   // Your own exercises are listed even where Create is not offered: merging one duplicate of
   // yours into another is the commonest merge there is.
   const myRows = useMemo(
-    () => (mine.supported ? mine.items.filter((e) => !selectedIds.includes(e.id)) : []),
-    [mine.supported, mine.items, selectedIds],
+    () => (mine.supported && !yoursView && !mineOn ? mine.items.filter((e) => !selectedIds.includes(e.id)) : []),
+    [mine.supported, mine.items, selectedIds, yoursView, mineOn],
   )
   const typed = query.trim()
   const showCreate = allowCreate && mine.supported && [...typed].length >= 2
@@ -198,22 +185,37 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
     router.push({ pathname: `${base}/exercise/new`, params: { name: createName, request } } as unknown as Href)
   }, [select, onClose, base, createName])
   const createRow = useMemo(() => showCreate ? <CreateRow name={createName} onPress={openCreate} /> : null, [showCreate, createName, openCreate])
+  // Yours that are listed above are not listed again.
+  const rest = useMemo(() => (myRows.length ? available.filter((e) => !myRows.some((m) => m.id === e.id)) : available), [available, myRows])
   const listData = useMemo<ListItem[]>(
-    () => catalogExact > 0 ? [...available.slice(0, catalogExact), CREATE_ITEM, ...available.slice(catalogExact)] : available,
-    [available, catalogExact],
+    () => catalogExact > 0 ? [...rest.slice(0, catalogExact), CREATE_ITEM, ...rest.slice(catalogExact)] : rest,
+    [rest, catalogExact],
+  )
+  const row = useCallback(
+    (e: Exercise) => {
+      const at: Pick = { onPick: pick, onLook: setLooking, ...(onSelectMany && { onTick: tick, ticked: ticked.some((x) => x.id === e.id) }) }
+      return <ExerciseRow exercise={e} done={doneOf(e)} plates={plates} pick={at} />
+    },
+    [pick, tick, ticked, onSelectMany, doneOf, plates],
   )
   const renderRow = useCallback(
-    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : <PickerRow exercise={item} onSelect={select} onLook={setLooking} />,
-    [select, createRow],
+    ({ item }: { item: ListItem }) => 'createRow' in item ? createRow : row(item),
+    [row, createRow],
   )
   // From lg on web a centred panel over the dimmed app, like gym mode (GymFrame.web), rather
   // than a phone screen stretched across the desktop and over the sidebar.
+  const setMuscle = (m: string | null) => change(MUSCLE, m)
+  const groups = browseGroups({ includeMine: mine.supported })
+  const parts = offeredParts(yoursOn)
+  const part = partOf(only)
+  const wholePart = part ? partFilter(part) : null
   const { lg } = useBreakpoint()
   const panel = Platform.OS === 'web' && lg
 
   return (
+    // Web fades at every width: sliding, the safe area was measured below the window and left the list no room.
     // Android: the modal's window covers both system bars, so the page paints them; without it they stay grey.
-    <Modal visible transparent={panel} statusBarTranslucent navigationBarTranslucent animationType={panel ? 'fade' : 'slide'} onRequestClose={onClose}>
+    <Modal visible transparent={panel} statusBarTranslucent navigationBarTranslucent animationType={Platform.OS === 'web' ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View className={panel ? 'flex-1 items-center justify-center bg-black/60 p-6' : 'flex-1'}>
       <View className={panel ? 'h-full max-h-[56rem] w-full max-w-2xl overflow-hidden rounded-2xl border border-surface-border bg-surface-base shadow-2xl' : 'flex-1'}>
       {/* A Modal renders in its own native view hierarchy outside the app's
@@ -223,53 +225,37 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
       <SafeAreaProvider>
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top', 'bottom']}>
         <Sky page />
-        {/* Header */}
-        <View className="flex-row items-center gap-3 border-b border-surface-border px-4 pb-4 pt-3">
+        {/* The keyboard takes its room from the list: never over it, nor over the button under it. */}
+        <KeyboardAvoid fullBleed>
+        <View className="flex-row items-center gap-2 px-3 pt-2">
           <IconButton icon={ArrowLeft} label={t('exercises.picker.close')} variant="ghost" size="md" onPress={onClose} />
           <View className="flex-1">
-            {/* Large title (matches the sibling "Log Workout" screen title) — the
-                18px heading read undersized for a full-screen surface. A caller's title
-                carries a name ("Merge “…” into"), so it wraps rather than running off. */}
+            {/* A caller's title carries a name ("Merge “…” into"), so it wraps rather than running off. */}
             <AppText variant="title" headingLevel={2} numberOfLines={2}>{title ?? t('exercises.picker.title')}</AppText>
             {subtitle ? <AppText variant="caption" color="muted">{subtitle}</AppText> : null}
           </View>
         </View>
-
-        {/* Search — local composed input (not the shared Field, which has no leading
-            slot) so the magnifier icon reads as a native search bar. Same value/
-            onChangeText/behavior as before; only the chrome changed. */}
-        <View className="border-b border-surface-border px-4 py-3">
-          <View
-            className={`flex-row items-center gap-2.5 rounded-xl border border-surface-border px-3.5 ${FIELD_FOCUS_RING}`}
-            style={{ minHeight: 48, backgroundColor: colors.overlay }}
-          >
-            <Search size={18} color={colors.txMuted} strokeWidth={2.2} />
-            <TextInput
-              className="flex-1 font-sans text-base text-tx-primary"
-              style={NO_INPUT_OUTLINE}
-              accessibilityLabel={t('exercises.picker.search')}
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('exercises.picker.search')}
-              placeholderTextColor={colors.txMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-          </View>
+        <View className="px-5 pb-2 pt-2">
+          <SearchField value={query} onChangeText={setQuery} placeholder={t('exercises.picker.search')} accessibilityLabel={t('exercises.picker.search')} trailing={<FilterButton bare active={activeFilterCount(groups, filters)} onPress={() => setSheetOpen(true)} />} />
         </View>
-
-        {only ? (
+        <PartChips yoursOn={yoursOn} yoursView={yoursView} muscle={only} parts={parts} onTab={(next) => { setTab(next); setMuscle(null) }} onPart={setMuscle} />
+        {/* A muscle narrower than a whole part has no chip in the row: its own, to lift it. */}
+        {only && only !== wholePart ? (
           <Pressable
             testID="exercise-picker-muscle"
-            onPress={() => setOnly(undefined)}
+            onPress={() => setMuscle(null)}
             accessibilityRole="button"
             accessibilityLabel={`${muscleChipLabel(only)}. ${t('exercises.picker.allMuscles')}`}
-            className="ml-4 mt-2 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-surface-border bg-surface-muted px-4 active:opacity-70"
+            className="mb-2 ml-5 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-surface-border bg-surface-muted px-4 active:opacity-70"
           >
             <AppText variant="bodySemibold" className="capitalize">{muscleChipLabel(only)}</AppText>
             <X size={16} color={colors.txMuted} />
           </Pressable>
+        ) : null}
+        {equipment || show ? (
+          <View className="pb-2">
+            <ActiveFilters groups={groups} values={{ ...filters, muscle: null }} onRemove={(key) => change(key, null)} />
+          </View>
         ) : null}
 
         {/* List */}
@@ -284,7 +270,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
             keyExtractor={itemKey}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8 }}
             // Inset hairline between rows (native list idiom): starts past the leading
             // media so the thumbnails read as a column, not boxed cells.
             ItemSeparatorComponent={RowSeparator}
@@ -303,11 +289,11 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
                       {myRows.map((e, i) => (
                         <View key={e.id}>
                           {i > 0 ? <RowSeparator /> : null}
-                          <PickerRow exercise={e} onSelect={select} onLook={setLooking} />
+                          {row(e)}
                           {i === mineExact - 1 ? <><RowSeparator />{createRow}</> : null}
                         </View>
                       ))}
-                      {available.length > 0 ? (
+                      {rest.length > 0 ? (
                         <ExerciseGroupHeading>{t('exercises.custom.catalog')}</ExerciseGroupHeading>
                       ) : null}
                     </View>
@@ -364,12 +350,28 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
             }
           />
         )}
+        {several ? (
+          <View className="px-5 pb-2 pt-2">
+            <Button size="pill" title={t('exercises.picker.addCount', { count: ticked.length })} onPress={() => onSelectMany!(ticked)} />
+          </View>
+        ) : null}
+        </KeyboardAvoid>
+        <ExerciseFilterSheet
+          open={sheetOpen}
+          query={debouncedQuery}
+          groups={groups}
+          parts={parts}
+          values={filters}
+          onChange={change}
+          onReset={() => setFilters(emptyFilters(groups))}
+          onClose={() => setSheetOpen(false)}
+        />
       </SafeAreaView>
       </SafeAreaProvider>
       <HowToSheet
         exercise={looking}
         action={howToAction ?? t(allowCreate ? 'workouts.howTo.add' : 'workouts.howTo.choose')}
-        onAction={(exercise) => { setLooking(null); select(exercise) }}
+        onAction={(exercise) => { setLooking(null); pick(exercise) }}
         onClose={() => setLooking(null)}
       />
       </View>

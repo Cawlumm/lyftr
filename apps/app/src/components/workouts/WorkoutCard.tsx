@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { ChevronRight, Clock, Dumbbell, Edit2, MoreVertical, Route, Trash2, TrendingUp } from '../ui/icons'
-import { useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
+import { workoutTitle, useAsyncAction, calcVolume, displayVolume, formatDistance, workoutDistance, type Workout, workoutDay, formatDay, formatNumber, useTranslation } from '@lyftr/shared'
 import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, UploadStatusIcon, deleteAction, deleteConfirmProps, editAction, type UploadStatus } from '../ui'
 import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
@@ -26,6 +26,7 @@ interface Props {
 // the menu is a native ActionSheet and Delete routes through the shared ConfirmSheet.
 export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props) {
   const { t } = useTranslation()
+  const title = workoutTitle(workout)
   const { colors } = useTheme()
   const [confirming, setConfirming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -68,11 +69,11 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
       <View className="flex-1">
         {status ? (
           <View className="flex-row items-center gap-1.5">
-            <AppText variant="subheading" numberOfLines={1} className="shrink">{workout.name}</AppText>
+            <AppText variant="subheading" numberOfLines={1} className="shrink">{title}</AppText>
             <UploadStatusIcon kind={status.kind} />
           </View>
         ) : (
-          <AppText variant="subheading" numberOfLines={1}>{workout.name}</AppText>
+          <AppText variant="subheading" numberOfLines={1}>{title}</AppText>
         )}
         {/* Two balanced meta lines instead of one overloaded row: date + duration,
             then exercises + volume — three items on one line truncated at 390pt. */}
@@ -122,7 +123,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
   )
   const confirmSheet = (
     <ConfirmSheet
-      {...deleteConfirmProps({ title: t('workouts.deleteConfirmTitle'), name: workout.name })}
+      {...deleteConfirmProps({ title: t('workouts.deleteConfirmTitle'), name: title })}
       open={confirming}
       busy={remove.busy}
       error={remove.error}
@@ -138,7 +139,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
       <Card row className="flex-row items-center gap-3">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${workout.name}, ${status.label}`}
+          accessibilityLabel={`${title}, ${status.label}`}
           onPress={status.onPress}
           style={StyleSheet.absoluteFill}
           className="active:bg-surface-muted/40"
@@ -148,7 +149,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
         </View>
         <IconButton
           icon={MoreVertical}
-          label={t('workouts.card.optionsNamed', { name: workout.name })}
+          label={t('workouts.card.optionsNamed', { name: title })}
           variant="ghost"
           size="sm"
           onPress={status.onPress}
@@ -166,14 +167,14 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
         <LinkCard
           href={`/workouts/${workout.id}`}
           onPress={onPress}
-          label={workout.name}
+          label={title}
           actions={
             <CardActions
-              label={t('workouts.card.optionsNamed', { name: workout.name })}
+              label={t('workouts.card.optionsNamed', { name: title })}
               disabled={remove.busy}
               items={[
-                { label: t('common.edit'), namedLabel: t('workouts.card.editNamed', { name: workout.name }), icon: Edit2, onSelect: () => router.push(`/workouts/${workout.id}`) },
-                { label: t('common.delete'), namedLabel: t('workouts.card.deleteNamed', { name: workout.name }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
+                { label: t('common.edit'), namedLabel: t('workouts.card.editNamed', { name: title }), icon: Edit2, onSelect: () => router.push(`/workouts/${workout.id}`) },
+                { label: t('common.delete'), namedLabel: t('workouts.card.deleteNamed', { name: title }), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
               ]}
             />
           }
@@ -194,7 +195,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
             Delete, and Delete still routes through the ConfirmSheet. */}
         <IconButton
           icon={MoreVertical}
-          label={t('workouts.card.optionsNamed', { name: workout.name })}
+          label={t('workouts.card.optionsNamed', { name: title })}
           variant="ghost"
           size="sm"
           onPress={() => setMenuOpen(true)}
@@ -212,7 +213,7 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
           <View className="flex-row items-center gap-3">
             <ExerciseImage url={workout.exercises?.[0]?.exercise?.image_url} photo={firstPhoto} size="hero" />
             <View className="flex-1">
-              <AppText variant="subheading" numberOfLines={1}>{workout.name}</AppText>
+              <AppText variant="subheading" numberOfLines={1}>{title}</AppText>
               <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">
                 {headerMeta}
               </AppText>

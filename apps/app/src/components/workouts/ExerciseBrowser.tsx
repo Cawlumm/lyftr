@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, FlatList, Platform, Pressable, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ChevronRight, Dumbbell, Plus, SearchX } from '../ui/icons'
@@ -16,7 +16,7 @@ import {
 } from '../ui'
 import { client, useServerInfo } from '../../lib/lyftr'
 import { haptic } from '../../lib/haptics'
-import { OptionChip } from '../ui/IconTileGroup'
+import { PartChips } from '../exercises/PartChips'
 import { ExerciseFilterSheet } from '../exercises/ExerciseFilterSheet'
 import { ExerciseRow } from '../exercises/ExerciseRow'
 import { useDone, usePlates } from '../exercises/useDone'
@@ -180,21 +180,12 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
 
   const part = partOf(muscle)
   const parts = offeredParts(yoursOn)
-  const chip = (key: string, label: string, on: boolean, onPress: () => void) => (
-    <OptionChip key={key} check={false} accessibilityRole="button" accessibilityState={{ selected: on }} label={label} on={on} onPress={() => { haptic.select(); onPress() }} />
-  )
   const chooseTab = (next: 'yours' | 'all') => { setTab(next); setFilters((f) => setFilter(f, 'muscle', null)) }
   // A whole part is shown by its chip in the row; anything narrower by a chip of its own.
   const wholePart = !!part && muscle === partFilter(part)
   const active = wholePart ? { ...filters, muscle: null } : filters
   const newName = exerciseNameFromQuery(query)
   const nothingFound = supported && !!debouncedQuery.trim() && !mineOn && !listError && shown.length === 0 && !hasMyGroup && !loading
-
-  const bodyChips = [
-    ...(yoursOn ? [chip('yours', t('exercises.browse.yours'), yoursView, () => chooseTab('yours'))] : []),
-    chip('all', t('exercises.browse.all'), !yoursView && !muscle, () => chooseTab('all')),
-    ...parts.map((p) => chip(p.value, t(p.labelKey), part?.value === p.value, () => changeFilter('muscle', partFilter(p)))),
-  ]
 
   const add = supported ? (
     <IconButton icon={Plus} label={t('exercises.custom.add')} variant="ghost" size="md" onPress={openCreate} />
@@ -217,11 +208,7 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
         <SearchField value={query} onChangeText={setQuery} placeholder={t('exercises.picker.search')} accessibilityLabel={t('exercises.picker.search')} trailing={<FilterButton bare active={count} onPress={() => setSheetOpen(true)} />} />
       </View>
 
-      <View role="group" aria-label={t('exercises.browse.chips')}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2 px-5 pb-2">
-          {bodyChips}
-        </ScrollView>
-      </View>
+      <PartChips yoursOn={yoursOn} yoursView={yoursView} muscle={muscle} parts={parts} onTab={chooseTab} onPart={(m) => changeFilter('muscle', m)} />
 
       {activeFilterCount(groups, active) > 0 ? (
         <View className="pb-2">
