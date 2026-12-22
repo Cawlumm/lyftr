@@ -8,7 +8,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
-// FoodStore owns all SQL for food_logs and saved_foods.
+// FoodStore owns all SQL for food_logs, saved_foods and own_foods.
 type FoodStore struct{ db *sql.DB }
 
 func NewFoodStore(db *sql.DB) *FoodStore { return &FoodStore{db: db} }
@@ -91,18 +91,18 @@ func (s *FoodStore) Create(uid int64, req models.LogFoodRequest, day string) (f 
 			}
 		}
 		res, err := tx.Exec(
-			`INSERT INTO food_logs (user_id, name, brand, meal, calories, protein, carbs, fat, fiber, servings, serving_size, serving_quantity, serving_unit, barcode, image_url, logged_at, logged_on, client_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO food_logs (user_id, name, brand, meal, calories, protein, carbs, fat, fiber, servings, serving_size, serving_quantity, serving_unit, barcode, image_url, logged_at, logged_on, client_id, tz_offset_minutes)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			uid, req.Name, req.Brand, req.Meal, req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber,
 			req.Servings, req.ServingSize, req.ServingQuantity, req.ServingUnit, req.Barcode, req.ImageURL, req.LoggedAt, day,
-			nullableClientID(req.ClientID),
+			nullableClientID(req.ClientID), req.TZOffsetMinutes,
 		)
 		if err != nil {
 			return err
 		}
 		id, _ = res.LastInsertId()
 		created = true
-		return nil
+		return keepOwnFood(tx, uid, req)
 	})
 	// A concurrent retry committed between the lookup and the insert; the unique index
 	// refused the second row, which makes this call a replay too.
@@ -124,20 +124,31 @@ func (s *FoodStore) byClientID(uid int64, clientID string) (models.FoodLog, erro
 	return f, err
 }
 
-func (s *FoodStore) Update(uid, id int64, req models.LogFoodRequest, day string) (models.FoodLog, error) {
-	res, err := s.db.Exec(
-		`UPDATE food_logs SET name=?, brand=?, meal=?, calories=?, protein=?, carbs=?, fat=?, fiber=?,
-		 servings=?, serving_size=?, serving_quantity=?, serving_unit=?, barcode=?, image_url=?, logged_at=?, logged_on=?
-		 WHERE id=? AND user_id=?`,
-		req.Name, req.Brand, req.Meal, req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber,
-		req.Servings, req.ServingSize, req.ServingQuantity, req.ServingUnit, req.Barcode, req.ImageURL, req.LoggedAt, day,
-		id, uid,
-	)
+// Update replaces an entry. derived is the offset to use when the client sent none and the entry
+// moved to another instant; an entry that did not move keeps the offset it has.
+func (s *FoodStore) Update(uid, id int64, req models.LogFoodRequest, day string, derived int) (models.FoodLog, error) {
+	err := inTxDo(s.db, func(tx *sql.Tx) error {
+		res, err := tx.Exec(
+			`UPDATE food_logs SET name=?, brand=?, meal=?, calories=?, protein=?, carbs=?, fat=?, fiber=?,
+			 servings=?, serving_size=?, serving_quantity=?, serving_unit=?, barcode=?, image_url=?,
+			 tz_offset_minutes = COALESCE(?, CASE WHEN logged_at = ? THEN tz_offset_minutes END, ?),
+			 logged_at=?, logged_on=?
+			 WHERE id=? AND user_id=?`,
+			req.Name, req.Brand, req.Meal, req.Calories, req.Protein, req.Carbs, req.Fat, req.Fiber,
+			req.Servings, req.ServingSize, req.ServingQuantity, req.ServingUnit, req.Barcode, req.ImageURL,
+			req.TZOffsetMinutes, req.LoggedAt, derived, req.LoggedAt, day,
+			id, uid,
+		)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return sql.ErrNoRows
+		}
+		return keepOwnFood(tx, uid, req)
+	})
 	if err != nil {
 		return models.FoodLog{}, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return models.FoodLog{}, sql.ErrNoRows
 	}
 	return s.Get(uid, id)
 }

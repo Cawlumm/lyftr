@@ -72,12 +72,8 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 		}
 		programs[i].Days = days
 	}
-	idxByID, err := s.currentDayIndex(uid, programs)
-	if err != nil {
+	if err := s.roundProgress(uid, programs); err != nil {
 		return nil, err
-	}
-	for i := range programs {
-		programs[i].CurrentDayIndex = idxByID[programs[i].ID]
 	}
 	if err := s.loadDueSteps(programs, locale); err != nil {
 		return nil, err
@@ -168,11 +164,11 @@ func (s *ProgramStore) hydrate(p *models.Program, locale string) error {
 		return err
 	}
 	p.Days = days
-	idxByID, err := s.currentDayIndex(p.UserID, []models.Program{{ID: p.ID, Days: days}})
-	if err != nil {
+	one := []models.Program{{ID: p.ID, Days: days}}
+	if err := s.roundProgress(p.UserID, one); err != nil {
 		return err
 	}
-	p.CurrentDayIndex = idxByID[p.ID]
+	p.CurrentDayIndex, p.DoneDayIDs = one[0].CurrentDayIndex, one[0].DoneDayIDs
 	return nil
 }
 
@@ -436,6 +432,9 @@ func (s *ProgramStore) Update(uid, id int64, req models.CreateProgramRequest, lo
 					return err
 				}
 			}
+			if err := forgetProgramRows(tx, uid, "program_exercises", "program_day_id = ?", dayID); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(`DELETE FROM program_exercises WHERE program_day_id = ?`, dayID); err != nil {
 				return err
 			}
@@ -465,6 +464,12 @@ func (s *ProgramStore) Update(uid, id int64, req models.CreateProgramRequest, lo
 			// unknowable, and counting them as day-less advances would swing the due
 			// day by the parity of an arbitrary historical count (see currentDayIndex).
 			if err := dropDayLinkage(tx, dayID); err != nil {
+				return err
+			}
+			if err := forgetProgramRows(tx, uid, "program_exercises", "program_day_id = ?", dayID); err != nil {
+				return err
+			}
+			if err := forgetProgramRows(tx, uid, "program_days", "id = ?", dayID); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DELETE FROM program_days WHERE id = ?`, dayID); err != nil {
@@ -759,11 +764,10 @@ func insertProgramExercises(tx *sql.Tx, programID, dayID int64, exercises []mode
 	return nil
 }
 
-// loadDays scans + closes the parent cursor BEFORE loading each day's exercises
-// (#36 — same close-then-load discipline as loadExercises/loadSets below).
-func (s *ProgramStore) loadDays(programID int64, locale string, instructions bool) ([]models.ProgramDay, error) {
+// dayRows reads a program's days without their exercises, in order.
+func (s *ProgramStore) dayRows(programID int64) ([]models.ProgramDay, error) {
 	rows, err := s.db.Query(
-		`SELECT id, program_id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index`,
+		`SELECT id, program_id, order_index, is_rest_day, name, COALESCE(client_id, '') FROM program_days WHERE program_id = ? ORDER BY order_index`,
 		programID,
 	)
 	if err != nil {
@@ -773,7 +777,7 @@ func (s *ProgramStore) loadDays(programID int64, locale string, instructions boo
 	for rows.Next() {
 		var d models.ProgramDay
 		var isRest int
-		if err := rows.Scan(&d.ID, &d.ProgramID, &d.OrderIndex, &isRest, &d.Name); err != nil {
+		if err := rows.Scan(&d.ID, &d.ProgramID, &d.OrderIndex, &isRest, &d.Name, &d.ClientID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -785,6 +789,16 @@ func (s *ProgramStore) loadDays(programID int64, locale string, instructions boo
 		return nil, err
 	}
 	rows.Close()
+	return days, nil
+}
+
+// loadDays scans + closes the parent cursor BEFORE loading each day's exercises
+// (#36 — same close-then-load discipline as loadExercises/loadSets below).
+func (s *ProgramStore) loadDays(programID int64, locale string, instructions bool) ([]models.ProgramDay, error) {
+	days, err := s.dayRows(programID)
+	if err != nil {
+		return nil, err
+	}
 
 	for i := range days {
 		if days[i].IsRestDay {
@@ -808,7 +822,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
 		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
-		        `+trackCols+`
+		        `+trackCols+`, COALESCE(pe.client_id, '')
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
 		 WHERE pe.program_day_id = ? ORDER BY pe.order_index`,
@@ -826,7 +840,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
 			&pe.Exercise.Name, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
-			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden,
+			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden, &pe.ClientID,
 		); err != nil {
 			rows.Close()
 			return nil, err

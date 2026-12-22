@@ -40,6 +40,7 @@ func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOf
 	mustExec(t, conn, `INSERT INTO weight_logs (user_id, weight, notes, logged_on) VALUES (?, 180.5, ?, '2026-03-01')`, uid, "wl-"+tag)
 	mustExec(t, conn, `INSERT INTO food_logs (user_id, name, calories, fiber, brand, logged_on) VALUES (?, ?, 250, 3, 'br', '2026-03-01')`, uid, "food-"+tag)
 	mustExec(t, conn, `INSERT INTO saved_foods (user_id, name, brand, fiber) VALUES (?, ?, 'br', 2)`, uid, "saved-"+tag)
+	mustExec(t, conn, `INSERT INTO own_foods (user_id, name, used_at) VALUES (?, ?, '2026-03-01')`, uid, "own-"+tag)
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
 	return uid
 }

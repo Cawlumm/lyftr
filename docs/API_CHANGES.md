@@ -14,6 +14,47 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Settings: plates, hidden food, less motion (additive)
+
+`GET` and `PUT /settings` gain `plates_lbs` and `plates_kg` (`{"bar": 45, "sizes": [45, 35, 25, 10, 5, 2.5]}`, in that unit), `food_hidden` and `less_motion`. An account that never set them reads the standard sets and `false`. As with every setting, a field not sent is left alone; a plate set is replaced whole, kept largest first with each size once (bar 0 to 200, up to 20 sizes above 0). Hiding food deletes nothing. The JSON export's `settings` gains the four. `GET /info` advertises `"synced_preferences": true`.
+
+## Workouts: change one part of a finished workout (additive)
+
+| Request | Body | Answer |
+|---|---|---|
+| `PATCH /workouts/:id` | `{"name"?, "notes"?, "duration"?, "started_at"?, "tz_offset_minutes"?}` | the workout without `exercises` |
+| `POST /workouts/:id/exercises/:exId/sets` | `{"client_id"?, "set_number"?, "reps", "weight", "duration", "distance", "rpe", "is_warmup"}` | `{"workout_id", "workout_exercise_id", "sets"}` |
+| `PATCH /workouts/:id/sets/:setId` | the set fields to change | the same |
+| `DELETE /workouts/:id/sets/:setId` | | the same; `workout_exercise_id` 0 when already gone |
+
+`:exId` is the workout exercise's `id`, not `exercise_id`. A missing workout is `404 WORKOUT_NOT_FOUND`, a missing exercise or set `404 ENTRY_NOT_FOUND`, past 500 sets `422 TOO_MANY_WORKOUT_SETS`. A `client_id` already used or removed adds nothing. The exercise stays when its last set goes. Changes do not rewrite weight suggestions a program already holds from the workout. `PUT /workouts/:id` works as before. `GET /info` advertises `"workout_edits": true`.
+
+## Food: what is usually eaten, own foods, local hour (additive)
+
+`GET /api/v1/food/usual?date=YYYY-MM-DD&hour=0-23` (the reader's day and hour; without them the account's zone decides) answers `{"user_id", "date", "hour", "usual", "yesterday", "own"}`. `usual` is up to 8 foods eaten within two hours of that hour in the last 42 days, by each entry's own local time, most days first, each with the amount last logged. `yesterday` is that day's entries. `own` is up to 50 foods written by hand, each with an `id`. A food is `{"name", "brand", "meal", "calories", "protein", "carbs", "fat", "fiber", "servings", "serving_size", "serving_quantity", "serving_unit", "barcode", "image_url"}`, the fields of a new entry. `POST` and `PATCH /food` take `"own": true` to keep a food as the account's own, and `tz_offset_minutes`; without it the account's zone gives the offset. Entries logged before the upgrade get the account zone's offset once. `DELETE /food/own/:id` forgets an own food (`404 SAVED_FOOD_NOT_FOUND` when gone). The JSON export gains `own_foods`. `GET /info` advertises `"usual_food": true`.
+
+## `GET /api/v1/stats/progress` (additive)
+
+`?date=YYYY-MM-DD` (the reader's today; without it the account's zone decides; a bad one is `400 INVALID_DATE`). Answers `{"weeks", "lifts_4", "lifts_12", "lifts_52"}`. `weeks` is 52 Monday-based weeks, oldest first: `{"start", "workouts", "sets", "volume_lbs", "duration_seconds", "muscles": {"chest": 12}}`, each workout placed by its own recorded day; warm-ups and sets without reps are not counted. Each `lifts_*` is up to 6 exercises done most in that many weeks: `{"exercise_id", "name", "workouts", "start", "now", "points": [{"day", "est_1rm"}]}`, the estimate being the one the exercise pages use; bodyweight exercises have none. `GET /info` advertises `"training_progress": true`.
+
+## Programs: change one part at a time, and `done_day_ids` (additive)
+
+New requests change one part of a program and leave every other day, exercise and set with the id it had. `PUT /programs/:id` works as before.
+
+| Request | Body |
+|---|---|
+| `PATCH /programs/:id` | `{"name"?, "notes"?}` |
+| `PUT /programs/:id/day-order` | `{"ids": [dayId]}`; days not listed follow |
+| `POST /programs/:id/days` | `{"client_id"?, "name"?, "is_rest_day"?, "position"?, "copy_of"?}` |
+| `PATCH /programs/:id/days/:dayId` | `{"name"?, "is_rest_day"?}`; a new rest day loses its exercises |
+| `DELETE /programs/:id/days/:dayId` | |
+| `POST /programs/:id/days/:dayId/exercises` | `{"position"?, "exercises": [{"client_id"?, "exercise_id", "notes"?, "rest_seconds"?, "sets"?}]}` |
+| `PATCH /programs/:id/days/:dayId/exercises/:exId` | `{"exercise_id"?, "notes"?, "rest_seconds"?, "sets"?}`; `sets` is the whole list, `{"id"?, "target_reps", "target_weight", "target_duration", "target_distance"}` |
+| `DELETE /programs/:id/days/:dayId/exercises/:exId` | |
+| `PUT /programs/:id/days/:dayId/order` | `{"exercises": [{"id", "superset_group"}]}`; exercises not listed follow |
+
+Each answers `{"program_id", "name", "notes", "current_day_index", "done_day_ids", "day_ids", "days"}`, where `days` holds only the changed days. A missing program is `404 PROGRAM_NOT_FOUND`, a missing day or exercise row `404 ENTRY_NOT_FOUND`; removing what is already gone answers `200`. A `client_id` already used, or one whose row was removed, adds nothing. Two changes to the same field leave the later one; changes to different rows or fields keep both. Changing a set's targets clears its waiting suggestion; swapping the exercise gives the row new sets. Every program read now carries `done_day_ids`, the days trained in the current round, and days and exercises added this way carry their `client_id`. `GET /info` advertises `"program_edits": true`.
+
 ## `GET /api/v1/exercises/last-sets` (additive)
 
 The working sets of each exercise's most recent workout, for every exercise the caller has logged: `{"user_id": 1, "exercises": [{"exercise_id", "workout_id", "started_at", "tz_offset_minutes", "sets": [{"reps", "weight", "duration", "distance"}]}]}`. Weight is in lbs, duration in seconds, distance in meters. Warm-up sets are left out.

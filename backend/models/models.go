@@ -41,6 +41,20 @@ type UserSettings struct {
 	DaysPerWeek int      `json:"days_per_week" db:"days_per_week"`
 	Experience  string   `json:"experience" db:"experience"`
 	Equipment   []string `json:"equipment" db:"-"`
+	// The plates the person owns, per unit. Their numbers are what is stamped on the plates, in
+	// that unit, not loads: they are never converted.
+	PlatesLbs PlateSet `json:"plates_lbs" db:"-"`
+	PlatesKg  PlateSet `json:"plates_kg" db:"-"`
+	// FoodHidden takes food off every screen; nothing is deleted.
+	FoodHidden bool `json:"food_hidden"`
+	// LessMotion calms the workout screen.
+	LessMotion bool `json:"less_motion"`
+}
+
+// PlateSet is a bar and the plate sizes there are to put on it, largest first.
+type PlateSet struct {
+	Bar   float64   `json:"bar" validate:"gte=0,lte=200"`
+	Sizes []float64 `json:"sizes" validate:"max=20,dive,gt=0,lte=200"`
 }
 
 // MaxOnboardingEquipment bounds the equipment list: the taxonomy holds a dozen slugs and the
@@ -71,6 +85,8 @@ func DefaultUserSettings(uid int64) UserSettings {
 		Timezone:      "UTC",
 		DisplayName:   "",
 		Equipment:     []string{},
+		PlatesLbs:     PlateSet{Bar: 45, Sizes: []float64{45, 35, 25, 10, 5, 2.5}},
+		PlatesKg:      PlateSet{Bar: 20, Sizes: []float64{25, 20, 15, 10, 5, 2.5, 1.25}},
 	}
 }
 
@@ -205,6 +221,8 @@ type Set struct {
 	Distance          float64 `json:"distance,omitempty" db:"distance"` // meters
 	RPE               float64 `json:"rpe,omitempty" db:"rpe"`
 	IsWarmup          bool    `json:"is_warmup" db:"is_warmup"`
+	// ClientID is the id the app sent when it added this set on its own.
+	ClientID string `json:"client_id,omitempty" db:"client_id"`
 }
 
 type WeightLog struct {
@@ -488,6 +506,11 @@ type LogFoodRequest struct {
 	// omitted by clients older than the stored-day change, in which case the server
 	// derives it from the account zone (see Handler.resolveDay).
 	LoggedOn string `json:"logged_on"`
+	// TZOffsetMinutes is the device's UTC offset at LoggedAt, which gives the entry its local
+	// time of day. Omitted by older clients: the server derives it from the account zone.
+	TZOffsetMinutes *int `json:"tz_offset_minutes" validate:"omitempty,gte=-1080,lte=1080"`
+	// Own marks a food written by hand: it is kept in the user's own foods without a star.
+	Own bool `json:"own"`
 	// ClientID makes a create idempotent (POST only, ignored by PATCH/PUT): a lowercase UUID the
 	// client made when the user tapped save.
 	ClientID string `json:"client_id,omitempty"`
@@ -533,6 +556,11 @@ type UpdateSettingsRequest struct {
 	Experience  *string   `json:"experience" validate:"omitempty,oneof=new some experienced"`
 	DaysPerWeek *int      `json:"days_per_week" validate:"omitempty,gte=0,lte=7"`
 	Equipment   *[]string `json:"equipment"`
+	// Each is replaced whole when sent, and left alone when not.
+	PlatesLbs  *PlateSet `json:"plates_lbs"`
+	PlatesKg   *PlateSet `json:"plates_kg"`
+	FoodHidden *bool     `json:"food_hidden"`
+	LessMotion *bool     `json:"less_motion"`
 	// true stamps onboarded_at with the server's clock; false or absent changes nothing.
 	// There is no way to send a time, or to un-finish.
 	OnboardingDone *bool `json:"onboarding_done"`
@@ -564,6 +592,9 @@ type Program struct {
 	// regardless of which weekday it lands on). Always a workout day's index when
 	// the program has any; 0 for a program with no days (or only rest days).
 	CurrentDayIndex int `json:"current_day_index"`
+	// DoneDayIDs are the days already trained in the current round, computed beside
+	// CurrentDayIndex by ProgramStore.roundProgress, which holds the definition.
+	DoneDayIDs []int64 `json:"done_day_ids"`
 }
 
 // ProgramDay is one slot in a program's repeating cycle: either a workout day (its
@@ -576,6 +607,8 @@ type ProgramDay struct {
 	IsRestDay  bool              `json:"is_rest_day"`
 	Name       string            `json:"name"`
 	Exercises  []ProgramExercise `json:"exercises"`
+	// ClientID names a day added on its own, so the app can match a retried add to its row.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 type ProgramExercise struct {
@@ -589,6 +622,8 @@ type ProgramExercise struct {
 	SupersetGroup *int         `json:"superset_group"`
 	Exercise      Exercise     `json:"exercise"`
 	Sets          []ProgramSet `json:"sets"`
+	// ClientID: see ProgramDay.ClientID.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 type ProgramSet struct {

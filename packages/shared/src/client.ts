@@ -46,6 +46,16 @@ export interface ServerInfo {
   workout_client_id?: boolean
   // Optional: read through idempotentLogs(); an older server stores a replayed food log twice.
   log_client_id?: boolean
+  // Optional: an older server has only the full program update, none of the one-part requests.
+  program_edits?: boolean
+  // Optional: an older server has no /stats/progress.
+  training_progress?: boolean
+  // Optional: an older server has no /food/usual and keeps no own foods.
+  usual_food?: boolean
+  // Optional: an older server changes a finished workout only as a whole.
+  workout_edits?: boolean
+  // Optional: an older server ignores plates, food_hidden and less_motion.
+  synced_preferences?: boolean
 }
 
 // The server's own words, in the user's language. The server sends a stable `code` beside its
@@ -256,7 +266,7 @@ export const outboxVerdict = (err: any): OutboxVerdict => {
 }
 
 // The writes that change what was logged.
-const CHANGES_HISTORY = /^\/(workouts(\/\d+)?|import|exercises\/\d+\/merge)$/
+const CHANGES_HISTORY = /^\/(workouts(\/\d+(\/(exercises\/\d+\/)?sets(\/\d+)?)?)?|import|exercises\/\d+\/merge)$/
 
 // Build a fully-wired API client bound to a platform storage adapter. All token
 // reads/writes and the base-URL resolution go through `storage`, so the same code
@@ -266,7 +276,7 @@ const CHANGES_HISTORY = /^\/(workouts(\/\d+)?|import|exercises\/\d+\/merge)$/
 // here keeps `locale` off every other request, so a URL a test or proxy matches on is
 // the one the API method wrote.
 // /exercises/last-sets is numbers only.
-const LOCALIZED_PATH = /^\/(exercises(?!\/last-sets)|workouts|programs|stats\/year|food\/(search|barcode))(\/|$)/
+const LOCALIZED_PATH = /^\/(exercises(?!\/last-sets)|workouts|programs|stats\/(year|progress)|food\/(search|barcode))(\/|$)/
 
 export function createClient(
   storage: StorageAdapter,
@@ -373,7 +383,7 @@ export function createClient(
     (response) => {
       const { method, url = '' } = response.config ?? {}
       if (opts.onHistoryChanged && method !== 'get' && CHANGES_HISTORY.test(url)) {
-        const touched = /^\/workouts\/(\d+)$/.exec(url)
+        const touched = /^\/workouts\/(\d+)/.exec(url)
         try { opts.onHistoryChanged(touched ? Number(touched[1]) : undefined) } catch { /* as below */ }
       }
       const now = Date.now()
@@ -520,6 +530,18 @@ export function createClient(
   }
 
   const workoutAPI = {
+    // One part of a finished workout at a time; two changes to one field leave the later one.
+    // Moving it (`started_at`) records this device's offset unless the offset is named.
+    updateInfo: (id: number, data: types.UpdateWorkoutInfoRequest) =>
+      api.patch<{ data: Omit<types.Workout, 'exercises'> }>(
+        `/workouts/${id}`,
+        data.started_at && !('tz_offset_minutes' in data) ? { ...data, tz_offset_minutes: utcOffsetMinutes(data.started_at) } : data,
+      ).then(unwrap),
+    addSet: (id: number, workoutExerciseId: number, data: types.AddWorkoutSetRequest) =>
+      api.post<{ data: types.WorkoutSets }>(`/workouts/${id}/exercises/${workoutExerciseId}/sets`, data).then(unwrap),
+    updateSet: (id: number, setId: number, data: types.UpdateWorkoutSetRequest) =>
+      api.patch<{ data: types.WorkoutSets }>(`/workouts/${id}/sets/${setId}`, data).then(unwrap),
+    removeSet: (id: number, setId: number) => api.delete<{ data: types.WorkoutSets }>(`/workouts/${id}/sets/${setId}`).then(unwrap),
     list:   (params?: { limit?: number; offset?: number; q?: string }) =>
       api.get<{ data: types.Workout[] }>('/workouts', { params, ...listTimeout(params?.limit) }).then(unwrap),
     get:    (id: number) => api.get<{ data: types.Workout }>(`/workouts/${id}`).then(unwrap),
@@ -670,6 +692,8 @@ export function createClient(
     }).then(unwrap),
   }
 
+  type Change = { data: types.ProgramChange }
+
   const programAPI = {
     list:   (params?: { limit?: number; offset?: number; q?: string }) => api.get<{ data: types.Program[] }>('/programs', { params }).then(unwrap),
     get:    (id: number) => api.get<{ data: types.Program }>(`/programs/${id}`).then(unwrap),
@@ -682,6 +706,26 @@ export function createClient(
     // Accept/dismiss staged auto-progression suggestions (#40); returns the updated program.
     resolveSuggestions: (id: number, data: { accept: number[]; dismiss: number[] }) =>
       api.post<{ data: types.Program }>(`/programs/${id}/suggestions/resolve`, data).then(unwrap),
+
+    // One part of a program at a time. Every id not named keeps its value, and every call answers
+    // a ProgramChange: apply `days` by id, keep `day_ids`' order. Send one row's changes one at a
+    // time, in the order made: two writes to the same field leave whichever arrives last.
+    updateInfo: (id: number, data: { name?: string; notes?: string }) =>
+      api.patch<Change>(`/programs/${id}`, data).then(unwrap),
+    orderDays: (id: number, ids: number[]) => api.put<Change>(`/programs/${id}/day-order`, { ids }).then(unwrap),
+    addDay: (id: number, data: types.AddProgramDayRequest) => api.post<Change>(`/programs/${id}/days`, data).then(unwrap),
+    updateDay: (id: number, dayId: number, data: { name?: string; is_rest_day?: boolean }) =>
+      api.patch<Change>(`/programs/${id}/days/${dayId}`, data).then(unwrap),
+    removeDay: (id: number, dayId: number) => api.delete<Change>(`/programs/${id}/days/${dayId}`).then(unwrap),
+    addExercises: (id: number, dayId: number, data: types.AddProgramExercisesRequest) =>
+      api.post<Change>(`/programs/${id}/days/${dayId}/exercises`, data).then(unwrap),
+    updateExercise: (id: number, dayId: number, rowId: number, data: types.UpdateProgramExerciseRequest) =>
+      api.patch<Change>(`/programs/${id}/days/${dayId}/exercises/${rowId}`, data).then(unwrap),
+    removeExercise: (id: number, dayId: number, rowId: number) =>
+      api.delete<Change>(`/programs/${id}/days/${dayId}/exercises/${rowId}`).then(unwrap),
+    // The day's order and supersets together: null means on its own.
+    orderExercises: (id: number, dayId: number, exercises: { id: number; superset_group: number | null }[]) =>
+      api.put<Change>(`/programs/${id}/days/${dayId}/order`, { exercises }).then(unwrap),
   }
 
   const weightAPI = {
@@ -697,15 +741,23 @@ export function createClient(
   }
 
   const statsAPI = {
+    // Totals per week and the most-done lifts for the last year. `date` is the device's today.
+    progress: (date?: string) => api.get<{ data: types.TrainingProgress }>('/stats/progress', { params: date ? { date } : undefined }).then(unwrap),
     year: (year?: number) =>
       api.get<{ data: types.YearReview }>('/stats/year', { params: year === undefined ? undefined : { year } }).then(unwrap),
   }
 
+  // A food entry carries the day it is filed under and the offset that gives its local hour.
+  const withLocalTime = (data: any) => ({ ...withLoggedOn(data), tz_offset_minutes: data.tz_offset_minutes ?? utcOffsetMinutes(data.logged_at) })
+
   const foodAPI = {
+    // What is usually eaten at this hour, yesterday's entries and own foods, in one answer to keep.
+    usual:     (date?: string, hour?: number) => api.get<{ data: types.UsualFoodAnswer }>('/food/usual', { params: { date, hour } }).then(unwrap),
+    deleteOwn: (id: number) => api.delete(`/food/own/${id}`),
     list:    (date?: string) => api.get<{ data: types.FoodLog[] }>('/food', { params: { date } }).then(unwrap),
-    log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLoggedOn(data)).then(unwrap),
+    log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLocalTime(data)).then(unwrap),
     get:     (id: number) => api.get<{ data: types.FoodLog }>(`/food/${id}`).then(unwrap),
-    update:  (id: number, data: any) => api.patch<{ data: types.FoodLog }>(`/food/${id}`, withLoggedOn(data)).then(unwrap),
+    update:  (id: number, data: any) => api.patch<{ data: types.FoodLog }>(`/food/${id}`, withLocalTime(data)).then(unwrap),
     delete:  (id: number) => api.delete(`/food/${id}`),
     stats:   (date?: string) => api.get<{ data: types.DailyStats }>('/food/stats', { params: { date } }).then(unwrap),
     history: (days = 30) => api.get<{ data: types.FoodHistoryPoint[] }>('/food/history', { params: { days } }).then(unwrap),

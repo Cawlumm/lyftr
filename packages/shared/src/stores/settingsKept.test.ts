@@ -634,3 +634,28 @@ describe('onboarding finished on the phone', () => {
     expect(await storage.get(PENDING)).toBeNull()
   })
 })
+
+describe('preferences that follow the account', () => {
+  it('are kept on the phone, so a start with no answer keeps food hidden and the plates', async () => {
+    const plates = { bar: 15, sizes: [20, 5] }
+    const storage = await used({ food_hidden: true, less_motion: true, plates_kg: plates })
+    const next = setup(storage)
+    void next.store.getState().fetch()
+    await flush()
+    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, less_motion: true, plates_kg: plates })
+  })
+
+  it('one is saved by itself, and a refusal puts only it back', async () => {
+    const { store, reads, saves } = setup()
+    void store.getState().fetch()
+    await flush()
+    await reads[0].ok(row({ food_hidden: false }))
+    const done = store.getState().update({ food_hidden: true }).catch(() => 'refused')
+    expect(store.getState().settings.food_hidden).toBe(true)
+    await flush()
+    expect(saves[0].patch).toEqual({ food_hidden: true })
+    await saves[0].fail(refusal(400, 'INVALID_FIELDS'))
+    expect(await done).toBe('refused')
+    expect(store.getState().settings.food_hidden).toBe(false)
+  })
+})

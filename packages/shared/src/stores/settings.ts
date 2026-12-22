@@ -36,6 +36,10 @@ const BASE_DEFAULTS: types.UserSettings = {
   rest_seconds_default: 90,
   timezone: 'UTC',
   display_name: '',
+  plates_lbs: { bar: 45, sizes: [45, 35, 25, 10, 5, 2.5] },
+  plates_kg: { bar: 20, sizes: [25, 20, 15, 10, 5, 2.5, 1.25] },
+  food_hidden: false,
+  less_motion: false,
 }
 
 // Whether these are targets a person set. A new account is given the defaults, so numbers equal to
@@ -67,6 +71,8 @@ interface Pending { owner: types.SessionOwner; answers: Fields }
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const isText = (v: unknown) => typeof v === 'string'
 const isUnit = (v: unknown): v is Unit => v === 'kg' || v === 'lbs'
+const isFlag = (v: unknown) => typeof v === 'boolean'
+const isPlates = (v: unknown) => isRecord(v) && isNumber(v.bar) && Array.isArray(v.sizes) && v.sizes.every(isNumber)
 // The server's fields, each taken from storage only when it is what this version expects.
 const STORED: Record<string, (v: unknown) => boolean> = {
   user_id: isNumber,
@@ -82,6 +88,10 @@ const STORED: Record<string, (v: unknown) => boolean> = {
   days_per_week: isNumber,
   equipment: (v) => Array.isArray(v) && v.every(isText),
   onboarded_at: (v) => v === null || isText(v),
+  plates_lbs: isPlates,
+  plates_kg: isPlates,
+  food_hidden: isFlag,
+  less_motion: isFlag,
 }
 const ANSWERS = ['goal', 'days_per_week', 'experience', 'equipment', 'weight_unit']
 const readFields = (from: unknown, keys: string[] = Object.keys(STORED)): Fields =>

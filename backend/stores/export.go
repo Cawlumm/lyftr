@@ -136,18 +136,22 @@ type ExportTrackingOverride struct {
 }
 
 type ExportSettings struct {
-	WeightUnit    string   `json:"weight_unit"`
-	CalorieTarget int      `json:"calorie_target"`
-	ProteinTarget int      `json:"protein_target"`
-	CarbTarget    int      `json:"carb_target"`
-	FatTarget     int      `json:"fat_target"`
-	Timezone      string   `json:"timezone"`
-	DisplayName   string   `json:"display_name"`
-	OnboardedAt   *string  `json:"onboarded_at"`
-	Goal          string   `json:"goal"`
-	DaysPerWeek   int      `json:"days_per_week"`
-	Experience    string   `json:"experience"`
-	Equipment     []string `json:"equipment"`
+	WeightUnit    string          `json:"weight_unit"`
+	CalorieTarget int             `json:"calorie_target"`
+	ProteinTarget int             `json:"protein_target"`
+	CarbTarget    int             `json:"carb_target"`
+	FatTarget     int             `json:"fat_target"`
+	Timezone      string          `json:"timezone"`
+	DisplayName   string          `json:"display_name"`
+	OnboardedAt   *string         `json:"onboarded_at"`
+	Goal          string          `json:"goal"`
+	DaysPerWeek   int             `json:"days_per_week"`
+	Experience    string          `json:"experience"`
+	Equipment     []string        `json:"equipment"`
+	PlatesLbs     models.PlateSet `json:"plates_lbs"`
+	PlatesKg      models.PlateSet `json:"plates_kg"`
+	FoodHidden    bool            `json:"food_hidden"`
+	LessMotion    bool            `json:"less_motion"`
 }
 
 // ExportMeta is what the caller knows that the database does not.
@@ -171,6 +175,7 @@ var ExportTableKeys = map[string]string{
 	"weight_logs":       "weight_logs",
 	"food_logs":         "food_logs",
 	"saved_foods":       "saved_foods",
+	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
 
 	"exercise_tracking_overrides": "tracking_overrides",
@@ -308,6 +313,9 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.array("saved_foods", s.flatRows("saved_foods", uid))
 		},
+		func() error {
+			return d.array("own_foods", s.flatRows("own_foods", uid))
+		},
 		d.close,
 	}
 	for _, step := range steps {
@@ -327,7 +335,8 @@ func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
 		return ExportSettings{}, err
 	}
 	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName,
-		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment}, nil
+		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment,
+		st.PlatesLbs, st.PlatesKg, st.FoodHidden, st.LessMotion}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are

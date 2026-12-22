@@ -210,6 +210,12 @@ func (s *WorkoutStore) Update(uid, id int64, req models.CreateWorkoutRequest, lo
 			}
 		}
 		// Children replaced wholesale; sets cascade-delete with their workout_exercise.
+		// A set added on its own must stay gone to a late retry once this replaces the rows.
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO deleted_log_client_ids (user_id, client_id)
+			SELECT ?, s.client_id FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
+			WHERE we.workout_id = ? AND s.client_id IS NOT NULL`, uid, id); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`DELETE FROM workout_exercises WHERE workout_id = ?`, id); err != nil {
 			return err
 		}
@@ -350,7 +356,7 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string, instruction
 
 func (s *WorkoutStore) loadSets(workoutExerciseID int64) ([]models.Set, error) {
 	rows, err := s.db.Query(
-		`SELECT id, workout_exercise_id, set_number, reps, weight, duration, distance, rpe, is_warmup
+		`SELECT id, workout_exercise_id, set_number, reps, weight, duration, distance, rpe, is_warmup, COALESCE(client_id, '')
 		 FROM sets WHERE workout_exercise_id = ? ORDER BY set_number`,
 		workoutExerciseID,
 	)
@@ -361,7 +367,7 @@ func (s *WorkoutStore) loadSets(workoutExerciseID int64) ([]models.Set, error) {
 	var sets []models.Set
 	for rows.Next() {
 		var st models.Set
-		if err := rows.Scan(&st.ID, &st.WorkoutExerciseID, &st.SetNumber, &st.Reps, &st.Weight, &st.Duration, &st.Distance, &st.RPE, &st.IsWarmup); err != nil {
+		if err := rows.Scan(&st.ID, &st.WorkoutExerciseID, &st.SetNumber, &st.Reps, &st.Weight, &st.Duration, &st.Distance, &st.RPE, &st.IsWarmup, &st.ClientID); err != nil {
 			return nil, err
 		}
 		sets = append(sets, st)

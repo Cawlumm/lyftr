@@ -163,3 +163,11 @@ var (
 	codeBodyTooLarge             = define("BODY_TOO_LARGE", 413, "The request is too large.")
 	codeInvalidFields            = define("INVALID_FIELDS", 400, "Some of the details you entered aren't valid.")
 )
+
+// Raised by the validator for a whole request, and by the handlers that find the same thing only
+// once they see what is stored.
+var (
+	CodeTooManyProgramRows    = codeTooManyProgramRows
+	CodeSupersetNotContiguous = codeSupersetNotContiguous
+	CodeTooManyWorkoutSets    = codeTooManyWorkoutSets
+)
