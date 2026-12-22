@@ -13,7 +13,7 @@ const SETS = {
   lift: {
     plates: [
       'load-45', 'load-35', 'load-25', 'load-10', 'load-5', 'load-2.5', 'load-1.25', 'set-bright', 'set-dark',
-      'wide-bright', 'wide-dark', 'wide-blue', 'wide-cream', 'wide-pale', 'post', 'disc-bright', 'disc-cream',
+      'wide-bright', 'wide-dark', 'wide-blue', 'wide-cream', 'wide-pale', 'post', 'disc-bright', 'disc-cream', 'disc-blue', 'disc-dark',
     ],
     img: ['bead-bright', 'bead-cream', 'slab-bright', 'slab-pale', 'slab-night', 'pin'],
   },

@@ -1,5 +1,5 @@
 import { plateArt, type LiftKind } from '@lyftr/shared'
-import { ART, LOAD, WIDE, WIDE_BEFORE } from './liftArt'
+import { ART, LOAD, SLEEVE_PLATES, WIDE, WIDE_BEFORE } from './liftArt'
 
 // Where everything on the rack and the tower stands, in points of the board. The screen draws these
 // shapes with views and the shared pictures draw the same ones as SVG, so the two cannot differ.
@@ -10,7 +10,7 @@ export type Shape =
 
 /** A rack row's picture: its height and where the bar runs in it. */
 export const ROW = { tall: { box: 88, line: 44, z: 0.54 }, short: { box: 76, line: 38, z: 0.46 } } as const
-export type RowSize = (typeof ROW)[keyof typeof ROW]
+export interface RowSize { box: number; line: number; z: number }
 
 export interface BarPlate {
   /** Which plate of a side it is, and which picture: the same key is the same plate on another look. */
@@ -77,16 +77,18 @@ export interface Still {
   count: number
   /** Beads from this one on are new since the look back. */
   fresh?: number
+  /** One dumbbell and no shelf: a lift in a line of a list. */
+  one?: boolean
 }
 
-function dumbbells({ lbs }: Still, width: number, size: RowSize): Shape[] {
+function dumbbells({ lbs, one }: Still, width: number, size: RowSize): Shape[] {
   const k = size.z / ROW.tall.z
   const d = (26 + Math.sqrt(Math.max(0, lbs)) * 4.1) * k
   const z = d / 66
   const W = 44 * z
   const half = 21 * k + W * 0.62
   const line = size.line
-  const pair: Shape[] = [-72, 72].flatMap((off) => {
+  const pair: Shape[] = (one ? [0] : [-72, 72]).flatMap((off) => {
     const cx = width / 2 + off * k
     return [
       { fill: 'bar' as const, x: cx - half, y: line - 4, w: half * 2, h: 8, r: 3 },
@@ -95,7 +97,7 @@ function dumbbells({ lbs }: Still, width: number, size: RowSize): Shape[] {
       }))),
     ]
   })
-  return [{ fill: 'shelf', x: 18, y: line + 26 * k, w: width - 36, h: 9, r: 5 }, ...pair]
+  return one ? pair : [{ fill: 'shelf', x: 18, y: line + 26 * k, w: width - 36, h: 9, r: 5 }, ...pair]
 }
 
 function stack({ count }: Still, width: number, size: RowSize, dark: boolean): Shape[] {
@@ -143,6 +145,51 @@ export function stillShapes(still: Still, width: number, size: RowSize, dark: bo
   }
 }
 
+/* ---- a workout as a bar, one plate for each set ---- */
+
+// The plates standing on a bar, as they were drawn: 66 high and 44 wide, one every 13.4.
+const SET = { d: 66, w: 44, face: 5.94, pitch: 13.4 }
+// Where the first plate's middle stands, and how far the bar runs past the last one.
+const LEAD = 18
+export const SLEEVE_H = 40
+// The picture stands a little taller than the plate in it.
+const PICTURE_H = 70 / 66
+
+/**
+ * A new colour for each exercise, a plate for each of its sets; between two exercises the bar shows
+ * for a hair, so they can be counted. Never wider than `width`: then all of it gets smaller. `from`
+ * is where the bar comes in, left of 0 when it runs off the page.
+ */
+export function sleeveShapes(groups: number[], width: number, tail: number, from = 0): Shape[] {
+  if (!groups.length || !(width > 0)) return []
+  const sets = groups.reduce((a, b) => a + b, 0)
+  let h = SLEEVE_H
+  const wide = ((sets - groups.length) * SET.pitch + groups.length * SET.w) * h / SET.d + (groups.length - 1) * h * 0.07
+  if (wide + LEAD + 16 > width) h *= (width - LEAD - 16) / wide
+  const z = h / SET.d
+  const w = SET.w * z
+  const rod = Math.max(3, h * 0.16)
+  const y = SLEEVE_H / 2 + 2 - rod / 2
+  let x = LEAD
+  let last = 0
+  const plates: Shape[] = []
+  groups.forEach((n, k) => {
+    for (let j = 0; j < n; j++) {
+      plates.push({ image: SLEEVE_PLATES[k % SLEEVE_PLATES.length], x: x - w / 2, y: (SLEEVE_H + 4 - h * PICTURE_H) / 2, w, h: h * PICTURE_H })
+      last = x
+      x += SET.pitch * z
+    }
+    x += (SET.w - SET.pitch) * z + h * 0.07
+  })
+  const face = last + SET.face * z
+  const end = Math.min(width, last + w / 2 + tail)
+  return [
+    { fill: 'bar', x: from, y, w: last - from, h: rod, r: rod / 2 },
+    ...plates,
+    { fill: 'bar', x: face, y, w: Math.max(0, end - face), h: rod, r: rod / 2 },
+  ]
+}
+
 /* ---- the tower ---- */
 
 export interface TowerLayout {
@@ -151,6 +198,8 @@ export interface TowerLayout {
   height: number
   plates: { image: number; x: number; y: number; w: number; h: number }[]
   before: { image: number; x: number; y: number; w: number; h: number }[]
+  /** Too few plates to hold the words beside them. */
+  short: boolean
   /** The top of the pale stack, for its words. */
   beforeTop: number
   centre: number
@@ -161,6 +210,8 @@ const BEFORE_AT = 0.62
 const MAIN_X = 0.44
 const BEFORE_X = 0.17
 const MOST_HIGH = 420
+const SHORT = 120
+export const WORDS_ROOM = 80
 
 /** Where the plates of a tower stand, newest first. Width goes with the pounds moved. */
 export function towerLayout(
@@ -174,7 +225,10 @@ export function towerLayout(
   const most = Math.max(...all)
   const wide = (lbs: number) => (most > least ? lo + ((lbs - least) / (most - least)) * (hi - lo) : (lo + hi) / 2)
   const beforePitch = Math.min(base * BEFORE_AT, MOST_HIGH / Math.max(1, before.length))
-  const height = Math.max(150, Math.max(plates.length * pitch, before.length * beforePitch) + 66)
+  const stacked = Math.max(plates.length * pitch, before.length * beforePitch)
+  // Under a few plates there is no room beside them for the words: they stand over the stack.
+  const short = stacked < SHORT
+  const height = Math.max(150, stacked + 66) + (short ? WORDS_ROOM : 0)
   const place = (cx: number, step: number, count: number) => (image: number, w: number, i: number) => {
     const h = (w * 58) / 132
     return { image, x: cx * width - w / 2, y: height - FOOT - (count - 1 - i) * step - h, w, h }
@@ -184,6 +238,7 @@ export function towerLayout(
   return {
     pitch,
     height,
+    short,
     centre: MAIN_X * width,
     plates: plates.map((p, i) => main(WIDE[p.colour], wide(p.lbs), i)),
     before: before.map((lbs, i) => pale(WIDE_BEFORE[dark ? 'dark' : 'light'], wide(lbs) * BEFORE_AT, i)),

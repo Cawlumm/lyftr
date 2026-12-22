@@ -1,28 +1,22 @@
+import { View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { Plus } from '../ui/icons'
-import { IconButton, ListScreenSkeleton } from '../ui'
+import { IconButton, Screen, Skeleton } from '../ui'
 import { TrainHeader } from '../shell/TabHeader'
 
-// Initial-load skeleton for the Programs list — a thin wrapper over the shared
-// ListScreenSkeleton (header · 2 stats · search · card rows), matching the Programs
-// layout so content fills into its own shape rather than popping after a blank/spinner.
-// The PageHeader + its "New Program" action are the REAL controls, live immediately;
-// only the data-shaped regions are placeholders. Mirrors WorkoutsSkeleton.
+// Plan's first load: the day's name, its lifts and the button, in their own shapes. The header and
+// "New program" are the real ones, live at once.
 export function ProgramsSkeleton() {
   const { t } = useTranslation()
   return (
-    <ListScreenSkeleton
-      statCount={2}
-      header={<TrainHeader part="plan" action={
-        <IconButton
-          icon={Plus}
-          label={t('programs.newProgram')}
-          variant="solid"
-          size="md"
-          onPress={() => router.push('/programs/new')}
-        />
-      } />}
-    />
+    <Screen>
+      <View className="gap-3 py-4">
+        <TrainHeader part="plan" action={<IconButton icon={Plus} label={t('programs.newProgram')} variant="ghost" size="md" onPress={() => router.push('/programs/new')} />} />
+        <Skeleton height={56} radius={16} width="60%" />
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={62} radius={16} />)}
+        <Skeleton height={56} radius={28} />
+      </View>
+    </Screen>
   )
 }

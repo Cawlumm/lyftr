@@ -1,18 +1,16 @@
 import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { BookOpen, ChevronRight, Dumbbell, Edit2, Layers, Moon, MoreVertical, Play, Sun, Trash2 } from '../ui/icons'
+import { Edit2, MoreVertical, Play, Trash2 } from '../ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { useAsyncAction,
-  allExercises, dayLabel, isDayStartable, programExerciseCount, programSetCount,
-  todaysDay, formatDate, useTranslation
+  dayLabel, isDayStartable, programExerciseCount,
+  todaysDay, useTranslation
 } from '@lyftr/shared'
-import { ActionSheet, AppText, Card, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
+import { ActionSheet, AppText, CardActions, ConfirmSheet, IconButton, LinkCard, deleteAction, deleteConfirmProps, editAction } from '../ui'
 import { PRESS } from '../ui/interaction'
-import { useTheme } from '../../theme/useTheme'
 import { client, useWorkoutSession } from '../../lib/lyftr'
 import { startProgramDay } from '../../lib/startProgramDay'
-import { ExerciseImage } from '../workouts/ExerciseImage'
 import { DayPickerSheet, pickProgramDay } from './DayPickerSheet'
 
 interface Props {
@@ -27,23 +25,23 @@ interface Props {
 const startHref = '/workouts/start' as unknown as Href
 const activeHref = '/workouts/active' as unknown as Href
 
-// Program equivalent of WorkoutCard: thumbnail, name/date/meta, a filled Play button
-// (the primary Start action), a kebab (⋮) ActionSheet (Edit / Delete — same as
-// WorkoutCard), and a chevron. Delete routes through the shared ConfirmSheet.
+// A program that is not today's, as a line: its name and what it holds, a filled Play button (the
+// primary Start action), and Edit and Delete in the kebab (hover buttons on the web). Delete routes
+// through the shared ConfirmSheet.
 export function ProgramCard({ program, onPress, onDeleted }: Props) {
   const { t } = useTranslation()
-  const { colors, accent } = useTheme()
   const [confirming, setConfirming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dayPickFor, setDayPickFor] = useState<Program | null>(null)
 
   const exCount = programExerciseCount(program)
-  const totalSets = programSetCount(program)
   const dayCount = program.days?.length ?? 0
   const today = todaysDay(program)
-  const firstEx = allExercises(program)[0]
-  const thumbnailUrl = firstEx?.exercise?.image_url
-  const thumbnailPhoto = firstEx ? { exerciseId: firstEx.exercise_id, photoId: firstEx.exercise?.photo_id } : undefined
+  const summary = [
+    t('train.days', { count: dayCount }),
+    t('common.count.exercises', { count: exCount }),
+    today && dayCount > 1 ? (today.is_rest_day ? t('programs.card.restToday') : dayLabel(today, today.order_index)) : '',
+  ].filter(Boolean).join(', ')
 
   const beginSession = (day: ProgramDay) => {
     startProgramDay(program, day)
@@ -77,47 +75,10 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   }, t('programs.deleteFailed'))
 
   const body = (
-    <>
-      <ExerciseImage url={thumbnailUrl} photo={thumbnailPhoto} fallbackIcon={BookOpen} />
-      <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={1}>{program.name}</AppText>
-        <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">
-          {formatDate(new Date(program.created_at), 'monthDayYear')}
-        </AppText>
-        {/* Metric chips with leading icons — shared taxonomy with WorkoutCard:
-            Dumbbell = exercises, Layers = sets. The icons separate them, so no "·": the
-            row wraps on a phone-width card and left the dot dangling at a line end. */}
-        <View className="mt-0.5 flex-row items-center gap-x-3 flex-wrap">
-          <View className="flex-row items-center gap-1">
-            <Dumbbell size={12} color={colors.txMuted} />
-            <AppText variant="caption" color="muted" numberOfLines={1}>{t('common.count.exercises', { count: exCount })}</AppText>
-          </View>
-          <View className="flex-row items-center gap-1">
-            <Layers size={12} color={colors.txMuted} />
-            <AppText variant="caption" color="muted" numberOfLines={1}>{t('common.count.sets', { count: totalSets })}</AppText>
-          </View>
-        </View>
-        {/* Its own line, so it never wraps mid-row on a narrow card. */}
-        {dayCount > 1 && today ? (
-          today.is_rest_day ? (
-            <View className="mt-0.5 flex-row items-center gap-1">
-              <Moon size={12} color={colors.txMuted} />
-              <AppText variant="caption" color="muted" numberOfLines={1}>{t('programs.card.restToday')}</AppText>
-            </View>
-          ) : (
-            <View className="mt-0.5 flex-row items-center gap-1">
-              {/* Sun, not Dumbbell — Dumbbell is already the "exercises" count icon
-                  just above; reusing it here would mean two different things next to
-                  each other. Sun/Moon reads as a natural due/rest pair. */}
-              <Sun size={12} color={accent} />
-              <AppText variant="caption" numberOfLines={1} style={{ color: accent }}>
-                {t('programs.card.today', { day: dayLabel(today, today.order_index) })}
-              </AppText>
-            </View>
-          )
-        ) : null}
-      </View>
-    </>
+    <View className="min-w-0 flex-1">
+      <AppText variant="subheading" className="text-[16.5px]">{program.name}</AppText>
+      <AppText variant="caption" color="secondary" className="mt-0.5">{summary}</AppText>
+    </View>
   )
   // Start is the card's primary action → a filled Play button on the row
   // (common workout-tracker pattern: 1-tap start from the list), kept out of the ⋮ menu.
@@ -149,6 +110,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
     return (
       <View>
         <LinkCard
+          plain
           href={`/programs/${program.id}`}
           onPress={onPress}
           label={program.name}
@@ -175,9 +137,11 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
   }
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} className={PRESS.card}>
-      <Card row className="flex-row items-center gap-3">
-        {body}
+    <View>
+      <View className="min-h-[60px] flex-row items-center gap-3">
+        <Pressable accessibilityRole="button" accessibilityLabel={`${program.name}, ${summary}`} onPress={onPress} className={`min-h-[60px] min-w-0 flex-1 flex-row items-center ${PRESS.row}`}>
+          {body}
+        </Pressable>
         {startButton}
         <IconButton
           icon={MoreVertical}
@@ -187,25 +151,16 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
           onPress={() => setMenuOpen(true)}
           disabled={remove.busy}
         />
-        <ChevronRight size={16} color={colors.txMuted} />
-      </Card>
+      </View>
 
       <ActionSheet
         open={menuOpen}
         layout="row"
         onClose={() => setMenuOpen(false)}
         header={
-          <View className="flex-row items-center gap-3">
-            <ExerciseImage url={thumbnailUrl} photo={thumbnailPhoto} size="hero" fallbackIcon={BookOpen} />
-            <View className="flex-1">
-              <AppText variant="subheading" numberOfLines={1}>{program.name}</AppText>
-              <AppText variant="caption" color="muted" numberOfLines={1} className="mt-0.5">
-                {t('programs.card.summary', {
-                  exercises: t('common.count.exercises', { count: exCount }),
-                  sets: t('common.count.sets', { count: totalSets }),
-                })}
-              </AppText>
-            </View>
+          <View>
+            <AppText variant="subheading" numberOfLines={1}>{program.name}</AppText>
+            <AppText variant="caption" color="secondary" className="mt-0.5">{summary}</AppText>
           </View>
         }
         actions={[
@@ -217,6 +172,6 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
       {confirmSheet}
 
       {dayPicker}
-    </Pressable>
+    </View>
   )
 }

@@ -4,13 +4,13 @@ import {
   busiestMonth, countsReps, favouriteWeekday, formatDate, formatNumber, lbsToDisplay, muscleChipLabel, timeOfDay, usualHour, useTranslation,
   volumeComparison, weightShort, displayVolume,
 } from '@lyftr/shared'
+import { SHARE_FONT } from '../share/fonts'
 import type { CardKind, ShareCardProps } from './types'
 
 // Everything here is SVG with an explicit font on every Text and no external image, so the web
 // serializer can turn the rendered node into a PNG without the canvas being tainted.
 const W = 1080
 const H = 1920
-const FONT = 'Helvetica, Arial, sans-serif'
 const INK = '#0f172a'
 const BODY = '#475569'
 const MUTED = '#64748b'
@@ -41,10 +41,15 @@ interface TProps {
   children: ReactNode
 }
 
+// The large bold figures and headlines are in the display face.
+const DISPLAY_FROM = 56
+const faceOf = (size: number, weight: '400' | '600' | '700') =>
+  weight === '400' ? SHARE_FONT.body : weight === '600' ? SHARE_FONT.semibold : size >= DISPLAY_FROM ? SHARE_FONT.display : SHARE_FONT.bold
+
 function T({ x, y, size, weight = '400', fill = INK, textAnchor = 'start', spacing, children }: TProps) {
   return (
     <SvgText
-      x={x} y={y} fontFamily={FONT} fontSize={size} fontWeight={weight} fill={fill} textAnchor={textAnchor}
+      x={x} y={y} fontFamily={faceOf(size, weight)} fontSize={size} fill={fill} textAnchor={textAnchor}
       letterSpacing={spacing}
     >
       {children}
@@ -52,14 +57,14 @@ function T({ x, y, size, weight = '400', fill = INK, textAnchor = 'start', spaci
   )
 }
 
-// A font size that keeps `text` inside `max` px (Helvetica averages ~0.56em a character).
+// A font size that keeps `text` inside `max` px (the type averages ~0.58em a character).
 // Width in ems, by code point: CJK, Hangul, fullwidth forms and emoji are about one em wide,
-// everything else about 0.56. Counting UTF-16 units instead split emoji into broken glyphs and
+// everything else about 0.58. Counting UTF-16 units instead split emoji into broken glyphs and
 // let a Japanese name run off the image.
 const WIDE = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u
 // Colour emoji draw a little wider than an em.
 const EMOJI = /[\u{1F000}-\u{1FAFF}]/u
-const LATIN_EM = 0.56
+const LATIN_EM = 0.58
 const charEm = (c: string) => (EMOJI.test(c) ? 1.2 : WIDE.test(c) ? 1 : LATIN_EM)
 const ems = (text: string) => [...text].reduce((w, c) => w + charEm(c), 0)
 

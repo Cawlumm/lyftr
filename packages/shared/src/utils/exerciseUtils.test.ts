@@ -1,3 +1,4 @@
+import { shortExerciseName } from './exerciseUtils'
 import { i18n } from '../i18n'
 import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, exerciseSteps, previewStep, howToSteps, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
 
@@ -416,4 +417,9 @@ describe('howToSteps', () => {
   it('shows a custom exercise’s lines as typed', () => {
     expect(howToSteps(['Slow down. Stop at the chest.'], true)).toEqual([{ first: 'Slow down. Stop at the chest.', more: [] }])
   })
+})
+
+it('leaves the usual grip unsaid, and only that one', () => {
+  expect(shortExerciseName('Barbell Bench Press - Medium Grip')).toBe('Barbell Bench Press')
+  expect(shortExerciseName('Barbell Bench Press - Wide Grip')).toBe('Barbell Bench Press - Wide Grip')
 })

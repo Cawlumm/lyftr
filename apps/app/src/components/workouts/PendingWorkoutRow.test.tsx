@@ -32,23 +32,22 @@ beforeEach(() => {
   useWorkoutOutbox.setState({ entries: [] })
 })
 
-const openRow = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })) }
+const openRow = async (name: RegExp) => { await fireEvent.press(screen.getByRole('button', { name })) }
 
 describe('PendingWorkouts', () => {
-  it('draws a queued workout as a list row with the not-uploaded icon, named for assistive tech', async () => {
+  it('draws a queued workout as a bar with its status in words, named for assistive tech', async () => {
     useWorkoutOutbox.setState({ entries: [entry()] })
     await render(<PendingWorkouts />)
-    expect(screen.getByText('Leg day')).toBeTruthy()
+    expect(screen.getByText('Leg day', { includeHiddenElements: true })).toBeTruthy()
     expect(screen.getByTestId('workout-status-pending', { includeHiddenElements: true })).toBeTruthy()
-    expect(screen.queryByText('Not uploaded')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Leg day, Not uploaded' })).toBeTruthy()
-    expect(screen.getByText(/Dec 9, 2026/)).toBeTruthy()
+    expect(screen.getByText('Not uploaded', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Leg day, Wednesday, December 9, .*Not uploaded$/ })).toBeTruthy()
   })
 
   it('tapping it offers Upload now and Delete from this phone', async () => {
     useWorkoutOutbox.setState({ entries: [entry()] })
     await render(<PendingWorkouts />)
-    await openRow('Leg day, Not uploaded')
+    await openRow(/^Leg day, .*Not uploaded$/)
     expect(await screen.findByText('Upload now')).toBeTruthy()
     expect(screen.getByText('Delete from this phone')).toBeTruthy()
   })
@@ -68,9 +67,9 @@ describe('PendingWorkouts', () => {
       ],
     })
     await render(<PendingWorkouts />)
-    expect(screen.getAllByText('Leg day')).toHaveLength(1)
+    expect(screen.getAllByText('Leg day', { includeHiddenElements: true })).toHaveLength(1)
     expect(screen.getByTestId('workout-status-rejected', { includeHiddenElements: true })).toBeTruthy()
-    await openRow('Leg day, Not accepted')
+    await openRow(/^Leg day, .*Not accepted$/)
     expect(await screen.findByText('The server said: Name is required')).toBeTruthy()
     expect(screen.getByText('Open to fix')).toBeTruthy()
   })
@@ -79,7 +78,7 @@ describe('PendingWorkouts', () => {
     useWorkoutOutbox.setState({ entries: [entry({ server_url: 'https://other.example' })] })
     await render(<PendingWorkouts />)
     expect(screen.getByTestId('workout-status-elsewhere', { includeHiddenElements: true })).toBeTruthy()
-    await openRow('Leg day, Other server')
+    await openRow(/^Leg day, .*Other server$/)
     expect(await screen.findByText('Waiting for other.example. Switch back to that server to upload it.')).toBeTruthy()
     expect(screen.queryByText('Upload now')).toBeNull()
   })
@@ -91,7 +90,7 @@ describe('PendingWorkoutRow', () => {
     const restore = jest.spyOn(useWorkoutSession.getState(), 'restoreSession')
     jest.spyOn(useWorkoutOutbox.getState(), 'remove').mockRejectedValueOnce(Object.assign(new Error('disk full'), { response: { status: 400 } }))
     await render(<PendingWorkouts />)
-    await openRow('Leg day, Not accepted')
+    await openRow(/^Leg day, .*Not accepted$/)
     await fireEvent.press(await screen.findByText('Open to fix'))
     expect(await screen.findByText("Couldn't open this workout. Try again.")).toBeTruthy()
     expect(restore).not.toHaveBeenCalled()

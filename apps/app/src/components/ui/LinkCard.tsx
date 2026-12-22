@@ -14,16 +14,19 @@ interface Props {
   children: ReactNode
   /** Buttons beside the content, outside the link. */
   actions?: ReactNode
+  /** A line on the page, without the card around it. */
+  plain?: boolean
 }
 
 // The web form of a list card that opens a page. A link cannot hold the card's own buttons (a
 // button inside an <a> is invalid and axe flags it), so the link is laid over the whole card
 // and the buttons sit above it as siblings: the "pseudo-content trick" from
 // https://inclusive-components.design/cards/. The content lets clicks through to the link.
-export function LinkCard({ href, onPress, label, children, actions }: Props) {
+export function LinkCard({ href, onPress, label, children, actions, plain = false }: Props) {
   const { colors } = useTheme()
+  const Frame = plain ? View : Card
   return (
-    <Card row className="group flex-row items-center gap-3">
+    <Frame {...(plain ? {} : { row: true })} className={`group flex-row items-center gap-3 ${plain ? 'min-h-[60px]' : ''}`}>
       <Pressable
         {...linkProps(href, onPress)}
         accessibilityLabel={label}
@@ -39,6 +42,6 @@ export function LinkCard({ href, onPress, label, children, actions }: Props) {
       <View style={{ pointerEvents: 'none' }}>
         <ChevronRight size={16} color={colors.txMuted} />
       </View>
-    </Card>
+    </Frame>
   )
 }

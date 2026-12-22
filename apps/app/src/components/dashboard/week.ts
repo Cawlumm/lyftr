@@ -1,5 +1,6 @@
+import type { TFunction } from 'i18next'
 import {
-  addDays, dayAfter, nextWorkoutDay, plannedDaysThisWeek, weekStartOf, workoutDay,
+  addDays, formatDay, upcomingDayLabel, dayAfter, nextWorkoutDay, plannedDaysThisWeek, weekStartOf, workoutDay,
   type Program, type ProgramDay, type Workout,
 } from '@lyftr/shared'
 import type { HomeNext } from './homeNext'
@@ -91,6 +92,14 @@ export function homeDay({ trained, daysPerWeek, today }: { trained: string[]; da
   if (trained.includes(today)) return { mode: 'doneToday', on }
   if (on && on !== today) return { mode: 'dayOff', on }
   return { mode: 'ready' }
+}
+
+/** When the next workout is, as far as the person ever said how often they train. */
+export function nextWhen(on: string, today: string, name: string, t: TFunction): string {
+  if (!on || on <= today) return t('home.day.next', { next: name })
+  return upcomingDayLabel(on) === t('common.day.tomorrow')
+    ? t('home.day.nextTomorrow', { next: name })
+    : t('home.day.nextOn', { next: name, day: formatDay(on, 'weekdayLong') })
 }
 
 /** What the hero's sub line counts. */
