@@ -30,6 +30,12 @@ describe('sync-object-art', () => {
     expect(readFileSync(join(app, 'assets/objects/barbell.webp'), 'utf8')).toBe('x')
   })
 
+  it('passes over the renders that have no place in the app', () => {
+    const { app, src } = fixture(['barbell.webp', 'flame.webp'])
+    expect(run(src, app).status).toBe(0)
+    expect(readFileSync(join(app, 'src/components/ui/objects/images.ts'), 'utf8')).not.toContain('flame')
+  })
+
   it('rejects an unknown file name and writes nothing', () => {
     const { app, src } = fixture(['barbell.webp', 'bogus.webp'])
     const r = run(src, app)
