@@ -134,25 +134,16 @@ it('Settings offers the assumed unit for correction while no read has given one'
   expect(useSettingsStore.getState()).toMatchObject({ assumedUnit: 'lbs' })
 })
 
-it('Settings sends only the target that was changed', async () => {
-  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, fetch: async () => {}, settings: { ...s.settings, calorie_target: 2400 } }) as never)
+it('Settings sends only the target that was changed, from the targets sheet', async () => {
+  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, fetch: async () => {}, settings: { ...s.settings, calorie_target: 2400, protein_target: 150, food_hidden: false } }) as never)
   const update = jest.fn(async () => {})
   useSettingsStore.setState({ update })
   await render(<Settings />)
-  await fireEvent.press(screen.getByText('Save targets'))
+  await fireEvent.press(screen.getByRole('button', { name: /Targets for a day/ }))
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
   expect(update).not.toHaveBeenCalled()
-  await fireEvent.changeText(screen.getByDisplayValue('150'), '180')
-  await act(async () => { useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2600 } })) })
-  await fireEvent.press(screen.getByText('Save targets'))
-  expect(update).toHaveBeenLastCalledWith({ protein_target: 180 })
-  expect(screen.getByDisplayValue('2600')).toBeTruthy()
-  // And a save that fails leaves what was typed in the field.
-  update.mockImplementationOnce(async () => {
-    useSettingsStore.setState((s) => ({ settings: { ...s.settings, protein_target: 180 } }))
-    await Promise.resolve()
-    useSettingsStore.setState((s) => ({ settings: { ...s.settings, protein_target: 150 } }))
-    throw new Error('down')
-  })
-  await act(async () => { fireEvent.press(screen.getByText('Save targets')) })
-  expect(screen.getByDisplayValue('180')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: /Targets for a day/ }))
+  await fireEvent.press(screen.getByRole('button', { name: /Increase Protein/i }))
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
+  expect(update.mock.calls).toEqual([[{ protein_target: 155 }]])
 })

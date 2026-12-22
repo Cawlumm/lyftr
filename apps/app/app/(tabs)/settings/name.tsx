@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { View } from 'react-native'
 import { router } from 'expo-router'
 import { useAsyncAction, useTranslation, displayName, MAX_DISPLAY_NAME_LEN } from '@lyftr/shared'
-import { AppText, Card, FormField, FormPage, Muted, useDiscardGuard } from '../../../src/components/ui'
+import { AppText, FormField, FormPage, Muted, useDiscardGuard } from '../../../src/components/ui'
 import { useAuthStore, useSettingsStore } from '../../../src/lib/lyftr'
 
 // Returns to Settings with no confirmation, and that is the rule rather than an
@@ -20,12 +21,9 @@ import { useAuthStore, useSettingsStore } from '../../../src/lib/lyftr'
 function NameField({ value, onChange, onSubmit, placeholder }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string }) {
   const { t } = useTranslation()
   return (
-    <Card className="gap-4">
-      {/* No visible label — the header says "Name" above — but it still needs an accessible
-          one, or a screen reader announces only the email placeholder, as if that were the
-          current value. */}
+    <View className="gap-2">
       <FormField
-        accessibilityLabel={t('settings.account.name.label')}
+        label={t('settings.account.name.label')}
         placeholder={placeholder}
         value={value}
         onChangeText={onChange}
@@ -37,7 +35,7 @@ function NameField({ value, onChange, onSubmit, placeholder }: { value: string; 
         onSubmitEditing={onSubmit}
       />
       <Muted className="text-xs">{t('settings.account.name.emptyHint')}</Muted>
-    </Card>
+    </View>
   )
 }
 

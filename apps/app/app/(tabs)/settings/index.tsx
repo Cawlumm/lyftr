@@ -6,7 +6,6 @@ import { useAsyncAction,
   languageChoiceLabel,
   memberSince,
   yearReview,
-  sanitizeNumericInput,
   dataImport,
   uiMessage,
   formatNumber,
@@ -20,7 +19,6 @@ import {
   Button,
   ConfirmSheet,
   ErrorState,
-  Field,
   Muted,
   PasswordField,
   PageHeader,
@@ -34,7 +32,7 @@ import {
   interactive,
   type ToastVariant,
 } from '../../../src/components/ui'
-import { useEditedFields } from '../../../src/lib/useEditedFields'
+import { TargetsSheet } from '../../../src/components/food/TargetsSheet'
 import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useServerStore, useThemeStore, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../../../src/lib/lyftr'
 import { serverHost } from '../../../src/lib/pendingUploads'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
@@ -53,8 +51,6 @@ import { Trash2 } from '../../../src/components/ui/icons'
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
 // toast on screen follows a live language switch.
 type ToastState =
-  | { kind: 'saved' }
-  | { kind: 'saveTargets' }
   | { kind: 'changeUnit' }
   | { kind: 'unit'; was: 'lbs' | 'kg'; now: 'lbs' | 'kg' }
   | { kind: 'refused'; cause: unknown }
@@ -64,7 +60,9 @@ export default function SettingsScreen() {
   // Beside the web sidebar Settings is opened from any page, so a back link labelled Home
   // was wrong as often as not, and no other top-level page carries one.
   const { lg } = useBreakpoint()
-  const showBack = !(Platform.OS === 'web' && lg)
+  const wide = Platform.OS === 'web' && lg
+  const showBack = !wide
+  const column = wide ? 'min-w-0 flex-1 gap-6' : 'gap-6'
   const { t } = useTranslation()
   const preference = useLanguageStore((s) => s.preference)
   const setPreference = useLanguageStore((s) => s.setPreference)
@@ -98,14 +96,7 @@ export default function SettingsScreen() {
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
-  // Macro/calorie targets are the one batch-saved (server-side) block: edit locally as text, PUT on
-  // "Save", and only what was changed. Everything else writes on change.
-  const targets = useEditedFields({
-    calorie_target: settings.calorie_target,
-    protein_target: settings.protein_target,
-    carb_target: settings.carb_target,
-    fat_target: settings.fat_target,
-  })
+  const [targetsOpen, setTargetsOpen] = useState(false)
 
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
@@ -137,25 +128,6 @@ export default function SettingsScreen() {
   const restEnabled = settings.rest_enabled ?? true
   const restCur = settings.rest_seconds_default ?? 90
 
-  const onDigits = (key: keyof typeof targets.text) => (t: string) =>
-    targets.set(key, sanitizeNumericInput(t, 'numeric'))
-
-  const saveTargets = useAsyncAction(async () => {
-    const changed = targets.changes()
-    const restore = targets.hold()
-    if (Object.keys(changed).length > 0) {
-      try {
-        await updateSettings(changed)
-      } catch (err) {
-        restore()
-        throw err
-      }
-    }
-    setToast({ kind: 'saved' })
-  }, t('settings.targets.saveFailed'))
-
-  const handleSaveTargets = () => { void saveTargets.run() }
-
   // The unit toggle used to call updateSettings() bare, so a failed PUT was a floating
   // rejection: nothing told the user, and the app kept showing the unit the server had
   // refused until the next launch quietly flipped it back. The store rolls the value
@@ -185,17 +157,11 @@ export default function SettingsScreen() {
   // read off the hook when it changes. It used to be `err?.message`, which for an axios
   // error is the string "Request failed with status code 400" - true, and useless.
   useEffect(() => {
-    if (saveTargets.failureKey) setToast({ kind: 'saveTargets' })
-  }, [saveTargets.failureKey])
-
-  useEffect(() => {
     if (changeUnit.failureKey) setToast({ kind: 'changeUnit' })
   }, [changeUnit.failureKey])
 
   const toastView: { variant: ToastVariant; title: string; description?: string; action?: { label: string; onPress: () => void } } | null =
     !toast ? null
-    : toast.kind === 'saved' ? { variant: 'success', title: t('settings.targets.saved') }
-    : toast.kind === 'saveTargets' ? { variant: 'error', title: t('settings.targets.saveFailed'), description: saveTargets.error }
     : toast.kind === 'changeUnit' ? { variant: 'error', title: t('settings.targets.weightUnit.changeFailedTitle'), description: changeUnit.error }
     : toast.kind === 'refused' ? { variant: 'error', title: t('settings.saveFailed'), description: uiMessage({ key: 'settings.saveFailedHint', cause: toast.cause } as UiMessage) }
     : { variant: 'success', title: t('settings.training.unitChanged', { unit: toast.now }), action: { label: t('common.undo'), onPress: () => { void changeUnit.run(toast.was) } } }
@@ -207,12 +173,15 @@ export default function SettingsScreen() {
   const plates = platesFor(unitShown, settings).sizes
 
   return (
-    <Screen maxWidth="medium">
+    <Screen maxWidth={wide ? 'wide' : 'medium'}>
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: barInset }}>
         <View className="gap-6 py-4">
           {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
           {showBack ? <PageHeader back={{ onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') }} /> : null}
 
+          {/* Two columns on a wide window: who you are and how you train; then everything else. */}
+          <View className={wide ? 'flex-row items-start gap-14' : 'gap-6'}>
+          <View className={column}>
           <View>
             <View className="flex-row items-center gap-3.5 pb-2">
               <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="h-[58px] w-[58px] items-center justify-center rounded-full bg-cta">
@@ -270,6 +239,8 @@ export default function SettingsScreen() {
             />
           </SettingsGroup>
 
+          </View>
+          <View className={column}>
           {/* Food. Targets are withheld rather than filled with defaults: the store falls back to
               2000/150/250/65 so the rest of the app keeps working, and Save would PUT those
               straight over the user's real targets. */}
@@ -289,38 +260,13 @@ export default function SettingsScreen() {
                 onRetry={() => { void fetchSettings() }}
               />
             ) : settings.food_hidden ? null : (
-              <View className="gap-3 border-t border-surface-border py-4">
-                <AppText variant="subheading" headingLevel={3}>{t('settings.food.targets')}</AppText>
-                <Field
-                  label={t('settings.targets.calorie.label')}
-                  keyboardType="number-pad"
-                  value={targets.text.calorie_target}
-                  onChangeText={onDigits('calorie_target')}
-                  rightSlot={<Muted className="text-xs">kcal</Muted>}
-                />
-                <Field
-                  label={t('settings.targets.protein.label')}
-                  keyboardType="number-pad"
-                  value={targets.text.protein_target}
-                  onChangeText={onDigits('protein_target')}
-                  rightSlot={<Muted className="text-xs">g</Muted>}
-                />
-                <Field
-                  label={t('settings.targets.carb.label')}
-                  keyboardType="number-pad"
-                  value={targets.text.carb_target}
-                  onChangeText={onDigits('carb_target')}
-                  rightSlot={<Muted className="text-xs">g</Muted>}
-                />
-                <Field
-                  label={t('settings.targets.fat.label')}
-                  keyboardType="number-pad"
-                  value={targets.text.fat_target}
-                  onChangeText={onDigits('fat_target')}
-                  rightSlot={<Muted className="text-xs">g</Muted>}
-                />
-                <Button title={t('settings.targets.save')} onPress={handleSaveTargets} loading={saveTargets.busy} className="mt-1" />
-              </View>
+              <SettingsRow
+                label={t('settings.food.targets')}
+                value={`${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
+                divider
+                chevron
+                onPress={() => setTargetsOpen(true)}
+              />
             )}
           </SettingsGroup>
 
@@ -378,6 +324,8 @@ export default function SettingsScreen() {
               <AppText variant="bodySemibold" color="secondary">{t('settings.deleteAccount.label')}</AppText>
             </Pressable>
           </View>
+          </View>
+          </View>
         </View>
       </ScrollView>
 
@@ -393,6 +341,7 @@ export default function SettingsScreen() {
         />
       ) : null}
 
+      <TargetsSheet open={targetsOpen} onClose={() => setTargetsOpen(false)} />
       <LanguageSheet
         open={languageOpen}
         value={preference}

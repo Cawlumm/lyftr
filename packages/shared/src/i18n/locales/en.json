@@ -70,26 +70,10 @@
     },
     "targets": {
       "weightUnit": {
-        "label": "Weight unit",
         "changeFailedTitle": "Could not change units",
         "changeFailedShort": "Could not change the weight unit"
       },
-      "calorie": {
-        "label": "Calorie target"
-      },
-      "protein": {
-        "label": "Protein target"
-      },
-      "carb": {
-        "label": "Carb target"
-      },
-      "fat": {
-        "label": "Fat target"
-      },
-      "save": "Save targets",
-      "saveFailed": "Could not save targets",
       "loadFailedHint": "These are your saved targets and units, so we won't guess at them. Everything else here still works.",
-      "saved": "Targets saved",
       "loadFailed": "Couldn't load your goals"
     },
     "data": {
@@ -251,19 +235,15 @@
           "done": "Done",
           "heading_one": "{{n}} workout is in Lyftr",
           "heading_other": "{{n}} workouts are in Lyftr",
-          "stat": {
-            "imported_one": "Workout imported",
-            "imported_other": "Workouts imported",
-            "created_one": "Exercise created",
-            "created_other": "Exercises created",
-            "skipped_one": "Already here, skipped",
-            "skipped_other": "Already here, skipped"
-          },
           "top": {
             "title": "Most logged in this file",
             "sets_one": "{{n}} set",
             "sets_other": "{{n}} sets"
-          }
+          },
+          "skipped_one": "{{n}} was here already.",
+          "skipped_other": "{{n}} were here already.",
+          "created_one": "{{n}} exercise is new.",
+          "created_other": "{{n}} exercises are new."
         },
         "ask": {
           "title": "The file does not say"
@@ -346,9 +326,6 @@
         "message": "The exercise catalog now lists under half of the exercises this server holds, so the sync updated what it found but hid nothing. If that is expected, sync again and hide the exercises it no longer lists. Workouts and programs that use them keep them.",
         "confirm": "Sync and hide"
       }
-    },
-    "danger": {
-      "actionsTitle": "Account actions"
     },
     "signOut": {
       "label": "Sign out"
@@ -807,7 +784,6 @@
     "closed": {
       "notice": "This server is not accepting new accounts."
     },
-    "tagline": "TRAIN · TRACK · PROGRESS",
     "login": {
       "heading": "Welcome back",
       "subtitle": "Sign in to continue training.",
@@ -1232,8 +1208,7 @@
       "minutes": "{{minutes}} min",
       "optionsNamed": "{{name}} options",
       "editNamed": "Edit {{name}}",
-      "deleteNamed": "Delete {{name}}",
-      "totalVolume": "{{amount}} {{unit}} total volume"
+      "deleteNamed": "Delete {{name}}"
     },
     "detail": {
       "loadFailed": "Couldn't load this workout",
@@ -1385,7 +1360,6 @@
     },
     "superset": {
       "label": "Superset {{letter}}",
-      "badge": "Superset {{letter}} · {{position}} of {{total}}",
       "position": "Superset {{letter}}, exercise {{position}} of {{total}}",
       "linkedA11y": "{{a}} and {{b}} are now a superset",
       "unlinkedA11y": "{{a}} and {{b}} are no longer a superset",
@@ -2078,7 +2052,6 @@
       "title": "This week"
     },
     "lastWorkout": {
-      "title": "Last workout",
       "setsBest_one": "{{count}} set · best {{best}}",
       "setsBest_other": "{{count}} sets · best {{best}}"
     },
@@ -2147,44 +2120,43 @@
       "doneQueued": "{{day}}, trained, {{sets}}, not uploaded yet",
       "planned": "{{day}}, {{sets}} planned",
       "none": "{{day}}, no workout"
+    },
+    "lifts": {
+      "title": "Your lifts",
+      "gain": "up {{amount}} in 4 weeks"
     }
   },
   "yearReview": {
     "title": "Year in review",
     "bannerTitle": "Your {{year}} in Lyftr is ready",
-    "bannerBody": "See your year",
+    "bannerBody": "Seven pages, one plate for every workout",
     "dismiss": "Hide",
     "close": "Close",
     "prev": "Previous card",
     "next": "Next card",
-    "share": "Share this card",
+    "share": "Share",
     "progress": "Card {{n}} of {{total}}",
     "loadFailed": "Couldn't load your year in review.",
     "settingsRow": "Year in review",
     "hello": {
-      "title": "Your {{year}}, {{name}}",
-      "titleNoName": "Your {{year}}",
-      "shareBody": "My year of training, in numbers.",
-      "label": "Looking back",
       "greeting": "Your year, {{name}}",
       "greetingNoName": "Your year in training",
-      "begin": "Tap next to begin"
+      "plates_one": "{{value}} workout. Every plate is one.",
+      "plates_other": "{{value}} workouts. Every plate is one.",
+      "monthsAlt": "Workouts by month: {{list}}"
     },
     "howOften": {
-      "label": "How often",
       "workouts_one": "{{value}} workout",
       "workouts_other": "{{value}} workouts",
       "time": "Time lifting {{value}}",
       "streak_one": "Best streak {{count}} week",
       "streak_other": "Best streak {{count}} weeks",
       "weeksCaption": "Every week of the year",
-      "legend": "Stronger colour = more workouts that week.",
+      "legend": "A line is a week, the higher the more workouts.",
       "weeksAlt": "Worked out in {{active}} of {{total}} weeks"
     },
     "total": {
-      "label": "Total lifted",
       "compareLead": "About the weight of {{object}}.",
-      "compareIntro": "About the weight of",
       "compare": {
         "car_one": "a car",
         "car_other": "{{count}} cars",
@@ -2195,13 +2167,11 @@
         "jet_one": "a jumbo jet",
         "jet_other": "{{count}} jumbo jets"
       },
-      "byMonth": "By month",
-      "repsLabel": "Total reps",
       "reps_one": "{{value}} rep",
       "reps_other": "{{value}} reps",
-      "byMonthAlt": "Most lifted in {{month}}",
-      "byMonthWorkouts": "Workouts by month",
-      "byMonthWorkoutsAlt": "Most workouts in {{month}}"
+      "weeksStacked_one": "{{count}} week with a workout, stacked",
+      "weeksStacked_other": "{{count}} weeks with a workout, stacked",
+      "plateIs": "One plate is one week with a workout, January at the bottom."
     },
     "top": {
       "label": "Your top lifts",
@@ -2210,7 +2180,6 @@
       "muscles": "Muscles"
     },
     "records": {
-      "label": "Records",
       "count_one": "{{value}} new PR",
       "count_other": "{{value}} new PRs",
       "none": "No new PRs this year. Next year is wide open.",
@@ -2224,37 +2193,37 @@
       "night": "Night lifter",
       "usual": "Most workouts start around {{time}}",
       "byWeekday": "By weekday",
-      "busiest": "Busiest month: {{month}}"
+      "busiest": "Busiest month: {{month}}",
+      "favourite": "{{day}} is your day."
     },
     "summary": {
       "label": "{{name}}'s {{year}}",
-      "title": "Year in Lyftr",
       "lifted": "{{value}} lifted",
       "training": "{{value}} training",
-      "favourite": "Favourite lift",
       "workouts_one": "{{value}} workout",
       "workouts_other": "{{value}} workouts",
       "records_one": "{{value}} new record",
       "records_other": "{{value}} new records",
       "reps_one": "{{value}} rep",
-      "reps_other": "{{value}} reps"
+      "reps_other": "{{value}} reps",
+      "mostDone": "Most done: {{name}}"
     },
     "footer": "Tracked with Lyftr · github.com/Cawlumm/lyftr",
     "little": {
       "title": "Your year in review is almost ready",
-      "progressLabel": "{{logged}} of {{needed}} workouts",
       "logged_one": "You've logged {{count}} workout in {{year}}.",
       "logged_other": "You've logged {{count}} workouts in {{year}}.",
       "more_one": "Log {{count}} more to unlock your recap.",
       "more_other": "Log {{count}} more to unlock your recap.",
-      "closed": "A recap needs at least {{min}} workouts in the year."
+      "closed": "A recap needs at least {{min}} workouts in the year.",
+      "start": "Start a workout"
     },
     "sheet": {
-      "title": "Share this card",
+      "title": "Share your year",
       "showName": "Show my name",
       "save": "Save image",
       "share": "Share…",
-      "alt": "Preview of the {{card}} card",
+      "alt": "Preview of the picture of your year",
       "failed": "Couldn't create the image."
     },
     "hoursValue": "{{value}} h"

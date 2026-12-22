@@ -32,12 +32,12 @@ describe('Settings: tracking food', () => {
   it('turning it off sends that field alone, hides the targets and takes the tab away', async () => {
     const tabs = await renderHook(() => useNavTabs().map((t) => t.key))
     await render(<SettingsScreen />)
-    expect(screen.getByLabelText('Calorie target')).toBeTruthy()
+    expect(screen.getByText('Targets for a day')).toBeTruthy()
 
     await flip('Track food', false)
 
     expect(put.mock.calls).toEqual([[{ food_hidden: true }]])
-    expect(screen.queryByLabelText('Calorie target')).toBeNull()
+    expect(screen.queryByText('Targets for a day')).toBeNull()
     expect(screen.getByText('Hidden everywhere. Nothing is deleted.')).toBeTruthy()
     expect(tabs.result.current).toEqual(['home', 'train', 'progress'])
   })
@@ -50,7 +50,7 @@ describe('Settings: tracking food', () => {
 
     expect(screen.getByText('That was not saved')).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Track food' }).props.value).toBe(true)
-    expect(screen.getByLabelText('Calorie target')).toBeTruthy()
+    expect(screen.getByText('Targets for a day')).toBeTruthy()
   })
 })
 

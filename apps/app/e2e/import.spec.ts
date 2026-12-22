@@ -68,8 +68,7 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await importBtn.click()
 
   await expect(page.getByRole('heading', { name: '2 workouts are in Lyftr' })).toBeVisible()
-  await expect(page.getByText('Workouts imported')).toBeVisible()
-  await expect(page.getByText('Exercise created')).toBeVisible()
+  await expect(page.getByText(/1 exercise is new\./)).toBeVisible()
   expect(await noHorizontalScroll(page)).toBe(true)
 
   await primary(page, 'View workouts').click()

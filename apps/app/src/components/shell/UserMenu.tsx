@@ -1,6 +1,5 @@
 import { View } from 'react-native'
 import { router } from 'expo-router'
-import { LinearGradient } from 'expo-linear-gradient'
 import { nameInitial, useTranslation } from '@lyftr/shared'
 import { AppText, Icon, Menu } from '../ui'
 import { ChevronsUpDown, LogOut, Moon, Sun, User } from '../ui/icons'
@@ -32,14 +31,9 @@ export function UserMenu() {
       align="start"
       className="w-full flex-row items-center gap-3 rounded-xl p-2"
     >
-      <LinearGradient
-        colors={['#0891b2', '#00b8d9']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-      >
+      <View className="h-9 w-9 items-center justify-center rounded-full bg-primary">
         <AppText variant="subheading" color="white">{nameInitial(name)}</AppText>
-      </LinearGradient>
+      </View>
       <View className="min-w-0 flex-1">
         <AppText variant="bodySemibold" numberOfLines={1}>{name}</AppText>
         {email ? <AppText variant="caption" color="secondary" numberOfLines={1}>{email}</AppText> : null}

@@ -122,17 +122,3 @@ export function SkeletonList({ count = 6, ...row }: {
     </View>
   )
 }
-
-// The shape of StatRow's figures.
-export function SkeletonStatRow({ count = 3 }: { count?: number }) {
-  return (
-    <View className="flex-row border-y border-surface-border py-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <View key={i} className="flex-1 items-center gap-2.5">
-          <Skeleton width={52} height={24} radius={6} />
-          <Skeleton width={40} height={11} radius={5} />
-        </View>
-      ))}
-    </View>
-  )
-}

@@ -28,13 +28,13 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/settings')
-  await expect(page.getByRole('button', { name: 'Save targets' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
 })
 
 test('keyboard focus draws the ring on a Button and a row', async ({ page }) => {
   for (const target of [
     page.getByRole('link', { name: /^Name/ }),
-    page.getByRole('button', { name: 'Save targets' }),
+    page.getByRole('button', { name: 'Sign out' }),
   ]) {
     await tabTo(page, target)
     expect(await outline(target)).toEqual({ style: 'solid', width: '2px', color: RING })
@@ -50,7 +50,7 @@ test('a mouse click focuses without a ring', async ({ page }) => {
 })
 
 test('hover changes the background and shows a pointer', async ({ page }) => {
-  const save = page.getByRole('button', { name: 'Save targets' })
+  const save = page.getByRole('button', { name: 'Sign out' })
   const row = page.getByRole('link', { name: /^Name/ })
   for (const target of [save, row]) {
     await page.mouse.move(0, 0)
@@ -65,7 +65,7 @@ test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true })
 
   test('a tap leaves no hover colour behind', async ({ page }) => {
-    const save = page.getByRole('button', { name: 'Save targets' })
+    const save = page.getByRole('button', { name: 'Sign out' })
     const before = await style(save, 'backgroundColor')
     await save.hover()
     expect(await style(save, 'backgroundColor')).toBe(before)

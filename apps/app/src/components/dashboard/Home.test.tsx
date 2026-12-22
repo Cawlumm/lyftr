@@ -13,7 +13,6 @@ jest.mock('react-native-safe-area-context', () => {
 })
 jest.mock('../yearReview/YearReviewBanner', () => ({ useYearReviewBanner: () => ({ pending: false, show: false }), YearReviewBanner: () => null }))
 jest.mock('./QuickWeighInSheet', () => ({ QuickWeighInSheet: () => null }))
-jest.mock('../workouts/WorkoutCard', () => ({ WorkoutCard: () => null }))
 
 const day = (id: number, name: string) => ({
   id, order_index: id, is_rest_day: false, name,

@@ -41,7 +41,7 @@ const Picture = ({ image, x, y, w, h, flip, fit = 'none' }: { image: number; x: 
   </G>
 )
 
-const Drawn = ({ shapes }: { shapes: Shape[] }) => (
+export const Drawn = ({ shapes }: { shapes: Shape[] }) => (
   <>
     {shapes.map((s, i) => ('image' in s
       ? <Picture key={i} {...s} />
