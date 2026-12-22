@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react'
+import { ScrollView, View } from 'react-native'
+import { useAsyncAction, useTranslation } from '@lyftr/shared'
+import { AppText, Sheet, SheetHead } from '../ui'
+import { NumberLine } from '../ui/NumberLine'
+import { numberRule } from '../ui/numberLine'
+import { useSettingsStore } from '../../lib/lyftr'
+import { whole } from './words'
+
+const KEYS = ['calorie_target', 'protein_target', 'carb_target', 'fat_target'] as const
+type Key = typeof KEYS[number]
+
+// The day's targets, where they are seen. Only what was changed here is saved.
+export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const settings = useSettingsStore((s) => s.settings)
+  const [values, setValues] = useState<Partial<Record<Key, string>>>({})
+  const [typing, setTyping] = useState<Key | null>(null)
+  const value = (k: Key) => values[k] ?? String(settings[k] ?? 0)
+  const save = useAsyncAction(async () => {
+    const patch = Object.fromEntries(Object.entries(values)
+      .map(([k, v]) => [k, Math.round(Number(v))])
+      .filter(([k, v]) => Number.isFinite(v) && (v as number) > 0 && v !== settings[k as Key]))
+    if (Object.keys(patch).length) await useSettingsStore.getState().update(patch)
+    onClose()
+  }, t('common.saveFailed'))
+
+  useEffect(() => {
+    if (open) { setValues({}); setTyping(null); save.reset() }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  const names: Record<Key, [string, string]> = {
+    calorie_target: [t('food.diary.calories'), t('food.add.kcalUnit')],
+    protein_target: [t('food.macro.protein'), t('food.day.gramsProtein')],
+    carb_target: [t('food.macro.carbs'), t('food.day.gramsCarbs')],
+    fat_target: [t('food.macro.fat'), t('food.day.gramsFat')],
+  }
+  const fromMacros = Number(value('protein_target')) * 4 + Number(value('carb_target')) * 4 + Number(value('fat_target')) * 9
+
+  return (
+    <Sheet open={open} onClose={onClose}>
+      <SheetHead title={t('food.day.targets')} onClose={() => { void save.run() }} closeLabel={t('common.done')} />
+      <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+        {KEYS.map((k, i) => (
+          <NumberLine
+            key={k}
+            size={i ? 32 : 54}
+            rule={{ ...numberRule('kcal'), step: i ? 5 : 50, max: i ? 2000 : 20000 }}
+            value={value(k)}
+            onChange={(v) => setValues((all) => ({ ...all, [k]: v }))}
+            name={names[k][0]}
+            unit={names[k][1]}
+            typing={typing === k}
+            onTypingChange={(on) => setTyping(on ? k : null)}
+          />
+        ))}
+        <View className="px-[22px] pt-2">
+          <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>
+          {save.error ? <AppText variant="caption" color="error" accessibilityRole="alert">{save.error}</AppText> : null}
+        </View>
+      </ScrollView>
+    </Sheet>
+  )
+}

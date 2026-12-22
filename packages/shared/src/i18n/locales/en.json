@@ -1026,45 +1026,20 @@
       "addFailed": "Couldn't add {{name}} to favorites.",
       "removeFailed": "Couldn't remove {{name}} from favorites.",
       "add": "Add {{name}} to favorites",
-      "remove": "Remove {{name}} from favorites",
-      "empty": {
-        "title": "No favorites yet",
-        "hint": "Star foods while logging to find them here"
-      }
+      "remove": "Remove {{name}} from favorites"
     },
     "diary": {
-      "title": "Food",
-      "titleToday": "Today's food",
-      "logFood": "Log food",
       "previousDay": "Previous day",
       "nextDay": "Next day",
       "loadFailed": "Couldn't load your food log",
       "calories": "Calories",
-      "over": "{{amount}} over",
-      "left": "{{amount}} left",
-      "goal": "{{amount}} kcal goal",
-      "totalsFailed": "Couldn't load today's totals",
-      "items_one": "{{count}} item",
-      "items_other": "{{count}} items",
-      "filteredCount": "{{shown}} of {{total}}",
-      "searchPlaceholder": "Search this day's food…",
-      "noMatches": "No matches for “{{query}}”",
-      "empty": {
-        "title": "No food logged yet",
-        "hint": "Tap to log your first meal"
-      },
       "entryUpdated": "Entry updated",
       "addedTo": "Added to {{meal}}"
     },
     "entry": {
-      "logged": "Logged",
       "deleteFailed": "Failed to delete entry",
       "deleteTitle": "Delete entry?",
-      "loadFailed": "Couldn't load this entry",
-      "gone": "That entry no longer exists.",
-      "backToNutrition": "Back to nutrition",
       "deleteLabel": "Delete entry",
-      "servingSize": "Serving size",
       "amount": "Amount",
       "meal": "Meal",
       "optionsNamed": "{{name}} options"
@@ -1090,7 +1065,6 @@
       "fatSpoken": "{{n}} grams of fat"
     },
     "view": {
-      "diary": "Diary",
       "trends": "Trends"
     },
     "trends": {
@@ -1104,49 +1078,18 @@
       "empty": "No data yet — start logging meals"
     },
     "log": {
-      "title": "Log food",
-      "editTitle": "Edit food",
-      "details": "Details",
-      "newEntry": "New entry",
-      "submit": "Log food",
-      "saveChanges": "Save changes",
       "editLoadFailed": "Couldn't load that entry.",
-      "searchPlaceholder": "Search food…",
       "scan": "Scan",
       "scanLabel": "Scan barcode",
-      "tab": {
-        "recent": "Recent",
-        "favorites": "Favorites",
-        "search": "Search"
-      },
-      "rateLimited": "Too many requests — wait a moment and try again",
-      "searchUnavailable": "Food search unavailable — enter details manually",
       "enterManually": "Enter it manually",
       "rereadFailed": "Couldn't re-read this product.",
-      "quickAdd": "Quick add {{kcal}} kcal",
       "noMacroBreakdown": "No macro breakdown",
-      "recent": {
-        "empty": {
-          "title": "No recent items today",
-          "hint": "Search or scan to log food"
-        }
-      },
       "search": {
-        "emptyTitle": "Search millions of foods",
-        "emptyHint": "Or scan a barcode",
-        "searching": "Searching…",
-        "noResults": "No results for \"{{query}}\"",
-        "manualEntryWide": "＋ Enter \"{{query}}\" manually"
+        "searching": "Searching…"
       },
       "staleServing": "{{note}} Showing search results, which are always per {{serving}}.",
       "per": "per {{serving}}",
-      "servingEach": "({{serving}} each)",
       "servings": "Servings",
-      "amountIn": "Amount in {{unit}}",
-      "decreaseAmount": "Decrease amount",
-      "increaseAmount": "Increase amount",
-      "decreaseServings": "Decrease servings",
-      "increaseServings": "Increase servings",
       "enterAmount": "Enter an amount to log this",
       "enterAmountIn": "Enter an amount in {{unit}} to log this",
       "servingsOf_one": "{{count}} serving of {{serving}}",
@@ -1159,15 +1102,115 @@
     "scan": {
       "close": "Close scanner",
       "deniedTitle": "Camera access denied",
-      "neededTitle": "Camera permission needed",
       "deniedBody": "Enable camera access for Lyftr in your device settings to scan barcodes.",
-      "neededBody": "Allow camera access to scan a food barcode.",
-      "allow": "Allow camera",
-      "point": "Point at a barcode"
+      "point": "Point at a barcode",
+      "askTitle": "May Lyftr use the camera?",
+      "askBody": "Only to read the barcode. No picture is kept.",
+      "continue": "Continue",
+      "typeInstead": "Type the number instead",
+      "type": "Type it",
+      "light": "Light"
     },
     "lookup": {
       "looking": "Looking up this product…",
       "slow": "Still looking. This can take a few seconds."
+    },
+    "day": {
+      "like": {
+        "breakfast": "Breakfast like yesterday",
+        "lunch": "Lunch like yesterday",
+        "dinner": "Dinner like yesterday",
+        "snacks": "Snacks like yesterday"
+      },
+      "addOne": "Add {{name}}",
+      "overTime": "Over time",
+      "eaten": "kcal eaten",
+      "left": "kcal left of {{target}}",
+      "over": "kcal over {{target}}",
+      "targets": "Targets for a day",
+      "setTargets": "Set targets first",
+      "emptyTitle": "What did you eat today?",
+      "emptyHint": "After a few days your usual food waits here, one tap to add it.",
+      "offlineHint": "Your usual food still works. Search needs the internet.",
+      "mealEaten": "{{meal}}, {{kcal}} kcal. Add food",
+      "mealOpen": "{{meal}}, nothing yet. Add food",
+      "add": "add",
+      "addFood": "Add food",
+      "copyDay": "Put the whole day on today",
+      "copyMeal": "Copy {{meal}} to today",
+      "gramsProtein": "g protein",
+      "gramsCarbs": "g carbs",
+      "gramsFat": "g fat",
+      "addUpTo": "Protein, carbs and fat add up to {{kcal}} kcal."
+    },
+    "add": {
+      "line": "{{amount}}, {{kcal}} kcal",
+      "placeholder": "Food, brand or calories",
+      "toMeal": "to {{meal}}",
+      "addTo": "Add to {{meal}}",
+      "take": "Take {{name}}",
+      "addSome_one": "Add {{count}}, {{kcal}} kcal",
+      "addSome_other": "Add {{count}}, {{kcal}} kcal",
+      "list": {
+        "often": "Often now",
+        "favorites": "Favorites",
+        "yesterday": "Yesterday",
+        "mine": "Mine"
+      },
+      "empty": {
+        "often": "What you often have at this hour will wait here.",
+        "favorites": "Star a food and it waits here.",
+        "yesterday": "Nothing written down yesterday.",
+        "mine": "Food you write down is kept here."
+      },
+      "writeOne": "Write down a food",
+      "writeHint": "Name, protein, carbs, fat",
+      "write": "Write",
+      "writeProperly": "Write it down properly",
+      "writeDown": "Write down “{{name}}”",
+      "nothingFound": "Nothing found with this name",
+      "quick": "Add {{kcal}} kcal",
+      "lookUp": "Look up barcode {{code}}",
+      "scanPacket": "Scan the packet",
+      "hadThese": "You had these",
+      "everything": "Everything",
+      "busy": "Too many searches just now",
+      "busyHint": "Try again in a minute, or write it down.",
+      "noSearch": "Search needs the internet",
+      "noSearchHint": "Your usual food still works.",
+      "unknownTitle": "We do not know this packet",
+      "typeLabel": "Type what is on the label",
+      "scanAgain": "Scan again",
+      "forget": "Forget {{name}}",
+      "kcalUnit": "kcal",
+      "servingsUnit_one": "serving",
+      "servingsUnit_other": "servings",
+      "half": "Half",
+      "large": "Large",
+      "one": {
+        "bowl": "A bowl",
+        "cup": "A cup",
+        "plate": "A plate",
+        "serving": "A serving"
+      },
+      "inServings": "in servings",
+      "inUnit": "in {{unit}}",
+      "toToday": "To today",
+      "added": "Added {{name}}",
+      "addedCount_one": "Added {{count}} food",
+      "addedCount_other": "Added {{count}} foods",
+      "removed": "Removed {{name}}",
+      "undoFailed": "Couldn't undo that"
+    },
+    "own": {
+      "title": "Your own food",
+      "subtitle": "Kept under Mine for next time.",
+      "name": "Name",
+      "per": "For",
+      "perHint": "1 slice",
+      "more": "Protein, carbs, fat, fiber",
+      "moreHint": "Leave it if you do not know",
+      "add": "Add {{kcal}} kcal"
     }
   },
   "workouts": {

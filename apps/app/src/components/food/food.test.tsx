@@ -1,0 +1,88 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { router } from 'expo-router'
+import { i18n, todayStr } from '@lyftr/shared'
+import { client, useAuthStore, useLogOutbox, useSettingsStore, useUsualFood } from '../../lib/lyftr'
+import { addFoods, useFoodNotice } from '../../lib/addFood'
+import { AddFood } from './AddFood'
+import { FoodDay } from './FoodDay'
+
+let mockParams: Record<string, string> = {}
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true, setParams: jest.fn() },
+  useFocusEffect: (run: () => void) => require('react').useEffect(run, [run]),
+  useLocalSearchParams: () => mockParams,
+  Redirect: () => null,
+}))
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = require('react-native')
+  return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: View }
+})
+
+const food = (name: string, calories: number, meal = 'breakfast') =>
+  ({ name, meal: meal as 'breakfast', calories, protein: 1, carbs: 2, fat: 3, fiber: 0, servings: 1, serving_size: '1 cup' })
+const meal = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snacks' }
+
+const keep = (over: object = {}) => useUsualFood.setState({ date: todayStr(), usual: [], yesterday: [], own: [], favorites: [], sync: async () => {}, ...over })
+
+beforeEach(async () => {
+  jest.restoreAllMocks()
+  jest.clearAllMocks()
+  mockParams = {}
+  useAuthStore.setState({ user: { id: 7 } as any, isAuthenticated: true })
+  useLogOutbox.setState({ entries: [] })
+  await i18n.changeLanguage('en')
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000 }, loaded: true, fetch: async () => {} }))
+  useFoodNotice.getState().clear()
+  keep()
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([])
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: 1 }))
+})
+
+it('two foods on the tray, one button that says how much', async () => {
+  keep({ usual: [food('Oats', 420), food('Coffee', 60)] })
+  await render(<AddFood />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Take Oats' }))
+  await fireEvent.press(screen.getByRole('button', { name: 'Take Coffee' }))
+  expect(client.foodAPI.log).not.toHaveBeenCalled()
+  await fireEvent.press(screen.getByRole('button', { name: 'Add 2, 480 kcal' }))
+  await waitFor(() => expect(router.back).toHaveBeenCalled())
+  expect(client.foodAPI.log).toHaveBeenCalledTimes(2)
+})
+
+it('a typed number is added in one tap', async () => {
+  await render(<AddFood />)
+  await fireEvent.changeText(screen.getByPlaceholderText('Food, brand or calories'), '350')
+  await fireEvent.press(screen.getByRole('button', { name: /Add 350 kcal/ }))
+  await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledWith(expect.objectContaining({ calories: 350, servings: 1 })))
+})
+
+it('a meal as yesterday, in one tap', async () => {
+  keep({ yesterday: [food('Oats', 420, meal()), food('Coffee', 60, meal())] })
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('2,000')).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: /like yesterday/ }))
+  await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledTimes(2))
+  expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 2 })
+})
+
+it('over the target is a word', async () => {
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([{ ...food('Cake', 2120), id: 3, logged_at: new Date().toISOString(), logged_on: todayStr() }])
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('kcal over 2,000')).toBeTruthy())
+  expect(screen.getByText('120')).toBeTruthy()
+  await act(async () => {})
+})
+
+it('Undo reads the day again, whichever page added the food', async () => {
+  jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
+  await addFoods([food('Toast', 160)], { meal: 'lunch', day: todayStr() })
+  await render(<FoodDay />)
+  await waitFor(() => expect(client.foodAPI.list).toHaveBeenCalled())
+  const reads = jest.mocked(client.foodAPI.list).mock.calls.length
+  await fireEvent.press(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(client.foodAPI.delete).toHaveBeenCalledWith(1))
+  await waitFor(() => expect(jest.mocked(client.foodAPI.list).mock.calls.length).toBeGreaterThan(reads))
+  await act(async () => {})
+})

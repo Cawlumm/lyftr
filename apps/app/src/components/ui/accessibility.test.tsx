@@ -34,7 +34,7 @@ describe('accessibility labels and roles (en)', () => {
       'app/(tabs)/workouts/start.tsx',
       'app/(tabs)/programs/new.tsx',
       'app/(tabs)/programs/[id]/edit.tsx',
-      'app/(tabs)/nutrition/log.tsx',
+      'src/components/food/AddFood.tsx',
     ]
     for (const f of files) {
       expect(readFileSync(join(__dirname, '../../..', f), 'utf8')).toMatch(/((accessibilityLabel|label)=\{|label: )t\('common\.goBack'\)/)

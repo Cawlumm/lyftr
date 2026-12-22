@@ -75,8 +75,7 @@ test.describe('at 1280px', () => {
 for (const width of WIDTHS) {
   test(`the nutrition macro history stays inside its card at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/nutrition')
-    await page.getByRole('button', { name: 'Trends', exact: true }).click()
+    await page.goto('/nutrition/trends')
     const chart = page.getByRole('img', { name: 'Macro history' })
     await expect(chart).toBeVisible()
     await chart.focus()

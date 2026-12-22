@@ -6,7 +6,7 @@ export type FoodContainerKind = 'bowl' | 'cup' | 'plate' | 'packet'
 
 // The first word of a serving, in the app's languages.
 const WORDS: Record<string, FoodContainerKind> = {
-  bowl: 'bowl', bowls: 'bowl', bol: 'bowl', boles: 'bowl', 'tazón': 'bowl', tazones: 'bowl',
+  bowl: 'bowl', bowls: 'bowl', bol: 'bowl', boles: 'bowl', 'tazón': 'bowl', tazones: 'bowl', cuenco: 'bowl', cuencos: 'bowl',
   cup: 'cup', cups: 'cup', mug: 'cup', mugs: 'cup', taza: 'cup', tazas: 'cup',
   plate: 'plate', plates: 'plate', plato: 'plate', platos: 'plate',
 }

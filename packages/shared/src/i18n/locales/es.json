@@ -1062,46 +1062,20 @@
       "addFailed": "No se pudo agregar {{name}} a favoritos.",
       "removeFailed": "No se pudo quitar {{name}} de Favoritos.",
       "add": "Agregar {{name}} a favoritos",
-      "remove": "Quitar {{name}} de Favoritos",
-      "empty": {
-        "title": "Aún no hay favoritos",
-        "hint": "Marca alimentos con la estrella al registrarlos para encontrarlos aquí"
-      }
+      "remove": "Quitar {{name}} de Favoritos"
     },
     "diary": {
-      "title": "Comida",
-      "titleToday": "Comida de hoy",
-      "logFood": "Registrar comida",
       "previousDay": "Día anterior",
       "nextDay": "Día siguiente",
       "loadFailed": "No se pudo cargar tu registro de comidas",
       "calories": "Calorías",
-      "over": "{{amount}} de más",
-      "left": "{{amount}} restantes",
-      "goal": "Objetivo: {{amount}} kcal",
-      "totalsFailed": "No se pudieron cargar los totales de hoy",
-      "items_one": "{{count}} registro",
-      "items_many": "{{count}} de registros",
-      "items_other": "{{count}} registros",
-      "filteredCount": "{{shown}} de {{total}}",
-      "searchPlaceholder": "Buscar en los alimentos de este día…",
-      "noMatches": "Sin resultados para “{{query}}”",
-      "empty": {
-        "title": "Aún no hay comida registrada",
-        "hint": "Toca para registrar tu primera comida"
-      },
       "entryUpdated": "Registro actualizado",
       "addedTo": "Agregado a {{meal}}"
     },
     "entry": {
-      "logged": "Registrado",
       "deleteFailed": "No se pudo eliminar el registro",
       "deleteTitle": "¿Eliminar registro?",
-      "loadFailed": "No se pudo cargar este registro",
-      "gone": "Ese registro ya no existe.",
-      "backToNutrition": "Volver a nutrición",
       "deleteLabel": "Eliminar registro",
-      "servingSize": "Tamaño de la porción",
       "amount": "Cantidad",
       "meal": "Comida",
       "optionsNamed": "Opciones de {{name}}"
@@ -1127,7 +1101,6 @@
       "fatSpoken": "{{n}} gramos de grasa"
     },
     "view": {
-      "diary": "Diario",
       "trends": "Tendencias"
     },
     "trends": {
@@ -1141,49 +1114,18 @@
       "empty": "Aún no hay datos — empieza a registrar tus comidas"
     },
     "log": {
-      "title": "Registrar comida",
-      "editTitle": "Editar comida",
-      "details": "Detalles",
-      "newEntry": "Nuevo registro",
-      "submit": "Registrar comida",
-      "saveChanges": "Guardar cambios",
       "editLoadFailed": "No se pudo cargar ese registro.",
-      "searchPlaceholder": "Buscar alimentos…",
       "scan": "Escanear",
       "scanLabel": "Escanear código de barras",
-      "tab": {
-        "recent": "Recientes",
-        "favorites": "Favoritos",
-        "search": "Buscar"
-      },
-      "rateLimited": "Demasiadas solicitudes — espera un momento e inténtalo de nuevo",
-      "searchUnavailable": "Búsqueda de alimentos no disponible — ingresa los datos manualmente",
       "enterManually": "Ingrésalo manualmente",
       "rereadFailed": "No se pudo volver a leer este producto.",
-      "quickAdd": "Agregar rápido {{kcal}} kcal",
       "noMacroBreakdown": "Sin desglose de macros",
-      "recent": {
-        "empty": {
-          "title": "Nada reciente hoy",
-          "hint": "Busca o escanea para registrar comida"
-        }
-      },
       "search": {
-        "emptyTitle": "Busca entre millones de alimentos",
-        "emptyHint": "O escanea un código de barras",
-        "searching": "Buscando…",
-        "noResults": "Sin resultados para \"{{query}}\"",
-        "manualEntryWide": "＋ Ingresar \"{{query}}\" manualmente"
+        "searching": "Buscando…"
       },
       "staleServing": "{{note}} Se muestran resultados de búsqueda, que siempre son por {{serving}}.",
       "per": "por {{serving}}",
-      "servingEach": "({{serving}} c/u)",
       "servings": "Porciones",
-      "amountIn": "Cantidad en {{unit}}",
-      "decreaseAmount": "Disminuir cantidad",
-      "increaseAmount": "Aumentar cantidad",
-      "decreaseServings": "Disminuir porciones",
-      "increaseServings": "Aumentar porciones",
       "enterAmount": "Ingresa una cantidad para registrarlo",
       "enterAmountIn": "Ingresa una cantidad en {{unit}} para registrarlo",
       "servingsOf_one": "{{count}} porción de {{serving}}",
@@ -1197,15 +1139,118 @@
     "scan": {
       "close": "Cerrar escáner",
       "deniedTitle": "Acceso a la cámara denegado",
-      "neededTitle": "Se necesita permiso de cámara",
       "deniedBody": "Activa el acceso a la cámara para Lyftr en los ajustes de tu dispositivo para escanear códigos de barras.",
-      "neededBody": "Permite el acceso a la cámara para escanear el código de barras de un alimento.",
-      "allow": "Permitir cámara",
-      "point": "Apunta a un código de barras"
+      "point": "Apunta a un código de barras",
+      "askTitle": "¿Puede Lyftr usar la cámara?",
+      "askBody": "Solo para leer el código. No se guarda ninguna foto.",
+      "continue": "Continuar",
+      "typeInstead": "Mejor escribir el número",
+      "type": "Escribirlo",
+      "light": "Luz"
     },
     "lookup": {
       "looking": "Buscando este producto…",
       "slow": "Seguimos buscando. Esto puede tardar unos segundos."
+    },
+    "day": {
+      "like": {
+        "breakfast": "Desayuno como ayer",
+        "lunch": "Almuerzo como ayer",
+        "dinner": "Cena como ayer",
+        "snacks": "Snacks como ayer"
+      },
+      "addOne": "Añadir {{name}}",
+      "overTime": "Con el tiempo",
+      "eaten": "kcal consumidas",
+      "left": "kcal por comer de {{target}}",
+      "over": "kcal por encima de {{target}}",
+      "targets": "Metas del día",
+      "setTargets": "Fijar metas primero",
+      "emptyTitle": "¿Qué comiste hoy?",
+      "emptyHint": "En unos días tu comida habitual te espera aquí, a un toque.",
+      "offlineHint": "Tu comida habitual sigue funcionando. La búsqueda necesita internet.",
+      "mealEaten": "{{meal}}, {{kcal}} kcal. Añadir comida",
+      "mealOpen": "{{meal}}, nada todavía. Añadir comida",
+      "add": "añadir",
+      "addFood": "Añadir comida",
+      "copyDay": "Pasar todo el día a hoy",
+      "copyMeal": "Copiar {{meal}} a hoy",
+      "gramsProtein": "g de proteína",
+      "gramsCarbs": "g de carbos",
+      "gramsFat": "g de grasa",
+      "addUpTo": "Proteína, carbos y grasa suman {{kcal}} kcal."
+    },
+    "add": {
+      "line": "{{amount}}, {{kcal}} kcal",
+      "placeholder": "Comida, marca o calorías",
+      "toMeal": "en {{meal}}",
+      "addTo": "Añadir a {{meal}}",
+      "take": "Elegir {{name}}",
+      "addSome_one": "Añadir {{count}}, {{kcal}} kcal",
+      "addSome_other": "Añadir {{count}}, {{kcal}} kcal",
+      "list": {
+        "often": "A esta hora",
+        "favorites": "Favoritos",
+        "yesterday": "Ayer",
+        "mine": "Míos"
+      },
+      "empty": {
+        "often": "Lo que sueles comer a esta hora te esperará aquí.",
+        "favorites": "Marca una comida con estrella y te esperará aquí.",
+        "yesterday": "Ayer no anotaste nada.",
+        "mine": "La comida que anotes se guarda aquí."
+      },
+      "writeOne": "Anotar una comida",
+      "writeHint": "Nombre, proteína, carbos, grasa",
+      "write": "Anotar",
+      "writeProperly": "Anotarlo completo",
+      "writeDown": "Anotar «{{name}}»",
+      "nothingFound": "No hay nada con este nombre",
+      "quick": "Añadir {{kcal}} kcal",
+      "lookUp": "Buscar el código {{code}}",
+      "scanPacket": "Escanear el envase",
+      "hadThese": "Ya comiste esto",
+      "everything": "Todo",
+      "busy": "Demasiadas búsquedas ahora",
+      "busyHint": "Inténtalo en un minuto o anótalo.",
+      "noSearch": "La búsqueda necesita internet",
+      "noSearchHint": "Tu comida habitual sigue funcionando.",
+      "unknownTitle": "No conocemos este envase",
+      "typeLabel": "Escribe lo que dice la etiqueta",
+      "scanAgain": "Escanear otra vez",
+      "forget": "Olvidar {{name}}",
+      "kcalUnit": "kcal",
+      "servingsUnit_one": "porción",
+      "servingsUnit_other": "porciones",
+      "half": "Media",
+      "large": "Grande",
+      "one": {
+        "bowl": "Un bol",
+        "cup": "Una taza",
+        "plate": "Un plato",
+        "serving": "Una porción"
+      },
+      "inServings": "en porciones",
+      "inUnit": "en {{unit}}",
+      "toToday": "A hoy",
+      "added": "{{name}} añadido",
+      "addedCount_one": "{{count}} comida añadida",
+      "addedCount_other": "{{count}} comidas añadidas",
+      "removed": "{{name}} quitado",
+      "undoFailed": "No se pudo deshacer",
+      "addSome_many": "Añadir {{count}}, {{kcal}} kcal",
+      "addedCount_many": "{{count}} comidas añadidas",
+      "servingsUnit_many": "porciones"
+    },
+    "own": {
+      "title": "Tu propia comida",
+      "subtitle": "Se guarda en Míos para la próxima.",
+      "name": "Nombre",
+      "per": "Para",
+      "perHint": "1 rebanada",
+      "more": "Proteína, carbos, grasa, fibra",
+      "moreHint": "Déjalo si no lo sabes",
+      "add": "Añadir {{kcal}} kcal"
     }
   },
   "workouts": {
