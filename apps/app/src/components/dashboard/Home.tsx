@@ -200,6 +200,7 @@ export function Home() {
     )
   }
 
+  const foodHidden = !!settings.food_hidden
   const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
@@ -220,7 +221,7 @@ export function Home() {
   const lines = (
     <View>
       {missing.programs ? <MissingLine text={t('home.missing.programs')} retry={t('common.tryAgain')} onRetry={data.onRefresh} /> : null}
-      {missing.food ? <MissingLine text={t('home.missing.food')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
+      {foodHidden ? null : missing.food ? <MissingLine text={t('home.missing.food')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
         : tracksFood ? (
           <FigureLine
             value={calories}

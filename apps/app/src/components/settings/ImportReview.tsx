@@ -41,7 +41,7 @@ export function ImportReview() {
 
   // No draft (a reload, a deep link): there is nothing to review, so go back to Import & export.
   useEffect(() => {
-    if (!file && !result) router.replace('/settings/data')
+    if (!file && !result) router.replace('/settings/bring')
   }, [file, result])
 
   // Leaving drops the file. Deferred a tick so a development remount (cleanup, then setup) does
@@ -163,7 +163,7 @@ export function ImportReview() {
     }
   }
 
-  const goData = () => router.replace('/settings/data')
+  const goData = () => router.replace('/settings/bring')
 
   if (result) {
     return (

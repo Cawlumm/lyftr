@@ -32,8 +32,7 @@ describe('ImportSection', () => {
   it('is hidden when the server does not advertise data_import', async () => {
     mockInfo = {}
     await render(<ImportSection />)
-    expect(screen.queryByText('Import workouts (CSV)')).toBeNull()
-    expect(screen.queryByText('Import')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Choose the file' })).toBeNull()
   })
 
   it('keeps the draft and opens the review page after a good preview', async () => {
@@ -41,7 +40,7 @@ describe('ImportSection', () => {
     pick.mockResolvedValue(f)
     preview.mockResolvedValue({ workouts: 2 } as ImportPreview)
     await render(<ImportSection />)
-    await fireEvent.press(screen.getByText('Import workouts (CSV)'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose the file' }))
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/settings/import'))
     expect(useImportDraft.getState().file).toBe(f)
   })
@@ -49,7 +48,7 @@ describe('ImportSection', () => {
   it('says nothing when the picker is cancelled', async () => {
     pick.mockResolvedValue(null)
     await render(<ImportSection />)
-    await fireEvent.press(screen.getByText('Import workouts (CSV)'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose the file' }))
     await waitFor(() => expect(pick).toHaveBeenCalled())
     expect(preview).not.toHaveBeenCalled()
     expect(mockPush).not.toHaveBeenCalled()
@@ -60,7 +59,7 @@ describe('ImportSection', () => {
     pick.mockResolvedValue(f)
     preview.mockRejectedValue({ isAxiosError: true, response: { status: 400, data: {} } })
     await render(<ImportSection />)
-    await fireEvent.press(screen.getByText('Import workouts (CSV)'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose the file' }))
     await waitFor(() => expect(screen.getByText("Couldn't read that file. Try again.")).toBeTruthy())
     expect(f.dispose).toHaveBeenCalled()
     expect(mockPush).not.toHaveBeenCalled()

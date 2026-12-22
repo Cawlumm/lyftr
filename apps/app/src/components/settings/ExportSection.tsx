@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { ActivityIndicator, Platform, View } from 'react-native'
 import { todayStr, useAsyncAction, useTranslation } from '@lyftr/shared'
 import { Alert, SettingsGroup, SettingsRow } from '../ui'
-import { FileJson, FileSpreadsheet } from '../ui/icons'
 import { client } from '../../lib/lyftr'
 import { saveExport } from '../../lib/saveExport'
 import { useTheme } from '../../theme/useTheme'
@@ -48,9 +47,8 @@ export function ExportSection() {
 
   return (
     <View className="gap-3">
-      <SettingsGroup title={t('settings.data.export.title')} footnote={t('settings.data.export.footnote')}>
+      <SettingsGroup footnote={t('settings.data.export.footnote')}>
         <SettingsRow
-          icon={FileJson}
           label={t('settings.data.export.json.label')}
           description={t('settings.data.export.json.description')}
           right={spinner(JSON_EXPORT)}
@@ -58,7 +56,6 @@ export function ExportSection() {
           onPress={press(JSON_EXPORT)}
         />
         <SettingsRow
-          icon={FileSpreadsheet}
           label={t('settings.data.export.csv.label')}
           description={t('settings.data.export.csv.description')}
           right={spinner(CSV_EXPORT)}

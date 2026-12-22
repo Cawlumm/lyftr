@@ -1,4 +1,4 @@
-import { REP_STEP, bodyweightStep, clampStep, fmtClock, formatNumber, maxWeight, sanitizeNumericInput, setStep } from '@lyftr/shared'
+import { REP_STEP, bodyweightStep, clampStep, fmtClock, formatNumber, maxWeight, sanitizeNumericInput, setStep, type PlateSet } from '@lyftr/shared'
 
 // What each number a sheet changes may be: what one press of minus or plus adds, where it stops,
 // and how it is typed. Steps come from number.ts, in the unit the person reads.
@@ -15,7 +15,7 @@ export interface NumberRule {
   fixed?: boolean
 }
 
-export function numberRule(kind: NumberKind, opts: { unit?: string; equipment?: string; smallPlates?: boolean; /** Body weight: the last weigh-ins in pounds, newest first. */ recent?: readonly number[] } = {}): NumberRule {
+export function numberRule(kind: NumberKind, opts: { unit?: string; equipment?: string; smallPlates?: boolean; /** The plates owned, which a bar's step follows. */ plates?: PlateSet; /** Body weight: the last weigh-ins in pounds, newest first. */ recent?: readonly number[] } = {}): NumberRule {
   const unit = opts.unit ?? ''
   switch (kind) {
     case 'weight': return { step: setStep('weight', opts), min: 0, max: maxWeight(unit), mode: 'decimal' }

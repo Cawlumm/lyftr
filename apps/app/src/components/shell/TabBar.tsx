@@ -7,7 +7,7 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs'
 import { useTranslation } from '@lyftr/shared'
 import { Icon, interactive, isPlainClick, type Click } from '../ui'
 import { useKeyboardUp } from '../ui/KeyboardAvoid'
-import { NAV_TABS } from '../../lib/navTabs'
+import { useNavTabs } from '../../lib/navTabs'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useMotion } from '../../lib/useMotion'
@@ -39,13 +39,14 @@ export function useBarPlacement() {
 // running workout as a plate beside it, so it takes no height of its own.
 export function TabBar(props: BottomTabBarProps & { placement: ReturnType<typeof useBarPlacement> }) {
   const { placement } = props
+  const tabs = useNavTabs()
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
   const { reduced } = useMotion()
   const { lit, press } = useTabPress(props)
-  const at = NAV_TABS.findIndex((tab) => tab.key === lit)
+  const at = tabs.findIndex((tab) => tab.key === lit)
   const [width, setWidth] = useState(0)
-  const slot = width / NAV_TABS.length
+  const slot = width / tabs.length
   const x = useSharedValue(0)
   const [placed, setPlaced] = useState(false)
   useEffect(() => {
@@ -80,7 +81,7 @@ export function TabBar(props: BottomTabBarProps & { placement: ReturnType<typeof
                 <View className="flex-1 rounded-full bg-surface-muted" />
               </Animated.View>
             ) : null}
-            {NAV_TABS.map((tab, i) => {
+            {tabs.map((tab, i) => {
               const on = i === at
               return (
                 <Pressable

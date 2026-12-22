@@ -50,3 +50,12 @@
     --focus-ring:   14 206 247;
   }
 }
+
+/* react-native-web's switch is a 40x20 track with its checkbox laid over it: the checkbox is what
+   takes the press, so it is made the 44 square every control is, centred on the track. */
+input[role="switch"] {
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: -12px;
+  margin-left: -2px;
+}

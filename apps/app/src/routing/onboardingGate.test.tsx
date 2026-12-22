@@ -37,8 +37,8 @@ jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
   PlusJakartaSans_700Bold: 1,
   PlusJakartaSans_800ExtraBold: 1,
 }))
-jest.mock('../components/ui', () => ({
-  Loading: () => mockMarker('LOADING'),
+jest.mock('../components/auth/LaunchScreen', () => ({
+  LaunchScreen: () => mockMarker('LOADING'),
 }))
 jest.mock('../components/workouts/WorkoutSessionLayer', () => ({
   WorkoutSessionLayer: () => mockMarker('SESSION'),

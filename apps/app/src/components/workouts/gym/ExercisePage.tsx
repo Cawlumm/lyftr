@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import {
   bestSet, unitKnown, clampStep, displayToLbs, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
-  formatSet, lastSetFor, lastTimeWords, nextOpenExercise, cursorSet, restLabel, sessionSetEffort, metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setsBefore, setStep, shownTarget, trackingTypeOf, useTranslation,
+  formatSet, lastSetFor, lastTimeWords, nextOpenExercise, cursorSet, restLabel, sessionSetEffort, metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setsBefore, setStep, platesFor, shownTarget, trackingTypeOf, useTranslation,
   needsWeight, weightShort, againstLast, type ActiveSessionExercise, type ActiveSessionSet, type SetValues,
 } from '@lyftr/shared'
 import { AppText } from '../../ui'
@@ -384,7 +384,7 @@ export function ExercisePage({ list, wide, requests, notice, header, switcherRef
   const step = (field: SetField, delta: number) => {
     const s = rowsNow()[exIdx]?.sets[shown.setIdx]
     if (!s) return
-    const size = setStep(field, { equipment: row.exercise.equipment, unit, cardio: inputs.distance })
+    const size = setStep(field, { equipment: row.exercise.equipment, unit, cardio: inputs.distance, plates: platesFor(settings.weight_unit, useSettingsStore.getState().settings) })
     const by = delta * size
     const from = shownTarget(s)
     const duration = s.duration || from.target_duration || 0

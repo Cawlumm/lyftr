@@ -1,2 +1,2 @@
-// Native is always the phone layout; AuthScaffold.web.tsx adds the wide split.
+// One layout at every width; AuthStack draws it.
 export { AuthStack as AuthScaffold } from './AuthStack'

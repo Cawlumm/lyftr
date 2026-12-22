@@ -1,4 +1,5 @@
 import { i18n } from '../i18n'
+import type { PlateSet } from '../types'
 
 // Increments for the +/- stepper buttons, in *display* units — the caller has
 // already converted lbs↔kg, so 2.5 means "2.5 of whatever the user is reading".
@@ -30,20 +31,23 @@ export type StepField = 'weight' | 'reps' | 'distance' | 'duration'
 const BARBELLS = new Set(['barbell', 'e-z-curl-bar', 'e-z curl bar'])
 
 // The one place that says what a +/- press changes in a set, in the unit the person reads.
-// A weight step is what the equipment can really be loaded by: in pounds 5 on a bar or a
-// dumbbell (2.5 on a bar for someone who owns 1.25 plates), 2.5 on everything else; 2.5 kg
-// everywhere. Deliberately not the bodyweight step. `cardio` is a time that goes with a
+// A weight step is what the equipment can really be loaded by: on a bar, a pair of the smallest
+// plate the person owns (5 lb with 2.5 plates, 2.5 with 1.25); else in pounds 5 on a dumbbell and
+// 2.5 on everything else, and 2.5 kg everywhere. Deliberately not the bodyweight step. `cardio` is a time that goes with a
 // distance, which moves in bigger steps than a hold.
 export function setStep(
   field: StepField,
-  opts: { equipment?: string; unit?: string; cardio?: boolean; smallPlates?: boolean } = {},
+  opts: { equipment?: string; unit?: string; cardio?: boolean; smallPlates?: boolean; plates?: PlateSet } = {},
 ): number {
   if (field === 'reps') return REP_STEP
   if (field === 'distance') return 0.1
   if (field === 'duration') return opts.cardio ? 15 : 5
   const equipment = (opts.equipment ?? '').trim().toLowerCase()
+  const bar = BARBELLS.has(equipment)
+  const sizes = bar ? (opts.plates?.sizes ?? []).filter((size) => size > 0) : []
+  if (sizes.length) return +(2 * Math.min(...sizes)).toFixed(2)
   if (opts.unit === 'kg') return 2.5
-  if (BARBELLS.has(equipment)) return opts.smallPlates ? 2.5 : 5
+  if (bar) return opts.smallPlates ? 2.5 : 5
   return equipment === 'dumbbell' ? 5 : 2.5
 }
 

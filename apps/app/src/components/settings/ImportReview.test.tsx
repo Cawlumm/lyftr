@@ -36,7 +36,7 @@ afterEach(() => { run.mockReset(); previewCall.mockReset(); mockReplace.mockClea
 describe('ImportReview', () => {
   it('returns to Import & export when there is no draft', async () => {
     await render(<ImportReview />)
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/settings/data'))
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/settings/bring'))
   })
 
   it('shows the file, the three counts, the range and what will be imported', async () => {
@@ -190,7 +190,7 @@ describe('ImportReview', () => {
     expect(screen.queryByText('Choose the weight unit to continue.')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
-    expect(mockReplace).toHaveBeenCalledWith('/settings/data')
+    expect(mockReplace).toHaveBeenCalledWith('/settings/bring')
     expect(run).not.toHaveBeenCalled()
   })
 
@@ -230,7 +230,7 @@ describe('ImportReview', () => {
     expect(screen.queryByText(/still running/)).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Go back' }))
     expect(screen.getByText('The import is still running. Stay on this page until it finishes.')).toBeTruthy()
-    expect(mockReplace).not.toHaveBeenCalledWith('/settings/data')
+    expect(mockReplace).not.toHaveBeenCalledWith('/settings/bring')
     await act(async () => { finish({ imported: 3, skipped_duplicates: 0, created_exercises: 0, warnings: [] }) })
     await waitFor(() => expect(screen.getByText('Import finished')).toBeTruthy())
     expect(screen.queryByText(/still running/)).toBeNull()
@@ -284,7 +284,7 @@ describe('ImportReview', () => {
     expect(screen.getByText('2 drop sets were imported as normal sets')).toBeTruthy()
     expect(f.dispose).toHaveBeenCalled()
     expect(useImportDraft.getState().file).toBeNull()
-    expect(mockReplace).not.toHaveBeenCalledWith('/settings/data')
+    expect(mockReplace).not.toHaveBeenCalledWith('/settings/bring')
     await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'View workouts' })) })
     expect(mockReplace).toHaveBeenCalledWith('/workouts')
   })
