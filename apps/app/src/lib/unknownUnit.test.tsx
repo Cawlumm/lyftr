@@ -82,7 +82,7 @@ const claimsNothing = () => {
 }
 
 it.each([
-  ['Home', () => <Home />, 'Push day'],
+  ['Home', () => <Home />, 'Push'],
   ['the workout list', () => <Workouts />, 'Push day'],
   ['a workout', () => <WorkoutDetail />, 'Bench Press'],
   ['a program', () => <ProgramDetail />, 'PPL'],

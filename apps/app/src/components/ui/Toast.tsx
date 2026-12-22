@@ -10,6 +10,7 @@ import { DURATION } from '../../theme/motion'
 import { AppText } from './Typography'
 import { TOAST } from './objects/hues'
 import { interactive, TOUCH_MIN } from './interaction'
+import { useTabBarInset } from '../shell/barLayout'
 
 export type ToastVariant = 'default' | 'success' | 'brand' | 'warning' | 'error'
 
@@ -48,6 +49,7 @@ export function Toast({
   const { t } = useTranslation()
   const { brand, isDark } = useTheme()
   const { duration } = useMotion()
+  const barInset = useTabBarInset()
 
   // Armed once on mount — parent re-renders must not extend the window (0 disables).
   useEffect(() => {
@@ -88,6 +90,8 @@ export function Toast({
       entering={FadeInUp.duration(duration(DURATION.base))}
       exiting={FadeOutDown.duration(duration(DURATION.fast))}
       accessibilityRole="alert"
+      // Above the floating bar, where the page has one under it.
+      style={{ marginBottom: barInset }}
       className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}
     >
       <View className="min-h-14 flex-row items-center gap-3 rounded-3xl py-2 pl-5 pr-3 shadow-lg" style={{ backgroundColor: isDark ? TOAST.dark : TOAST.light }}>

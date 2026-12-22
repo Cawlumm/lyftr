@@ -28,15 +28,17 @@ for (const width of [390, 768, 1024, 1280, 1920]) {
     if (wide) {
       await expect(sidebar(page)).toBeVisible()
       await expect(page.getByRole('tablist')).toHaveCount(0)
-      await expect(nav(page).getByRole('link')).toHaveCount(5)
+      await expect(nav(page).getByRole('link')).toHaveCount(4)
       expect(box.x).toBeLessThan(40)
       const main = (await page.getByRole('main').boundingBox())!
       expect(main.x).toBeGreaterThanOrEqual(240)
     } else {
       await expect(sidebar(page)).toHaveCount(0)
-      await expect(page.getByRole('tablist')).toBeVisible()
-      expect(box.y + box.height).toBeGreaterThan(900 - 2)
-      expect(box.width).toBe(width)
+      // A capsule over the page, clear of the edges.
+      await expect(nav(page).getByRole('link')).toHaveCount(4)
+      expect(box.y + box.height).toBeGreaterThan(900 - 24)
+      expect(box.x).toBeGreaterThan(0)
+      expect(box.x + box.width).toBeLessThan(width)
     }
 
     if ([390, 768, 1280].includes(width)) {
@@ -56,12 +58,12 @@ test.describe('the sidebar', () => {
   })
 
   test('items are links with an href, and the current one is marked', async ({ page }) => {
-    const expected = [['Home', '/'], ['Workouts', '/workouts'], ['Programs', '/programs'], ['Nutrition', '/nutrition'], ['Weight', '/weight']]
+    const expected = [['Home', '/'], ['Train', '/programs'], ['Food', '/nutrition'], ['Progress', '/progress']]
     for (const [name, href] of expected) {
       await expect(navLink(page, name)).toHaveAttribute('href', href)
     }
     await expect(navLink(page, 'Home')).toHaveAttribute('aria-current', 'page')
-    await expect(navLink(page, 'Workouts')).not.toHaveAttribute('aria-current', 'page')
+    await expect(navLink(page, 'Train')).not.toHaveAttribute('aria-current', 'page')
   })
 
   test('keyboard only: the skip link comes first and moves focus to main; Tab walks the nav; Enter navigates', async ({ page }) => {
@@ -81,16 +83,16 @@ test.describe('the sidebar', () => {
     await expect(navLink(page, 'Home')).toBeFocused()
     expect(await navLink(page, 'Home').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid')
     await page.keyboard.press('Tab')
-    await expect(navLink(page, 'Workouts')).toBeFocused()
+    await expect(navLink(page, 'Train')).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/workouts$/)
-    await expect(navLink(page, 'Workouts')).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveURL(/\/programs$/)
+    await expect(navLink(page, 'Train')).toHaveAttribute('aria-current', 'page')
   })
 
   test('middle-click opens the link in a new tab and leaves this one where it was', async ({ page, context }) => {
     const [popup] = await Promise.all([
       context.waitForEvent('page'),
-      navLink(page, 'Programs').click({ button: 'middle' }),
+      navLink(page, 'Train').click({ button: 'middle' }),
     ])
     await popup.waitForLoadState()
     expect(new URL(popup.url()).pathname).toBe('/programs')
@@ -100,20 +102,20 @@ test.describe('the sidebar', () => {
 
   test('Back and Forward move between tabs, and the title follows', async ({ page }) => {
     await expect(page).toHaveTitle('Home · Lyftr')
-    await navLink(page, 'Workouts').click()
-    await expect(page).toHaveURL(/\/workouts$/)
-    await expect(page).toHaveTitle('Workouts · Lyftr')
-    await navLink(page, 'Weight').click()
-    await expect(page).toHaveURL(/\/weight$/)
-    await expect(page).toHaveTitle('Weight · Lyftr')
+    await navLink(page, 'Train').click()
+    await expect(page).toHaveURL(/\/programs$/)
+    await expect(page).toHaveTitle('Train · Lyftr')
+    await navLink(page, 'Progress').click()
+    await expect(page).toHaveURL(/\/progress$/)
+    await expect(page).toHaveTitle('Progress · Lyftr')
 
     await page.goBack()
-    await expect(page).toHaveURL(/\/workouts$/)
-    await expect(navLink(page, 'Workouts')).toHaveAttribute('aria-current', 'page')
-    await expect(page).toHaveTitle('Workouts · Lyftr')
+    await expect(page).toHaveURL(/\/programs$/)
+    await expect(navLink(page, 'Train')).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveTitle('Train · Lyftr')
     await page.goForward()
-    await expect(page).toHaveURL(/\/weight$/)
-    await expect(navLink(page, 'Weight')).toHaveAttribute('aria-current', 'page')
+    await expect(page).toHaveURL(/\/progress$/)
+    await expect(navLink(page, 'Progress')).toHaveAttribute('aria-current', 'page')
   })
 
   // The reason a click goes through the navigator rather than the href: following the URL would
@@ -123,7 +125,7 @@ test.describe('the sidebar', () => {
     await expect(nav(page)).toBeVisible()
     await navLink(page, 'Home').click()
     await expect(page).toHaveURL(url => new URL(url).pathname === '/')
-    await navLink(page, 'Workouts').click()
+    await navLink(page, 'Train').click()
     await expect(page).toHaveURL(/\/workouts\/new$/)
   })
 
@@ -162,17 +164,15 @@ test.describe('the sidebar', () => {
     expect((await axe()).violations).toEqual([])
   })
 
-  test('the session pill centres on the content area, not the window', async ({ page }) => {
+  test('a running workout is a line in the sidebar', async ({ page }) => {
     const session = JSON.stringify({ name: 'E2E Shell Session', started_at: new Date().toISOString(), exercises: [] })
     await page.addInitScript(s => window.localStorage.setItem('lyftr_active_session', s), session)
     await page.goto('/')
-    const pill = page.getByText('E2E Shell Session', { exact: true })
-    await expect(pill).toBeVisible()
-    const side = (await sidebar(page).boundingBox())!
-    const box = (await pill.locator('xpath=ancestor::*[contains(@class, "rounded-full")][1]').boundingBox())!
-    const contentCentre = side.x + side.width + (1280 - side.x - side.width) / 2
-    expect(Math.abs(box.x + box.width / 2 - contentCentre)).toBeLessThanOrEqual(2)
-    expect(box.y + box.height).toBeGreaterThan(800 - 60)
+    const line = sidebar(page).getByRole('button', { name: /^Back to E2E Shell Session, / })
+    await expect(line).toBeVisible()
+    await line.click()
+    await expect(page).toHaveURL(/\/workouts\/active$/)
+    await expect(line).toHaveCount(0)
   })
 
   // Last: it signs the browser context out (the worker's stored tokens are untouched).

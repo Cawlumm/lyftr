@@ -102,6 +102,11 @@ func (h *Handler) LogFood(c *gin.Context) {
 		return
 	}
 
+	if req.TZOffsetMinutes == nil {
+		off := h.tzOffsetMinutes(uid, req.LoggedAt)
+		req.TZOffsetMinutes = &off
+	}
+
 	f, created, err := h.s.Food.Create(uid, req, day)
 	if errors.Is(err, stores.ErrEntryDeleted) {
 		utils.Fail(c, utils.CodeEntryDeleted, nil)
@@ -156,7 +161,7 @@ func (h *Handler) UpdateFoodLog(c *gin.Context) {
 		return
 	}
 
-	f, err := h.s.Food.Update(uid, lid, req, day)
+	f, err := h.s.Food.Update(uid, lid, req, day, h.tzOffsetMinutes(uid, req.LoggedAt))
 	if err == sql.ErrNoRows {
 		utils.Fail(c, utils.CodeEntryNotFound, nil)
 		return

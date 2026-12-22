@@ -76,7 +76,7 @@ test.describe('Food', () => {
   // --- Diary --------------------------------------------------------------------------
 
   test('renders the Nutrition heading and a meal tag for each seeded meal', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Nutrition', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Food', exact: true })).toBeVisible()
     // Meals share one list on this screen (a tag per row) rather than four sections.
     for (const meal of ['breakfast', 'lunch', 'snacks']) {
       await expect(diaryRow(page, `${SEED_PREFIX}-${meal}`)).toBeVisible()
@@ -267,7 +267,7 @@ test.describe('Food', () => {
     await page.goto(`/nutrition/log?edit=${row.id}`)
     await page.getByRole('button', { name: 'Save changes' }).click()
     await page.waitForURL(isDiary)
-    await expect(page.getByRole('heading', { name: 'Nutrition', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Food', exact: true })).toBeVisible()
   })
 
   // --- Delete -------------------------------------------------------------------------

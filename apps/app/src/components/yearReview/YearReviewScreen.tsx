@@ -7,7 +7,6 @@ import { recapName, useTranslation } from '@lyftr/shared'
 import { AppText, ErrorState, Icon, Screen, SR_ONLY, Skeleton, Toast, interactive, touchTarget } from '../ui'
 import { WEB_BUTTON } from '../ui/interaction'
 import { AlertCircle, ChevronLeft, ChevronRight, Dumbbell, Share, X } from '../ui/icons'
-import { useSessionPillInset } from '../workouts/SessionPill'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useMotion } from '../../lib/useMotion'
@@ -122,7 +121,6 @@ export function YearReviewScreen({ year }: { year: number }) {
   const settingsFailed = useSettingsStore((s) => s.loadFailed)
   const displayName = useSettingsStore((s) => s.settings.display_name)
   const insets = useSafeAreaInsets()
-  const pill = useSessionPillInset()
   const { lg } = useBreakpoint()
   const { reduced } = useMotion()
   const pager = useRef<ScrollViewInstance>(null)
@@ -168,8 +166,7 @@ export function YearReviewScreen({ year }: { year: number }) {
     if (Math.abs(x - page * width) < 2) setIndex(Math.max(0, Math.min(total - 1, page)))
   }
 
-  const bottomGap = pill > 0 ? 72 : 0
-  const pad = { paddingBottom: Math.max(insets.bottom, 12) + 4 + (lg && Platform.OS === 'web' ? bottomGap : 0) }
+  const pad = { paddingBottom: Math.max(insets.bottom, 12) + 4 }
 
   if ((loading && !review) || (!settingsLoaded && !error)) {
     return (
@@ -209,7 +206,6 @@ export function YearReviewScreen({ year }: { year: number }) {
       <Header year={review.year} />
       <View
         className="flex-1 overflow-hidden rounded-3xl border border-surface-border bg-surface-raised"
-        style={bottomGap && !(lg && Platform.OS === 'web') ? { marginBottom: bottomGap } : undefined}
       >
         <ScrollView
           ref={pager}

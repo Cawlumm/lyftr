@@ -1343,3 +1343,130 @@ describe('onHistoryChanged', () => {
     expect(heard.mock.calls).toEqual([[undefined], [1], [1], [undefined], [undefined]])
   })
 })
+
+// Records what a client sends; every answer is an empty success.
+const recording = () => {
+  const seen: Array<{ method?: string; url?: string; data?: unknown; params?: unknown }> = []
+  const client = createClient(memStorage())
+  client.api.defaults.adapter = async (config: any) => {
+    seen.push({ method: config.method, url: config.url, data: config.data ? JSON.parse(config.data) : undefined, params: config.params })
+    return { data: { data: { ok: true } }, status: 200, statusText: '', headers: {}, config }
+  }
+  return { client, seen }
+}
+
+describe('programAPI one-part edits', () => {
+  it('sends each change to its own route', async () => {
+    const { client, seen } = recording()
+    const p = client.programAPI
+    await p.updateInfo(1, { name: 'N' })
+    await p.orderDays(1, [3, 2])
+    await p.addDay(1, { client_id: 'c', copy_of: 2 })
+    await p.updateDay(1, 2, { is_rest_day: true })
+    await p.removeDay(1, 2)
+    await p.addExercises(1, 2, { exercises: [{ exercise_id: 5 }] })
+    await p.updateExercise(1, 2, 3, { sets: [{ id: 4, target_reps: 8 }] })
+    await p.removeExercise(1, 2, 3)
+    await p.orderExercises(1, 2, [{ id: 3, superset_group: null }])
+    await p.restoreDay(1, 2)
+    await p.restoreExercise(1, 2, 3)
+    expect(seen.map((s) => [s.method, s.url, s.data])).toEqual([
+      ['patch', '/programs/1', { name: 'N' }],
+      ['put', '/programs/1/day-order', { ids: [3, 2] }],
+      ['post', '/programs/1/days', { client_id: 'c', copy_of: 2 }],
+      ['patch', '/programs/1/days/2', { is_rest_day: true }],
+      ['delete', '/programs/1/days/2', undefined],
+      ['post', '/programs/1/days/2/exercises', { exercises: [{ exercise_id: 5 }] }],
+      ['patch', '/programs/1/days/2/exercises/3', { sets: [{ id: 4, target_reps: 8 }] }],
+      ['delete', '/programs/1/days/2/exercises/3', undefined],
+      ['put', '/programs/1/days/2/order', { exercises: [{ id: 3, superset_group: null }] }],
+      ['post', '/programs/1/days/2/restore', undefined],
+      ['post', '/programs/1/days/2/exercises/3/restore', undefined],
+    ])
+  })
+})
+
+describe('statsAPI.progress', () => {
+  it('reads /stats/progress for the day given, with the reader\'s language', async () => {
+    const seen: any[] = []
+    const client = createClient(memStorage(), { getLocale: () => 'es' })
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push([config.url, config.params])
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    await client.statsAPI.progress('2026-05-01')
+    expect(seen).toEqual([['/stats/progress', { date: '2026-05-01', locale: 'es' }]])
+  })
+})
+
+describe('foodAPI usual and own foods', () => {
+  it('reads for the day and hour given, removes an own food, and files an entry with its offset', async () => {
+    const { client, seen } = recording()
+    await client.foodAPI.usual('2026-05-10', 8)
+    await client.foodAPI.deleteOwn(4)
+    await client.foodAPI.log({ name: 'Rice', meal: 'lunch', own: true, logged_at: '2026-05-10T12:00:00Z', logged_on: '2026-05-10', tz_offset_minutes: 0 })
+    await client.foodAPI.log({ name: 'Rice', meal: 'lunch', logged_at: '2026-05-10T12:00:00Z' })
+    expect(seen.map((s) => [s.method, s.url, s.params])).toEqual([
+      ['get', '/food/usual', { date: '2026-05-10', hour: 8 }],
+      ['delete', '/food/own/4', undefined],
+      ['post', '/food', undefined],
+      ['post', '/food', undefined],
+    ])
+    expect(seen[2].data).toMatchObject({ own: true, tz_offset_minutes: 0 })
+    expect((seen[3].data as any).tz_offset_minutes).toBe(-new Date('2026-05-10T12:00:00Z').getTimezoneOffset())
+  })
+})
+
+describe('workoutAPI one-part edits', () => {
+  it('sends each change to its own route and counts as a change to history', async () => {
+    const heard = jest.fn()
+    const seen: any[] = []
+    const client = createClient(memStorage(), { onHistoryChanged: heard })
+    client.api.defaults.adapter = async (config: any) => {
+      seen.push([config.method, config.url, config.data ? JSON.parse(config.data) : undefined])
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    const w = client.workoutAPI
+    await w.updateInfo(7, { started_at: '2026-05-01T12:00:00Z' })
+    await w.updateInfo(7, { name: 'N' })
+    await w.addSet(7, 3, { reps: 5 })
+    await w.updateSet(7, 9, { weight: 100 })
+    await w.removeSet(7, 9)
+    expect(seen).toEqual([
+      ['patch', '/workouts/7', { started_at: '2026-05-01T12:00:00Z', tz_offset_minutes: -new Date('2026-05-01T12:00:00Z').getTimezoneOffset() }],
+      ['patch', '/workouts/7', { name: 'N' }],
+      ['post', '/workouts/7/exercises/3/sets', { reps: 5 }],
+      ['patch', '/workouts/7/sets/9', { weight: 100 }],
+      ['delete', '/workouts/7/sets/9', undefined],
+    ])
+    expect(heard.mock.calls).toEqual([[7], [7], [7], [7], [7]])
+  })
+})
+
+describe('bests, summaries and rounds', () => {
+  it('reads each from its own route', async () => {
+    const { client, seen } = recording()
+    await client.statsAPI.bests('2026-06-30')
+    await client.workoutAPI.summaries({ from: '2026-06-01', to: '2026-06-30', limit: 400 })
+    await client.workoutAPI.summary(7)
+    await client.programAPI.rounds(3, { offset: 12 })
+    expect(seen.map((s) => [s.method, s.url, s.params])).toEqual([
+      ['get', '/stats/bests', { date: '2026-06-30' }],
+      ['get', '/workouts/summaries', { from: '2026-06-01', to: '2026-06-30', limit: 400 }],
+      ['get', '/workouts/7/summary', undefined],
+      ['get', '/programs/3/rounds', { offset: 12 }],
+    ])
+  })
+
+  it('asks for exercise names in the reader\'s language', async () => {
+    const urls: any[] = []
+    const client = createClient(memStorage(), { getLocale: () => 'es' })
+    client.api.defaults.adapter = async (config: any) => {
+      urls.push(config.params)
+      return { data: { data: {} }, status: 200, statusText: '', headers: {}, config }
+    }
+    await client.statsAPI.bests()
+    await client.workoutAPI.summaries()
+    expect(urls).toEqual([{ locale: 'es' }, { locale: 'es' }])
+  })
+})

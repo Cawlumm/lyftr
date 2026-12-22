@@ -3,7 +3,9 @@ import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Scrol
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import Animated, { LinearTransition } from 'react-native-reanimated'
 import { haptic } from '../../../src/lib/haptics'
-import { format, subDays, addDays } from 'date-fns'
+import { format } from 'date-fns/format'
+import { subDays } from 'date-fns/subDays'
+import { addDays } from 'date-fns/addDays'
 import {
   CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CloudOff, Flame, Plus, Utensils,
 } from '../../../src/components/ui/icons'
@@ -24,7 +26,7 @@ import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
 import { useTheme } from '../../../src/theme/useTheme'
 import { semanticInk } from '../../../src/theme/theme'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 const HISTORY_PERIODS = ['7d', '30d', '90d'] as const
 type HistoryPeriod = typeof HISTORY_PERIODS[number]
@@ -68,7 +70,7 @@ const mealForNow = (): Meal => {
 }
 
 export default function Nutrition() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { colors, brand, accent, isDark } = useTheme()
   const { width: windowWidth } = useWindowDimensions()
@@ -288,7 +290,7 @@ export default function Nutrition() {
     return (
       <Screen>
         <View className="flex-1 gap-4 pt-4">
-          <PageHeader title={t('food.page.title')} subtitle={t('food.page.subtitle')} />
+          <PageHeader title={t('nav.food')} />
           {/* Local, so they never wait for the server: what was saved here shows even when the list cannot load. */}
           {pendingFood.length ? (
             <View>
@@ -382,8 +384,7 @@ export default function Nutrition() {
 
   const header = (
     <PageHeader
-      title={t('food.page.title')}
-      subtitle={t('food.page.subtitle')}
+      title={t('nav.food')}
       action={<IconButton icon={Plus} variant="solid" size="md" label={t('food.diary.logFood')} onPress={() => openLog(mealForNow())} />}
     />
   )
@@ -605,7 +606,7 @@ export default function Nutrition() {
     // totals column can stick beside it (position: sticky needs a plain scroll parent).
     return (
       <Screen maxWidth="wide">
-        <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+        <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
           <View className="gap-6 pt-4">
             {header}
             <View className="flex-row items-center justify-between gap-6">
@@ -644,7 +645,7 @@ export default function Nutrition() {
         keyExtractor={(e) => e.key}
         itemLayoutAnimation={reduced ? undefined : LinearTransition.duration(base)}
         style={scrollBleed} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 + pillInset }}
+        contentContainerStyle={{ paddingBottom: 32 + barInset }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onEndReached={loadMoreFood}

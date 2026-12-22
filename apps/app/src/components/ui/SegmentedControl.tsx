@@ -1,6 +1,6 @@
 import { Platform, Pressable, Text, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { COMPACT_MAX_FONT_SCALE, touchTarget } from './interaction'
+import { COMPACT_MAX_FONT_SCALE, TOUCH_MIN, touchTarget } from './interaction'
 
 interface Option<T extends string> {
   value: T
@@ -17,11 +17,13 @@ interface Props<T extends string> {
   disabled?: boolean
 }
 
-// `box` is the segment's smallest size, which the tap area is padded out from (a segment is
-// flex-1, so its width is whatever the row gives it; sm rows of three come to about 38px).
-const ITEM: Record<'sm' | 'md', { item: string; text: string; box: [number, number] }> = {
-  sm: { item: 'min-h-9 py-1.5', text: 'text-[14px]', box: [38, 36] },
-  md: { item: 'min-h-11 py-2', text: 'text-[15px]', box: [44, 44] },
+// `height` is the drawn pill's, which the tap area is padded out from, up and down only: the
+// segments touch, so padding sideways would lay one's tap area over its neighbour's. For the same
+// reason the row has no gap or side padding of its own, which leaves each segment all the width
+// there is (three in 132px come to 44), and its border is drawn over nothing.
+const ITEM: Record<'sm' | 'md', { item: string; text: string; height: number }> = {
+  sm: { item: 'min-h-9 py-1.5', text: 'text-[14px]', height: 36 },
+  md: { item: 'min-h-11 py-2', text: 'text-[15px]', height: TOUCH_MIN },
 }
 
 // One of two to four: a pill, the picked segment filled like the main button. Generic over the value type so `onChange` stays
@@ -35,9 +37,10 @@ export function SegmentedControl<T extends string>({
   disabled = false,
 }: Props<T>) {
   const s = ITEM[size]
-  const hit = touchTarget(...s.box)
+  const hit = touchTarget(TOUCH_MIN, s.height)
   return (
-    <View className={`flex-row gap-0.5 rounded-full border border-surface-border bg-surface-raised/70 p-0.5 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
+    <View className={`flex-row py-0.5 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
+      <View pointerEvents="none" className="absolute inset-0 rounded-full border border-surface-border bg-surface-raised/70" />
       {options.map((opt) => {
         const active = opt.value === value
         return (
@@ -60,7 +63,7 @@ export function SegmentedControl<T extends string>({
             className={`flex-1 ${active ? '' : 'active:opacity-70'} ${hit.outer}`}
           >
             <View
-              className={`items-center justify-center rounded-full px-2 ${s.item} ${
+              className={`mx-0.5 items-center justify-center rounded-full px-1.5 ${s.item} ${
                 active ? 'bg-cta' : 'group-hover/hit:bg-surface-muted'
               } ${hit.inner}`}
             >

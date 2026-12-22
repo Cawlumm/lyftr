@@ -1,4 +1,4 @@
-import { dayToInstant, uuidV4, type FoodOutboxEntry, type LogOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
+import { dayToInstant, foodInstant, utcOffsetMinutes, uuidV4, type FoodOutboxEntry, type LogOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
 import { useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 import { runQueuedSave, type QueuedSave } from './queuedSave'
 
@@ -47,12 +47,15 @@ export async function saveWeightLog({ weight, notes, day, replaces }: Common & {
 
 export async function saveFoodLog({ food, meal, day, replaces }: Common & { food: Record<string, any>; meal: string }) {
   const { client_id, fields } = base(day)
+  // The time of day too, and the offset it was taken at, frozen with the rest.
+  const logged_at = foodInstant(day)
+  const at = { ...fields, logged_at, tz_offset_minutes: utcOffsetMinutes(logged_at) }
   const entry: FoodOutboxEntry = {
     ...queued(),
     kind: 'food.log',
     client_id,
     ...identity(),
-    payload: { ...food, meal, ...fields } as FoodOutboxEntry['payload'],
+    payload: { name: food.name, ...food, meal, ...at },
   }
   return save(entry, replaces)
 }

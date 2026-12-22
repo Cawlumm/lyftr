@@ -39,14 +39,17 @@ func TestExportCoversEveryColumnOfTheStructTables(t *testing.T) {
 			"client_id":           "server-side duplicate detection for a retried save",
 		}},
 		{"workout_exercises", ExportWorkoutExercise{}, map[string]string{"id": "server row id", "workout_id": parentKey, "exercise_id": "written as the exercise ref"}},
-		{"sets", ExportSet{}, map[string]string{"id": "server row id", "workout_exercise_id": parentKey}},
+		{"sets", ExportSet{}, map[string]string{"id": "server row id", "workout_exercise_id": parentKey, "client_id": "server-side duplicate detection for a retried add"}},
 		{"programs", ExportProgram{}, map[string]string{
 			"user_id":   "the caller's own id",
 			"client_id": "server-side duplicate detection for a retried starter plan",
 		}},
-		{"program_days", ExportProgramDay{}, map[string]string{"program_id": parentKey}},
+		{"program_days", ExportProgramDay{}, map[string]string{"program_id": parentKey, "client_id": "server-side duplicate detection for a retried add",
+			"removed_at": "removed rows are left out of the file"}},
 		{"program_exercises", ExportProgramExercise{}, map[string]string{
 			"id": "server row id", "program_id": parentKey, "program_day_id": parentKey, "exercise_id": "written as the exercise ref",
+			"client_id":  "server-side duplicate detection for a retried add",
+			"removed_at": "removed rows are left out of the file", "removed_with": "bookkeeping for a restore",
 		}},
 		{"program_sets", ExportProgramSet{}, map[string]string{"id": "server row id", "program_exercise_id": parentKey}},
 		{"exercise_tracking_overrides", ExportTrackingOverride{}, map[string]string{

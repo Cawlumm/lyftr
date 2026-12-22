@@ -24,6 +24,7 @@ import { useBreakpoint } from '../../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../../src/lib/useMotion'
 import { useTheme } from '../../../../src/theme/useTheme'
 import { useDisplayUnit } from '../../../../src/lib/useUnitKnown'
+import { useTabBarInset } from '../../../../src/components/shell/barLayout'
 
 // Edit-form shape. Mobile is a superset of web's edit form: it lets you correct the
 // workout's `date` (local YYYY-MM-DD) and per-exercise `rest_seconds` too. Weights/
@@ -53,6 +54,7 @@ const KEYPAD_DONE_ID = 'workout-edit-keypad-done'
 
 
 export default function EditWorkout() {
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { id } = useLocalSearchParams<{ id: string }>()
   const settings = useSettingsStore((s) => s.settings)
@@ -418,7 +420,7 @@ export default function EditWorkout() {
 
       {/* Sticky footer actions — Save stays reachable however long the form grows.
           -mx-5 lets the divider span edge-to-edge past Screen's px-5. */}
-      <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`}>
+      <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`} style={{ marginBottom: barInset }}>
         <Button title={t('common.cancel')} variant="secondary" className={wide ? 'min-w-32' : 'flex-1'} onPress={goBack} />
         <Button title={t('common.saveChanges')} className={wide ? 'min-w-40' : 'flex-1'} onPress={handleSubmit} loading={save.busy} />
       </View>

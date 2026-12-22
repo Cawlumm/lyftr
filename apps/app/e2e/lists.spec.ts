@@ -137,8 +137,10 @@ test('the exercise browser is a three-column grid at 1280 and its rows are links
   await open(page, '/workouts/exercises', 1280)
   const links = page.locator('a[href^="/workouts/exercise/"]').locator('visible=true')
   await expect(links.first()).toBeVisible()
-  const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!))
-  expect(Math.abs(boxes[0].y - boxes[2].y)).toBeLessThanOrEqual(1)
+  const read = () => Promise.all([0, 1, 2, 3].map(async (i) => (await links.nth(i).boundingBox())!))
+  // The columns follow the measured width, so the first frame can still be one column.
+  await expect.poll(async () => { const b = await read(); return Math.abs(b[0].y - b[2].y) }).toBeLessThanOrEqual(1)
+  const boxes = await read()
   expect(boxes[3].y).toBeGreaterThan(boxes[0].y + boxes[0].height)
 })
 
@@ -158,7 +160,7 @@ test('the exercise detail is two columns at 1280', async ({ page }) => {
 test.describe('exercise browser URL', () => {
   test('search and filters are written to the URL and survive a reload', async ({ page }) => {
     await open(page, '/workouts', 1280)
-    await page.getByRole('link', { name: 'Browse exercises' }).click()
+    await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).click()
     await expect(page).toHaveURL(/\/workouts\/exercises/)
     const search = page.getByPlaceholder('Search exercises…').locator('visible=true')
     await search.fill('curl')
@@ -177,7 +179,7 @@ test.describe('exercise browser URL', () => {
 
   test('filter changes replace the history entry, so Back returns to the workouts list', async ({ page }) => {
     await open(page, '/workouts', 1280)
-    await page.getByRole('link', { name: 'Browse exercises' }).click()
+    await page.getByRole('button', { name: 'Exercises', exact: true }).filter({ visible: true }).click()
     const search = page.getByPlaceholder('Search exercises…').locator('visible=true')
     await search.fill('row')
     await expect(page).toHaveURL(/[?&]q=row/)

@@ -10,13 +10,14 @@ import {
 import { uiMessage, useAsyncAction, mergePendingWeights, daysAgoStr, displayWeight, todayStr, weightError, weightShort, type WeightLog, type WeightOutboxEntry, type WeightStats, entryDay, dayToLocalDate, shownWeight, formatDay, formatDate, formatNumber, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
   AppText, BarbellBroken, Button, Card, DateInput, EmptyState, ErrorState, Field, Label, NumberField, KeyboardDoneAccessory, RequiredLegend,
-  KEYBOARD_DONE_ID, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile, Toast,
+  KEYBOARD_DONE_ID, Screen, scrollBleed, SegmentedControl, Skeleton, StatFailure, StepperTile, Toast,
 } from '../../../src/components/ui'
 import { ExerciseHistoryChart, type ChartPoint } from '../../../src/components/workouts/ExerciseHistoryChart'
 import { WeightEntryRow } from '../../../src/components/weight/WeightEntryRow'
 import { RemovableRow, useRemoval } from '../../../src/components/ui/RemovableRow'
 import { useMotion } from '../../../src/lib/useMotion'
 import { PendingLogRow } from '../../../src/components/uploads/PendingLogRow'
+import { ProgressHeader } from '../../../src/components/shell/TabHeader'
 import { WeightSkeleton } from '../../../src/components/weight/WeightSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
 import { useWeightEntry } from '../../../src/lib/useWeightEntry'
@@ -28,7 +29,7 @@ import { saveWeightLog } from '../../../src/lib/saveLog'
 import { semanticInk, trendInk } from '../../../src/theme/theme'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { WeighInField } from '../../../src/components/weight/WeighInField'
 
 const PERIODS = ['7d', '30d', '90d', 'All'] as const
@@ -46,7 +47,7 @@ type HistoryRow =
   | { kind: 'pending'; key: string; entry: WeightOutboxEntry }
 
 export default function Weight() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t, i18n } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -394,7 +395,7 @@ export default function Weight() {
     return (
       <Screen maxWidth={wide ? 'wide' : undefined}>
         <View className="flex-1 gap-5 py-4">
-          <PageHeader title={t('weight.title')} subtitle={t('weight.subtitle')} />
+          <ProgressHeader part="body" />
           <ErrorState
             size="page"
             title={t('weight.loadFailed')}
@@ -408,9 +409,8 @@ export default function Weight() {
   }
 
   const header = (
-    <PageHeader
-      title={t('weight.title')}
-      subtitle={t('weight.subtitle')}
+    <ProgressHeader
+      part="body"
       action={wUnit ? (
         <View className="flex-row items-center gap-1.5 rounded-full border border-brand-500/25 bg-brand-500/10 px-3 py-1">
           <Calendar size={12} color={accent} />
@@ -660,7 +660,7 @@ export default function Weight() {
         <ScrollView
           ref={scrollRef}
           style={scrollBleed} showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 32 + pillInset }}
+          contentContainerStyle={{ paddingBottom: 32 + barInset }}
           onScroll={onScroll}
           scrollEventThrottle={100}
           onContentSizeChange={(_, h) => setContent({ height: h, rows: items.length })}
@@ -717,7 +717,7 @@ export default function Weight() {
         keyExtractor={(r) => r.key}
         itemLayoutAnimation={reduced ? undefined : LinearTransition.duration(base)}
         style={scrollBleed} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 + pillInset }}
+        contentContainerStyle={{ paddingBottom: 32 + barInset }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onEndReached={loadMore}

@@ -186,11 +186,11 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     '/': {
       path: () => '/',
       ready: async page => {
-        await expect(page.getByTestId('home-next').getByText(/^Next workout/)).toBeVisible()
-        await expect(page.getByText('Muscle balance', { exact: true })).toBeVisible()
-        await expect(page.getByText(/7d · ↓/).first()).toBeVisible()
+        await expect(page.getByTestId('home-rack')).toBeVisible()
+        await expect(page.getByText(/in 7 days/).first()).toBeVisible()
       },
     },
+    '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText('Muscle balance', { exact: true })).toBeVisible() } },
     '/workouts': { path: () => '/workouts', ready: async page => { await expect(page.getByText(SEED_WORKOUT).first()).toBeVisible() } },
     '/programs': { path: () => '/programs', ready: async page => { await expect(page.getByText(SEED_PROGRAM).first()).toBeVisible() } },
     '/nutrition': {
@@ -252,11 +252,11 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           await startNewLifter(request, user.token)
           await signInAs(page, user)
           await page.goto('/')
-          await expect(page.getByTestId('home-next').getByText('Your first workout')).toBeVisible()
+          await expect(page.getByTestId('home-next').getByText(/^Your first workout\./)).toBeVisible()
           await expect(page.getByTestId('home-track')).toBeVisible()
           expect(await violations(page), 'Home').toEqual([])
 
-          await page.getByRole('button', { name: /^Start .+ now$/ }).click()
+          await page.getByRole('button', { name: /^Start / }).first().click()
           await expect(page.getByRole('button', { name: /^How to do it, / })).toBeVisible()
           await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
           expect(await violations(page), 'the running workout').toEqual([])

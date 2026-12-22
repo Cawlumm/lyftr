@@ -1,4 +1,5 @@
-import { format } from 'date-fns'
+// One module per function: the package's index brings all of its functions into the web bundle.
+import { format } from 'date-fns/format'
 import { es } from 'date-fns/locale/es'
 import type { Locale } from 'date-fns'
 import type en from '../i18n/locales/en.json'
@@ -88,6 +89,17 @@ export const dayToInstant = (yyyyMmDd: string, previousIso?: string): string => 
     valid ? prev.getSeconds() : 0,
     0,
   ).toISOString()
+}
+
+/**
+ * The instant to save a food entry with. Its time of day is what "usually eaten at this hour"
+ * reads, so it is the real one when that is known: now, for an entry filed today; what the entry
+ * already has, when an edit leaves its day alone. Otherwise {@link dayToInstant}: the entry's old
+ * clock time on the new day, or noon, which the server reads as "time unknown".
+ */
+export const foodInstant = (day: string, was?: { logged_at: string; day: string }): string => {
+  if (was) return was.day === day ? was.logged_at : dayToInstant(day, was.logged_at)
+  return day === todayStr() ? new Date().toISOString() : dayToInstant(day)
 }
 
 /**

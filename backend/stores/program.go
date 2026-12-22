@@ -72,12 +72,8 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 		}
 		programs[i].Days = days
 	}
-	idxByID, err := s.currentDayIndex(uid, programs)
-	if err != nil {
+	if err := s.roundProgress(uid, programs); err != nil {
 		return nil, err
-	}
-	for i := range programs {
-		programs[i].CurrentDayIndex = idxByID[programs[i].ID]
 	}
 	if err := s.loadDueSteps(programs, locale); err != nil {
 		return nil, err
@@ -168,11 +164,11 @@ func (s *ProgramStore) hydrate(p *models.Program, locale string) error {
 		return err
 	}
 	p.Days = days
-	idxByID, err := s.currentDayIndex(p.UserID, []models.Program{{ID: p.ID, Days: days}})
-	if err != nil {
+	one := []models.Program{{ID: p.ID, Days: days}}
+	if err := s.roundProgress(p.UserID, one); err != nil {
 		return err
 	}
-	p.CurrentDayIndex = idxByID[p.ID]
+	p.CurrentDayIndex, p.DoneDayIDs = one[0].CurrentDayIndex, one[0].DoneDayIDs
 	return nil
 }
 
@@ -244,11 +240,11 @@ func (s *ProgramStore) currentDayIndex(uid int64, programs []models.Program) (ma
 			       w.id AS anchor_wid, w.started_at AS anchor_started_at
 			FROM workouts w
 			JOIN program_days pd ON pd.id = w.program_day_id
-			WHERE w.user_id = ? AND pd.is_rest_day = 0 AND w.program_id IN (` + idsCSV + `)
+			WHERE w.user_id = ? AND pd.is_rest_day = 0 AND pd.removed_at IS NULL AND w.program_id IN (` + idsCSV + `)
 			  AND NOT EXISTS (
 				SELECT 1 FROM workouts w2
 				JOIN program_days pd2 ON pd2.id = w2.program_day_id
-				WHERE w2.user_id = w.user_id AND w2.program_id = w.program_id AND pd2.is_rest_day = 0
+				WHERE w2.user_id = w.user_id AND w2.program_id = w.program_id AND pd2.is_rest_day = 0 AND pd2.removed_at IS NULL
 				  AND (w2.started_at > w.started_at OR (w2.started_at = w.started_at AND w2.id > w.id))
 			  )
 		)
@@ -423,11 +419,20 @@ func (s *ProgramStore) Update(uid, id int64, req models.CreateProgramRequest, lo
 				continue
 			}
 			kept[dayID] = true
+			var wasRest bool
+			if err := tx.QueryRow(`SELECT is_rest_day FROM program_days WHERE id = ?`, dayID).Scan(&wasRest); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(
 				`UPDATE program_days SET order_index = ?, is_rest_day = ?, name = ? WHERE id = ?`,
 				i, day.IsRestDay, day.Name, dayID,
 			); err != nil {
 				return err
+			}
+			// A day that stays a rest day keeps what it holds out of sight: the app's undo of
+			// "rest day" needs it, and this request never saw it.
+			if wasRest && day.IsRestDay {
+				continue
 			}
 			exercises := day.Exercises
 			if req.LegacySupersets && !day.IsRestDay {
@@ -436,7 +441,11 @@ func (s *ProgramStore) Update(uid, id int64, req models.CreateProgramRequest, lo
 					return err
 				}
 			}
-			if _, err := tx.Exec(`DELETE FROM program_exercises WHERE program_day_id = ?`, dayID); err != nil {
+			// Exercises removed on their own are left to be restored.
+			if err := forgetProgramRows(tx, uid, "program_exercises", "program_day_id = ? AND removed_at IS NULL", dayID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM program_exercises WHERE program_day_id = ? AND removed_at IS NULL`, dayID); err != nil {
 				return err
 			}
 			if day.IsRestDay {
@@ -467,6 +476,12 @@ func (s *ProgramStore) Update(uid, id int64, req models.CreateProgramRequest, lo
 			if err := dropDayLinkage(tx, dayID); err != nil {
 				return err
 			}
+			if err := forgetProgramRows(tx, uid, "program_exercises", "program_day_id = ?", dayID); err != nil {
+				return err
+			}
+			if err := forgetProgramRows(tx, uid, "program_days", "id = ?", dayID); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(`DELETE FROM program_days WHERE id = ?`, dayID); err != nil {
 				return err
 			}
@@ -490,7 +505,7 @@ func dropDayLinkage(tx *sql.Tx, dayID int64) error {
 
 // dayIDsInOrder returns a program's existing day row ids in cycle order, within tx.
 func dayIDsInOrder(tx *sql.Tx, programID int64) ([]int64, error) {
-	rows, err := tx.Query(`SELECT id FROM program_days WHERE program_id = ? ORDER BY order_index`, programID)
+	rows, err := tx.Query(`SELECT id FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index`, programID)
 	if err != nil {
 		return nil, err
 	}
@@ -564,7 +579,7 @@ func suggestTargetsTx(tx *sql.Tx, uid, programID int64, sets []ProgressInput) (s
 			`SELECT ps.target_reps, ps.target_weight, ps.suggested_reps, ps.suggested_weight
 			 FROM program_sets ps
 			 JOIN program_exercises pe ON pe.id = ps.program_exercise_id
-			 WHERE ps.id = ? AND pe.program_id = ?`,
+			 WHERE ps.id = ? AND pe.program_id = ? AND `+liveProgramExercise,
 			in.ProgramSetID, programID,
 		).Scan(&curReps, &curWeight, &sugReps, &sugWeight)
 		if err == sql.ErrNoRows {
@@ -708,7 +723,7 @@ func insertProgramDay(tx *sql.Tx, programID int64, orderIndex int, day models.Cr
 // A new day has nothing stored, so it is never called for one.
 func carryProgramSupersets(tx *sql.Tx, dayID int64, exercises []models.CreateProgramExerciseReq) ([]models.CreateProgramExerciseReq, error) {
 	prevIDs, prevGroups, err := storedSupersetGroups(tx,
-		`SELECT exercise_id, superset_group FROM program_exercises WHERE program_day_id = ? ORDER BY order_index`, dayID)
+		`SELECT exercise_id, superset_group FROM program_exercises WHERE program_day_id = ? AND removed_at IS NULL ORDER BY order_index`, dayID)
 	if err != nil {
 		return nil, err
 	}
@@ -759,11 +774,10 @@ func insertProgramExercises(tx *sql.Tx, programID, dayID int64, exercises []mode
 	return nil
 }
 
-// loadDays scans + closes the parent cursor BEFORE loading each day's exercises
-// (#36 — same close-then-load discipline as loadExercises/loadSets below).
-func (s *ProgramStore) loadDays(programID int64, locale string, instructions bool) ([]models.ProgramDay, error) {
+// dayRows reads a program's days without their exercises, in order.
+func (s *ProgramStore) dayRows(programID int64) ([]models.ProgramDay, error) {
 	rows, err := s.db.Query(
-		`SELECT id, program_id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index`,
+		`SELECT id, program_id, order_index, is_rest_day, name, COALESCE(client_id, '') FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index`,
 		programID,
 	)
 	if err != nil {
@@ -773,7 +787,7 @@ func (s *ProgramStore) loadDays(programID int64, locale string, instructions boo
 	for rows.Next() {
 		var d models.ProgramDay
 		var isRest int
-		if err := rows.Scan(&d.ID, &d.ProgramID, &d.OrderIndex, &isRest, &d.Name); err != nil {
+		if err := rows.Scan(&d.ID, &d.ProgramID, &d.OrderIndex, &isRest, &d.Name, &d.ClientID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -785,6 +799,16 @@ func (s *ProgramStore) loadDays(programID int64, locale string, instructions boo
 		return nil, err
 	}
 	rows.Close()
+	return days, nil
+}
+
+// loadDays scans + closes the parent cursor BEFORE loading each day's exercises
+// (#36 — same close-then-load discipline as loadExercises/loadSets below).
+func (s *ProgramStore) loadDays(programID int64, locale string, instructions bool) ([]models.ProgramDay, error) {
+	days, err := s.dayRows(programID)
+	if err != nil {
+		return nil, err
+	}
 
 	for i := range days {
 		if days[i].IsRestDay {
@@ -808,10 +832,10 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
 		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
-		        `+trackCols+`
+		        `+trackCols+`, COALESCE(pe.client_id, '')
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
-		 WHERE pe.program_day_id = ? ORDER BY pe.order_index`,
+		 WHERE pe.program_day_id = ? AND pe.removed_at IS NULL ORDER BY pe.order_index`,
 		append(joinArgs, dayID)...,
 	)
 	if err != nil {
@@ -826,7 +850,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
 			&pe.Exercise.Name, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
-			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden,
+			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden, &pe.ClientID,
 		); err != nil {
 			rows.Close()
 			return nil, err

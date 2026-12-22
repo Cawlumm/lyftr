@@ -1,0 +1,102 @@
+import {
+  addDays, dayAfter, nextWorkoutDay, plannedDaysThisWeek, weekStartOf, workoutDay,
+  type Program, type ProgramDay, type Workout,
+} from '@lyftr/shared'
+import type { HomeNext } from './homeNext'
+
+// The week as Home draws it and talks about it: a peg for each day, a plate for each working set.
+export interface RackDay {
+  day: string
+  /** `plan` is today's, `later` a day still to come, `none` a day with nothing on it. */
+  how: 'done' | 'plan' | 'later' | 'none'
+  /** Plates per exercise, bottom up. */
+  groups: number[]
+  /** How many of each group are done, while the workout runs. */
+  filled?: number[]
+  /** The workout a done peg opens; unset for one still waiting on the phone. */
+  workoutId?: number
+  /** Saved on this phone, not on the server yet. */
+  queued?: boolean
+}
+
+// A program's sets carry no warm-up mark, a logged workout's do.
+export const workingSets = (exercises: { sets?: object[] | null }[] | null | undefined): number[] =>
+  (exercises ?? []).map((e) => (e.sets ?? []).filter((s) => !(s as { is_warmup?: boolean }).is_warmup).length).filter((n) => n > 0)
+
+export interface WeekOfRack {
+  today: string
+  /** Finished workouts the server has. */
+  listed: Workout[]
+  /** Finished workouts waiting to upload, shaped as the server's. */
+  queued: Workout[]
+  /** The plan's next workout, if there is a plan. */
+  plan: { program: Program; day: ProgramDay } | null
+  /** 0 or unset when never said. */
+  daysPerWeek?: number
+  /** The running workout: sets per exercise, and how many of them are ticked. */
+  live?: { groups: number[]; filled: number[] } | null
+}
+
+export function rackWeek({ today, listed, queued, plan, daysPerWeek, live }: WeekOfRack): RackDay[] {
+  const monday = weekStartOf(today)
+  const all = [...listed, ...queued]
+  const trained = all.map(workoutDay)
+
+  // The days still to train this week, each with its turn of the program.
+  const ahead = !plan ? [] : daysPerWeek
+    ? plannedDaysThisWeek({ daysPerWeek, trained, today })
+    // Without a number of days there is only today to speak of.
+    : trained.includes(today) ? [] : [today]
+  const turns = new Map<string, number[]>()
+  let turn = plan?.day
+  for (const day of ahead) {
+    if (!plan || !turn) break
+    turns.set(day, workingSets(turn.exercises))
+    turn = dayAfter(plan.program, turn) ?? turn
+  }
+
+  return Array.from({ length: 7 }, (_, i): RackDay => {
+    const day = addDays(monday, i)
+    if (day === today && live) return { day, how: 'plan', groups: live.groups, filled: live.filled }
+    const done = all.filter((w) => workoutDay(w) === day)
+    if (done.length > 0) {
+      const waiting = done.some((w) => queued.includes(w))
+      return {
+        day,
+        how: 'done',
+        // Oldest first, so the first workout of a day lies at the bottom.
+        groups: [...done].reverse().flatMap((w) => workingSets(w.exercises)),
+        workoutId: done.find((w) => !queued.includes(w))?.id,
+        queued: waiting,
+      }
+    }
+    const groups = turns.get(day)
+    return groups ? { day, how: day === today ? 'plan' : 'later', groups } : { day, how: 'none', groups: [] }
+  })
+}
+
+export type HomeDay =
+  /** The plan's workout is there to start: today's, or the first ever. */
+  | { mode: 'ready' | 'first' }
+  /** Nothing is due today. `on` is the day of the next one, '' when never said how often. */
+  | { mode: 'dayOff' | 'doneToday'; on: string }
+  | { mode: 'weekDone'; on: string; count: number }
+
+export function homeDay({ trained, daysPerWeek, today }: { trained: string[]; daysPerWeek?: number; today: string }): HomeDay {
+  if (trained.length === 0) return { mode: 'first' }
+  const on = daysPerWeek ? nextWorkoutDay({ daysPerWeek, trained, today }) : ''
+  const monday = weekStartOf(today)
+  const count = trained.filter((d) => d >= monday && d <= addDays(monday, 6)).length
+  if (daysPerWeek && count >= daysPerWeek) return { mode: 'weekDone', on, count }
+  if (trained.includes(today)) return { mode: 'doneToday', on }
+  if (on && on !== today) return { mode: 'dayOff', on }
+  return { mode: 'ready' }
+}
+
+/** What the hero's sub line counts. */
+export const daySummary = (next: Extract<HomeNext, { kind: 'plan' }>) => ({
+  exercises: (next.day.exercises ?? []).length,
+  sets: workingSets(next.day.exercises).reduce((a, b) => a + b, 0),
+  first: next.day.exercises?.[0]?.exercise?.name,
+})
+

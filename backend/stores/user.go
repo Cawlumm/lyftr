@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -175,7 +176,7 @@ func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string) (int, err
 	return int(v), err
 }
 
-const settingsColumns = `user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment`
+const settingsColumns = `user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name, onboarded_at, goal, days_per_week, experience, equipment, plates_lbs, plates_kg, food_hidden, less_motion`
 
 const userSettingsSelect = `SELECT ` + settingsColumns + ` FROM user_settings`
 
@@ -185,16 +186,40 @@ type rowScanner interface{ Scan(dest ...any) error }
 // non-nil slice, so it never serialises as null.
 func scanSettings(row rowScanner) (models.UserSettings, error) {
 	var st models.UserSettings
-	var equipment string
+	var equipment, lbs, kg string
 	if err := row.Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget,
-		&st.Timezone, &st.DisplayName, &st.OnboardedAt, &st.Goal, &st.DaysPerWeek, &st.Experience, &equipment); err != nil {
+		&st.Timezone, &st.DisplayName, &st.OnboardedAt, &st.Goal, &st.DaysPerWeek, &st.Experience, &equipment, &lbs, &kg, &st.FoodHidden, &st.LessMotion); err != nil {
 		return models.UserSettings{}, err
 	}
 	st.Equipment = []string{}
 	if err := json.Unmarshal([]byte(equipment), &st.Equipment); err != nil || st.Equipment == nil {
 		st.Equipment = []string{}
 	}
+	d := models.DefaultUserSettings(st.UserID)
+	st.PlatesLbs, st.PlatesKg = readPlates(lbs, d.PlatesLbs), readPlates(kg, d.PlatesKg)
 	return st, nil
+}
+
+// readPlates reads a stored plate set; an empty one (never set) is the default.
+func readPlates(stored string, def models.PlateSet) models.PlateSet {
+	var p models.PlateSet
+	if stored == "" || json.Unmarshal([]byte(stored), &p) != nil || p.Sizes == nil {
+		return def
+	}
+	return p
+}
+
+// storedPlates is a sent plate set as it is kept, largest first and each size once; nil when not sent.
+func storedPlates(p *models.PlateSet) (*string, error) {
+	if p == nil {
+		return nil, nil
+	}
+	sizes := append([]float64{}, p.Sizes...)
+	slices.Sort(sizes)
+	slices.Reverse(sizes)
+	b, err := json.Marshal(models.PlateSet{Bar: p.Bar, Sizes: slices.Compact(sizes)})
+	str := string(b)
+	return &str, err
 }
 
 // GetSettings returns the user's settings row, or sql.ErrNoRows if none (the
@@ -234,9 +259,17 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		now := time.Now().UTC().Format(time.RFC3339)
 		doneAt = &now
 	}
+	lbs, err := storedPlates(req.PlatesLbs)
+	if err != nil {
+		return models.UserSettings{}, err
+	}
+	kg, err := storedPlates(req.PlatesKg)
+	if err != nil {
+		return models.UserSettings{}, err
+	}
 	return scanSettings(s.db.QueryRow(
 		`INSERT INTO user_settings (`+settingsColumns+`)
-		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?))
+		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, 0), COALESCE(?, 0))
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   weight_unit    = COALESCE(?, user_settings.weight_unit),
 		   calorie_target = COALESCE(?, user_settings.calorie_target),
@@ -249,7 +282,11 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		   goal           = COALESCE(?, user_settings.goal),
 		   days_per_week  = COALESCE(?, user_settings.days_per_week),
 		   experience     = COALESCE(?, user_settings.experience),
-		   equipment      = COALESCE(?, user_settings.equipment)
+		   equipment      = COALESCE(?, user_settings.equipment),
+		   plates_lbs     = COALESCE(?, user_settings.plates_lbs),
+		   plates_kg      = COALESCE(?, user_settings.plates_kg),
+		   food_hidden    = COALESCE(?, user_settings.food_hidden),
+		   less_motion    = COALESCE(?, user_settings.less_motion)
 		 RETURNING `+settingsColumns,
 		uid,
 		req.WeightUnit, d.WeightUnit,
@@ -264,8 +301,9 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 		req.DaysPerWeek, d.DaysPerWeek,
 		req.Experience, d.Experience,
 		equipment, "[]",
+		lbs, kg, req.FoodHidden, req.LessMotion,
 		req.WeightUnit, req.CalorieTarget, req.ProteinTarget, req.CarbTarget, req.FatTarget, req.Timezone, req.DisplayName,
-		doneAt, req.Goal, req.DaysPerWeek, req.Experience, equipment,
+		doneAt, req.Goal, req.DaysPerWeek, req.Experience, equipment, lbs, kg, req.FoodHidden, req.LessMotion,
 	))
 }
 
@@ -485,7 +523,7 @@ func (s *UserStore) GetByExactEmail(email string) (models.User, []string, error)
 
 // AccountData is how much an account holds, for showing an operator what a delete takes.
 type AccountData struct {
-	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, ActiveSessions, CustomExercises int
+	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, OwnFoods, ActiveSessions, CustomExercises int
 }
 
 // CountData counts the rows Delete will cascade through for one account. It mirrors the
@@ -502,9 +540,10 @@ func (s *UserStore) CountData(uid int64) (AccountData, error) {
 		(SELECT COUNT(*) FROM weight_logs WHERE user_id = ?),
 		(SELECT COUNT(*) FROM programs WHERE user_id = ?),
 		(SELECT COUNT(*) FROM saved_foods WHERE user_id = ?),
+		(SELECT COUNT(*) FROM own_foods WHERE user_id = ?),
 		(SELECT COUNT(*) FROM active_sessions WHERE user_id = ?),
 		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?)`,
-		uid, uid, uid, uid, uid, uid, uid, uid).
-		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.ActiveSessions, &d.CustomExercises)
+		uid, uid, uid, uid, uid, uid, uid, uid, uid).
+		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.OwnFoods, &d.ActiveSessions, &d.CustomExercises)
 	return d, err
 }

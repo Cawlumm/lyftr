@@ -5,7 +5,7 @@ import { apiErrorMessage, useServerList, useTranslation, type Exercise, type Exe
 import { Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
 import { History } from '../../ui/icons'
 import { client, useSettingsStore } from '../../../lib/lyftr'
-import { useSessionPillInset } from '../SessionPill'
+import { useTabBarInset } from '../../shell/barLayout'
 import { WorkoutRow } from './WorkoutRow'
 import { useDisplayUnit } from '../../../lib/useUnitKnown'
 
@@ -15,7 +15,7 @@ const PAGE = 20
 // each tab stack (like the exercise page itself), so back stays inside the tab.
 export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href }) {
   const { t } = useTranslation()
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>()
   const id = Number(exerciseId)
   const unit = useDisplayUnit()
@@ -61,7 +61,7 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className="gap-4 py-4">
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('exercises.history.list.title', { name: exercise?.name ?? '' }).trim()} titleLines={2} />
           {initialLoading || (!summary && !summaryError) ? (

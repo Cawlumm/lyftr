@@ -6,10 +6,9 @@ import { blackhole } from './faults'
 import { trainedBefore } from './seedHelpers'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
-// The dashboard's wide layout (C21): at lg and up on web it is the next workout, three stat tiles, last workout
-// beside nutrition, muscle balance beside volume and weight, then the heatmap at full width.
-// Below lg it is the phone's single column, unchanged. The account is seeded with one of
-// everything so every card has content and every link exists.
+// Home's layout: the date, the day's name, the week as a rack and one button, with a line each for
+// food and body weight. At lg and up on web the lines and the last workout stand in a second column;
+// below it is the phone's single column. The account is seeded with one of everything.
 const WORKOUT = 'E2E Dashboard Pull'
 let planId = 0
 
@@ -64,13 +63,14 @@ test.afterAll(async ({ request, workerAuth }) => {
 async function openDashboard(page: Page, width: number, height = 900) {
   await page.setViewportSize({ width, height })
   await page.goto('/')
-  await expect(page.getByText(WORKOUT).first()).toBeVisible()
+  await expect(page.getByTestId('home-next')).toBeVisible()
+  await expect(page.getByText('kcal', { exact: true })).toBeVisible()
   await page.waitForLoadState('networkidle')
 }
 
-const box = async (page: Page, text: string) => {
-  const b = await page.getByText(text, { exact: true }).first().boundingBox()
-  if (!b) throw new Error(`no box for ${text}`)
+const boxOf = async (page: Page, id: string) => {
+  const b = await page.getByTestId(id).boundingBox()
+  if (!b) throw new Error(`no box for ${id}`)
   return b
 }
 
@@ -79,63 +79,51 @@ for (const widths of WIDTH_GROUPS) {
     await openDashboard(page, widths[0])
     await sweepWidths(page, testInfo, 'dashboard', widths)
     for (const width of widths.filter((w) => [390, 768, 1280, 1920].includes(w))) {
-      // Tall enough to hold the whole screen: the page scrolls inside main, not the document.
-      await page.setViewportSize({ width, height: width < 1024 ? 3200 : 1700 })
+      await page.setViewportSize({ width, height: width < 1024 ? 1400 : 900 })
       await page.waitForTimeout(300)
       await testInfo.attach(`dashboard-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     }
   })
 }
 
-test('at 1280 the cards sit in rows: stat tiles, workout beside nutrition, a full-width heatmap', async ({ page }) => {
+test('at 1280 the week and its button are on the left, the figures and the last workout beside them', async ({ page }) => {
   await openDashboard(page, 1280)
-  // One thing to do first, above everything there is to read.
-  const start = await page.getByTestId('home-next').getByRole('button', { name: /^Start .+ now$/ }).boundingBox()
-  const week = await box(page, 'This week')
-  const calories = await box(page, 'Calories')
-  const protein = await box(page, 'Protein')
-  expect(start!.y + start!.height).toBeLessThan(week.y)
-  expect(Math.abs(calories.y - week.y)).toBeLessThanOrEqual(2)
-  expect(Math.abs(protein.y - week.y)).toBeLessThanOrEqual(2)
-  expect(calories.x).toBeGreaterThan(week.x)
-
-  const last = await box(page, 'Last workout')
-  const nutrition = await box(page, "Today's nutrition")
-  expect(Math.abs(nutrition.y - last.y)).toBeLessThan(12)
-  expect(nutrition.x).toBeGreaterThan(last.x + 300)
-
-  const muscle = await box(page, 'Muscle balance')
-  const volume = await box(page, 'Volume trend')
-  expect(Math.abs(volume.y - muscle.y)).toBeLessThan(12)
-  // The muscle column is exactly one tile wide: the volume card beside it starts where the
-  // second tile does. Both titles carry the same icon, so their offsets cancel.
-  expect(Math.abs((volume.x - muscle.x) - (calories.x - week.x))).toBeLessThanOrEqual(2)
-
-  const main = await page.getByRole('main').boundingBox()
-  const heat = await page.getByText('Consistency', { exact: true }).first().boundingBox()
-  if (!main || !heat) throw new Error('no box')
-  expect(heat.y).toBeGreaterThan(volume.y)
-  // Full width: the heatmap card starts at the column's left edge, like the muscle card.
-  expect(Math.abs(heat.x - muscle.x)).toBeLessThanOrEqual(2)
-  expect(heat.y).toBeGreaterThan(muscle.y)
+  const hero = await boxOf(page, 'home-next')
+  const calories = await page.getByText('kcal', { exact: true }).boundingBox()
+  const last = await page.getByText('Last workout', { exact: true }).boundingBox()
+  expect(calories!.x).toBeGreaterThan(hero.x + hero.width)
+  expect(last!.x).toBeGreaterThan(hero.x + hero.width)
+  expect(last!.y).toBeGreaterThan(calories!.y)
 })
 
-test('at 390 the dashboard is one column with no stat tiles @mobile', async ({ page }) => {
+test('at 390 Home is one column, and ends clear of the bar @mobile', async ({ page }) => {
   await openDashboard(page, 390, 844)
-  await expect(page.getByText('Calories', { exact: true })).toHaveCount(0)
-  const volume = await box(page, 'Volume trend')
-  const heat = await box(page, 'Consistency')
-  expect(heat.y).toBeGreaterThan(volume.y + 50)
-  expect(Math.abs(heat.x - volume.x)).toBeLessThanOrEqual(2)
+  const hero = await boxOf(page, 'home-next')
+  const calories = await page.getByText('kcal', { exact: true }).boundingBox()
+  expect(calories!.y).toBeGreaterThan(hero.y + hero.height - 1)
+  await expect(page.getByText('Last workout', { exact: true })).toHaveCount(0)
+  const last = page.getByRole('button', { name: 'Log weight' })
+  await last.scrollIntoViewIfNeeded()
+  const add = (await last.boundingBox())!
+  const bar = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!
+  expect(add.y + add.height).toBeLessThanOrEqual(bar.y)
 })
 
-test('keyboard: Tab reaches every card link on the wide layout', async ({ page }) => {
+test('the plus on a line goes where the figure is added', async ({ page }) => {
+  await openDashboard(page, 390, 844)
+  await page.getByRole('button', { name: 'Log weight' }).click()
+  await expect(page.getByRole('dialog', { name: 'Log weight' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Log food' }).click()
+  await expect(page).toHaveURL(/\/nutrition\/log$/)
+})
+
+test('keyboard: Tab reaches every control on the wide layout', async ({ page }) => {
   await openDashboard(page, 1280)
   // No Settings avatar here: beside the sidebar its user menu is the one way in (P18).
-  const want = [' now', 'Do something else', WORKOUT, 'All', 'View', 'Log weight']
+  const want = ['Log food', 'Log weight', WORKOUT]
   const seen = new Set<string>()
-  // Generous bound: the heatmap's 84 day cells are each a stop before the last cards.
-  for (let i = 0; i < 160 && want.some(w => !seen.has(w)); i++) {
+  for (let i = 0; i < 60 && want.some(w => !seen.has(w)); i++) {
     await page.keyboard.press('Tab')
     const label = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null

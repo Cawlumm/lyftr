@@ -4,13 +4,15 @@ import { router, useFocusEffect } from 'expo-router'
 import { BookOpen, Plus } from '../../../src/components/ui/icons'
 import type { Program } from '@lyftr/shared'
 import { programExerciseCount, useTranslation } from '@lyftr/shared'
-import { Button, EmptyState, ErrorState, IconButton, StatRow, type StatItem, PageHeader, Screen, scrollBleed, SearchField, linkProps, useCardGrid } from '../../../src/components/ui'
+import { Button, EmptyState, ErrorState, IconButton, StatRow, type StatItem, Screen, scrollBleed, SearchField, linkProps, useCardGrid } from '../../../src/components/ui'
 import { ProgramCard } from '../../../src/components/programs/ProgramCard'
+import { TrainHeader } from '../../../src/components/shell/TabHeader'
+import { LastWorkout } from '../../../src/components/train/LastWorkout'
 import { ProgramsSkeleton } from '../../../src/components/programs/ProgramsSkeleton'
 import { useServerInfiniteList } from '../../../src/hooks/useServerInfiniteList'
 import { client } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
 
 // Memoised with stable callbacks: typing in the search box re-rendered every card before.
@@ -29,7 +31,7 @@ const ProgramRow = memo(function ProgramRow({ program, dim, cellStyle, onOpen, o
 })
 
 export default function Programs() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { accent } = useTheme()
   const grid = useCardGrid({ lg: 2 })
@@ -110,7 +112,7 @@ export default function Programs() {
     return (
       <Screen>
         <View className="flex-1 gap-5 py-4">
-          <PageHeader title={t('programs.title')} subtitle={t('programs.subtitle')} />
+          <TrainHeader part="plan" />
           <ErrorState size="page" title={t('programs.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
         </View>
       </Screen>
@@ -151,7 +153,7 @@ export default function Programs() {
         data={queryAnswered ? programs : []}
         keyExtractor={(p) => String(p.id)}
         style={scrollBleed} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 + pillInset }}
+        contentContainerStyle={{ paddingBottom: 32 + barInset }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onEndReached={loadMore}
@@ -161,9 +163,8 @@ export default function Programs() {
         }
         ListHeaderComponent={
           <View className="gap-5 py-4">
-            <PageHeader
-              title={t('programs.title')}
-              subtitle={t('programs.subtitle')}
+            <TrainHeader
+              part="plan"
               action={
                 <IconButton
                   icon={Plus}
@@ -207,16 +208,21 @@ export default function Programs() {
           )
         }
         ListFooterComponent={
-          // Pagination-only spinner: `!dim` keeps it from firing during a full
-          // (re)load — there the content is already grayed, so a footer spinner
-          // would read as an unwanted "loading" in the middle.
-          listError && programs.length > 0 ? (
-            <ErrorState title={t('programs.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
-          ) : hasMore && loading && !dim && programs.length > 0 ? (
-            <View className="items-center py-3">
-              <ActivityIndicator size="small" color={accent} />
-            </View>
-          ) : undefined
+          <>
+            {
+              // Pagination-only spinner: `!dim` keeps it from firing during a full
+              // (re)load — there the content is already grayed, so a footer spinner
+              // would read as an unwanted "loading" in the middle.
+              listError && programs.length > 0 ? (
+                <ErrorState title={t('programs.list.loadFailed')} message={listError} onRetry={retryList} retrying={loading} />
+              ) : hasMore && loading && !dim && programs.length > 0 ? (
+                <View className="items-center py-3">
+                  <ActivityIndicator size="small" color={accent} />
+                </View>
+              ) : null
+            }
+            {debouncedSearch ? null : <LastWorkout />}
+          </>
         }
       />
     </Screen>

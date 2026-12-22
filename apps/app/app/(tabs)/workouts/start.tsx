@@ -12,7 +12,7 @@ import { client, useWorkoutSession } from '../../../src/lib/lyftr'
 import { startProgramDay } from '../../../src/lib/startProgramDay'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 
 function ProgramRows({ wide, children }: { wide: boolean; children: ReactNode }) {
@@ -24,7 +24,7 @@ function ProgramRows({ wide, children }: { wide: boolean; children: ReactNode })
 // resume/discard banner for an in-progress session. Navigates to /workouts/active,
 // which itself opens the gym overlay when the layout pref is 'gym'.
 export default function StartWorkout() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
   const startSession = useWorkoutSession((s) => s.startSession)
@@ -65,7 +65,7 @@ export default function StartWorkout() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className="gap-6 py-4">
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.start.title')} />
 

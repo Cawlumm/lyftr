@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -22,7 +22,7 @@ import { equipmentLabel, muscleChipLabel, muscleLabel } from '../../utils/exerci
 import { ExerciseImage } from './ExerciseImage'
 import { PRESS } from '../ui/interaction'
 import { Sky } from '../ui/Sky'
-import { useSessionPillInset } from './SessionPill'
+import { useTabBarInset } from '../shell/barLayout'
 import { CustomBadge } from './CustomBadge'
 import { ExerciseGroupHeading } from './ExerciseGroupHeading'
 import { MyExercisesRetry } from './MyExercisesRetry'
@@ -98,8 +98,13 @@ const GridGap = memo(function GridGap() {
 // Read-only catalogue, reached from the Workouts tab: look an exercise up and open its page
 // without starting a workout. Same server-paged list as the picker, minus the add step, plus
 // the muscle and equipment filters the API already takes, behind a filter button.
-export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initialQuery?: string; initialFilters?: FilterValues } = {}) {
-  const pillInset = useSessionPillInset()
+export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
+  initialQuery?: string
+  initialFilters?: FilterValues
+  /** A header of the page's own, given the add button; without it, back and the catalogue's title. */
+  header?: (add: ReactNode) => ReactNode
+} = {}) {
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { accent } = useTheme()
   const grid = useCardGrid({ lg: 2, xl: 3 })
@@ -189,17 +194,21 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
   const hasMyGroup = myShown.length > 0
   const changeFilter = (key: string, value: string | null) => setFilters((f) => setFilter(f, key, value))
 
+  const add = supported ? (
+    <IconButton icon={Plus} label={t('exercises.custom.add')} variant="solid" size="md" onPress={openCreate} />
+  ) : undefined
+
   const content = (
     <>
       <View className="px-5 pb-3 pt-3">
-        <PageHeader
-          back={{ onPress: goBack, label: t('exercises.browse.backToWorkouts') }}
-          title={t('exercises.browse.title')}
-          subtitle={t('exercises.browse.subtitle')}
-          action={supported ? (
-            <IconButton icon={Plus} label={t('exercises.custom.add')} variant="solid" size="md" onPress={openCreate} />
-          ) : undefined}
-        />
+        {header ? header(add) : (
+          <PageHeader
+            back={{ onPress: goBack, label: t('exercises.browse.backToWorkouts') }}
+            title={t('exercises.browse.title')}
+            subtitle={t('exercises.browse.subtitle')}
+            action={add}
+          />
+        )}
       </View>
 
       <View className="flex-row items-center gap-2 px-5 pb-3">
@@ -241,7 +250,7 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
             keyExtractor={(e) => String(e.id)}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 + pillInset }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 + barInset }}
             ItemSeparatorComponent={grid.wide ? GridGap : RowSeparator}
             renderItem={renderRow}
             ListHeaderComponent={!mineOn && my.failed ? (

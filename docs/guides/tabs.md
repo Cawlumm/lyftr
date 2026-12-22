@@ -4,6 +4,9 @@
 
 Each tab is a Stack. Left alone, expo-router resolves a link into an unvisited tab to `[target]` and into a visited one to `[index, target]`, so the same card's Back went to Home or to the list depending on history, and `[target]` stuck: the tab showed the detail on every later visit and re-tapping could not pop it (#301).
 
+- **Four buttons, six folders: `apps/app/src/lib/navTabs.ts`** says which folder under `app/(tabs)` lights which button (Train is `programs` and `workouts`, Progress is `progress` and `weight`; `settings` has none). Folders and addresses did not move. Both bars (`components/shell/TabBar.tsx`, `Sidebar.tsx`) read it and press through `useTabPress`: a button returns to the folder it last showed, and pressed while lit goes to its first page.
+- The parts of a tab (Plan, History, Exercises; Training, Body weight) are moves in the tab navigator, not links: `showPart` in `tabStacks.ts`. It puts a folder on the part asked for, and leaves a folder with a form or a workout open as it is.
+- The phone bar floats over the page. A scroller or pinned footer in a tab leaves `useTabBarInset()` room (`components/shell/barLayout.ts`).
 - **Single point of truth: `apps/app/src/lib/tabStacks.ts`**, wired as `UNSTABLE_router` + `screenListeners` on `<Tabs>` in `app/(tabs)/_layout.tsx`. Call sites do nothing special: a plain `router.navigate(href)` (or a `linkProps`/`Link` href) into another tab gets the rule.
   - A link into a tab at rest (no stack, only its root, or a stack a link left) makes it `[target]`, tagged as opened by a link, and the origin tab goes into the tab history just before it, so Back (in-app, Android hardware, browser) returns there. A tab-bar switch keeps the platform `backBehavior` (native `firstRoute`: Back goes Home).
   - A tab mid-task (its root plus more screens: an edit form, the active workout) keeps its stack and the link pushes on top: clearing it would drop unsaved work.

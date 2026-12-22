@@ -7,7 +7,7 @@ import {
   AlertCircle, ChevronRight, Minus, Plus, Scan, Star, Utensils, Zap,
 } from '../../../src/components/ui/icons'
 import {
-  useAsyncAction, useTranslation, uiMessage, dayToInstant, entryDay, todayStr,
+  useAsyncAction, useTranslation, uiMessage, foodInstant, entryDay, todayStr,
   type FoodSearchResult, type UiMessage,
 } from '@lyftr/shared'
 import {
@@ -27,7 +27,7 @@ import { pendingAsFoodLog } from '../../../src/lib/pendingUploads'
 import { saveFoodLog } from '../../../src/lib/saveLog'
 import { useTheme } from '../../../src/theme/useTheme'
 import { entryToResult, foodResultKey, isNotFound, savedToResult, scaleServing, storedServingSize, scaledFigures, useFavorites, useFoodAmount } from '@lyftr/shared'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 type Phase = 'search' | 'detail' | 'scan'
 type SearchTab = 'recent' | 'myfoods' | 'all'
@@ -35,7 +35,7 @@ type SearchTab = 'recent' | 'myfoods' | 'all'
 
 // Port of web/pages/LogFood.tsx — the search / detail / scan food-logging flow.
 export default function LogFood() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { colors, brand, accent, isDark, mode } = useTheme()
   const params = useLocalSearchParams<{ meal?: string; date?: string; edit?: string; pending?: string }>()
@@ -77,6 +77,8 @@ export default function LogFood() {
   const [staleServing, setStaleServing] = useState<UiMessage | null>(null)
   const [meal, setMeal] = useState<Meal>(initMeal)
   const [date, setDate] = useState(initDate)
+  // When the entry being edited was eaten, which an edit of anything else leaves alone.
+  const was = useRef<{ logged_at: string; day: string } | undefined>(undefined)
   const [pulling, setPulling] = useState(false)
 
   // Starring lives in useFavorites, shared with the diary entry screen so the rules can't
@@ -102,6 +104,7 @@ export default function LogFood() {
       openOnEntry(result, entry.servings)
       setMeal(entry.meal)
       setDate(entryDay(entry))
+      was.current = { logged_at: entry.logged_at, day: entryDay(entry) }
       setPhase('detail')
     }).catch((err) => setEditError({ key: 'food.log.editLoadFailed', cause: err }))
   }, [editId, openOnEntry])
@@ -231,7 +234,7 @@ export default function LogFood() {
         const food = scaleServing(item, servings)
         let logged: string = editId ? 'Updated' : meal
         if (editId) {
-          await client.foodAPI.update(editId, { ...food, meal, logged_at: dayToInstant(date) })
+          await client.foodAPI.update(editId, { ...food, meal, logged_at: foodInstant(date, was.current), logged_on: date })
         } else {
           // Through the outbox: no answer in 4 s keeps it on the phone and the diary shows it there.
           const saved = await saveFoodLog({ food, meal, day: date, replaces: pendingId ?? undefined })
@@ -315,7 +318,7 @@ export default function LogFood() {
         <ScrollView
           style={scrollBleed} showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 + pillInset }}
+          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 + barInset }}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPullRefresh} tintColor={accent} colors={[accent]} />}
         >
           <View className="gap-4">
@@ -629,7 +632,7 @@ export default function LogFood() {
           </ScrollView>
 
           {/* Sticky log button */}
-          <View className="border-t border-surface-border bg-surface-base pb-6 pt-3">
+          <View className="border-t border-surface-border bg-surface-base pb-6 pt-3" style={{ marginBottom: barInset }}>
             <Button
               title={save.busy ? t('common.saving') : editId ? t('food.log.saveChanges') : t('food.log.submit')}
               onPress={handleLog}

@@ -20,9 +20,6 @@ const EXEMPT: RegExp[] = [
   // The two arrows that reorder a program day are 16px glyphs stacked flush: 44 tall each would
   // overlap. Each gets 44 wide x 22 tall instead (see ProgramDaysEditor).
   /^Move day \d+ (up|down) 44x22$/,
-  // The "N exercises" bar that opens a day is full width and flush with its card's bottom edge
-  // (overflow hidden), so padding it out would be clipped; it keeps its 37px height.
-  /^\d+ exercises? \d+x37$/,
   // A platform switch: react-native-web draws the <input> at 2:1 of its 20px height, and there
   // is no way to enlarge its hit box short of enlarging the control itself.
   /^(Dark mode|Rest timer) 40x20$/,
@@ -92,8 +89,9 @@ const scan = (page: Page) => page.evaluate(({ sel, min, heatmap }) => {
 }, { sel: SCAN, min: MIN, heatmap: HEATMAP })
 
 async function check(page: Page, path: string) {
-  // Tall, so the whole page is on screen and every control can be hit-tested.
-  await page.setViewportSize({ width: 390, height: 2400 })
+  // Tall, so the whole page is on screen and every control can be hit-tested: what a form scrolls
+  // under its footer reads as covered. The new-exercise form is the longest.
+  await page.setViewportSize({ width: 390, height: 3200 })
   await page.goto(path)
   await checkHere(page, path)
 }
@@ -189,6 +187,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
   test('program detail', async ({ page }) => { await check(page, `/programs/${programId}`) })
   test('program edit', async ({ page }) => { await check(page, `/programs/${programId}/edit`) })
   test('exercise new', async ({ page }) => { await check(page, '/workouts/exercise/new') })
+  test('training progress', async ({ page }) => { await check(page, '/progress') })
   test('nutrition', async ({ page }) => { await check(page, '/nutrition') })
   test('weight', async ({ page }) => { await check(page, '/weight') })
   test('settings', async ({ page }) => { await check(page, '/settings') })
@@ -236,7 +235,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
       await startNewLifter(request, user.token)
       await signInAs(page, user)
       await check(page, '/')
-      await page.getByRole('button', { name: /^Start .+ now$/ }).click()
+      await page.getByRole('button', { name: /^Start / }).first().click()
       await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
       // Loaded afresh, like every other screen here: the tab the workout was started from stays laid
       // out behind it, and its controls would be scanned with these.

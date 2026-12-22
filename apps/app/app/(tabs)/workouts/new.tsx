@@ -23,6 +23,7 @@ import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../src/lib/useMotion'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 // Same shape as web's WorkoutFormData: weights/duration in DISPLAY units here;
 // converted to lbs/seconds only in the submit payload.
@@ -47,6 +48,7 @@ const KEYPAD_DONE_ID = 'workout-new-keypad-done'
 
 
 export default function AddWorkout() {
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -385,7 +387,7 @@ export default function AddWorkout() {
 
       {/* Sticky footer actions — Save stays reachable however long the form grows.
           -mx-5 lets the divider span edge-to-edge past Screen's px-5. */}
-      <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`}>
+      <View className={`-mx-5 flex-row gap-3 border-t border-surface-border bg-surface-base px-5 pb-2 pt-3 ${wide ? 'justify-end' : ''}`} style={{ marginBottom: barInset }}>
         <Button title={t('common.cancel')} variant="secondary" className={wide ? 'min-w-32' : 'flex-1'} onPress={goBack} />
         <Button title={t('workouts.form.saveWorkout')} className={wide ? 'min-w-40' : 'flex-1'} onPress={handleSubmit} loading={save.busy} />
       </View>
