@@ -52,7 +52,7 @@ const Drawn = ({ shapes }: { shapes: Shape[] }) => (
 // A size that keeps a line on the card (the type averages 0.57 of its size a character).
 const fit = (text: string, base: number) => Math.min(base, Math.floor((CARD_W - 40) / (Math.max(1, [...text].length) * 0.57)))
 
-function Card({ height, title, children }: { height: number; title: string; children: ReactNode }) {
+export function Card({ height, title, children }: { height: number; title: string; children: ReactNode }) {
   const { isDark, colors } = useTheme()
   const [top, middle] = SKY[isDark ? 'dark' : 'light']
   const gradient = (id: string, from: string, to: string, flat = false) => (

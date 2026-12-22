@@ -163,13 +163,14 @@ test('at 1280 the program days wrap instead of scrolling sideways', async ({ pag
   await expect(days.nth(0)).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('exercise cards on both details are links to the exercise, and Edit is a link', async ({ page }) => {
+test('exercises on both details are links to the exercise; the program\'s Edit is a link', async ({ page }) => {
   for (const [path, base] of [[`/workouts/${workoutId}`, '/workouts'], [`/programs/${programId}`, '/programs']] as const) {
     await open(page, path, 1280)
     const cards = main(page).locator(`a[href^="${base}/exercise/"]`)
     expect(await cards.count(), path).toBeGreaterThan(0)
     await expect(cards.first()).toHaveAttribute('aria-label', /\S/)
-    await expect(main(page).getByRole('link', { name: /^Edit / })).toHaveAttribute('href', `${path}/edit`)
+    // A finished workout is changed where it is read: it has no Edit of its own.
+    if (base === '/programs') await expect(main(page).getByRole('link', { name: /^Edit / })).toHaveAttribute('href', `${path}/edit`)
   }
   await open(page, `/workouts/${workoutId}`, 1280)
   const card = main(page).locator('a[href^="/workouts/exercise/"]').first()
