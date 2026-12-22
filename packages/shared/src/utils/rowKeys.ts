@@ -28,3 +28,9 @@ export function rowKeys(held: Iterable<readonly [string, Named]>) {
 export class EditError extends Error {
   constructor(public edit: 'row' | 'signal' | 'deleted') { super(edit) }
 }
+
+/** Marks what goes wrong while a save is out: it may have been made. */
+export const whileSaving = <T>(save: Promise<T>): Promise<T> => save.catch((err) => {
+  if (err && typeof err === 'object') (err as { saving?: boolean }).saving = true
+  throw err
+})

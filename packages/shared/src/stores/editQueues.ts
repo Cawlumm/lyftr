@@ -24,11 +24,14 @@ export interface EditKind<D, C> {
   same: (refused: C, next: C) => boolean
   /** Whether sending this saves the whole document. */
   whole: (change: C, parts: boolean) => boolean
+  /** The server's copy now, rows keeping the names `held` has them by. */
+  read?: (id: number, held: D) => Promise<D>
 }
 
-/** Why a change was not made: the server's answer, or one of our own (`EditError`). */
+/** Why a change was not made: the server's answer, or one of our own. `unsure`: a whole save went
+ *  and no answer came, so no more changes are taken until the document is read; then `checked`. */
 export interface EditFailure {
-  edit?: EditError['edit']
+  edit?: EditError['edit'] | 'unsure' | 'checked'
   response?: { status?: number; data?: unknown }
 }
 
@@ -109,6 +112,8 @@ export function createEditQueues(deps: {
   owner: () => SessionOwner | null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   kinds: Record<string, EditKind<any, any>>
+  /** Whether another run of the app can be sharing the storage (browser tabs). */
+  tabs?: boolean
   /** What the server takes for a kind, asked when a queue kept from before does not say. */
   ask?: (kind: string) => Promise<boolean | undefined>
 }) {
@@ -117,9 +122,12 @@ export function createEditQueues(deps: {
   const notify = () => listeners.forEach((l) => l())
   let chain: Promise<unknown> = Promise.resolve()
 
+  // A read that fails is an error: taken for "nothing kept" it would drop and overwrite what is. What
+  // cannot be parsed, or is of another shape (none ever reached a phone), holds nothing.
   const read = async (): Promise<unknown[]> => {
+    const raw = await deps.storage.get(KEY)
     try {
-      const v = JSON.parse((await deps.storage.get(KEY)) ?? 'null')
+      const v = JSON.parse(raw ?? 'null')
       return isRecord(v) && v.version === VERSION && Array.isArray(v.queues) ? v.queues : []
     } catch {
       return []
@@ -148,6 +156,7 @@ export function createEditQueues(deps: {
     let failure: EditFailure | null = kept?.failure ?? null
     let refused: unknown = null
     let waiting = items.length > 0
+    let unsure = failure?.edit === 'unsure'
     let unsaved = false
     let version = 0
     let running: Promise<void> | null = null
@@ -172,8 +181,10 @@ export function createEditQueues(deps: {
         await store((queues) => {
           const there = queues.map((q) => parseRec(q, deps.kinds)).find((r) => r && keyOf(r.kind, r.id, r) === key)?.changes ?? []
           gone = [...done]
-          // Stored once and not there now: another tab has sent it.
-          items = items.filter((i) => !i.stored || there.some((c) => c.id === i.id))
+          // What this run no longer stores (the server takes it only whole now) is not missing.
+          items.forEach((i) => { if (!keeps(i)) i.stored = false })
+          // Stored once and not there now: another tab has sent it. With no other tab, it is ours to keep.
+          if (deps.tabs) items = items.filter((i) => !i.stored || there.some((c) => c.id === i.id))
           for (const c of there) if (!done.has(c.id) && !items.some((i) => i.id === c.id)) items.push({ ...c, stored: true })
           written = items.filter(keeps)
           const rest = queues.filter((q) => !is(q, key))
@@ -201,19 +212,52 @@ export function createEditQueues(deps: {
     // What would save the whole document does not wait: the old value stands, and that is said.
     const giveUpWhole = () => items.filter((i) => !keeps(i)).forEach((i) => drop(i, { edit: 'signal' }))
 
+    const checked = (next: unknown) => {
+      confirmed = next
+      unsure = false
+      failure = { edit: 'checked' }
+      version += 1
+    }
+
     const drain = async () => {
       await remember()
+      if (unsure) {
+        try {
+          if (how.read) checked(await how.read(id, confirmed))
+          else unsure = false
+        } catch {
+          waiting = items.length > 0
+          return
+        }
+        emit()
+      }
       while (items.length && !waiting) {
         const item = items[0]
         if (entry.parts === undefined) entry.parts = await deps.ask?.(kind)
         // Nothing is decided while the server has not said what it takes, or for someone else.
-        if (entry.parts === undefined || !isOwner(deps.owner(), owner)) { waiting = true; break }
+        if (entry.parts === undefined || !isOwner(deps.owner(), owner)) {
+          waiting = true
+          // What cannot be kept does not wait for the answer either.
+          if (entry.parts === undefined) giveUpWhole()
+          break
+        }
         try {
           confirmed = await how.send(confirmed, item.change, entry.parts)
           drop(item, null)
         } catch (err) {
           const e = err as { response?: { status?: number; data?: { code?: string } } }
           const verdict = !isOwner(deps.owner(), owner) ? 'auth' : err instanceof EditError ? 'rejected' : outboxVerdict(err)
+          // Discarded while it was out: whatever became of it is of no more account.
+          if (!items.includes(item)) continue
+          const status = e.response?.status
+          // A whole save that left and was never answered may have been made.
+          if (!keeps(item) && (err as { saving?: boolean }).saving && (!status || status >= 500 || status === 408)) {
+            items.filter((i) => !keeps(i)).forEach((i) => drop(i, null))
+            unsure = true
+            failure = { edit: 'unsure' }
+            waiting = items.length > 0
+            break
+          }
           if (verdict === 'gone' || (verdict === 'rejected' && GONE.includes(e.response?.data?.code ?? ''))) {
             // The whole thing is deleted: nothing of it can be sent, and that is said once.
             items.forEach((i) => done.add(i.id))
@@ -223,8 +267,8 @@ export function createEditQueues(deps: {
           } else if (verdict === 'rejected') {
             drop(item, err instanceof EditError ? { edit: err.edit } : { response: { status: e.response?.status, data: e.response?.data } })
           } else {
-            waiting = true
             giveUpWhole()
+            waiting = items.length > 0
             break
           }
         }
@@ -258,6 +302,8 @@ export function createEditQueues(deps: {
       remember,
       state,
       push: (change) => {
+        // Not until the last one is known of: it may be the same change again.
+        if (unsure) { go(); return }
         const item = { id: uuidV4(), change }
         if (refused !== null && how.same(refused, change)) { failure = null; refused = null }
         version += 1
@@ -270,7 +316,7 @@ export function createEditQueues(deps: {
         go()
       },
       retry: () => {
-        if (!waiting) return
+        if (!waiting && !unsure) return
         waiting = false
         emit()
         go()
@@ -278,10 +324,11 @@ export function createEditQueues(deps: {
       adopt: (next, since) => {
         // An answer on its way would write over it.
         if (running || (since !== undefined && since !== version)) return
-        confirmed = next
+        if (unsure) { checked(next); void remember() } else confirmed = next
         emit()
       },
       dismiss: () => {
+        if (unsure) return
         failure = null
         refused = null
         emit()
@@ -291,7 +338,7 @@ export function createEditQueues(deps: {
         items.forEach((i) => done.add(i.id))
         items = []
         waiting = false
-        failure = null
+        if (!unsure) failure = null
         version += 1
         emit()
         void remember()
@@ -371,7 +418,7 @@ export function createEditQueues(deps: {
         const s = e.state()
         return s.failure ? [{ kind: e.kind, id: e.id, name: String((s.confirmed as { name?: unknown }).name ?? ''), failure: s.failure }] : []
       })
-      if (next.length !== counted.length || next.some((n, i) => n.id !== counted[i].id || n.kind !== counted[i].kind || n.failure !== counted[i].failure)) counted = next
+      if (next.length !== counted.length || next.some((n, i) => n.id !== counted[i].id || n.kind !== counted[i].kind || n.name !== counted[i].name || n.failure !== counted[i].failure)) counted = next
       return counted
     },
     /** Tries what waits, one thing after another; true when nothing is left waiting. */

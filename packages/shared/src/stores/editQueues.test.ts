@@ -34,6 +34,8 @@ function run(storage: StorageAdapter, send: (d: Doc, c: Change) => Promise<Doc>,
   const signed = { now: who }
   const queues = createEditQueues({
     storage,
+    // As in a browser, where two of these share the storage.
+    tabs: true,
     owner: () => signed.now,
     kinds: { program: { apply, send, same: (a: Change, b: Change) => a.row === b.row, whole: (c: Change) => !!c.whole } },
   })

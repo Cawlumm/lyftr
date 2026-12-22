@@ -1,6 +1,6 @@
 import type { ActiveSessionExercise, Set as WorkoutSet, UpdateWorkoutInfoRequest, Workout, WorkoutExercise, WorkoutSets } from '../types'
 import { workoutDay } from './dateUtils'
-import { EditError, rowKeys } from './rowKeys'
+import { EditError, rowKeys, whileSaving } from './rowKeys'
 import { normaliseSupersets } from './supersets'
 import { uuidV4 } from './uuid'
 
@@ -173,7 +173,7 @@ export async function sendWorkoutChange(api: WorkoutWrites, confirmed: EditableW
   const now = whole ? editableWorkout(await api.get(confirmed.id), confirmed) : confirmed
   if (lacks(now, c)) throw new EditError('row')
   const next = applyWorkoutChange(now, c)
-  if (whole) return answered(await api.update(now.id, workoutUpdateRequest(next)), next)
+  if (whole) return answered(await whileSaving(api.update(now.id, workoutUpdateRequest(next))), next)
   if (c.t === 'info') {
     const { exercises: _none, ...saved } = await api.updateInfo(now.id, {
       ...c.patch,

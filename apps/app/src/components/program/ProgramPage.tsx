@@ -5,7 +5,7 @@ import {
   activeSessionExercisesForDay, applyProgramOp, dayLabel, dayOffer, formatDay, freshDay, isDayStartable,
   isLinkedToNext, linkWithNext, moveItem, normaliseSupersets, plannedLifts, programRequest, setInputs, shortExerciseName,
   trackingTypeOf, uiMessage, unlinkFromNext, useAsyncAction, useTranslation, uuidV4, weightShort,
-  type EditDay, type EditRow, type Exercise, type ProgramDay, type ProgramOp,
+  type EditDay, type EditRow, type Exercise, type ProgramDay, type ProgramOp, type SetsDelta,
 } from '@lyftr/shared'
 import {
   ActionSheet, Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, Screen, Toast, deleteConfirmProps,
@@ -26,7 +26,7 @@ import { liftFigures } from '../train/words'
 import { ExercisePicker } from '../workouts/ExercisePicker'
 import { ReorderExercisesSheet } from '../workouts/ReorderExercisesSheet'
 import { SupersetList } from '../workouts/SupersetReadOnly'
-import { client, lastTimesNow, useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { client, editQueues, lastTimesNow, useBests, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { haptic } from '../../lib/haptics'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -145,14 +145,16 @@ export function ProgramPage({ id }: { id: number }) {
   const removeDay = () => day && change({ t: 'removeDay', day: day.key })
   const rename = (patch: { name?: string; notes?: string }) => change({ t: 'info', patch })
   const renameDay = (next: string) => { if (next && day) change({ t: 'day', day: day.key, patch: { name: next } }) }
-  const changeRow = (row: string, patch: Extract<ProgramOp, { t: 'row' }>['patch']) => day && change({ t: 'row', day: day.key, row, patch })
+  const changeRow = (row: string, patch: Extract<ProgramOp, { t: 'row' }>['patch'], sets?: SetsDelta) => day && change({ t: 'row', day: day.key, row, patch, ...(sets ? { sets } : {}) })
   const removeRow = (row: string) => day && change({ t: 'removeRows', day: day.key, rows: [row] })
   const moveDay = (from: number, to: number) => change({ t: 'dayOrder', days: moveItem(days, from, to).map((d) => d.key) })
   const addRows = (exercises: Exercise[]) => { setAdding(false); if (day) change({ t: 'addRows', day: day.key, rows: exercises.map(newRow) }) }
   const orderRows = (next: EditRow[]) => day && change({ t: 'order', day: day.key, rows: next.map((r) => ({ key: r.key, group: r.superset_group ?? null })) })
   const addDay = (rest: boolean, from?: ProgramDay | EditDay) => {
     const made = freshDay(from ?? { is_rest_day: rest }, days.length)
-    change({ t: 'addDay', day: made, at: days.length })
+    // The server copies a day in one request, when nothing of ours is still on its way to it.
+    const copyOf = editQueues.pending() === 0 ? from?.id : undefined
+    change({ t: 'addDay', day: made, at: days.length, ...(copyOf != null ? { copyOf } : {}) })
     setPicked(made.key)
   }
   const newRow = (exercise: Exercise): EditRow => {
@@ -431,7 +433,7 @@ export function ProgramPage({ id }: { id: number }) {
       <ExerciseSheet
         row={opened}
         onClose={() => setOpen(null)}
-        onChange={(patch) => opened && changeRow(opened.key, patch)}
+        onChange={(patch, sets) => opened && changeRow(opened.key, patch, sets)}
         onRemove={() => opened && removeRow(opened.key)}
         onSwap={() => { setSwapping(open); setOpen(null) }}
         onNote={() => { setText({ note: open! }); setOpen(null) }}

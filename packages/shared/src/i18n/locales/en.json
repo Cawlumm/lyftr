@@ -492,7 +492,9 @@
       "deleted": "This was deleted elsewhere, so changes to it were not saved.",
       "unsaved": "Not sent yet, and this phone could not keep it. Leave the app open until it is sent.",
       "discard": "Discard these changes",
-      "refused": "{{name}}: a change was not saved"
+      "refused": "{{name}}: a change was not saved",
+      "unsure": "We could not tell whether that was saved. Checking again before anything else is changed.",
+      "checked": "We could not tell whether that was saved. This is what is saved now."
     }
   },
   "bodyMap": {

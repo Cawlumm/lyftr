@@ -521,7 +521,9 @@
       "deleted": "Se eliminó en otro lugar, así que sus cambios no se guardaron.",
       "unsaved": "Aún sin enviar, y este teléfono no pudo guardarlo. Deja la app abierta hasta que se envíe.",
       "discard": "Descartar estos cambios",
-      "refused": "{{name}}: un cambio no se guardó"
+      "refused": "{{name}}: un cambio no se guardó",
+      "unsure": "No sabemos si eso se guardó. Lo comprobamos antes de cambiar nada más.",
+      "checked": "No sabemos si eso se guardó. Esto es lo que hay guardado ahora."
     }
   },
   "bodyMap": {

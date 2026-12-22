@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import {
-  formatSet, liftKindOf, platesFor, semanticInk, trackingTypeOf, useTranslation, uuidV4, weightShort,
-  type EditRow, type EditTarget, type RowPatch,
+  formatSet, liftKindOf, platesFor, semanticInk, setsDelta, trackingTypeOf, useTranslation, uuidV4, weightShort,
+  type EditRow, type EditTarget, type RowPatch, type SetsDelta,
 } from '@lyftr/shared'
 import { AppText, Sheet, SheetHead } from '../ui'
 import { Icon } from '../ui/Icon'
@@ -24,8 +24,8 @@ type Draft = { set: EditTarget; typed: Typed }
 interface Props {
   row: EditRow | null
   onClose: () => void
-  /** Only what was changed. */
-  onChange: (patch: RowPatch) => void
+  /** Only what was changed, the sets by set. */
+  onChange: (patch: RowPatch, sets?: SetsDelta) => void
   onRemove: () => void
   onSwap: () => void
   onNote: () => void
@@ -74,19 +74,12 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
       ...(v.distance !== stored.distance ? { target_distance: v.distance } : {}),
     }
   })
-  const patch = (): RowPatch => {
-    const next = sets()
-    const changed = next.length !== row.sets.length || next.some((s, i) => s.key !== row.sets[i].key
-      || s.target_reps !== row.sets[i].target_reps || s.target_weight !== row.sets[i].target_weight
-      || s.target_duration !== row.sets[i].target_duration || s.target_distance !== row.sets[i].target_distance)
-    return {
-      ...(changed ? { sets: next } : {}),
-      ...(rest !== start ? { rest_seconds: Math.round(Number(rest) || 0) } : {}),
-    }
-  }
+  // Against the sets the sheet opened on: what arrives from elsewhere while it is up is not a change of ours.
+  const [opened] = useState(row.sets)
   const save = () => {
-    const changed = patch()
-    if (Object.keys(changed).length) onChange(changed)
+    const changed = setsDelta(opened, sets())
+    const patch: RowPatch = rest !== start ? { rest_seconds: Math.round(Number(rest) || 0) } : {}
+    if (changed || Object.keys(patch).length) onChange(patch, changed ?? undefined)
   }
   const done = () => { save(); onClose() }
   const then = (act: () => void) => () => { save(); act() }

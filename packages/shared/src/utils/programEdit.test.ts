@@ -1,6 +1,6 @@
 import type { Program, ProgramChange } from '../types'
 import {
-  applyProgramOp, editableProgram, sameProgramRow, sendProgramOp, undoOfProgramOp,
+  applyProgramOp, editableProgram, sameProgramRow, sendProgramOp, setsDelta, undoOfProgramOp,
   type EditableProgram, type ProgramEditApi, type ProgramOp,
 } from './programEdit'
 import { createEditQueues, type EditQueue } from '../stores/editQueues'
@@ -76,10 +76,10 @@ function queueOf(api: ProgramEditApi, parts: boolean): EditQueue<EditableProgram
 }
 
 const names = (p: EditableProgram, d = 0) => p.days[d].exercises.map((r) => r.exercise_id)
-const reps = (p: EditableProgram, at: number, value: number): ProgramOp => ({
-  t: 'row', day: p.days[0].key, row: p.days[0].exercises[at].key,
-  patch: { sets: p.days[0].exercises[at].sets.map((s) => ({ ...s, target_reps: value })) },
-})
+const reps = (p: EditableProgram, at: number, value: number): ProgramOp => {
+  const row = p.days[0].exercises[at]
+  return { t: 'row', day: p.days[0].key, row: row.key, patch: {}, sets: setsDelta(row.sets, row.sets.map((s) => ({ ...s, target_reps: value })))! }
+}
 
 describe('a program changed one part at a time', () => {
   it('sends two quick changes in the order made, and the last word wins', async () => {
@@ -98,11 +98,12 @@ describe('a program changed one part at a time', () => {
     const q = queueOf(api, true)
     const view = q.state().view
     const r = view.days[0].exercises[0]
-    q.push({ t: 'row', day: view.days[0].key, row: r.key, patch: { rest_seconds: 120, sets: r.sets } })
+    const more = { key: 'more', set_number: 2, target_reps: 8, target_weight: 100 }
+    q.push({ t: 'row', day: view.days[0].key, row: r.key, patch: { rest_seconds: 120 }, sets: { edit: {}, add: [{ at: 1, set: more }], remove: [] } })
     // Before any answer: the page keeps the waiting weight too.
     expect(q.state().view.days[0].exercises[0].sets[0].suggested_weight).toBe(105)
     await q.settled()
-    expect(calls[0][3]).toEqual({ rest_seconds: 120, sets: [{ id: 10 }] })
+    expect(calls[0][3]).toEqual({ rest_seconds: 120, sets: [{ id: 10 }, { target_reps: 8, target_weight: 100, target_duration: 0, target_distance: 0 }] })
     expect(q.state().view.days[0].exercises[0].sets[0].suggested_weight).toBe(105)
   })
 

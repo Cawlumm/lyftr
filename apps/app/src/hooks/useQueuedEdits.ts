@@ -82,6 +82,8 @@ export function useQueuedEdits<D, C>(kind: string, id: number, edits: Edits<D, C
 
   const change = useCallback((next: C, undoable = true) => {
     if (!queue) return
+    // Not taken while the last one is not known of.
+    if (queue.state().failure?.edit === 'unsure') { queue.push(next); return }
     const back = undoable ? latest.current.undoOf(queue.state().view, next) : null
     counted.current += 1
     setUndo(back ? { id: counted.current, change: next, back } : null)
@@ -94,7 +96,7 @@ export function useQueuedEdits<D, C>(kind: string, id: number, edits: Edits<D, C
     setUndo(null)
   }, [undo, queue])
 
-  const waiting = !!state?.waiting
+  const waiting = !!state?.waiting || state?.failure?.edit === 'unsure'
   useEffect(() => {
     if (!waiting || !queue) return
     const timer = setInterval(queue.retry, RETRY_MS)
@@ -116,7 +118,7 @@ export function useQueuedEdits<D, C>(kind: string, id: number, edits: Edits<D, C
     undo,
     takeBack,
     closeUndo: () => setUndo(null),
-    waiting,
+    waiting: !!state?.waiting,
     failure: state?.failure ?? null,
     dismiss: () => queue?.dismiss(),
     discard: () => queue?.discard(),

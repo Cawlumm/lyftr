@@ -29,7 +29,11 @@ export function EditBanners({ edits, waiting }: {
       {edits.failure ? (
         <View className="mb-3">
           <Alert variant="error" size="compact">{say(edits.failure)}</Alert>
-          <View className="flex-row justify-end"><TextLink title={t('common.close')} onPress={edits.dismiss} /></View>
+          <View className="flex-row justify-end">
+            {edits.failure.edit === 'unsure'
+              ? <TextLink title={t('common.tryAgain')} onPress={edits.retry} />
+              : <TextLink title={t('common.close')} onPress={edits.dismiss} />}
+          </View>
         </View>
       ) : null}
       {edits.waiting ? (
