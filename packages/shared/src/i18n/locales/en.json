@@ -1314,6 +1314,7 @@
       "time": "Time",
       "distanceWithUnit": "Distance ({{unit}})",
       "distanceShort": "Dist ({{unit}})",
+      "weightUnknown": "Weight",
       "weightShort": "Wt ({{unit}})",
       "setTimeLabel": "Set time",
       "setDistanceLabel": "Set distance",
@@ -1451,6 +1452,10 @@
       "extend": "Extend rest by 15 seconds",
       "skip": "Skip"
     },
+    "lastTime": {
+      "line": "Last time {{value}}",
+      "label": "Last time, {{date}}: {{value}}"
+    },
     "set": {
       "warmup": "Warm-up set",
       "warmupShort": "W",
@@ -1542,11 +1547,6 @@
       "chipResting": "{{set}}, resting",
       "chipDoneResting": "{{set}}, done, resting"
     },
-    "target": {
-      "label": "Target"
-    },
-    "completeSet": "Complete set",
-    "completed": "Completed",
     "removeExercise": "Remove this exercise",
     "removeConfirm": {
       "title": "Remove exercise?",
@@ -1554,35 +1554,63 @@
       "message_other": "{{name}} and its {{count}} completed sets will be removed from this workout.",
       "confirm": "Remove"
     },
-    "previousSet": "Previous set",
-    "nextSet": "Next set",
-    "nav": {
-      "info": "Info",
-      "finishWorkout": "Finish workout",
-      "nextExercise": "Next exercise"
-    },
     "superset": {
       "pill": "Superset {{letter}} · Round {{n}} of {{total}}",
-      "then": "Then",
       "thenRest": "Rest {{rest}}, then {{name}} · {{set}}",
       "thenStraight": "Straight to {{name}} · {{set}}, no rest",
       "roundDone": "Round {{n}} of {{total}} done",
-      "thisRound": "This round",
-      "upNext": "Up next",
-      "upNextFinal": "Up next · final round",
       "next": "Next: {{name}}, {{set}}",
-      "upNextTitle": "{{name}} · {{set}}",
-      "upNextThen": "{{detail}}, then straight to {{name}}",
-      "effort": "{{weight}} × {{reps}}"
+      "upNextTitle": "{{name}} · {{set}}"
     },
     "timer": {
       "start": "Start timer",
       "stop": "Stop timer",
       "started": "Timer started",
       "stopped": "Timer stopped at {{time}}"
+    },
+    "plate": {
+      "add": "Add",
+      "setDone": "Set {{n}} done",
+      "warmupDone": "Warm-up done",
+      "tagDone": "{{tag}} done",
+      "runDone": "Run done",
+      "startHold": "Start the hold",
+      "stopAt": "Stop at {{time}}",
+      "next": "Next: {{name}}",
+      "finish": "Finish workout",
+      "backTo": "Back to {{set}}",
+      "ok": "OK",
+      "enterWeight": "Enter the weight",
+      "noWeight": "Log without weight",
+      "undo": "Undo",
+      "addSet": "Add set",
+      "howTo": "How to",
+      "notDone": "Not done",
+      "warmup": "Warm-up",
+      "effort": "Effort",
+      "remove": "Remove",
+      "note": "Note",
+      "restNext": "Rest {{time}}",
+      "rested": "Rested. Whenever you are ready.",
+      "previousExercise": "Previous exercise",
+      "nextExercise": "Next exercise",
+      "done_one": "{{count}} done",
+      "done_other": "{{count}} done",
+      "toGo_one": "{{count}} to go",
+      "toGo_other": "{{count}} to go",
+      "allDone": "All sets done",
+      "then": "then {{name}}",
+      "thenRest": "then rest",
+      "undone": "{{set}} of {{name}} taken back"
     }
   },
   "exercises": {
+    "motion": {
+      "pause": "Pause the movement",
+      "play": "Play the movement",
+      "showStart": "Show the start position",
+      "showEnd": "Show the end position"
+    },
     "equipment": {
       "body-only": "Bodyweight",
       "barbell": "Barbell",
@@ -2262,6 +2290,11 @@
     "editAndRetry": "Edit and retry",
     "weighInName": "{{weight}} {{unit}} on {{date}}",
     "deleteFailed": "Couldn't delete this. Try again."
+  },
+  "unitQuestion": {
+    "title": "Do you lift in kg or lb?",
+    "body": "Your settings have not loaded yet.",
+    "ask": "Choose kg or lb first"
   },
   "onboarding": {
     "skip": "Skip",

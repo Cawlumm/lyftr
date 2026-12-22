@@ -176,7 +176,6 @@ function ExerciseFormCardBase({
             <SetFields
               ref={(r) => { rowRefs.current[setIdx] = r }}
               type={type}
-              variant="row"
               compact
               unit={unit}
               value={set}

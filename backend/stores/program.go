@@ -85,8 +85,8 @@ func (s *ProgramStore) List(uid int64, f ProgramFilter, locale string) ([]models
 	return programs, nil
 }
 
-// loadDueSteps gives a listed program's due day its exercises' instructions, so the workout Home
-// starts has its how-to. The other days go without: a hundred programs would repeat the same steps
+// loadDueSteps gives a listed program's due day its exercises' instructions and second picture,
+// so the workout Home starts has its how-to. The other days go without: a hundred programs would repeat the same steps
 // for days nobody is about to train, and one read on its own (Get) has them all.
 func (s *ProgramStore) loadDueSteps(programs []models.Program, locale string) error {
 	due := map[int64]*models.Exercise{} // by program_exercises.id
@@ -111,19 +111,20 @@ func (s *ProgramStore) loadDueSteps(programs []models.Program, locale string) er
 			args = append(args, id)
 		}
 		rows, err := s.db.Query(
-			`SELECT pe.id, `+localizedInstructions+` FROM program_exercises pe JOIN exercises e ON e.id = pe.exercise_id`+join+`
+			`SELECT pe.id, `+localizedInstructions+`, e.image_url_end FROM program_exercises pe JOIN exercises e ON e.id = pe.exercise_id`+join+`
 			 WHERE pe.id IN (?`+strings.Repeat(",?", len(chunk)-1)+`)`, args...)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
 			var id int64
-			var raw string
-			if err := rows.Scan(&id, &raw); err != nil {
+			var raw, imageEnd string
+			if err := rows.Scan(&id, &raw, &imageEnd); err != nil {
 				rows.Close()
 				return err
 			}
 			json.Unmarshal([]byte(raw), &due[id].Instructions)
+			due[id].ImageURLEnd = imageEnd
 		}
 		if err := rows.Err(); err != nil {
 			rows.Close()
@@ -806,7 +807,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
-		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
 		        `+trackCols+`
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
@@ -820,11 +821,11 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	for rows.Next() {
 		var pe models.ProgramExercise
 		var group sql.NullInt64
-		var instructionsRaw string
+		var instructionsRaw, imageEnd string
 		if err := rows.Scan(
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
 			&pe.Exercise.Name, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
-			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
+			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
 			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden,
 		); err != nil {
 			rows.Close()
@@ -834,6 +835,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 		pe.Exercise.ID = pe.ExerciseID
 		if instructions {
 			json.Unmarshal([]byte(instructionsRaw), &pe.Exercise.Instructions)
+			pe.Exercise.ImageURLEnd = imageEnd
 		}
 		exercises = append(exercises, pe)
 	}

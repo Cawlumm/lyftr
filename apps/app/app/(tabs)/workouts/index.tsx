@@ -16,6 +16,7 @@ import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
+import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 type ListItem = { kind: 'workout'; workout: Workout } | { kind: 'pending'; entry: OutboxEntry }
 
@@ -51,7 +52,7 @@ export default function Workouts() {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const unit = weightShort(settings.weight_unit)
+  const unit = weightShort(useDisplayUnit())
   const { accent, colors } = useTheme()
   const grid = useCardGrid({ lg: 2 })
 

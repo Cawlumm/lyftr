@@ -77,7 +77,7 @@ type Translate = TFunction | ((key: string, opts?: Record<string, unknown>) => s
 
 // Pace as m:ss per km or mi; empty when either side is 0.
 export function paceLabel(distanceM: number, durationS: number, weightUnit: string): string {
-  if (!(distanceM > 0) || !(durationS > 0)) return ''
+  if (!(distanceM > 0) || !(durationS > 0) || weightUnit === '') return ''
   const unit = distanceUnitLabel(weightUnit)
   return `${fmtClock(Math.round(durationS / metersToDisplay(distanceM, weightUnit)))} /${unit}`
 }
@@ -95,9 +95,9 @@ function formatSetFields(set: SetValues, opts: { unit: string; t: Translate }): 
   const weight = set.weight ?? 0
   const duration = set.duration ?? 0
   const distance = set.distance ?? 0
-  const w = () => `${formatNumber(displayWeight(weight, unit))} ${unit}`
+  const w = () => `${formatNumber(displayWeight(weight, unit))} ${unit}`.trim()
   if (distance > 0) {
-    const d = `${formatNumber(metersToDisplay(distance, unit), { decimals: 2 })} ${distanceUnitLabel(unit)}`
+    const d = `${formatNumber(metersToDisplay(distance, unit), { decimals: 2 })} ${distanceUnitLabel(unit)}`.trim()
     return duration > 0 ? `${d} · ${formatDuration(duration)}` : d
   }
   if (duration > 0) return weight > 0 ? `${w()} · ${formatDuration(duration)}` : formatDuration(duration)
@@ -117,7 +117,7 @@ export interface TargetValues {
 // person would say it, not as a clock.
 export function formatTarget(set: TargetValues, opts: { unit: string; t: Translate }): string {
   const { target_reps: reps, target_weight: weight, target_duration: duration, target_distance: distance } = set
-  const load = weight ? `${formatNumber(displayWeight(weight, opts.unit))} ${opts.unit}` : ''
+  const load = weight ? `${formatNumber(displayWeight(weight, opts.unit))} ${opts.unit}`.trim() : ''
   if (duration && !distance && duration < 120) {
     const time = opts.t('common.duration.seconds', { value: duration }) as string
     return load ? `${load} · ${time}` : time

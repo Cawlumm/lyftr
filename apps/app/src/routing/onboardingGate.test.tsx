@@ -1,4 +1,5 @@
 import { Text } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { router } from 'expo-router'
 import { renderRouter, screen, act, waitFor } from 'expo-router/testing-library'
 import type { UserSettings } from '@lyftr/shared'
@@ -98,7 +99,8 @@ function seed(opts: { authed: boolean; settings?: Partial<UserSettings> | 'fail'
   })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear()
   useSettingsStore.getState().reset()
   useWorkoutSession.getState().cancelSession()
   useAuthStore.setState({ user: null, isAuthenticated: false, isHydrated: false, justRegistered: false })
@@ -287,6 +289,79 @@ describe('onboarding route gate', () => {
     expect(screen.queryByText('LOGIN')).toBeNull()
     // Going by way of the tabs would load and mount them for nothing, behind a blank page.
     expect(tabsDrawn).toBe(lands === 'HOME')
+  })
+
+  describe('with settings kept on the phone', () => {
+    const owner = { user_id: 1, server_url: '' }
+    const keep = (onboarded_at: string | null) =>
+      AsyncStorage.setItem('lyftr_settings_copy', JSON.stringify({ '1@': { owner, settings: { ...base, onboarded_at } } }))
+    const noSignal = () => seed({ authed: true, settings: 'pending' })
+    // Before the grace for a slow read is up.
+    const atOnce = async (label: string) => {
+      await act(async () => { await jest.advanceTimersByTimeAsync(100) })
+      expect(screen.getByText(label)).toBeTruthy()
+      expect(screen.queryByText('LOADING')).toBeNull()
+    }
+
+    it('onboarded, offline: the app at once, with its session layer', async () => {
+      await keep('2026-01-01T00:00:00Z')
+      noSignal()
+      await renderRouter(routes, { initialUrl: '/' })
+      await atOnce('HOME')
+      expect(screen.getByText('SESSION')).toBeTruthy()
+    })
+
+    it('closed half way through onboarding, opened offline: the loader, then onboarding, never Home', async () => {
+      await keep(null)
+      noSignal()
+      tabsDrawn = false
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('LOADING')).toBeTruthy())
+      await act(async () => { await jest.advanceTimersByTimeAsync(SETTINGS_GATE_GRACE_MS + 100) })
+      expect(screen.getByText('ONBOARDING')).toBeTruthy()
+      expect(tabsDrawn).toBe(false)
+      // And finishing it needs no signal either, so nobody is held there.
+      await act(async () => {
+        useWorkoutSession.getState().startSession('Full body A', [], 1, 1)
+        await useSettingsStore.getState().finishOnboarding({ weight_unit: 'kg' })
+      })
+      await waitFor(() => expect(screen.getByText('ACTIVE')).toBeTruthy())
+    })
+
+    it('finished on another device since the copy: the link opened, never onboarding', async () => {
+      await keep(null)
+      seed({ authed: true, settings: { onboarded_at: '2026-01-01T00:00:00Z' } })
+      await renderRouter(routes, { initialUrl: '/year-review' })
+      await atOnce('YEAR')
+      expect(screen.queryByText('ONBOARDING')).toBeNull()
+    })
+
+    it('finished on this phone and not yet saved: the app, whatever the copy and the server say', async () => {
+      await keep(null)
+      await AsyncStorage.setItem('lyftr_onboarding_pending:1@', JSON.stringify({ owner, answers: { weight_unit: 'kg' } }))
+      seed({ authed: true, settings: { onboarded_at: null } })
+      tabsDrawn = false
+      await renderRouter(routes, { initialUrl: '/' })
+      await atOnce('HOME')
+      await act(async () => { await jest.advanceTimersByTimeAsync(SETTINGS_GATE_GRACE_MS) })
+      expect(screen.getByText('HOME')).toBeTruthy()
+      expect(screen.queryByText('ONBOARDING')).toBeNull()
+      expect(useSettingsStore.getState().settings.weight_unit).toBe('kg')
+    })
+
+    it('an old install has nothing kept: offline it opens after the grace, as before', async () => {
+      noSignal()
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('LOADING')).toBeTruthy())
+      await waitFor(() => expect(screen.getByText('HOME')).toBeTruthy(), { timeout: SETTINGS_GATE_GRACE_MS + 3000 })
+    }, 10000)
+
+    it('another account\'s copy is not stood on', async () => {
+      await AsyncStorage.setItem('lyftr_settings_copy', JSON.stringify({ '2@': { owner: { user_id: 2, server_url: '' }, settings: { ...base, onboarded_at: null } } }))
+      noSignal()
+      await renderRouter(routes, { initialUrl: '/' })
+      await waitFor(() => expect(screen.getByText('LOADING')).toBeTruthy())
+    })
   })
 
   it('signed out reaches welcome, not onboarding', async () => {

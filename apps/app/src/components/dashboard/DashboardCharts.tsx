@@ -4,6 +4,7 @@ import { haptic } from '../../lib/haptics'
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg'
 import { formatNumber, useTranslation } from '@lyftr/shared'
 import { AppText, ChartTooltip } from '../ui'
+import { NoFigures } from '../ui/NoFigures'
 import { useTheme } from '../../theme/useTheme'
 import { muscleLabel } from '../../utils/exerciseUtils'
 
@@ -61,6 +62,7 @@ export function VolumeBarChart({ data, width, unit, height = 130 }: {
   const { t } = useTranslation()
   const [sel, setSel] = useState<number | null>(null)
   if (!data.length || width <= 0) return null
+  if (!unit) return <NoFigures height={height} />
 
   const axisH = 18
   const padTop = 16
@@ -132,6 +134,7 @@ export function WeightSparkline({ data, width, unit, height = 48 }: {
   const { t } = useTranslation()
   const [sel, setSel] = useState<number | null>(null)
   if (data.length < 2 || width <= 0) return null
+  if (!unit) return <NoFigures height={height} />
 
   const pad = 4
   const ws = data.map((d) => fin(d.weight))

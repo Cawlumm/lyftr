@@ -4,13 +4,13 @@ import { formatElapsed, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
 
-/** The workout's running time over its set count. Its own component so the once-a-second tick
+/** The workout's running time and set count, in two lines or one. Its own component so the once-a-second tick
  *  re-renders these two lines, not the whole gym screen. */
-export function ElapsedClock({ startedAt, done, total }: { startedAt: string; done: number; total: number }) {
+export function ElapsedClock({ startedAt, done, total, inline = false }: { startedAt: string; done: number; total: number; inline?: boolean }) {
   const { t } = useTranslation()
   const time = formatElapsed(useElapsedSeconds(startedAt))
   return (
-    <View testID="gym-clock" className="min-w-0 flex-1 justify-center">
+    <View testID="gym-clock" className={`min-w-0 flex-1 ${inline ? 'flex-row flex-wrap items-baseline gap-x-2' : 'justify-center'}`}>
       {/* A timer is not a live region, so the label changing each second is not announced. */}
       <Text
         accessibilityRole="timer"

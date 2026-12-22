@@ -731,6 +731,14 @@ describe('workoutSession start', () => {
     useStore.getState().fillInstructions(new Map([[1, ['A.']], [2, ['B.']], [3, []]]))
     expect(useStore.getState().session!.exercises.map((e) => e.exercise.instructions)).toEqual([['A.'], ['Own.'], undefined])
   })
+
+  it('fillInstructions also gives the end picture to an exercise that lacks it', () => {
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const ex = (id: number, image_url_end?: string) => ({ exercise_id: id, exercise: { id, name: `E${id}`, instructions: ['Own.'], image_url_end }, notes: '', sets: [] })
+    useStore.getState().startSession('T', [ex(1), ex(2, 'kept.jpg'), ex(3)] as any)
+    useStore.getState().fillInstructions(new Map(), new Map([[1, 'end.jpg'], [2, 'other.jpg']]))
+    expect(useStore.getState().session!.exercises.map((e) => e.exercise.image_url_end)).toEqual(['end.jpg', 'kept.jpg', undefined])
+  })
 })
 
 describe('workoutSession set options (warm-up and RPE)', () => {

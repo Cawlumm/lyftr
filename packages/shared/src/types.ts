@@ -55,6 +55,9 @@ export interface Exercise {
   // The steps, one per entry. Absent from a server older than the list: see exerciseSteps.
   instructions?: string[]
   image_url?: string
+  // The catalog's picture of the movement's end; image_url is its start. Absent for custom
+  // exercises, from lists that show thumbnails only, and from older servers.
+  image_url_end?: string
   video_url?: string
   // Created by the signed-in user and visible to them alone. Absent from servers older
   // than custom exercises, which is the same as false.
@@ -322,6 +325,30 @@ export interface StarterPlanRequest {
   equipment: string[]
 }
 
+// An exercise's "last time": the working sets of the newest workout that has one (GET
+// /exercises/last-sets). Weight in lbs, seconds, meters.
+export interface LastSet {
+  reps: number
+  weight: number
+  duration: number
+  distance: number
+}
+
+export interface LastTime {
+  exercise_id: number
+  /** Absent for a workout this phone sent or still has to send. */
+  workout_id?: number
+  started_at: string
+  tz_offset_minutes?: number
+  sets: LastSet[]
+}
+
+// GET /exercises/last-sets. It says whose it is (see lastSets.ts).
+export interface LastSetsAnswer {
+  user_id: number
+  exercises: LastTime[]
+}
+
 export interface ActiveSessionSet {
   set_number: number
   target_reps: number
@@ -329,6 +356,8 @@ export interface ActiveSessionSet {
   // Seconds and meters, from the plan; absent or 0 is no target.
   target_duration?: number
   target_distance?: number
+  // Set when the time or distance above is last time's, not the plan's (fillFromLast).
+  target_from_last?: boolean
   actual_reps: number
   actual_weight: number
   completed: boolean
@@ -343,6 +372,8 @@ export interface ActiveSessionSet {
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number
+  /** Given when the set is ticked, so undo finds it after sets or exercises move. Never sent to the server. */
+  log_id?: string
 }
 
 export interface ActiveSessionExercise {
@@ -364,6 +395,8 @@ export interface SessionPlan {
 }
 
 export interface ActiveSession {
+  /** `log_id`s of the ticked sets, oldest first; absent in a session saved before undo existed. */
+  logged?: string[]
   program_id?: number
   plan?: SessionPlan
   /** Workouts this account had finished when this one started; absent when that was not known. */

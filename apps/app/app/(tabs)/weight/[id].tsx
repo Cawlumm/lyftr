@@ -3,14 +3,18 @@ import { Platform, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as Haptics from 'expo-haptics'
 import { Pencil, Scale, Trash2 } from '../../../src/components/ui/icons'
-import { useAsyncAction, uiMessage, isNotFound, dayToInstant, displayWeight, maxWeight, resolveWeightLbs, weightError, weightShort, type WeightLog, entryDay, BODYWEIGHT_STEP, clampStep, formatDay, useTranslation, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, uiMessage, isNotFound, dayToInstant, shownWeight, resolveWeightLbs, weightError, weightShort, type WeightLog, entryDay, formatDay, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
   AppText, Button, Card, ConfirmSheet, DateInput, ErrorState, Field, IconButton, Label, Loading, NumberField, PageHeader, RequiredLegend,
   KeyboardDoneAccessory, KEYBOARD_DONE_ID, Screen, scrollBleed, StepperTile, deleteConfirmProps,
 } from '../../../src/components/ui'
+import { useWeightEntry } from '../../../src/lib/useWeightEntry'
+import { useDisplayUnit, useUnitKnown } from '../../../src/lib/useUnitKnown'
+import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { WeighInField } from '../../../src/components/weight/WeighInField'
 
 // Web centres the entry in a narrower column than the screen default: a single entry at
 // the list's width is a stretched phone card. Native keeps the full width.
@@ -23,7 +27,13 @@ export default function WeightDetail() {
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const unit = settings.weight_unit
-  const wUnit = weightShort(unit)
+  const known = useUnitKnown()
+  const weight = useWeightEntry(unit)
+  const editWeight = weight.text
+  const setEditWeight = weight.type
+  const fillWeight = weight.fill
+  const shown = useDisplayUnit()
+  const wUnit = weightShort(shown)
   const { accent } = useTheme()
 
   const [log, setLog] = useState<WeightLog | null>(null)
@@ -34,7 +44,6 @@ export default function WeightDetail() {
 
   // Edit mode
   const [editing, setEditing] = useState(false)
-  const [editWeight, setEditWeight] = useState('')
   const [editDate, setEditDate] = useState('')
   const [editNotes, setEditNotes] = useState('')
   // The value the box was rejected for, not the sentence, so the banner follows a language switch.
@@ -51,7 +60,7 @@ export default function WeightDetail() {
     Promise.all([client.weightAPI.get(Number(id)), fetchSettings()])
       .then(([data]) => {
         setLog(data)
-        setEditWeight(String(displayWeight(data.weight, useSettingsStore.getState().settings.weight_unit)))
+        fillWeight(data.weight)
         setEditDate(entryDay(data))
         setEditNotes(data.notes ?? '')
         // Deep-link from the list kebab's Edit action opens straight into edit mode.
@@ -67,7 +76,7 @@ export default function WeightDetail() {
 
   const startEdit = () => {
     if (!log) return
-    setEditWeight(String(displayWeight(log.weight, unit)))
+    fillWeight(log.weight)
     setEditDate(entryDay(log))
     setEditNotes(log.notes ?? '')
     setBadWeight(null)
@@ -78,7 +87,7 @@ export default function WeightDetail() {
     const updated = await client.weightAPI.update(entry.id, {
       // resolveWeightLbs keeps the original lbs when the shown 0.1 value is unchanged
       // (avoids kg round-trip drift); only converts when the user actually edited it.
-      weight: resolveWeightLbs(editWeight, entry.weight, unit),
+      weight: resolveWeightLbs(editWeight, weight.lbs ?? entry.weight, unit),
       notes: editNotes.trim(),
       logged_at: dayToInstant(editDate, entry.logged_at),
     })
@@ -157,7 +166,7 @@ export default function WeightDetail() {
                 ) : (
                   <>
                     <View className="flex-row items-end gap-2">
-                      <AppText variant="display" style={{ fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] }}>{displayWeight(log.weight, unit)}</AppText>
+                      <AppText variant="display" style={{ fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] }}>{shownWeight(log.weight, shown)}</AppText>
                       <AppText variant="body" color="muted" className="mb-1.5">{wUnit}</AppText>
                     </View>
                     <AppText variant="body" color="muted" className="mt-1">
@@ -182,24 +191,7 @@ export default function WeightDetail() {
                   <Alert variant="error" size="compact">{editError || saveEdit.error}</Alert>
                 ) : null}
 
-                <StepperTile
-                  icon={Scale}
-                  label={t('common.weightWithUnit', { unit: wUnit })}
-                  required
-                  name={t('common.weightName')}
-                  step={BODYWEIGHT_STEP}
-                  onStep={(d) => setEditWeight(String(clampStep(parseFloat(editWeight) || 0, d, { min: 0, max: maxWeight(unit) })))}
-                >
-                  <NumberField
-                    inputMode="decimal"
-                    value={editWeight}
-                    required
-                    onChange={setEditWeight}
-                    placeholder="0"
-                    accessibilityLabel={t('weight.log.weightField')}
-                    inputAccessoryViewID={KEYBOARD_DONE_ID}
-                  />
-                </StepperTile>
+                <WeighInField value={editWeight} onChange={setEditWeight} accessibilityLabel={t('weight.log.weightField')} />
 
                 <DateInput label={t('weight.detail.date')} value={editDate} onChange={setEditDate} maximumDate={new Date()} />
 
@@ -216,7 +208,7 @@ export default function WeightDetail() {
                     <Button title={t('common.cancel')} variant="secondary" onPress={() => { setEditing(false); setBadWeight(null) }} />
                   </View>
                   <View className="flex-1">
-                    <Button title={saveEdit.busy ? t('common.saving') : t('common.save')} onPress={handleSave} loading={saveEdit.busy} disabled={!(parseFloat(editWeight) > 0) || saveEdit.busy} />
+                    <Button title={saveEdit.busy ? t('common.saving') : t('common.save')} onPress={handleSave} loading={saveEdit.busy} disabled={!known || !(parseFloat(editWeight) > 0) || saveEdit.busy} />
                   </View>
                 </View>
               </View>
@@ -228,7 +220,7 @@ export default function WeightDetail() {
       <ConfirmSheet
         {...deleteConfirmProps({
           title: t('weight.deleteTitle'),
-          subject: t('weight.deleteSubject', { date: formatDay(entryDay(log), 'longDate'), weight: displayWeight(log.weight, unit), unit: wUnit }),
+          subject: t('weight.deleteSubject', { date: formatDay(entryDay(log), 'longDate'), weight: shownWeight(log.weight, shown), unit: wUnit }),
         })}
         open={confirming}
         busy={remove.busy}
@@ -238,6 +230,7 @@ export default function WeightDetail() {
       />
       {/* iOS Done bar above the numeric keyboard (the edit weight NumberField links it). */}
       <KeyboardDoneAccessory />
+      {editing ? <UnitAsk /> : null}
     </Screen>
   )
 }

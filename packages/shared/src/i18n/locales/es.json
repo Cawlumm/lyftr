@@ -1355,6 +1355,7 @@
       "time": "Tiempo",
       "distanceWithUnit": "Distancia ({{unit}})",
       "distanceShort": "Dist. ({{unit}})",
+      "weightUnknown": "Peso",
       "weightShort": "Peso ({{unit}})",
       "setTimeLabel": "Tiempo de la serie",
       "setDistanceLabel": "Distancia de la serie",
@@ -1496,6 +1497,10 @@
       "extend": "Alargar el descanso 15 segundos",
       "skip": "Saltar"
     },
+    "lastTime": {
+      "line": "Última vez {{value}}",
+      "label": "Última vez, {{date}}: {{value}}"
+    },
     "set": {
       "warmup": "Serie de calentamiento",
       "warmupShort": "C",
@@ -1592,11 +1597,6 @@
       "chipResting": "{{set}}, en descanso",
       "chipDoneResting": "{{set}}, hecha, en descanso"
     },
-    "target": {
-      "label": "Objetivo"
-    },
-    "completeSet": "Completar serie",
-    "completed": "Completada",
     "removeExercise": "Quitar este ejercicio",
     "removeConfirm": {
       "title": "¿Quitar ejercicio?",
@@ -1605,35 +1605,65 @@
       "message_other": "Se quitarán {{name}} y sus {{count}} series completadas de este entrenamiento.",
       "confirm": "Quitar"
     },
-    "previousSet": "Serie anterior",
-    "nextSet": "Serie siguiente",
-    "nav": {
-      "info": "Info",
-      "finishWorkout": "Terminar",
-      "nextExercise": "Siguiente"
-    },
     "superset": {
       "pill": "Superserie {{letter}} · Ronda {{n}} de {{total}}",
-      "then": "Después",
       "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
       "thenStraight": "Directo a {{name}} · {{set}}, sin descanso",
       "roundDone": "Ronda {{n}} de {{total}} completada",
-      "thisRound": "Esta ronda",
-      "upNext": "Sigue",
-      "upNextFinal": "Sigue · última ronda",
       "next": "Siguiente: {{name}}, {{set}}",
-      "upNextTitle": "{{name}} · {{set}}",
-      "upNextThen": "{{detail}}, luego directo a {{name}}",
-      "effort": "{{weight}} × {{reps}}"
+      "upNextTitle": "{{name}} · {{set}}"
     },
     "timer": {
       "start": "Iniciar temporizador",
       "stop": "Detener temporizador",
       "started": "Cronómetro iniciado",
       "stopped": "Cronómetro detenido en {{time}}"
+    },
+    "plate": {
+      "add": "Peso",
+      "setDone": "Serie {{n}} hecha",
+      "warmupDone": "Calentamiento hecho",
+      "tagDone": "{{tag}} hecha",
+      "runDone": "Carrera hecha",
+      "startHold": "Empezar",
+      "stopAt": "Parar en {{time}}",
+      "next": "Siguiente: {{name}}",
+      "finish": "Terminar entrenamiento",
+      "backTo": "Volver a la {{set}}",
+      "ok": "OK",
+      "enterWeight": "Escribir el peso",
+      "noWeight": "Anotar sin peso",
+      "undo": "Deshacer",
+      "addSet": "Serie",
+      "howTo": "Técnica",
+      "notDone": "Sin hacer",
+      "warmup": "Calent.",
+      "effort": "Esfuerzo",
+      "remove": "Quitar",
+      "note": "Nota",
+      "restNext": "Descanso {{time}}",
+      "rested": "Descanso terminado. Cuando quieras.",
+      "previousExercise": "Ejercicio anterior",
+      "nextExercise": "Ejercicio siguiente",
+      "done_one": "{{count}} hecha",
+      "done_many": "{{count}} hechas",
+      "done_other": "{{count}} hechas",
+      "toGo_one": "falta {{count}}",
+      "toGo_many": "faltan {{count}}",
+      "toGo_other": "faltan {{count}}",
+      "allDone": "Todas las series hechas",
+      "then": "luego {{name}}",
+      "thenRest": "luego descanso",
+      "undone": "{{set}} de {{name}} deshecha"
     }
   },
   "exercises": {
+    "motion": {
+      "pause": "Pausar el movimiento",
+      "play": "Reproducir el movimiento",
+      "showStart": "Mostrar la posición inicial",
+      "showEnd": "Mostrar la posición final"
+    },
     "equipment": {
       "body-only": "Peso corporal",
       "barbell": "Barra",
@@ -2349,6 +2379,11 @@
     "editAndRetry": "Editar y reintentar",
     "weighInName": "{{weight}} {{unit}} el {{date}}",
     "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo."
+  },
+  "unitQuestion": {
+    "title": "¿Entrenas en kg o en lb?",
+    "body": "Tus ajustes aún no se han cargado.",
+    "ask": "Elige primero kg o lb"
   },
   "onboarding": {
     "skip": "Omitir",

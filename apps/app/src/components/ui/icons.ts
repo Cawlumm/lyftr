@@ -121,3 +121,5 @@ export { default as X } from 'lucide-react-native/dist/esm/icons/x'
 export { default as Zap } from 'lucide-react-native/dist/esm/icons/zap'
 
 export type { LucideIcon, LucideProps } from 'lucide-react-native'
+export { default as StickyNote } from 'lucide-react-native/dist/esm/icons/sticky-note'
+export { default as Undo2 } from 'lucide-react-native/dist/esm/icons/undo-2'

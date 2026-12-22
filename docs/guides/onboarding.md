@@ -1,21 +1,22 @@
 # Onboarding and first workouts
 
-**The rule: a question never blocks. Every step can be skipped, every answer saves behind the screen, and however often it is retried, nobody ends up with two plans.**
+**The rule: a question never blocks. Every step can be skipped, every answer saves behind the screen, finishing waits for no server, and however often one device retries, it makes one plan.**
 
 ## Who sees it
 
-- **`needsOnboarding` (`packages/shared/src/stores/settings.ts`) is the only decision.** Only an explicit `onboarded_at: null` on the first successful settings read sends someone there. Not loaded, a failed read, and a server too old to send the field all mean no: skipping it once is better than trapping someone behind it.
-- The route follows from two complementary guards in `app/_layout.tsx`. Nothing calls `router.replace`; finishing flips the store and the stack redirects.
-- Someone who has just signed up (`justRegistered`) waits on the form until that read settles. An ordinary launch waits two seconds, then opens the app.
+- **`needsOnboarding` (`packages/shared/src/stores/settings.ts`) is the only decision.** Only an explicit `onboarded_at: null` on the first successful settings read sends someone there, or the same answer kept on the phone from that read, so an app closed half way through opens back on its step with no signal. A kept null is not trusted at once (another device may have finished since): the launch waits for the read, or the two-second grace, and then uses it. Not loaded, a failed read, and a server too old to send the field all mean no: skipping it once is better than trapping someone behind it.
+- The route follows from two complementary guards in `app/_layout.tsx`. Nothing calls `router.replace`; finishing flips the store (`finishOnboarding`) and the stack redirects.
+- Someone who has just signed up (`justRegistered`) waits on the form until that read settles. An ordinary launch stands on a kept copy that says done at once; with none (a new phone) it waits two seconds, then opens the app.
 - Only the server sets `onboarded_at`, when a save carries `onboarding_done: true`, and nothing sets it back to null.
+- **Finishing is a record on the phone first** (`finishOnboarding` in the settings store): owner, every answer, the unit chosen. From then on onboarding is done for that account on that phone, the answers lie over what a read brings, and the record is sent on the outboxes' triggers until the server has it. It outlives a restart and a sign-out; deleting the account drops it. A refusal of the answers (`outboxVerdict` says `rejected`) is tried once with the unit alone, then as the done flag alone. A second device signed in before it arrives still sees onboarding, under a request id of its own, so finishing it there makes a second plan. That limit is accepted.
 
 ## Answers
 
 - `useOnboardingFlow.ts` holds the steps, the moves and what each step sends. It knows nothing of the network. The questions' options are data, in `options.ts` and `places.ts`.
 - **Skip sends no answer.** What the account already holds stays; for the plan, `ASSUMED` in `starterPlan.ts` says what a skipped question stands for, and the server assumes bodyweight only when no equipment was given.
-- `useSaveOnboarding.ts` saves behind the screens. A failed save is kept and goes again with the next one.
+- `useSaveOnboarding.ts` saves behind the screens. A failed save is kept and goes again with the next one; the last step shows none, because finishing keeps everything again.
 - The draft on the phone (`onboardingDraft.ts`) names its account and its server, so another person on the same phone starts clean.
-- The unit is never asked. `defaultWeightUnit.ts` reads it from the phone, and the last step can switch it.
+- Onboarding never asks the unit. `defaultWeightUnit.ts` reads it from the phone, and the last step can switch it. The choice is part of the draft, so a failed save cannot switch it back.
 
 ## One plan
 

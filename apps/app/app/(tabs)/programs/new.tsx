@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router } from 'expo-router'
 import { AlertCircle, BookOpen, CalendarDays, FileText } from '../../../src/components/ui/icons'
-import { useAsyncAction, displayToLbs, hasWorkoutExercises, weightShort, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
+import { useAsyncAction, formSetLbs, hasWorkoutExercises, weightShort, uiMessage, useTranslation, type Exercise, type UiMessage } from '@lyftr/shared'
 import { AppText, Button, Field, PageHeader, Screen, scrollBleed } from '../../../src/components/ui'
 import { KeyboardDoneAccessory } from '../../../src/components/ui/KeyboardDoneAccessory'
 import { ProgramDaysEditor } from '../../../src/components/programs/ProgramDaysEditor'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
+import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
+import { useProgramFormInUnit } from '../../../src/lib/useFormInUnit'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useMotion } from '../../../src/lib/useMotion'
 import { useTheme } from '../../../src/theme/useTheme'
 import type { DayDraft } from '../../../src/components/programs/types'
 import { FieldHeader, RequiredLegend } from '../../../src/components/ui/FieldHeader'
+import { useDisplayUnit } from '../../../src/lib/useUnitKnown'
 
 // Weights live in DISPLAY units in the form (reps/weight per set, same shape the shared
 // ExerciseFormCard edits); converted to lbs + mapped to target_reps/target_weight only in
@@ -20,6 +23,8 @@ interface ProgramFormData {
   name: string
   notes: string
   days: DayDraft[]
+  /** The unit the weights below are in. */
+  unit: string
 }
 
 const KEYPAD_DONE_ID = 'program-new-keypad-done'
@@ -29,7 +34,7 @@ export default function AddProgram() {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
-  const wUnit = weightShort(settings.weight_unit)
+  const wUnit = weightShort(useDisplayUnit())
   const { brand, isDark } = useTheme()
   const { lg } = useBreakpoint()
   // Web from lg: the form actions size to their labels.
@@ -43,7 +48,8 @@ export default function AddProgram() {
   // on `save` below; both render in the same alert.
   const [error, setError] = useState<UiMessage | null>(null)
   const [pickerExercises, setPickerExercises] = useState<Record<number, Exercise>>({})
-  const [formData, setFormData] = useState<ProgramFormData>({ name: '', notes: '', days: [] })
+  const [formData, setFormData] = useState<ProgramFormData>({ name: '', notes: '', days: [], unit: settings.weight_unit })
+  useProgramFormInUnit(formData, setFormData, settings.weight_unit)
   const scrollRef = useRef<ScrollViewInstance>(null)
 
   useEffect(() => {
@@ -71,7 +77,7 @@ export default function AddProgram() {
     sets: ex.sets.map((s) => ({
     set_number: s.set_number,
     target_reps: s.reps,
-    target_weight: displayToLbs(s.weight, settings.weight_unit),
+    target_weight: formSetLbs(s, formData.unit),
     target_duration: s.duration ?? 0,
     target_distance: s.distance ?? 0,
     })),
@@ -172,6 +178,7 @@ export default function AddProgram() {
       </View>
 
       <KeyboardDoneAccessory nativeID={KEYPAD_DONE_ID} />
+      <UnitAsk />
     </Screen>
   )
 }

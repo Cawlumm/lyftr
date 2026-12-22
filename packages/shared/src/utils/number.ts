@@ -5,7 +5,7 @@ import { i18n } from '../i18n'
 // They only drive the buttons: every field still accepts any typed value at 0.1
 // precision (#39), so a step is a convenience, never a limit.
 //
-// Three constants rather than one, because each answers a different question about
+// Separate values rather than one, because each answers a different question about
 // the thing being measured:
 
 // How much a body moves between weigh-ins — tenths. The old 0.5 was too coarse to
@@ -14,14 +14,30 @@ import { i18n } from '../i18n'
 // weight screens.
 export const BODYWEIGHT_STEP = 0.1
 
-// How much a barbell can actually be loaded by — the smallest pair of plates on
-// the rack, and the same number in either unit (2.5 lb / 2.5 kg). Used by gym
-// mode's weight tile on both platforms. Deliberately NOT the bodyweight step:
-// nudging a squat by a tenth of a pound is not a thing you can do.
-export const PLATE_STEP = 2.5
-
-// Reps are whole. Used by gym mode's reps tile on both platforms.
+// Reps are whole.
 export const REP_STEP = 1
+
+export type StepField = 'weight' | 'reps' | 'distance' | 'duration'
+
+const BARBELLS = new Set(['barbell', 'e-z-curl-bar', 'e-z curl bar'])
+
+// The one place that says what a +/- press changes in a set, in the unit the person reads.
+// A weight step is what the equipment can really be loaded by: in pounds 5 on a bar or a
+// dumbbell (2.5 on a bar for someone who owns 1.25 plates), 2.5 on everything else; 2.5 kg
+// everywhere. Deliberately not the bodyweight step. `cardio` is a time that goes with a
+// distance, which moves in bigger steps than a hold.
+export function setStep(
+  field: StepField,
+  opts: { equipment?: string; unit?: string; cardio?: boolean; smallPlates?: boolean } = {},
+): number {
+  if (field === 'reps') return REP_STEP
+  if (field === 'distance') return 0.1
+  if (field === 'duration') return opts.cardio ? 15 : 5
+  const equipment = (opts.equipment ?? '').trim().toLowerCase()
+  if (opts.unit === 'kg') return 2.5
+  if (BARBELLS.has(equipment)) return opts.smallPlates ? 2.5 : 5
+  return equipment === 'dumbbell' ? 5 : 2.5
+}
 
 // Step a numeric value by `delta`, round to the app's 0.1 precision, and clamp to
 // [min, max]. Single source for the +/- stepper math shared by WeightInput and the
@@ -175,7 +191,8 @@ export function formatNumber(n: number, opts: { decimals?: number; grouped?: boo
     f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, useGrouping: grouped })
     formatters.set(key, f)
   }
-  return f.format(n)
+  // Not a number is one that cannot be said, a weight in an unknown unit above all.
+  return Number.isNaN(n) ? '–' : f.format(n)
 }
 
 // Interpolation for copy that says a count: `count` picks the plural form, `n` is what the reader

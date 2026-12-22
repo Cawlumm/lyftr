@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Image, Platform, Pressable, ScrollView, View } from 'react-native'
+import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -37,10 +37,12 @@ import { MuscleBadge } from './MuscleBadge'
 import { useSessionPillInset } from './SessionPill'
 import { CustomBadge } from './CustomBadge'
 import { ExerciseImage } from './ExerciseImage'
+import { ExerciseMotion } from './ExerciseMotion'
 import { InstructionSteps } from './InstructionSteps'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
 import { TrackingTypeSheet } from './TrackingTypeSheet'
+import { useDisplayUnit } from '../../lib/useUnitKnown'
 
 // An exercise's page: muscles worked (front/back diagram), image, tags, other muscles, history
 // (last time, records, progress, recent workouts) and instructions. On one of your own exercises it also edits, changes
@@ -97,7 +99,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const { t } = useTranslation()
   const { exerciseId, merged } = useLocalSearchParams<{ exerciseId: string; merged?: string }>()
   const session = useWorkoutSession((s) => s.session)
-  const settings = useSettingsStore((s) => s.settings)
+  const shownUnit = useDisplayUnit()
   const fetchSettings = useSettingsStore((s) => s.fetch)
   // A bookmarked or redirected link opens here first, before any screen has read the unit.
   useEffect(() => {
@@ -357,6 +359,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const hasOwnPhoto = !!exercise.photo_id
   const hasImage = hasOwnPhoto ? !heroPhoto.failed : !!exercise.image_url && !imgFailed
   const heroSource = hasOwnPhoto ? (heroPhoto.uri ? { uri: heroPhoto.uri } : undefined) : { uri: exercise.image_url }
+  const heroEnd = hasOwnPhoto ? undefined : exercise.image_url_end
 
   const backButton = <IconButton icon={ArrowLeft} label={t('common.back')} variant="ghost" size="md" onPress={goBack} className="-ml-2.5" />
   // Title + identity badges (muscle group + equipment + category, grouped).
@@ -422,7 +425,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // After the how-to: what the exercise is comes first, then the lifter's own numbers. Being below
   // the static content, the block can load without moving anything above it.
   const historyBlock = (
-    <HistorySection exercise={exercise} unit={settings.weight_unit} listHref={`${detailPath(exercise.id)}/workouts`} />
+    <HistorySection exercise={exercise} unit={shownUnit} listHref={`${detailPath(exercise.id)}/workouts`} />
   )
   // While the running workout's copy stands in, missing steps are "not known yet", not "none".
   const steps = exerciseSteps(exercise)
@@ -450,12 +453,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
             <View className="flex-row items-start gap-6">
               <View className="gap-5" style={{ flexGrow: 5, flexShrink: 1, flexBasis: 0 }}>
                 {hasImage ? (
-                  <Image
-                    source={heroSource}
-                    onError={() => setImgFailed(true)}
-                    resizeMode="cover"
-                    className="h-72 w-full rounded-2xl bg-surface-muted"
-                  />
+                  <ExerciseMotion source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-72 w-full rounded-2xl bg-surface-muted" />
                 ) : null}
                 {musclesCard}
                 {secondaryBlock}
@@ -480,12 +478,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
             exercise-info treatment). Falls back to a plain back row when there's no photo. */}
         {hasImage ? (
           <View>
-            <Image
-              source={heroSource}
-              onError={() => setImgFailed(true)}
-              resizeMode="cover"
-              className="h-64 w-full bg-surface-muted"
-            />
+            <ExerciseMotion source={heroSource} endUrl={heroEnd} onError={() => setImgFailed(true)} className="h-64 w-full bg-surface-muted" />
             {/* Top scrim so the white back chevron reads on any photo. */}
             <LinearGradient
               colors={['rgba(0,0,0,0.45)', 'transparent']}

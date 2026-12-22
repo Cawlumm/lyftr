@@ -46,6 +46,7 @@ import {
   Toggle,
   type ToastVariant,
 } from '../../../src/components/ui'
+import { useEditedFields } from '../../../src/lib/useEditedFields'
 import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../../../src/lib/lyftr'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
@@ -86,6 +87,8 @@ export default function SettingsScreen() {
   // are device-side, and the URL row is the very control someone needs WHEN the
   // server cannot be reached.
   const settingsLoadFailed = useSettingsStore((s) => s.loadFailed)
+  const assumedUnit = useSettingsStore((s) => s.assumedUnit)
+  const assumeUnit = useSettingsStore((s) => s.assumeUnit)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const updateSettings = useSettingsStore((s) => s.update)
   const setWorkoutLayout = useSettingsStore((s) => s.setWorkoutLayout)
@@ -96,9 +99,14 @@ export default function SettingsScreen() {
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
-  // Macro/calorie targets are the one batch-saved (server-side) block — mirror web:
-  // edit locally as text, PUT on "Save". Everything else writes on change.
-  const [targets, setTargets] = useState({ calorie_target: '', protein_target: '', carb_target: '', fat_target: '' })
+  // Macro/calorie targets are the one batch-saved (server-side) block: edit locally as text, PUT on
+  // "Save", and only what was changed. Everything else writes on change.
+  const targets = useEditedFields({
+    calorie_target: settings.calorie_target,
+    protein_target: settings.protein_target,
+    carb_target: settings.carb_target,
+    fat_target: settings.fat_target,
+  })
 
   const [showCustomRest, setShowCustomRest] = useState(false)
 
@@ -109,32 +117,43 @@ export default function SettingsScreen() {
     fetchSettings()
   }, [fetchSettings])
 
-  // Seed the target inputs from the server-backed settings whenever they change (initial
-  // load or a change synced from another device).
-  useEffect(() => {
-    setTargets({
-      calorie_target: String(settings.calorie_target),
-      protein_target: String(settings.protein_target),
-      carb_target: String(settings.carb_target),
-      fat_target: String(settings.fat_target),
-    })
-  }, [settings.calorie_target, settings.protein_target, settings.carb_target, settings.fat_target])
+  // The account's unit, or, while no read has given it, the answer standing in for it.
+  const unitRow = (value: 'lbs' | 'kg', onChange: (unit: 'lbs' | 'kg') => void) => (
+            <SettingsRow
+              icon={Scale}
+              label={t('settings.targets.weightUnit.label')}
+              below={
+                <SegmentedControl
+                  value={value}
+                  onChange={onChange}
+                  options={[
+                    { value: 'lbs', label: 'lbs' },
+                    { value: 'kg', label: 'kg' },
+                  ]}
+                />
+              }
+            />
+  )
 
   const restEnabled = settings.rest_enabled ?? true
   const restCur = settings.rest_seconds_default ?? 90
   const restIsCustom = !REST_PRESETS.includes(restCur)
   const restCustomActive = restIsCustom || showCustomRest
 
-  const onDigits = (key: keyof typeof targets) => (t: string) =>
-    setTargets((p) => ({ ...p, [key]: sanitizeNumericInput(t, 'numeric') }))
+  const onDigits = (key: keyof typeof targets.text) => (t: string) =>
+    targets.set(key, sanitizeNumericInput(t, 'numeric'))
 
   const saveTargets = useAsyncAction(async () => {
-    await updateSettings({
-      calorie_target: parseInt(targets.calorie_target) || 0,
-      protein_target: parseInt(targets.protein_target) || 0,
-      carb_target: parseInt(targets.carb_target) || 0,
-      fat_target: parseInt(targets.fat_target) || 0,
-    })
+    const changed = targets.changes()
+    const restore = targets.hold()
+    if (Object.keys(changed).length > 0) {
+      try {
+        await updateSettings(changed)
+      } catch (err) {
+        restore()
+        throw err
+      }
+    }
     setToast('saved')
   }, t('settings.targets.saveFailed'))
 
@@ -154,6 +173,7 @@ export default function SettingsScreen() {
     if (user) {
       await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
       await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
+      await useSettingsStore.getState().dropOnboarding()
     }
     // Their workout in progress is theirs alone and can never be finished now.
     useWorkoutSession.getState().cancelSession()
@@ -349,6 +369,12 @@ export default function SettingsScreen() {
               Withheld rather than filled with defaults: the store falls back to
               2000/150/250/65 so the rest of the app keeps working, and Save would PUT
               those straight over the user's real targets. */}
+          {assumedUnit && (!loaded || settingsLoadFailed) ? (
+            <SettingsGroup title={t('settings.targets.weightUnit.label')}>
+              {unitRow(assumedUnit, assumeUnit)}
+            </SettingsGroup>
+          ) : null}
+
           {!loaded && !settingsLoadFailed ? (
             <SettingsGroup title={t('settings.targets.title')}>
               <View className="items-center py-8"><ActivityIndicator color={accent} /></View>
@@ -364,46 +390,33 @@ export default function SettingsScreen() {
             </SettingsGroup>
           ) : (
           <SettingsGroup title={t('settings.targets.title')} footnote={t('settings.targets.footnote')}>
-            <SettingsRow
-              icon={Scale}
-              label={t('settings.targets.weightUnit.label')}
-              below={
-                <SegmentedControl
-                  value={settings.weight_unit}
-                  onChange={(u) => { void changeUnit.run(u) }}
-                  options={[
-                    { value: 'lbs', label: 'lbs' },
-                    { value: 'kg', label: 'kg' },
-                  ]}
-                />
-              }
-            />
+            {unitRow(settings.weight_unit, (u) => { void changeUnit.run(u) })}
             <View className="gap-3 border-t border-surface-border py-4">
               <Field
                 label={t('settings.targets.calorie.label')}
                 keyboardType="number-pad"
-                value={targets.calorie_target}
+                value={targets.text.calorie_target}
                 onChangeText={onDigits('calorie_target')}
                 rightSlot={<Muted className="text-xs">kcal</Muted>}
               />
               <Field
                 label={t('settings.targets.protein.label')}
                 keyboardType="number-pad"
-                value={targets.protein_target}
+                value={targets.text.protein_target}
                 onChangeText={onDigits('protein_target')}
                 rightSlot={<Muted className="text-xs">g</Muted>}
               />
               <Field
                 label={t('settings.targets.carb.label')}
                 keyboardType="number-pad"
-                value={targets.carb_target}
+                value={targets.text.carb_target}
                 onChangeText={onDigits('carb_target')}
                 rightSlot={<Muted className="text-xs">g</Muted>}
               />
               <Field
                 label={t('settings.targets.fat.label')}
                 keyboardType="number-pad"
-                value={targets.fat_target}
+                value={targets.text.fat_target}
                 onChangeText={onDigits('fat_target')}
                 rightSlot={<Muted className="text-xs">g</Muted>}
               />

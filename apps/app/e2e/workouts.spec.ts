@@ -342,6 +342,8 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   const dialog = (page: Page) => page.getByRole('dialog', { name: 'Workout' })
   const button = (page: Page, name: string | RegExp) => dialog(page).getByRole('button', { name })
   const pill = (page: Page, name: string) => page.getByText(name, { exact: true }).locator('visible=true')
+  // The one button that logs a set; its words name the set.
+  const logButton = (page: Page) => dialog(page).getByTestId('gym-main-button')
 
   // Minimize is the chevron at the top left; Discard lives in the workout menu.
   async function exitMenu(page: Page, item: 'Minimize' | 'Discard workout') {
@@ -359,7 +361,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   async function toSets(page: Page) {
     await button(page, 'Start workout').click()
     await button(page, 'Begin exercise').click()
-    await expect(button(page, 'Complete set')).toBeVisible()
+    await expect(logButton(page)).toBeVisible()
   }
 
   test('settings toggle switches layout and persists', async ({ page }) => {
@@ -433,7 +435,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     await button(page, 'Begin exercise').click()
     await expect(dialog(page).getByText('Reps').first()).toBeVisible()
-    await expect(button(page, 'Complete set')).toBeVisible()
+    await expect(logButton(page)).toBeVisible()
   })
 
   test('gym mode minimize shows active session pill', async ({ page }) => {
@@ -462,13 +464,14 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
   })
 
   test('gym mode complete set marks it done', async ({ page }) => {
-    // Single set: completing it shows "Completed" (no auto-advance to a next set).
+    // Single set: once logged its plate reads done and nothing is left to do.
     await seedGym(page, 'E2E Complete Test', [ex('Row', 'Back', [set(1, 5, 80)])])
     await openGym(page)
     await toSets(page)
 
-    await button(page, 'Complete set').click()
-    await expect(button(page, /^completed$/i)).toBeVisible()
+    await logButton(page).click()
+    await expect(button(page, /^Set 1, done/)).toBeVisible()
+    await expect(logButton(page)).toHaveText('Finish workout')
   })
 
   test('gym mode can complete sets while the rest timer is running or paused', async ({ page }) => {
@@ -481,7 +484,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await button(page, 'Start workout').click()
     await button(page, 'Begin exercise').click()
 
-    const complete = button(page, /^complete set$/i)
+    const complete = logButton(page)
     await complete.click()
     await expect(button(page, 'Pause rest timer')).toBeVisible()
     await button(page, 'Shorten rest by 15 seconds').click()
@@ -489,13 +492,13 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     // The next set remains loggable without first skipping the previous rest.
     await complete.click()
-    await expect(dialog(page).getByText('Set 2 done · set 3 next')).toBeVisible()
+    await expect(complete).toHaveText('Set 3 done')
     await expect(dialog(page).getByText(/^1:(?:2[0-9]|30)$/)).toBeVisible()
     await button(page, 'Pause rest timer').click()
     await expect(button(page, 'Resume rest timer')).toBeVisible()
 
     await complete.click()
-    await expect(button(page, /^completed$/i)).toBeVisible()
+    await expect(complete).toHaveText('Finish workout')
     await expect(button(page, 'Pause rest timer')).toBeVisible()
     await expect.poll(() => page.evaluate(key => {
       const session = JSON.parse(localStorage.getItem(key)!)
@@ -510,7 +513,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await page.addInitScript(() => localStorage.setItem('lyftr_rest_enabled', 'true'))
     await openGym(page)
     await toSets(page)
-    await button(page, 'Complete set').click()
+    await logButton(page).click()
 
     const skip = button(page, /^skip$/i)
     await expect(skip).toBeVisible({ timeout: 3000 })
@@ -525,7 +528,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     }
 
     // Set screen -> exercise info
-    await button(page, /^info$/i).click()
+    await button(page, 'How to').click()
     await expect(button(page, 'Begin exercise')).toBeVisible()
     await expect(skip).toHaveCount(1)
     await expectBelow('Begin exercise')
@@ -575,8 +578,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await button(page, 'Begin exercise').click()
     await button(page, 'Next exercise').click()
     await expect(dialog(page).getByText('Deadlift').first()).toBeVisible()
-    await button(page, 'Begin exercise').click()
-    await expect(button(page, 'Complete set')).toBeVisible()
+    await expect(logButton(page)).toBeVisible()
 
     await exitMenu(page, 'Minimize')
     // Minimizing replaces /workouts/active with /workouts; reloading before that lands would
@@ -589,7 +591,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await expect(pill(page, 'E2E Refresh Test')).toBeVisible({ timeout: 5000 })
     await pill(page, 'E2E Refresh Test').click()
     await expect(dialog(page).getByText('Deadlift').first()).toBeVisible()
-    await expect(button(page, 'Complete set')).toBeVisible()
+    await expect(logButton(page)).toBeVisible()
   })
 })
 

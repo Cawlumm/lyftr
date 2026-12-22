@@ -180,16 +180,16 @@ func (s *FoodStore) DailyMacros(uid int64, day string) (models.DailyStats, error
 // an IANA zone that SQLite cannot represent. Nothing needs deriving any more, so the
 // chart totals and the daily totals are the same GROUP BY over the same column and
 // cannot disagree about which day an entry belongs to.
-func (s *FoodStore) History(uid int64, sinceDay string) ([]models.FoodHistoryPoint, error) {
+func (s *FoodStore) History(uid int64, sinceDay, untilDay string) ([]models.FoodHistoryPoint, error) {
 	rows, err := s.db.Query(
 		`SELECT `+foodDay+` AS day,
 		        COALESCE(SUM(calories),0), COALESCE(SUM(protein),0),
 		        COALESCE(SUM(carbs),0), COALESCE(SUM(fat),0)
 		 FROM food_logs
-		 WHERE user_id = ? AND `+foodDay+` >= ?
+		 WHERE user_id = ? AND `+foodDay+` >= ? AND `+foodDay+` <= ?
 		 GROUP BY day
 		 ORDER BY day ASC`,
-		uid, sinceDay,
+		uid, sinceDay, untilDay,
 	)
 	if err != nil {
 		return nil, err

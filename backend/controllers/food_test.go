@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/models"
 )
@@ -698,6 +699,25 @@ func TestGetFoodHistory_defaultsDaysTo30(t *testing.T) {
 	data := resp["data"].([]any)
 	if len(data) != 1 {
 		t.Fatalf("expected 1 point within default 30d window, got %d", len(data))
+	}
+}
+
+// The demo's diary is filled a day ahead for visitors already there; a chart must not show that day
+// to one who is not. Everyone else keeps every row.
+func TestGetFoodHistory_demoStopsAtToday(t *testing.T) {
+	for demo, want := range map[bool]int{false: 2, true: 1} {
+		setupTestDB(t)
+		config.C.DemoMode = demo
+		uid := createTestUser(t)
+		insertFoodLog(t, uid, "Today", "lunch", 500, 30, 60, 15, time.Now())
+		insertFoodLog(t, uid, "Tomorrow", "lunch", 500, 30, 60, 15, time.Now().AddDate(0, 0, 1))
+
+		c, w := newContext(uid, http.MethodGet, "/api/v1/food/history", nil)
+		th.GetFoodHistory(c)
+
+		if got := len(decodeResponse(t, w)["data"].([]any)); got != want {
+			t.Errorf("demo=%v: %d points, want %d", demo, got, want)
+		}
 	}
 }
 

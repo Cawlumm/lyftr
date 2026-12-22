@@ -1,0 +1,37 @@
+import { Pressable, Text, useWindowDimensions } from 'react-native'
+import { formatDuration, useTranslation } from '@lyftr/shared'
+import { WEB_BUTTON } from '../../ui/interaction'
+import { useTheme } from '../../../theme/useTheme'
+import { useRunningSeconds } from './useRunningSeconds'
+
+// The one button that logs a set. One size and one place in every state; only its words change.
+export function MainButton({ label, say, small, onPress, hold }: {
+  label: string
+  /** For a screen reader: the words and this set's numbers. */
+  say?: string
+  small: boolean
+  onPress: () => void
+  /** A running hold: the words are "Stop at" its time now. */
+  hold?: { since: number; base?: number }
+}) {
+  const { t } = useTranslation()
+  const { isDark, colors, brand } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const seconds = useRunningSeconds(hold?.since, hold?.base)
+  const words = hold ? t('gym.plate.stopAt', { time: formatDuration(seconds) }) : label
+  const height = fontScale > 1.3 ? 78 : small ? 58 : 64
+  return (
+    <Pressable
+      testID="gym-main-button"
+      onPress={onPress}
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={hold ? words : say ?? words}
+      className="w-full items-center justify-center rounded-full px-5 active:opacity-80"
+      style={{ height, backgroundColor: isDark ? brand.cyan : colors.txPrimary }}
+    >
+      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-display text-[19px] leading-[23px]" style={{ color: colors.txInverse, fontVariant: ['tabular-nums'] }}>
+        {words}
+      </Text>
+    </Pressable>
+  )
+}

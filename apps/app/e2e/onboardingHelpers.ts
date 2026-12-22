@@ -31,7 +31,13 @@ export async function skipOnboarding(page: Page): Promise<string | null> {
   if (!token) throw new Error('registered, but no access_token in localStorage')
   await finishOnboarding(page.request, token)
   await page.goto('/')
-  await expect.poll(() => isHome(page.url())).toBe(true)
+  // The address is already "/" before the gate has decided anything, and the copy this page kept
+  // still says "not onboarded" until the read lands. Wait for that, or a saved storage state would
+  // send every later spec to onboarding first.
+  await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('lyftr_settings_copy') ?? '{}') as Record<string, { settings?: { onboarded_at?: string | null } }>)
+    .some((c) => !!c.settings?.onboarded_at)), { timeout: 30_000 }).toBe(true)
+  await expect(page.getByRole('navigation').first()).toBeVisible({ timeout: 30_000 })
+  expect(isHome(page.url())).toBe(true)
   return token
 }
 

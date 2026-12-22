@@ -3,10 +3,12 @@
 
 import { i18n } from '../i18n'
 
-export const weightShort = (unit: string) => (unit === 'kg' ? 'kg' : 'lb')
+// An empty unit is one that is not known (useDisplayUnit): it has no name, and no number in it, so
+// every figure shown in it reads as a dash rather than as pounds.
+export const weightShort = (unit: string) => (unit === 'kg' ? 'kg' : unit === '' ? '' : 'lb')
 
 export const lbsToDisplay = (lbs: number, unit: string): number =>
-  unit === 'kg' ? lbs / 2.20462 : lbs
+  unit === 'kg' ? lbs / 2.20462 : unit === '' ? NaN : lbs
 
 export const displayToLbs = (val: number, unit: string): number =>
   unit === 'kg' ? val * 2.20462 : val
@@ -19,10 +21,13 @@ export const round1 = (n: number): number => Math.round(n * 10) / 10
 // pre-filled into an input.
 export const displayWeight = (lbs: number, unit: string): number => round1(lbsToDisplay(lbs, unit))
 
+// A shown weight where the number is written as it is, not through formatNumber.
+export const shownWeight = (lbs: number, unit: string): number | string => (unit === '' ? '–' : displayWeight(lbs, unit))
+
 // A target weight for display: the converted number with its unit. 0 is "none set", which is not
 // the same as bodyweight, and "0 lb" reads as a bug.
 export const targetWeightLabel = (lbs: number, unit: string): string =>
-  lbs > 0 ? `${displayWeight(lbs, unit)} ${unit}` : i18n.t('weight.noTarget')
+  lbs > 0 ? `${shownWeight(lbs, unit)} ${unit}`.trim() : i18n.t('weight.noTarget')
 
 // Volume/aggregate (sum of reps×weight) in the user's unit, as a whole number.
 export const displayVolume = (lbs: number, unit: string): number => Math.round(lbsToDisplay(lbs, unit))

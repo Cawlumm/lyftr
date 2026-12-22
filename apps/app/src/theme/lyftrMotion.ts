@@ -154,3 +154,14 @@ export const FINISH_MOTION = {
   swell: { by: 0.1, spring: spring(300, 13) },
   sparkMs: 440,
 } as const
+
+// Logging a set on the gym screen, the ordinary rung: the plate on the bar drops in, the bar gives,
+// the big plate dips. 250 ms, and nothing waits for it.
+export const GYM_SET = {
+  dropPx: 24, dropMs: 110,
+  barDip: 3.5, dipInMs: 40, barSpring: spring(900, 40),
+  /** How far the big plate shrinks as it takes the tap; less when sets follow each other at once. */
+  press: 0.975, quickPress: 0.985, pressMs: 50, pressSpring: spring(900, 42),
+  // Holding a grip: it starts after this, then steps this often, in double steps after a dozen.
+  holdAfterMs: 380, holdEveryMs: 110, holdDoubleAfter: 12,
+} as const
