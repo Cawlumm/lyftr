@@ -296,6 +296,7 @@ export function FinishedWorkout({ id }: { id: number }) {
           label={t('workouts.page.more')}
           title={title}
           className={MENU_BOX}
+          disabled={edits.busy}
           items={[
             { label: t('workouts.page.when'), icon: CalendarDays, onSelect: editWhen },
             { label: t('workouts.page.rename'), icon: Edit2, onSelect: editName },
@@ -326,7 +327,7 @@ export function FinishedWorkout({ id }: { id: number }) {
             />
           </View>
         ) : null}
-        <View aria-busy={edits.busy} style={edits.busy ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
+        <View aria-busy={edits.busy} style={edits.busy ? { opacity: edits.dimmed ? 0.5 : 1, pointerEvents: 'none' } : undefined}>
           {wide ? (
             <View className="flex-row items-start gap-14">
               <View className="min-w-0 flex-1">{head}</View>

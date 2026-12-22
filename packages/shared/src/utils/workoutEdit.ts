@@ -1,6 +1,6 @@
 import type { ActiveSessionExercise, Set as WorkoutSet, UpdateWorkoutInfoRequest, Workout, WorkoutExercise, WorkoutSets } from '../types'
 import { workoutDay } from './dateUtils'
-import { EditError } from './edits'
+import { EditError, rowNames } from './edits'
 import { normaliseSupersets } from './supersets'
 import { uuidV4 } from './uuid'
 
@@ -27,11 +27,23 @@ export type WorkoutChange =
   | { t: 'rows'; rows: { key: string; group: number | null }[] }
   | { t: 'exercise'; ex: string; patch: { notes?: string; rest_seconds?: number } }
 
-// A name for a row that does not depend on where it stands: the client_id it was added with, else its id.
-export const editableWorkout = (w: Workout): EditableWorkout => ({
-  ...w,
-  exercises: (w.exercises ?? []).map((ex) => ({ ...ex, key: `e${ex.id}`, sets: (ex.sets ?? []).map((s) => ({ ...s, key: s.client_id || `s${s.id}` })) })),
-})
+const named = (exercises: EditExercise[] = []) => rowNames(exercises.flatMap((e) => [['e', e] as const, ...e.sets.map((s) => ['s', s] as const)]))
+
+/** `held`: the copy already open, whose names for rows (by id) are kept. */
+export const editableWorkout = (w: Workout, held?: EditableWorkout): EditableWorkout => {
+  const name = named(held?.exercises)
+  return { ...w, exercises: (w.exercises ?? []).map((ex) => ({ ...ex, key: name('e', ex), sets: (ex.sets ?? []).map((s) => ({ ...s, key: name('s', s) })) })) }
+}
+
+// The answer to our own save of the whole of `sent`: its rows come back in the order sent, under new
+// ids, so there and only there a name is carried over by place.
+const byPlace = (w: Workout, sent: EditableWorkout): EditableWorkout => {
+  const read = editableWorkout(w)
+  return {
+    ...read,
+    exercises: read.exercises.map((ex, i) => ({ ...ex, key: sent.exercises[i]?.key ?? ex.key, sets: ex.sets.map((s, j) => ({ ...s, key: sent.exercises[i]?.sets[j]?.key ?? s.key })) })),
+  }
+}
 
 const numbered = (sets: EditSet[]): EditSet[] => sets.map((s, i) => (s.set_number === i + 1 ? s : { ...s, set_number: i + 1 }))
 
@@ -164,9 +176,11 @@ export async function sendWorkoutField(api: WorkoutWrites, confirmed: EditableWo
 
 const withSets = (w: EditableWorkout, answer: WorkoutSets): EditableWorkout => ({
   ...w,
-  exercises: w.exercises.map((ex) => (ex.id === answer.workout_exercise_id
-    ? { ...ex, sets: (answer.sets ?? []).map((s) => ({ ...s, key: s.client_id || `s${s.id}` })) }
-    : ex)),
+  exercises: w.exercises.map((ex) => {
+    if (ex.id !== answer.workout_exercise_id) return ex
+    const name = rowNames(ex.sets.map((s) => ['s', s] as const))
+    return { ...ex, sets: (answer.sets ?? []).map((s) => ({ ...s, key: name('s', s) })) }
+  }),
 })
 
 // ---- what needs signal
@@ -176,17 +190,16 @@ const withSets = (w: EditableWorkout, answer: WorkoutSets): EditableWorkout => (
 export async function sendWorkoutChange(api: WorkoutWrites, now: EditableWorkout, c: WorkoutChange, parts: boolean): Promise<EditableWorkout> {
   const block = 'ex' in c ? now.exercises.find((ex) => ex.key === c.ex) : undefined
   const set = c.t === 'set' || c.t === 'removeSet' ? block?.sets.find((s) => s.key === c.set) : undefined
-  // Gone elsewhere since it was asked for. What was to be removed and is gone leaves nothing to do.
-  if ((c.t === 'addSet' || c.t === 'exercise' || c.t === 'set') && (!block || (c.t === 'set' && !set))) throw new EditError('row')
+  // Gone elsewhere since it was asked for: said, never passed over.
+  if (('ex' in c && !block) || ((c.t === 'set' || c.t === 'removeSet') && !set)) throw new EditError('row')
   const next = applyWorkoutChange(now, c)
   if (!parts || c.t === 'addExercise' || c.t === 'removeExercise' || c.t === 'rows' || c.t === 'exercise') {
-    return editableWorkout(await api.update(now.id, workoutUpdateRequest(next)))
+    return byPlace(await api.update(now.id, workoutUpdateRequest(next)), next)
   }
   if (c.t === 'info') return sendWorkoutField(api, now, c)
   if (c.t === 'addSet') return withSets(next, await api.addSet(now.id, block!.id!, { ...c.values, client_id: c.key, set_number: c.at + 1 }))
   if (c.t === 'set') return withSets(next, await api.updateSet(now.id, set!.id!, c.patch))
-  if (!set?.id) return next
-  const answer = await api.removeSet(now.id, set.id)
+  const answer = await api.removeSet(now.id, set!.id!)
   return answer.workout_exercise_id ? withSets(next, answer) : next
 }
 

@@ -4,18 +4,21 @@ import {
   type EditableWorkout, type WorkoutChange, type WorkoutField, type WorkoutSummary,
 } from '@lyftr/shared'
 import { client, useServerInfo } from '../../../lib/lyftr'
+import { useEditParts } from '../../../lib/useEditParts'
 import { useQueuedEdits } from '../../../hooks/useQueuedEdits'
 
 /** A finished workout, read once and changed one part at a time. */
 export function useWorkoutEdits(id: number) {
   const info = useServerInfo()
+  const { parts, ask } = useEditParts('workout_edits')
   const edits = useQueuedEdits<EditableWorkout, WorkoutChange, WorkoutField>('workout', id, {
-    read: async () => editableWorkout(await client.workoutAPI.get(id)),
+    read: async (held) => editableWorkout(await client.workoutAPI.get(id), held),
     split: splitWorkoutChange,
     apply: applyWorkoutChange,
     send: (now, change, parts) => sendWorkoutChange(client.workoutAPI, now, change, parts),
     undoOf: undoOfWorkoutChange,
-    parts: info ? !!info.workout_edits : undefined,
+    parts,
+    ask,
   })
   const [summary, setSummary] = useState<WorkoutSummary | null>(null)
 

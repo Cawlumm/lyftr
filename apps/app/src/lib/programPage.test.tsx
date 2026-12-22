@@ -63,7 +63,7 @@ it('takes a heavier weight for every set in three taps and sends only what chang
   await press(/^Increase weight/i)
   await pressText('Done')
   // Each set by its own id, the others named by id alone so they keep what they hold.
-  expect(patch.mock.calls.map((c) => c[3])).toEqual([{ sets: [{ id: 1, target_weight: 190 }, { id: 2 }] }, { sets: [{ id: 1 }, { id: 2, target_weight: 190 }] }])
+  expect(patch.mock.calls.map((c) => c[3])).toEqual([{ sets: [{ id: 1, target_weight: 190 }, { id: 2, target_weight: 190 }] }])
 })
 
 it('removes an exercise at once and Undo restores it on the server', async () => {

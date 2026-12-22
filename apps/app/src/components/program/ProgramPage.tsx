@@ -365,7 +365,7 @@ export function ProgramPage({ id }: { id: number }) {
         <View className="-ml-2 mr-auto">
           <IconButton icon={ArrowLeft} label={t('common.back')} onPress={goBack} variant="ghost" size="md" />
         </View>
-        <IconButton icon={MoreVertical} label={t('programs.page.more')} onPress={programMenu} variant="ghost" size="md" />
+        <IconButton icon={MoreVertical} label={t('programs.page.more')} onPress={programMenu} variant="ghost" size="md" disabled={edits.busy} />
       </View>
       <ScrollView
         style={edgeBleed.style}
@@ -375,7 +375,7 @@ export function ProgramPage({ id }: { id: number }) {
       >
         <EditBanners edits={edits} waiting={t('programs.page.waiting')} />
         {message && !confirming ? <Alert variant="error" size="compact" className="mb-3">{message}</Alert> : null}
-        <View aria-busy={edits.busy} style={edits.busy ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
+        <View aria-busy={edits.busy} style={edits.busy ? { opacity: edits.dimmed ? 0.5 : 1, pointerEvents: 'none' } : undefined}>
           {wide ? (
             <View className="flex-row items-start gap-14">
               <View className="min-w-0 flex-1">{head}</View>

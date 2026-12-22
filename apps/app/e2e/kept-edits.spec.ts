@@ -34,8 +34,13 @@ test('changes made without signal survive a reload and reach the server once', a
   await expect(page.getByRole('button', { name: `Rename ${RENAMED}` })).toBeVisible()
   expect((await (await request.get(`${API}/programs/${id}`, { headers })).json()).data.name).toBe(NAME)
 
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith(`/programs/${id}`) && r.request().method() === 'PATCH')
   signal = true
-  await page.getByRole('button', { name: 'Try again' }).click()
+  // Any answer from the server also sends what waits, so the button may be gone before the press.
+  await page.getByRole('button', { name: 'Try again' }).click({ timeout: 2000 }).catch(() => {})
+  await answered
+  // The banner goes as the change leaves; it is off the phone only once the answer is taken.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('lyftr_edit_queue'))).toBeNull()
   await expect(page.getByText(/Not sent yet/)).toHaveCount(0)
   expect((await (await request.get(`${API}/programs/${id}`, { headers })).json()).data.name).toBe(RENAMED)
   await page.reload()
