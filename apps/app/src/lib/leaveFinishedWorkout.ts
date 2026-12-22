@@ -1,10 +1,10 @@
 import { router } from 'expo-router'
-import { useFirstFinish } from './firstFinish'
+import { useFinished } from './finished'
 
-// Where both layouts go once finishWorkout has answered: the Workouts list, or the "First workout
-// done" screen when this finish was the account's first. That one opens straight over the workout, with
-// no page in between; the workout's own screen turns into the list when that page is left.
+// Where the workout goes once finishWorkout has answered: its finish page, which opens straight over
+// the workout with no page in between; the workout's own screen turns into the list when that page is
+// left. With nothing to show there, the Workouts list.
 export function leaveFinishedWorkout(): void {
-  if (useFirstFinish.getState().finish) router.push('/workout-done')
+  if (useFinished.getState().finish) router.push('/workout-done')
   else router.replace('/workouts')
 }

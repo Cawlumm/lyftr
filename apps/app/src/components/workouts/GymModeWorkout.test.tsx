@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
+import * as finishModule from '../../lib/finishWorkout'
 import { GymModeWorkout, firstOpenExercise } from './GymModeWorkout'
 import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
 
@@ -138,7 +139,7 @@ describe('top bar', () => {
     expect(screen.getByText('Workout · 2/6 sets')).toBeTruthy()
     await fireEvent.press(screen.getByText('Discard workout'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(screen.getByText('Discard workout?')).toBeTruthy()
+    expect(screen.getByText('Discard the workout?')).toBeTruthy()
     expect(useWorkoutSession.getState().session).not.toBeNull()
     await view.unmount()
   })
@@ -187,15 +188,26 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('asks before removing an exercise that has logged sets', async () => {
+  it('removes an exercise at once, and Undo puts it back where it stood with its sets', async () => {
     const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     await fireEvent.press(screen.getByText('Remove this exercise'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(useWorkoutSession.getState().session!.exercises).toHaveLength(2)
-    expect(screen.getByText('Bench Press and its 1 completed set will be removed from this workout.')).toBeTruthy()
-    await fireEvent.press(screen.getByText('Remove'))
     expect(useWorkoutSession.getState().session!.exercises.map((e) => e.exercise.name)).toEqual(['Squat'])
+    expect(screen.getByText('Bench Press removed')).toBeTruthy()
+    await fireEvent.press(screen.getAllByText('Undo').at(-1)!)
+    const state = useWorkoutSession.getState()
+    expect(state.session!.exercises.map((e) => e.exercise.name)).toEqual(['Bench Press', 'Squat'])
+    expect(state.session!.exercises[0].sets.map((st) => st.completed)).toEqual([true, false, false])
+    expect(state.gymExIdx).toBe(0)
+    await view.unmount()
+  })
+
+  it('opens every exercise from the set count, to jump in two taps', async () => {
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByTestId('gym-jump'))
+    await fireEvent.press(screen.getByLabelText('2. Squat, 1/3 sets done'))
+    expect(useWorkoutSession.getState().gymExIdx).toBe(1)
     await view.unmount()
   })
 
@@ -261,11 +273,12 @@ describe('Finish sheet', () => {
 
   it('says unfinished sets will not be saved', async () => {
     const view = await openFinish()
-    expect(screen.getByText("1 of 3 sets completed. 2 unfinished sets won't be saved.")).toBeTruthy()
+    expect(screen.getByText('1 set is saved. The open ones are not.')).toBeTruthy()
     await view.unmount()
   })
 
-  it('keeps the plain message when every set is done', async () => {
+  it('keeps the plain message while it saves, when every set is done', async () => {
+    jest.spyOn(finishModule, 'finishWorkout').mockReturnValue(new Promise(() => {}))
     setCompleted([true, true, true])
     const view = await openFinish()
     expect(screen.getByText('3 of 3 sets completed. Workout will be saved.')).toBeTruthy()
@@ -275,8 +288,8 @@ describe('Finish sheet', () => {
   it('offers Discard, not an empty save, when nothing is completed', async () => {
     setCompleted([false, false, false])
     const view = await openFinish()
-    expect(screen.getByText('Nothing to save yet')).toBeTruthy()
-    await fireEvent.press(screen.getByText('Discard'))
+    expect(screen.getByText('Nothing done yet')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Leave without saving'))
     expect(useWorkoutSession.getState().session).toBeNull()
     expect(useWorkoutOutcome.getState().outcome?.kind).toBe('discarded')
     await view.unmount()

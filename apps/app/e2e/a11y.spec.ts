@@ -259,7 +259,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
 
           await page.getByRole('button', { name: /^Complete set 1, / }).click()
           await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-          await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+          await page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ }).getByRole('button', { name: 'Finish', exact: true }).click()
           await expect(page.getByTestId('finish-next')).toBeVisible()
           expect(await violations(page), 'the first finish').toEqual([])
         })

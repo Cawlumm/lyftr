@@ -172,7 +172,6 @@ describe('the running workout', () => {
   it('a new lifter\'s first: one exercise open with its how-to and the weight tip, the rest one line each', async () => {
     start(0, 'new')
     await render(<ActiveWorkout />)
-    expect(screen.getByText('Full body A')).toBeTruthy()
     expect(screen.getByText('Exercise 1 of 3')).toBeTruthy()
     expect(screen.getAllByText('Do it.')).toHaveLength(1)
     expect(screen.getAllByTestId('weight-tip')).toHaveLength(1)
@@ -204,11 +203,15 @@ describe('the running workout', () => {
   it('a note is kept when another exercise is opened with the keyboard still up', async () => {
     start(0, 'new')
     await render(<ActiveWorkout />)
-    await fireEvent.changeText(screen.getByLabelText('Notes, Leg Press'), 'seat 4')
+    await fireEvent.press(screen.getByLabelText('More, Leg Press'))
+    await fireEvent.press(screen.getByText('Note'))
+    await fireEvent.changeText(await screen.findByPlaceholderText('+ Add note…'), 'seat 4')
+    // The sheet's own Done; the keyboard's bar has one too.
+    await fireEvent.press(screen.getAllByText('Done')[0])
     await fireEvent.press(screen.getByLabelText('Next, Bench Press'))
     expect(useWorkoutSession.getState().session!.exercises[0].notes).toBe('seat 4')
     await fireEvent.press(screen.getByLabelText('1 set, Leg Press'))
-    expect(screen.getByLabelText('Notes, Leg Press').props.defaultValue).toBe('seat 4')
+    expect(screen.getByLabelText('Notes, Leg Press: seat 4')).toBeTruthy()
   })
 
   it('a day the list sent without its how-to asks for it, and an unreachable server changes nothing', async () => {

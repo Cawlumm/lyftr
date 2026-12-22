@@ -46,7 +46,10 @@ const seedSession = (page: Page) =>
 const finish = async (page: Page) => {
   await page.goto('/workouts/active')
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+  // Every set is done, so it saves at the tap. Done leaves the finish page; the list is one tab on.
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.goto('/workouts')
 }
 
 test.describe('Finish without signal', () => {

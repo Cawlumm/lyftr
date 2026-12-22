@@ -1,3 +1,4 @@
+import * as finishModule from '../../../lib/finishWorkout'
 // The promises of the design's check script that live on this page.
 import { StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
@@ -217,12 +218,13 @@ describe('the plate and the bar', () => {
     expect([store().gymExIdx, store().restEndsAt]).toEqual([1, null])
   })
 
-  it('at sixteen sets and four moves on, ends at the finish question', async () => {
+  it('at sixteen sets and four moves on, ends at Finish, which saves with no question', async () => {
     await open(exercise(1, 'A', sets(4)), exercise(2, 'B', sets(3)), exercise(3, 'C', sets(3)), exercise(4, 'D', sets(3)), exercise(5, 'E', sets(3)))
     for (let i = 0; i < 16 + 4; i++) await press()
     expect(store().session!.exercises.flatMap((e) => e.sets).every((s) => s.completed)).toBe(true)
+    const finish = jest.spyOn(finishModule, 'finishWorkout').mockReturnValue(new Promise(() => {}))
     await press()
     await wait(1000)
-    expect(screen.getByText('Workout will be saved.', { exact: false })).toBeTruthy()
+    expect(finish).toHaveBeenCalledTimes(1)
   })
 })

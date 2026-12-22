@@ -1,6 +1,8 @@
 import type { ActiveSession, AttemptResult, OutboxEntry } from '@lyftr/shared'
-import { firstFinishOf, useFirstFinish } from './firstFinish'
-import { useAuthStore, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
+import { newBestSets, todayStr } from '@lyftr/shared'
+import { finishedOf, useFinished } from './finished'
+import { weekOnPhone } from './weekOnPhone'
+import { useAuthStore, useBests, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
 import { runQueuedSave, SAVE_WAIT_MS } from './queuedSave'
 import { useWorkoutOutcome, type WorkoutOutcome } from './workoutOutcome'
 
@@ -75,6 +77,11 @@ export async function finishWorkout(): Promise<FinishResult> {
   const finishedAt = Date.now()
   // The larger of the two: the count on the session is from when it started.
   const before = Math.max(session?.finished_before ?? -1, useTrainingHistory.getState().finished ?? -1)
+  const userId = useAuthStore.getState().user?.id ?? null
+  // Read before the workout is let go: the finish page opens with no wait after it.
+  const week = await weekOnPhone(userId == null ? null : { user_id: userId, server_url: useServerStore.getState().serverUrl }, todayStr())
+  const held = useBests.getState().bests
+  const bests = session && held ? newBestSets(session, (id) => held.find((b) => b.exercise_id === id)).size : null
   const result = await runFinish({
     session: () => useWorkoutSession.getState(),
     outbox: useWorkoutOutbox.getState(),
@@ -82,11 +89,12 @@ export async function finishWorkout(): Promise<FinishResult> {
     setOutcome: useWorkoutOutcome.getState().setOutcome,
   })
   useTrainingHistory.getState().noteFinished()
-  // Only a count known to be zero is a first workout; an unknown one makes no claim.
-  if (session && before === 0) {
+  if (session) {
     const { outcome } = useWorkoutOutcome.getState()
-    useFirstFinish.getState().set(firstFinishOf(session, finishedAt, outcome?.kind === 'saved' ? outcome.progression : undefined))
-    // The screen says all the toast would: that it was saved, and that there are targets to review.
+    const saved = outcome?.kind === 'saved' ? outcome : undefined
+    // Only a count known to be zero is a first workout; an unknown one makes no claim.
+    useFinished.getState().set(finishedOf(session, finishedAt, { week, first: before === 0, bests, workoutId: saved?.workoutId, progression: saved?.progression }))
+    // The page says all the toast would: that it was saved, and that there are targets to review.
     useWorkoutOutcome.getState().clear()
   }
   return result

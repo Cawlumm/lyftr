@@ -1434,17 +1434,21 @@
       "keepGoing": "Seguir entrenando",
       "finishConfirm": {
         "warmupsOnly": "Solo se hicieron series de calentamiento. Se guardarán con el entrenamiento.",
-        "title": "¿Terminar el entrenamiento?",
+        "title": "¿Terminar {{name}}?",
         "message_one": "{{done}} de {{count}} serie completada. Se guardará el entrenamiento.",
         "message_other": "{{done}} de {{count}} series completadas. Se guardará el entrenamiento.",
         "message_many": "{{done}} de {{count}} de series completadas. Se guardará el entrenamiento.",
-        "unfinished_one": "{{done}} de {{total}} series completadas. No se guardará {{count}} serie sin terminar.",
-        "unfinished_other": "{{done}} de {{total}} series completadas. No se guardarán {{count}} series sin terminar.",
-        "unfinished_many": "{{done}} de {{total}} series completadas. No se guardarán {{count}} de series sin terminar."
+        "openTitle_one": "¿Terminar con {{count}} serie sin hacer?",
+        "openTitle_other": "¿Terminar con {{count}} series sin hacer?",
+        "openTitle_many": "¿Terminar con {{count}} series sin hacer?",
+        "saved_one": "Se guarda {{count}} serie. Las que faltan, no.",
+        "saved_other": "Se guardan {{count}} series. Las que faltan, no.",
+        "saved_many": "Se guardan {{count}} series. Las que faltan, no."
       },
       "nothingToSave": {
-        "title": "Todavía no hay nada que guardar",
-        "message": "Aún no hay series hechas. Marca una serie como hecha para guardarla o descarta este entrenamiento."
+        "title": "Todavía no has hecho nada",
+        "message": "No hay ninguna serie marcada: no hay nada que guardar.",
+        "confirm": "Salir sin guardar"
       },
       "cancelConfirm": {
         "title": "¿Cancelar el entrenamiento?",
@@ -1576,7 +1580,12 @@
       "review": "Usa los números de hoy la próxima vez",
       "reviewCount_one": "{{count}} serie por revisar en tu plan",
       "reviewCount_other": "{{count}} series por revisar en tu plan",
-      "reviewCount_many": "{{count}} de series por revisar en tu plan"
+      "reviewCount_many": "{{count}} de series por revisar en tu plan",
+      "named": "{{name}}: hecho",
+      "onPhone": "Guardado en este teléfono. Se sube cuando haya señal.",
+      "bests_one": "nueva marca",
+      "bests_other": "nuevas marcas",
+      "bests_many": "nuevas marcas"
     },
     "swap": {
       "action": "Cambiar ejercicio",
@@ -1662,8 +1671,11 @@
     "discardWorkout": "Descartar entrenamiento",
     "discard": {
       "title": "¿Descartar el entrenamiento?",
-      "message": "Esto termina el entrenamiento sin guardarlo: se pierde todo el progreso.",
-      "confirm": "Descartar"
+      "confirm": "Descartar",
+      "message_one": "Se pierde la serie que hiciste.",
+      "message_other": "Se pierden las {{count}} series que hiciste.",
+      "message_many": "Se pierden las {{count}} series que hiciste.",
+      "nothing": "Aún no hay series marcadas."
     },
     "menu": {
       "more": "Más opciones",
@@ -1695,13 +1707,6 @@
       "chipDoneResting": "{{set}}, hecha, en descanso"
     },
     "removeExercise": "Quitar este ejercicio",
-    "removeConfirm": {
-      "title": "¿Quitar ejercicio?",
-      "message_one": "Se quitarán {{name}} y su {{count}} serie completada de este entrenamiento.",
-      "message_many": "Se quitarán {{name}} y sus {{count}} series completadas de este entrenamiento.",
-      "message_other": "Se quitarán {{name}} y sus {{count}} series completadas de este entrenamiento.",
-      "confirm": "Quitar"
-    },
     "superset": {
       "pill": "Superserie {{letter}} · Ronda {{n}} de {{total}}",
       "thenRest": "Descanso de {{rest}}, luego {{name}} · {{set}}",
@@ -1782,10 +1787,12 @@
     },
     "list": {
       "options": "Opciones, {{set}}, {{name}}",
-      "more": "Más, {{name}}",
       "addSet": "Agregar serie, {{name}}",
-      "remove": "Quitar {{name}}",
-      "reps": "reps"
+      "reps": "reps",
+      "lastTime": "última vez {{value}}",
+      "jump": "{{name}}, todos los ejercicios",
+      "removed": "{{name}} quitado",
+      "more": "Más, {{name}}"
     }
   },
   "exercises": {

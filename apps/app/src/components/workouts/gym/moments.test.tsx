@@ -2,7 +2,8 @@ import { Profiler, createElement } from 'react'
 import { AccessibilityInfo } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type ExerciseBests } from '@lyftr/shared'
-import { useBests, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import { useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import * as finishModule from '../../../lib/finishWorkout'
 import { GymModeWorkout } from '../GymModeWorkout'
 import * as SetFieldsModule from '../SetFields'
 
@@ -186,4 +187,67 @@ it('less movement in workouts takes the flight and the threads off a best and ke
   await wait(1150)
   expect(screen.queryByTestId('gym-best-moment', { includeHiddenElements: true })).toBeNull()
   await view.unmount()
+})
+
+describe('the list beside its board', () => {
+  const lastTimes = (weights: number[]) => useLastSets.setState({ last: { 1: { exercise_id: 1, started_at: '2026-01-01T10:00:00Z', sets: weights.map((weight) => ({ reps: 8, weight, duration: 0, distance: 0 })) } } })
+  const show = async () => {
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'list' } }))
+    useWorkoutSession.setState({ session: { ...session(), exercises: [row(1, 'Bench Press', 3, 190)] } })
+    return render(<GymModeWorkout />)
+  }
+
+  it('says last time once at the name when the sets were alike', async () => {
+    lastTimes([180, 180, 180])
+    const view = await show()
+    expect(screen.getAllByTestId('last-time')).toHaveLength(1)
+    expect(screen.getByTestId('last-time')).toHaveTextContent('last time 180 × 8')
+    await view.unmount()
+  })
+
+  it('else on a row only where it differs from the one above', async () => {
+    lastTimes([180, 180, 175])
+    const view = await show()
+    expect(screen.getAllByTestId('last-time').map((n) => n.props.children)).toEqual(['180 × 8', '175 × 8'])
+    await view.unmount()
+  })
+
+  it('has no empty note field, and shows a note that exists', async () => {
+    const view = await show()
+    expect(screen.queryByPlaceholderText('+ Add note…')).toBeNull()
+    await act(async () => state().updateExerciseNotes(0, 'seat 4'))
+    expect(screen.getByText('seat 4')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('removes an exercise from its menu only, not beside Add set', async () => {
+    const view = await show()
+    expect(screen.queryByLabelText('Remove Bench Press')).toBeNull()
+    await view.unmount()
+  })
+})
+
+describe('finishing', () => {
+  const finish = () => fireEvent.press(screen.getByLabelText('Finish'))
+
+  it('asks only when sets are open', async () => {
+    const view = await render(<GymModeWorkout />)
+    await press()
+    await finish()
+    expect(screen.getByText('Finish with 3 sets open?')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('saves at the tap with every set done, and stays with the reason when that fails', async () => {
+    jest.spyOn(finishModule, 'finishWorkout').mockRejectedValue(new Error('disk full'))
+    useWorkoutSession.setState({ session: { ...session(), exercises: [row(1, 'Bench Press', 1, 190)] } })
+    const view = await render(<GymModeWorkout />)
+    await press()
+    await act(async () => { await finish() })
+    expect(finishModule.finishWorkout).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Finish Push A?')).toBeTruthy()
+    expect(screen.getByText('Try again')).toBeTruthy()
+    expect(state().session).not.toBeNull()
+    await view.unmount()
+  })
 })

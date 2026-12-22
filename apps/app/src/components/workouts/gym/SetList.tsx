@@ -1,13 +1,13 @@
 import { Fragment, forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type RefObject } from 'react'
-import { Image, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
+import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 import {
   displayToLbs, displayWeight, exerciseDone, formatDuration, formatRpe, groupColorIndex, groupOf, lastSetFor, lastTimeWords, metersToDisplay, needsWeight,
-  currentRound, totalRounds, paceLabel, restLabel, sessionTitle, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
+  currentRound, totalRounds, paceLabel, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
 } from '@lyftr/shared'
 import { AppText, KEYBOARD_DONE_ID, Menu, type MenuItem } from '../../ui'
-import { Info, Plus, X } from '../../ui/icons'
+import { ChevronDown, Info, Plus } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { linkProps } from '../../ui/link'
 import { PLATE } from '../../ui/objects/hues'
@@ -25,6 +25,7 @@ import { DISC } from './art'
 import { memberTag, plateColour, shownSet } from './model'
 import { useIsNewBest } from './moments'
 import { useRunningSeconds } from './useRunningSeconds'
+import { shortWords } from './words'
 
 /** What the list can ask of the workout. The same object for as long as the screen lives, so no row redraws for it. */
 export interface SetListActions {
@@ -38,7 +39,9 @@ export interface SetListActions {
   onFocusSet: (exIdx: number, setIdx: number) => void
   menu: (exIdx: number) => MenuItem[]
   onAddSet: (exIdx: number) => void
-  onRemoveExercise: (exIdx: number) => void
+  onNote: (exIdx: number) => void
+  /** Every exercise in a sheet, to jump to one. */
+  onJump: () => void
   onPair: (exIdx: number) => void
   onAddExercise: () => void
   onReorder: () => void
@@ -50,6 +53,7 @@ export interface SetListHandle { focus: (exIdx: number, setIdx: number, field: S
 type Register = (key: string, handle: SetFieldsHandle | null) => void
 type ViewRef = ComponentRef<typeof View>
 
+const PINNED = 44
 const PLATE_LOOK = 'plate' as const
 const NAME_ROLE = 'button' as const
 const exerciseHref = (id: number) => `/workouts/exercise/${id}`
@@ -64,7 +68,7 @@ function RunningClock({ since, base, label }: { since: number; base: number; lab
   )
 }
 
-const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, onNext, currentRef }: {
+const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, onNext, currentRef, last }: {
   exIdx: number
   setIdx: number
   unit: string
@@ -72,6 +76,8 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   register: Register
   onNext: (exIdx: number, setIdx: number) => void
   currentRef: RefObject<ViewRef | null>
+  /** Last time's numbers for this set, where they are not said above it. */
+  last: string
 }) {
   const { t } = useTranslation()
   const { isDark, accent } = useTheme()
@@ -80,11 +86,9 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const weightUnit = useSettingsStore((s) => s.settings.weight_unit)
   const set = useWorkoutSession((s) => s.session?.exercises[exIdx]?.sets[setIdx])
   const ord = useWorkoutSession(useShallow((s) => setOrdinals(s.session?.exercises[exIdx]?.sets ?? [])[setIdx]))
-  const before = useWorkoutSession((s) => setsBefore(s.session?.exercises ?? [], exIdx))
   const current = useWorkoutSession((s) => s.gymExIdx === exIdx && shownSet(s.session?.exercises[exIdx]?.sets ?? [], s.gymSetIdx, null).setIdx === setIdx)
   const colour = useWorkoutSession((s) => (s.session?.exercises[exIdx] ? plateColour(s.session.exercises, exIdx, s.session.exercises[exIdx].sets[setIdx]?.is_warmup) : 'bright'))
   const best = useIsNewBest(`${exIdx}:${setIdx}`)
-  const lastTimes = useLastTimes()
   const ref = useCallback((r: SetFieldsHandle | null) => register(`${exIdx}:${setIdx}`, r), [register, exIdx, setIdx])
   const row = at(exIdx)
   if (!set || !row || !ord) return null
@@ -92,7 +96,6 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const type = trackingTypeOf(row.exercise)
   const name = row.exercise.name
   const labelArgs = { set: setOrdinalInline(t, ord), name }
-  const last = lastTimeWords(lastSetFor(lastTimes, row.exercise_id, row.sets, setIdx, before), { unit, t })
   const planned = shownTarget(set)
   const asksWeight = current && !(set.target_weight > 0) && needsWeight(row.exercise)
   const caption = [
@@ -104,7 +107,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const about = (
     <View className={large ? 'w-full flex-row flex-wrap gap-x-3 pl-9' : 'min-w-0 flex-1 pr-1'}>
       {best ? <Text testID="gym-list-best" numberOfLines={2} className="font-sans-bold text-[12px] leading-4" style={{ color: accent }}>{t('gym.best.title')}</Text> : null}
-      {last && !best ? <Text testID="last-time" numberOfLines={2} accessibilityLabel={last.label} className="font-sans text-[12px] leading-4" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null}
+      {last && !best ? <Text testID="last-time" numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={t('gym.list.lastTime', { value: last })} className="font-sans text-[12px] leading-4" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last}</Text> : null}
       {caption ? <Text numberOfLines={1} className="font-sans text-[12px] leading-4" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{caption}</Text> : null}
     </View>
   )
@@ -179,34 +182,16 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   )
 })
 
-function Notes({ exIdx }: { exIdx: number }) {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  // Saved as it is typed (react-native-web never fires onEndEditing). The field keeps its own text,
-  // so the session's copy never writes back into it.
-  const [first] = useState(() => at(exIdx)?.notes ?? '')
-  return (
-    <TextInput
-      defaultValue={first}
-      onChangeText={(text) => useWorkoutSession.getState().updateExerciseNotes(exIdx, text)}
-      placeholder={t('workouts.active.notes.placeholderMobile')}
-      placeholderTextColor={colors.txMuted}
-      accessibilityLabel={t('workouts.active.notes.label', { name: at(exIdx)?.exercise.name ?? '' })}
-      inputAccessoryViewID={KEYBOARD_DONE_ID}
-      className="min-h-11 px-2 font-sans text-sm text-tx-secondary"
-    />
-  )
-}
-
 // One exercise: its name and menu, then its rows. It reads only what changes its own shape, so a
 // tick redraws the ticked row and not this.
-const Block = memo(function Block({ exIdx, unit, actions, register, onNext, currentRef, guided, howToOpen, pills, tipFor }: {
+const Block = memo(function Block({ exIdx, unit, actions, register, onNext, currentRef, headerRef, guided, howToOpen, pills, tipFor }: {
   exIdx: number
   unit: string
   actions: SetListActions
   register: Register
   onNext: (exIdx: number, setIdx: number) => void
   currentRef: RefObject<ViewRef | null>
+  headerRef: RefObject<ViewRef | null>
   guided: boolean
   howToOpen: boolean
   pills: boolean
@@ -214,6 +199,21 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
 }) {
   const { t } = useTranslation()
   const { isDark, colors, accent } = useTheme()
+  const lastTimes = useLastTimes()
+  const current = useWorkoutSession((s) => s.gymExIdx === exIdx)
+  // Last time's numbers set by set, as one string, so a tick leaves it alone.
+  const lasts = useWorkoutSession((s) => {
+    const all = s.session?.exercises ?? []
+    const r = all[exIdx]
+    if (!r) return ''
+    const before = setsBefore(all, exIdx)
+    return r.sets.map((_, j) => {
+      const found = lastSetFor(lastTimes, r.exercise_id, r.sets, j, before)
+      // In a unit not known yet nothing is said.
+      return found && lastTimeWords(found, { unit, t }) ? shortWords({ ...found.set, duration: found.set.duration ?? 0, distance: found.set.distance ?? 0 }, unit, t) : ''
+    }).join('|')
+  })
+  const notes = useWorkoutSession((s) => s.session?.exercises[exIdx]?.notes ?? '')
   const ink = PLATE[isDark ? 'dark' : 'light']
   const count = useWorkoutSession((s) => s.session?.exercises[exIdx]?.sets.length ?? 0)
   const tip = useWorkoutSession((s) => { const r = s.session?.exercises[exIdx]; return r ? tipFor(r) : false })
@@ -225,10 +225,13 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
   const href = exerciseHref(row.exercise_id)
   const open = () => router.push(href as unknown as Href)
   const next = rows[exIdx + 1]
+  const each = lasts.split('|')
+  // Alike: said once, beside the name.
+  const once = each[0] && each.every((v) => v === each[0]) ? each[0] : ''
 
   return (
     <View testID={`gym-list-exercise-${exIdx}`} className="pb-1">
-      <View className="min-h-11 flex-row items-center gap-2">
+      <View ref={current ? headerRef : undefined} collapsable={false} className="min-h-11 flex-row items-center gap-2">
         {tag ? <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5"><Text className="font-sans-bold text-sm text-tx-inverse">{tag}</Text></View> : null}
         <Pressable
           {...(Platform.OS === 'web' ? linkProps(href, open) : { onPress: open, accessibilityRole: NAME_ROLE })}
@@ -236,6 +239,7 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
         >
           <Text numberOfLines={2} maxFontSizeMultiplier={1.6} className="font-display text-lg text-tx-primary">{row.exercise.name}</Text>
         </Pressable>
+        {once ? <Text testID="last-time" numberOfLines={1} accessibilityLabel={t('gym.list.lastTime', { value: once })} className="shrink-0 font-sans text-[13px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{t('gym.list.lastTime', { value: once })}</Text> : null}
         <Pressable
           onPress={() => actions.onHowTo(exIdx)}
           accessibilityRole={WEB_BUTTON}
@@ -249,33 +253,23 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
       {/* A new lifter's first workouts lead with how it is done and what to put on. */}
       {guided ? <HowToCard exercise={row.exercise} initiallyOpen={howToOpen} started={row.sets.some((s) => s.completed)} /> : null}
       {tip ? <WeightTip /> : null}
-      {guided ? null : <Notes key={row.exercise_id} exIdx={exIdx} />}
-      {Array.from({ length: count }, (_, setIdx) => (
-        <SetRow key={setIdx} exIdx={exIdx} setIdx={setIdx} unit={unit} actions={actions} register={register} onNext={onNext} currentRef={currentRef} />
-      ))}
-      {guided ? <Notes key={row.exercise_id} exIdx={exIdx} /> : null}
-      <View className="min-h-11 flex-row items-center justify-between">
-        <Pressable
-          onPress={() => actions.onAddSet(exIdx)}
-          accessibilityRole={WEB_BUTTON}
-          accessibilityLabel={t('gym.list.addSet', { name: row.exercise.name })}
-          className="min-h-11 min-w-11 flex-row items-center gap-1 px-2 active:opacity-60"
-        >
-          <Plus size={16} color={accent} />
-          <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm" style={{ color: accent }}>{t('workouts.active.addSet')}</Text>
+      {notes ? (
+        <Pressable onPress={() => actions.onNote(exIdx)} accessibilityRole={WEB_BUTTON} accessibilityLabel={`${t('workouts.active.notes.label', { name: row.exercise.name })}: ${notes}`} className="min-h-11 justify-center px-2 active:opacity-60">
+          <Text numberOfLines={2} className="font-sans text-sm text-tx-secondary">{notes}</Text>
         </Pressable>
-        {/* In someone's first workouts one stray tap must not drop an exercise: it is in the menu. */}
-        {guided ? null : (
-          <Pressable
-            onPress={() => actions.onRemoveExercise(exIdx)}
-            accessibilityRole={WEB_BUTTON}
-            accessibilityLabel={t('gym.list.remove', { name: row.exercise.name })}
-            className="h-11 w-11 items-center justify-center rounded-xl active:opacity-60"
-          >
-            <X size={16} color={colors.txMuted} />
-          </Pressable>
-        )}
-      </View>
+      ) : null}
+      {Array.from({ length: count }, (_, setIdx) => (
+        <SetRow key={setIdx} exIdx={exIdx} setIdx={setIdx} unit={unit} actions={actions} register={register} onNext={onNext} currentRef={currentRef} last={once || each[setIdx] === each[setIdx - 1] ? '' : each[setIdx] ?? ''} />
+      ))}
+      <Pressable
+        onPress={() => actions.onAddSet(exIdx)}
+        accessibilityRole={WEB_BUTTON}
+        accessibilityLabel={t('gym.list.addSet', { name: row.exercise.name })}
+        className="min-h-11 min-w-11 flex-row items-center gap-1 self-start px-2 active:opacity-60"
+      >
+        <Plus size={16} color={accent} />
+        <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm" style={{ color: accent }}>{t('workouts.active.addSet')}</Text>
+      </Pressable>
       {next && pills && (!group || exIdx === group.end) ? (
         <AddSupersetPill aName={row.exercise.name} bName={next.exercise.name} onPress={() => actions.onPair(exIdx)} />
       ) : null}
@@ -294,8 +288,18 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
   const stage = useSessionLifter()
   const tipFor = useWeightTip(stage)
   const scroll = useRef<ScrollViewInstance>(null)
-  const { nextRef, topRef, reveal } = useRevealNext(scroll)
+  const { nextRef, topRef, reveal } = useRevealNext(scroll, PINNED + 8)
   useEffect(() => { reveal() }, [cursor, reveal])
+  // The name of the exercise in hand stays in sight once its own line has scrolled away.
+  const headerRef = useRef<ViewRef | null>(null)
+  const [away, setAway] = useState(false)
+  const look = () => {
+    const frame = scroll.current?.getNativeScrollRef?.() as ViewRef | null | undefined
+    frame?.measureInWindow((_x, top, _w, height) => {
+      headerRef.current?.measureInWindow((_hx, y, _hw, h) => setAway(y + h / 2 < top || y > top + height))
+    })
+  }
+  const inHand = useWorkoutSession((s) => s.session?.exercises[s.gymExIdx]?.exercise.name ?? '')
 
   const fields = useRef(new Map<string, SetFieldsHandle>())
   const register = useCallback<Register>((key, h) => { if (h) fields.current.set(key, h); else fields.current.delete(key) }, [])
@@ -305,7 +309,6 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
   // In someone's first workouts one exercise is open and the others are a line each.
   const openIdx = useWorkoutSession((s) => Math.max(0, Math.min(s.gymExIdx, (s.session?.exercises.length ?? 1) - 1)))
   const nextUp = useWorkoutSession((s) => (s.session?.exercises ?? []).findIndex((e, i) => i > s.gymExIdx && !exerciseDone(e.sets)))
-  const name = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : ''))
   // A superset's header counts rounds: read as one string, so it moves only when a round does.
   useWorkoutSession((s) => {
     const rows = s.session?.exercises ?? []
@@ -328,12 +331,10 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
   }
 
   return (
-    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <View className="flex-1">
+    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={look} scrollEventThrottle={100}>
       <View ref={topRef} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }} />
-      <View className="px-2 pb-1">
-        {name ? <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.6} className="font-display text-xl text-tx-primary">{name}</Text> : null}
-        {stage.guided && ids.length > 0 ? <Text className="font-sans text-sm text-tx-muted">{t('workouts.active.exerciseOf', { current: openIdx + 1, total: ids.length })}</Text> : null}
-      </View>
+      {stage.guided && ids.length > 0 ? <Text className="px-2 pb-1 font-sans text-sm text-tx-muted">{t('workouts.active.exerciseOf', { current: openIdx + 1, total: ids.length })}</Text> : null}
       {segments.map(({ start, end }) => {
         const rows = useWorkoutSession.getState().session!.exercises
         const group = groupOf(rows, start)
@@ -351,6 +352,7 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
             register={register}
             onNext={onNext}
             currentRef={nextRef}
+            headerRef={headerRef}
             guided={stage.guided}
             howToOpen={stage.howToOpen}
             // Pairing is not for someone's first workouts; it stays in the exercise's menu.
@@ -400,5 +402,19 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
         </Pressable>
       </View>
     </ScrollView>
+    {away ? (
+      <Pressable
+        testID="gym-pinned-name"
+        onPress={actions.onJump}
+        accessibilityRole={WEB_BUTTON}
+        accessibilityLabel={t('gym.list.jump', { name: inHand })}
+        className="flex-row items-center gap-1 border-b border-surface-border bg-surface-base px-3 active:opacity-70"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: PINNED }}
+      >
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="shrink font-display text-lg text-tx-primary">{inHand}</Text>
+        <ChevronDown size={16} color={colors.txSecondary} />
+      </Pressable>
+    ) : null}
+    </View>
   )
 }))

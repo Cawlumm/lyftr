@@ -238,7 +238,7 @@ test.describe('Touch targets are at least 44x44 @mobile', () => {
       await check(page, '/workouts/active')
       await page.getByRole('button', { name: /^Complete set 1, / }).click()
       await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-      await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+      await page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ }).getByRole('button', { name: 'Finish', exact: true }).click()
       await expect(page.getByTestId('finish-next')).toBeVisible()
       await checkHere(page, 'the first finish')
     })

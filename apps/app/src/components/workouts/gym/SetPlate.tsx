@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Image, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { clampValue, distanceUnitLabel, formatDuration, formatNumber, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
+import { clampValue, distanceUnitLabel, formatDuration, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField, KEYBOARD_DONE_ID } from '../../ui'
 import { Minus, Plus, Timer, TimerOff } from '../../ui/icons'
 import { WEB_BUTTON } from '../../ui/interaction'
@@ -312,9 +312,6 @@ export function HollowPlate({ title, value }: { title: string; value?: string })
     </View>
   )
 }
-
-/** A number as the plate writes it beside another: the person's own decimal mark. */
-export const plateNumberText = (n: number) => formatNumber(n, { decimals: 1 })
 
 export function RimMarks({ share, filling }: { share: number; filling: boolean }) {
   return (

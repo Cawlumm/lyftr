@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
-import { countParams, daysBetween, formatNumber, suggestNextDay, upcomingDayLabel, useTranslation } from '@lyftr/shared'
-import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { countParams, daysBetween, formatNumber, suggestNextDay, todayStr, upcomingDayLabel, useTranslation } from '@lyftr/shared'
+import { client, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
-import { useFirstFinish, type FirstFinish } from '../../lib/firstFinish'
+import { useFinished, type Finished } from '../../lib/finished'
 import { useTheme } from '../../theme/useTheme'
 import { AuthFrame } from '../auth/AuthFrame'
 import { AppText, Button } from '../ui'
@@ -12,6 +12,9 @@ import { ChevronRight, Smartphone, TrendingUp } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
 import { Arrive, LayerContext, type Layer } from '../ui/Arrive'
 import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLift'
+import { Rack, rackSize } from '../dashboard/Rack'
+import { nextWhen } from '../dashboard/week'
+import { useGymMotion } from './gym/moments'
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -27,7 +30,7 @@ const OPENS: Layer = { leaving: false, dir: 1, quiet: false, arrives: true, dela
 
 const CARD = 'rounded-[20px] border border-surface-border bg-surface-raised'
 
-function Finished({ finish }: { finish: FirstFinish }) {
+function Page({ finish }: { finish: Finished }) {
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
   const daysPerWeek = useSettingsStore((s) => s.settings.days_per_week)
@@ -35,6 +38,10 @@ function Finished({ finish }: { finish: FirstFinish }) {
   const queued = useWorkoutOutbox((s) => s.entries.some((e) => e.client_id === finish.clientId))
   const { exercises, sets, planned, minutes, share } = finish.recap
   const next = suggestNextDay(daysPerWeek, finish.day)
+  const { less } = useGymMotion()
+  const { height } = useWindowDimensions()
+  const bests = useBestCount(finish)
+  const { first, name } = finish
   const rested = daysBetween(finish.day, next) > 1
 
   // An upload that lands while this is open brings its suggestions with it. They are said here, so
@@ -42,7 +49,7 @@ function Finished({ finish }: { finish: FirstFinish }) {
   const outcome = useWorkoutOutcome((s) => s.outcome)
   useEffect(() => {
     if (outcome?.kind !== 'saved') return
-    if (outcome.progression) useFirstFinish.getState().suggest(outcome.progression)
+    useFinished.getState().answered(outcome)
     useWorkoutOutcome.getState().clear()
   }, [outcome])
   const review = finish.progression && finish.progression.count > 0 ? finish.progression : null
@@ -64,21 +71,34 @@ function Finished({ finish }: { finish: FirstFinish }) {
           <MascotLift drive={drive} falling={falling} />
           <Arrive at={0}><Driven drive={drive} share={1} swells>
             <AppText variant="title" headingLevel={1} className="mt-3 text-center text-[32px] leading-[38px]" style={{ letterSpacing: -0.6 }}>
-              {t(share === 'some' ? 'workouts.finished.titleStart' : 'workouts.finished.title')}
+              {share === 'some' ? t('workouts.finished.titleStart') : first ? t('workouts.finished.title') : t('workouts.finished.named', { name })}
             </AppText>
           </Driven></Arrive>
           <Arrive at={1}><Driven drive={drive} share={0.75}>
-            <AppText variant="body" color="secondary" className="mb-5 mt-1.5 text-center leading-[22px]">
-              {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
-            </AppText>
-            <View className={`${CARD} flex-row py-3.5`}>
-              <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} />
+            {share !== 'all' || first ? (
+              <AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">
+                {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
+              </AppText>
+            ) : null}
+            {/* A first workout says the next one on its own card, and that it waits, under it. */}
+            {!first && queued ? (
+              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{t('workouts.finished.onPhone')}</AppText></View>
+            ) : !first && finish.nextDayName ? (
+              <View testID="finish-next"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{nextWhen(next, todayStr(), finish.nextDayName, t)}</AppText></View>
+            ) : null}
+            <View className="mt-5 flex-row border-y border-surface-border py-3.5">
+              {first || bests === null ? <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} /> : null}
               <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
               <Stat value={minutes > 0 ? formatNumber(minutes) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
+              {!first && bests !== null ? <Stat value={formatNumber(bests)} label={t('workouts.finished.bests', { count: bests })} /> : null}
             </View>
           </Driven></Arrive>
           <Arrive at={2}><Driven drive={drive} share={0.5}>
-            {next ? (
+            {!first ? (
+              <View className="mt-5">
+                <Rack days={finish.week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={rackSize({ wide: false, short: height < 700 })} drop={!less} />
+              </View>
+            ) : next ? (
               <View className={`${CARD} mt-3.5 p-4`} testID="finish-next">
                 <AppText variant="caption" color="secondary" className="font-sans-bold">{t('workouts.finished.nextUp')}</AppText>
                 <View className="mt-1 flex-row flex-wrap items-center justify-between gap-x-3">
@@ -103,7 +123,7 @@ function Finished({ finish }: { finish: FirstFinish }) {
                 <ChevronRight size={18} color={colors.txMuted} />
               </Pressable>
             ) : null}
-            {queued ? (
+            {first && queued ? (
               <View className="mt-3.5 flex-row items-start gap-2.5 px-1" role="status" testID="finish-queued">
                 <Smartphone size={18} color={colors.txMuted} />
                 <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`}</AppText>
@@ -119,11 +139,25 @@ function Finished({ finish }: { finish: FirstFinish }) {
   )
 }
 
-// After the first workout an account finishes: what was done, what comes next and when. Everything
-// on it was on the phone already, so it never waits for the server.
-export function FirstFinishScreen() {
-  const finish = useFirstFinish((s) => s.finish)
-  useEffect(() => () => useFirstFinish.getState().clear(), [])
+// New bests: the phone's own count at once, and the server's once it has the workout (it compares
+// with everything, also what the phone never held). A server from before summaries keeps the phone's.
+function useBestCount(finish: Finished): number | null {
+  const [answer, setAnswer] = useState<number | null>(null)
+  const id = finish.workoutId
+  useEffect(() => {
+    if (id === undefined || finish.first) return
+    let gone = false
+    client.workoutAPI.summary(id).then((s) => { if (!gone && Array.isArray(s?.bests)) setAnswer(s.bests.length) }, () => {})
+    return () => { gone = true }
+  }, [id, finish.first])
+  return answer ?? finish.bests
+}
+
+// After every finished workout: what was done, the week with it on, and what comes next. All of it was
+// on the phone already, so it never waits for the server.
+export function FinishScreen() {
+  const finish = useFinished((s) => s.finish)
+  useEffect(() => () => useFinished.getState().clear(), [])
   if (!finish) return <Redirect href="/" />
-  return <Finished finish={finish} />
+  return <Page finish={finish} />
 }

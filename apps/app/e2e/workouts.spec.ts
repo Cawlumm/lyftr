@@ -221,12 +221,11 @@ test.describe('Workouts', () => {
       }, { sk: SESSION_KEY, lk: LAYOUT_KEY, s: session })
 
       await page.goto('/workouts/active')
+      // Every set is done, so Finish saves at the tap, onto the finish page.
       await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-      await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
-
-      await page.waitForURL('**/workouts')
-      // Toast invites a review (PR wording when it's also an all-time best; either is fine).
-      await expect(page.getByText(/Tap to review 1 update/)).toBeVisible({ timeout: 5000 })
+      await page.waitForURL('**/workout-done')
+      // The page invites a review.
+      await expect(page.getByTestId('finish-review')).toBeVisible({ timeout: 5000 })
 
       // Staged, NOT applied: the routine target is still 100 until approved.
       const staged = await (await request.get(`${API}/programs/${progId}`, { headers })).json()
@@ -279,10 +278,10 @@ test.describe('Workouts', () => {
 
       await page.goto('/workouts/active')
       await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-      const sheet = page.getByRole('dialog', { name: 'Finish workout?' })
-      await expect(sheet.getByText("1 of 3 sets completed. 2 unfinished sets won't be saved.")).toBeVisible()
+      const sheet = page.getByRole('dialog', { name: 'Finish with 2 sets open?' })
+      await expect(sheet.getByText('1 set is saved. The open ones are not.')).toBeVisible()
       await sheet.getByRole('button', { name: 'Finish', exact: true }).click()
-      await page.waitForURL('**/workouts')
+      await page.waitForURL('**/workout-done')
 
       const saved = await savedPartials(request)
       expect(saved).toHaveLength(1)
@@ -309,10 +308,10 @@ test.describe('Workouts', () => {
 
       await page.goto('/workouts/active')
       await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-      const sheet = page.getByRole('dialog', { name: 'Nothing to save yet' })
-      await expect(sheet.getByText('No sets are done yet.', { exact: false })).toBeVisible()
+      const sheet = page.getByRole('dialog', { name: 'Nothing done yet' })
+      await expect(sheet.getByText('No set is ticked', { exact: false })).toBeVisible()
       await expect(sheet.getByRole('button', { name: 'Finish', exact: true })).toHaveCount(0)
-      await sheet.getByRole('button', { name: 'Discard', exact: true }).click()
+      await sheet.getByRole('button', { name: 'Leave without saving', exact: true }).click()
       await page.waitForURL('**/workouts')
 
       expect(await savedPartials(request)).toHaveLength(0)
@@ -425,9 +424,9 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     await openGym(page)
 
     await exitMenu(page, 'Discard workout')
-    const confirm = page.getByRole('dialog').filter({ hasText: 'Discard workout?' })
+    const confirm = page.getByRole('dialog').filter({ hasText: 'Discard the workout?' })
     await expect(confirm).toBeVisible({ timeout: 3000 })
-    await confirm.getByRole('button', { name: /keep going/i }).click()
+    await confirm.getByRole('button', { name: 'Go on training' }).click()
     await expect(confirm).toHaveCount(0)
     await expect(logButton(page)).toBeVisible()
   })

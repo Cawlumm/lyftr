@@ -3,8 +3,7 @@ import * as Haptics from 'expo-haptics'
 import { useSessionKeepAwake } from '../../lib/keepAwake'
 import { KeepAwakeNotice, publishKeepAwake } from './KeepAwakeNotice'
 import { useWorkoutSession } from '../../lib/lyftr'
-import { preloadFirstFinish } from '../../lib/preloadRoutes'
-import { useSessionLifter } from '../../lib/useSessionLifter'
+import { preloadFinish } from '../../lib/preloadRoutes'
 import { useRestTimer } from '../../hooks/useRestTimer'
 
 // One success buzz the moment rest hits zero — you're not looking at the screen mid-
@@ -39,12 +38,11 @@ export function WorkoutSessionLayer() {
   const screenMaySleep = useSessionKeepAwake(hasSession)
   useEffect(() => { publishKeepAwake(hasSession, screenMaySleep) }, [hasSession, screenMaySleep])
 
-  // An account's first workout ends on a screen of its own, with pictures that have to be there.
+  // A workout ends on a page of its own, with pictures that have to be there.
   // Asked for at the first ticked set, not at the start: a browser would make the workout's own code
   // wait behind them. A workout with nothing ticked has no finish screen.
   const ticked = useWorkoutSession((s) => !!s.session?.exercises.some((e) => e.sets.some((set) => set.completed)))
-  const { firstWorkout } = useSessionLifter()
-  useEffect(() => { if (ticked && firstWorkout) preloadFirstFinish() }, [ticked, firstWorkout])
+  useEffect(() => { if (ticked) preloadFinish() }, [ticked])
 
   return (
     <>

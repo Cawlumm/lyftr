@@ -208,7 +208,8 @@ export interface WorkoutSessionStore {
   addSet: (exIdx: number) => void
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
-  removeExercise: (exIdx: number) => void
+  /** Returns the Undo: the exercise back where it stood, its superset with it. */
+  removeExercise: (exIdx: number) => (() => void) | undefined
   // Another exercise for the sets still to do (swapInSession). Returns its row, or null.
   swapExercise: (exIdx: number, exercise: types.Exercise) => number | null
   moveExercise: (from: number, to: number) => void
@@ -749,11 +750,27 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     removeExercise: (exIdx) => {
       const session = get().session
       if (!session) return
+      const gone = session.exercises[exIdx]
+      if (!gone) return
       const updated = { ...session, exercises: normaliseSupersets(session.exercises.filter((_, i) => i !== exIdx)) }
       saveLocal(updated)
       // filter() shifts exercise indices, invalidating the positional restExIdx — cancel
       // the (ephemeral) rest so it can't collapse controls on the wrong exercise.
       set({ session: updated, ...CLEARED_REST })
+      const groups = session.exercises.map((ex) => ex.superset_group)
+      const kept = session.exercises.filter((_, i) => i !== exIdx).map((ex) => ex.exercise_id).join()
+      return () => {
+        const now = get().session
+        if (!now || now.started_at !== session.started_at) return
+        const rows = [...now.exercises]
+        const at = Math.min(exIdx, rows.length)
+        // As it is now it keeps what was ticked since; its supersets come back while the others stand as they did.
+        const same = rows.map((ex) => ex.exercise_id).join() === kept
+        rows.splice(at, 0, gone)
+        const back = { ...now, exercises: normaliseSupersets(same ? rows.map((ex, i) => ({ ...ex, superset_group: groups[i] })) : rows) }
+        saveLocal(back)
+        set({ session: back, ...CLEARED_REST })
+      }
     },
 
     swapExercise: (exIdx, exercise) => {
