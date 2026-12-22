@@ -6,7 +6,7 @@ import { countsForWeightStats, setInputs, trackingTypeOf } from './trackingType'
 // no such set the heaviest, then most reps; for bodyweight the most reps, then the most added.
 // This is its twin for a set the server has not seen yet, as countsForWeightStats is for counting.
 const EPLEY_MAX_REPS = 12
-const epley = (weight: number, reps: number) => Math.round((reps <= 1 ? weight : weight * (1 + reps / 30)) * 100) / 100
+const epley = (weight: number, reps: number) => (reps <= 1 ? weight : weight * (1 + reps / 30))
 
 export type BestAnswer = 'best' | 'no' | 'unknown'
 export type KnownBest = Pick<ExerciseSummary, 'bodyweight'> & { best_set: (Pick<NonNullable<ExerciseSummary['best_set']>, 'weight' | 'reps'> & Partial<NonNullable<ExerciseSummary['best_set']>>) | null }

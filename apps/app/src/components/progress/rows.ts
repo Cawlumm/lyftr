@@ -1,5 +1,5 @@
 import {
-  lbsToDisplay, plateLoad, platesFor, RANGES, useTranslation,
+  lbsToDisplay, plateLoad, platesFor, RANGES, shortExerciseName, useTranslation,
   type Look, type RackLift, type Range, type UserSettings,
 } from '@lyftr/shared'
 import { barPlates, stackUp } from './liftLayout'
@@ -30,6 +30,6 @@ export function rackRows(lifts: RackLift[], look: Look, range: Range, unit: 'lbs
     } else {
       draw = { kind: lift.kind, lbs: set.weight, count: lift.kind === 'stack' ? stackUp(set.weight, lift.heaviest) : 0 }
     }
-    return { key: lift.exerciseId, name: lift.name, value, label, draw }
+    return { key: lift.exerciseId, name: shortExerciseName(lift.name), value, label, draw }
   })
 }

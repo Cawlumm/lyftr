@@ -1,4 +1,8 @@
 {
+  "numberLine": {
+    "type": "{{name}}, {{value}} {{unit}}. Escribir",
+    "last": "Último {{weight}} {{unit}}, {{date}}"
+  },
   "settings": {
     "title": "Ajustes",
     "subtitle": "Preferencias y configuración de la cuenta",
@@ -873,72 +877,18 @@
   "weight": {
     "errors": {
       "invalid": "Ingresa un peso válido",
-      "tooHigh": "El peso debe ser menor de {{max}} {{unit}}",
-      "trendFailed": "No se pudo cargar tu tendencia de peso.",
-      "statsFailed": "No se pudieron cargar tus estadísticas de peso."
+      "tooHigh": "El peso debe ser menor de {{max}} {{unit}}"
     },
-    "duplicateWarning": "Ya registraste tu peso el {{date}} ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
     "loadFailed": "No se pudo cargar tu peso",
     "deleteTitle": "¿Eliminar registro?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "No se pudo eliminar el registro",
     "log": {
-      "title": "Registrar peso",
-      "last": "último: {{weight}} {{unit}}",
       "weightField": "Peso",
-      "dateAndNote": "Fecha y nota",
-      "collapse": "Contraer",
-      "notePlaceholder": "Nota — p. ej., por la mañana, después de correr",
-      "addDateAndNote": "Agregar fecha y nota",
-      "submit": "Registrar peso",
       "submitting": "Registrando…",
-      "tip": "Mejor registrarlo por la mañana, después de ir al baño",
       "failed": "No se pudo registrar el peso"
     },
-    "hero": {
-      "current": "Peso actual",
-      "empty": "La báscula aún no sabe que existes. Arréglalo.",
-      "changeGained": "Ganaste {{amount}} {{unit}} {{period}}",
-      "changeLost": "Perdiste {{amount}} {{unit}} {{period}}",
-      "changeNone": "{{amount}} {{unit}}, sin cambios {{period}}"
-    },
-    "period": {
-      "chip": {
-        "7d": "7 d",
-        "30d": "30 d",
-        "90d": "90 d",
-        "All": "Todo"
-      },
-      "span": {
-        "7d": "en 7 días",
-        "30d": "en 30 días",
-        "90d": "en 90 días",
-        "All": "en todo el historial"
-      }
-    },
-    "stats": {
-      "avg": {
-        "label": "Prom.",
-        "failed": "No se pudo cargar el peso promedio"
-      },
-      "low": {
-        "label": "Mín.",
-        "failed": "No se pudo cargar el peso mínimo"
-      },
-      "high": {
-        "label": "Máx.",
-        "failed": "No se pudo cargar el peso máximo"
-      }
-    },
-    "stale": "No se pudieron actualizar; se muestra lo último que cargamos.",
-    "trend": {
-      "title": "Tendencia",
-      "loadFailed": "No se pudo cargar tu tendencia",
-      "noData": "Sin datos para este periodo",
-      "needMore": "Registra otro peso para ver la tendencia"
-    },
     "history": {
-      "title": "Historial",
       "loadMoreFailed": "No se pudieron cargar más registros"
     },
     "detail": {
@@ -952,14 +902,53 @@
       "date": "Fecha"
     },
     "row": {
-      "options": "Opciones de {{weight}} {{unit}}",
-      "link": "{{weight}} {{unit}}, {{date}}",
-      "editNamed": "Editar {{weight}} {{unit}}, {{date}}",
-      "deleteNamed": "Eliminar {{weight}} {{unit}}, {{date}}"
+      "link": "{{weight}} {{unit}}, {{date}}"
     },
     "notePlaceholder": "p. ej., por la mañana, después de entrenar",
-    "logAnyway": "Registrar igual",
-    "noTarget": "Sin peso fijado"
+    "noTarget": "Sin peso fijado",
+    "page": {
+      "less": "Unas {{amount}} {{unit}} menos que hace una semana",
+      "more": "Unas {{amount}} {{unit}} más que hace una semana",
+      "same": "Más o menos como hace una semana",
+      "averageNote": "La línea es la media de 7 días; los puntos, cada día.",
+      "chartLabel": "Media de 7 días, de {{from}} el {{start}} a {{to}} el {{end}}",
+      "todayMark": "hoy, {{weight}}",
+      "dayMark": "{{day}}, {{weight}}",
+      "range": {
+        "month": "Mes",
+        "quarter": "3 meses",
+        "year": "Año",
+        "all": "Todo"
+      },
+      "lowest": "mínimo",
+      "average": "media",
+      "highest": "máximo",
+      "every": "Cada pesada",
+      "thisMorning": "{{unit}}, esta mañana",
+      "todayUnit": "{{unit}}, hoy",
+      "last": "{{day}} {{weight}}",
+      "lastSame": "{{day}}, lo mismo",
+      "log": "Anotar {{weight}} {{unit}}",
+      "again": "Pesarme otra vez",
+      "enter": "Anotar mi peso",
+      "firstTitle": "¿Cuánto pesas hoy?",
+      "firstSub": "Basta un número. La línea aparece con el segundo.",
+      "second": "La primera. Pésate otro día y aquí empieza una línea.",
+      "waits": "Espera en este teléfono",
+      "waitsSub": "Se sube solo cuando haya señal.",
+      "missing": "El historial no ha llegado",
+      "missingSub": "Puedes anotar igual.",
+      "alreadyTitle": "Hoy ya te pesaste",
+      "alreadyBody": "{{weight}} {{unit}} a las {{time}}. ¿Y el nuevo?",
+      "alreadyBodyToday": "{{weight}} {{unit}} hoy. ¿Y el nuevo?",
+      "useNew": "Usar el nuevo",
+      "keepBoth": "Guardar los dos",
+      "now": "Hoy, {{time}}",
+      "addNote": "Añadir una nota",
+      "remove": "Quitar {{weight}} {{unit}}",
+      "removed": "{{weight}} {{unit}} quitado",
+      "undo": "Deshacer"
+    }
   },
   "programs": {
     "day": {
@@ -2103,10 +2092,8 @@
       "logAria": "Registrar peso"
     },
     "quickWeighIn": {
-      "title": "Registrar peso",
-      "duplicateToday": "Ya registraste tu peso hoy ({{weight}} {{unit}}). ¿Registrar de nuevo de todos modos?",
+      "title": "Pesarme",
       "weight": "Peso",
-      "changeDateOrNote": "+ Cambiar la fecha o agregar una nota",
       "date": "Fecha",
       "note": "Nota"
     },
@@ -2614,15 +2601,69 @@
       "tower": "Compartir la torre",
       "sheet": "Compartir",
       "send": "Compartir imagen",
-      "weights": "Mostrar pesos",
       "barsTitle": "Mis barras, {{month}}",
       "towerTitle": "{{weight}} en {{span}}",
-      "towerHidden": "{{workouts}} en {{span}}"
+      "towerHidden": "{{workouts}} en {{span}}",
+      "hide": "Ocultar las cifras"
     },
     "empty": {
       "title": "Aquí colgarán tus barras",
       "sub": "Termina un entreno y esta página empezará a llenarse.",
       "go": "Empezar un entreno"
     }
+  },
+  "train": {
+    "program": "Programa",
+    "nth": "Día {{at}} de {{of}} en {{program}}",
+    "lift": "{{sets}} × {{reps}}",
+    "running": "{{name}} está en curso",
+    "back": "Volver al entreno",
+    "dayOff": "Día libre.",
+    "doneToday": "Hecho por hoy.",
+    "weekDone": "La semana está hecha.",
+    "ready_one": "Listo para {{more}} más en {{count}} ejercicio",
+    "ready_other": "Listo para {{more}} más en {{count}}",
+    "ready_many": "Listo para {{more}} más en {{count}}",
+    "readyMore_one": "Listo para más en {{count}} ejercicio",
+    "readyMore_other": "Listo para más en {{count}}",
+    "readyMore_many": "Listo para más en {{count}}",
+    "putOn": "Poner",
+    "putDone": "Nuevos objetivos puestos",
+    "undo": "Deshacer",
+    "putFailed": "No se pudieron guardar los nuevos objetivos",
+    "round": "Esta vuelta",
+    "other": "Otros programas",
+    "last": "Último entreno",
+    "all": "Todos",
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días",
+    "days_many": "{{count}} días",
+    "roundDone": "hecho en esta vuelta",
+    "roundNext": "siguiente",
+    "roundLater": "más adelante",
+    "free": "día de descanso",
+    "was": "antes {{weight}}"
+  },
+  "history": {
+    "thisWeek": "Esta semana",
+    "week": "{{from}} al {{to}}",
+    "bests_one": "{{count}} marca",
+    "bests_other": "{{count}} marcas",
+    "bests_many": "{{count}} marcas",
+    "min": "{{n}} min",
+    "holds_one": "{{count}} isométrico",
+    "holds_other": "{{count}} isométricos",
+    "holds_many": "{{count}} isométricos",
+    "search": "Buscar",
+    "closeSearch": "Cerrar la búsqueda",
+    "calendar": "Calendario",
+    "wall": "Pared",
+    "earlier": "Meses anteriores",
+    "dayLabel": "{{date}}, {{names}}",
+    "noWorkouts": "Sin entrenos",
+    "count_one": "{{count}} entreno",
+    "count_other": "{{count}} entrenos",
+    "count_many": "{{count}} entrenos",
+    "weekInMonth": "{{from}} al {{to}} de {{month}}"
   }
 }

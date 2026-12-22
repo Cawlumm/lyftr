@@ -70,7 +70,7 @@ export function PendingLogRow({ entry, first = true, onEdit }: Props) {
 
   const row = entry.kind === 'food.log'
     ? <FoodEntryRow entry={pendingAsFoodLog(entry)} first={first} onPress={status.onPress} onEdit={status.onPress} onDeleted={() => {}} status={status} />
-    : <WeightEntryRow item={pendingAsWeightLog(entry)} unit={unit} onDeleted={() => {}} status={status} />
+    : <WeightEntryRow item={pendingAsWeightLog(entry)} unit={unit} onPress={status.onPress} status={status} />
 
   return (
     <View>

@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native'
 import { Dumbbell } from '../ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { workoutDays, dayLabel, todaysDay, useTranslation } from '@lyftr/shared'
-import { AppText, ListRow, Sheet } from '../ui'
+import { AppText, ListRow, Sheet, SheetHead } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 
 interface Props {
@@ -37,19 +37,14 @@ export function DayPickerSheet({ program, onSelect, onClose }: Props) {
   const { t } = useTranslation()
   const { accent } = useTheme()
   const titleId = useId()
-  if (!program) return null
-  const days = workoutDays(program)
-  const todayId = todaysDay(program)?.id
+  // Stays mounted with no program, so the sheet can go out rather than vanish.
+  const days = program ? workoutDays(program) : []
+  const todayId = program ? todaysDay(program)?.id : undefined
 
   return (
-    <Sheet open onClose={onClose} haptic="selection" labelledBy={titleId}>
-      <View className="px-6">
-        <View className="items-center pb-4">
-          <AppText variant="label" color="muted">
-            {program.name}
-          </AppText>
-          <AppText nativeID={titleId} variant="heading" className="mt-0.5">{t('programs.form.dayPicker.title')}</AppText>
-        </View>
+    <Sheet open={!!program} onClose={onClose} haptic="selection" labelledBy={titleId}>
+      <SheetHead title={t('programs.form.dayPicker.title')} sub={program?.name} titleId={titleId} onClose={onClose} />
+      <View className="px-[22px]">
         <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
           {days.map((day, i) => (
             <ListRow
@@ -66,7 +61,7 @@ export function DayPickerSheet({ program, onSelect, onClose }: Props) {
               }
               secondary={t('common.count.exercises', { count: (day.exercises ?? []).length })}
               right={<Dumbbell size={16} color={accent} />}
-              onPress={() => onSelect(program, day)}
+              onPress={() => program && onSelect(program, day)}
             />
           ))}
         </ScrollView>

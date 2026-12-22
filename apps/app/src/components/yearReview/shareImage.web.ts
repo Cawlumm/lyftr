@@ -1,3 +1,5 @@
+import { Asset } from 'expo-asset'
+import { SHARE_FONT_FILES } from '../share/fonts'
 export const SHARE_WIDTH = 1080
 export const SHARE_HEIGHT = 1920
 
@@ -52,6 +54,14 @@ const inlinePictures = async (svg: SVGSVGElement): Promise<void> => {
   }))
 }
 
+// Nor fonts: the page's are not its own, so the ones it uses go in as data too.
+const fontFaces = async (markup: string): Promise<string> => {
+  const used = Object.keys(SHARE_FONT_FILES).filter((name) => markup.includes(name))
+  const faces = await Promise.all(used.map(async (name) =>
+    `@font-face{font-family:'${name}';src:url(${await dataUrl(Asset.fromModule(SHARE_FONT_FILES[name]).uri)})}`))
+  return faces.join('')
+}
+
 // Every picture is inside the markup, so it draws to a canvas without tainting it. Size and
 // namespace are set on a clone: a standalone SVG document has neither.
 const serialize = async (svg: SVGSVGElement, width: number, height: number): Promise<string> => {
@@ -61,7 +71,10 @@ const serialize = async (svg: SVGSVGElement, width: number, height: number): Pro
   clone.setAttribute('height', String(height))
   clone.removeAttribute('style')
   await inlinePictures(clone)
-  return new XMLSerializer().serializeToString(clone)
+  const markup = new XMLSerializer().serializeToString(clone)
+  const faces = await fontFaces(markup)
+  // Right after the opening tag.
+  return faces ? markup.replace(/^(<svg[^>]*>)/, `$1<style>${faces}</style>`) : markup
 }
 
 const loadImage = (url: string): Promise<HTMLImageElement> =>

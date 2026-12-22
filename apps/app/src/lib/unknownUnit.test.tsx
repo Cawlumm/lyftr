@@ -72,12 +72,13 @@ it('the weight page shows no unit and no figure in one until it is known', async
   expect(screen.queryAllByLabelText(/\d\s?(lb|lbs|kg)\b|\((lb|lbs|kg)\)/, { includeHiddenElements: true })).toEqual([])
   await arrive()
   expect(screen.getAllByText(/90\.7/).length).toBeGreaterThan(0)
-  expect(screen.getByText('Weight (kg)')).toBeTruthy()
+  expect(screen.getByLabelText(/^weight, 90\.7 kg/)).toBeTruthy()
 })
 
 const claimsNothing = () => {
-  expect(screen.queryAllByText(UNIT)).toEqual([])
-  expect(screen.queryAllByText(FIGURES)).toEqual([])
+  // A list's bar is one named target with its words hidden under it: they are read here too.
+  expect(screen.queryAllByText(UNIT, { includeHiddenElements: true })).toEqual([])
+  expect(screen.queryAllByText(FIGURES, { includeHiddenElements: true })).toEqual([])
   expect(screen.queryAllByLabelText(/\d\s?(lb|lbs|kg)\b|\((lb|lbs|kg)\)/, { includeHiddenElements: true })).toEqual([])
 }
 
@@ -90,6 +91,8 @@ it.each([
 ])('%s shows no unit and no weight until the unit is known', async (_name, screenOf, landmark) => {
   jest.spyOn(client.workoutAPI, 'list').mockResolvedValue([workout] as never)
   jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout as never)
+  // History reads summaries; a server without them answers so, and the workouts are read whole.
+  jest.spyOn(client.workoutAPI, 'summaries').mockRejectedValue({ response: { status: 404 } })
   jest.spyOn(client.programAPI, 'list').mockResolvedValue([program] as never)
   jest.spyOn(client.programAPI, 'get').mockResolvedValue(program as never)
   jest.spyOn(client.foodAPI, 'stats').mockResolvedValue({ total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0 } as never)
@@ -98,7 +101,7 @@ it.each([
   jest.spyOn(client.exerciseAPI, 'getSummary').mockResolvedValue({ bodyweight: false, session_count: 1, range_counts: {} } as never)
   jest.spyOn(client.exerciseAPI, 'getWorkouts').mockResolvedValue([{ workout_id: 7, name: 'Push day', started_at: workout.started_at, tz_offset_minutes: 0, sets: [{ weight: 2710, reps: 5 }] }] as never)
   await render(screenOf())
-  await waitFor(() => expect(screen.getAllByText(landmark, { exact: false }).length).toBeGreaterThan(0))
+  await waitFor(() => expect(screen.getAllByText(landmark, { exact: false, includeHiddenElements: true }).length).toBeGreaterThan(0))
   await act(async () => {})
   claimsNothing()
 })

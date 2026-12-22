@@ -23,7 +23,9 @@ const setup = async (value: 'system' | 'en' | 'es' = 'system') => {
 describe('LanguageSheet', () => {
   it('lists System first, then names in registry order', async () => {
     await setup()
-    const buttons = screen.getAllByRole('button')
+    // The head's way out comes first, then the choices.
+    const [close, ...buttons] = screen.getAllByRole('button')
+    expect(close).toHaveTextContent('Close')
     const labels = ['System (English)', ...LANGUAGE_ORDER.map((c) => LANGUAGE_NAMES[c])]
     expect(buttons).toHaveLength(labels.length)
     labels.forEach((l) => expect(screen.getByText(l)).toBeTruthy())

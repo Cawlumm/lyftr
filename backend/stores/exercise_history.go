@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 	"math"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -235,20 +234,18 @@ func (s *WorkoutStore) loadExerciseWorkouts(uid, exerciseID int64) ([]*hxWorkout
 }
 
 func isBodyweight(ws []*hxWorkout, equipment string) bool {
-	if bodyweightEquipment[strings.ToLower(strings.TrimSpace(equipment))] {
-		return true
-	}
-	if len(ws) == 0 {
-		return false
-	}
+	weighted := len(ws) == 0 // no history says nothing
 	for _, w := range ws {
 		for _, s := range w.sets {
-			if s.Weight > 0 {
-				return false
-			}
+			weighted = weighted || s.Weight > 0
 		}
 	}
-	return true
+	return bodyweightOf(equipment, weighted)
+}
+
+// bodyweightOf: the equipment says so, or no set ever carried a weight.
+func bodyweightOf(equipment string, weighted bool) bool {
+	return bodyweightEquipment[strings.ToLower(strings.TrimSpace(equipment))] || !weighted
 }
 
 func metricsOf(w *hxWorkout, bodyweight bool) hxMetrics {
@@ -295,13 +292,25 @@ func setRank(s HistorySet, bodyweight bool) ([3]float64, bool) {
 	case s.Weight <= 0:
 		return [3]float64{}, false
 	case s.Reps <= epleyMaxReps:
-		return [3]float64{1, round2(epley(s.Weight, s.Reps)), s.Weight}, true
+		return [3]float64{1, epley(s.Weight, s.Reps), s.Weight}, true
 	}
 	return [3]float64{0, s.Weight, float64(s.Reps)}, true
 }
 
+// bestTolerance is how far apart two numbers of a rank may be and still be one. A weight typed in
+// kilos is stored unrounded and the same weight imported is rounded to four places; neither beats
+// the other. The estimate is compared unrounded, so it cannot fall either side of a rounding.
+const bestTolerance = 0.005
+
 // beatsRank reports whether a is better than b. Equalling is not.
-func beatsRank(a, b [3]float64) bool { return slices.Compare(a[:], b[:]) > 0 }
+func beatsRank(a, b [3]float64) bool {
+	for i := range a {
+		if math.Abs(a[i]-b[i]) > bestTolerance {
+			return a[i] > b[i]
+		}
+	}
+	return false
+}
 
 type hxRecords struct {
 	summary ExerciseSummary
@@ -376,7 +385,7 @@ func rollups(ws []*hxWorkout, bodyweight bool) hxRecords {
 				continue
 			}
 			for i, n := range recordReps {
-				if s.Reps >= n && (best[i] == nil || s.Weight > *best[i].Weight) {
+				if s.Reps >= n && (best[i] == nil || s.Weight > *best[i].Weight+bestTolerance) {
 					wt := s.Weight
 					best[i] = &ExerciseRecord{Reps: n, Weight: &wt, WorkoutID: &w.id, StartedAt: &w.start, TZOffsetMinutes: w.off, IsNew: isNew(w)}
 				}
@@ -395,7 +404,7 @@ func rollups(ws []*hxWorkout, bodyweight bool) hxRecords {
 		sum.Records = append(sum.Records, *best[i])
 	}
 	if bs != nil && bsRank[0] == 1 {
-		v := bsRank[1]
+		v := round2(bsRank[1])
 		sum.Est1RM = &v
 		ids[bsW.id] = true
 	}

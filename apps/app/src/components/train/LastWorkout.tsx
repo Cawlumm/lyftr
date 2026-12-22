@@ -1,41 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { router, useFocusEffect } from 'expo-router'
-import { uiMessage, useTranslation, weightShort, type Workout } from '@lyftr/shared'
-import { client } from '../../lib/lyftr'
-import { AppText, Button, ErrorState, linkProps, Skeleton } from '../ui'
-import { WorkoutCard } from '../workouts/WorkoutCard'
-import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { router } from 'expo-router'
+import { relativeDayLabel, useTranslation, type HistoryRow } from '@lyftr/shared'
+import { AppText, ErrorState, linkProps, Skeleton } from '../ui'
+import { GUTTER } from '../ui/ContentColumn'
+import { TextLink } from './TextLink'
+import { WallBar } from './WallBar'
 
-// The last workout, under the plan: what was done last is what says what to do next. It was on Home.
-export function LastWorkout() {
+// The last workout, under the plan: what was done last is what says what to do next.
+export function LastWorkout({ row, unit, width, bleed, error, onRetry, onDeleted }: {
+  /** Undefined while reading, null when there is none. */
+  row: HistoryRow | null | undefined
+  unit: string
+  width: number
+  bleed: boolean
+  error: string
+  onRetry: () => void
+  onDeleted: () => void
+}) {
   const { t } = useTranslation()
-  const unit = weightShort(useDisplayUnit())
-  const [state, setState] = useState<{ workout?: Workout; failed?: unknown } | null>(null)
-  const load = useCallback(() => {
-    client.workoutAPI.list({ limit: 1 }).then(
-      (rows) => setState({ workout: rows?.[0] }),
-      // A later read that fails keeps what is on screen.
-      (failed) => setState((s) => s ?? { failed }),
-    )
-  }, [])
-  useEffect(load, [load])
-  const focused = useRef(false)
-  useFocusEffect(useCallback(() => {
-    if (!focused.current) { focused.current = true; return }
-    load()
-  }, [load]))
-
-  if (state && !state.workout && !state.failed) return null
+  if (row === null) return null
   return (
-    <View className="mt-6 gap-2">
+    <View className="mt-6 gap-1">
       <View className="flex-row items-center justify-between gap-3">
-        <AppText variant="heading">{t('home.lastWorkout.title')}</AppText>
-        <Button size="sm" variant="ghost" flushEnd title={t('nav.part.history')} link={linkProps('/workouts', () => router.navigate('/workouts'))} />
+        <AppText variant="heading">{t('train.last')}</AppText>
+        <TextLink title={t('train.all')} label={`${t('train.all')}, ${t('nav.part.history')}`} link={linkProps('/workouts', () => router.navigate('/workouts'))} />
       </View>
-      {state === null ? <Skeleton height={96} radius={20} />
-        : state.failed ? <ErrorState title={t('workouts.list.loadFailed')} message={uiMessage({ key: 'errors.unknown', cause: state.failed })} onRetry={load} />
-          : <WorkoutCard workout={state.workout!} unit={unit} onPress={() => router.navigate(`/workouts/${state.workout!.id}`)} onDeleted={load} />}
+      {error ? <ErrorState title={t('workouts.list.loadFailed')} message={error} onRetry={onRetry} />
+        : !row ? <Skeleton height={66} radius={16} />
+          : <WallBar
+              row={row} when={relativeDayLabel(row.day)} unit={unit} width={width} bleed={bleed ? GUTTER : 0}
+              href={`/workouts/${row.id}`} onPress={() => router.navigate(`/workouts/${row.id}`)} onDeleted={onDeleted}
+            />}
     </View>
   )
 }

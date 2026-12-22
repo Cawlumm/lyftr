@@ -212,7 +212,8 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const panel = Platform.OS === 'web' && lg
 
   return (
-    <Modal visible transparent={panel} animationType={panel ? 'fade' : 'slide'} onRequestClose={onClose}>
+    // Android: the modal's window covers both system bars, so the page paints them; without it they stay grey.
+    <Modal visible transparent={panel} statusBarTranslucent navigationBarTranslucent animationType={panel ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View className={panel ? 'flex-1 items-center justify-center bg-black/60 p-6' : 'flex-1'}>
       <View className={panel ? 'h-full max-h-[56rem] w-full max-w-2xl overflow-hidden rounded-2xl border border-surface-border bg-surface-base shadow-2xl' : 'flex-1'}>
       {/* A Modal renders in its own native view hierarchy outside the app's
@@ -220,7 +221,7 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
           header rides up under the status bar/notch. Nest a provider inside the modal
           so insets are re-measured for its window (the documented RN fix). */}
       <SafeAreaProvider>
-      <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+      <SafeAreaView className="flex-1 bg-surface-base" edges={['top', 'bottom']}>
         <Sky page />
         {/* Header */}
         <View className="flex-row items-center gap-3 border-b border-surface-border px-4 pb-4 pt-3">

@@ -1,23 +1,25 @@
 import { useId, useRef, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import * as Haptics from 'expo-haptics'
 import type { LucideIcon } from './icons'
-import { useTranslation } from '@lyftr/shared'
+import { semanticInk, useTranslation } from '@lyftr/shared'
+import { useTheme } from '../../theme/useTheme'
 import { AppText } from './Typography'
-import { SheetButton } from './SheetButton'
-import { Sheet } from './Sheet'
+import { interactive } from './interaction'
+import { Sheet, SheetHead } from './Sheet'
 
 export interface SheetAction {
   label: string
-  /** Leading icon on the action's button. */
+  /** Leading icon on the action's row. */
   icon?: LucideIcon
-  /** Destructive actions get the red button fill. */
+  /** Destructive actions are written in red. */
   destructive?: boolean
   onPress: () => void
 }
 
 interface Props {
   open: boolean
-  /** Small kicker (e.g. "Workout"). */
+  /** What kind of thing it is (e.g. "Workout"). */
   title?: string
   /** The item the actions apply to (e.g. the workout name). */
   subtitle?: string
@@ -26,26 +28,23 @@ interface Props {
   header?: ReactNode
   actions: SheetAction[]
   cancelLabel?: string
-  /** 'stack' = full-width buttons (any count); 'row' = side-by-side (best for 2). */
-  layout?: 'stack' | 'row'
   onClose: () => void
 }
 
-// A native-style options sheet — the kebab (⋮) menu other apps use. An optional
-// title/subtitle header over chunky action buttons + a Cancel, in the generic slide-up
-// Sheet (same button language as ConfirmSheet). layout='stack' is the scalable default
-// (full-width rows); layout='row' packs the actions side-by-side, the pattern apps use
-// when there are exactly two. An action's onPress fires *after* the sheet dismisses so
-// a follow-up modal (e.g. a delete ConfirmSheet) isn't presented mid-close.
-export function ActionSheet({
-  open, title, subtitle, header, actions, cancelLabel, layout = 'stack', onClose,
-}: Props) {
+// A menu as a sheet: what it acts on at the head, one quiet row for each thing to do. An action's
+// onPress fires *after* the sheet has gone so a follow-up modal (e.g. a delete ConfirmSheet) isn't
+// presented mid-close.
+export function ActionSheet({ open, title, subtitle, header, actions, cancelLabel, onClose }: Props) {
   const { t } = useTranslation()
+  const { colors, isDark } = useTheme()
+  const { height } = useWindowDimensions()
   const headingId = useId()
+  const danger = semanticInk[isDark ? 'dark' : 'light'].error
   // The chosen action runs once the sheet has fully gone (Sheet's onClosed), so what it opens
   // (a ConfirmSheet, the photo picker) is never presented over a closing modal.
   const pending = useRef<(() => void) | null>(null)
   const run = (onPress: () => void) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     pending.current = onPress
     onClose()
   }
@@ -55,50 +54,30 @@ export function ActionSheet({
     next?.()
   }
 
-  const button = (a: SheetAction, i: number) => (
-    <SheetButton
-      key={i}
-      label={a.label}
-      icon={a.icon}
-      // Row buttons are narrow → center their content; stacked buttons read as menu
-      // rows → left-align. Normal actions match the detail Edit pill (brand outline).
-      align={layout === 'row' ? 'center' : 'left'}
-      variant={a.destructive ? 'destructive' : 'brandOutline'}
-      onPress={() => run(a.onPress)}
-    />
-  )
-
   return (
     <Sheet open={open} onClose={onClose} onClosed={closed} haptic="selection" labelledBy={headingId} width="sm">
-      <View className="px-6">
-        {header ? (
-          <View nativeID={headingId} className="pb-4">{header}</View>
-        ) : (title || subtitle) ? (
-          <View nativeID={headingId} className="items-center pb-5">
-            {title ? (
-              <AppText variant="label" color="muted" >
-                {title}
-              </AppText>
-            ) : null}
-            {subtitle ? (
-              <AppText variant="heading" numberOfLines={1} className="mt-0.5 text-center">{subtitle}</AppText>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View className="gap-3">
-          {layout === 'row' ? (
-            <View className="flex-row gap-3">
-              {actions.map((a, i) => (
-                <View key={i} className="flex-1">{button(a, i)}</View>
-              ))}
-            </View>
-          ) : (
-            actions.map((a, i) => button(a, i))
-          )}
-          <SheetButton label={cancelLabel ?? t('common.cancel')} variant="muted" onPress={onClose} />
-        </View>
-      </View>
+      <SheetHead
+        titleId={header || title || subtitle ? headingId : undefined}
+        title={subtitle ?? title}
+        sub={subtitle ? title : undefined}
+        onClose={onClose}
+        closeLabel={cancelLabel ?? t('common.close')}
+      >
+        {header}
+      </SheetHead>
+      <ScrollView style={{ maxHeight: height * 0.65 }} contentContainerClassName="px-[14px]">
+        {actions.map(({ label, icon: Icon, destructive, onPress }, i) => (
+          <Pressable
+            key={i}
+            accessibilityRole="button"
+            onPress={() => run(onPress)}
+            className={`min-h-14 flex-row items-center gap-[14px] rounded-2xl px-2 py-2 active:opacity-60 ${interactive('hover:opacity-70', { inset: true })}`}
+          >
+            {Icon ? <Icon size={22} color={destructive ? danger : colors.txPrimary} strokeWidth={2} /> : null}
+            <AppText variant="bodySemibold" className="min-w-0 flex-1" style={destructive ? { color: danger } : undefined}>{label}</AppText>
+          </Pressable>
+        ))}
+      </ScrollView>
     </Sheet>
   )
 }

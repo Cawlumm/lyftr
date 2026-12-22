@@ -3,7 +3,7 @@ import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensi
 import { router } from 'expo-router'
 import {
   displayWeight, formatDate, formatElapsed, formatNumber, hasOwnTargets, nameInitial,
-  sessionTitle, todayStr, uiMessage, upcomingDayLabel, useElapsedSeconds, useTranslation, weightShort, workoutDay, formatDay,
+  sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, Screen, scrollBleed, Toast, touchTarget } from '../ui'
 import { Apple, CloudOff, Scale } from '../ui/icons'
@@ -23,11 +23,13 @@ import { HomeHero, type HeroButton } from './HomeHero'
 import { FigureLine, MissingLine, TrackLine } from './HomeLines'
 import { homeNext, type HomeNext } from './homeNext'
 import { QuickWeighInSheet } from './QuickWeighInSheet'
+import { LitLine } from '../ui/LitLine'
+import { useLineInSight } from '../../hooks/useLineInSight'
 import { Rack, rackSize } from './Rack'
 import { useBuildPlan } from './useBuildPlan'
 import { hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
-import { daySummary, homeDay, rackWeek, workingSets } from './week'
+import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
 
@@ -83,10 +85,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
           quiet: other,
         }
       }
-      // When the next one is, as far as the person ever said.
-      const when = !state.on || state.on <= today ? t('home.day.next', { next: name })
-        : upcomingDayLabel(state.on) === t('common.day.tomorrow') ? t('home.day.nextTomorrow', { next: name })
-          : t('home.day.nextOn', { next: name, day: formatDay(state.on, 'weekdayLong') })
+      const when = nextWhen(state.on, today, name, t)
       if (state.mode === 'weekDone') {
         return {
           title: t('home.day.weekDone', { count: state.count }),
@@ -146,6 +145,7 @@ export function Home() {
   const wide = Platform.OS === 'web' && lg
   const { reduced } = useMotion()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const weighLine = useLineInSight(sheetOpen)
   // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
   const [queuedToast, setQueuedToast] = useState(false)
   const build = useBuildPlan(data.addProgram)
@@ -227,15 +227,19 @@ export function Home() {
         ) : <TrackLine icon={Apple} title={t('home.track.food')} onPress={logFood} />}
       {missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
         : tracksWeight ? (
-          <FigureLine
-            value={weight}
-            unit={wUnit}
-            note={weightNote}
-            label={[`${t('home.weight.title')}: ${weight} ${wUnit}`, weightNote].filter(Boolean).join('. ')}
-            href="/weight"
-            onOpen={() => open('/weight')}
-            add={{ label: t('home.weight.logAria'), onPress: () => { haptic.select(); setSheetOpen(true) } }}
-          />
+          <View ref={weighLine.lineRef} collapsable={false}>
+            <LitLine active={sheetOpen}>
+              <FigureLine
+                value={weight}
+                unit={wUnit}
+                note={weightNote}
+                label={[`${t('home.weight.title')}: ${weight} ${wUnit}`, weightNote].filter(Boolean).join('. ')}
+                href="/weight"
+                onOpen={() => open('/weight')}
+                add={{ label: t('home.weight.logAria'), onPress: () => { haptic.select(); setSheetOpen(true) } }}
+              />
+  </LitLine>
+          </View>
         ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
     </View>
   )
@@ -253,9 +257,10 @@ export function Home() {
   return (
     <Screen maxWidth={wide ? 'wide' : undefined} tallSky>
       <ScrollView
+        {...weighLine.scroll}
         style={scrollBleed}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 24 + barInset }}
+        contentContainerStyle={{ paddingBottom: 24 + barInset + weighLine.room }}
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.onRefresh} tintColor={accent} colors={[accent]} />}
       >
         <View className="min-h-[48px] flex-row items-center justify-between gap-3">
@@ -300,7 +305,9 @@ export function Home() {
         open={sheetOpen}
         lastValue={unit && latest ? displayWeight(latest.weight, unit) : null}
         lastLog={latest ?? null}
+        recent={weightLogs.map((w) => w.weight)}
         onClose={() => setSheetOpen(false)}
+        onHeight={weighLine.onSheetHeight}
         onQueued={() => setQueuedToast(true)}
         onSuccess={data.addWeight}
       />

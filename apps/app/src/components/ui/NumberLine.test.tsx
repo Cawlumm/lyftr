@@ -1,0 +1,111 @@
+import { useState } from 'react'
+import * as RN from 'react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
+import { HOLD, NumberLine } from './NumberLine'
+import { numberRule } from './numberLine'
+import { useUnitAsk } from '../../lib/useUnitKnown'
+
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useIsFocused: () => true }))
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}))
+
+const changes = jest.fn()
+
+function Line({ start = '182.4', locked = false }: { start?: string; locked?: boolean }) {
+  const [value, setValue] = useState(start)
+  const [typing, setTyping] = useState(false)
+  return (
+    <NumberLine
+      rule={numberRule('bodyweight', { unit: 'lbs' })}
+      value={value}
+      onChange={(v) => { changes(v); setValue(v) }}
+      name="weight"
+      unit="lb"
+      typing={typing}
+      onTypingChange={setTyping}
+      locked={locked}
+    />
+  )
+}
+
+const hidden = { includeHiddenElements: true }
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }))
+
+const text = (fontScale: number) => jest.spyOn(RN.Dimensions, 'get').mockReturnValue({ width: 390, height: 844, scale: 1, fontScale })
+
+// The test renderer's own window has text at 200%.
+beforeEach(() => {
+  changes.mockClear()
+  text(1)
+})
+afterEach(() => jest.restoreAllMocks())
+
+// The founder's rule: the number stands on the middle whatever its length. It does because what
+// hangs on its right also stands, unseen, on its left.
+it('balances the unit with an unseen twin on the other side', async () => {
+  await render(<Line />)
+  const ghost = screen.getByTestId('number-ghost', hidden)
+  const unit = screen.getByTestId('number-unit', hidden)
+  expect(ghost.props.children).toBe('lb')
+  expect(unit.props.children).toBe('lb')
+  expect(RN.StyleSheet.flatten(ghost.props.style)).toMatchObject({ opacity: 0 })
+  // The same type on both, and mirrored padding.
+  const look = (e: typeof ghost) => String(e.props.className).replace(/\bp[lr]-1\.5\b/, '').trim()
+  expect(look(ghost)).toBe(look(unit))
+  expect(ghost.props.className).toContain('pr-1.5')
+  expect(unit.props.className).toContain('pl-1.5')
+})
+
+it('puts the unit under the number at large text, with no twin', async () => {
+  text(2)
+  await render(<Line />)
+  expect(screen.queryByTestId('number-ghost', hidden)).toBeNull()
+  expect(screen.getByTestId('number-unit', hidden)).toBeTruthy()
+})
+
+it('shows no number and no unit while the unit is unknown, and asks on a press', async () => {
+  useUnitAsk.getState().ask(false)
+  await render(<Line locked />)
+  expect(screen.queryByText('lb', hidden)).toBeNull()
+  expect(screen.queryByLabelText(/182\.4/, hidden)).toBeNull()
+  await fireEvent.press(screen.getByTestId('unit-lock'))
+  expect(useUnitAsk.getState().asking).toBe(true)
+  expect(changes).not.toHaveBeenCalled()
+})
+
+it('takes one step a press and runs on while held', async () => {
+  jest.useFakeTimers()
+  await render(<Line />)
+  await press('Increase weight')
+  expect(changes).toHaveBeenLastCalledWith('182.6')
+  const minus = screen.getByRole('button', { name: 'Decrease weight' })
+  await fireEvent(minus, 'longPress')
+  await act(() => { jest.advanceTimersByTime(HOLD.every * 3) })
+  await fireEvent(minus, 'pressOut')
+  expect(changes).toHaveBeenLastCalledWith('181.8')
+  await act(() => { jest.advanceTimersByTime(HOLD.every * 5) })
+  expect(changes).toHaveBeenCalledTimes(5)
+  jest.useRealTimers()
+})
+
+it('is typed with our own keys, the first one replacing the number', async () => {
+  await render(<Line />)
+  await fireEvent.press(screen.getByLabelText('weight, 182.4 lb. Type it'))
+  const field = screen.getByLabelText('weight, lb')
+  // Ours stand in for the system keyboard.
+  expect(field.props.showSoftInputOnFocus).toBe(false)
+  for (const key of ['1', '7', '9', '.', '5']) await press(key)
+  expect(changes).toHaveBeenLastCalledWith('179.5')
+})
+
+it('gives a screen reader an ordinary field', async () => {
+  jest.spyOn(RN.AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true)
+  await render(<Line />)
+  await act(async () => {})
+  await fireEvent(screen.getByLabelText('weight, 182.4 lb. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
+  expect(screen.getByLabelText('weight, lb').props.showSoftInputOnFocus).toBe(true)
+  expect(screen.queryByRole('button', { name: '7' })).toBeNull()
+})

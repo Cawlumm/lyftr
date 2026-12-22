@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { useId, useRef, useState } from 'react'
 import { Platform, Pressable, TextInput, View } from 'react-native'
 import { formatRpe, useTranslation } from '@lyftr/shared'
-import { AppText, Sheet, SheetButton, Toggle } from '../ui'
+import { AppText, Sheet, SheetHead, SheetButton, Toggle } from '../ui'
 import { MoreVertical, Trash2 } from '../ui/icons'
 import { Icon } from '../ui/Icon'
 import { TOUCH_MIN, interactive, touchTarget } from '../ui/interaction'
@@ -39,12 +39,8 @@ export function SetOptionsSheet({
   const set = rpe || undefined
   return (
     <Sheet open={open} onClose={onClose} onClosed={closed} haptic="selection" labelledBy={headingId} width="sm">
-      <View className="gap-4 px-6">
-        <View nativeID={headingId} className="items-center">
-          <AppText variant="label" color="muted" numberOfLines={1}>{exerciseName}</AppText>
-          <AppText variant="heading" className="mt-0.5 text-center">{setLabel}</AppText>
-        </View>
-
+      <SheetHead title={setLabel} sub={exerciseName} titleId={headingId} />
+      <View className="gap-4 px-[22px]">
         <View className="min-h-11 flex-row items-center gap-3">
           {/* The label is a convenience tap target; the switch beside it is the one control assistive tech and the keyboard reach. */}
           <Pressable

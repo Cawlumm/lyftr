@@ -45,13 +45,8 @@ func init() {
 
 func (h *Handler) ListPrograms(c *gin.Context) {
 	uid := middleware.UserID(c)
-	f := stores.ProgramFilter{Limit: 20, Query: c.Query("q")}
-	if l, err := strconv.Atoi(c.Query("limit")); err == nil && l > 0 && l <= 100 {
-		f.Limit = l
-	}
-	if o, err := strconv.Atoi(c.Query("offset")); err == nil && o >= 0 {
-		f.Offset = o
-	}
+	f := stores.ProgramFilter{Query: c.Query("q")}
+	f.Limit, f.Offset = pageQuery(c, 20, 100, 20)
 	programs, err := h.s.Program.List(uid, f, requestLocale(c))
 	if utils.DBError(c, err) {
 		return

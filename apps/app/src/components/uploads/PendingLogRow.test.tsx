@@ -84,9 +84,9 @@ describe('PendingLogRow', () => {
 
   it('a weigh-in draws as a weight row with the same menu', async () => {
     await render(<PendingLogRow entry={weight()} onEdit={jest.fn()} />)
-    expect(screen.getByText('175 lb')).toBeTruthy()
+    expect(screen.getByText('175.0 lb')).toBeTruthy()
     expect(screen.getByTestId('weight-status-pending', { includeHiddenElements: true })).toBeTruthy()
-    await fireEvent.press(screen.getByRole('button', { name: /175 lb, .*, Not uploaded/ }))
+    await fireEvent.press(screen.getByRole('button', { name: /175\.0 lb, .*, Not uploaded/ }))
     expect(await screen.findByText('Upload now')).toBeTruthy()
   })
 

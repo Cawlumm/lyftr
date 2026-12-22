@@ -234,35 +234,20 @@ func liftsSince(done map[int64][]liftWorkout, day string, weekly bool) []Lift {
 }
 
 func (s *WorkoutStore) nameLifts(locale string, groups ...[]Lift) error {
-	join, args := translationJoin(locale)
-	marks := ""
+	var ids []int64
 	for _, g := range groups {
 		for _, l := range g {
-			marks += ",?"
-			args = append(args, l.ExerciseID)
+			ids = append(ids, l.ExerciseID)
 		}
 	}
-	if marks == "" {
-		return nil
-	}
-	rows, err := s.db.Query(`SELECT e.id, `+localizedName+` FROM exercises e`+join+` WHERE e.id IN (`+marks[1:]+`)`, args...)
+	facts, err := s.exerciseFacts(ids, locale)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	names := map[int64]string{}
-	for rows.Next() {
-		var id int64
-		var name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return err
-		}
-		names[id] = name
-	}
 	for _, g := range groups {
 		for i := range g {
-			g[i].Name = names[g[i].ExerciseID]
+			g[i].Name = facts[g[i].ExerciseID].name
 		}
 	}
-	return rows.Err()
+	return nil
 }

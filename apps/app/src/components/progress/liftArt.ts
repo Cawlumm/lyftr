@@ -29,6 +29,20 @@ export const ART = {
   pin: require('../../../assets/lift/pin.webp'),
 } as const
 
+const setBlue = require('../../../assets/gym/set-blue.webp') as number
+const setCream = require('../../../assets/gym/set-cream.webp') as number
+
+/** The plates of a workout's bar, in the order its exercises take them. */
+export const SLEEVE_PLATES: readonly number[] = [ART.setBright, ART.setDark, setBlue, setCream, ART.setDark, ART.setBright]
+
+/** A plate seen from the front: a day of a round, or of a month. In the order of dayColours. */
+export const DISCS: readonly number[] = [
+  ART.disc,
+  require('../../../assets/lift/disc-blue.webp'),
+  require('../../../assets/lift/disc-dark.webp'),
+  ART.discBest,
+]
+
 /** A plate of the tower, in the order of TowerPlate.colour. */
 export const WIDE: readonly number[] = [
   require('../../../assets/lift/wide-bright.webp'),

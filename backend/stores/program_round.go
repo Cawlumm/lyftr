@@ -74,6 +74,7 @@ type roundWalk struct {
 	position map[int64]int // workout day id -> place in Days
 	low      int           // the earliest place counted in this round, or where it is to start under
 	any      bool          // whether this round holds a day yet
+	alone    int64         // the one workout day of a program that has only one, else 0
 }
 
 func newRoundWalk(p models.Program) *roundWalk {
@@ -81,7 +82,11 @@ func newRoundWalk(p models.Program) *roundWalk {
 	for pos, d := range p.Days {
 		if !d.IsRestDay {
 			w.position[d.ID] = pos
+			w.alone = d.ID
 		}
+	}
+	if len(w.position) != 1 {
+		w.alone = 0
 	}
 	return w
 }
@@ -95,7 +100,8 @@ func (w *roundWalk) step(day int64) (counted, ended bool) {
 	case pos < w.low:
 		w.low, w.any = pos, true
 		return true, false
-	case pos == w.low && w.any:
+	// With one workout day, doing it again is the next round.
+	case pos == w.low && w.any && day != w.alone:
 	default:
 		return false, true
 	}

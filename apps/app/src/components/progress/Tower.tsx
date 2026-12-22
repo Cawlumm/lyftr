@@ -13,6 +13,8 @@ import type { TowerLayout } from './liftLayout'
 export interface TowerWords { title: string; lines: string[]; label: string }
 
 export const MASCOT = 138
+// The height the pale stack's two lines of words take over it.
+const BEFORE_WORDS = 34
 export const GROUND = 22
 export const BEFORE_OPACITY = { light: 0.55, dark: 0.35 } as const
 
@@ -59,10 +61,14 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
   const at = plates[picked] ?? top
   // Plates are thinner than a finger, so the whole column is one target.
   const column = top ? { left: centre - 70, width: 140, top: top.y, height: height - top.y - 15 } : null
-  const low = at ? height - at.y - at.h < 130 : false
+  const low = !layout.short && at ? height - at.y - at.h < 130 : false
   const gap = 74
-  const wordsAt = low ? { right: width - centre + gap, alignItems: 'flex-end' as const } : { left: centre + gap, right: 0 }
+  const wordsAt = layout.short ? { left: 0, right: 0, alignItems: 'center' as const }
+    : low ? { right: width - centre + gap, alignItems: 'flex-end' as const } : { left: centre + gap, right: 0 }
   const middle = at ? at.y + at.h * 0.3 : 0
+  const wordsTop = layout.short ? 0 : Math.max(0, Math.min(height - wordsHeight - GROUND, middle - wordsHeight / 2))
+  // Words on the left can come down to where the pale stack is named; they are the ones to stay.
+  const covered = low && wordsTop + wordsHeight > height - layout.beforeTop - BEFORE_WORDS
   return (
     <View style={{ height }}>
       {layout.before.length ? (
@@ -72,7 +78,7 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
           ))}
         </View>
       ) : null}
-      {beforeWords ? (
+      {beforeWords && !covered ? (
         <View style={{ position: 'absolute', left: 4, width: width * 0.29, bottom: layout.beforeTop }}>
           <AppText variant="caption" className="text-center text-[12.5px] leading-[15px]">{beforeWords}</AppText>
         </View>
@@ -113,7 +119,7 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
             onPress={onOpen}
             onLayout={(e) => setWordsHeight(e.nativeEvent.layout.height)}
             className={`min-h-[44px] min-w-[44px] justify-center active:opacity-70 ${interactive('hover:opacity-80', { inset: true })}`}
-            style={{ position: 'absolute', top: Math.max(0, Math.min(height - wordsHeight - GROUND, middle - wordsHeight / 2)), ...wordsAt }}
+            style={{ position: 'absolute', top: wordsTop, ...wordsAt }}
           >
             <AppText variant="subheading" className="text-[15px] leading-[18px]">{words.title}</AppText>
             {words.lines.map((l) => <AppText key={l} variant="caption" className="text-[13.5px] leading-[17px]">{l}</AppText>)}

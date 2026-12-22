@@ -104,7 +104,6 @@ export function FoodEntryRow({ entry, first, onPress, onEdit, onDeleted, status 
     <>
       <ActionSheet
         open={menuOpen}
-        layout="row"
         onClose={() => setMenuOpen(false)}
         header={
           <View className="flex-row items-center gap-3">

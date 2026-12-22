@@ -205,7 +205,6 @@ export function WorkoutCard({ workout, unit, onPress, onDeleted, status }: Props
 
       <ActionSheet
         open={menuOpen}
-        layout="row"
         onClose={() => setMenuOpen(false)}
         // Rich header: a preview of the workout being acted on (thumbnail + meta),
         // so the sheet isn't a bare pair of buttons.

@@ -3,7 +3,6 @@ package stores
 import (
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -238,7 +237,6 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 		return r, err
 	}
 
-	names := map[int64]string{}
 	var ids []int64
 	for _, e := range r.TopExercises {
 		ids = append(ids, e.ExerciseID)
@@ -246,36 +244,15 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 	for _, rec := range r.Records.Top {
 		ids = append(ids, rec.ExerciseID)
 	}
-	if len(ids) > 0 {
-		join, args := translationJoin(locale)
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-		for _, id := range ids {
-			args = append(args, id)
-		}
-		rows, err = s.db.Query(`SELECT e.id, `+localizedName+` FROM exercises e`+join+` WHERE e.id IN (`+marks+`)`, args...)
-		if err != nil {
-			return r, fmt.Errorf("year review names: %w", err)
-		}
-		for rows.Next() {
-			var id int64
-			var name string
-			if err := rows.Scan(&id, &name); err != nil {
-				rows.Close()
-				return r, err
-			}
-			names[id] = name
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return r, err
-		}
-		rows.Close()
+	names, err := s.exerciseFacts(ids, locale)
+	if err != nil {
+		return r, fmt.Errorf("year review names: %w", err)
 	}
 	for i := range r.TopExercises {
-		r.TopExercises[i].Name = names[r.TopExercises[i].ExerciseID]
+		r.TopExercises[i].Name = names[r.TopExercises[i].ExerciseID].name
 	}
 	for i := range r.Records.Top {
-		r.Records.Top[i].Name = names[r.Records.Top[i].ExerciseID]
+		r.Records.Top[i].Name = names[r.Records.Top[i].ExerciseID].name
 	}
 	return r, nil
 }

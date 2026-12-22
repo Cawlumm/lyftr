@@ -7,8 +7,9 @@ import {
   rackLifts, todayStr, towerOf, trainingSummary, uiMessage, useTranslation, volumeComparison, weightShort,
   type Look, type Range, type TowerPlate,
 } from '@lyftr/shared'
-import { AppText, Button, EmptyState, ErrorState, IconButton, interactive, linkProps, ListRow, Screen, scrollBleed, SegmentedControl, Skeleton, SR_ONLY, Toast } from '../ui'
+import { AppText, Button, EmptyState, ErrorState, IconButton, interactive, linkProps, ListRow, Screen, SegmentedControl, Skeleton, SR_ONLY, Toast } from '../ui'
 import { ChevronRight, Dumbbell, Share } from '../ui/icons'
+import { edgeBleed, GUTTER } from '../ui/ContentColumn'
 import { SKY } from '../ui/objects/hues'
 import { ProgressHeader } from '../shell/TabHeader'
 import { useTabBarInset } from '../shell/barLayout'
@@ -55,7 +56,7 @@ export function Training() {
   const [fall, setFall] = useState(false)
   const [towerWidth, setTowerWidth] = useState(0)
   const [sharing, setSharing] = useState<'bars' | 'tower' | null>(null)
-  const [weights, setWeights] = useState(true)
+  const [hidden, setHidden] = useState(false)
   const [shareFailed, setShareFailed] = useState('')
   const [said, setSaid] = useState('')
   const towerRef = useRef<ComponentRef<typeof View>>(null)
@@ -101,9 +102,9 @@ export function Training() {
   const frame = (body: ReactNode) => (
     <Screen maxWidth={wide ? 'wide' : undefined} tallSky>
       <ScrollView
-        style={scrollBleed}
+        style={edgeBleed.style}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 + barInset }}
+        contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: 32 + barInset }}
         scrollEventThrottle={64}
         onScroll={see}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={accent} colors={[accent]} />}
@@ -187,7 +188,7 @@ export function Training() {
       <LinearGradient
         colors={wide ? ['transparent', 'transparent'] : ['transparent', sky2, sky2, sky1]}
         locations={wide ? undefined : [0, 0.26, 0.55, 1]}
-        style={wide ? undefined : { marginHorizontal: -16, paddingHorizontal: 16 }}
+        style={wide ? undefined : { marginHorizontal: -GUTTER, paddingHorizontal: GUTTER }}
       >
         <View className="flex-row items-start pt-5">
           <View className="min-w-0 flex-1">
@@ -204,7 +205,7 @@ export function Training() {
           {tower.plates.length ? <IconButton icon={Share} label={t('training.share.tower')} onPress={shareTower} variant="ghost" size="md" /> : null}
         </View>
         {tower.plates.length ? (
-          <View testID="tower-scroll" className="-mx-4 mt-1" onLayout={(e) => setTowerWidth(e.nativeEvent.layout.width)}>
+          <View testID="tower-scroll" className="mt-1" style={{ marginHorizontal: -GUTTER }} onLayout={(e) => setTowerWidth(e.nativeEvent.layout.width)}>
             {towerWidth ? (
               <Tower
                 layout={layoutFor(towerWidth)}
@@ -285,11 +286,12 @@ export function Training() {
   )
 
   // The two pictures to send.
-  const towerTitle = tower.lbs > 0 && weights
+  const towerTitle = tower.lbs > 0 && !hidden
     ? t('training.share.towerTitle', { weight: `${amount(tower.lbs)} ${unitWord}`, span })
     : t('training.share.towerHidden', { workouts: counted, span })
   const barsTitle = t('training.share.barsTitle', { month: formatDay(today, 'monthYearLong') })
-  const barsRows = sharing === 'bars' ? rows.map((r, i) => (weights ? r : { ...r, value: lifts[i].looks[shown] ? t('common.count.reps', { count: lifts[i].looks[shown]!.reps }) : '–' })) : []
+  // The plates stay: they are the picture. Only what is written goes.
+  const barsRows = sharing === 'bars' ? rows.map((r) => (hidden ? { ...r, value: '' } : r)) : []
   const towerCard = sharing === 'tower' ? layoutFor(CARD_W) : null
   const cardH = sharing === 'bars' ? barsCardHeight(barsRows.length) : towerCard ? towerCardHeight(towerCard) : 0
   const previewH = Math.min(360, window.height * 0.45)
@@ -322,15 +324,15 @@ export function Training() {
           onShareFailed={setShareFailed}
           preview={{ width: (previewH * CARD_W) / cardH, height: previewH }}
           info={{ kind: sharing, width: PNG_W, height: Math.round((PNG_W * cardH) / CARD_W) }}
-          version={[sharing, weights, shown, range, isDark, unit].join()}
+          version={[sharing, hidden, shown, range, isDark, unit].join()}
           words={{
             title: t('training.share.sheet'),
-            alt: sharing === 'bars' ? [barsTitle, ...barsRows.map((r) => `${r.name} ${r.value}`)].join(', ') : towerTitle,
+            alt: sharing === 'bars' ? [barsTitle, ...barsRows.map((r) => [r.name, r.value].filter(Boolean).join(' '))].join(', ') : towerTitle,
             save: t('yearReview.sheet.save'),
             share: t('training.share.send'),
             failed: t('yearReview.sheet.failed'),
           }}
-          option={{ label: t('training.share.weights'), value: weights, onChange: setWeights }}
+          option={{ label: t('training.share.hide'), value: hidden, onChange: setHidden }}
         >
           {towerCard ? <TowerCard title={towerTitle} layout={towerCard} /> : <BarsCard title={barsTitle} rows={barsRows} />}
         </ShareImageSheet>

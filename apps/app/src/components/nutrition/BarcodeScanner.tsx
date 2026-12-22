@@ -39,7 +39,7 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
   const denied = permission != null && !permission.granted && !permission.canAskAgain
 
   return (
-    <Modal visible transparent={false} animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent={false} statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={onClose}>
       {/* A Modal is its own native view hierarchy with NO SafeAreaProvider from the app
           root, so SafeAreaView insets would be 0 and the close button would jam under the
           status bar (untappable). Nest a provider here — same rule as DateInput. */}

@@ -197,7 +197,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
       path: () => '/nutrition',
       ready: async page => { for (const m of MEALS) await expect(page.getByText(`E2E Contrast ${m}`).first()).toBeVisible() },
     },
-    '/weight': { path: () => '/weight', ready: async page => { await expect(page.getByText(/lost over/).first()).toBeVisible() } },
+    '/weight': { path: () => '/weight', ready: async page => { await expect(page.getByText('Every weigh-in', { exact: true })).toBeVisible() } },
     '/settings': { path: () => '/settings', ready: async page => { await expect(page.locator('body')).toBeVisible() } },
     // A recent food opens the detail panel: the calorie hero, macro grid and macro percentages.
     '/nutrition/log': {

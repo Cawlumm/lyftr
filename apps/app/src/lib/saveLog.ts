@@ -33,8 +33,12 @@ async function save(entry: LogOutboxEntry, replaces?: string): Promise<QueuedSav
   return saved
 }
 
-export async function saveWeightLog({ weight, notes, day, replaces }: Common & { weight: number; notes?: string }) {
-  const { client_id, fields } = base(day)
+/** `at` keeps the time of an entry that is being put back. */
+export async function saveWeightLog({ weight, notes, day, replaces, at }: Common & { weight: number; notes?: string; at?: string }) {
+  const made = base(day)
+  const { client_id } = made
+  // Today's weigh-in keeps the real time, which "this morning" and "at 7:10" are read from.
+  const fields = { ...made.fields, logged_at: at ?? foodInstant(day) }
   const entry: WeightOutboxEntry = {
     ...queued(),
     kind: 'weight.log',

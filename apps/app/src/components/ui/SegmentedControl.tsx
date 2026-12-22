@@ -62,11 +62,10 @@ export function SegmentedControl<T extends string>({
             style={hit.style}
             className={`flex-1 ${active ? '' : 'active:opacity-70'} ${hit.outer}`}
           >
-            <View
-              className={`mx-0.5 items-center justify-center rounded-full px-1.5 ${s.item} ${
-                active ? 'bg-cta' : 'group-hover/hit:bg-surface-muted'
-              } ${hit.inner}`}
-            >
+            <View className={`mx-0.5 items-center justify-center rounded-full px-1.5 group-hover/hit:bg-surface-muted ${s.item} ${hit.inner}`}>
+              {/* The pick is a fill of its own that is only shown or not: Android can draw square corners on
+                  a view whose background arrives after its radius. */}
+              <View testID="segment-fill" className="absolute inset-0 rounded-full bg-cta" style={{ opacity: active ? 1 : 0 }} />
               <Text
                 maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE}
                 className={`text-center ${s.text} ${active ? 'font-sans-bold text-cta-ink' : 'font-sans-semibold text-tx-secondary'}`}

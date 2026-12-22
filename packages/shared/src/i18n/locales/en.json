@@ -1,4 +1,8 @@
 {
+  "numberLine": {
+    "type": "{{name}}, {{value}} {{unit}}. Type it",
+    "last": "Last {{weight}} {{unit}}, {{date}}"
+  },
   "settings": {
     "title": "Settings",
     "subtitle": "Preferences and account configuration",
@@ -839,72 +843,18 @@
   "weight": {
     "errors": {
       "invalid": "Enter a valid weight",
-      "tooHigh": "Weight must be under {{max}} {{unit}}",
-      "trendFailed": "Couldn't load your weight trend.",
-      "statsFailed": "Couldn't load your weight stats."
+      "tooHigh": "Weight must be under {{max}} {{unit}}"
     },
-    "duplicateWarning": "Already logged on {{date}} ({{weight}} {{unit}}). Log again anyway?",
     "loadFailed": "Couldn't load your weight",
     "deleteTitle": "Delete entry?",
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "Failed to delete entry",
     "log": {
-      "title": "Log weight",
-      "last": "last: {{weight}} {{unit}}",
       "weightField": "Weight",
-      "dateAndNote": "Date & note",
-      "collapse": "Collapse",
-      "notePlaceholder": "Note — e.g. morning, post-run",
-      "addDateAndNote": "Add date & note",
-      "submit": "Log weight",
       "submitting": "Logging…",
-      "tip": "Best logged in the morning, after the bathroom",
       "failed": "Failed to log weight"
     },
-    "hero": {
-      "current": "Current weight",
-      "empty": "The scale doesn't know you exist yet. Fix that.",
-      "changeGained": "{{amount}} {{unit}} gained over {{period}}",
-      "changeLost": "{{amount}} {{unit}} lost over {{period}}",
-      "changeNone": "{{amount}} {{unit}} no change over {{period}}"
-    },
-    "period": {
-      "chip": {
-        "7d": "7d",
-        "30d": "30d",
-        "90d": "90d",
-        "All": "All"
-      },
-      "span": {
-        "7d": "7d",
-        "30d": "30d",
-        "90d": "90d",
-        "All": "All"
-      }
-    },
-    "stats": {
-      "avg": {
-        "label": "Avg",
-        "failed": "Couldn't load avg weight"
-      },
-      "low": {
-        "label": "Low",
-        "failed": "Couldn't load low weight"
-      },
-      "high": {
-        "label": "High",
-        "failed": "Couldn't load high weight"
-      }
-    },
-    "stale": "Couldn't refresh these — showing the last we loaded.",
-    "trend": {
-      "title": "Trend",
-      "loadFailed": "Couldn't load your trend",
-      "noData": "No data for this period",
-      "needMore": "Log another entry to see the trend"
-    },
     "history": {
-      "title": "History",
       "loadMoreFailed": "Couldn't load more entries"
     },
     "detail": {
@@ -918,14 +868,53 @@
       "date": "Date"
     },
     "row": {
-      "options": "{{weight}} {{unit}} options",
-      "link": "{{weight}} {{unit}}, {{date}}",
-      "editNamed": "Edit {{weight}} {{unit}}, {{date}}",
-      "deleteNamed": "Delete {{weight}} {{unit}}, {{date}}"
+      "link": "{{weight}} {{unit}}, {{date}}"
     },
     "notePlaceholder": "e.g., morning, post-workout",
-    "logAnyway": "Log anyway",
-    "noTarget": "No weight set"
+    "noTarget": "No weight set",
+    "page": {
+      "less": "About {{amount}} {{unit}} less than a week ago",
+      "more": "About {{amount}} {{unit}} more than a week ago",
+      "same": "About the same as a week ago",
+      "averageNote": "The line is the average of 7 days, the dots are single days.",
+      "chartLabel": "Average of 7 days, from {{from}} on {{start}} to {{to}} on {{end}}",
+      "todayMark": "today, {{weight}}",
+      "dayMark": "{{day}}, {{weight}}",
+      "range": {
+        "month": "Month",
+        "quarter": "3 months",
+        "year": "Year",
+        "all": "All"
+      },
+      "lowest": "lowest",
+      "average": "average",
+      "highest": "highest",
+      "every": "Every weigh-in",
+      "thisMorning": "{{unit}}, this morning",
+      "todayUnit": "{{unit}}, today",
+      "last": "{{day}} {{weight}}",
+      "lastSame": "{{day}} the same",
+      "log": "Log {{weight}} {{unit}}",
+      "again": "Weigh in again",
+      "enter": "Enter my weight",
+      "firstTitle": "What do you weigh today?",
+      "firstSub": "One number is enough. A line appears after the second.",
+      "second": "First one. Weigh in another day and a line starts here.",
+      "waits": "Waits on this phone",
+      "waitsSub": "It goes up by itself when there is signal.",
+      "missing": "The history did not come",
+      "missingSub": "You can still log.",
+      "alreadyTitle": "You already did today",
+      "alreadyBody": "{{weight}} {{unit}} at {{time}}. What about the new one?",
+      "alreadyBodyToday": "{{weight}} {{unit}} today. What about the new one?",
+      "useNew": "Use the new one",
+      "keepBoth": "Keep both",
+      "now": "Today, {{time}}",
+      "addNote": "Add a note",
+      "remove": "Remove {{weight}} {{unit}}",
+      "removed": "{{weight}} {{unit}} removed",
+      "undo": "Undo"
+    }
   },
   "programs": {
     "day": {
@@ -2034,10 +2023,8 @@
       "logAria": "Log weight"
     },
     "quickWeighIn": {
-      "title": "Log weight",
-      "duplicateToday": "Already logged today ({{weight}} {{unit}}). Log again anyway?",
+      "title": "Weigh in",
       "weight": "Weight",
-      "changeDateOrNote": "+ Change date or add a note",
       "date": "Date",
       "note": "Note"
     },
@@ -2515,15 +2502,63 @@
       "tower": "Share the tower",
       "sheet": "Share",
       "send": "Share picture",
-      "weights": "Show weights",
       "barsTitle": "My bars, {{month}}",
       "towerTitle": "{{weight}} in {{span}}",
-      "towerHidden": "{{workouts}} in {{span}}"
+      "towerHidden": "{{workouts}} in {{span}}",
+      "hide": "Hide numbers"
     },
     "empty": {
       "title": "Your bars will hang here",
       "sub": "Finish a workout and this page starts to fill.",
       "go": "Start a workout"
     }
+  },
+  "train": {
+    "program": "Program",
+    "nth": "Day {{at}} of {{of}} in {{program}}",
+    "lift": "{{sets}} × {{reps}}",
+    "running": "{{name}} is running",
+    "back": "Back to the workout",
+    "dayOff": "Day off.",
+    "doneToday": "Done for today.",
+    "weekDone": "This week is done.",
+    "ready_one": "Ready for {{more}} more on {{count}} lift",
+    "ready_other": "Ready for {{more}} more on {{count}}",
+    "readyMore_one": "Ready for more on {{count}} lift",
+    "readyMore_other": "Ready for more on {{count}}",
+    "putOn": "Put on",
+    "putDone": "New targets are on",
+    "undo": "Undo",
+    "putFailed": "The new targets could not be saved",
+    "round": "This round",
+    "other": "Other programs",
+    "last": "Last workout",
+    "all": "All",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "roundDone": "done this round",
+    "roundNext": "next",
+    "roundLater": "later",
+    "free": "rest day",
+    "was": "was {{weight}}"
+  },
+  "history": {
+    "thisWeek": "This week",
+    "week": "{{from}} to {{to}}",
+    "bests_one": "{{count}} best",
+    "bests_other": "{{count}} bests",
+    "min": "{{n}} min",
+    "holds_one": "{{count}} hold",
+    "holds_other": "{{count}} holds",
+    "search": "Search",
+    "closeSearch": "Close search",
+    "calendar": "Calendar",
+    "wall": "Wall",
+    "earlier": "Earlier months",
+    "dayLabel": "{{date}}, {{names}}",
+    "noWorkouts": "No workouts",
+    "count_one": "{{count}} workout",
+    "count_other": "{{count}} workouts",
+    "weekInMonth": "{{month}} {{from}} to {{to}}"
   }
 }
