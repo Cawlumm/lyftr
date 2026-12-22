@@ -9,10 +9,13 @@ const mockNavigate = jest.fn()
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }) }))
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 
+const mockTap = jest.fn()
+jest.mock('../../lib/haptics', () => ({ haptic: { tap: () => mockTap() } }))
+
 let mockReduced = false
 jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useReducedMotion: () => mockReduced }))
 
-beforeEach(() => { mockNavigate.mockReset(); mockReduced = false })
+beforeEach(() => { mockNavigate.mockReset(); mockTap.mockReset(); mockReduced = false })
 
 describe('WelcomeScreen', () => {
   it('has one h1 with the value line', async () => {
@@ -68,5 +71,31 @@ describe('WelcomeScreen', () => {
     await render(<WelcomeScreen />)
     expect(screen.getByRole('heading', { name: /Log every lift/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Get started' })).toBeTruthy()
+  })
+
+  const drawBuddy = async () => {
+    await render(<WelcomeScreen />)
+    const slot = screen.getByTestId('welcome-slot', { includeHiddenElements: true })
+    await fireEvent(slot, 'layout', { nativeEvent: { layout: { width: 350, height: 380 } } })
+    return screen.getByTestId('welcome-buddy', { includeHiddenElements: true })
+  }
+
+  it('hops when tapped, and stays a picture to assistive tech', async () => {
+    const buddy = await drawBuddy()
+    // Under the ground until his picture is there: nothing to tap yet.
+    await fireEvent(buddy, 'responderRelease')
+    expect(mockTap).not.toHaveBeenCalled()
+    await fireEvent(screen.getByTestId('welcome-buddy-picture', { includeHiddenElements: true }), 'load')
+    mockTap.mockClear()
+    await fireEvent(buddy, 'responderRelease')
+    expect(mockTap).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('welcome-buddy')).toBeNull()
+    expect(screen.getAllByRole('button')).toHaveLength(2)
+  })
+
+  it('stands still under the tap when motion is reduced', async () => {
+    mockReduced = true
+    await fireEvent(await drawBuddy(), 'responderRelease')
+    expect(mockTap).not.toHaveBeenCalled()
   })
 })

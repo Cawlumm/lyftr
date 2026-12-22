@@ -97,6 +97,16 @@ export const STEP_MOTION = {
 // The mascot between Welcome and the corner of the sign-in screens.
 export const MASCOT_MOTION = { x: spring(230, 25), y: spring(135, 18), scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320 } as const
 
+// The mascot on Welcome: he jumps up into the screen when the app opens, and hops when tapped. Heights
+// are shares of his picture; a squash is how much shorter he gets, a stretch how much taller.
+export const WELCOME_MOTION = {
+  arrive: { delayMs: 180, over: 0.13, upMs: 380, downMs: 230, stretch: 0.1 },
+  hop: { crouch: 0.09, crouchMs: 70, over: 0.12, upMs: 170, downMs: 150, stretch: 0.07, leanDeg: 7, leanSpring: spring(170, 9) },
+  land: { squash: 0.14, inMs: 65, spring: spring(280, 11) },
+  /** A picture that has not come by now: he is put in his place without it. */
+  giveUpMs: 2500,
+} as const
+
 // Ticking sets off. It happens some fifteen times a workout, so it is over before the finger is back:
 // the check turns over like a plate, and the small bar beside the exercise takes one more part.
 export const SET_MOTION = {

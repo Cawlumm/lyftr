@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Image, ScrollView, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { preloadSignIn } from '../../lib/preloadRoutes'
-import { useMotion } from '../../lib/useMotion'
-import { EASING } from '../../theme/motion'
 import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from '../ui/brand'
 import { Button } from '../ui/Button'
@@ -16,7 +14,8 @@ import { linkProps } from '../ui/link'
 import { AppText } from '../ui/Typography'
 import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
-import { useMascotHome } from './MascotStage'
+import { useMascotHome, useMascotStage } from './MascotStage'
+import { useBuddyJump } from './useBuddyJump'
 import { SoftEllipse } from '../ui/SoftEllipse'
 
 function warm(...sources: Parameters<typeof Image.resolveAssetSource>[0][]) {
@@ -36,32 +35,37 @@ const FIGURE_MAX_H_WIDE = 280
 // Room under the feet for the shadow.
 const SHADOW_ROOM = 16
 
-// The buddy at his largest, with his shadow. He rises in when the app opens, and is the one who
-// walks to the corner of the next screen (MascotStage).
-function HeroBuddy({ size, isDark }: { size: number; isDark: boolean }) {
-  const { slow, reduced } = useMotion()
+// The buddy at his largest, with his shadow. He jumps up from behind the words when the app opens
+// (`floor`, from the top of his picture, is where they start), hops when tapped, and is the one who
+// walks to the corner of the next screen (MascotStage). The hop is only for fun: it is no control, so
+// neither the keyboard nor a screen reader stops at it.
+function HeroBuddy({ size, floor, isDark }: { size: number; floor: number; isDark: boolean }) {
+  const stage = useMascotStage()
+  const [arrives] = useState(() => !stage?.from())
   const home = useMascotHome('hero')
-  const enter = useSharedValue(reduced ? 1 : 0)
-  useEffect(() => {
-    enter.value = reduced ? 1 : withTiming(1, { duration: slow, easing: EASING.standard })
-  }, [reduced, slow, enter])
-  const rise = useAnimatedStyle(() => ({ opacity: enter.value, transform: [{ translateY: 12 * (1 - enter.value) }] }))
+  const jump = useBuddyJump({ size, from: floor - size * MASCOT_FIGURE.top, arrives })
   const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
   const shadowH = shadowW * 0.16
+  const feet = `${MASCOT_FIGURE.feetCenter * 100}% ${MASCOT_FIGURE.bottom * 100}%`
   return (
-    <View ref={home.ref} collapsable={false} style={{ width: size, height: size }}>
-      <Animated.View style={rise}>
-        <SoftEllipse
-          width={shadowW}
-          height={shadowH}
-          color={isDark ? '#000000' : '#143C6E'}
-          opacity={isDark ? 0.55 : 0.3}
-          style={{ left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6 }}
-        />
-        <Animated.View style={home.style}>
-          <Image source={BRAND_IMAGES.mascotBuddy} style={{ width: size, height: size }} resizeMode="contain" />
-        </Animated.View>
+    <View ref={home.ref} collapsable={false} pointerEvents="box-none" style={{ width: size, height: size }}>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6, width: shadowW, height: shadowH }, jump.shadow]}>
+        <SoftEllipse width={shadowW} height={shadowH} color={isDark ? '#000000' : '#143C6E'} opacity={isDark ? 0.55 : 0.3} />
       </Animated.View>
+      {/* Open on every side but the bottom, where the ground hides him until he jumps. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: -size, top: -size, width: size * 3, height: size + floor, overflow: 'hidden' }}>
+        <Animated.View style={[{ position: 'absolute', left: size, top: size, width: size, height: size, transformOrigin: feet }, jump.body]}>
+          <Animated.View style={home.style}>
+            <Image testID="welcome-buddy-picture" source={BRAND_IMAGES.mascotBuddy} onLoad={jump.onLoad} fadeDuration={0} style={{ width: size, height: size }} resizeMode="contain" />
+          </Animated.View>
+        </Animated.View>
+      </View>
+      <View
+        testID="welcome-buddy"
+        style={{ position: 'absolute', left: size * MASCOT_FIGURE.left, top: size * MASCOT_FIGURE.top, width: size * MASCOT_FIGURE_W, height: size * MASCOT_FIGURE_H }}
+        onStartShouldSetResponder={() => true}
+        onResponderRelease={jump.hop}
+      />
     </View>
   )
 }
@@ -109,7 +113,7 @@ export function WelcomeScreen() {
           <View style={{ zIndex: 1 }}>
             <AuthBrand variant="wordmark" height={44} />
           </View>
-          <View className="mt-2" style={{ flex: 1, minHeight: 0 }} onLayout={onSlot} pointerEvents="none" {...HIDDEN}>
+          <View testID="welcome-slot" className="mt-2" style={{ flex: 1, minHeight: 0 }} onLayout={onSlot} pointerEvents="box-none" {...HIDDEN}>
             {slot && size > 0 ? (
               <>
                 <SoftEllipse
@@ -119,8 +123,8 @@ export function WelcomeScreen() {
                   opacity={isDark ? 0.2 : 0.6}
                   style={{ left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2 }}
                 />
-                <View style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>
-                  <HeroBuddy size={size} isDark={isDark} />
+                <View pointerEvents="box-none" style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>
+                  <HeroBuddy size={size} floor={slot.h - pictureTop} isDark={isDark} />
                 </View>
               </>
             ) : null}
