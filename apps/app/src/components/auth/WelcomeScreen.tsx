@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Image, ScrollView, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { Image, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { useTranslation } from '@lyftr/shared'
 import { preloadSignIn } from '../../lib/preloadRoutes'
 import { preloadPictures } from '../onboarding/preloadArt'
+import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES, MASCOT_FIGURE, MASCOT_FIGURE_H, MASCOT_FIGURE_W } from '../ui/brand'
 import { Button } from '../ui/Button'
@@ -18,6 +19,8 @@ import { AuthBrand } from './AuthBrand'
 import { AuthFrame } from './AuthFrame'
 import { useMascotHome, useMascotStage } from './MascotStage'
 import { useBuddyJump } from './useBuddyJump'
+import { useBloomReaction, useHeadlineReaction } from './entrance/reactions'
+import { useEntrance, type Entrance } from './entrance/useEntrance'
 import { SoftEllipse } from '../ui/SoftEllipse'
 
 const WIDE = 768
@@ -26,37 +29,50 @@ const FIGURE_MAX_H_WIDE = 280
 // Room under the feet for the shadow.
 const SHADOW_ROOM = 16
 
-// The buddy at his largest, with his shadow. He jumps up from behind the words when the app opens
+// The buddy at his largest, with his shadow. The first time he makes his entrance (entrance/); after
+// that he jumps up from behind the words when the app opens
 // (`floor`, from the top of his picture, is where they start), hops when tapped, and is the one who
 // walks to the corner of the next screen (MascotStage). The hop is only for fun: it is no control, so
 // neither the keyboard nor a screen reader stops at it.
-function HeroBuddy({ size, floor, isDark }: { size: number; floor: number; isDark: boolean }) {
-  const stage = useMascotStage()
-  const [arrives] = useState(() => !stage?.from())
-  const home = useMascotHome('hero')
-  const jump = useBuddyJump({ size, from: floor - size * MASCOT_FIGURE.top, arrives })
+function HeroBuddy({ size, floor, isDark, arrives, wide, entrance }: { size: number; floor: number; isDark: boolean; arrives: boolean; wide: boolean; entrance: Entrance }) {
+  const { phase, clock, Show, start, leave } = entrance
+  const home = useMascotHome('hero', 1, leave)
+  const jump = useBuddyJump({ size, from: floor - size * MASCOT_FIGURE.top, arrives, wait: phase !== 'jump' })
+  const playing = phase === 'play'
+  const { stand } = jump
+  // During his entrance the still picture and its shadow are there, unseen, for when it is over.
+  useEffect(() => {
+    if (phase === 'play' || phase === 'stand') stand()
+  }, [phase, stand])
   const shadow = MASCOT_SHADOW[isDark ? 'dark' : 'light']
   const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
   const shadowH = shadowW * 0.16
   const feet = `${MASCOT_FIGURE.feetCenter * 100}% ${MASCOT_FIGURE.bottom * 100}%`
   return (
     <View ref={home.ref} collapsable={false} pointerEvents="box-none" style={{ width: size, height: size }}>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6, width: shadowW, height: shadowH }, jump.shadow]}>
-        <SoftEllipse width={shadowW} height={shadowH} color={shadow.color} opacity={shadow.welcome} />
-      </Animated.View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6, width: shadowW, height: shadowH, opacity: playing ? 0 : 1 }}>
+        <Animated.View style={[{ width: shadowW, height: shadowH }, jump.shadow]}>
+          <SoftEllipse width={shadowW} height={shadowH} color={shadow.color} opacity={shadow.welcome} />
+        </Animated.View>
+      </View>
       {/* Open on every side but the bottom, where the ground hides him until he jumps. */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: -size, top: -size, width: size * 3, height: size + floor, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: -size, top: -size, width: size * 3, height: size + floor, overflow: 'hidden', opacity: playing ? 0 : 1 }}>
         <Animated.View style={[{ position: 'absolute', left: size, top: size, width: size, height: size, transformOrigin: feet }, jump.body]}>
           <Animated.View style={home.style}>
             <Image testID="welcome-buddy-picture" source={BRAND_IMAGES.mascotBuddy} onLoad={jump.onLoad} fadeDuration={0} style={{ width: size, height: size }} resizeMode="contain" />
           </Animated.View>
         </Animated.View>
       </View>
+      {Show ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, home.style]}>
+          <Show size={size} isDark={isDark} clock={clock} fade={wide} onReady={start} />
+        </Animated.View>
+      ) : null}
       <View
         testID="welcome-buddy"
         style={{ position: 'absolute', left: size * MASCOT_FIGURE.left, top: size * MASCOT_FIGURE.top, width: size * MASCOT_FIGURE_W, height: size * MASCOT_FIGURE_H }}
         onStartShouldSetResponder={() => true}
-        onResponderRelease={jump.hop}
+        onResponderRelease={playing ? undefined : jump.hop}
       />
     </View>
   )
@@ -71,10 +87,22 @@ export function WelcomeScreen() {
   const { isDark } = useTheme()
   const { width } = useWindowDimensions()
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
+  const stage = useMascotStage()
+  // He comes onto this screen only if it is the one on show and he is not already on another.
+  const [arrives] = useState(() => !stage?.from())
+  const { reduced } = useMotion()
+  const [may] = useState(() => arrives && !reduced && (stage?.here() ?? 'hero') === 'hero')
+  const entrance = useEntrance(may)
+  const waiting = entrance.phase === 'wait'
+  const headline = useHeadlineReaction(entrance.clock)
+  const bloom = useBloomReaction(entrance.clock)
   useEffect(() => {
     void preloadPictures('welcome', [BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite])
-    preloadSignIn()
   }, [])
+  // After his own pictures: they are what is on screen.
+  useEffect(() => {
+    if (!waiting) preloadSignIn()
+  }, [waiting])
 
   const onSlot = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout
@@ -116,17 +144,25 @@ export function WelcomeScreen() {
                   opacity={light.opacity}
                   style={{ left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2 }}
                 />
+                {entrance.phase === 'play' ? (
+                  <Animated.View testID="welcome-bloom" pointerEvents="none" style={[{ position: 'absolute', left: (slot.w - glow) / 2, top: figureTop + (figureH - glow) / 2, width: glow, height: glow }, bloom]}>
+                    <SoftEllipse width={glow} height={glow} color={light.color} opacity={light.opacity} />
+                  </Animated.View>
+                ) : null}
                 <View pointerEvents="box-none" style={{ position: 'absolute', left: pictureLeft, top: pictureTop, width: size, height: size }}>
-                  <HeroBuddy size={size} floor={slot.h - pictureTop} isDark={isDark} />
+                  <HeroBuddy size={size} floor={slot.h - pictureTop} isDark={isDark} arrives={arrives} wide={width >= WIDE} entrance={entrance} />
                 </View>
               </>
             ) : null}
           </View>
-          <View className="gap-1 pb-6">
-            {/* Already as large as large text; past this its longest word breaks in the middle. */}
-            <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: fontSize + 4, letterSpacing: -0.3 }}>{lines}</AppText>
-            <AppText variant="body" color="secondary" className="mt-2 text-base">{t('auth.welcome.subline')}</AppText>
-          </View>
+          {/* He shakes the words as he comes in; the buttons under them stay put. */}
+          <Animated.View testID="welcome-headline" style={headline}>
+            <View className="gap-1 pb-6">
+              {/* Already as large as large text; past this its longest word breaks in the middle. */}
+              <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: fontSize + 4, letterSpacing: -0.3 }}>{lines}</AppText>
+              <AppText variant="body" color="secondary" className="mt-2 text-base">{t('auth.welcome.subline')}</AppText>
+            </View>
+          </Animated.View>
           <View className="gap-1">
             <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
             <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />

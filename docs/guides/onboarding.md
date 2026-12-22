@@ -34,4 +34,5 @@
 
 - Every tuning number is in `theme/lyftrMotion.ts`; see [Web](web.md).
 - Pictures are fetched ahead (`preloadSteps.ts`): the first question's from the sign-up form, then this screen's and the ones after it, in order. A late one shows a tile of the same size, and no question waits for it. Only the mascot does: he jumps in once his picture is there, or after 2.5 seconds, and lifts at the finish once all of his are.
+- The first time a device opens Welcome signed out, the mascot makes his entrance (`auth/entrance/`), once: it is marked as it starts (`lib/entranceSeen.ts`), and signing in marks it too. Pictures not there in 700 ms, Reduce Motion or walking away: no entrance, or it ends where it is. Its pieces and times are generated from `assets/brand/entrance/entrance.json` by `scripts/sync-brand-art.mjs`.
 - With Reduce Motion on, every step ends in the same place without the moves.

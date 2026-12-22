@@ -107,6 +107,30 @@ export const WELCOME_MOTION = {
   giveUpMs: 2500,
 } as const
 
+// The buddy's entrance, the first time the app is opened signed out. His own times are in the
+// pictures' data (auth/entrance); these are what the page does about them.
+export const ENTRANCE_MOTION = {
+  /** His pictures are not there by now: the quick jump instead, and the entrance another time. */
+  giveUpMs: 700,
+  /** Where the screen is wider than the column he runs in, he fades in at its edge. */
+  fadeInMs: 150,
+  // The headline: up and back as he lands, along with him and back as he skids.
+  headline: { hopPx: 5, hopMs: 420, nudgePx: 6, nudgeMs: 560 },
+  // The light behind him, as he says hi: a second one over it that swells and goes.
+  bloom: { ms: 800, rise: 0.3, from: 0.85, to: 1.25 },
+  // Sizes and places are shares of his picture. A puff each side as he lands; while he skids, puffs
+  // left behind him and a little spray ahead of his heels.
+  dust: {
+    lifeMs: 460,
+    risePx: 14,
+    w: [0.08, 0.27],
+    h: [0.05, 0.18],
+    land: { out: 0.16, drift: 0.13, alpha: 1 },
+    trail: { out: 0.08, drift: 0.13, alpha: 0.8 },
+    spray: { out: 0.05, drift: 0.07, alpha: 0.6 },
+  },
+} as const
+
 // Ticking sets off. It happens some fifteen times a workout, so it is over before the finger is back:
 // the check turns over like a plate, and the small bar beside the exercise takes one more part.
 export const SET_MOTION = {

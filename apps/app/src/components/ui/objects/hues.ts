@@ -22,6 +22,8 @@ export const SKY = { light: ['#A9D8F7', '#D6ECFB'], dark: ['#14305A', '#112448']
 // page, `welcome` under the larger one who jumps in on the first screen.
 export const MASCOT_LIGHT = { light: { color: '#FFFFFF', opacity: 0.6 }, dark: { color: '#22B8CF', opacity: 0.2 } } as const
 export const MASCOT_SHADOW = { light: { color: '#143C6E', lift: 0.22, welcome: 0.3 }, dark: { color: '#000000', lift: 0.5, welcome: 0.55 } } as const
+// The dust he throws up on his way in.
+export const MASCOT_DUST = { light: { color: '#5C86B4', opacity: 0.6 }, dark: { color: '#96C3DC', opacity: 0.45 } } as const
 // The light behind the barbell.
 export const BAR_LIGHT = { light: { color: '#FFFFFF', opacity: 0.75 }, dark: { color: '#22B8CF', opacity: 0.22 } } as const
 // A call to action that cannot be pressed yet, on the sky: the muted surface is lost there.

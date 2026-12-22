@@ -7,6 +7,7 @@ import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useMotion } from '../../lib/useMotion'
 import { BRAND_IMAGES } from '../ui/brand'
 import { HIDDEN } from '../ui/hidden'
+import type { Offset } from './entrance/useEntrance'
 
 type Node = ComponentRef<typeof View>
 type HomeId = 'hero' | 'corner'
@@ -22,6 +23,8 @@ interface Place {
   opacity: number
   /** A screen he is about to walk to opens without him, so he is never there twice. */
   expected: SharedValue<boolean>
+  /** Asked as he sets off from here: where he is, if not at rest in his place. */
+  leave?: () => Offset | null
 }
 interface Mascot {
   register: (id: HomeId, home: Place) => () => void
@@ -29,6 +32,8 @@ interface Mascot {
   bound: SharedValue<string>
   /** Where he is as a screen opens; null when it is the first one. */
   from: () => HomeId | null
+  /** The home of the screen on show. */
+  here: () => HomeId
 }
 const MascotContext = createContext<Mascot | null>(null)
 export const useMascotStage = () => useContext(MascotContext)
@@ -71,10 +76,11 @@ export function MascotStage({ children }: { children: ReactNode }) {
     // Turned round on the way, he carries on from where he is.
     if (leaves && bound.value === '') {
       const from = measure(was.id) ?? was.home
+      const off = homes.get(was.id)?.leave?.()
       opacity.value = from.opacity
-      x.value = from.x
-      y.value = from.y
-      scale.value = from.size / SIZE
+      x.value = from.x + (off ? off.x * from.size : 0)
+      y.value = from.y + (off ? off.y * from.size : 0)
+      scale.value = (from.size * (off ? off.k : 1)) / SIZE
     }
     if (!to) {
       // The next screen is not here yet (its code is still coming): he waits where he stands. The
@@ -110,6 +116,7 @@ export function MascotStage({ children }: { children: ReactNode }) {
     () => ({
       bound,
       from: () => at.current?.id ?? null,
+      here: () => here.current,
       register: (id, home) => {
         homes.set(id, home)
         settle()
@@ -141,7 +148,7 @@ export function MascotStage({ children }: { children: ReactNode }) {
 }
 
 /** Marks the square his picture fills on a screen. Put `ref` on it and `style` on the picture. */
-export function useMascotHome(id: HomeId, opacity = 1) {
+export function useMascotHome(id: HomeId, opacity = 1, leaving?: Place['leave']) {
   const { reduced } = useMotion()
   const stage = useMascotStage()
   const ref = useRef<Node>(null)
@@ -150,7 +157,7 @@ export function useMascotHome(id: HomeId, opacity = 1) {
   const from = stage?.from() ?? null
   const expected = useSharedValue(from !== null && from !== id && !reduced)
   useLayoutEffect(() => {
-    const leave = register?.(id, { node: ref, opacity, expected })
+    const leave = register?.(id, { node: ref, opacity, expected, leave: leaving })
     // Whatever happens to the walk, he is on the screen in the end.
     const sure = setTimeout(() => {
       expected.value = false
@@ -159,7 +166,7 @@ export function useMascotHome(id: HomeId, opacity = 1) {
       clearTimeout(sure)
       leave?.()
     }
-  }, [register, id, opacity, expected])
+  }, [register, id, opacity, expected, leaving])
   const style = useAnimatedStyle(() => ({ opacity: bound?.value === id || expected.value ? 0 : opacity }))
   return { ref, style }
 }

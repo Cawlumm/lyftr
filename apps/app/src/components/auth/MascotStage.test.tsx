@@ -22,6 +22,9 @@ const app = (path: string, children: React.ReactNode) => {
 }
 
 describe('MascotStage', () => {
+  let onTestEnd: (() => void) | undefined
+  afterEach(() => onTestEnd?.())
+
   it('draws the screen and keeps the travelling picture out of the accessibility tree', async () => {
     await render(app('/welcome', <Screen home="hero" />))
     expect(screen.getByText(/^hero/)).toBeTruthy()
@@ -36,6 +39,26 @@ describe('MascotStage', () => {
   it('a screen drawn without the stage still shows him', async () => {
     await render(<Screen home="corner" />)
     expect(screen.getByText(/^corner/)).toBeTruthy()
+  })
+
+  it('asks a screen he sets off from where he is on it', async () => {
+    mockReduced = false
+    const leave = jest.fn(() => ({ x: -0.5, y: 0, k: 0.5 }))
+    function Coming() {
+      const { ref } = useMascotHome('hero', 1, leave)
+      ref.current = { getBoundingClientRect: () => place.hero } as never
+      return <Text>coming</Text>
+    }
+    // The stage measures itself too, and a view in jest has no box to give: it is lent one.
+    let view0: object | null = null
+    await render(<View ref={(v) => { view0 = v }} />)
+    const views = Object.getPrototypeOf(view0) as { getBoundingClientRect?: () => object }
+    views.getBoundingClientRect = () => ({ x: 0, y: 0, width: 400, height: 800 })
+    onTestEnd = () => delete views.getBoundingClientRect
+    const view = await render(app('/welcome', <Coming />))
+    expect(leave).not.toHaveBeenCalled()
+    await view.rerender(app('/register', [<Coming key="hero" />, <Screen key="corner" home="corner" />]))
+    expect(leave).toHaveBeenCalled()
   })
 
   it.each([false, true])('survives going back and forth faster than he walks (reduced motion %s)', async (reduced) => {

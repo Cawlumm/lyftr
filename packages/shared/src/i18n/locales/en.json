@@ -2,10 +2,8 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Preferences and account configuration",
-    "saved": "Settings saved successfully",
     "language": {
       "label": "Language",
-      "description": "Defaults to your device language",
       "systemChoice": "System ({{name}})",
       "search": "Search languages",
       "noMatches": "No languages match"
@@ -14,9 +12,6 @@
       "title": "Account",
       "name": {
         "label": "Name",
-        "description": "The name the app greets you by. Leave it empty and we'll use your email instead.",
-        "loadFailed": "Couldn't load your name, so we won't offer to overwrite it.",
-        "saveFailed": "Couldn't save your name.",
         "title": "Name",
         "subtitle": "The name the app greets you by.",
         "emptyHint": "Leave it empty and we'll use your email instead.",
@@ -24,16 +19,12 @@
       },
       "email": {
         "label": "Email",
-        "description": "Your login email address",
-        "change": "Change",
-        "changeLabel": "Change email",
         "pageTitle": "Change email",
         "pageSubtitle": "You will sign in with the new address. Changing more than the letter case signs out your other devices.",
         "current": "Current email",
         "new": "New email",
         "submit": "Update email",
         "changedTitle": "Email changed",
-        "signInWith": "Sign in with <email>{{email}}</email> from now on.",
         "signInWithPlain": "Sign in with {{email}} from now on.",
         "caseOnly": "Only the letter case changed, so your other devices stay signed in.",
         "signedOutElsewhere": "You stay signed in here; your other devices are signed out.",
@@ -45,7 +36,6 @@
       "password": {
         "label": "Password",
         "description": "Changing it signs you out on your other devices",
-        "change": "Change",
         "current": "Current password",
         "new": "New password",
         "confirmNew": "Confirm new password",
@@ -56,17 +46,10 @@
         "changedBody": "You are still signed in here. Every other device has been signed out and will need the new password.",
         "changeFailed": "Couldn't change your password. Please try again."
       },
-      "backToSettings": "Back to settings",
-      "saving": "Saving"
+      "backToSettings": "Back to settings"
     },
     "appearance": {
       "title": "Appearance",
-      "theme": {
-        "label": "Theme",
-        "description": "Interface color scheme",
-        "dark": "Dark",
-        "light": "Light"
-      },
       "darkMode": {
         "label": "Dark mode",
         "description": "Use the dark color scheme"
@@ -76,8 +59,6 @@
       "title": "Workout",
       "footnote": "Default rest seeds new exercises · a per-exercise rest overrides it.",
       "layout": {
-        "label": "Active workout layout",
-        "description": "How exercises are shown during a workout",
         "list": "List",
         "gym": "Gym Mode"
       },
@@ -86,13 +67,10 @@
       },
       "restTimer": {
         "label": "Rest timer",
-        "description": "Auto-start a countdown between sets",
-        "off": "Off",
-        "on": "On"
+        "description": "Auto-start a countdown between sets"
       },
       "defaultRest": {
         "label": "Default rest",
-        "description": "Seeds new exercises · per-exercise rest overrides it",
         "preset": "{{seconds}}s",
         "customLabel": "Custom rest seconds",
         "decrease": "Decrease rest by 5 seconds",
@@ -102,33 +80,23 @@
     "targets": {
       "weightUnit": {
         "label": "Weight unit",
-        "description": "Changes apply immediately across the app",
-        "changeFailed": "Couldn't change the weight unit.",
         "changeFailedTitle": "Could not change units",
         "changeFailedShort": "Could not change the weight unit"
       },
       "calorie": {
-        "label": "Calorie target",
-        "description": "Daily calorie goal"
+        "label": "Calorie target"
       },
       "protein": {
-        "label": "Protein target",
-        "description": "Daily protein goal"
+        "label": "Protein target"
       },
       "carb": {
-        "label": "Carb target",
-        "description": "Daily carb goal"
+        "label": "Carb target"
       },
       "fat": {
-        "label": "Fat target",
-        "description": "Daily fat goal"
+        "label": "Fat target"
       },
-      "saveHint": "Save calorie and macro targets",
       "save": "Save targets",
-      "saving": "Saving…",
       "saveFailed": "Could not save targets",
-      "titleWeb": "Goals & units",
-      "loadFailedHintWeb": "These are your saved targets and units, so we won't guess at them. Everything else on this page still works.",
       "title": "Units & targets",
       "footnote": "Weight unit applies instantly across the app. Nutrition targets power the dashboard rings.",
       "loadFailedHint": "These are your saved targets and units, so we won't guess at them. Everything else here still works.",
@@ -171,18 +139,13 @@
         "failed": "Couldn't import that file. Try again.",
         "timeout": "This is taking longer than expected. It may still finish: check your workouts before trying again. Importing the same file twice never duplicates workouts.",
         "previewTimeout": "Couldn't read the file in time. Check your connection and try again.",
-        "running": "This can take a minute for a large file.",
         "page": {
           "title": "Import workouts"
         },
         "summary": {
-          "file": "File",
-          "line": "{{workouts}}, {{sets}}",
           "range": "{{from}} to {{to}}",
           "workouts_one": "{{n}} workout",
           "workouts_other": "{{n}} workouts",
-          "sets_one": "{{n}} set",
-          "sets_other": "{{n}} sets",
           "alreadyImported_one": "{{n}} is already in Lyftr and will be skipped",
           "alreadyImported_other": "{{n}} are already in Lyftr and will be skipped",
           "nothingNew": {
@@ -246,7 +209,6 @@
           }
         },
         "choice": {
-          "suggestions": "Suggestions",
           "another": "Choose another exercise…",
           "createNew": "Create as a new exercise",
           "match": "Matched by Lyftr: {{name}}",
@@ -356,13 +318,7 @@
     },
     "server": {
       "title": "Server",
-      "webTitle": "Self-hosted instance",
       "footnote": "The self-hosted backend this app talks to. Leave the URL blank to use the default.",
-      "api": {
-        "label": "API server",
-        "description": "Backend server this client is connected to",
-        "default": "This site (reverse proxy)"
-      },
       "backend": {
         "label": "Backend",
         "default": "Default backend"
@@ -374,15 +330,7 @@
         "testAndSave": "Test & save"
       },
       "connected": "Connected · {{name}} v{{version}}",
-      "savedWithWarning": "Saved — {{message}}",
-      "database": {
-        "label": "Database",
-        "description": "Storage backend"
-      },
-      "version": {
-        "label": "Version",
-        "description": "lyftr backend version"
-      }
+      "savedWithWarning": "Saved — {{message}}"
     },
     "library": {
       "title": "Exercise library",
@@ -411,13 +359,10 @@
       }
     },
     "danger": {
-      "title": "Danger zone",
       "actionsTitle": "Account actions"
     },
     "signOut": {
-      "label": "Sign out",
-      "description": "Log out of this device",
-      "button": "Sign out"
+      "label": "Sign out"
     },
     "privacy": {
       "label": "Privacy policy",
@@ -431,7 +376,6 @@
       "confirm": "Delete account",
       "failed": "Could not delete account"
     },
-    "saveFailed": "Failed to save settings",
     "developer": {
       "title": "Developer",
       "replayOnboarding": {
@@ -499,7 +443,6 @@
     "dismissKeyboard": "Dismiss keyboard",
     "pickDate": "Pick date",
     "selectDate": "Select date",
-    "capsLockOn": "Caps Lock is on",
     "figureFailed": "Couldn't load this figure",
     "stepper": {
       "decrease": "Decrease {{name}}",
@@ -531,13 +474,7 @@
     "requiredLegend": "Required",
     "saveFailed": "Failed to save",
     "todayChip": "TODAY",
-    "card": {
-      "deleteNamed": "Delete \"{{name}}\"?",
-      "cannotUndo": "This cannot be undone"
-    },
     "rest": {
-      "decrease5": "−5 seconds",
-      "increase5": "+5 seconds",
       "timerOff": "Rest timer is off — turn it on in Settings",
       "none": "No rest"
     },
@@ -782,32 +719,17 @@
     },
     "list": {
       "loadFailed": "Couldn't load this list.",
-      "unreadable": "The server sent something we could not read.",
-      "title": "Couldn't load {{subject}}"
-    },
-    "boundary": {
-      "title": "Couldn't show {{subject}}",
-      "thisPage": "this page",
-      "message": "Something went wrong on our side. Try again, and if it keeps happening reload the page."
+      "unreadable": "The server sent something we could not read."
     },
     "unknown": "The server didn't say what went wrong."
   },
   "server": {
     "insecureWarning": "Not encrypted — anyone on this network can read your login and stay signed in as you. Use https:// if you can.",
-    "mixedContentWarning": "This browser will block it — an HTTPS page can't call an http:// server. Use https:// for the server too, or leave this blank to use this site's own backend.",
     "test": {
       "notLyftr": "That responded, but it doesn't look like a Lyftr server.",
       "unreachable": "Couldn't reach the server."
     },
     "settingsTitle": "Server settings",
-    "blocked": "Blocked",
-    "notEncrypted": "Not encrypted",
-    "blankPlaceholder": "Leave blank to use this site",
-    "fullUrlHint": "Full URL, e.g. <url>https://lyftr.example.com</url>",
-    "testing": "Testing…",
-    "testAndSave": "Test & save",
-    "current": "Current: {{url}}",
-    "usingSite": "Using this site’s address (reverse proxy)",
     "defaultShort": "default",
     "choice": {
       "label": "Where your account is hosted",
@@ -819,10 +741,7 @@
       "urlRequired": "Enter your server's address, or choose Lyftr Cloud."
     },
     "status": {
-      "invalidUrlExample": "Include http:// or https:// — e.g. http://192.168.1.10:3000",
       "invalidUrl": "Include http:// or https://",
-      "storageBlocked": "Couldn't save the server URL — this browser is blocking storage.",
-      "connected": "Connected · {{name}} {{version}}",
       "connectedTo": "Connected to {{name}} v{{version}}"
     },
     "disclosure": {
@@ -840,10 +759,6 @@
       "match": "Passwords match",
       "mismatch": "Passwords do not match",
       "repeat": "Repeat the new password"
-    },
-    "divider": {
-      "or": "OR",
-      "orLower": "or"
     },
     "field": {
       "email": "Email",
@@ -877,7 +792,6 @@
       "heading": "Welcome back",
       "subtitle": "Sign in to continue training.",
       "submit": "Sign in",
-      "submitting": "Signing in…",
       "failed": "Invalid email or password.",
       "demoFailed": "Couldn't sign in to the demo account.",
       "demo": "Try demo account",
@@ -888,15 +802,12 @@
     },
     "register": {
       "heading": "Create account",
-      "subtitle": "Start tracking your fitness today.",
       "subtitleNative": "Start your training log.",
       "closedHeading": "Registration closed",
       "closedBody": "The owner of this Lyftr instance has turned off new signups. If you should have an account here, ask them to create one for you.",
       "backToSignIn": "Back to sign in",
       "submit": "Create account",
-      "submitting": "Creating account…",
       "failed": "Registration failed.",
-      "haveAccount": "Already have an account?",
       "haveAccountShort": "Have an account?",
       "termsLink": "Terms",
       "privacyLink": "Privacy policy",
@@ -963,31 +874,26 @@
     "stats": {
       "avg": {
         "label": "Avg",
-        "tip": "Average weight for selected period",
         "failed": "Couldn't load avg weight"
       },
       "low": {
         "label": "Low",
-        "tip": "Lowest recorded weight in period",
         "failed": "Couldn't load low weight"
       },
       "high": {
         "label": "High",
-        "tip": "Highest recorded weight in period",
         "failed": "Couldn't load high weight"
       }
     },
     "stale": "Couldn't refresh these — showing the last we loaded.",
     "trend": {
       "title": "Trend",
-      "loading": "Loading your trend",
       "loadFailed": "Couldn't load your trend",
       "noData": "No data for this period",
       "needMore": "Log another entry to see the trend"
     },
     "history": {
       "title": "History",
-      "subject": "your weight history",
       "loadMoreFailed": "Couldn't load more entries"
     },
     "detail": {
@@ -1019,7 +925,6 @@
     "title": "Programs",
     "subtitle": "Reusable workout templates",
     "newProgram": "New program",
-    "startWorkout": "Start workout",
     "deleteConfirmTitle": "Delete program?",
     "deleteFailed": "Failed to delete program",
     "list": {
@@ -1029,8 +934,7 @@
         "title": "No programs found",
         "startHint": "Create a program to get started"
       },
-      "loadFailed": "Couldn't load your programs",
-      "errorSubject": "your programs"
+      "loadFailed": "Couldn't load your programs"
     },
     "stats": {
       "total": "Total",
@@ -1045,14 +949,7 @@
       "summary": "{{exercises}} · {{sets}}",
       "restToday": "Rest today",
       "today": "Today: {{day}}",
-      "options": "Options",
       "optionsNamed": "{{name}} options",
-      "menuHeading": "Program",
-      "startTitle": "Start workout",
-      "restDayTitle": "Rest day today — open program",
-      "viewProgram": "View program",
-      "editProgram": "Edit program",
-      "deleteProgram": "Delete program",
       "editNamed": "Edit {{name}}",
       "deleteNamed": "Delete {{name}}",
       "startNamed": "Start {{name}}"
@@ -1061,8 +958,6 @@
       "loadFailed": "Couldn't load this program",
       "gone": "That program no longer exists.",
       "backToPrograms": "Back to programs",
-      "back": "Programs",
-      "restDayTitle": "Rest day — nothing to start",
       "start": "Start",
       "startLabel": "Start workout",
       "editLabel": "Edit program",
@@ -1105,28 +1000,19 @@
       "namePlaceholder": "e.g., Push Pull Legs",
       "notesPlaceholder": "Program description or goals…",
       "days": "Days",
-      "targetSets": "Target sets",
       "daysHint": "Repeats in this order",
       "saveProgram": "Save program",
       "dayEditor": {
-        "emptyInline": "No exercises yet — add one above.",
         "emptyTitle": "No exercises yet",
-        "emptySubtitle": "Add an exercise to this day",
-        "notesPlaceholder": "e.g., Focus on controlled eccentric",
-        "targetReps": "Target reps",
-        "targetWeight": "Target weight"
+        "emptySubtitle": "Add an exercise to this day"
       },
       "daysEditor": {
         "empty": "No days yet — add a workout or rest day below.",
-        "moveUp": "Move day up",
-        "moveDown": "Move day down",
         "moveUpNumbered": "Move day {{number}} up",
         "moveDownNumbered": "Move day {{number}} down",
         "restPlaceholder": "Rest day {{number}}",
         "workout": "Workout",
         "rest": "Rest",
-        "collapse": "Collapse day",
-        "expand": "Expand day",
         "remove": "Remove day",
         "addWorkoutDay": "Add workout day",
         "addRestDay": "Add rest day"
@@ -1147,8 +1033,6 @@
       "removeFailed": "Couldn't remove {{name}} from favorites.",
       "add": "Add {{name}} to favorites",
       "remove": "Remove {{name}} from favorites",
-      "subject": "your favourites",
-      "loadFailed": "Couldn't load your favourites.",
       "empty": {
         "title": "No favorites yet",
         "hint": "Star foods while logging to find them here"
@@ -1161,10 +1045,6 @@
       "previousDay": "Previous day",
       "nextDay": "Next day",
       "loadFailed": "Couldn't load your food log",
-      "deleteFailed": "Couldn't delete that entry.",
-      "addTo": "Add to {{meal}}",
-      "tapToAdd": "+ Tap to add food",
-      "deleteConfirm": "Delete <name>{{name}}</name>?",
       "calories": "Calories",
       "over": "{{amount}} over",
       "left": "{{amount}} left",
@@ -1180,8 +1060,7 @@
         "hint": "Tap to log your first meal"
       },
       "entryUpdated": "Entry updated",
-      "addedTo": "Added to {{meal}}",
-      "totalsFailedHint": "Something went wrong on our end."
+      "addedTo": "Added to {{meal}}"
     },
     "entry": {
       "logged": "Logged",
@@ -1239,7 +1118,6 @@
       "editTitle": "Edit food",
       "details": "Details",
       "newEntry": "New entry",
-      "backToFood": "Back to food",
       "submit": "Log food",
       "saveChanges": "Save changes",
       "editLoadFailed": "Couldn't load that entry.",
@@ -1258,8 +1136,6 @@
       "quickAdd": "Quick add {{kcal}} kcal",
       "noMacroBreakdown": "No macro breakdown",
       "recent": {
-        "subject": "what you logged today",
-        "loadFailed": "Couldn't load what you logged today.",
         "empty": {
           "title": "No recent items today",
           "hint": "Search or scan to log food"
@@ -1270,7 +1146,6 @@
         "emptyHint": "Or scan a barcode",
         "searching": "Searching…",
         "noResults": "No results for \"{{query}}\"",
-        "manualEntry": "+ Enter \"{{query}}\" manually",
         "manualEntryWide": "＋ Enter \"{{query}}\" manually"
       },
       "staleServing": "{{note}} Showing search results, which are always per {{serving}}.",
@@ -1292,13 +1167,7 @@
       "pendingGone": "This entry was already uploaded or removed from this phone."
     },
     "scan": {
-      "title": "Scan barcode",
       "close": "Close scanner",
-      "httpsTitle": "Camera needs HTTPS",
-      "httpsBody": "Browsers only allow camera access on secure pages. This site is served over plain <mono>http://</mono> — put it behind a reverse proxy with HTTPS to scan barcodes.",
-      "searchByName": "Search by name instead",
-      "unavailable": "Camera unavailable",
-      "hint": "Point camera at barcode — it will scan automatically",
       "deniedTitle": "Camera access denied",
       "neededTitle": "Camera permission needed",
       "deniedBody": "Enable camera access for Lyftr in your device settings to scan barcodes.",
@@ -1337,8 +1206,7 @@
         "title": "No workouts found",
         "startOrLogHint": "Start one now, or log one you already did."
       },
-      "loadFailed": "Couldn't load your workouts",
-      "errorSubject": "your workouts"
+      "loadFailed": "Couldn't load your workouts"
     },
     "deleteFailed": "Failed to delete workout",
     "deleteConfirmTitle": "Delete workout?",
@@ -1354,11 +1222,7 @@
     },
     "card": {
       "minutes": "{{minutes}} min",
-      "options": "Options",
       "optionsNamed": "{{name}} options",
-      "menuHeading": "Workout",
-      "editWorkout": "Edit workout",
-      "deleteWorkout": "Delete workout",
       "editNamed": "Edit {{name}}",
       "deleteNamed": "Delete {{name}}",
       "totalVolume": "{{amount}} {{unit}} total volume"
@@ -1384,7 +1248,6 @@
       "quick": "Quick start",
       "quickHint": "Start blank, add exercises as you go",
       "fromProgram": "Start from program",
-      "fromProgramHint": "Load a saved routine's day",
       "loadingPrograms": "Loading programs…",
       "noPrograms": "No programs yet",
       "createFirst": "Create your first program →",
@@ -1404,23 +1267,17 @@
       "name": "Workout name",
       "namePlaceholder": "e.g., Leg Day, Push Day",
       "date": "Date",
-      "durationMinutes": "Duration (minutes)",
       "duration": "Duration",
-      "durationHm": "{{hours}}h {{minutes}}m",
       "notesPlaceholder": "How did it feel? Any PRs?",
-      "totalUnit": "Total {{unit}}",
       "exercises": "Exercises",
-      "sets": "Sets",
       "loadProgram": "Load program",
       "addExerciseLabel": "Add exercise",
-      "removeExercise": "Remove exercise",
       "removeNamed": "Remove {{name}}",
       "exerciseFallback": "exercise",
       "exerciseNotesPlaceholder": "e.g., Felt good",
       "restBetweenSets": "Rest between sets",
       "set": "Set",
       "reps": "Reps",
-      "weight": "Weight",
       "setWeightLabel": "Set weight",
       "setRepsLabel": "Set reps",
       "addSet": "Add set",
@@ -1447,11 +1304,9 @@
         "pickProgram": "Pick a program to pre-fill exercises",
         "pickDay": "Pick a day to pre-fill exercises",
         "loadFailed": "Couldn't load your programs.",
-        "back": "← Back to programs",
         "workoutDays_one": "{{count}} workout day",
         "workoutDays_other": "{{count}} workout days",
         "noExercises": "No exercises yet",
-        "restDays": "rest days",
         "createFirst": "Create a program first",
         "close": "Close program picker",
         "noMatches": "No matching programs"
@@ -1467,9 +1322,7 @@
     "active": {
       "noWorkout": {
         "title": "No active workout",
-        "hintHome": "Start one from the home page",
         "hintTab": "Start one from the Workouts tab",
-        "goHome": "Go home",
         "goWorkouts": "Go to Workouts"
       },
       "setsDone_one": "{{done}}/{{count}} set done",
@@ -1482,22 +1335,17 @@
       "setProgress": "{{done}}/{{total}} sets",
       "removeExercise": "Remove exercise",
       "notes": {
-        "placeholder": "Add a note…",
-        "add": "+ Add note",
         "placeholderMobile": "+ Add note…",
         "label": "Notes, {{name}}"
       },
       "columns": {
         "set": "Set",
-        "reps": "Reps",
-        "weight": "Weight",
         "done": "Done"
       },
       "completeSet": "Complete {{set}}, {{name}}",
       "completedSet": "Completed {{set}}, {{name}}",
       "repsLabel": "Reps, {{set}}, {{name}}",
       "weightLabel": "Weight, {{set}}, {{name}}",
-      "removeSet": "Remove set",
       "previous": "Previous exercise",
       "addSet": "Add set",
       "next": "Next",
@@ -1521,7 +1369,6 @@
         "title": "Cancel workout?",
         "message": "All progress will be lost."
       },
-      "markSetDone": "Set {{number}}, mark done",
       "timeLabel": "Time, {{set}}, {{name}}",
       "distanceLabel": "Distance, {{set}}, {{name}}",
       "exerciseOf": "Exercise {{current}} of {{total}}",
@@ -1550,12 +1397,9 @@
       "label": "Superset {{letter}}",
       "badge": "Superset {{letter}} · {{position}} of {{total}}",
       "position": "Superset {{letter}}, exercise {{position}} of {{total}}",
-      "linkNext": "Superset {{a}} with {{b}}",
-      "unlinkNext": "Unlink {{a}} from {{b}}",
       "linkedA11y": "{{a}} and {{b}} are now a superset",
       "unlinkedA11y": "{{a}} and {{b}} are no longer a superset",
       "restAfterRound": "Rest after round: {{rest}}",
-      "restAfterRoundHint": "Rest after the round",
       "movedUnlinked": "{{name}} moved to position {{position}} of {{count}} and unlinked from its superset",
       "subtitle": "Alternate sets · rest after each round",
       "round": "Round {{n}} of {{total}}",
@@ -1592,12 +1436,9 @@
       "secondsLabel": "Rest seconds",
       "secondsUnit": "sec",
       "label": {
-        "ready": "Ready",
         "paused": "Paused",
         "resting": "Rest",
         "over": "Rest over",
-        "upNext": "{{next}} up next",
-        "setDone": "{{done}} done",
         "setDonePaused": "{{done}} done · paused",
         "setDoneNext": "{{done}} done · {{next}} next",
         "setDoneNextExercise": "{{done}} done · {{name}} next",
@@ -1662,9 +1503,7 @@
       "addExercise": "Add exercise",
       "allExercises": "All exercises",
       "overview": "Workout overview",
-      "subtitle": "{{name}} · {{sets}}",
-      "supersetNext": "Superset with next",
-      "unlinkNext": "Unlink from next"
+      "subtitle": "{{name}} · {{sets}}"
     },
     "exercises": {
       "title": "Exercises",
@@ -1706,7 +1545,6 @@
     "target": {
       "label": "Target"
     },
-    "supersetNext": "Next: {{name}}, set {{number}}",
     "completeSet": "Complete set",
     "completed": "Completed",
     "removeExercise": "Remove this exercise",
@@ -1732,7 +1570,6 @@
       "thisRound": "This round",
       "upNext": "Up next",
       "upNextFinal": "Up next · final round",
-      "finalRound": "Final round",
       "next": "Next: {{name}}, {{set}}",
       "upNextTitle": "{{name}} · {{set}}",
       "upNextThen": "{{detail}}, then straight to {{name}}",
@@ -1741,13 +1578,11 @@
     "timer": {
       "start": "Start timer",
       "stop": "Stop timer",
-      "overBy": "+{{time}}",
       "started": "Timer started",
       "stopped": "Timer stopped at {{time}}"
     }
   },
   "exercises": {
-    "estimated1rm": "Est. 1RM: {{weight}} {{unit}} · {{date}}",
     "equipment": {
       "body-only": "Bodyweight",
       "barbell": "Barbell",
@@ -1815,12 +1650,8 @@
       "title": "Add exercise",
       "search": "Search exercises…",
       "loading": "Loading exercises…",
-      "loadingShort": "Loading…",
-      "loadMore": "Load more",
       "empty": "No exercises found",
-      "errorSubject": "these exercises",
       "close": "Close exercise picker",
-      "backToWorkout": "Back to workout",
       "loadFailed": "Couldn't load exercises",
       "loadMoreFailed": "Couldn't load more exercises",
       "noMatch": "No exercises match “{{query}}”"
@@ -2123,9 +1954,6 @@
       "resume": "Resume"
     },
     "kpi": {
-      "week": "Week",
-      "sessions": "sessions",
-      "cals": "Cals",
       "caloriesFailed": "Couldn't load today's calories",
       "proteinFailed": "Couldn't load today's protein",
       "calories": "Calories",
@@ -2145,8 +1973,7 @@
     },
     "volume": {
       "title": "Volume trend",
-      "empty": "Log workouts to see trends",
-      "tooltip": "Volume"
+      "empty": "Log workouts to see trends"
     },
     "consistency": {
       "title": "Consistency",
@@ -2164,7 +1991,6 @@
     },
     "nutrition": {
       "title": "Today's nutrition",
-      "log": "Log →",
       "loadFailed": "Couldn't load today's food"
     },
     "macro": {
@@ -2284,7 +2110,6 @@
     "hello": {
       "title": "Your {{year}}, {{name}}",
       "titleNoName": "Your {{year}}",
-      "body": "A year of training in seven cards. Tap next, or share any card you like.",
       "shareBody": "My year of training, in numbers.",
       "label": "Looking back",
       "greeting": "Your year, {{name}}",
@@ -2384,14 +2209,12 @@
     "home": "Home",
     "workouts": "Workouts",
     "programs": "Programs",
-    "food": "Food",
     "nutrition": "Nutrition",
     "weight": "Weight",
     "onboarding": "Welcome",
     "primary": "Primary",
     "skipToContent": "Skip to content",
     "userMenuNamed": "{{name}}, user menu",
-    "userMenu": "User menu",
     "settings": "Settings",
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
@@ -2410,7 +2233,6 @@
     "notUploaded": "Not uploaded",
     "needsFix": "Not accepted",
     "uploadNow": "Upload now",
-    "uploading": "Uploading",
     "stillOffline": "Your server isn't answering yet. It will keep trying.",
     "deleteFromPhone": "Delete from this phone",
     "deleteTitle": "Delete this workout?",

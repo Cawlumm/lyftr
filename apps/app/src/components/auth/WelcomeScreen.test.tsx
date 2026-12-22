@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { i18n } from '@lyftr/shared'
 import { render, screen, fireEvent, within } from '@testing-library/react-native'
 import { WelcomeScreen } from './WelcomeScreen'
@@ -15,7 +16,8 @@ jest.mock('../../lib/haptics', () => ({ haptic: { tap: () => mockTap() } }))
 let mockReduced = false
 jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useReducedMotion: () => mockReduced }))
 
-beforeEach(() => { mockNavigate.mockReset(); mockTap.mockReset(); mockReduced = false })
+// Every visit but the first: his entrance has its own test (entrance/Entrance.test.tsx).
+beforeEach(async () => { mockNavigate.mockReset(); mockTap.mockReset(); mockReduced = false; await AsyncStorage.setItem('entrance_seen', '1') })
 
 describe('WelcomeScreen', () => {
   it('has one h1 with the value line', async () => {

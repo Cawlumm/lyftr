@@ -11,9 +11,10 @@ const into = Easing.in(Easing.quad)
 /**
  * The buddy's jumps on Welcome: up into the screen once his picture is there, and a hop when he is
  * tapped. `from` is how far below his place he starts, px; `size` his picture; `arrives` is false when
- * he is already on the screen, or walks in from the next one.
+ * he is already on the screen, or walks in from the next one. `wait` holds the jump back, and `stand`
+ * puts him in his place without it: both for his entrance.
  */
-export function useBuddyJump({ size, from, arrives }: { size: number; from: number; arrives: boolean }) {
+export function useBuddyJump({ size, from, arrives, wait = false }: { size: number; from: number; arrives: boolean; wait?: boolean }) {
   const { reduced } = useMotion()
   const jumps = arrives && !reduced
   // 1 is out of sight under the ground, 0 on it, and less than 0 in the air, in shares of his picture.
@@ -32,7 +33,7 @@ export function useBuddyJump({ size, from, arrives }: { size: number; from: numb
   }, [onLoad])
 
   useEffect(() => {
-    if (!jumps || !ready) return
+    if (!jumps || !ready || wait) return
     const { delayMs, over, upMs, downMs, stretch } = M.arrive
     height.value = withDelay(
       delayMs,
@@ -55,7 +56,12 @@ export function useBuddyJump({ size, from, arrives }: { size: number; from: numb
       ),
     )
     grounded.value = withDelay(delayMs + upMs, withTiming(1, { duration: downMs, easing: into }))
-  }, [jumps, ready, height, squash, grounded])
+  }, [jumps, ready, wait, height, squash, grounded])
+
+  const stand = useCallback(() => {
+    height.value = 0
+    grounded.value = 1
+  }, [height, grounded])
 
   const hop = useCallback(() => {
     if (reduced || height.value > 0) return
@@ -87,5 +93,5 @@ export function useBuddyJump({ size, from, arrives }: { size: number; from: numb
     const air = Math.max(0, -height.value)
     return { opacity: grounded.value * Math.max(0, 1 - air * 2.4), transform: [{ scale: Math.max(0.4, 1 - air * 1.6) }] }
   })
-  return { body, shadow, onLoad, hop }
+  return { body, shadow, onLoad, hop, stand }
 }
