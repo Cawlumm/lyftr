@@ -535,7 +535,8 @@ export function createClient(
 
   const workoutAPI = {
     // Workouts as a list draws them, newest first, by their own day; 50 unless `limit` (to 400).
-    summaries: (params?: { from?: string; to?: string; limit?: number; offset?: number }) =>
+    // For the next page send `before_id` and `before`, the last one's id and day.
+    summaries: (params?: { from?: string; to?: string; q?: string; before?: string; before_id?: number; limit?: number; offset?: number }) =>
       api.get<{ data: types.WorkoutSummary[] }>('/workouts/summaries', { params, ...listTimeout(params?.limit) }).then(unwrap),
     summary: (id: number) => api.get<{ data: types.WorkoutSummary }>(`/workouts/${id}/summary`).then(unwrap),
     // One part of a finished workout at a time; two changes to one field leave the later one.

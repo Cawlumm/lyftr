@@ -80,7 +80,7 @@ func TestSummaries(t *testing.T) {
 	block := mustExec(t, f.conn, `INSERT INTO workout_exercises (workout_id, exercise_id, order_index) VALUES (?, ?, 2)`, third, run)
 	mustExec(t, f.conn, `INSERT INTO sets (workout_exercise_id, set_number, duration, distance) VALUES (?, 1, 600, 2000)`, block)
 
-	list, err := f.s.Summaries(f.uid, "2024-01-03", "2024-01-03", 50, 0, "")
+	list, err := f.s.Summaries(f.uid, SummaryFilter{From: "2024-01-03", To: "2024-01-03", Limit: 50}, "")
 	if err != nil || len(list) != 1 {
 		t.Fatalf("%+v %v", list, err)
 	}
@@ -92,10 +92,10 @@ func TestSummaries(t *testing.T) {
 	if len(w.Bests) != 1 || w.Bests[0].Weight != 110 || w.Bests[0].SetID == 0 || w.Bests[0].Name != "Lift" {
 		t.Fatalf("bests %+v", w.Bests)
 	}
-	if list, _ := f.s.Summaries(f.uid, "", "2024-01-02", 50, 0, ""); len(list) != 1 || list[0].ID != first || len(list[0].Bests) != 0 {
+	if list, _ := f.s.Summaries(f.uid, SummaryFilter{To: "2024-01-02", Limit: 50}, ""); len(list) != 1 || list[0].ID != first || len(list[0].Bests) != 0 {
 		t.Fatalf("up to the 2nd: %+v", list)
 	}
-	if list, _ := f.s.Summaries(f.uid, "", "", 1, 1, ""); len(list) != 1 || list[0].ID != first {
+	if list, _ := f.s.Summaries(f.uid, SummaryFilter{Limit: 1, Offset: 1}, ""); len(list) != 1 || list[0].ID != first {
 		t.Fatalf("second page: %+v", list)
 	}
 

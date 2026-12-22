@@ -390,9 +390,7 @@ func (s *WorkoutStore) CountOnLocalDay(uid int64, day string) (int, error) {
 	// normalizes to UTC before storing (normalizeLoggedAt, plus the boot-time
 	// normalizeUTCTimestamps for older rows).
 	err := s.db.QueryRow(
-		`SELECT COUNT(*) FROM workouts
-		 WHERE user_id = ?
-		   AND date(substr(started_at, 1, 19), CAST(COALESCE(tz_offset_minutes, 0) AS TEXT) || ' minutes') = ?`,
+		`SELECT COUNT(*) FROM workouts w WHERE w.user_id = ? AND `+ownDay+` = ?`,
 		uid, day,
 	).Scan(&n)
 	return n, err
