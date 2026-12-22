@@ -36,16 +36,20 @@ export function rowOfWorkout(w: Workout): HistoryRow {
   for (const ex of w.exercises ?? []) {
     const sets = (ex.sets ?? []).filter((s) => !s.is_warmup)
     if (!sets.length) continue
-    const inputs = setInputs(trackingTypeOf(ex.exercise))
-    for (const s of sets) row.volume_lbs += (s.weight || 0) * (s.reps || 0)
-    if (inputs.distance) {
-      for (const s of sets) {
+    // By what each set holds; the type speaks only for one that holds nothing yet.
+    const type = setInputs(trackingTypeOf(ex.exercise))
+    let plates = 0
+    let holds = 0
+    for (const s of sets) {
+      row.volume_lbs += (s.weight || 0) * (s.reps || 0)
+      if ((s.distance ?? 0) > 0 || (type.distance && !(s.reps >= 1))) {
         row.cardio_seconds! += s.duration || 0
         row.cardio_meters! += s.distance || 0
-      }
-    } else {
-      (inputs.reps ? row.exercises : row.holds).push({ exercise_id: ex.exercise_id, sets: sets.length })
+      } else if (!(s.reps >= 1) && ((s.duration ?? 0) > 0 || !type.reps)) holds += 1
+      else plates += 1
     }
+    if (plates) row.exercises.push({ exercise_id: ex.exercise_id, sets: plates })
+    if (holds) row.holds.push({ exercise_id: ex.exercise_id, sets: holds })
   }
   return row
 }

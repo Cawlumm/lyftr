@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useFocusEffect } from 'expo-router'
 import type { ProgramRounds } from '@lyftr/shared'
 import { client, useServerInfo } from '../../lib/lyftr'
 
@@ -7,12 +8,13 @@ export function useRounds(id: number): ProgramRounds | null {
   const info = useServerInfo()
   const can = !!info?.program_rounds
   const [rounds, setRounds] = useState<ProgramRounds | null>(null)
-  useEffect(() => {
+  // Every time the page is come back to, as the program is.
+  useFocusEffect(useCallback(() => {
     if (!can) return
     let gone = false
     // Without them the wall holds the round of now.
     client.programAPI.rounds(id, { limit: 52 }).then((r) => { if (!gone && Array.isArray(r?.rounds)) setRounds(r) }, () => {})
     return () => { gone = true }
-  }, [can, id])
+  }, [can, id]))
   return rounds
 }

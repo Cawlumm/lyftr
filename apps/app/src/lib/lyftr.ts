@@ -29,6 +29,8 @@ import {
   type LastTimes,
   type OutboxEntry,
   type SessionOwner,
+  applyProgramOp, applyWorkoutChange, createEditQueues, sameProgramRow, sameWorkoutRow, sendProgramOp, sendWorkoutChange,
+  type ProgramEditApi,
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -218,6 +220,18 @@ export const useLogOutbox = createLogOutbox(storage, {
   identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
 })
 
+// Changes to one part of a program or of a finished workout that have not reached the server: kept
+// on the phone and tried again with the outboxes.
+export const editQueues = createEditQueues({
+  storage,
+  // Nobody signed in is an owner of its own (0), so a page always has a queue and no one's is it.
+  owner: () => ({ user_id: useAuthStore.getState().user?.id ?? 0, server_url: useServerStore.getState().serverUrl }),
+  kinds: {
+    workout: { apply: applyWorkoutChange, same: sameWorkoutRow, send: (doc, change, parts) => sendWorkoutChange(client.workoutAPI, doc, change, parts) },
+    program: { apply: applyProgramOp, same: sameProgramRow, send: (doc, op, parts) => sendProgramOp(client.programAPI as ProgramEditApi, doc, op, parts) },
+  },
+})
+
 // The one way the app asks the outboxes to try now (triggers, pull-to-refresh, Upload now).
 // Safe to call at any time: signed out or empty it returns without a request, and a flush
 // already running is shared. Workouts go first, then logs; the result is the workouts' unless
@@ -230,9 +244,11 @@ export const flushOutbox = async (manual = false) => {
   void useBests.getState().sync()
   const workouts = await useWorkoutOutbox.getState().flush({ manual }).catch(() => null)
   const logs = await useLogOutbox.getState().flush({ manual }).catch(() => null)
+  const edited = await editQueues.flush()
   // Finished onboarding not yet saved counts as still failing, so the retries back off.
   if (useSettingsStore.getState().onboardingPending) return { sent: 0, rejected: 0, ...workouts, stopped: workouts?.stopped ?? logs?.stopped ?? ('retry' as const) }
   if (!workouts || !logs) return workouts ?? logs
+  if (!edited && !workouts.stopped && !logs.stopped) return { sent: workouts.sent + logs.sent, rejected: workouts.rejected + logs.rejected, stopped: 'retry' as const }
   return {
     sent: workouts.sent + logs.sent,
     rejected: workouts.rejected + logs.rejected,

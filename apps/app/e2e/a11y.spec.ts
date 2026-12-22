@@ -195,7 +195,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
       ready: async page => { await expect(page.getByRole('button', { name: /^Rename / })).toBeVisible() },
       // Picking another day moves the highlight to a column that is not the next one.
       then: async page => {
-        const other = page.getByRole('button', { name: /^Day 2, / })
+        const other = page.getByRole('button', { name: /^Day 2, (?!day options)/ })
         await other.click()
         await expect(other).toHaveAttribute('aria-pressed', 'true')
       },

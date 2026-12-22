@@ -90,7 +90,9 @@ async function openSheet(page: Page): Promise<Locator> {
 async function openOrder(page: Page, workout: number): Promise<Locator> {
   await page.goto(`/workouts/${workout}`)
   await page.getByRole('button', { name: 'More for this workout' }).click()
-  await page.getByRole('button', { name: 'Order of the exercises' }).click()
+  // A sheet's button on a phone, a menu at its button on a wide window.
+  const order = { name: 'Order of the exercises' }
+  await page.getByRole('menuitem', order).or(page.getByRole('button', order)).click()
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
   let at = NaN

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { workoutTitle,
   apiErrorMessage, dayOfWorkout, uuidV4, useTranslation, type EditableWorkout, type Program,
@@ -8,19 +8,25 @@ import { client } from '../../../lib/lyftr'
 
 export interface AddedDay { programId: number; programName: string; dayId: number }
 
+interface Ids { day: string; rows: string[] }
+
 // The workout's exercises as a new day of one of the programs: its working sets are the targets.
-async function addDay(program: Program, workout: EditableWorkout): Promise<AddedDay> {
-  const rows = dayOfWorkout(workout).exercises.map((ex) => ({
-    client_id: ex.key,
+// The same ids for as long as the sheet is open, so a press after a lost answer fills the day the
+// first one made rather than making a second.
+async function addDay(program: Program, workout: EditableWorkout, ids: Ids): Promise<AddedDay> {
+  const rows = dayOfWorkout(workout).exercises.map((ex, i) => ({
+    client_id: ids.rows[i] ??= uuidV4(),
     exercise_id: ex.exercise_id,
     notes: ex.notes,
     rest_seconds: ex.rest_seconds,
     sets: ex.sets.map(({ target_reps, target_weight, target_duration, target_distance }) => ({ target_reps, target_weight, target_duration, target_distance })),
   }))
   const before = new Set((program.days ?? []).map((d) => d.id))
-  const added = await client.programAPI.addDay(program.id, { client_id: uuidV4(), name: workoutTitle(workout) })
-  const day = added.days.find((d) => !before.has(d.id)) ?? added.days[added.days.length - 1]
-  const dayId = day.id!
+  const added = await client.programAPI.addDay(program.id, { client_id: ids.day, name: workout.name })
+  // An id already used adds nothing, and the answer then names no day: it is read.
+  const day = added.days.find((d) => !before.has(d.id))
+    ?? (await client.programAPI.get(program.id)).days.find((d) => d.client_id === ids.day)
+  const dayId = day!.id!
   try {
     const filled = await client.programAPI.addExercises(program.id, dayId, { exercises: rows })
     const made = filled.days.find((d) => d.id === dayId)?.exercises ?? []
@@ -29,8 +35,8 @@ async function addDay(program: Program, workout: EditableWorkout): Promise<Added
       await client.programAPI.orderExercises(program.id, dayId, made.map((e, i) => ({ id: e.id!, superset_group: groups[i] })))
     }
   } catch (err) {
-    // An empty day of that name would stand for nothing.
-    await client.programAPI.removeDay(program.id, dayId).catch(() => {})
+    // An empty day of that name would stand for nothing. Its id is used up with it.
+    await client.programAPI.removeDay(program.id, dayId).then(() => { ids.day = uuidV4(); ids.rows.length = 0 }, () => {})
     throw err
   }
   return { programId: program.id, programName: program.name, dayId }
@@ -48,9 +54,11 @@ export function ProgramDaySheet({ open, workout, onClose, onAdded }: {
   const [programs, setPrograms] = useState<Program[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const ids = useRef(new Map<number, Ids>())
 
   useEffect(() => {
     if (!open) return
+    ids.current.clear()
     setError('')
     client.programAPI.list({ limit: 100 }).then(
       (rows) => setPrograms(rows ?? []),
@@ -63,7 +71,9 @@ export function ProgramDaySheet({ open, workout, onClose, onAdded }: {
     setBusy(true)
     setError('')
     try {
-      onAdded(await addDay(program, workout))
+      const mine = ids.current.get(program.id) ?? { day: uuidV4(), rows: [] }
+      ids.current.set(program.id, mine)
+      onAdded(await addDay(program, workout, mine))
       onClose()
     } catch (cause) {
       setError(apiErrorMessage(cause, t('workouts.page.dayFailed')))

@@ -6,7 +6,8 @@ import { client } from '../../lib/lyftr'
 /** How long "Undo" stands before the new targets are saved. */
 export const OFFER_UNDO_MS = 6000
 
-export interface Taken { programId: number; dayId: number; setIds: number[] }
+/** `sent`: the save is out, so there is nothing left to take back. */
+export interface Taken { programId: number; dayId: number; setIds: number[]; sent?: boolean }
 
 // "Put on" shows the new weights at once and saves them when Undo has had its time: when the line
 // closes, when the workout starts or when the page is left. The server drops a suggestion it has
@@ -34,6 +35,7 @@ export function useOffer(onSaved: (program: Program) => void, send?: (taken: Tak
     const now = waiting.current
     if (!now) return
     clear()
+    setTaken({ ...now, sent: true })
     // A page with its own order of changes sends it there.
     if (sender.current) { sender.current(now); setTaken(null); return }
     client.programAPI.resolveSuggestions(now.programId, { accept: now.setIds, dismiss: [] }).then(

@@ -1,36 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import { useFocusEffect } from 'expo-router'
-import { createWriteQueue, type UiMessage, type WriteQueue } from '@lyftr/shared'
-import { useAuthStore } from '../lib/lyftr'
+import { type UiMessage, type WriteQueue } from '@lyftr/shared'
+import { editQueues, useAuthStore } from '../lib/lyftr'
 import { useCurrentServerUrl } from '../lib/pendingUploads'
 
-// One thing read once and changed one part at a time, through a write queue: a finished workout, a
-// program.
+// One thing read and changed one part at a time, through its write queue (lib/lyftr.ts `editQueues`,
+// which keeps what is not yet sent on the phone): a finished workout, a program.
 
 /** How often changes waiting for signal are tried again while the page is up. */
 export const RETRY_MS = 15_000
 
-// A queue outlives its page, so changes waiting for signal are not lost by leaving it. One for each
-// thing of each account and server.
-export function createQueueStore<D, C>() {
-  const queues = new Map<string, { queue: WriteQueue<D, C>; parts: { on: boolean } }>()
-  return Object.assign(queues, { clear: () => Map.prototype.clear.call(queues) as void })
-}
-
 export interface Edits<D, C> {
+  /** `held`: the copy already open, whose rows keep their keys. */
   read: (held: D | undefined) => Promise<D>
-  apply: (doc: D, change: C) => D
-  /** `parts`: what the server takes, as known when the change is sent. */
-  send: (confirmed: D, change: C, parts: boolean) => Promise<D>
   undoOf: (doc: D, change: C) => C | null
   /** Whether the server takes one part at a time. */
   parts: boolean
 }
 
-export function useQueuedEdits<D, C>(queues: ReturnType<typeof createQueueStore<D, C>>, id: number, edits: Edits<D, C>) {
+export function useQueuedEdits<D, C>(kind: string, id: number, edits: Edits<D, C>) {
   const owner = `${useAuthStore((s) => s.user?.id)}@${useCurrentServerUrl()}:${id}`
-  const [queue, setQueue] = useState<WriteQueue<D, C> | null>(() => queues.get(owner)?.queue ?? null)
+  // The one kept for this account, also one made again from what was kept on the phone.
+  const queue = useSyncExternalStore(editQueues.subscribe, () => editQueues.get<D, C>(kind, id), () => editQueues.get<D, C>(kind, id))
   const [error, setError] = useState<UiMessage | null>(null)
   const [loading, setLoading] = useState(true)
   const [retryKey, setRetryKey] = useState(0)
@@ -39,23 +31,19 @@ export function useQueuedEdits<D, C>(queues: ReturnType<typeof createQueueStore<
   const latest = useRef(edits)
   latest.current = edits
 
-  const held = queues.get(owner)
-  if (held) held.parts.on = edits.parts
+  useEffect(() => { editQueues.setParts(kind, id, edits.parts) }, [kind, id, edits.parts, queue])
+
   const read = useCallback(async () => {
-    let entry = queues.get(owner)
-    const doc = await latest.current.read(entry?.queue.state().confirmed)
-    entry = queues.get(owner)
-    // Changes still waiting name rows by the keys they have; a fresh read would rename a row added since.
-    if (entry) { if (!entry.queue.state().pending) entry.queue.adopt(doc) }
-    else {
-      entry = {
-        parts: { on: latest.current.parts },
-        queue: createWriteQueue<D, C>({ doc, apply: (d, c) => latest.current.apply(d, c), send: (d, c) => latest.current.send(d, c, queues.get(owner)?.parts.on ?? false) }),
-      }
-      queues.set(owner, entry)
-    }
-    setQueue(entry.queue)
-  }, [queues, owner])
+    await editQueues.hydrated
+    const held = editQueues.get<D, C>(kind, id)?.state()
+    const doc = await latest.current.read(held?.confirmed)
+    const now = editQueues.get<D, C>(kind, id)
+    // Changes still waiting name rows by the keys they have; a fresh read would rename a row added
+    // since. One made or answered while the read was out makes the read old.
+    if (now) { if (!now.state().pending) now.adopt(doc, held?.version) }
+    else editQueues.open<D, C>(kind, id, doc, latest.current.parts)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id, owner])
 
   useEffect(() => {
     let gone = false
@@ -67,6 +55,14 @@ export function useQueuedEdits<D, C>(queues: ReturnType<typeof createQueueStore<
     )
     return () => { gone = true }
   }, [read, retryKey])
+
+  // Read again on coming back to the page: a workout finished since leaves new weights (#40).
+  const focused = useRef(false)
+  useFocusEffect(useCallback(() => {
+    if (!focused.current) { focused.current = true; return }
+    editQueues.get(kind, id)?.retry()
+    read().catch(() => {})
+  }, [kind, id, read]))
 
   const subscribe = useCallback((l: () => void) => queue?.subscribe(l) ?? (() => {}), [queue])
   const state = useSyncExternalStore(subscribe, () => queue?.state() ?? null, () => queue?.state() ?? null)
@@ -92,7 +88,6 @@ export function useQueuedEdits<D, C>(queues: ReturnType<typeof createQueueStore<
     const active = AppState.addEventListener('change', (s) => { if (s === 'active') queue.retry() })
     return () => { clearInterval(timer); active?.remove() }
   }, [waiting, queue])
-  useFocusEffect(useCallback(() => { queue?.retry() }, [queue]))
 
   // A refused change is not one to take back.
   const failed = state?.failure
@@ -114,6 +109,6 @@ export function useQueuedEdits<D, C>(queues: ReturnType<typeof createQueueStore<
     retry: () => queue?.retry(),
     /** True once every change is answered; false while some wait for signal. */
     settled: () => queue?.settled() ?? Promise.resolve(true),
-    forget: () => { queues.delete(owner) },
-  }), [state, loading, error, change, undo, takeBack, waiting, queue, queues, owner])
+    forget: () => { editQueues.remove(kind, id) },
+  }), [state, loading, error, change, undo, takeBack, waiting, queue, kind, id])
 }

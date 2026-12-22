@@ -78,3 +78,29 @@ it('lays waiting changes over a fresh read, and ignores a read while one is on i
   q.adopt({ name: 'Server', note: 'x' })
   expect(q.state().view).toEqual({ name: 'A', note: 'x' })
 })
+
+it('keeps a refusal through the changes that follow, until the same thing is changed or it is closed', async () => {
+  const s = server()
+  const q = createWriteQueue<Doc, Change>({ doc: { name: 'Push', note: '' }, apply: (d, c) => ({ ...d, ...c }), send: s.send, same: (a, b) => Object.keys(a)[0] === Object.keys(b)[0] })
+  q.push({ name: 'A' })
+  q.push({ note: 'n' })
+  s.calls[0].fail(refusal)
+  await tick()
+  s.calls[1].ok()
+  await tick()
+  expect(q.state().failure).toBe(refusal)
+  q.push({ note: 'm' })
+  expect(q.state().failure).toBe(refusal)
+  q.push({ name: 'B' })
+  expect(q.state().failure).toBeNull()
+})
+
+it('leaves a read that something has happened since', async () => {
+  const { q, calls } = make()
+  const since = q.state().version
+  q.push({ name: 'A' })
+  calls[0].ok()
+  await tick()
+  q.adopt({ name: 'Push', note: '' }, since)
+  expect(q.state().view.name).toBe('A')
+})

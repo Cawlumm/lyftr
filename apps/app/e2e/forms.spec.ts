@@ -14,6 +14,9 @@ const WORKOUT = 'E2E Forms Workout'
 const PROGRAM = 'E2E Forms Program'
 const SIDEBAR = 240
 const MAX_W_2XL = 672
+// A finished workout and a program stand in two columns from lg.
+const MAX_W_6XL = 1152
+const TWO_COLUMNS = ['workout-detail', 'program-detail']
 
 let workoutId: number
 let programId: number
@@ -89,19 +92,19 @@ for (const widths of WIDTH_GROUPS) {
   })
 }
 
-test('at 1280 every screen is a centred column no wider than max-w-2xl', async ({ page }) => {
+test('at 1280 every screen is a centred column: the two-column ones within max-w-6xl, the rest within max-w-2xl', async ({ page }) => {
   const centre = SIDEBAR + (1280 - SIDEBAR) / 2
   for (const [name, path] of screens()) {
     await open(page, path, 1280)
     const b = await box(main(page))
-    expect(b.width, name).toBeLessThanOrEqual(MAX_W_2XL)
+    expect(b.width, name).toBeLessThanOrEqual(TWO_COLUMNS.includes(name) ? MAX_W_6XL : MAX_W_2XL)
     expect(Math.abs(b.x + b.width / 2 - centre), name).toBeLessThanOrEqual(2)
   }
 })
 
 test('at 1280 every day of a program has its column, and a press picks it', async ({ page }) => {
   await open(page, `/programs/${programId}`, 1280)
-  const days = page.getByRole('button', { name: /^Day \d, / }).locator('visible=true')
+  const days = page.getByRole('button', { name: /^Day \d, (?!day options)/ }).locator('visible=true')
   await expect(days).toHaveCount(8)
   await days.nth(2).click()
   await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true')

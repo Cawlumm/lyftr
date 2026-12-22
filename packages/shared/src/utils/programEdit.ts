@@ -160,6 +160,25 @@ export function applyProgramOp(p: EditableProgram, op: ProgramOp): EditableProgr
   }
 }
 
+/** Whether `next` changes what `was` did. */
+export const sameProgramRow = (was: ProgramOp, next: ProgramOp): boolean => {
+  const at = (op: ProgramOp): string => {
+    switch (op.t) {
+      case 'info': return 'info'
+      case 'row': return `${op.day}:${op.row}`
+      case 'restoreRow': return `${op.day}:${op.row.key}`
+      case 'removeRows': return `${op.day}:${op.rows.join()}`
+      case 'addRows': return `${op.day}:${op.rows.map((r) => r.key).join()}`
+      case 'order': return `${op.day}:order`
+      case 'addDay': case 'restoreDay': return op.day.key
+      case 'day': case 'removeDay': return op.day
+      case 'dayOrder': return 'days'
+      case 'resolve': return [...op.accept, ...op.dismiss].join()
+    }
+  }
+  return at(was) === at(next)
+}
+
 /** What takes a change back; null when nothing does (a waiting weight is gone once answered). */
 export function undoOfProgramOp(p: EditableProgram, op: ProgramOp): ProgramOp | null {
   const day = 'day' in op && typeof op.day === 'string' ? p.days.find((d) => d.key === op.day) : undefined
@@ -259,13 +278,17 @@ export interface ProgramEditApi {
   updateDay: (id: number, dayId: number, data: { name?: string; is_rest_day?: boolean }) => Promise<ProgramChange>
   removeDay: (id: number, dayId: number) => Promise<ProgramChange>
   restoreDay: (id: number, dayId: number) => Promise<ProgramChange>
-  addExercises: (id: number, dayId: number, data: { exercises: { client_id?: string; exercise_id: number; notes?: string; rest_seconds?: number; sets?: PlannedSet[] }[] }) => Promise<ProgramChange>
+  addExercises: (id: number, dayId: number, data: { position?: number; exercises: { client_id?: string; exercise_id: number; notes?: string; rest_seconds?: number; sets?: PlannedSet[] }[] }) => Promise<ProgramChange>
   updateExercise: (id: number, dayId: number, rowId: number, data: UpdateProgramExerciseRequest) => Promise<ProgramChange>
   removeExercise: (id: number, dayId: number, rowId: number) => Promise<ProgramChange>
   restoreExercise: (id: number, dayId: number, rowId: number) => Promise<ProgramChange>
   orderExercises: (id: number, dayId: number, rows: { id: number; superset_group: number | null }[]) => Promise<ProgramChange>
   resolveSuggestions: (id: number, data: { accept: number[]; dismiss: number[] }) => Promise<Program>
 }
+
+const newRowRequest = (r: EditRow, clientId: string) => ({
+  client_id: clientId, exercise_id: r.exercise_id, notes: r.notes ?? '', rest_seconds: r.rest_seconds, sets: r.sets.map(planned),
+})
 
 // An answer names only the days it changed. `sent` is the program as it should now read, whose
 // keys the answer's new rows take.
@@ -321,9 +344,20 @@ export async function sendProgramOp(api: ProgramEditApi, confirmed: EditableProg
     }))
     case 'day': return day?.id == null ? confirmed : answer(await api.updateDay(id, day.id, op.patch))
     case 'removeDay': return day?.id == null ? confirmed : answer(await api.removeDay(id, day.id))
-    case 'restoreDay': return op.day.id == null ? confirmed : answer(await api.restoreDay(id, op.day.id))
+    case 'restoreDay': {
+      // One added and removed before it had an id is added again, under a new one: the old is used up.
+      if (op.day.id != null) return answer(await api.restoreDay(id, op.day.id))
+      const before = new Set(confirmed.days.map((d) => d.id))
+      const added = await api.addDay(id, { client_id: uuidV4(), name: op.day.name || undefined, is_rest_day: op.day.is_rest_day, position: op.at })
+      const made = added.days.find((d) => !before.has(d.id))
+      let now = merge(after, confirmed, added)
+      if (made?.id != null && op.day.exercises.length && !op.day.is_rest_day) {
+        now = merge(after, now, await api.addExercises(id, made.id, { exercises: op.day.exercises.map((r) => newRowRequest(r, uuidV4())) }))
+      }
+      return now
+    }
     case 'addRows': return day?.id == null ? confirmed : answer(await api.addExercises(id, day.id, {
-      exercises: op.rows.map((r) => ({ client_id: r.key, exercise_id: r.exercise_id, notes: r.notes ?? '', rest_seconds: r.rest_seconds, sets: r.sets.map(planned) })),
+      exercises: op.rows.map((r) => newRowRequest(r, r.key)),
     }))
     case 'removeRows': {
       let now = confirmed
@@ -335,8 +369,11 @@ export async function sendProgramOp(api: ProgramEditApi, confirmed: EditableProg
       return now
     }
     case 'restoreRow': {
-      if (day?.id == null || op.row.id == null) return confirmed
-      const restored = merge(after, confirmed, await api.restoreExercise(id, day.id, op.row.id))
+      if (day?.id == null) return confirmed
+      // As for a day: with no id there is nothing to restore, so it is added again.
+      const restored = merge(after, confirmed, op.row.id != null
+        ? await api.restoreExercise(id, day.id, op.row.id)
+        : await api.addExercises(id, day.id, { position: op.at, exercises: [newRowRequest(op.row, uuidV4())] }))
       // The neighbours' superset labels were taken by the removal.
       const rows = restored.days.find((d) => d.id === day.id)?.exercises ?? []
       if (rows.every((r) => !(r.key in op.groups) || (r.superset_group ?? null) === op.groups[r.key])) return restored

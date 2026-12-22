@@ -1,7 +1,5 @@
 // One module per function: the package's index brings all of its functions into the web bundle.
-import { format } from 'date-fns/format'
-import { es } from 'date-fns/locale/es'
-import type { Locale } from 'date-fns'
+import { formatPattern } from './datePattern'
 import type en from '../i18n/locales/en.json'
 import { i18n } from '../i18n'
 // The one place a calendar day is produced or read on the client.
@@ -227,18 +225,14 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 /**
  * A display format is a NAME, not a pattern. The pattern behind each name lives in the
  * catalog (`common.dateFormat.*`) because word order is part of a language: "Oct 10" is
- * "10 oct" in Spanish, and "8/1" is "1/8". Machine formats ('yyyy-MM-dd') are not copy and
- * stay plain date-fns calls at their sites.
+ * "10 oct" in Spanish, and "8/1" is "1/8". Machine formats ('yyyy-MM-dd') are not copy:
+ * `dateToDay` and `todayStr` make them.
  */
 export type DateFormatName = keyof typeof en.common.dateFormat
 
-// Imported from the subpath so Metro does not bundle every locale date-fns ships. English
-// is date-fns's own default and needs no entry.
-const DATE_LOCALES: Record<string, Locale> = { es }
-
 /** A Date, drawn in the app language. Looked up when called, never at module load. */
 export const formatDate = (d: Date, name: DateFormatName): string =>
-  format(d, i18n.t(`common.dateFormat.${name}`), { locale: DATE_LOCALES[i18n.language] })
+  formatPattern(d, i18n.t(`common.dateFormat.${name}`), i18n.language)
 
 /**
  * An instant, drawn: the time alone when it falls on the reader's today, else the date
@@ -299,8 +293,7 @@ export const otherYear = (day: string): string => (DAY_RE.test(day) && day.slice
  * Read in UTC on purpose. Unlike the day-scoped rows above, `created_at` is a bare
  * instant with no stored offset, so deriving the month from the reader's clock would move
  * someone's join date across a month boundary purely by travelling. The month name comes
- * from date-fns, so both apps render identically regardless of the Intl data the runtime
- * happens to ship.
+ * from datePattern, so every app reads the same whatever Intl data the runtime ships.
  */
 export const memberSince = (iso?: string): string => {
   if (!iso) return UNKNOWN_DAY

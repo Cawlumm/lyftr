@@ -365,7 +365,12 @@ export function ProgramPage({ id }: { id: number }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: wide || !button ? 32 + barInset : 24 }}
       >
-        {edits.failure ? <Alert variant="error" size="compact" className="mb-3">{apiErrorMessage(edits.failure, t('common.saveFailed'))}</Alert> : null}
+        {edits.failure ? (
+          <View className="mb-3">
+            <Alert variant="error" size="compact">{apiErrorMessage(edits.failure, t('common.saveFailed'))}</Alert>
+            <View className="flex-row justify-end"><TextLink title={t('common.close')} onPress={edits.dismiss} /></View>
+          </View>
+        ) : null}
         {message && !confirming ? <Alert variant="error" size="compact" className="mb-3">{message}</Alert> : null}
         {edits.waiting ? (
           <View className="mb-3">

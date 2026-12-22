@@ -1522,7 +1522,7 @@
       "setRemoved": "Set removed",
       "exerciseAdded": "Exercise added",
       "exerciseRemoved": "Exercise removed",
-      "waiting": "No answer from the server. Your changes wait here while the app stays open. Deleting needs signal.",
+      "waiting": "No answer from the server. Your changes wait on this phone. Deleting needs signal.",
       "share": "Share",
       "shareImage": "Share picture",
       "saveImage": "Save picture",
