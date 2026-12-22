@@ -2,7 +2,7 @@ import { EQUIPMENT_OPTIONS } from '../workouts/exerciseOptions'
 import type { ObjectKey } from '../ui/objects'
 import type { ParseKeys } from 'i18next'
 
-// its words in en.json/es.json. `objectKey` names the clay object (ui/objects, a rendered picture
+// its words in en.json/es.json. `objectKey` names the object (ui/objects, a rendered picture
 // the screen draws). This module is imported by the onboarding screens only, never the app entry.
 
 export type Goal = 'build_muscle' | 'get_stronger' | 'lose_weight' | 'stay_consistent'
@@ -18,14 +18,15 @@ export interface ChoiceOption<T extends string> {
 
 export const GOAL_OPTIONS: readonly ChoiceOption<Goal>[] = [
   { value: 'build_muscle', objectKey: 'barbell', labelKey: 'onboarding.goal.options.build_muscle.label', detailKey: 'onboarding.goal.options.build_muscle.detail' },
-  { value: 'get_stronger', objectKey: 'dumbbell-heavy', labelKey: 'onboarding.goal.options.get_stronger.label', detailKey: 'onboarding.goal.options.get_stronger.detail' },
-  { value: 'lose_weight', objectKey: 'tape-measure', labelKey: 'onboarding.goal.options.lose_weight.label', detailKey: 'onboarding.goal.options.lose_weight.detail' },
+  { value: 'get_stronger', objectKey: 'plates', labelKey: 'onboarding.goal.options.get_stronger.label', detailKey: 'onboarding.goal.options.get_stronger.detail' },
+  { value: 'lose_weight', objectKey: 'shoe', labelKey: 'onboarding.goal.options.lose_weight.label', detailKey: 'onboarding.goal.options.lose_weight.detail' },
   { value: 'stay_consistent', objectKey: 'calendar-check', labelKey: 'onboarding.goal.options.stay_consistent.label', detailKey: 'onboarding.goal.options.stay_consistent.detail' },
 ]
 
+// One bar getting heavier.
 export const EXPERIENCE_OPTIONS: readonly ChoiceOption<Experience>[] = [
-  { value: 'new', objectKey: 'bodyweight', labelKey: 'onboarding.training.experience.new.label', detailKey: 'onboarding.training.experience.new.detail' },
-  { value: 'some', objectKey: 'dumbbell', labelKey: 'onboarding.training.experience.some.label', detailKey: 'onboarding.training.experience.some.detail' },
+  { value: 'new', objectKey: 'barbell-empty', labelKey: 'onboarding.training.experience.new.label', detailKey: 'onboarding.training.experience.new.detail' },
+  { value: 'some', objectKey: 'barbell-light', labelKey: 'onboarding.training.experience.some.label', detailKey: 'onboarding.training.experience.some.detail' },
   { value: 'experienced', objectKey: 'barbell', labelKey: 'onboarding.training.experience.experienced.label', detailKey: 'onboarding.training.experience.experienced.detail' },
 ]
 
@@ -46,8 +47,8 @@ const EQUIPMENT_OBJECT: Record<string, { objectKey: ObjectKey }> = {
   'medicine-ball': { objectKey: 'medicine-ball' },
   'e-z-curl-bar': { objectKey: 'ez-bar' },
   'exercise-ball': { objectKey: 'exercise-ball' },
-  'foam-roll': { objectKey: 'foam-roll' },
-  other: { objectKey: 'other' },
+  'foam-roll': { objectKey: 'bodyweight' },
+  other: { objectKey: 'gym-bag' },
 }
 const EQUIPMENT_FALLBACK = { objectKey: 'dumbbell' } as const
 

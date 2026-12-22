@@ -20,12 +20,12 @@ const run = (src: string, app: string) => spawnSync('node', [script, src, app], 
 
 describe('sync-object-art', () => {
   it('copies known files and writes static requires for exactly those', () => {
-    const { app, src } = fixture(['dumbbell-heavy.webp', 'barbell.webp'])
+    const { app, src } = fixture(['calendar-check.webp', 'barbell.webp'])
     const r = run(src, app)
     expect(r.status).toBe(0)
     const out = readFileSync(join(app, 'src/components/ui/objects/images.ts'), 'utf8')
     expect(out).toContain("barbell: require('../../../../assets/objects/barbell.webp'),")
-    expect(out).toContain("'dumbbell-heavy': require('../../../../assets/objects/dumbbell-heavy.webp'),")
+    expect(out).toContain("'calendar-check': require('../../../../assets/objects/calendar-check.webp'),")
     expect(out).not.toContain('kettlebell')
     expect(readFileSync(join(app, 'assets/objects/barbell.webp'), 'utf8')).toBe('x')
   })
