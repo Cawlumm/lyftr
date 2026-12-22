@@ -45,7 +45,7 @@ type UserSettings struct {
 
 // MaxOnboardingEquipment bounds the equipment list: the taxonomy holds a dozen slugs and the
 // list must be unique, so anything longer is not an answer. The `max` in
-// UpdateSettingsRequest's tag must match it.
+// StarterProgramRequest's tag must match it.
 const MaxOnboardingEquipment = 12
 
 // MaxDisplayNameLen bounds a self-chosen label that nothing indexes or joins on, so

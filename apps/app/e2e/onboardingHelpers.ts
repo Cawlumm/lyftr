@@ -10,8 +10,7 @@ import { recordCreatedUser } from './userRegistry'
 export const isOnboarding = (u: URL | string) => new URL(u).pathname === '/onboarding'
 export const isHome = (u: URL | string) => new URL(u).pathname === '/'
 
-//
-// It answers "experienced": a new lifter's first workouts look different (one exercise at a time, the
+// Ends onboarding on the server, for a spec that is about something else. It answers "experienced": a new lifter's first workouts look different (one exercise at a time, the
 // how-to open), and how many workouts a worker's account holds depends on which files ran before.
 // The new lifter's screens are walked by first-workout.spec.ts on accounts of its own.
 export async function finishOnboarding(request: APIRequestContext, token: string): Promise<void> {
