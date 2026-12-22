@@ -49,10 +49,14 @@ export async function saveWeightLog({ weight, notes, day, replaces, at }: Common
   return save(entry, replaces)
 }
 
-export async function saveFoodLog({ food, meal, day, replaces }: Common & { food: Record<string, any>; meal: string }) {
+export async function saveFoodLog({ food, meal, day, replaces, at: eaten }: Common & {
+  food: Record<string, any>; meal: string
+  /** When it was eaten, for an entry written again (Undo of a removal). */
+  at?: string
+}) {
   const { client_id, fields } = base(day)
   // The time of day too, and the offset it was taken at, frozen with the rest.
-  const logged_at = foodInstant(day)
+  const logged_at = eaten ?? foodInstant(day)
   const at = { ...fields, logged_at, tz_offset_minutes: utcOffsetMinutes(logged_at) }
   const entry: FoodOutboxEntry = {
     ...queued(),

@@ -57,9 +57,9 @@ const stubSearch = (page: Page) =>
 const logFood = async (page: Page) => {
   await stubSearch(page)
   await page.goto(`/nutrition/log?meal=breakfast&date=${today}`)
-  await page.getByPlaceholder('Search food…').locator('visible=true').fill('outbox')
+  await page.getByPlaceholder('Food, brand or calories').locator('visible=true').fill('outbox')
   await page.getByText(FOOD, { exact: true }).click()
-  await page.getByRole('button', { name: 'Log food', exact: true }).click()
+  await page.getByRole('button', { name: 'Add to Breakfast', exact: true }).click()
 }
 
 const logWeight = async (page: Page) => {
@@ -93,7 +93,7 @@ test.describe('Saving food and weight without signal', () => {
     await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
     await expect(page.getByText('Saved on this phone')).toBeVisible({ timeout: 10000 })
     // Counted in the day while it waits.
-    await expect(page.getByText(String(Math.round(before + FOOD_KCAL)), { exact: true }).locator('visible=true').first()).toBeVisible()
+    await expect(page.getByText(Math.round(before + FOOD_KCAL).toLocaleString('en-US'), { exact: true }).locator('visible=true').first()).toBeVisible()
 
     // Still silent after a reload: the row is still there, and the server has nothing.
     await page.reload()
@@ -105,7 +105,7 @@ test.describe('Saving food and weight without signal', () => {
     await page.reload()
     await expect(page.getByTestId('food-status-pending')).toHaveCount(0, { timeout: 20000 })
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
-    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toBeVisible()
+    await expect(page.getByTestId('food-entry').filter({ hasText: FOOD })).toBeVisible()
     expect(await kcalToday(request)).toBe(before + FOOD_KCAL)
   })
 
@@ -118,7 +118,7 @@ test.describe('Saving food and weight without signal', () => {
     // the diary shows the row once, as saved.
     await expect.poll(async () => (await savedFood(request)).length).toBe(1)
     await expect.poll(() => queued(page)).toBe(1)
-    await expect(page.getByText(FOOD, { exact: true }).locator('visible=true')).toHaveCount(1)
+    await expect(page.getByTestId('food-entry').filter({ hasText: FOOD })).toHaveCount(1)
     await expect(page.getByTestId('food-status-pending')).toHaveCount(0)
 
     await page.unroute('**/api/v1/food**')

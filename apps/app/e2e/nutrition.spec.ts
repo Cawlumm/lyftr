@@ -5,10 +5,9 @@ import { API_BASE } from './config'
 import { blackhole } from './faults'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
-// The nutrition diary and log flow on wide web (C25). From lg the day's food is on the left
-// and its totals stick in a column on the right, with the Diary/Trends switch and the date
-// navigator in one toolbar; below lg it is the phone's single column. The log flow keeps a
-// centred narrow column. The barcode scanner (expo-camera) loads only when Scan is pressed.
+// The food day and adding food across widths. From lg the day's figures are on the left and its
+// entries on the right; below lg it is the phone's single column. Adding keeps a centred narrow
+// column. The barcode scanner (expo-camera) loads only when Scan is pressed.
 const PREFIX = 'E2E Nutrition'
 const COUNT = 14
 const WIDTHS = [320, 390, 768, 1024, 1280, 1920]
@@ -42,9 +41,8 @@ async function open(page: Page, path: string, width: number, height = 800) {
   await page.waitForLoadState('networkidle')
 }
 
-// The list orders by meal, so the first row on screen is whichever seeded entry is breakfast.
-const firstRow = (page: Page) => page.locator('a[href^="/nutrition/"]').locator('visible=true').first()
-const calories = (page: Page) => page.getByText('Calories', { exact: true }).locator('visible=true')
+const firstRow = (page: Page) => page.getByTestId('food-entry').locator('visible=true').first()
+const figure = (page: Page) => page.getByText(/kcal (left of|over)/).locator('visible=true')
 const pickDate = (page: Page) => page.getByLabel('Pick date').locator('visible=true')
 const noHorizontalScroll = (page: Page) => page.evaluate(() =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth)
@@ -58,43 +56,26 @@ for (const [screen, path] of [['diary', '/nutrition'], ['log', '/nutrition/log']
   }
 }
 
-test('trends does not scroll horizontally at any width', async ({ page }) => {
+test('over time does not scroll horizontally at any width', async ({ page }) => {
   for (const width of WIDTHS) {
-    await open(page, '/nutrition', width)
-    await page.getByRole('button', { name: 'Trends', exact: true }).click()
+    await open(page, '/nutrition/trends', width)
     await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible()
     expect(await noHorizontalScroll(page), `at ${width}`).toBe(true)
   }
 })
 
-test('at 1280 the food list is on the left and the totals beside it', async ({ page }) => {
+test('at 1280 the figures are on the left and the entries beside them', async ({ page }) => {
   await open(page, '/nutrition', 1280)
   const first = (await firstRow(page).boundingBox())!
-  const totals = (await calories(page).boundingBox())!
-  expect(totals.x).toBeGreaterThan(first.x + first.width)
-  expect(Math.abs(totals.y - first.y)).toBeLessThan(120)
-  // The date navigator sits in the toolbar above the totals column, not above the list.
-  const pill = (await pickDate(page).boundingBox())!
-  expect(pill.x).toBeGreaterThan(first.x + first.width - 1)
-  expect(pill.y).toBeLessThan(totals.y)
+  const left = (await figure(page).boundingBox())!
+  expect(first.x).toBeGreaterThan(left.x + left.width)
 })
 
-test('at 1280 the totals stay in view while the list scrolls', async ({ page }) => {
-  await open(page, '/nutrition', 1280, 700)
-  await firstRow(page).hover()
-  await page.mouse.wheel(0, 600)
-  await expect.poll(async () => (await firstRow(page).boundingBox())?.y ?? -1).toBeLessThan(0)
-  const totals = (await calories(page).boundingBox())!
-  expect(totals.y).toBeGreaterThan(0)
-  expect(totals.y).toBeLessThan(120)
-})
-
-test('at 390 the totals sit above the list in one column @mobile', async ({ page }) => {
+test('at 390 the figures sit above the entries in one column @mobile', async ({ page }) => {
   await open(page, '/nutrition', 390, 844)
-  const totals = (await calories(page).boundingBox())!
+  const left = (await figure(page).boundingBox())!
   const first = (await firstRow(page).boundingBox())!
-  expect(first.y).toBeGreaterThan(totals.y)
-  expect(Math.abs(first.x - totals.x)).toBeLessThan(40)
+  expect(first.y).toBeGreaterThan(left.y)
 })
 
 test('the log flow is a centred narrow column at 1280', async ({ page }) => {
@@ -106,79 +87,38 @@ test('the log flow is a centred narrow column at 1280', async ({ page }) => {
   expect(Math.abs(main.x + main.width / 2 - centre)).toBeLessThanOrEqual(2)
 })
 
-test('food rows are links to the entry', async ({ page }) => {
+test('an entry opens its sheet and Escape closes it', async ({ page }) => {
   await open(page, '/nutrition', 1280)
-  await expect(firstRow(page)).toHaveAttribute('href', /^\/nutrition\/\d+$/)
-  const name = await firstRow(page).getAttribute('aria-label')
-  await page.getByRole('button', { name: `${name} options` }).click()
+  await firstRow(page).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await firstRow(page).click()
-  await expect(page).toHaveURL(/\/nutrition\/\d+$/)
-  await page.goBack()
-  await expect(page).toHaveURL(/\/nutrition$/)
 })
 
-test('inputs carry inputmode, enterkeyhint and autocomplete', async ({ page }) => {
-  await open(page, '/nutrition', 1280)
-  const daySearch = page.getByPlaceholder("Search this day's food…").locator('visible=true')
-  await expect(daySearch).toHaveAttribute('enterkeyhint', 'search')
-  await expect(daySearch).toHaveAttribute('autocomplete', 'off')
-
+test('the search field carries enterkeyhint and autocomplete', async ({ page }) => {
   await open(page, '/nutrition/log', 1280)
-  const search = page.getByPlaceholder('Search food…').locator('visible=true')
+  const search = page.getByPlaceholder('Food, brand or calories').locator('visible=true')
   await expect(search).toHaveAttribute('enterkeyhint', 'search')
   await expect(search).toHaveAttribute('autocomplete', 'off')
-
-  await page.getByText(new RegExp(`^${PREFIX} \\d+$`)).locator('visible=true').first().click()
-  const amount = page.getByRole('textbox', { name: 'Servings' }).locator('visible=true')
-  await expect(amount).toHaveAttribute('inputmode', 'decimal')
-  await expect(amount).toHaveAttribute('enterkeyhint', 'done')
-  await expect(amount).toHaveAttribute('autocomplete', 'off')
 })
 
-test('keyboard: change the day with the arrows and the date field, then open an entry', async ({ page }) => {
+test('keyboard: change the day with the arrows and the date field', async ({ page }) => {
   await open(page, '/nutrition', 1280)
   const prev = page.getByRole('button', { name: 'Previous day' })
   const next = page.getByRole('button', { name: 'Next day' })
-  const pill = pickDate(page).locator('..')
+  const title = page.getByRole('heading', { level: 1 })
   await expect(next).toHaveAttribute('aria-disabled', 'true')
-  await expect(pill).toContainText('Today')
-
+  await expect(title).toHaveText('Today')
   await prev.focus()
   await page.keyboard.press('Enter')
-  await expect(pill).toContainText('Yesterday')
-
-  // Tab reaches the date field, and its ring is drawn on the pill around it. Chromium's date
-  // field takes a Tab stop per segment (month, day, year) and one for its picker button.
-  await page.keyboard.press('Tab')
-  await expect(pickDate(page)).toBeFocused()
-  await expect.poll(() => pill.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
-
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
-  await expect(next).toBeFocused()
+  await expect(title).toHaveText('Yesterday')
+  await next.focus()
   await page.keyboard.press(' ')
-  await expect(pill).toContainText('Today')
-  await expect(next).toHaveAttribute('aria-disabled', 'true')
-
+  await expect(title).toHaveText('Today')
   // The date field itself: arrow keys step the focused segment (month, in en-US).
   await pickDate(page).focus()
   await page.keyboard.press('ArrowDown')
-  await expect(pill).not.toContainText('Today')
-  await expect(pill).not.toContainText('Yesterday')
-})
-
-test('keyboard: Tab from the date navigator reaches the search and the first entry', async ({ page }) => {
-  await open(page, '/nutrition', 1280)
-  await page.getByRole('button', { name: 'Previous day' }).focus()
-  // The date field's month, day, year and picker button, then past Next day, disabled today.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab')
-  await expect(page.getByPlaceholder("Search this day's food…").locator('visible=true')).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.locator(':focus')).toHaveAttribute('href', /^\/nutrition\/\d+$/)
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/nutrition\/\d+$/)
+  await expect(title).not.toHaveText('Today')
 })
 
 test('the scanner is fetched only when Scan is pressed', async ({ page }) => {
@@ -189,19 +129,18 @@ test('the scanner is fetched only when Scan is pressed', async ({ page }) => {
   await page.getByRole('button', { name: 'Scan barcode' }).click()
   await expect.poll(() => chunks.length).toBe(1)
   await page.getByRole('button', { name: 'Close scanner' }).click()
-  await expect(page.getByPlaceholder('Search food…').locator('visible=true')).toBeVisible()
+  await expect(page.getByPlaceholder('Food, brand or calories').locator('visible=true')).toBeVisible()
 })
 
 for (const [name, path, width, trends] of [
   ['diary 1280', '/nutrition', 1280, false],
-  ['trends 1280', '/nutrition', 1280, true],
+  ['trends 1280', '/nutrition/trends', 1280, true],
   ['diary 390', '/nutrition', 390, false],
   ['log 1280', '/nutrition/log', 1280, false],
 ] as const) {
   test(`axe: the ${name} screen has no structural violations`, async ({ page }) => {
     await open(page, path, width)
     if (trends) {
-      await page.getByRole('button', { name: 'Trends', exact: true }).click()
       await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible()
     }
     const { violations } = await new AxeBuilder({ page })
@@ -232,7 +171,7 @@ for (const width of [390, 1280]) {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
-  test('the wide loading skeleton holds still', async ({ page }) => {
+  test('the loading skeleton holds still', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await blackhole(page, '**/api/v1/food**')
     await page.goto('/nutrition')

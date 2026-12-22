@@ -1,0 +1,26 @@
+import { Image, View } from 'react-native'
+import { useTheme } from '../../theme/useTheme'
+
+// The day's bowl: the colour goes up to what was eaten, a full bowl is the target, more lies on top.
+const FULL = require('../../../assets/food/th-bowl-full.webp')
+const HEAP = require('../../../assets/food/th-heap.webp')
+const PALE = { light: require('../../../assets/food/th-bowl-pale.webp'), dark: require('../../../assets/food/th-bowl-night.webp') }
+
+export function DayBowl({ eaten, target, width }: { eaten: number; target: number; width: number }) {
+  const { isDark } = useTheme()
+  const height = (width * 172) / 288
+  const share = target > 0 ? eaten / target : 0
+  const filled = Math.min(1, Math.max(0, share))
+  const over = Math.min(1, Math.max(0, share - 1) / 0.25)
+  return (
+    <View style={{ width, height: height * 1.2 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      {share > 1.02 ? (
+        <Image source={HEAP} alt="" style={{ position: 'absolute', left: width * 0.1, bottom: height * (0.62 + over * 0.16), width: width * 0.8, height: (width * 0.8 * 94) / 252 }} />
+      ) : null}
+      <Image source={PALE[isDark ? 'dark' : 'light']} alt="" style={{ position: 'absolute', bottom: 0, width, height }} />
+      <View style={{ position: 'absolute', bottom: 0, width, height: height * filled, overflow: 'hidden' }}>
+        {eaten > 0 ? <Image source={FULL} alt="" style={{ position: 'absolute', bottom: 0, width, height }} /> : null}
+      </View>
+    </View>
+  )
+}

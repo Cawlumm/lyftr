@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react'
-import { Modal, Pressable, StyleSheet, View } from 'react-native'
+import { useRef, useState } from 'react'
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Haptics from 'expo-haptics'
 import { useTranslation } from '@lyftr/shared'
-import { AlertCircle, X } from '../ui/icons'
+import { X } from '../ui/icons'
 import { AppText, Button } from '../ui'
-import { useTheme } from '../../theme/useTheme'
+import { Sky } from '../ui/Sky'
+
+const MASCOT = require('../../../assets/brand/mascot-buddy.webp')
 
 interface Props {
   onResult: (code: string) => void
@@ -19,15 +21,9 @@ interface Props {
 // here that's a success haptic. Rendered inside a Modal so it fully covers the tab bar.
 export function BarcodeScanner({ onResult, onClose }: Props) {
   const { t } = useTranslation()
-  const { colors } = useTheme()
   const [permission, requestPermission] = useCameraPermissions()
   const resolvedRef = useRef(false)
-
-  // Ask once as soon as we mount without a decision yet (mirrors the web flow, where
-  // opening the scanner triggers the browser camera prompt).
-  useEffect(() => {
-    if (permission && !permission.granted && permission.canAskAgain) requestPermission()
-  }, [permission, requestPermission])
+  const [torch, setTorch] = useState(false)
 
   const handleScanned = ({ data }: { data: string }) => {
     if (resolvedRef.current || !data) return
@@ -49,25 +45,54 @@ export function BarcodeScanner({ onResult, onClose }: Props) {
             <CameraView
               style={StyleSheet.absoluteFill}
               facing="back"
+              enableTorch={torch}
               barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
               onBarcodeScanned={handleScanned}
             />
           ) : (
-            <SafeAreaView className="flex-1 items-center justify-center px-8">
-              <AlertCircle size={40} color={colors.txMuted} />
-              <AppText variant="heading" color="white" className="mt-4 text-center">
-                {denied ? t('food.scan.deniedTitle') : t('food.scan.neededTitle')}
+            // Asked in our own words first, on the app's own page: the system's prompt comes on Continue.
+            // The classes sit on a plain View: on the safe area they are not applied in the browser.
+            <View className="flex-1 items-center justify-center bg-surface-base px-8">
+              <Sky page />
+              <Image source={MASCOT} accessible={false} alt="" style={{ width: 140, height: 140 }} resizeMode="contain" />
+              <AppText variant="title" className="mt-3 text-center">
+                {denied ? t('food.scan.deniedTitle') : t('food.scan.askTitle')}
               </AppText>
-              <AppText variant="body" color="muted" className="mt-2 text-center">
-                {denied ? t('food.scan.deniedBody') : t('food.scan.neededBody')}
+              <AppText variant="body" color="secondary" className="mt-2 text-center">
+                {denied ? t('food.scan.deniedBody') : t('food.scan.askBody')}
               </AppText>
               {!denied ? (
                 <View className="mt-5 w-full">
-                  <Button title={t('food.scan.allow')} onPress={requestPermission} />
+                  <Button title={t('food.scan.continue')} onPress={requestPermission} />
                 </View>
               ) : null}
-            </SafeAreaView>
+              <Pressable accessibilityRole="button" onPress={onClose} className="mt-3 min-h-11 justify-center px-3 active:opacity-60">
+                <AppText variant="bodySemibold" color="brand">{t('food.scan.typeInstead')}</AppText>
+              </Pressable>
+            </View>
           )}
+
+          {permission?.granted ? (
+            <SafeAreaView edges={['bottom']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
+              <View className="flex-row flex-wrap justify-center gap-3 px-4 pb-4">
+                {[
+                  { title: t('food.scan.type'), on: false, press: onClose },
+                  { title: t('food.scan.light'), on: torch, press: () => setTorch((v) => !v) },
+                ].map((b) => (
+                  <Pressable
+                    key={b.title}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: b.on }}
+                    onPress={b.press}
+                    className="min-h-14 min-w-[140px] items-center justify-center rounded-full px-5 active:opacity-70"
+                    style={{ backgroundColor: b.on ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.18)' }}
+                  >
+                    <AppText variant="bodySemibold" color="white">{b.title}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+            </SafeAreaView>
+          ) : null}
 
           {/* Reticle + hint (non-interactive, so it never eats the close tap) */}
           {permission?.granted ? (

@@ -17,6 +17,7 @@ import {
   createLogOutbox,
   createBestsStore,
   createLastSetsStore,
+  createUsualFoodStore,
   fillFromLast,
   lastTimesOfPayload,
   mergeLastTimes,
@@ -85,6 +86,7 @@ useAuthStore.subscribe((now, before) => {
   if (left || switched) useSettingsStore.getState().reset()
   if (left || switched) {
     useLastSets.getState().forget()
+    useUsualFood.getState().forget()
     useBests.getState().forget()
   }
 })
@@ -141,6 +143,8 @@ export const useLastSets = createLastSetsStore(client, storage, signedInAs, () =
   const exercises = fillFromLast(session.exercises, lastTimesNow())
   if (JSON.stringify(exercises) !== JSON.stringify(session.exercises)) restoreSession({ ...session, exercises })
 })
+// What is usually eaten, yesterday's entries, own foods and favourites, kept for when there is no signal.
+export const useUsualFood = createUsualFoodStore(client, storage, signedInAs)
 // Every exercise's best sets really lifted, for Progress (and whatever else asks what the best was).
 export const useBests = createBestsStore(client, storage, signedInAs)
 // What the server last said, under what this phone has finished and not yet uploaded.
@@ -161,6 +165,7 @@ const followAccount = () => {
     historyOf = account
     useTrainingHistory.getState().reset()
     useLastSets.getState().follow()
+    useUsualFood.getState().follow()
     useBests.getState().follow()
   }
   useWorkoutOutcome.getState().clear()

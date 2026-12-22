@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker'
 import { CalendarDays } from './icons'
@@ -14,6 +14,8 @@ interface Props {
   onChange: (next: string) => void
   /** Upper bound (e.g. new Date() = today) — mirrors the web input's `max`. */
   maximumDate?: Date
+  /** Replaces the default field face; the picker it opens stays. */
+  children?: ReactNode
 }
 
 // new Date('YYYY-MM-DD') parses as UTC midnight, which *displays* as the previous
@@ -32,7 +34,7 @@ const toLocalDate = (v: string): Date => {
 // in a half-width form column, an inline picker mounted in-place gets crushed to
 // near-zero and looks like "the picker never opened". So on iOS we present it in a
 // sheet, where width is unconstrained.
-export function DateInput({ label, value, onChange, maximumDate }: Props) {
+export function DateInput({ label, value, onChange, maximumDate, children }: Props) {
   const { t } = useTranslation()
   const { colors, accent, isDark } = useTheme()
   const [open, setOpen] = useState(false)
@@ -65,10 +67,16 @@ export function DateInput({ label, value, onChange, maximumDate }: Props) {
         accessibilityRole="button"
         accessibilityLabel={label ?? t('common.pickDate')}
         onPress={() => setOpen((o) => !o)}
-        className="h-12 flex-row items-center gap-2.5 rounded-lg border border-surface-border bg-surface-overlay px-3.5 active:scale-[0.99]"
+        className={children
+          ? 'rounded-xl active:opacity-60'
+          : 'h-12 flex-row items-center gap-2.5 rounded-lg border border-surface-border bg-surface-overlay px-3.5 active:scale-[0.99]'}
       >
-        <CalendarDays size={16} color={colors.txMuted} />
-        <AppText variant="body">{formatDate(date, 'monthDayYear')}</AppText>
+        {children ?? (
+          <>
+            <CalendarDays size={16} color={colors.txMuted} />
+            <AppText variant="body">{formatDate(date, 'monthDayYear')}</AppText>
+          </>
+        )}
       </Pressable>
 
       {/* Android: mount inline — it's a self-contained dialog. */}

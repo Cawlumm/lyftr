@@ -1,4 +1,4 @@
-import type { FoodLog, FoodSearchResult, SavedFood } from '../types'
+import type { FoodLog, FoodPortion, FoodSearchResult, SavedFood } from '../types'
 import { i18n } from '../i18n'
 
 // Defaults that get POSTed (diary entries, favourites) are written in English whatever the
@@ -296,3 +296,20 @@ export function isDailyStats(value: unknown): value is import('../types').DailyS
   const v = value as Record<string, unknown>
   return RENDERED_MACROS.every(k => typeof v[k] === 'number' && Number.isFinite(v[k]))
 }
+
+// The fields of an entry that a new entry is made of: what "like yesterday" and a plus send.
+export function portionOf(e: FoodPortion | FoodLog): FoodPortion {
+  return {
+    name: e.name, brand: e.brand ?? '', meal: e.meal,
+    calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, fiber: e.fiber ?? 0,
+    servings: e.servings || 1, serving_size: e.serving_size ?? '',
+    serving_quantity: e.serving_quantity ?? 0, serving_unit: e.serving_unit || undefined,
+    barcode: e.barcode ?? '', image_url: e.image_url ?? '',
+  }
+}
+
+export type FoodMeal = FoodLog['meal']
+
+// The meal an hour of the day belongs to.
+export const mealForHour = (hour: number): FoodMeal =>
+  hour < 11 ? 'breakfast' : hour < 15 ? 'lunch' : hour < 21 ? 'dinner' : 'snacks'
