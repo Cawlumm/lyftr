@@ -350,6 +350,90 @@ describe('settings store — saves that overlap', () => {
   })
 })
 
+describe('settings store — reads that overlap something else', () => {
+  // Hands every read and save to the test, to answer in the order it wants.
+  function byHand() {
+    const reads: { ok: (s: UserSettings) => Promise<void>; fail: () => Promise<void> }[] = []
+    const saves: { ok: (s: UserSettings) => Promise<void> }[] = []
+    const client = {
+      userAPI: {
+        getSettings: () => new Promise<UserSettings>((resolve, reject) => {
+          reads.push({
+            ok: async (s) => { resolve(s); await flush() },
+            fail: async () => { reject(new Error('timeout')); await flush() },
+          })
+        }),
+        updateSettings: () => new Promise<UserSettings>((resolve) => {
+          saves.push({ ok: async (s) => { resolve(s); await flush() } })
+        }),
+      },
+    } as unknown as LyftrClient
+    return { store: createSettingsStore(client, createMemoryStorage()), reads, saves }
+  }
+
+  it('a read that succeeds after signing out is not shown to the next person', async () => {
+    const { store, reads } = byHand()
+    void store.getState().fetch()
+    await flush()
+    store.getState().reset()
+    await reads[0].ok(serverSettings({ display_name: 'Somebody else', calorie_target: 3300 }))
+    expect(store.getState().loaded).toBe(false)
+    expect(store.getState().settings.calorie_target).toBe(2000)
+    // And the next person's own read goes out.
+    void store.getState().fetch()
+    await flush()
+    expect(reads).toHaveLength(2)
+    await reads[1].ok(serverSettings({ calorie_target: 1800 }))
+    expect(store.getState()).toMatchObject({ loaded: true, loadFailed: false })
+    expect(store.getState().settings.calorie_target).toBe(1800)
+  })
+
+  it('a read that fails after signing out does not decide onboarding for the next person', async () => {
+    const { store, reads } = byHand()
+    void store.getState().fetch()
+    await flush()
+    store.getState().reset()
+    void store.getState().fetch()
+    await flush()
+    await reads[0].fail()
+    expect(store.getState()).toMatchObject({ loaded: false, loadFailed: false, onboardingGate: null })
+    await reads[1].ok(serverSettings({ onboarded_at: null }))
+    expect(store.getState().onboardingGate).toBe(true)
+  })
+
+  it('two screens asking at once share one read', async () => {
+    const { store, reads } = byHand()
+    const both = Promise.all([store.getState().fetch(), store.getState().fetch()])
+    await flush()
+    expect(reads).toHaveLength(1)
+    await reads[0].ok(serverSettings())
+    await both
+    expect(store.getState()).toMatchObject({ loaded: true, loadFailed: false })
+  })
+
+  it('a failed read can be tried again', async () => {
+    const { store, reads } = byHand()
+    void store.getState().fetch()
+    await flush()
+    await reads[0].fail()
+    expect(store.getState().loadFailed).toBe(true)
+    void store.getState().fetch()
+    await flush()
+    expect(reads).toHaveLength(2)
+  })
+
+  it('a read that left before a save and answers after it does not undo the save', async () => {
+    const { store, reads, saves } = byHand()
+    void store.getState().fetch()
+    await flush()
+    const save = store.getState().update({ weight_unit: 'kg', onboarding_done: true })
+    await saves[0].ok(serverSettings({ weight_unit: 'kg', onboarded_at: '2026-01-01T00:00:00Z' }))
+    await save
+    await reads[0].ok(serverSettings({ weight_unit: 'lbs', onboarded_at: null, calorie_target: 1800 }))
+    expect(store.getState().settings).toMatchObject({ weight_unit: 'kg', calorie_target: 1800, onboarded_at: '2026-01-01T00:00:00Z' })
+  })
+})
+
 describe('settings store — a read that fails', () => {
   // Measured in a browser before this flag existed: with the GET failing, the settings
   // page rendered the DEFAULTS in its target inputs with no error, and pressing Save

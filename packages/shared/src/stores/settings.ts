@@ -135,6 +135,9 @@ export function createSettingsStore(
   let confirmed: Partial<types.UserSettings> = {}
   const newest = new Map<string, number>()
   const sending = new Map<string, Promise<unknown>>()
+  let reading: Promise<void> | null = null
+  // Fields a save settled for while a read was out.
+  const savedSince = new Set<string>()
   const pick = (from: Partial<types.UserSettings>, keys: string[]) =>
     Object.fromEntries(keys.filter((k) => k in from).map((k) => [k, from[k as Key]])) as Partial<types.UserSettings>
 
@@ -158,41 +161,56 @@ export function createSettingsStore(
       set((state) => ({ settings: { ...state.settings, ...prefs } }))
     },
 
-    fetch: async () => {
+    fetch: () => {
       // `loaded` alone would make this a no-op forever after a failed read, because the
       // failure path sets it too — so a Retry button would do nothing at all. A load that
       // fell back to defaults is exactly the one worth attempting again.
-      if (get().loaded && !get().loadFailed) return
-      const prefs = await clientPrefs(storage)
-      try {
-        const s = await client.userAPI.getSettings()
-        // Render on what we already have, then reconcile the zone in the background.
-        // Awaiting the PATCH would put a write on the critical path of loading
-        // settings — on a stalled connection every screen that gates on `loaded`
-        // waits for a socket timeout instead of showing data already in hand.
-        confirmed = { ...s }
-        set((state) => ({
-          settings: { ...s, ...prefs, ...pick(state.settings, [...newest.keys()]) },
-          loaded: true,
-          loadFailed: false,
-          onboardingGate: state.onboardingGate ?? ('onboarded_at' in s && s.onboarded_at === null),
-        }))
-        void syncTimezone(s).then((synced) => {
-          // Only the timezone is written back. Splatting the whole response would
-          // undo anything the user changed while the PATCH was in flight — flipping
-          // to kg mid-sync would silently revert, because the response carries the
-          // pre-edit values for every other field.
-          if (synced !== s) {
-            confirmed.timezone = synced.timezone
-            set((state) => ({ settings: { ...state.settings, timezone: synced.timezone } }))
-          }
-        })
-      } catch {
-        // Still `loaded`, because blocking every screen on a settings read would be
-        // worse — but flagged, so a screen that can WRITE these values knows they are
-        // substitutes rather than the user's.
-        set((state) => ({ settings: { ...state.settings, ...prefs }, loaded: true, loadFailed: true, onboardingGate: state.onboardingGate ?? false }))
+      if (get().loaded && !get().loadFailed) return Promise.resolve()
+      // One read at a time, whoever asks: a second one that failed later would put a good load
+      // back on defaults.
+      if (reading) return reading
+      const owner = account
+      savedSince.clear()
+      const read = async () => {
+        const prefs = await clientPrefs(storage)
+        try {
+          const s = await client.userAPI.getSettings()
+          if (owner !== account) return
+          // What was saved since the read left is newer than what it brings.
+          confirmed = { ...s, ...pick(confirmed, [...savedSince]) }
+          // Render on what we already have, then reconcile the zone in the background.
+          // Awaiting the PATCH would put a write on the critical path of loading
+          // settings — on a stalled connection every screen that gates on `loaded`
+          // waits for a socket timeout instead of showing data already in hand.
+          set((state) => ({
+            settings: { ...s, ...prefs, ...pick(state.settings, [...savedSince, ...newest.keys()]) },
+            loaded: true,
+            loadFailed: false,
+            onboardingGate: state.onboardingGate ?? ('onboarded_at' in s && s.onboarded_at === null),
+          }))
+          void syncTimezone(s).then((synced) => {
+            // Only the timezone is written back. Splatting the whole response would
+            // undo anything the user changed while the PATCH was in flight — flipping
+            // to kg mid-sync would silently revert, because the response carries the
+            // pre-edit values for every other field.
+            if (synced !== s && owner === account) {
+              confirmed.timezone = synced.timezone
+              set((state) => ({ settings: { ...state.settings, timezone: synced.timezone } }))
+            }
+          })
+        } catch {
+          if (owner !== account) return
+          // Still `loaded`, because blocking every screen on a settings read would be
+          // worse — but flagged, so a screen that can WRITE these values knows they are
+          // substitutes rather than the user's.
+          set((state) => ({ settings: { ...state.settings, ...prefs }, loaded: true, loadFailed: true, onboardingGate: state.onboardingGate ?? false }))
+        }
       }
+      const mine = read().finally(() => {
+        if (reading === mine) reading = null
+      })
+      reading = mine
+      return mine
     },
 
     // Optimistic, then reconciled — but the optimism has to be undone when the write
@@ -232,7 +250,9 @@ export function createSettingsStore(
       try {
         const updated = await answer
         if (owner !== account) return
-        Object.assign(confirmed, fields, pick(updated, keys))
+        const settledKeys = patch.onboarding_done ? [...keys, 'onboarded_at'] : keys
+        Object.assign(confirmed, fields, pick(updated, settledKeys))
+        for (const k of settledKeys) savedSince.add(k)
         set((state) => {
           const { workout_layout, rest_enabled, rest_seconds_default } = state.settings
           return {
@@ -287,6 +307,8 @@ export function createSettingsStore(
       confirmed = {}
       newest.clear()
       sending.clear()
+      savedSince.clear()
+      reading = null
       set((state) => ({
         settings: {
           ...BASE_DEFAULTS,
