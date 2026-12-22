@@ -33,7 +33,7 @@ jest.mock('react-native-reanimated', () => {
 
 const hidden = { includeHiddenElements: true }
 const show = () => screen.queryByTestId('welcome-entrance', hidden)
-const seen = () => AsyncStorage.getItem('entrance_seen')
+const unfinished = () => AsyncStorage.getItem('entrance_unfinished')
 
 async function open() {
   const view = await render(<WelcomeScreen />)
@@ -64,27 +64,37 @@ afterEach(() => {
 })
 
 describe('the entrance', () => {
-  it('waits for its pictures, is marked as it starts, and leaves him standing', async () => {
+  it('waits for its pictures, is counted until it is over, and leaves him standing', async () => {
     await open()
     expect(show()).toBeTruthy()
     // Four windows of the run sheet, five of hello, the painted shadow and the still.
     expect(screen.getAllByTestId('entrance-picture', hidden)).toHaveLength(11)
-    expect(await seen()).toBeNull()
+    expect(await unfinished()).toBeNull()
     expect(mockPreloadSignIn).not.toHaveBeenCalled()
     await loadAll()
-    expect(await seen()).not.toBeNull()
+    await after(0)
+    expect(await unfinished()).toBe('1')
     expect(mockPreloadSignIn).toHaveBeenCalled()
     expect(screen.getByTestId('welcome-bloom', hidden)).toBeTruthy()
     await act(async () => mockEnd!())
     await after(0)
     expect(show()).toBeNull()
+    expect(await unfinished()).toBeNull()
     expect(screen.getByTestId('welcome-buddy-picture', hidden)).toBeTruthy()
   })
 
-  it('plays once: the next visit has the quick jump', async () => {
+  it('plays again the next time', async () => {
     const first = await open()
     await loadAll()
+    await act(async () => mockEnd!())
+    await after(0)
     await first.unmount()
+    await open()
+    expect(show()).toBeTruthy()
+  })
+
+  it('is left out where it twice did not come to its end', async () => {
+    await AsyncStorage.setItem('entrance_unfinished', '2')
     await open()
     expect(show()).toBeNull()
     expect(screen.queryAllByTestId('entrance-picture', hidden)).toHaveLength(0)
@@ -100,7 +110,7 @@ describe('the entrance', () => {
     for (const picture of late) picture.props.onLoad?.()
     await after(0)
     expect(show()).toBeNull()
-    expect(await seen()).toBeNull()
+    expect(await unfinished()).toBeNull()
   })
 
   it('is not there with reduced motion, and nothing of it is fetched', async () => {
@@ -108,7 +118,7 @@ describe('the entrance', () => {
     await open()
     expect(show()).toBeNull()
     expect(screen.getByTestId('welcome-buddy-picture', hidden)).toBeTruthy()
-    expect(await seen()).toBeNull()
+    expect(await unfinished()).toBeNull()
   })
 
   it('takes no tap while it plays, and the hop is back afterwards', async () => {

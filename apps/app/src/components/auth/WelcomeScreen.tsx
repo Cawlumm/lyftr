@@ -29,9 +29,9 @@ const FIGURE_MAX_H_WIDE = 280
 // Room under the feet for the shadow.
 const SHADOW_ROOM = 16
 
-// The buddy at his largest, with his shadow. The first time he makes his entrance (entrance/); after
-// that he jumps up from behind the words when the app opens
-// (`floor`, from the top of his picture, is where they start), hops when tapped, and is the one who
+// The buddy at his largest, with his shadow. He makes his entrance (entrance/), or where he cannot,
+// jumps up from behind the words (`floor`, from the top of his picture, is where they start). He hops
+// when tapped, and is the one who
 // walks to the corner of the next screen (MascotStage). The hop is only for fun: it is no control, so
 // neither the keyboard nor a screen reader stops at it.
 function HeroBuddy({ size, floor, isDark, arrives, wide, entrance }: { size: number; floor: number; isDark: boolean; arrives: boolean; wide: boolean; entrance: Entrance }) {

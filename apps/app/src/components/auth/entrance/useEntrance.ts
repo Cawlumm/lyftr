@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { cancelAnimation, Easing, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { markEntranceSeen, readEntranceSeen } from '../../../lib/entranceSeen'
+import { entranceEnded, entranceMayPlay, entranceStarted } from '../../../lib/entranceGuard'
 import { ENTRANCE_MOTION as M } from '../../../theme/lyftrMotion'
 import { preloadPictures } from '../../onboarding/preloadArt'
 import { BRAND_IMAGES } from '../../ui/brand'
@@ -41,8 +41,8 @@ export function useEntrance(may: boolean) {
     if (now.current !== 'wait') return
     const giveUp = () => move('wait', 'jump')
     const id = setTimeout(giveUp, M.giveUpMs)
-    void readEntranceSeen().then((seen) => {
-      if (seen) return void giveUp()
+    void entranceMayPlay().then((mayPlay) => {
+      if (!mayPlay) return void giveUp()
       // The still picture first: it is what the quick jump needs, so nothing of the entrance's may hold
       // it up on a slow line.
       void preloadPictures('welcome', [BRAND_IMAGES.mascotBuddy]).then(() => {
@@ -55,7 +55,7 @@ export function useEntrance(may: boolean) {
   }, [move])
 
   const over = useCallback(() => {
-    move('play', 'stand')
+    if (move('play', 'stand')) void entranceEnded()
   }, [move])
 
   /** His pictures are all there. */
@@ -63,8 +63,7 @@ export function useEntrance(may: boolean) {
     (offsetAt: (ms: number) => Offset) => {
       if (!move('wait', 'play')) return
       where.current = offsetAt
-      // As it starts, not as it ends: whatever goes wrong in it is not met again.
-      markEntranceSeen()
+      void entranceStarted()
       clock.value = 0
       clock.value = withTiming(E.endMs, { duration: E.endMs, easing: Easing.linear }, (done) => {
         'worklet'
@@ -77,6 +76,7 @@ export function useEntrance(may: boolean) {
   /** The screen is being left: ends it, and says where he was. */
   const leave = useCallback((): Offset | null => {
     if (move('wait', 'stand') || !move('play', 'stand')) return null
+    void entranceEnded()
     const at = where.current!(clock.value)
     cancelAnimation(clock)
     clock.value = E.endMs

@@ -107,7 +107,7 @@ export const WELCOME_MOTION = {
   giveUpMs: 2500,
 } as const
 
-// The buddy's entrance, the first time the app is opened signed out. His own times are in the
+// The buddy's entrance, when the app is opened signed out. His own times are in the
 // pictures' data (auth/entrance); these are what the page does about them.
 export const ENTRANCE_MOTION = {
   /** His pictures are not there by now: the quick jump instead, and the entrance another time. */
