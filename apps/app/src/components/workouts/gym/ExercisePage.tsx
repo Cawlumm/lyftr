@@ -8,7 +8,7 @@ import {
 } from '@lyftr/shared'
 import { AppText } from '../../ui'
 import { KeyboardAvoid, useKeyboardUp } from '../../ui/KeyboardAvoid'
-import { ChevronLeft, ChevronRight, Flame, Gauge, Info, Plus, Trash2, Undo2 } from '../../ui/icons'
+import { ChevronLeft, ChevronRight, Flame, Gauge, Info, Plus, Repeat, Trash2, Undo2 } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
@@ -63,6 +63,7 @@ interface Props {
   onSwitcher: () => void
   onFinish: () => void
   onHowTo: () => void
+  onSwap: () => void
   onNote: () => void
   onSetOptions: (setIdx: number) => void
   /** Which set is on the plate, for the menu that acts on it. */
@@ -70,7 +71,7 @@ interface Props {
   announce: (message: string) => void
 }
 
-export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowTo, onNote, onSetOptions, onShown, announce }: Props) {
+export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowTo, onSwap, onNote, onSetOptions, onShown, announce }: Props) {
   const { t } = useTranslation()
   const rows = useWorkoutSession((s) => s.session?.exercises)
   const logged = useWorkoutSession((s) => !!s.session?.logged?.length)
@@ -137,6 +138,7 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
 
   const logSet = (i: number, setIdx: number) => {
     Keyboard.dismiss()
+    const firstOfAll = !rowsNow().some((r) => r.sets.some((s) => s.completed))
     if (applyRestOnToggle(i, setIdx)) return
     // Logging ends the rest that was running, also mid-round in a superset, where none starts.
     if (session().restExIdx !== i || session().restSetIdx !== setIdx) session().clearRest()
@@ -145,7 +147,9 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
     const now = Date.now()
     const quick = now - lastLog.current < QUICK_MS
     lastLog.current = now
-    setLanding((l) => ({ n: (l?.n ?? 0) + 1, key: `${i}:${setIdx}`, quick }))
+    // The set ladder: an exercise's last set, and the workout's first, fly to the bar.
+    const flight = after[i].sets.every((s) => s.completed) ? 'last' as const : firstOfAll ? 'first' as const : undefined
+    setLanding((l) => ({ n: (l?.n ?? 0) + 1, key: `${i}:${setIdx}`, quick, flight }))
     const to = nextSupersetTarget(after, i, setIdx)
     if (!to) return
     session().setGymState('exercise', to.exIdx, to.setIdx)
@@ -299,6 +303,7 @@ export function ExercisePage({ header, switcherRef, onSwitcher, onFinish, onHowT
   ] : [
     { id: 'undo', label: t('gym.plate.undo'), icon: Undo2, disabled: !logged, onPress: undo },
     { id: 'addSet', label: t('gym.plate.addSet'), say: t('workouts.active.addSet'), icon: Plus, onPress: () => { haptic.tap(); session().addSet(exIdx) } },
+    { id: 'swap', label: t('gym.plate.swap'), say: t('workouts.swap.action'), icon: Repeat, disabled: row.sets.every((s) => s.completed), onPress: onSwap },
     { id: 'howTo', label: t('gym.plate.howTo'), icon: Info, onPress: onHowTo },
   ]
 

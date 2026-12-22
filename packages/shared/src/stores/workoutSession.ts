@@ -8,6 +8,7 @@ import { MAX_DURATION_SECONDS } from '../utils/duration'
 import { normaliseRpe } from '../utils/workoutSets'
 import { uuidV4 } from '../utils/uuid'
 import { addedSet, type LastTimes } from '../utils/lastSets'
+import { swapInSession } from '../utils/swapExercise'
 import { utcOffsetMinutes } from '../utils/dateUtils'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
@@ -63,11 +64,17 @@ function findLogged(exercises: types.ActiveSessionExercise[], logId: string): { 
 // The rest that was on when a set was ticked, kept in case that tick is taken back.
 interface EndedRest { restingLogId: string; durationSec: number; endsAt: number | null; pausedMs: number | null }
 
-export type GymPhase = 'overview' | 'exercise-info' | 'exercise'
+export type GymPhase = 'exercise-info' | 'exercise'
 
 type GymUiState = { phase: GymPhase; exIdx: number; setIdx: number }
 
-const DEFAULT_GYM_UI: GymUiState = { phase: 'overview', exIdx: 0, setIdx: 0 }
+const DEFAULT_GYM_UI: GymUiState = { phase: 'exercise', exIdx: 0, setIdx: 0 }
+
+// Where the gym screen opens: the first exercise with a set still to do.
+const openingAt = (session: types.ActiveSession | null): GymUiState => {
+  const i = session?.exercises.findIndex((ex) => ex.sets.some((s) => !s.completed)) ?? -1
+  return i > 0 ? { ...DEFAULT_GYM_UI, exIdx: i } : DEFAULT_GYM_UI
+}
 
 // Persisted state is not trusted input. The old hydrate wrapped only JSON.parse, which
 // catches `{{{not json` and nothing else -- so any VALID json of the wrong shape parsed
@@ -137,20 +144,21 @@ function parseSession(raw: string | null): { session: types.ActiveSession; minte
   return { session, minted: !hadId }
 }
 
-function parseGymUi(raw: string | null): GymUiState {
-  if (!raw) return DEFAULT_GYM_UI
+function parseGymUi(raw: string | null): GymUiState | null {
+  if (!raw) return null
   let val: unknown
   try {
     val = JSON.parse(raw)
   } catch {
-    return DEFAULT_GYM_UI
+    return null
   }
-  if (!isRecord(val)) return DEFAULT_GYM_UI
+  if (!isRecord(val)) return null
   const phase = val.phase
-  const known = phase === 'overview' || phase === 'exercise-info' || phase === 'exercise'
+  // Saved on the overview this version no longer has: the caller picks the place.
+  if (phase === 'overview') return null
   const idx = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0)
   return {
-    phase: known ? phase : DEFAULT_GYM_UI.phase,
+    phase: phase === 'exercise-info' ? phase : 'exercise',
     // A non-finite index indexes past the array and reads undefined downstream.
     exIdx: idx(val.exIdx),
     setIdx: idx(val.setIdx),
@@ -196,6 +204,8 @@ export interface WorkoutSessionStore {
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
   removeExercise: (exIdx: number) => void
+  // Another exercise for the sets still to do (swapInSession). Returns its row, or null.
+  swapExercise: (exIdx: number, exercise: types.Exercise) => number | null
   moveExercise: (from: number, to: number) => void
   linkWithNext: (exIdx: number) => void
   unlinkFromNext: (exIdx: number) => void
@@ -281,7 +291,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       ])
       const parsed = parseSession(sessionRaw)
       const session = parsed?.session ?? null
-      const gym = parseGymUi(gymRaw)
+      const gym = parseGymUi(gymRaw) ?? openingAt(session)
       // An unreadable session is dropped from storage too, so the next boot is clean
       // rather than re-parsing the same corrupt value forever.
       if (sessionRaw && !session) void storage.remove(WORKOUT_SESSION_KEY)
@@ -307,7 +317,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       const outgoing = current && !mineInSlot ? current : null
       // Before any await: no render may show the other account's workout.
       if (outgoing) {
-        set({ session: null, gymOpen: false, gymPhase: 'overview', gymExIdx: 0, gymSetIdx: 0, ...CLEARED_REST })
+        set({ session: null, gymOpen: false, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0, ...CLEARED_REST })
       }
       const writeParked = (list: types.ActiveSession[]) =>
         list.length ? storage.set(PARKED_SESSIONS_KEY, JSON.stringify(list)) : storage.remove(PARKED_SESSIONS_KEY)
@@ -395,7 +405,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         ...(owner && { owner }),
       }
       saveLocal(session)
-      set({ session })
+      const gym = openingAt(session)
+      saveGymUi(gym)
+      set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx })
     },
 
     // Put a previously-captured session back verbatim (preserves started_at + logged
@@ -407,7 +419,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
       const session = owner ? { ...snapshot, owner } : snapshot
       saveLocal(session)
-      set({ session })
+      // Brought back from nothing, it opens where there is still something to do.
+      const gym = get().session ? null : openingAt(session)
+      set({ session, ...(gym && { gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx }) })
     },
 
     updateSet: (exIdx, setIdx, field, val) => {
@@ -698,6 +712,24 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ session: updated, ...CLEARED_REST })
     },
 
+    swapExercise: (exIdx, exercise) => {
+      const { session, restExIdx, restSetIdx } = get()
+      const swapped = session && swapInSession(session.exercises, exIdx, exercise, deps.lastTimes?.() ?? {})
+      if (!session || !swapped) return null
+      const updated = { ...session, exercises: swapped.exercises }
+      saveLocal(updated)
+      // A running rest follows its set, which may now stand in another row.
+      const resting = restExIdx == null || restSetIdx == null ? undefined : session.exercises[restExIdx]?.sets[restSetIdx]?.log_id
+      const to = resting ? findLogged(swapped.exercises, resting) : null
+      const gym: GymUiState = { phase: 'exercise', exIdx: swapped.at, setIdx: 0 }
+      saveGymUi(gym)
+      set({
+        session: updated, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx,
+        ...(to ? { restExIdx: to.exIdx, restSetIdx: to.setIdx } : CLEARED_REST),
+      })
+      return swapped.at
+    },
+
     // Sets are nested in their exercise, so they travel with it. The positional indices
     // that point into the list follow the exercise they belonged to: the gym screen keeps
     // showing the exercise it was on, and a running rest keeps counting for its own set.
@@ -787,7 +819,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       saveLocal(null)
       void storage.remove(GYM_UI_KEY)
       set({
-        session: null, gymOpen: false, gymPhase: 'overview', gymExIdx: 0, gymSetIdx: 0,
+        session: null, gymOpen: false, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0,
         ...CLEARED_REST,
       })
     },

@@ -168,17 +168,6 @@ export const RPE_CHOICES: readonly number[] = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 1
 // An RPE in the reader's notation (8.5 / 8,5). 0 or absent is unset: empty.
 export const formatRpe = (n: number | null | undefined): string => (n ? formatNumber(n, { decimals: 1 }) : '')
 
-// One value per exercise, 0..1: the share of its working sets completed (all of its sets when it
-// has only warm-ups). An exercise with no sets is 0, never NaN. Gym Mode draws one progress
-// segment from each.
-export function exerciseFractions(exercises: { sets: Tickable[] }[]): number[] {
-  return exercises.map(({ sets }) => {
-    const working = workingSets(sets)
-    const counted = working.length > 0 ? working : sets
-    return counted.length ? counted.filter((s) => s.completed).length / counted.length : 0
-  })
-}
-
 // Elapsed time for a running workout: h:mm:ss once past an hour, mm:ss below it.
 // Both parts are zero-padded — unlike fmtClock, which leaves the minute bare. That is
 // deliberate: this one sits in a fixed-width slot (the session pill, the active-workout

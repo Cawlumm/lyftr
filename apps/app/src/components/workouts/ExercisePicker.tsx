@@ -3,7 +3,7 @@ import { router, usePathname, type Href } from 'expo-router'
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, TextInput, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useStableCallback } from '../../hooks/useStableCallback'
-import { ArrowLeft, Dumbbell, Plus, Search } from '../ui/icons'
+import { ArrowLeft, Dumbbell, Plus, Search, X } from '../ui/icons'
 import { exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, hasEquipmentToShow, EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton } from '../ui'
 import { FIELD_FOCUS_RING, interactive, NO_INPUT_OUTLINE } from '../ui/interaction'
@@ -30,6 +30,8 @@ interface Props {
   subtitle?: string
   /** Offer "Create <query>" (and the caller's own exercises). Off for the merge target picker. */
   allowCreate?: boolean
+  /** Opens on this muscle's exercises only, with a chip that lifts it. */
+  muscle?: string
 }
 
 
@@ -109,12 +111,13 @@ type ListItem = Exercise | typeof CREATE_ITEM
 const CREATE_KEY = 'create'
 const itemKey = (e: ListItem) => ('createRow' in e ? CREATE_KEY : String(e.id))
 
-export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true }: Props) {
+export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle, allowCreate = true, muscle }: Props) {
   const select = useStableCallback(onSelect)
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [only, setOnly] = useState(muscle)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), EXERCISE_SEARCH_DEBOUNCE_MS)
@@ -128,9 +131,9 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   const fetcher = useCallback(
     (offset: number, limit: number) =>
       client.exerciseAPI
-        .list({ ...(debouncedQuery ? { q: debouncedQuery } : {}), page: offset / limit + 1 })
+        .list({ ...(debouncedQuery ? { q: debouncedQuery } : {}), ...(only ? { muscle_group: only } : {}), page: offset / limit + 1 })
         .then((data) => data ?? []),
-    [debouncedQuery]
+    [debouncedQuery, only]
   )
 
   const {
@@ -138,14 +141,14 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
   } = useServerInfiniteList<Exercise>({
     fetcher,
     pageSize: EXERCISE_PAGE_SIZE,
-    deps: [debouncedQuery],
+    deps: [debouncedQuery, only],
   })
 
   const available = exercises.filter((e) => !selectedIds.includes(e.id))
 
   // All of yours, as the server caps them (stores.MaxCustomExercises): the merge target is picked
   // from this list, and one past a cut would be reachable only by searching for it.
-  const mine = useMyExercises({ q: debouncedQuery }, MAX_CUSTOM_EXERCISES)
+  const mine = useMyExercises({ q: debouncedQuery, muscle_group: only }, MAX_CUSTOM_EXERCISES)
   // Your own exercises are listed even where Create is not offered: merging one duplicate of
   // yours into another is the commonest merge there is.
   const myRows = useMemo(
@@ -234,6 +237,19 @@ export function ExercisePicker({ selectedIds, onSelect, onClose, title, subtitle
             />
           </View>
         </View>
+
+        {only ? (
+          <Pressable
+            testID="exercise-picker-muscle"
+            onPress={() => setOnly(undefined)}
+            accessibilityRole="button"
+            accessibilityLabel={`${muscleChipLabel(only)}. ${t('exercises.picker.allMuscles')}`}
+            className="ml-4 mt-2 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-surface-border bg-surface-muted px-4 active:opacity-70"
+          >
+            <AppText variant="bodySemibold" className="capitalize">{muscleChipLabel(only)}</AppText>
+            <X size={16} color={colors.txMuted} />
+          </Pressable>
+        ) : null}
 
         {/* List */}
         {initialLoading ? (
