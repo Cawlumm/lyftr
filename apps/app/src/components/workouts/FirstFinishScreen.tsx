@@ -10,7 +10,8 @@ import { AuthFrame } from '../auth/AuthFrame'
 import { AppText, Button } from '../ui'
 import { ChevronRight, Smartphone, TrendingUp } from '../ui/icons'
 import { PRESS, interactive } from '../ui/interaction'
-import { MascotLift } from './MascotLift'
+import { Arrive, LayerContext, type Layer } from '../ui/Arrive'
+import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLift'
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -20,6 +21,9 @@ function Stat({ value, label }: { value: string; label: string }) {
     </View>
   )
 }
+
+// Everything is readable, and Done works, while the bar is still on its way.
+const OPENS: Layer = { leaving: false, dir: 1, quiet: false, arrives: true, delay: 30, keepsChrome: true }
 
 const CARD = 'rounded-[20px] border border-surface-border bg-surface-raised'
 
@@ -43,6 +47,8 @@ function Finished({ finish }: { finish: FirstFinish }) {
   }, [outcome])
   const review = finish.progression && finish.progression.count > 0 ? finish.progression : null
 
+  const drive = useDrive()
+  const falling = useFalling()
   const done = () => router.dismissTo('/')
   // Over Home, so Back from the plan lands there and not on this screen.
   const openReview = (programId: number) => {
@@ -51,56 +57,65 @@ function Finished({ finish }: { finish: FirstFinish }) {
   }
 
   return (
-    <AuthFrame hero>
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 28, paddingBottom: 16 }}>
-        <MascotLift />
-        <AppText variant="title" headingLevel={1} className="mt-3 text-center text-[32px] leading-[38px]" style={{ letterSpacing: -0.6 }}>
-          {t(share === 'some' ? 'workouts.finished.titleStart' : 'workouts.finished.title')}
-        </AppText>
-        <AppText variant="body" color="secondary" className="mb-5 mt-1.5 text-center leading-[22px]">
-          {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
-        </AppText>
-        <View className={`${CARD} flex-row py-3.5`}>
-          <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} />
-          <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
-          <Stat value={minutes > 0 ? formatNumber(minutes) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
+    <LayerContext.Provider value={OPENS}>
+      <AuthFrame hero>
+        <FallingBar falling={falling} />
+        <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 28, paddingBottom: 16 }}>
+          <MascotLift drive={drive} falling={falling} />
+          <Arrive at={0}><Driven drive={drive} share={1} swells>
+            <AppText variant="title" headingLevel={1} className="mt-3 text-center text-[32px] leading-[38px]" style={{ letterSpacing: -0.6 }}>
+              {t(share === 'some' ? 'workouts.finished.titleStart' : 'workouts.finished.title')}
+            </AppText>
+          </Driven></Arrive>
+          <Arrive at={1}><Driven drive={drive} share={0.75}>
+            <AppText variant="body" color="secondary" className="mb-5 mt-1.5 text-center leading-[22px]">
+              {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
+            </AppText>
+            <View className={`${CARD} flex-row py-3.5`}>
+              <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} />
+              <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
+              <Stat value={minutes > 0 ? formatNumber(minutes) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
+            </View>
+          </Driven></Arrive>
+          <Arrive at={2}><Driven drive={drive} share={0.5}>
+            {next ? (
+              <View className={`${CARD} mt-3.5 p-4`} testID="finish-next">
+                <AppText variant="caption" color="secondary" className="font-sans-bold">{t('workouts.finished.nextUp')}</AppText>
+                <View className="mt-1 flex-row flex-wrap items-center justify-between gap-x-3">
+                  <AppText variant="heading" headingLevel={2} className="shrink text-[19px] leading-[25px]">{finish.nextDayName ?? t('workouts.finished.nextWorkout')}</AppText>
+                  <AppText variant="bodySemibold" style={{ color: accent }}>{upcomingDayLabel(next)}</AppText>
+                </View>
+                {rested ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.restHint')}</AppText> : null}
+              </View>
+            ) : null}
+            {review ? (
+              <Pressable
+                testID="finish-review"
+                accessibilityRole="button"
+                onPress={() => openReview(review.program_id)}
+                className={`${CARD} mt-3.5 flex-row items-center gap-3 px-4 py-3 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
+              >
+                <TrendingUp size={20} color={accent} />
+                <View className="min-w-0 flex-1">
+                  <AppText variant="bodySemibold">{t('workouts.finished.review')}</AppText>
+                  <AppText variant="caption" color="secondary" className="text-[13px] leading-[19px]">{t('workouts.finished.reviewCount', { count: review.count })}</AppText>
+                </View>
+                <ChevronRight size={18} color={colors.txMuted} />
+              </Pressable>
+            ) : null}
+            {queued ? (
+              <View className="mt-3.5 flex-row items-start gap-2.5 px-1" role="status" testID="finish-queued">
+                <Smartphone size={18} color={colors.txMuted} />
+                <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`}</AppText>
+              </View>
+            ) : null}
+          </Driven></Arrive>
+        </ScrollView>
+        <View className="pb-5 pt-2">
+          <Button size="pill" title={t('common.done')} onPress={done} />
         </View>
-        {next ? (
-          <View className={`${CARD} mt-3.5 p-4`} testID="finish-next">
-            <AppText variant="caption" color="secondary" className="font-sans-bold">{t('workouts.finished.nextUp')}</AppText>
-            <View className="mt-1 flex-row flex-wrap items-center justify-between gap-x-3">
-              <AppText variant="heading" headingLevel={2} className="shrink text-[19px] leading-[25px]">{finish.nextDayName ?? t('workouts.finished.nextWorkout')}</AppText>
-              <AppText variant="bodySemibold" style={{ color: accent }}>{upcomingDayLabel(next)}</AppText>
-            </View>
-            {rested ? <AppText variant="caption" color="secondary" className="mt-0.5 text-[13px] leading-[19px]">{t('workouts.finished.restHint')}</AppText> : null}
-          </View>
-        ) : null}
-        {review ? (
-          <Pressable
-            testID="finish-review"
-            accessibilityRole="button"
-            onPress={() => openReview(review.program_id)}
-            className={`${CARD} mt-3.5 flex-row items-center gap-3 px-4 py-3 ${PRESS.card} ${interactive('hover:bg-surface-muted')}`}
-          >
-            <TrendingUp size={20} color={accent} />
-            <View className="min-w-0 flex-1">
-              <AppText variant="bodySemibold">{t('workouts.finished.review')}</AppText>
-              <AppText variant="caption" color="secondary" className="text-[13px] leading-[19px]">{t('workouts.finished.reviewCount', { count: review.count })}</AppText>
-            </View>
-            <ChevronRight size={18} color={colors.txMuted} />
-          </Pressable>
-        ) : null}
-        {queued ? (
-          <View className="mt-3.5 flex-row items-start gap-2.5 px-1" role="status" testID="finish-queued">
-            <Smartphone size={18} color={colors.txMuted} />
-            <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`}</AppText>
-          </View>
-        ) : null}
-      </ScrollView>
-      <View className="pb-5 pt-2">
-        <Button size="pill" title={t('common.done')} onPress={done} />
-      </View>
-    </AuthFrame>
+      </AuthFrame>
+    </LayerContext.Provider>
   )
 }
 

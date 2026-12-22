@@ -20,6 +20,10 @@ const PART_COLOR = [COLORS.bright, COLORS.dark, COLORS.pale] as const
 const SHINE = 0.45
 // How far each part drifts out when they float, icon units.
 const DRIFT = [2, 4.5, 2] as const
+// The bar in the mascot's hands (ui/brand/liftFrames), measured from its first picture: how far out each
+// part sits, icon units, and how much smaller it is.
+const HELD_OUT = [8.5, 4.9, 8.5] as const
+const HELD_SIZE = 0.56
 
 function partBox(part: PartIndex, side: Side) {
   const g = BAR_PARTS[part]
@@ -47,7 +51,7 @@ function Piece({ index, bar, muted }: { index: number; bar: BarValues; muted: st
       ],
     }
   })
-  const ink = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(bar.grey.value, [0, 1], [bar.pale.value > 0.5 ? COLORS.pale : COLORS.navy, muted]) }))
+  const ink = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(bar.grey.value, [0, 1], [interpolateColor(bar.pale.value, [0, 1], [COLORS.navy, COLORS.pale]), muted]) }))
   const round = (BAR_THICKNESS / 2) * UNIT
   // Only the two outer ends are longer, so every piece turns about the middle of its own stretch.
   return (
@@ -82,7 +86,8 @@ function Part({ part, side, bar, isDark }: { part: PartIndex; side: Side; bar: B
   const style = useAnimatedStyle(() => {
     const landed = side < 0 ? LYFTR_BAR.flight.leftLands : 1
     let o = kind.value === 2 || (kind.value === 1 && p.value >= landed) ? opacity.value : 0
-    let x = side * bar.apart.value * DRIFT[part]
+    const held = bar.held.value
+    let x = side * (bar.apart.value * DRIFT[part] + held * HELD_OUT[part])
     let y = (bar.bend.value - bar.bendRest.value) * LYFTR_BAR.bend.ride - bar.apart.value * 2
     let turn = 0
     const t = bar.shed.value
@@ -92,7 +97,7 @@ function Part({ part, side, bar, isDark }: { part: PartIndex; side: Side; bar: B
       turn = side * 40 * t
       o = 1 - t * t * t
     }
-    return { opacity: o * (part === 2 ? SHINE : 1), transform: [{ translateX: x * UNIT }, { translateY: y * UNIT }, { rotate: `${turn}deg` }] }
+    return { opacity: o * (part === 2 ? SHINE : 1), transform: [{ translateX: x * UNIT }, { translateY: y * UNIT }, { rotate: `${turn}deg` }, { scale: 1 + (HELD_SIZE - 1) * held }] }
   })
   const slate = useAnimatedStyle(() => ({ opacity: Math.max(kind.value === 2 ? bar.slate.value : 0, bar.grey.value) }))
   return (

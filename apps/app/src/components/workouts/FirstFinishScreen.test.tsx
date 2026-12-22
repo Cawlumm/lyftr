@@ -3,6 +3,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { router } from 'expo-router'
 import { i18n, type ActiveSession, type OutboxEntry } from '@lyftr/shared'
 import { firstFinishOf, useFirstFinish } from '../../lib/firstFinish'
+import { haptic } from '../../lib/haptics'
 import { useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { FirstFinishScreen } from './FirstFinishScreen'
@@ -97,6 +98,25 @@ describe('FirstFinishScreen', () => {
     await act(async () => useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: 1, progression: { program_id: 5, program_name: 'P', count: 1 } }))
     expect(screen.getByText('1 set to check in your plan')).toBeTruthy()
     expect(useWorkoutOutcome.getState().outcome).toBeNull()
+  })
+
+  it('the bar lands, then he lifts it once his pictures are there, and again for a tap', async () => {
+    const landed = jest.spyOn(haptic, 'tap').mockImplementation(() => {})
+    const lockedOut = jest.spyOn(haptic, 'commit').mockImplementation(() => {})
+    // In steps, because each part of the move starts from what the one before it rendered.
+    const wait = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { jest.advanceTimersByTime(50) }) }
+    await show(session([true]))
+    await wait(400)
+    expect(landed).toHaveBeenCalledTimes(1)
+    await wait(1000)
+    expect(lockedOut).not.toHaveBeenCalled()
+    // One that never loads does not leave him standing there.
+    await wait(2500)
+    expect(lockedOut).toHaveBeenCalledTimes(1)
+    await fireEvent.press(screen.getByTestId('mascot-lift'))
+    expect(landed).toHaveBeenCalledTimes(2)
+    await wait(1000)
+    expect(lockedOut).toHaveBeenCalledTimes(1)
   })
 
   it('goes Home when opened by its address', async () => {

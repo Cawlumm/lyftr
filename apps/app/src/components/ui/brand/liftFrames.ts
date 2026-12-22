@@ -35,3 +35,7 @@ export const LIFT = [0, 140, 220, 300, 380, 430, 480, 530, 575, 615, 655, 700, 7
 export const PUMP = [70, 140, 210, 280, 350, 440, 540] as const
 /** Shares of the picture's side: the bounds of every frame together, and the ground he stands on. */
 export const LIFT_BOX = { left: 0.031, right: 0.969, top: 0.039, feet: 0.907, lockoutMs: 770 } as const
+/** The bar in the first frame, where he has just taken hold of it: the plates' centre, and how long it is. */
+export const LIFT_BAR = { x: 0.5, y: 0.725, width: 0.93, bend: 0.55 } as const
+/** And at the top of the lift. */
+export const LIFT_TOP = { x: 0.5, y: 0.22 } as const

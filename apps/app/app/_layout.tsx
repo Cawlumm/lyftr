@@ -61,7 +61,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 // navigates out of itself. Sibling groups, not nested ones: each carries its own redirectTo.
 // Its last screen can start the first workout; the session is then already in the store when the
 // guard flips, and the redirect opens it instead of Home.
-// Onboarding opens with a move of its own out of the sign-up screen, so nothing slides under it.
+// These two open with a move of their own out of the screen before them, so nothing slides under it.
 const SWAP = 'none' as const
 
 function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: boolean; needsOnboarding: boolean; workoutRunning: boolean }) {
@@ -74,7 +74,7 @@ function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: bo
       <Stack.Protected guard={inApp} redirectTo={isAuthed ? '/onboarding' : '/welcome'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="year-review" />
-        <Stack.Screen name="workout-done" />
+        <Stack.Screen name="workout-done" options={{ animation: SWAP }} />
       </Stack.Protected>
       <Stack.Protected guard={isAuthed && needsOnboarding} redirectTo={workoutRunning ? '/workouts/active' : '/'}>
         <Stack.Screen name="onboarding" options={{ animation: SWAP }} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react'
 import { View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { exerciseDone, setProgress, type ActiveSessionExercise } from '@lyftr/shared'
@@ -9,6 +9,7 @@ import { useTheme } from '../../theme/useTheme'
 import { LyftrBar } from '../ui/lyftrBar/LyftrBar'
 import { BAR_LENGTH, UNIT, type PartIndex } from '../ui/lyftrBar/shape'
 import { useLyftrBar } from '../ui/lyftrBar/useLyftrBar'
+import { barGone, keepBarSpot } from './barSpot'
 
 // What moves when a set is ticked. Every piece starts from wherever the last one left it, so ticking
 // fast never waits for, or stacks up, anything.
@@ -80,7 +81,7 @@ const loadOf = (sets: Sets): number => {
   return total > 0 ? done / total : exerciseDone(sets) ? 1 : 0
 }
 // However many sets there are, the last one completes the bar.
-const partOn = (part: PartIndex, load: number) => load * 3 + 1e-6 >= part + 1
+export const partOn = (part: PartIndex, load: number) => load * 3 + 1e-6 >= part + 1
 
 const SCALE = M.bar.width / BAR_LENGTH / UNIT
 const BOX = { width: M.bar.width + 6, height: 36 }
@@ -123,8 +124,18 @@ export function SetsBar({ id, sets }: { id: string | number; sets: Sets }) {
     else bar.dip.value = withSequence(withTiming(M.bar.dip, { duration: M.bar.dipInMs, easing: outQuad }), withTiming(0, { duration: M.bar.dipOutMs, easing: outQuad }))
   })
 
+  // For the page that follows the workout. It is in a heading that does not scroll, so where it was
+  // laid out is where it is.
+  const node = useRef<ComponentRef<typeof View>>(null)
+  const keep = useCallback(() => {
+    const r = (node.current as { getBoundingClientRect?: () => { x: number; y: number; width: number; height: number } } | null)?.getBoundingClientRect?.()
+    if (r?.width) keepBarSpot({ x: r.x + r.width / 2, y: r.y + r.height / 2, scale: SCALE, load })
+  }, [load])
+  useEffect(keep, [keep])
+  useLayoutEffect(() => barGone, [])
+
   return (
-    <View testID="sets-bar" style={BOX} pointerEvents="none">
+    <View ref={node} collapsable={false} onLayout={keep} testID="sets-bar" style={BOX} pointerEvents="none">
       <LyftrBar bar={bar} outlineScale={SCALE} small />
     </View>
   )

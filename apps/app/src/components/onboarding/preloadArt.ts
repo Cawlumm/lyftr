@@ -63,9 +63,12 @@ export async function preloadObjects(keys: readonly ObjectKey[]): Promise<void> 
   await Promise.all([...new Set(keys)].map((k) => preloadOne(`object:${k}`, OBJECT_IMAGES[k])))
 }
 
-export async function preloadPlates(): Promise<void> {
-  await Promise.all(PLATE_FACES.map((src, i) => preloadOne(`plate:${i}`, src)))
+/** Any set of pictures, `name` telling it from the others. */
+export async function preloadPictures(name: string, sources: readonly ImageSourcePropType[]): Promise<void> {
+  await Promise.all(sources.map((src, i) => preloadOne(`${name}:${i}`, src)))
 }
+
+export const preloadPlates = () => preloadPictures('plate', PLATE_FACES)
 
 /** Test seam: forget what has been warmed. */
 export function resetPreloadArt(): void {

@@ -17,3 +17,11 @@ export const preloadHome = () => {
   quietly(() => import('../../app/(tabs)/_layout'))
   quietly(() => import('../../app/(tabs)/index'))
 }
+
+export const preloadFirstFinish = () => {
+  quietly(() => import('../../app/workout-done'))
+  quietly(async () => {
+    const [{ LIFT_FRAMES }, { preloadPictures }] = await Promise.all([import('../components/ui/brand/liftFrames'), import('../components/onboarding/preloadArt')])
+    await preloadPictures('lift', LIFT_FRAMES)
+  })
+}

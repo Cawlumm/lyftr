@@ -3,6 +3,8 @@ import * as Haptics from 'expo-haptics'
 import { useSessionKeepAwake } from '../../lib/keepAwake'
 import { KeepAwakeNotice, publishKeepAwake } from './KeepAwakeNotice'
 import { useWorkoutSession } from '../../lib/lyftr'
+import { preloadFirstFinish } from '../../lib/preloadRoutes'
+import { useSessionLifter } from '../../lib/useSessionLifter'
 import { useRestTimer } from '../../hooks/useRestTimer'
 import { SessionPill } from './SessionPill'
 
@@ -37,6 +39,10 @@ export function WorkoutSessionLayer() {
   // this can be unavailable (plain HTTP), in which case the user is told once per session.
   const screenMaySleep = useSessionKeepAwake(hasSession)
   useEffect(() => { publishKeepAwake(hasSession, screenMaySleep) }, [hasSession, screenMaySleep])
+
+  // An account's first workout ends on a screen of its own, with pictures that have to be there.
+  const { firstWorkout } = useSessionLifter()
+  useEffect(() => { if (hasSession && firstWorkout) preloadFirstFinish() }, [hasSession, firstWorkout])
 
   return (
     <>

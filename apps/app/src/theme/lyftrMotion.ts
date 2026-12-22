@@ -105,3 +105,18 @@ export const SET_MOTION = {
   // The last set of an exercise.
   hop: { px: 9, upMs: 130, downMs: 110 },
 } as const
+
+// The first workout done: the bar from the workout drops in, he comes up behind it with his hands on
+// it, and lifts. The lift itself is pictures on their own clock (ui/brand/liftFrames), and the page
+// follows it: `sinkAt` and `driveAt` are times on that clock.
+export const FINISH_MOTION = {
+  fall: { x: spring(190, 22), scale: spring(170, 18), upMs: 90, upPx: 14, downMs: 230 },
+  land: { dip: 5, dipInMs: 45, dipOutMs: 120, whip: 0.45, whipMs: 60 },
+  // He rises from behind the bar, which hides where he comes from; then his own bar takes over.
+  rise: { from: 0.3, spring: spring(330, 19), fadeMs: 50, swapAt: 130, swapMs: 70 },
+  /** From the landing to the lift's first picture. */
+  liftAfter: 200,
+  drive: { sinkAt: 260, sinkMs: 240, sink: 5, driveAt: 545, upMs: 190, up: -14, spring: spring(250, 12), /** A tap for one more. */ pump: { sinkAt: 40, driveAt: 190, share: 0.5 } },
+  swell: { by: 0.1, spring: spring(300, 13) },
+  sparkMs: 440,
+} as const
