@@ -37,3 +37,18 @@ it('lays a month out from Monday', () => {
   expect(cells).toHaveLength(32)
   expect(monthBefore('2027-01')).toBe('2026-12')
 })
+
+it('counts a finished set by what it holds, whatever the exercise asks for now', () => {
+  const set = (more: object) => ({ set_number: 1, reps: 0, weight: 0, duration: 0, distance: 0, ...more })
+  const row = rowOfWorkout({
+    id: 1, name: 'W', started_at: '2026-04-25T10:00:00Z', tz_offset_minutes: 0, duration: 0,
+    exercises: [
+      { exercise_id: 1, exercise: { tracking_type: 'time' }, sets: [set({ reps: 5, weight: 100 })] },
+      { exercise_id: 2, exercise: { tracking_type: 'weight_reps' }, sets: [set({ duration: 60 })] },
+      { exercise_id: 3, exercise: { tracking_type: 'reps' }, sets: [set({ distance: 400, duration: 90 })] },
+    ],
+  } as never)
+  expect(row.exercises).toEqual([{ exercise_id: 1, sets: 1 }])
+  expect(row.holds).toEqual([{ exercise_id: 2, sets: 1 }])
+  expect(row.cardio_meters).toBe(400)
+})

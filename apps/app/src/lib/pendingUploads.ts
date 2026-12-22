@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { apiErrorMessage, i18n, type AnyOutboxEntry, type FoodLog, type FoodOutboxEntry, type LogOutboxEntry, type OutboxEntry, type Workout, type WeightLog, type WeightOutboxEntry } from '@lyftr/shared'
-import { useAuthStore, useLogOutbox, useServerStore, useWorkoutOutbox } from './lyftr'
+import { editQueues, useAuthStore, useLogOutbox, useServerStore, useWorkoutOutbox } from './lyftr'
 
 // The signed-in person's queued workouts, newest start first. Another account's entries stay
 // on the device but are never shown here.
@@ -33,12 +33,17 @@ export function useLogUploads(): LogOutboxEntry[] {
   return useMemo(() => entries.filter((e) => e.user_id === userId), [entries, userId])
 }
 
-// Both queues: what the backoff timer waits on and what signing out warns about.
+// Both queues and the changes to programs and workouts: what the backoff timer waits on and what
+// signing out warns about.
 export function useUploadCounts() {
+  const edits = useSyncExternalStore(editQueues.subscribe, editQueues.pending, editQueues.pending)
   const workouts = usePendingUploads()
   const logs = useLogUploads()
   const serverUrl = useServerStore((s) => s.serverUrl)
-  return useMemo(() => countUploads([...workouts, ...logs], serverUrl), [workouts, logs, serverUrl])
+  return useMemo(() => {
+    const { waiting, needsFix } = countUploads([...workouts, ...logs], serverUrl)
+    return { waiting: waiting + edits, needsFix }
+  }, [workouts, logs, serverUrl, edits])
 }
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)

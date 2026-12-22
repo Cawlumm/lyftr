@@ -25,14 +25,26 @@ export type WorkoutChange =
   | { t: 'rows'; rows: { key: string; group: number | null }[] }
   | { t: 'exercise'; ex: string; patch: { notes?: string; rest_seconds?: number } }
 
-export const editableWorkout = (w: Workout): EditableWorkout => ({
+/** `held`: the copy already open, whose rows keep the keys a change may be naming them by: by id,
+ *  and by place where a save of the whole workout gave a row a new one. */
+export const editableWorkout = (w: Workout, held?: EditableWorkout): EditableWorkout => ({
   ...w,
-  exercises: (w.exercises ?? []).map((ex, i) => ({
-    ...ex,
-    key: `e${ex.id ?? i}`,
-    sets: (ex.sets ?? []).map((s, j) => ({ ...s, key: `s${s.id ?? `${i}.${j}`}` })),
-  })),
+  exercises: (w.exercises ?? []).map((ex, i) => {
+    const was = held?.exercises.find((e) => e.id === ex.id)
+      ?? (held?.exercises[i]?.exercise_id === ex.exercise_id ? held.exercises[i] : undefined)
+    return {
+      ...ex,
+      key: was?.key ?? `e${ex.id ?? i}`,
+      sets: (ex.sets ?? []).map((s, j) => ({ ...s, key: (was?.sets.find((o) => o.id === s.id) ?? was?.sets[j])?.key ?? `s${s.id ?? `${i}.${j}`}` })),
+    }
+  }),
 })
+
+/** Whether `next` changes what `was` did. */
+export const sameWorkoutRow = (was: WorkoutChange, next: WorkoutChange): boolean => {
+  const at = (c: WorkoutChange) => [c.t === 'info' || c.t === 'rows' ? c.t : c.t === 'addExercise' ? c.row.key : c.ex, c.t === 'set' || c.t === 'removeSet' ? c.set : c.t === 'addSet' ? c.key : ''].join(':')
+  return at(was) === at(next)
+}
 
 const numbered = (sets: EditSet[]): EditSet[] => sets.map((s, i) => (s.set_number === i + 1 ? s : { ...s, set_number: i + 1 }))
 

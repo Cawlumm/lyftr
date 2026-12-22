@@ -198,4 +198,36 @@ describe('a program changed one part at a time', () => {
     await q.settled()
     expect(calls[0]).toEqual(['resolve', { accept: [10], dismiss: [] }])
   })
+
+  it.each([
+    ['exercise', (q: ReturnType<typeof queueOf>): [ProgramOp, ProgramOp] => {
+      const day = q.state().view.days[0].key
+      const add: ProgramOp = { t: 'addRows', day, rows: [{ key: 'new', client_id: 'new', exercise_id: 9, exercise: ex(9, 'E9') as never, sets: [{ key: 'n1', set_number: 1, target_reps: 10, target_weight: 0 }] }] }
+      return [add, { t: 'removeRows', day, rows: ['new'] }]
+    }],
+    ['day', (): [ProgramOp, ProgramOp] => {
+      const day = { key: 'd', client_id: 'd', order_index: 2, is_rest_day: false, name: 'Legs', exercises: [] }
+      return [{ t: 'addDay', day, at: 2 }, { t: 'removeDay', day: 'd' }]
+    }],
+  ])('gives back a new %s removed before it was sent', async (what, ops) => {
+    const { api, now } = fakeServer()
+    const real = api.addDay
+    const realAdd = api.addExercises
+    api.addDay = async () => { throw new Error('offline') }
+    api.addExercises = async () => { throw new Error('offline') }
+    const q = queueOf(api, true)
+    const [add, remove] = ops(q)
+    q.push(add)
+    const back = undoOfProgramOp(q.state().view, remove)!
+    q.push(remove)
+    q.push(back)
+    await q.settled()
+    api.addDay = real
+    api.addExercises = realAdd
+    q.retry()
+    await q.settled()
+    expect(q.state().pending).toBe(0)
+    if (what === 'day') expect(now().days.map((d) => d.name)).toEqual(['Push', 'Pull', 'Legs'])
+    else expect(now().days[0].exercises.map((r) => r.exercise_id)).toEqual([1, 2, 9])
+  })
 })

@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
 import { router } from 'expo-router'
-import { client, useSettingsStore, useWorkoutSession } from './lyftr'
-import { forgetWorkoutQueues } from '../components/workouts/finished/useWorkoutEdits'
+import { client, editQueues, useSettingsStore, useWorkoutSession } from './lyftr'
 import WorkoutDetail from '../../app/(tabs)/workouts/[id]'
 
 jest.mock('expo-router', () => ({
@@ -45,7 +44,7 @@ const heavier = async (label: RegExp) => {
 let updateSet: jest.SpyInstance
 beforeEach(async () => {
   jest.restoreAllMocks()
-  forgetWorkoutQueues()
+  editQueues.clear()
   mockInfo = { workout_edits: true }
   await i18n.changeLanguage('en')
   useWorkoutSession.setState({ session: null })
@@ -99,7 +98,7 @@ it('keeps a change on screen with no signal, says so, and sends it on Try again'
   updateSet.mockRejectedValueOnce(new Error('Network Error'))
   await show()
   await heavier(/^Set 1, 135 lb/)
-  expect(screen.getByText(/Your changes wait here while the app stays open/)).toBeTruthy()
+  expect(screen.getByText(/Your changes wait on this phone/)).toBeTruthy()
   expect(screen.getByRole('button', { name: /^Set 1, 140 lb/ })).toBeTruthy()
   await press('Try again')
   expect(updateSet).toHaveBeenCalledTimes(2)

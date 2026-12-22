@@ -78,6 +78,12 @@ export function FinishedWorkout({ id }: { id: number }) {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
 
+  const undoMade = useAsyncAction(async () => {
+    if (!made) return
+    await client.programAPI.removeDay(made.programId, made.dayId)
+    setMade(null)
+  }, t('common.saveFailed'))
+
   const remove = useAsyncAction(async () => {
     // What is on its way goes first; what waits for signal goes with the workout.
     await edits.settled()
@@ -305,9 +311,10 @@ export function FinishedWorkout({ id }: { id: number }) {
         contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: wide ? 32 + barInset : 72 }}
       >
         {edits.failure ? (
-          <Alert variant="error" size="compact" className="mb-3">
-            {apiErrorMessage(edits.failure, t('common.saveFailed'))}
-          </Alert>
+          <View className="mb-3">
+            <Alert variant="error" size="compact">{apiErrorMessage(edits.failure, t('common.saveFailed'))}</Alert>
+            <View className="flex-row justify-end"><TextLink title={t('common.close')} onPress={edits.dismiss} /></View>
+          </View>
         ) : null}
         {edits.waiting ? (
           <View className="mb-3">
@@ -316,12 +323,13 @@ export function FinishedWorkout({ id }: { id: number }) {
           </View>
         ) : null}
         {onlyOne ? <Alert variant="warning" size="compact" className="mb-3">{t('workouts.page.onlyExercise')}</Alert> : null}
+        {made && undoMade.error ? <Alert variant="error" size="compact" className="mb-3">{undoMade.error}</Alert> : null}
         {made ? (
           <View className="mb-3 flex-row items-center justify-between gap-3">
             <AppText variant="bodySemibold" className="min-w-0 flex-1" accessibilityLiveRegion="polite">{t('workouts.page.dayMade', { program: made.programName })}</AppText>
             <TextLink
               title={t('common.undo')}
-              onPress={() => { void client.programAPI.removeDay(made.programId, made.dayId).then(() => setMade(null), () => {}) }}
+              onPress={() => { void undoMade.run() }}
             />
           </View>
         ) : null}

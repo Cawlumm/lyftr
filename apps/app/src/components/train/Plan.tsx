@@ -147,10 +147,12 @@ export function Plan() {
           : waiting.more !== null && wUnit ? t('train.ready', { count: waiting.lifts, more: weightText(waiting.more, wUnit) })
             : t('train.readyMore', { count: waiting.lifts })}
       </AppText>
-      <TextLink
-        title={t(taken ? 'train.undo' : 'train.putOn')}
-        onPress={taken ? offer.undo : () => { haptic.commit(); offer.put({ programId: program.id, dayId: day.id!, setIds: waiting.setIds }) }}
-      />
+      {taken?.sent ? null : (
+        <TextLink
+          title={t(taken ? 'train.undo' : 'train.putOn')}
+          onPress={taken ? offer.undo : () => { haptic.commit(); offer.put({ programId: program.id, dayId: day.id!, setIds: waiting.setIds }) }}
+        />
+      )}
     </View>
   ) : null
 

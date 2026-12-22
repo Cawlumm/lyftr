@@ -23,9 +23,14 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
   const { height } = useWindowDimensions()
   const { colors, accent } = useTheme()
   const wUnit = weightShort(unit)
+  // A line for each different suggestion: sets offered other numbers are agreed to on their own.
   const rows = program.days.flatMap((d) => d.exercises).flatMap((r) => {
-    const sets = r.sets.filter((s) => s.suggested_reps != null)
-    return sets.length ? [{ row: r, sets }] : []
+    const lines = new Map<string, typeof r.sets>()
+    for (const s of r.sets.filter((x) => x.suggested_reps != null)) {
+      const offer = [s.target_reps, s.target_weight, s.suggested_reps, s.suggested_weight, s.suggested_is_pr].join()
+      lines.set(offer, [...(lines.get(offer) ?? []), s])
+    }
+    return [...lines].map(([offer, sets]) => ({ key: `${r.key}:${offer}`, row: r, sets }))
   })
   const resolve = (accept: string[], dismiss: string[]) => {
     onChange({ t: 'resolve', accept, dismiss })
@@ -38,7 +43,7 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
     <Sheet open={open && rows.length > 0} onClose={onClose} labelledBy={titleId}>
       <SheetHead title={t('programs.page.readyTitle')} titleId={titleId} onClose={onClose} closeLabel={t('programs.page.later')} />
       <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.6 }} contentContainerClassName="px-[22px]">
-        {rows.map(({ row, sets }) => {
+        {rows.map(({ key, row, sets }) => {
           const s = sets[0]
           const name = shortExerciseName(row.exercise?.name ?? '')
           const next = say(s.suggested_reps!, s.suggested_weight ?? s.target_weight)
@@ -46,7 +51,7 @@ export function SuggestSheet({ open, program, unit, onClose, onChange }: {
           const numbers = sets.map((x) => x.set_number).join(', ')
           const best = sets.some((x) => x.suggested_is_pr)
           return (
-            <View key={row.key} className="min-h-16 flex-row items-center gap-1 py-1">
+            <View key={key} className="min-h-16 flex-row items-center gap-1 py-1">
               {best ? <Image source={DISCS[CREAM]} accessible accessibilityLabel={t('programs.page.best')} alt={t('programs.page.best')} style={{ width: 28, height: 28, marginRight: 6 }} /> : null}
               <View className="min-w-0 flex-1">
                 <AppText variant="bodySemibold">{name}</AppText>

@@ -10,12 +10,15 @@ import { cleanupSeed } from './seedHelpers'
 const SEED_PROGRAM_NAME = 'Seeded Test Program'
 const SEED_SEARCH_PROGRAM_NAME = 'ZZZ E2E SearchTarget Program'
 const SUPERSET_PROGRAM_NAME = 'E2E Superset Program'
+// Plan offers its search from this many programs on.
+const SEARCH_FROM = 9
+const FILLER_NAME = 'E2E Filler Program'
 
 let programId: number
 let authToken: string
 
 const ours = (p: { name: string }) =>
-  p.name === SEED_PROGRAM_NAME || p.name === SEED_SEARCH_PROGRAM_NAME || p.name === SUPERSET_PROGRAM_NAME
+  p.name === SEED_PROGRAM_NAME || p.name === SEED_SEARCH_PROGRAM_NAME || p.name.startsWith(FILLER_NAME) || p.name === SUPERSET_PROGRAM_NAME
 
 test.describe('Programs', () => {
   test.beforeAll(async ({ request, workerAuth }) => {
@@ -34,6 +37,7 @@ test.describe('Programs', () => {
     }
     programId = await createProgram(SEED_PROGRAM_NAME, 'Created by E2E seed')
     await createProgram(SEED_SEARCH_PROGRAM_NAME, 'Created by E2E seed for search')
+    for (let i = 2; i < SEARCH_FROM; i++) await createProgram(`${FILLER_NAME} ${i}`, '')
   })
 
   test.afterAll(async ({ request }) => {

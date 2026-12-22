@@ -116,3 +116,12 @@ it('sends a new order, superset, rest or note with everything, having no request
   await sendWorkoutChange(a, moved, { t: 'exercise', ex: 'e1', patch: { rest_seconds: 45 } }, true)
   expect(a.update.mock.calls[1][1].exercises[1]).toMatchObject({ exercise_id: 11, rest_seconds: 45 })
 })
+
+it('keeps the keys of the copy already open when a read lands', () => {
+  const read = (first: number) => ({ id: 1, exercises: [{ id: first, exercise_id: 7, sets: [{ id: first + 1, set_number: 1, reps: 5, weight: 100 }] }] }) as never
+  const held = editableWorkout(read(10))
+  // A save of the whole workout gave every row a new id.
+  const again = editableWorkout(read(20), held)
+  expect(again.exercises[0].key).toBe(held.exercises[0].key)
+  expect(again.exercises[0].sets[0].key).toBe(held.exercises[0].sets[0].key)
+})

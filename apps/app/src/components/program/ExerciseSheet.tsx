@@ -1,8 +1,7 @@
 import { useId, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import {
-  displayToMeters, displayWeight, distanceUnitLabel, formatSet, liftKindOf, metersToDisplay, platesFor, resolveWeightLbs,
-  semanticInk, setInputs, trackingTypeOf, useTranslation, uuidV4, weightShort,
+  formatSet, liftKindOf, platesFor, semanticInk, trackingTypeOf, useTranslation, uuidV4, weightShort,
   type EditRow, type EditTarget, type RowPatch,
 } from '@lyftr/shared'
 import { AppText, Sheet, SheetHead } from '../ui'
@@ -10,20 +9,17 @@ import { Icon } from '../ui/Icon'
 import { List, Trash2, X } from '../ui/icons'
 import { interactive } from '../ui/interaction'
 import { NumberLine } from '../ui/NumberLine'
-import { numberRule, type NumberRule } from '../ui/numberLine'
+import { numberRule } from '../ui/numberLine'
 import { SheetBar } from '../ui/SheetBar'
 import { SheetPill } from '../ui/SheetPill'
 import { UnitQuestion } from '../settings/UnitQuestion'
+import { asked, LINES, SetLine, storedOf, textOf, useTyping, type Line, type Stored, type Typed } from '../workouts/setLines'
 import { useKept } from '../workouts/finished/useKept'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useUnitKnown } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 
-const TIME_RULE: NumberRule = { step: 5, min: 0, max: 86400, mode: 'clock' }
-const DISTANCE_RULE: NumberRule = { step: 0.1, min: 0, max: 620, mode: 'decimal' }
-type Line = 'weight' | 'reps' | 'duration' | 'distance'
-type Draft = { set: EditTarget } & Record<Line, string>
-const LINES: readonly Line[] = ['weight', 'reps', 'duration', 'distance']
+type Draft = { set: EditTarget; typed: Typed }
 
 interface Props {
   row: EditRow | null
@@ -52,36 +48,31 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const restOn = settings.rest_enabled ?? true
   const { isDark, colors } = useTheme()
   const { height } = useWindowDimensions()
-  const has = setInputs(trackingTypeOf(row.exercise))
-
-  const draft = (set: EditTarget): Draft => ({
-    set,
-    weight: String(displayWeight(set.target_weight, unit)),
-    reps: String(set.target_reps),
-    duration: String(set.target_duration ?? 0),
-    distance: String(Math.round(metersToDisplay(set.target_distance ?? 0, unit) * 100) / 100),
-  })
-  // What each line starts as; one left alone is not sent, so nothing is re-rounded.
-  const [start] = useState(() => ({ drafts: row.sets.map(draft), unit, rest: String(row.rest_seconds ?? 0) }))
-  const [drafts, setDrafts] = useState(start.drafts)
-  const [rest, setRest] = useState(start.rest)
-  const same = (list: Draft[]) => list.every((d) => LINES.every((l) => d[l] === list[0][l]))
-  const [each, setEach] = useState(() => !same(start.drafts))
+  const storedFor = (set: EditTarget): Stored => ({ weight: set.target_weight, reps: set.target_reps, duration: set.target_duration ?? 0, distance: set.target_distance ?? 0 })
+  const ask = asked(trackingTypeOf(row.exercise), row.sets.map(storedFor))
+  const [start] = useState(() => String(row.rest_seconds ?? 0))
+  const [drafts, setDrafts] = useState<Draft[]>(() => row.sets.map((set) => ({ set, typed: {} })))
+  const [rest, setRest] = useState(start)
+  const same = (list: Draft[]) => list.every((d) => LINES.every((l) => storedOf(l, storedFor(d.set)[l], d.typed) === storedOf(l, storedFor(list[0].set)[l], list[0].typed)))
+  const [each, setEach] = useState(() => !same(drafts))
   const [at, setAt] = useState(0)
-  const [typing, setTyping] = useState<Line | 'sets' | 'rest' | null>(null)
+  const { typing, setTyping, on } = useTyping<Line | 'sets' | 'rest'>()
   const shown = drafts[Math.min(at, drafts.length - 1)]
 
+  const values = (d: Draft): Stored => {
+    const stored = storedFor(d.set)
+    return Object.fromEntries(LINES.map((l) => [l, storedOf(l, stored[l], d.typed)])) as Stored
+  }
   const sets = (): EditTarget[] => drafts.map((d) => {
-    const was = draft(d.set)
-    const out = { ...d.set }
-    // A unit corrected under the sheet makes what was typed another weight: keep the stored one.
-    if (known && start.unit === unit) {
-      if (has.weight && d.weight !== was.weight) out.target_weight = resolveWeightLbs(d.weight || '0', d.set.target_weight, unit)
-      if (has.distance && d.distance !== was.distance) out.target_distance = displayToMeters(parseFloat(d.distance) || 0, unit)
+    const v = values(d)
+    const stored = storedFor(d.set)
+    return {
+      ...d.set,
+      ...(v.weight !== stored.weight ? { target_weight: v.weight } : {}),
+      ...(v.reps !== stored.reps ? { target_reps: v.reps } : {}),
+      ...(v.duration !== stored.duration ? { target_duration: v.duration } : {}),
+      ...(v.distance !== stored.distance ? { target_distance: v.distance } : {}),
     }
-    if (has.reps && d.reps !== was.reps) out.target_reps = Math.round(Number(d.reps) || 0)
-    if (has.duration && d.duration !== was.duration) out.target_duration = Math.round(Number(d.duration) || 0)
-    return out
   })
   const patch = (): RowPatch => {
     const next = sets()
@@ -90,7 +81,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
       || s.target_duration !== row.sets[i].target_duration || s.target_distance !== row.sets[i].target_distance)
     return {
       ...(changed ? { sets: next } : {}),
-      ...(rest !== start.rest ? { rest_seconds: Math.round(Number(rest) || 0) } : {}),
+      ...(rest !== start ? { rest_seconds: Math.round(Number(rest) || 0) } : {}),
     }
   }
   const save = () => {
@@ -103,56 +94,56 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const fresh = (from: Draft): Draft => {
     const key = uuidV4()
     const { id: _id, suggested_reps: _r, suggested_weight: _w, suggested_is_pr: _p, ...targets } = from.set
-    return { ...from, set: { ...targets, key } }
+    return { set: { ...targets, key }, typed: from.typed }
   }
   const count = (n: number) => setDrafts((list) => (n <= list.length ? list.slice(0, Math.max(1, n)) : [...list, ...Array.from({ length: n - list.length }, () => fresh(list[list.length - 1]))]))
-  const write = (line: Line, value: string) => setDrafts((list) => list.map((d, i) => (!each || i === Math.min(at, list.length - 1) ? { ...d, [line]: value } : d)))
+  const write = (line: Line, text: string) => setDrafts((list) => list.map((d, i) => (!each || i === Math.min(at, list.length - 1) ? { ...d, typed: { ...d.typed, [line]: { text, unit } } } : d)))
+  // Back to one target: every set takes the one being looked at.
+  const oneTarget = () => {
+    const v = values(shown)
+    const text = (l: Line) => ({ text: textOf(l, v[l], {}, unit), unit })
+    setDrafts((list) => list.map((d) => ({ ...d, typed: Object.fromEntries(LINES.filter((l) => values(d)[l] !== v[l]).map((l) => [l, text(l)])) as Typed })))
+  }
 
-  const number = (line: Line, rule: NumberRule, name: string, label: string, locked: boolean) => (
-    <NumberLine
-      key={`${line}:${each ? shown.set.key : 'all'}`}
-      rule={rule}
-      value={shown[line]}
-      onChange={(next) => write(line, next)}
-      name={name}
-      unit={label}
-      locked={locked}
-      typing={typing === line}
-      onTypingChange={(on) => setTyping(on ? line : null)}
-      size={line === 'weight' || line === 'distance' ? 54 : 32}
-    />
-  )
   const gear = row.exercise?.equipment
-  const lines = [
-    has.weight ? number('weight', numberRule('weight', { unit, equipment: gear }), t('common.weightName'), weightShort(unit), !known) : null,
-    has.distance ? number('distance', { ...DISTANCE_RULE, max: unit === 'kg' ? 1000 : DISTANCE_RULE.max }, t('workouts.page.distanceName'), distanceUnitLabel(unit), !known) : null,
-  ]
-  const counts = [
-    has.reps ? number('reps', numberRule('reps'), t('workouts.page.repsName'), t('workouts.page.reps'), false) : null,
-    has.duration ? number('duration', TIME_RULE, t('workouts.page.timeName'), t('workouts.page.time'), false) : null,
-  ]
-  const spoken = (d: Draft) => formatSet(
-    { reps: Number(d.reps), weight: known ? resolveWeightLbs(d.weight || '0', d.set.target_weight, unit) : 0, duration: Number(d.duration), distance: displayToMeters(parseFloat(d.distance) || 0, unit) },
-    { unit: weightShort(unit), t: t as never },
-  )
+  const number = (l: Line) => (ask[l] ? (
+    <SetLine
+      key={`${l}:${each ? shown.set.key : 'all'}`}
+      line={l}
+      value={textOf(l, storedFor(shown.set)[l], shown.typed, unit)}
+      onChange={(next) => write(l, next)}
+      unit={unit}
+      equipment={gear}
+      locked={(l === 'weight' || l === 'distance') && !known}
+      typing={typing === l}
+      onTypingChange={on(l)}
+    />
+  ) : null)
+  const lines = [number('weight'), number('distance')]
+  const counts = [number('reps'), number('duration')]
+  const spoken = (d: Draft) => {
+    const v = values(d)
+    return formatSet({ ...v, weight: known ? v.weight : 0 }, { unit: weightShort(unit), t: t as never })
+  }
   const setsRule = numberRule('sets')
   const restRule = numberRule('rest')
-  const typingSets = (on: boolean) => setTyping(on ? 'sets' : null)
-  const typingRest = (on: boolean) => setTyping(on ? 'rest' : null)
+  const typingSets = on('sets')
+  const typingRest = on('rest')
   const typingThere = (line: 'sets' | 'rest') => typing === line
   const atSets = typingThere('sets')
   const atRest = typingThere('rest')
+  const barWeight = parseFloat(textOf('weight', storedFor(shown.set).weight, shown.typed, unit)) || 0
   const danger = semanticInk[isDark ? 'dark' : 'light'].error
   const name = row.exercise?.name ?? t('workouts.form.exerciseFallback')
 
   return (
     <Sheet open={open} onClose={done} haptic="selection" labelledBy={titleId}>
-      {!known && (has.weight || has.distance) ? <UnitQuestion titleId={titleId} /> : (
+      {!known && (ask.weight || ask.distance) ? <UnitQuestion titleId={titleId} /> : (
         <>
           <SheetHead title={name} titleId={titleId} onClose={typing ? () => setTyping(null) : done} closeLabel={t('common.done')} />
           <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {has.weight && known && unit && liftKindOf(gear) === 'bar' ? (
-              <SheetBar weight={parseFloat(shown.weight) || 0} unit={unit === 'kg' ? 'kg' : 'lbs'} plates={platesFor(unit === 'kg' ? 'kg' : 'lbs', settings)} />
+            {ask.weight && known && unit && liftKindOf(gear) === 'bar' ? (
+              <SheetBar weight={barWeight} unit={unit === 'kg' ? 'kg' : 'lbs'} plates={platesFor(unit === 'kg' ? 'kg' : 'lbs', settings)} />
             ) : null}
             {each ? (
               <View className="px-[22px] pb-1">
@@ -216,8 +207,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
-                    // Back to one target: every set takes the one being looked at.
-                    if (each) setDrafts((list) => list.map((d) => ({ ...d, weight: shown.weight, reps: shown.reps, duration: shown.duration, distance: shown.distance })))
+                    if (each) oneTarget()
                     setEach(!each)
                   }}
                   className={`min-h-11 flex-row items-center justify-center gap-2 active:opacity-60 ${interactive('hover:opacity-70')}`}

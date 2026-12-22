@@ -30,11 +30,17 @@ export function DiscFace({ best, size, top, bottom }: { best: boolean; size: num
   )
 }
 
+// What a plate says is by what the set holds; the type speaks only for one that holds nothing yet.
+function held(set: EditSet, type: TrackingType) {
+  const has = { weight: set.weight > 0, reps: set.reps >= 1, duration: (set.duration ?? 0) > 0, distance: (set.distance ?? 0) > 0 }
+  return has.weight || has.reps || has.duration || has.distance ? has : setInputs(type)
+}
+
 /** A set in words, for a screen reader and for where a plate would say nothing. */
 export function useSetWords(unit: string) {
   const { t } = useTranslation()
   return (set: EditSet, type: TrackingType) => {
-    const has = setInputs(type)
+    const has = held(set, type)
     const weight = has.weight && set.weight > 0 ? (unit ? `${formatNumber(displayWeight(set.weight, unit))} ${unit}` : '—') : ''
     const reps = has.reps ? t('common.count.reps', { count: set.reps }) : ''
     const distance = has.distance && set.distance ? formatDistance(set.distance, unit) : ''
@@ -60,7 +66,7 @@ export function SetDisc({ set, type, unit, number, best, onPress }: {
   // The plate grows with large text, as far as three still stand side by side.
   // Four stand side by side on the narrowest phone too.
   const size = Math.round((width < 380 ? DISC - 4 : DISC) * Math.min(1.3, Math.max(1, fontScale)))
-  const has = setInputs(type)
+  const has = held(set, type)
   const weight = has.weight && set.weight > 0 ? (unit ? formatNumber(displayWeight(set.weight, unit)) : '—') : ''
   const time = has.duration && set.duration ? formatDuration(set.duration) : ''
   const top = weight || (has.reps ? formatNumber(set.reps, { decimals: 0 }) : time || '—')

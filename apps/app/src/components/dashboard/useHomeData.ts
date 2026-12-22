@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
-import { format } from 'date-fns/format'
 import {
   entryDay, hasOwnTargets, isDailyStats,
   type DailyStats, type Program, type UiMessage, type WeightLog, type WeightStats, type Workout,
+  todayStr,
 } from '@lyftr/shared'
 import { client, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
 
@@ -59,7 +59,7 @@ export function useHomeData() {
       // unreachable and an outage rendered every tile at 0, silently.
       client.workoutAPI.list({ limit: 84 }).then(rows),
       client.programAPI.list({ limit: 100 }).then(rows).catch((err) => { note('programs', err); return [] as Program[] }), // backend's max — Up Next must see every program
-      client.foodAPI.stats(format(new Date(), 'yyyy-MM-dd'))  // the real today, as load() re-reads it
+      client.foodAPI.stats(todayStr())  // the real today, as load() re-reads it
         // A 200 carrying the wrong shape never reaches the catch; unchecked, the missing
         // field goes through Math.round and the card reads "NaN".
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))

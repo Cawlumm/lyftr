@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
-import { client, useAuthStore, useBests, useSettingsStore, useWorkoutSession } from './lyftr'
-import { forgetProgramQueues } from '../components/program/useProgramEdits'
+import { client, editQueues, useAuthStore, useBests, useSettingsStore, useWorkoutSession } from './lyftr'
 import { ProgramPage, UNDO_MS } from '../components/program/ProgramPage'
 import { OFFER_UNDO_MS } from '../components/train/useOffer'
 
@@ -36,7 +35,7 @@ const change = () => ({ program_id: 3, name: 'PPL', notes: '', current_day_index
 
 beforeEach(async () => {
   await i18n.changeLanguage('en')
-  forgetProgramQueues()
+  editQueues.clear()
   useWorkoutSession.setState({ session: null })
   useAuthStore.setState({ user: { id: 1 } as never })
   useSettingsStore.setState({ loaded: true, loadFailed: false, fetch: async () => {}, settings: { ...useSettingsStore.getState().settings, weight_unit: 'lbs' } } as never)
