@@ -12,7 +12,7 @@ import {
   groupColorIndex, restLabel,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { AppText, CollapsibleChips, ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetButton, type MenuItem } from '../ui'
+import { ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetHead, type MenuItem } from '../ui'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
 import { RestSheet } from './gym/RestSheet'
@@ -496,10 +496,9 @@ export function GymModeWorkout() {
         onClose={() => setRestFor(null)}
       />
       <Sheet open={noteOpen} onClose={closeNote} labelledBy="gym-note" width="sm">
-        <View className="gap-2 px-6 pb-2">
-          <View nativeID="gym-note"><AppText variant="heading">{t('gym.plate.note')}</AppText></View>
+        <SheetHead title={t('gym.plate.note')} titleId="gym-note" onClose={closeNote} closeLabel={t('common.done')} />
+        <View className="px-6 pb-2">
           <ExerciseNotes key={activeIdx} exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} onDraft={(text) => { noteDraft.current = { exIdx: activeIdx, text } }} />
-          <SheetButton label={t('common.done')} variant="muted" onPress={closeNote} />
         </View>
       </Sheet>
       {set || optionsFor != null ? (
