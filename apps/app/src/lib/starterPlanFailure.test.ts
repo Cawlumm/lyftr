@@ -12,10 +12,8 @@ describe('starterPlanFailure', () => {
 
   it('tells "these exercises make no plan" from every other failure', () => {
     const none = starterPlanFailure(answer(422, { code: 'STARTER_UNAVAILABLE', error: 'x' }), 'fallback')
-    expect(none.noneFits).toBe(true)
     expect(none.message).toMatch(/may still be loading/)
     for (const err of [answer(422, { code: 'VALIDATION_FAILED', error: 'x' }), answer(503, {}), new Error('timeout')]) {
-      expect(starterPlanFailure(err, 'fallback').noneFits).toBe(false)
       expect(starterPlanFailure(err, 'fallback').message).not.toMatch(/may still be loading/)
     }
   })

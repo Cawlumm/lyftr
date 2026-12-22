@@ -2671,9 +2671,7 @@
       "captions": {
         "split": "Eligiendo tu división semanal",
         "match": "Ajustando a tu equipo",
-        "save": "Guardando tu plan",
-        "ready": "Tu plan está listo",
-        "plan": "{{day}} · {{exercise}}"
+        "ready": "Tu plan está listo"
       },
       "error": "No pudimos crear un plan ahora mismo.",
       "failedTitle": "Aún no hay plan",
