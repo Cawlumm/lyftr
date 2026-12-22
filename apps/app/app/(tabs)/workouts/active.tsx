@@ -17,6 +17,7 @@ import { AddSupersetPill, SupersetBlock, SupersetConnector, SupersetRestFooter, 
 import { ExerciseQueueRow, QUEUE_ROW_H } from '../../../src/components/workouts/ExerciseQueueRow'
 import { GymModeWorkout, firstOpenExercise } from '../../../src/components/workouts/GymModeWorkout'
 import { ReorderButton, ReorderExercisesSheet } from '../../../src/components/workouts/ReorderExercisesSheet'
+import { useRevealNext } from '../../../src/components/workouts/useRevealNext'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
 import { useSettingsStore, useTrainingHistory, useWorkoutSession } from '../../../src/lib/lyftr'
 import { leaveFinishedWorkout } from '../../../src/lib/leaveFinishedWorkout'
@@ -137,6 +138,8 @@ export default function ActiveWorkout() {
     leaveFinishedWorkout()
   }, t('workouts.active.saveFailed'))
 
+  const { nextRef, topRef, reveal } = useRevealNext(scrollRef)
+
   const jumpToExercise = useCallback((idx: number) => {
     setActiveExIdx(idx)
     if (guidedRef.current) {
@@ -190,6 +193,7 @@ export default function ActiveWorkout() {
     const target = wasCompleted ? null : nextSupersetTarget(useWorkoutSession.getState().session?.exercises ?? [], exIdx, setIdx)
     const focus = target?.exIdx ?? exIdx
     if (focus !== activeExIdx) setActiveExIdx(focus)
+    if (!wasCompleted && !groupOf(useWorkoutSession.getState().session?.exercises ?? [], exIdx)) reveal()
     // Mid-round only: a finished round starts the rest timer, which says what comes next.
     const rows = useWorkoutSession.getState().session?.exercises ?? []
     if (!wasCompleted && target && target.exIdx !== exIdx && groupOf(rows, exIdx) && !roundRest(rows, exIdx, setIdx).rest) {
@@ -345,6 +349,7 @@ export default function ActiveWorkout() {
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
       >
+        <View ref={topRef} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }} />
         {session.exercises.length === 0 ? (
           <View className="items-center gap-1 py-16">
             <Dumbbell size={28} color={colors.txMuted} />
@@ -392,6 +397,7 @@ export default function ActiveWorkout() {
                 guided={guided}
                 howToOpen={stage.howToOpen}
                 weightTip={weightTip(rows[exIdx])}
+                nextRef={exIdx === openIdx ? nextRef : undefined}
               />
             )
             return segs.map((seg, n) => {

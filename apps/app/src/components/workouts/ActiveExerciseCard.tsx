@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react'
+import { memo, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import { Platform, Pressable, Text, TextInput, View, type LayoutChangeEvent } from 'react-native'
 import { router, type Href } from 'expo-router'
 import { CheckCircle2, ChevronLeft, ChevronRight, Flag, Link2, Plus, Sparkles, Trash2, Unlink2, X } from '../ui/icons'
@@ -60,6 +60,8 @@ interface Props {
   howToOpen?: boolean
   /** Shows how to pick a weight. */
   weightTip?: boolean
+  /** Set, while this card is the active one, to what to do next: its next set, or the row under a finished exercise. */
+  nextRef?: RefObject<ComponentRef<typeof View> | null>
 }
 
 // Not interactive: a status line for the set just ticked mid-round. The region is always
@@ -94,7 +96,7 @@ function ActiveExerciseCardBase({
   index, ex, isActive, isLast, wUnit, weightUnit,
   onCardLayout, onRemoveExercise, onNotesChange, onAddSet, onRemoveSet, onSetWarmup, onSetRpe, onUpdateSet, onCompleteSet,
   onJumpToExercise, onRequestFinish, supersetLetter, supersetPosition, supersetTotal,
-  supersetColorIndex = 0, upNext = false, onPairWith, onRemoveFromSuperset, guided = false, howToOpen = false, weightTip = false,
+  supersetColorIndex = 0, upNext = false, onPairWith, onRemoveFromSuperset, guided = false, howToOpen = false, weightTip = false, nextRef,
 }: Props) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
@@ -179,7 +181,7 @@ function ActiveExerciseCardBase({
 
       {weightTip || exerciseSteps(ex.exercise).length > 0 ? (
         <View className={`gap-2.5 px-4 ${guided ? 'pb-4' : 'pb-1'}`}>
-          <HowToCard exercise={ex.exercise} initiallyOpen={howToOpen} />
+          <HowToCard exercise={ex.exercise} initiallyOpen={howToOpen} started={ex.sets.some((s) => s.completed)} />
           {weightTip ? <WeightTip /> : null}
         </View>
       ) : null}
@@ -209,6 +211,7 @@ function ActiveExerciseCardBase({
           return (
             <View
               key={setIdx}
+              ref={isNextSet ? nextRef : undefined}
               className={`rounded-xl border ${set.completed ? 'border-brand-500/20 bg-brand-500/10' : isNextSet ? 'border-brand-500/60 bg-surface-muted/30' : 'border-surface-border/60 bg-surface-muted/30'}`}
             >
             <View className={`flex-row items-center ${narrow ? 'gap-1' : 'gap-2'}`}>
@@ -280,7 +283,7 @@ function ActiveExerciseCardBase({
         })}
 
         {/* Add Set / Prev / Next / Finish */}
-        <View className="mt-1 flex-row gap-2">
+        <View ref={isActive && ex.sets.every((s) => s.completed) ? nextRef : undefined} className="mt-1 flex-row gap-2">
           {isActive && index > 0 ? (
             <Pressable onPress={() => onJumpToExercise(index - 1)} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.previous')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl border border-surface-border bg-surface-muted px-3 py-2.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}>
               <ChevronLeft size={16} color={colors.txSecondary} />

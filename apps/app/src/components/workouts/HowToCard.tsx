@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { exerciseSteps, useTranslation, type Exercise } from '@lyftr/shared'
+import { exerciseSteps, previewStep, useTranslation, type Exercise } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { ChevronDown, ChevronUp, Lightbulb } from '../ui/icons'
 import { PRESS, TOUCH_MIN, interactive } from '../ui/interaction'
@@ -9,19 +9,25 @@ import { useTheme } from '../../theme/useTheme'
 type Shown = 'none' | 'first' | 'all'
 
 // How to do an exercise, on its card in the running workout. Draws nothing when the exercise came
-// without steps (its page says so). `initiallyOpen` starts it on the first step, whole: the catalog's
-// steps run to a dozen lines, and all of them would push the sets off a phone. A step is never cut,
-// since the cut half is as often the instruction. Opening it by hand shows everything.
-export function HowToCard({ exercise, initiallyOpen }: { exercise: Exercise; initiallyOpen: boolean }) {
+// without steps (its page says so). `initiallyOpen` starts it on a preview, the start of the first
+// step in whole sentences, because the catalog's steps can fill a phone and the sets come first. Once
+// a set is done it has been read, and it folds out of their way. What a person opens or closes
+// themselves stays as they left it, and opening it shows everything.
+export function HowToCard({ exercise, initiallyOpen, started }: { exercise: Exercise; initiallyOpen: boolean; started: boolean }) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
-  const [shown, setShown] = useState<Shown>(initiallyOpen ? 'first' : 'none')
+  const [chosen, setChosen] = useState<Shown | null>(null)
+  // Un-ticking the set does not bring it back.
+  const wasStarted = useRef(started)
+  wasStarted.current ||= started
+  const shown: Shown = chosen ?? (initiallyOpen && !wasStarted.current ? 'first' : 'none')
   const steps = exerciseSteps(exercise)
   if (steps.length === 0) return null
   const open = shown !== 'none'
-  const more = shown === 'first' && steps.length > 1
-  const toggle = () => setShown(open ? 'none' : 'all')
-  const showAll = () => setShown('all')
+  const preview = previewStep(steps[0])
+  const more = shown === 'first' && (steps.length > 1 || preview !== steps[0])
+  const toggle = () => setChosen(open ? 'none' : 'all')
+  const showAll = () => setChosen('all')
   const Chevron = open ? ChevronUp : ChevronDown
   return (
     <View testID="how-to" className="overflow-hidden rounded-[14px] bg-surface-muted/60">
@@ -38,7 +44,7 @@ export function HowToCard({ exercise, initiallyOpen }: { exercise: Exercise; ini
       </Pressable>
       {open ? (
         <View className={`gap-2 px-3.5 ${more ? 'pb-1' : 'pb-3.5'}`}>
-          {(more ? steps.slice(0, 1) : steps).map((step, i) => (
+          {(more ? [preview] : steps).map((step, i) => (
             <View key={i} className="flex-row gap-2.5">
               {exercise.is_custom ? null : <AppText variant="bodySemibold" className="min-w-3 text-sm leading-5" style={{ color: accent }}>{i + 1}</AppText>}
               <AppText variant="body" className="flex-1 text-sm leading-5">{step}</AppText>

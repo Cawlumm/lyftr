@@ -155,14 +155,36 @@ describe('ActiveExerciseCard help', () => {
     expect(screen.queryByText('Show every step')).toBeNull()
   })
 
-  it('open from the start it shows the first step whole, however long, and the rest on a tap', async () => {
-    const long = 'Sit down. '.repeat(60).trim()
-    const view = await render(card({ ...leg, exercise: { ...leg.exercise, instructions: [long, ...steps] } }, { howToOpen: true }))
-    expect(screen.getByText(long).props.numberOfLines).toBeUndefined()
+  it('open from the start it shows the start of the first step in whole sentences, and the rest on a tap', async () => {
+    const first = 'Sit down with your feet flat. (Note: we use the medium stance here.) ' + 'Set the seat to your height. '.repeat(20).trim()
+    await render(card({ ...leg, exercise: { ...leg.exercise, instructions: [first, ...steps] } }, { howToOpen: true }))
+    const shown = screen.getByText(/^Sit down with your feet flat\. Set the seat/)
+    expect(shown.props.children.length).toBeLessThanOrEqual(200)
+    expect(shown.props.children).toMatch(/height\.$/)
+    expect(shown.props.numberOfLines).toBeUndefined()
     expect(screen.queryByText('Lower it.')).toBeNull()
-    await view.unmount()
-    await render(card(leg, { howToOpen: true }))
     await fireEvent.press(screen.getByText('Show every step'))
+    expect(screen.getByText(first)).toBeTruthy()
+    expect(screen.getByText('Lock the pins.')).toBeTruthy()
+  })
+
+  const ticked = (n: number) => ({ ...leg, sets: leg.sets.map((s, i) => ({ ...s, completed: i < n })) })
+
+  it('folds by itself once a set is done, and un-ticking does not bring it back', async () => {
+    const view = await render(card(leg, { howToOpen: true }))
+    expect(screen.getByText('Show every step')).toBeTruthy()
+    await view.rerender(card(ticked(1), { howToOpen: true }))
+    expect(screen.queryByText(steps[0])).toBeNull()
+    await view.rerender(card(leg, { howToOpen: true }))
+    expect(screen.queryByText(steps[0])).toBeNull()
+    await fireEvent.press(screen.getByLabelText('How to do it, Leg Press'))
+    expect(screen.getByText('Lock the pins.')).toBeTruthy()
+  })
+
+  it('stays open through the sets for someone who opened it', async () => {
+    const view = await render(card(leg, { howToOpen: true }))
+    await fireEvent.press(screen.getByText('Show every step'))
+    await view.rerender(card(ticked(2), { howToOpen: true }))
     expect(screen.getByText('Lock the pins.')).toBeTruthy()
   })
 
