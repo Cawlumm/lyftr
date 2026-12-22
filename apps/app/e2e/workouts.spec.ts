@@ -69,29 +69,17 @@ test.describe('Workouts', () => {
     ).toBeVisible()
   })
 
-  test('create workout via add page', async ({ page }) => {
+  test('log a past workout: pick an exercise and it opens as a finished workout', async ({ page, request, workerAuth }) => {
     await page.goto('/workouts/new')
-    await expect(page.getByText('Log workout', { exact: true }).first()).toBeVisible()
-
-    await page.getByPlaceholder(/leg day|push day/i).fill(E2E_WORKOUT_NAME)
-
-    await page.getByRole('button', { name: /add exercise/i }).first().click()
+    await expect(page.getByText('A workout you did', { exact: true }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Nothing, I pick the exercises' }).click()
     const search = page.getByPlaceholder(/search exercises/i)
-    await expect(search).toBeVisible()
     await search.fill('bench press')
     // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
     await page.getByRole('button', { name: /^(?!Create a custom exercise|How to,).*bench press/i }).first().click()
-
-    const reps = page.getByRole('textbox', { name: 'Set reps' }).first()
-    const weight = page.getByRole('textbox', { name: 'Set weight' }).first()
-    await reps.fill('8')
-    await weight.fill('135')
-    await expect(reps).toHaveValue('8')
-    await expect(weight).toHaveValue('135')
-
-    await page.getByRole('button', { name: /save workout/i }).click()
-    await page.waitForURL('**/workouts')
-    await expect(page.getByText(E2E_WORKOUT_NAME).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/workouts\/\d+$/)
+    await expect(page.getByText(/bench press/i).locator('visible=true').first()).toBeVisible()
+    await request.delete(`${API}/workouts/${page.url().split('/').pop()}`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })
   })
 
   test('workout volume is shown in the correct unit', async ({ page }) => {

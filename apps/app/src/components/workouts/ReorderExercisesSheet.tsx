@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics'
 import { shortExerciseName, autoScrollSpeed, groupColorIndex, groupOf, moveItem, normaliseSupersets, useTranslation } from '@lyftr/shared'
 import { ArrowUpDown, ChevronDown, ChevronUp, GripVertical } from '../ui/icons'
 import { AppText, IconButton, Sheet, SheetButton, SheetHead } from '../ui'
-import { SR_ONLY, touchTarget } from '../ui/interaction'
+import { SR_ONLY } from '../ui/interaction'
 import { useMotion } from '../../lib/useMotion'
 import { useTheme } from '../../theme/useTheme'
 import { useGroupColors } from './superset'
@@ -62,40 +62,6 @@ interface Props {
 }
 
 type Drag = { from: number; to: number }
-
-// Matched to the "Add exercise" button each one sits beside: the forms' small header
-// buttons (`compact` where that button is py-2) and the running session's footer button.
-const BUTTON_SIZE = {
-  form: { box: 'rounded-lg px-3 py-2.5', text: 'text-xs', icon: 13, hit: touchTarget(92, 38) },
-  compact: { box: 'rounded-lg px-3 py-2', text: 'text-xs', icon: 13, hit: touchTarget(92, 34) },
-  footer: { box: 'rounded-2xl px-4 py-3.5', text: 'text-sm', icon: 16, hit: touchTarget(92, 52) },
-} as const
-
-/** The one way into the sheet, placed beside "Add exercise" on each screen; shown only once
- *  there are two exercises to put in order. `className` is for placement only. */
-export function ReorderButton({ onPress, size = 'form', className = '' }: {
-  onPress: () => void
-  size?: keyof typeof BUTTON_SIZE
-  className?: string
-}) {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  const s = BUTTON_SIZE[size]
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('workouts.reorder.title')}
-      onPress={onPress}
-      style={s.hit.style}
-      className={`active:scale-95 ${s.hit.outer} ${className}`}
-    >
-      <View className={`flex-row items-center justify-center gap-1.5 border border-surface-border bg-surface-muted group-hover/hit:bg-surface-border ${s.box} ${s.hit.inner}`}>
-        <ArrowUpDown size={s.icon} color={colors.txSecondary} />
-        <Text className={`font-sans-semibold text-tx-secondary ${s.text}`} numberOfLines={1}>{t('workouts.reorder.button')}</Text>
-      </View>
-    </Pressable>
-  )
-}
 
 // Reorder as its own step, opened from one button beside "Add exercise", the way other
 // workout trackers do (a "Reorder exercises" button, or drag and drop from the exercise menu): dragging a

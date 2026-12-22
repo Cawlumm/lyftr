@@ -30,9 +30,9 @@ describe('accessibility labels and roles (en)', () => {
 
   it('every back button on the form screens is labelled with common.goBack', () => {
     const files = [
-      'app/(tabs)/workouts/new.tsx',
+      'src/components/workouts/LogPast.tsx',
       'app/(tabs)/workouts/start.tsx',
-      'app/(tabs)/programs/new.tsx',
+      'src/components/program/NewProgram.tsx',
       'src/components/food/AddFood.tsx',
     ]
     for (const f of files) {

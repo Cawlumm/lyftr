@@ -18,6 +18,7 @@ import {
 import { TextSheet } from '../ui/TextSheet'
 import { useTabBarInset } from '../shell/barLayout'
 import { LiftThing } from '../train/LiftThing'
+import { DISCS } from '../progress/liftArt'
 import { TextLink } from '../train/TextLink'
 import { useOffer } from '../train/useOffer'
 import { liftFigures } from '../train/words'
@@ -41,6 +42,8 @@ import { Wall } from './Wall'
 /** How long Undo stands. */
 export const UNDO_MS = 6000
 const PLATE = require('../../../assets/lift/load-2.5.webp')
+// The plate of a best.
+const CREAM = 3
 
 type Menu = 'program' | 'day' | 'addDay'
 type Text = 'name' | 'notes' | 'dayName' | { note: string }
@@ -184,6 +187,8 @@ export function ProgramPage({ id }: { id: number }) {
   const waiting = days.flatMap((d) => dayOffer(d as ProgramDay)?.setIds ?? [])
   const waitingLifts = days.reduce((n, d) => n + (dayOffer(d as ProgramDay)?.lifts ?? 0), 0)
 
+  const waitingBest = days.some((d) => d.exercises.some((r) => r.sets.some((s) => s.suggested_reps != null && s.suggested_is_pr)))
+
   const workouts = rounds?.rounds.reduce((n, r) => n + r.workouts.length, 0) ?? 0
   const since = rounds && !rounds.more && workouts > 0 ? rounds.rounds[rounds.rounds.length - 1] : null
   const subtitle = since
@@ -279,7 +284,9 @@ export function ProgramPage({ id }: { id: number }) {
       ) : null}
       {waiting.length || offer.taken ? (
         <View className="mt-3 min-h-[56px] flex-row items-center gap-3 rounded-full bg-surface-muted py-1 pl-4 pr-5">
-          <Image source={PLATE} accessible={false} aria-hidden style={{ width: 32, height: 44 }} resizeMode="contain" />
+          {waitingBest ? (
+            <Image source={DISCS[CREAM]} accessible accessibilityLabel={t('programs.page.best')} alt={t('programs.page.best')} style={{ width: 32, height: 32 }} />
+          ) : <Image source={PLATE} accessible={false} aria-hidden style={{ width: 32, height: 44 }} resizeMode="contain" />}
           {offer.taken ? (
             <AppText variant="bodySemibold" className="min-w-0 flex-1" accessibilityLiveRegion="polite">{t('programs.page.used')}</AppText>
           ) : (

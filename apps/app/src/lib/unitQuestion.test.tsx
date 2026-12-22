@@ -5,8 +5,6 @@ import { i18n, type ActiveSession } from '@lyftr/shared'
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from './lyftr'
 import { saveWeightLog } from './saveLog'
 import { useUnitAsk } from './useUnitKnown'
-import AddWorkout from '../../app/(tabs)/workouts/new'
-import AddProgram from '../../app/(tabs)/programs/new'
 import Weight from '../../app/(tabs)/weight/index'
 import WeightDetail from '../../app/(tabs)/weight/[id]'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
@@ -78,8 +76,6 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks())
 
 it.each([
-  ['new workout', () => <AddWorkout />],
-  ['new program', () => <AddProgram />],
   ['weigh-in page', () => <Weight />],
   ['quick weigh-in', () => <QuickWeighInSheet open lastValue={null} onClose={jest.fn()} onSuccess={jest.fn()} onQueued={jest.fn()} />],
   ['live workout, list', () => { useWorkoutSession.getState().startSession('W', session().exercises, 1, 1); return <ActiveWorkout /> }],
@@ -104,7 +100,7 @@ it('a saved weigh-in asks when it is opened for editing', async () => {
 
 it('nothing is asked when the unit is the account\'s own', async () => {
   useSettingsStore.setState({ loaded: true, loadFailed: false })
-  await render(<AddWorkout />)
+  await render(<Weight />)
   expect(screen.queryByText(QUESTION)).toBeNull()
 })
 
@@ -188,7 +184,7 @@ it('a press on a locked field asks at once', async () => {
 
 it('a read that lands just late never raises the question', async () => {
   jest.useFakeTimers()
-  await render(<AddWorkout />)
+  await render(<Weight />)
   await act(async () => { await jest.advanceTimersByTimeAsync(ASK_AFTER_MS - 200) })
   await arrive('kg')
   await act(async () => { await jest.advanceTimersByTimeAsync(1000) })

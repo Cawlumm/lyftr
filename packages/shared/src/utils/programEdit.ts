@@ -1,5 +1,5 @@
 import type {
-  PlannedSet, Program, ProgramChange, ProgramDay, ProgramExercise, ProgramSet, UpdateProgramExerciseRequest,
+  PlannedSet, Program, ProgramChange, ProgramDay, ProgramExercise, ProgramSet, UpdateProgramExerciseRequest, Workout,
 } from '../types'
 import { normaliseSupersets } from './supersets'
 import { uuidV4 } from './uuid'
@@ -204,6 +204,29 @@ export function undoOfProgramOp(p: EditableProgram, op: ProgramOp): ProgramOp | 
 const planned = (s: ProgramSet): PlannedSet => ({
   target_reps: s.target_reps, target_weight: s.target_weight, target_duration: s.target_duration ?? 0, target_distance: s.target_distance ?? 0,
 })
+
+/** A finished workout as a day of a program: its working sets are the targets. */
+export function dayOfWorkout(workout: Pick<Workout, 'name' | 'exercises'>): EditDay {
+  const key = uuidV4()
+  return {
+    key,
+    client_id: key,
+    order_index: 0,
+    is_rest_day: false,
+    name: workout.name,
+    exercises: (workout.exercises ?? []).map((ex) => ({
+      key: uuidV4(),
+      exercise_id: ex.exercise_id,
+      exercise: ex.exercise!,
+      notes: ex.notes ?? '',
+      rest_seconds: ex.rest_seconds,
+      superset_group: ex.superset_group ?? null,
+      sets: (ex.sets ?? []).filter((s) => !s.is_warmup).map((s, i) => ({
+        key: uuidV4(), set_number: i + 1, target_reps: s.reps, target_weight: s.weight, target_duration: s.duration ?? 0, target_distance: s.distance ?? 0,
+      })),
+    })),
+  }
+}
 
 /** The whole program as POST and PUT /programs take it. */
 export function programRequest(p: EditableProgram) {
