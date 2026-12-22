@@ -58,15 +58,17 @@ export function rackWeek({ today, listed, queued, plan, daysPerWeek, live }: Wee
 
   return Array.from({ length: 7 }, (_, i): RackDay => {
     const day = addDays(monday, i)
-    if (day === today && live) return { day, how: 'plan', groups: live.groups, filled: live.filled }
     const done = all.filter((w) => workoutDay(w) === day)
+    // Oldest first, so the first workout of a day lies at the bottom.
+    const lifted = [...done].reverse().flatMap((w) => workingSets(w.exercises))
+    // A workout running now goes on top of what the day already has.
+    if (day === today && live) return { day, how: 'plan', groups: [...lifted, ...live.groups], filled: [...lifted, ...live.filled] }
     if (done.length > 0) {
       const waiting = done.some((w) => queued.includes(w))
       return {
         day,
         how: 'done',
-        // Oldest first, so the first workout of a day lies at the bottom.
-        groups: [...done].reverse().flatMap((w) => workingSets(w.exercises)),
+        groups: lifted,
         workoutId: done.find((w) => !queued.includes(w))?.id,
         queued: waiting,
       }

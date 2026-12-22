@@ -77,7 +77,8 @@ function Grip({ label, value, ink, x, y, tall, up, onStep, onHold }: {
 }
 
 const numberSize = (text: string, one: boolean, lower: boolean) =>
-  one ? (text.length >= 4 ? 70 : 92) : text.length > 4 ? 46 : text.length === 4 ? 54 : lower ? 68 : 76
+  one ? (text.length > 4 ? Math.min(70, Math.floor(350 / text.length)) : text.length === 4 ? 70 : 92)
+    : text.length > 4 ? Math.floor(230 / text.length) : text.length === 4 ? 54 : lower ? 68 : 76
 
 interface NumberProps {
   field: SetField

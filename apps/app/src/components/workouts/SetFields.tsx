@@ -71,11 +71,12 @@ export function parseField(field: SetField, text: string, unit: string): number 
 
 // A minimum height, never a fixed one: at a large font scale the digits need more than 44 and a
 // fixed box clips their top. Padding, not line height, centres them.
-const CELL_COMFORTABLE = 'min-h-11 w-full rounded-lg border px-2 py-2 text-center font-sans text-base text-tx-primary'
-const CELL_NARROW = 'min-h-11 w-full rounded-lg border px-1 py-2 text-center font-sans text-sm text-tx-primary'
-const CELL_COMPACT = 'min-h-9 w-full rounded-lg border px-2 py-1 text-center font-sans text-sm text-tx-primary'
+const CELL_COMFORTABLE = 'min-h-11 w-full rounded-lg border px-2 py-2 text-center font-sans text-[1rem] text-tx-primary'
+const CELL_NARROW = 'min-h-11 w-full rounded-lg border px-1 py-2 text-center font-sans text-[0.875rem] text-tx-primary'
+const CELL_COMPACT = 'min-h-9 w-full rounded-lg border px-2 py-1 text-center font-sans text-[0.875rem] text-tx-primary'
+// Sizes are written out: a named text size brings a line height, and iOS draws an input's text low in it.
 // The gym list: the number alone, large, with its unit beside it, in the order of the plate.
-const CELL_PLATE = 'min-h-11 min-w-0 flex-1 bg-transparent px-1 py-1 text-right font-display text-xl text-tx-primary'
+const CELL_PLATE = 'min-h-11 min-w-0 flex-1 bg-transparent px-1 py-1 text-right font-display text-[1.25rem] text-tx-primary'
 const PLATE_ORDER: SetField[] = ['weight', 'distance', 'reps', 'duration']
 
 export interface SetFieldsHandle {

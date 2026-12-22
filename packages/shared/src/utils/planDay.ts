@@ -1,5 +1,5 @@
 import type { ActiveSessionExercise, ProgramDay } from '../types'
-import { setInputs, trackingTypeOf } from './trackingType'
+import { setInputs, trackingTypeOf, type TrackingType } from './trackingType'
 
 // The Plan page's due day: each lift as Start would fill it, and the targets the last workout earned.
 
@@ -7,6 +7,7 @@ export interface PlannedLift {
   exerciseId: number
   name: string
   equipment: string
+  tracking: TrackingType
   /** The sets Start lays out. */
   sets: number
   /** The reps, when every set asks for the same; null otherwise. */
@@ -31,6 +32,7 @@ export function plannedLifts(exercises: ActiveSessionExercise[], before?: Planne
       exerciseId: e.exercise_id,
       name: e.exercise?.name ?? '',
       equipment: e.exercise?.equipment ?? '',
+      tracking: trackingTypeOf(e.exercise),
       sets: sets.length,
       reps: counted && reps.every((r) => r === reps[0]) && reps[0] >= 1 ? reps[0] : null,
       weight,

@@ -39,6 +39,15 @@ describe('where the gym screen opens', () => {
     expect(at(store)).toEqual(['exercise', 1, 1])
   })
 
+  it('closes How to when the app starts again', async () => {
+    const store = createWorkoutSession(memory({
+      [WORKOUT_SESSION_KEY]: saved([row(1, 0), row(2, 0)]),
+      [GYM_UI_KEY]: JSON.stringify({ phase: 'exercise-info', exIdx: 1, setIdx: 1 }),
+    }))
+    await store.getState().hydrate()
+    expect(at(store)).toEqual(['exercise', 1, 1])
+  })
+
   it('a discard taken back opens where there is still something to do', () => {
     const store = createWorkoutSession(memory())
     store.getState().startSession('W', [row(1, 2), row(2, 0)])

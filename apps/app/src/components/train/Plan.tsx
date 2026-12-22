@@ -123,7 +123,7 @@ export function Plan() {
       >
         <View className="-ml-2">
           <LiftThing
-            equipment={l.equipment} lbs={l.weight} reps={l.reps ?? 0} unit={unit} settings={settings}
+            equipment={l.equipment} tracking={l.tracking} lbs={l.weight} reps={l.reps ?? 0} unit={unit} settings={settings}
             heaviest={bests?.find((b) => b.exercise_id === l.exerciseId)?.heaviest ?? 0}
           />
         </View>

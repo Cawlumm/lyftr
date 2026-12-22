@@ -9,10 +9,9 @@ export const useSheetDialog = () => false
 
 export const dialogA11y = (_labelledBy?: string, _describedBy?: string) => ({})
 
-export function SheetBackdrop({ onClose, veil, children }: { onClose: () => void; dialog: boolean; veil?: ReactNode; children: ReactNode }) {
+export function SheetBackdrop({ onClose, children }: { onClose: () => void; dialog: boolean; children: ReactNode }) {
   return (
     <Pressable className="flex-1 justify-end" onPress={onClose}>
-      {veil}
       {children}
     </Pressable>
   )

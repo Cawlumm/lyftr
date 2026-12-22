@@ -8,7 +8,7 @@ import { PRESS } from '../ui/interaction'
 import { useTheme } from '../../theme/useTheme'
 import { equipmentLabel, muscleChipLabel } from '../../utils/exerciseUtils'
 import { ExerciseImage } from '../workouts/ExerciseImage'
-import { OBJECT_FOR } from '../workouts/HowTo'
+import { exerciseObject } from '../workouts/HowTo'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { LiftThing, type Lift, type Plates } from './LiftThing'
 
@@ -54,7 +54,7 @@ export const ExerciseRow = memo(function ExerciseRow({ exercise, done, plates, c
       <ExerciseImage sky url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} size="hero" fallback={exercise.is_custom ? (
         // One of your own with no photo stands as the thing it is done with.
         <View className="h-14 w-14 items-center justify-center rounded-xl bg-brand-500/10">
-          <Image source={OBJECT_IMAGES[OBJECT_FOR[exercise.equipment] ?? 'kettlebell']} resizeMode="contain" style={{ width: 46, height: 46 }} />
+          <Image source={OBJECT_IMAGES[exerciseObject(exercise)]} resizeMode="contain" style={{ width: 46, height: 46 }} />
         </View>
       ) : undefined} />
   )

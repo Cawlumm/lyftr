@@ -43,7 +43,7 @@ import { ExerciseMotion } from './ExerciseMotion'
 import { MergeExerciseSheet } from './MergeExerciseSheet'
 import { TRACKING_TYPE_OPTIONS } from './exerciseOptions'
 import { TrackingTypeSheet } from './TrackingTypeSheet'
-import { OBJECT_FOR, StepRow } from './HowTo'
+import { exerciseObject, StepRow } from './HowTo'
 import { ProgramPicker } from './ProgramPicker'
 import { bodyFigure, withRest } from './bodyFigure'
 import { OBJECT_IMAGES } from '../ui/objects/images'
@@ -452,7 +452,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const hasImage = !lost && (hasOwnPhoto || !!exercise.image_url)
   const heroSource = hasOwnPhoto ? (heroPhoto.uri ? { uri: heroPhoto.uri } : undefined) : { uri: exercise.image_url }
   const heroEnd = hasOwnPhoto ? undefined : exercise.image_url_end
-  const object = OBJECT_IMAGES[OBJECT_FOR[exercise.equipment] ?? 'kettlebell']
+  const object = OBJECT_IMAGES[exerciseObject(exercise)]
 
   const bar = (disc: boolean) => (
     <View pointerEvents="box-none" className="flex-row items-center justify-between px-3 py-1">

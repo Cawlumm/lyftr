@@ -312,7 +312,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       else if (session && parsed?.minted) saveLocal(session)
       // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
       // user decides per-launch whether the gym sheet is expanded).
-      set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
+      // How to was for reading then: the app comes back on the plate. Minimising keeps it, as nothing
+      // is read again.
+      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
       await get().syncOwner()
     },
 

@@ -248,7 +248,7 @@ export function ProgramPage({ id }: { id: number }) {
           className={`-ml-2 justify-center active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
         >
           <LiftThing
-            equipment={lift.equipment} lbs={lift.weight} reps={lift.reps ?? 0} unit={unit} settings={settings}
+            equipment={lift.equipment} tracking={lift.tracking} lbs={lift.weight} reps={lift.reps ?? 0} unit={unit} settings={settings}
             heaviest={bests?.find((b) => b.exercise_id === row.exercise_id)?.heaviest ?? 0}
           />
         </Pressable>

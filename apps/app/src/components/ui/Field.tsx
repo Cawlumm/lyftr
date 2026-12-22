@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { TextInput, TextInputProps, View, type TextInputInstance } from 'react-native'
+import { Platform, TextInput, TextInputProps, View, type TextInputInstance } from 'react-native'
 import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, WEB_REQUIRED } from './interaction'
 import type { LucideIcon } from './icons'
 import Reanimated, {
@@ -10,6 +10,10 @@ import Reanimated, {
 } from 'react-native-reanimated'
 import { useTheme } from '../../theme/useTheme'
 import { AppText, Label } from './Typography'
+
+// iOS centres the font's whole line, and this face stands low in it: room under the text lifts it
+// level with what is beside the box's middle.
+const SINGLE_LINE = { fontSize: 16, height: 50, paddingBottom: Platform.OS === 'ios' ? 6 : 0 }
 
 interface Props extends TextInputProps {
   label?: string
@@ -80,7 +84,7 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
           // the native <input>), so a frame taller than the glyph box centres the text AND
           // leaves room for descenders. Using paddingVertical instead top-aligned the text
           // (frame == line box + pad pushed from the top) — it rode too high in the box.
-          style={[multiline ? { fontSize: 16, minHeight: 60, textAlignVertical: 'top' } : { fontSize: 16, height: 50 }, NO_INPUT_OUTLINE]}
+          style={[multiline ? { fontSize: 16, minHeight: 60, textAlignVertical: 'top' } : SINGLE_LINE, NO_INPUT_OUTLINE]}
           multiline={multiline}
           accessibilityLabel={label}
           placeholderTextColor={colors.txMuted}

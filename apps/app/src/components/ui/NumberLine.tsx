@@ -18,6 +18,8 @@ export const HOLD = { delay: 380, every: 95, fast: 45, after: 12 } as const
 
 // A digit of the display face against its size, for making a long number fit.
 const DIGIT = 0.62
+// What stays clear inside each side of a window.
+const FRAME_AIR = 6
 
 // A keyboard to type on and a screen reader both get an ordinary field, without our keys.
 function useOwnKeys() {
@@ -90,7 +92,8 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
   const text = locked ? '–' : !typing ? read : clock ? time : value.replace('.', decimalMark())
   const shown = locked ? '–' : typing && !clock ? text : read
   const framed = frame && !typing
-  const free = room - (stacked ? 0 : unitWidth * 2)
+  // A window has a frame for the unit to run into.
+  const free = room - (stacked ? 0 : unitWidth * 2) - (framed ? FRAME_AIR * 2 : 0)
   const fit = room > 0 && free > 0 ? Math.min(size, Math.floor(free / (Math.max(1, shown.length) * DIGIT))) : size
 
   const step = (direction: 1 | -1, held: boolean) => {
@@ -193,7 +196,7 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
           <View className="min-w-0 flex-1 items-center">
             <View style={{ width: frame.width, height: frame.height }}>
               <Image source={frame.source} resizeMode="stretch" style={{ position: 'absolute', width: frame.width, height: frame.height }} />
-              <View style={{ position: 'absolute', ...frame.box }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+              <View testID="number-window" style={{ position: 'absolute', ...frame.box }} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
                 {number}
               </View>
             </View>

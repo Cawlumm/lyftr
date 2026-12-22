@@ -125,3 +125,19 @@ it('picks the plate under the finger, and opens it on the second tap', async () 
   await tap()
   expect(router.navigate).toHaveBeenCalledWith(`/workouts/${older.id}`)
 })
+
+// iOS runs 'transparent', which is clear black, through grey: a shade behind the tab bar.
+it('fades into the sky from the sky\'s own colour', async () => {
+  await page([trained(1, 100)])
+  const colors: unknown[] = []
+  const walk = (node: any) => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(walk)
+    colors.push(...(node.props?.colors ?? []))
+    walk(node.children)
+  }
+  walk(screen.toJSON())
+  expect(colors.length).toBeGreaterThan(0)
+  // By name or as the number it is processed to.
+  expect(colors.filter((c) => c === 'transparent' || c === 0)).toEqual([])
+})

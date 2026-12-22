@@ -15,7 +15,7 @@ export const useSheetDialog = () => useBreakpoint().sm
 export const dialogA11y = (labelledBy?: string, describedBy?: string) =>
   ({ 'aria-labelledby': labelledBy, 'aria-describedby': describedBy }) as object
 
-export function SheetBackdrop({ onClose, dialog, veil, children }: { onClose: () => void; dialog: boolean; veil?: ReactNode; children: ReactNode }) {
+export function SheetBackdrop({ onClose, dialog, children }: { onClose: () => void; dialog: boolean; children: ReactNode }) {
   // Dismiss only when the press both started and ended on the scrim: selecting text in a field
   // and releasing past the dialog's edge must not throw the form away.
   const pressedScrim = useRef(false)
@@ -29,7 +29,6 @@ export function SheetBackdrop({ onClose, dialog, veil, children }: { onClose: ()
         pressedScrim.current = false
       }}
     >
-      {veil}
       {children}
     </View>
   )

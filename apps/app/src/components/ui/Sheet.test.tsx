@@ -102,3 +102,14 @@ describe('Sheet closing', () => {
     expect(screen.queryByText('Leg day')).toBeNull()
   })
 })
+
+// The keyboard takes its room from KeyboardAvoid; a veil inside it ended where the keyboard began.
+it('dims the whole window, not only what is above the keyboard', async () => {
+  await render(<Sheet open onClose={() => {}}>{null}</Sheet>)
+  const inside = []
+  for (let at = screen.getByTestId('sheet-veil', { includeHiddenElements: true }).parent; at; at = at.parent) inside.push(at)
+  const grabberUp = []
+  for (let at = screen.getByTestId('sheet-grabber', { includeHiddenElements: true }).parent; at; at = at.parent) grabberUp.push(at)
+  // What holds the veil holds the sheet's frame too, and is above it.
+  expect(inside.length).toBeLessThan(grabberUp.length - 2)
+})

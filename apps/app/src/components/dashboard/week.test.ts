@@ -73,3 +73,8 @@ describe('homeDay', () => {
     expect(at([MONDAY, addDays(MONDAY, 1), WEDNESDAY], 3)).toMatchObject({ mode: 'weekDone', count: 3, on: addDays(MONDAY, 7) })
   })
 })
+
+it('keeps the sets already done today under a second workout that is running', () => {
+  const days = rackWeek({ today: WEDNESDAY, listed: [workout(7, WEDNESDAY, [4, 2])], queued: [], plan: null, live: { groups: [3], filled: [1] } })
+  expect(days[2]).toMatchObject({ how: 'plan', groups: [4, 2, 3], filled: [4, 2, 1] })
+})

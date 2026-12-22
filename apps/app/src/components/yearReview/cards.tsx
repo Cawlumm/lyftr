@@ -110,15 +110,20 @@ type Translate = (k: string, o: Record<string, unknown>) => string
 
 // A count drawn big with its words beside it at a smaller size, so a long word ("entrenamientos")
 // wraps whole instead of breaking mid-word at headline size.
-function Headline({ to, label, active, format = big }: { to: number; label: string; active: boolean; format?: (n: number) => string }) {
+function Headline({ to, label, active, format = big, stacked = false }: { to: number; label: string; active: boolean; format?: (n: number) => string; /** The label under the number, where something stands beside them. */ stacked?: boolean }) {
   return (
     <CountUp to={to} format={format} active={active}>
-      {(text) => (
+      {(text) => (stacked && label ? (
+        <View accessible accessibilityLabel={`${text} ${label}`} className="mt-4">
+          <AppText variant="numeric" className="text-[64px] leading-[70px]">{text}</AppText>
+          <AppText variant="numeric" className="text-[26px] leading-[30px]">{label}</AppText>
+        </View>
+      ) : (
         <AppText variant="numeric" className="mt-4 text-[64px] leading-[70px]">
           {text}
           {label ? <AppText variant="numeric" className="text-[26px] leading-[30px]">{` ${label}`}</AppText> : null}
         </AppText>
-      )}
+      ))}
     </CountUp>
   )
 }
@@ -354,7 +359,7 @@ export function RecordsCard({ review, weightUnit, active = true }: CardProps) {
   const set = (lbs: number, reps?: number) => (reps ? `${w(lbs)} × ${big(reps)}` : `${w(lbs)} ${unit}`)
   // A new best is the cream plate, wherever it is said.
   const plate = (size: number) => <Image source={PLATE} accessible={false} alt="" style={{ width: size, height: size }} />
-  const headline = <Headline to={count} label={headlineLabel(t, 'yearReview.records.count', count)} active={active} />
+  const headline = <Headline to={count} label={headlineLabel(t, 'yearReview.records.count', count)} active={active} stacked={!!hero} />
   if (count === 0 || !hero) {
     return (
       <View className="flex-1">
@@ -383,11 +388,7 @@ export function RecordsCard({ review, weightUnit, active = true }: CardProps) {
           const k = Math.min(width / THING.w, height / THING.h, 3)
           return (
             <View className="items-center justify-center" style={{ height }}>
-              <View style={{ width: THING.w * k, height: THING.h * k }}>
-                <View style={{ transform: [{ scale: k }], transformOrigin: 'top left', width: THING.w }}>
-                  <LiftThing equipment={equipment} lbs={hero.best_lbs} reps={hero.best_reps ?? 1} unit={weightUnit} settings={settings} heaviest={hero.best_lbs} />
-                </View>
-              </View>
+              <LiftThing equipment={equipment} lbs={hero.best_lbs} reps={hero.best_reps ?? 1} unit={weightUnit} settings={settings} heaviest={hero.best_lbs} scale={k} />
             </View>
           )
         }}

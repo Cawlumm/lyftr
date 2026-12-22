@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
 import { countParams, daysBetween, formatNumber, suggestNextDay, todayStr, upcomingDayLabel, useTranslation } from '@lyftr/shared'
@@ -15,6 +15,9 @@ import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLi
 import { Rack, rackSize } from '../dashboard/Rack'
 import { nextWhen } from '../dashboard/week'
 import { useGymMotion } from './gym/moments'
+
+// Plates stay plates down to here; a page still too long scrolls.
+const LEAST_STACK = 90
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -55,6 +58,14 @@ function Page({ finish }: { finish: Finished }) {
   }, [outcome, finish.clientId])
   const review = finish.progression && finish.progression.count > 0 ? finish.progression : null
 
+  // Rows under the fold are cut at the shelf, so the rack takes less height until the page fits.
+  const full = rackSize({ wide: false, short: height < 700 })
+  const [shrink, setShrink] = useState(0)
+  const room = useRef(0)
+  const fit = (content: number) => {
+    if (room.current > 0) setShrink((by) => Math.max(0, Math.min(full.stack - LEAST_STACK, by + Math.ceil(content - room.current))))
+  }
+
   const drive = useDrive()
   const falling = useFalling()
   const done = () => router.dismissTo('/')
@@ -68,7 +79,7 @@ function Page({ finish }: { finish: Finished }) {
     <LayerContext.Provider value={OPENS}>
       <AuthFrame hero>
         <FallingBar falling={falling} />
-        <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 28, paddingBottom: 16 }}>
+        <ScrollView testID="finish-scroll" onLayout={(e) => { room.current = e.nativeEvent.layout.height }} onContentSizeChange={(_w, content) => fit(content)} className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: 28, paddingBottom: 16 }}>
           <MascotLift drive={drive} falling={falling} />
           <Arrive at={0}><Driven drive={drive} share={1} swells>
             <AppText variant="title" headingLevel={1} className="mt-3 text-center text-[32px] leading-[38px]" style={{ letterSpacing: -0.6 }}>
@@ -97,7 +108,7 @@ function Page({ finish }: { finish: Finished }) {
           <Arrive at={2}><Driven drive={drive} share={0.5}>
             {!first ? (
               <View className="mt-5">
-                <Rack days={finish.week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={rackSize({ wide: false, short: height < 700 })} drop={!less} />
+                <Rack days={finish.week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={{ height: full.height - shrink, stack: full.stack - shrink }} drop={!less} />
               </View>
             ) : next ? (
               <View className={`${CARD} mt-3.5 p-4`} testID="finish-next">

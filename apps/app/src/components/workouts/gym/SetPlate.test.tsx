@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native'
 import { Platform } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
@@ -128,4 +129,12 @@ describe('SetPlate', () => {
     await fireEvent.press(screen.getByTestId('unit-lock'))
     expect(useUnitAsk.getState().asking).toBe(true)
   })
+})
+
+it('draws a longer number smaller, so it is not cut', async () => {
+  const size = () => StyleSheet.flatten(screen.getByLabelText('Weight').props.style).fontSize
+  const view = await render(plate({ value: { weight: 26025, reps: 6 }, unit: 'lbs' }))
+  const five = size()
+  await view.rerender(plate({ value: { weight: 260255, reps: 6 }, unit: 'lbs' }))
+  expect(size()).toBeLessThan(five)
 })

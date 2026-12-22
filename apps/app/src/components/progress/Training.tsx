@@ -189,7 +189,8 @@ export function Training() {
   const stacked = (
     <View ref={towerRef} onLayout={see} collapsable={false}>
       <LinearGradient
-        colors={wide ? ['transparent', 'transparent'] : ['transparent', sky2, sky2, sky1]}
+        // Clear in the sky's own colour: iOS runs 'transparent', which is clear black, through grey.
+        colors={wide ? ['transparent', 'transparent'] : [`${sky2}00`, sky2, sky2, sky1]}
         locations={wide ? undefined : [0, 0.26, 0.55, 1]}
         style={wide ? undefined : { marginHorizontal: -GUTTER, paddingHorizontal: GUTTER }}
       >

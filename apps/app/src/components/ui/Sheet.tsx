@@ -211,14 +211,12 @@ export function Sheet({
       onRequestClose={onClose}
       {...dialogA11y(labelledBy, describedBy)}
     >
+      {/* Beside KeyboardAvoid, not in it: the page behind the keyboard is dimmed too. */}
+      <RNAnimated.View testID="sheet-veil" style={[StyleSheet.absoluteFill, { pointerEvents: 'none', backgroundColor: SHEET_VEIL, opacity: veil }]} />
       {/* Every sheet with a field stands on the keyboard: the Modal is its own window, which nothing
           else resizes. */}
       <KeyboardAvoid fullBleed>
-        <SheetBackdrop
-          onClose={onClose}
-          dialog={dialog}
-          veil={<RNAnimated.View style={[StyleSheet.absoluteFill, { pointerEvents: 'none', backgroundColor: SHEET_VEIL, opacity: veil }]} />}
-        >
+        <SheetBackdrop onClose={onClose} dialog={dialog}>
           {dialog ? (
             // The width sits on a plain View: on the Animated.View carrying `entering` the class
             // did not apply (measured).

@@ -143,5 +143,13 @@ describe('SetFields', () => {
     await fireEvent.changeText(screen.getByLabelText('R'), '8.5')
     expect(onChange).toHaveBeenCalledWith('reps', 85)
   })
+})
 
+// A named text size brings a line height, and iOS draws an input's text low in it.
+it.each(['plate', undefined] as const)('gives its inputs no line height (look: %s)', async (look) => {
+  await render(<SetFields type="weight_reps" unit="lbs" value={{ weight: 100, reps: 5 }} onChange={() => {}} labels={LABELS} look={look} />)
+  for (const name of [LABELS.weight, LABELS.reps]) {
+    expect(screen.getByLabelText(name).props.className).toContain('text-tx-primary')
+    expect(screen.getByLabelText(name).props.className).not.toMatch(/(^| )text-(xs|sm|base|lg|xl|[2-9]xl)( |$)/)
+  }
 })

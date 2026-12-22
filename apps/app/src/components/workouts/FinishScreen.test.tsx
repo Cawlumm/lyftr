@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
@@ -199,4 +200,19 @@ describe('FinishScreen', () => {
     await render(<FinishScreen />)
     expect(screen.getByText('redirect /')).toBeTruthy()
   })
+})
+
+// What stands under the fold is cut at the rack's shelf.
+it('takes height off the rack until the page fits above Done', async () => {
+  useFinished.getState().set(finished(session([true]), { first: false, bests: 0 }))
+  await render(<FinishScreen />)
+  const height = () => StyleSheet.flatten(screen.getByTestId('home-rack').props.style).height
+  const full = height()
+  const scroll = screen.getByTestId('finish-scroll')
+  await fireEvent(scroll, 'layout', { nativeEvent: { layout: { height: 700, width: 390 } } })
+  await fireEvent(scroll, 'contentSizeChange', 390, 740)
+  expect(height()).toBe(full - 40)
+  // It fits now, and stays as it is.
+  await fireEvent(scroll, 'contentSizeChange', 390, 700)
+  expect(height()).toBe(full - 40)
 })

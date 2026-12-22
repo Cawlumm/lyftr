@@ -2,11 +2,12 @@ import { useRef, useState } from 'react'
 import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
 import Body, { type Slug } from 'react-native-body-highlighter'
-import { exerciseSteps, howToSteps, muscleLabel, useTranslation, type Exercise, type HowToStep } from '@lyftr/shared'
+import { exerciseSteps, howToSteps, liftKindOf, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil, X } from '../ui/icons'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
 import { OBJECT_IMAGES } from '../ui/objects/images'
+import { timedObject } from '../ui/objects'
 import type { ObjectKey } from '../ui/objects'
 import { PLATE } from '../ui/objects/hues'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
@@ -23,6 +24,10 @@ const PULL_FAST = 24
 const PULL_VELOCITY = 0.5
 
 export const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbell', kettlebells: 'kettlebell', dumbbell: 'dumbbell', cable: 'cable', machine: 'bench', 'e-z-curl-bar': 'ez-bar', bands: 'bands', 'body-only': 'bodyweight', 'medicine-ball': 'medicine-ball', 'exercise-ball': 'exercise-ball', 'foam-roll': 'gym-bag', other: 'gym-bag' }
+
+/** The thing an exercise stands as: what a timed one is, else its gear. */
+export const exerciseObject = (exercise: { equipment: string; tracking_type?: string }): ObjectKey =>
+  timedObject(trackingTypeOf(exercise), liftKindOf(exercise.equipment) === 'beads') ?? OBJECT_FOR[exercise.equipment] ?? 'kettlebell'
 
 const SIDES = ['front', 'back'] as const
 
@@ -161,7 +166,7 @@ export function HowTo({ exercise, size = 'workout', onClose, closeOnPicture, edi
   })
 
   const short = height < SHORT_HEIGHT
-  const object = OBJECT_IMAGES[OBJECT_FOR[exercise.equipment] ?? 'kettlebell']
+  const object = OBJECT_IMAGES[exerciseObject(exercise)]
   const picture = (
     <View {...pan.panHandlers} testID="how-to-picture" className={framed ? 'mx-5 mb-1 overflow-hidden rounded-3xl' : undefined}>
       {noPicture ? (

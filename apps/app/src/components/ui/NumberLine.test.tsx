@@ -109,3 +109,15 @@ it('gives a screen reader an ordinary field', async () => {
   expect(screen.getByLabelText('weight, lb').props.showSoftInputOnFocus).toBe(true)
   expect(screen.queryByRole('button', { name: '7' })).toBeNull()
 })
+
+// 181.9 in the weigh-in's window had its unit against the frame.
+it('keeps the unit clear of a window\'s frame', async () => {
+  const frame = { source: 1, width: 188, height: 69, box: { left: 12, top: 9, width: 164, height: 51 }, nudge: { top: 11, width: 72, height: 46 } }
+  await render(<NumberLine rule={numberRule('bodyweight', { unit: 'lbs' })} value="181.9" onChange={changes} name="weight" unit="lb" typing={false} onTypingChange={() => {}} size={40} window={frame} />)
+  const box = screen.getByTestId('number-window', hidden)
+  await fireEvent(box, 'layout', { nativeEvent: { layout: { width: 164 } } })
+  await fireEvent(screen.getByTestId('number-unit', hidden), 'layout', { nativeEvent: { layout: { width: 20 } } })
+  // Both sides of the digits: the unit, its unseen twin and the air.
+  const digits = RN.StyleSheet.flatten(screen.getByText('9', hidden).props.style).fontSize as number
+  expect(2 * 20 + '181.9'.length * 0.62 * digits).toBeLessThanOrEqual(164 - 12)
+})
