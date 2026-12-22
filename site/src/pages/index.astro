@@ -38,7 +38,7 @@ const proof = [
   { label: '300+ GitHub stars', href: REPO }, // hand-maintained; bump it when it drifts
   { label: 'Featured in selfh.st', href: 'https://selfh.st/weekly/2026-04-24/' },
   { label: 'Runs on Pi · NAS · $5 VPS' },
-  { label: 'MIT · Free · No subscription' },
+  { label: 'AGPL-3.0 · Free · No subscription' },
 ];
 
 // The tour: each row pairs a desktop frame with a phone frame of the same feature, since
@@ -94,7 +94,7 @@ const features = [
 // Why self-host — the value props (no competitor comparison).
 const values = [
   { t: 'Self-hosted', d: 'Your logs never leave your server. No cloud account required.' },
-  { t: 'Open source (MIT)', d: 'No black box. Read it, fork it, audit it, extend it.' },
+  { t: 'Open source (AGPL-3.0)', d: 'No black box. Read it, fork it, audit it, extend it.' },
   { t: 'Free', d: 'No subscription and no paywalled features.' },
   { t: 'Own your data', d: 'Everything lives in one SQLite file you fully control. Backing up is copying it.' },
 ];
@@ -128,7 +128,7 @@ const jsonLd = {
       operatingSystem: 'Android, Web, Docker',
       description,
       url: canonical,
-      license: 'https://opensource.org/licenses/MIT',
+      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       softwareHelp: canonical + 'getting-started/',
@@ -197,7 +197,7 @@ const check = 'M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 011
         <div class="mx-auto max-w-6xl px-5 pb-10 pt-14 sm:pt-20">
           <div class="mx-auto max-w-3xl text-center">
             <span class="inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface-raised px-3 py-1 text-xs font-medium text-brand-300">
-              <span class="h-1.5 w-1.5 rounded-full bg-brand-400"></span> Open source · MIT · Self-hosted
+              <span class="h-1.5 w-1.5 rounded-full bg-brand-400"></span> Open source · AGPL-3.0 · Self-hosted
             </span>
             <h1 class="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
               The self-hosted workout tracker you <span class="bg-gradient-brand bg-clip-text text-transparent">actually own</span>.
@@ -430,7 +430,7 @@ docker compose pull &amp;&amp; docker compose up -d</code></pre>
 
     <footer class="border-t border-surface-border">
       <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-tx-muted sm:flex-row">
-        <p>© 2026 Lyftr · MIT License</p>
+        <p>© 2026 Lyftr · AGPL-3.0 License</p>
         <div class="flex flex-wrap items-center gap-5">
           <a href={REPO} class="hover:text-tx-primary">GitHub</a>
           <a href={DISCORD} class="hover:text-tx-primary">Discord</a>

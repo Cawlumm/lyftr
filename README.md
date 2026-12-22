@@ -19,7 +19,7 @@
      "no releases or repo not found". Same reason the links above point at /releases
      rather than /releases/latest, which 302s to the list anyway. -->
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="AGPL-3.0 license" /></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta" />
   <a href="https://github.com/Cawlumm/lyftr"><img src="https://img.shields.io/github/stars/Cawlumm/lyftr?style=flat&color=f0a830" alt="GitHub stars" /></a>
   <a href="https://selfh.st/weekly/2026-04-24/"><img src="https://img.shields.io/badge/Featured%20in-selfh.st-6366f1" alt="Featured in selfh.st" /></a>
@@ -135,7 +135,7 @@ reaches every app that uses it.
 
 ## Support
 
-Lyftr is free and open source under the MIT license. Run it on your own hardware, no subscription.
+Lyftr is free and open source under the AGPL-3.0 license. Run it on your own hardware, no subscription.
 
 The most useful things you can do are free: file a reproducible bug report, fix a doc page that was
 wrong, or tell another self-hoster it exists.
@@ -148,4 +148,8 @@ Developer account, not on the code.
 
 ## License
 
-[MIT](LICENSE)
+[AGPL-3.0 or later](LICENSE), with a permission for app stores ([NOTICE.md](NOTICE.md)). Running
+Lyftr on your own server is free, and versions released under MIT stay MIT.
+
+The name, logo, mascot and artwork are not part of the code licence. [BRAND.md](BRAND.md) says what
+you can do with them without asking.
