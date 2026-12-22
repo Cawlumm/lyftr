@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native'
-import { router, useNavigation } from 'expo-router'
+import { router, useIsFocused, useNavigation } from 'expo-router'
 import { CheckCircle2, Dumbbell, Flag, Plus, Timer, Trash2, X } from '../../../src/components/ui/icons'
 import { currentRound, exerciseDone, sessionProgress, sessionTitle, groupColorIndex, groupOf, isLinkedToNext, nextSupersetTarget, restLabel, roundRest, totalRounds, useAsyncAction, weightShort, type Exercise, formatElapsed, occurrenceKeys, remapIndex, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { AppText, ConfirmSheet, KeyboardDoneAccessory, Screen, scrollBleed } from '../../../src/components/ui'
@@ -21,6 +21,8 @@ import { useRevealNext } from '../../../src/components/workouts/useRevealNext'
 import { useStableCallback } from '../../../src/hooks/useStableCallback'
 import { useSettingsStore, useTrainingHistory, useWorkoutSession } from '../../../src/lib/lyftr'
 import { leaveFinishedWorkout } from '../../../src/lib/leaveFinishedWorkout'
+import { useFirstFinish } from '../../../src/lib/firstFinish'
+import { Sky } from '../../../src/components/ui/Sky'
 import { useSessionLifter, useWeightTip } from '../../../src/lib/useSessionLifter'
 import { muscleLabel } from '../../../src/utils/exerciseUtils'
 import { pairLive } from '../../../src/lib/pairLiveSession'
@@ -28,7 +30,7 @@ import { finishConfirmCopy } from '../../../src/lib/finishConfirm'
 import { finishWorkout } from '../../../src/lib/finishWorkout'
 import { newSessionExercise } from '../../../src/lib/sessionExercise'
 import { useWorkoutOutcome } from '../../../src/lib/workoutOutcome'
-import { markRedirectedStack } from '../../../src/lib/tabStacks'
+import { markRedirectedStack, resetTabToRoot } from '../../../src/lib/tabStacks'
 import { haptic } from '../../../src/lib/haptics'
 import { useTheme } from '../../../src/theme/useTheme'
 
@@ -124,6 +126,15 @@ export default function ActiveWorkout() {
     if (settings.workout_layout === 'gym' && session) openGym()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // A finished first workout is left by a page opened over it (leaveFinishedWorkout). Out of sight, this
+  // screen has nothing more to show, so the tab goes back to its list.
+  const firstDone = useFirstFinish((s) => s.finish !== null)
+  const focused = useIsFocused()
+  const ended = !session
+  useEffect(() => {
+    if (ended && !focused) navigation.getParent()?.dispatch(resetTabToRoot('workouts') as never)
+  }, [ended, focused, navigation])
 
   const goHome = () => router.replace('/workouts')
 
@@ -242,6 +253,8 @@ export default function ActiveWorkout() {
   // one never slides out during the transition.
   if (settings.workout_layout === 'gym') return session ? <GymModeWorkout /> : <View className="flex-1 bg-surface-base" />
 
+  // The page that is about to open over this one starts under the same sky.
+  if (!session && firstDone) return <View className="flex-1 bg-surface-base"><Sky tall /></View>
   if (!session) {
     return (
       <Screen maxWidth="medium">

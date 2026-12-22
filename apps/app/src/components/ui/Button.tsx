@@ -36,6 +36,9 @@ interface Props {
   accessibilityLabel?: string
   /** A ghost button on the sky, where muted text is too faint to read. */
   onSky?: boolean
+  /** A small button at the right margin of a page: its label ends there. The look moves, the tap area stays
+   *  inside the parent, where Android still delivers touches. */
+  flushEnd?: boolean
   className?: string
 }
 
@@ -47,6 +50,9 @@ const SM_LOOK: Record<ButtonVariant, { bg: string; hover: string }> = {
   ghost: { bg: '', hover: 'group-hover/hit:bg-surface-muted' },
   danger: { bg: 'bg-error-500/10 border border-error-500/20', hover: 'group-hover/hit:bg-error-500/20' },
 }
+
+// px-3, the small button's own padding.
+const SM_PAD = 12
 
 const VARIANT: Record<ButtonVariant, { bg: string; hover: string; text: string; tone?: SemanticTone }> = {
   primary: { bg: 'bg-primary active:bg-primary-pressed', hover: 'hover:bg-primary-hover', text: 'text-white' },
@@ -72,6 +78,7 @@ export function Button({
   link,
   accessibilityLabel,
   onSky = false,
+  flushEnd = false,
   className = '',
 }: Props) {
   const { accent, isDark, colors, brand } = useTheme()
@@ -147,7 +154,7 @@ export function Button({
       }
     >
       {small ? (
-        <View className={`h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl px-3 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
+        <View style={flushEnd ? { transform: [{ translateX: SM_PAD }] } : undefined} className={`min-h-9 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl px-3 ${SM_LOOK[variant].bg} ${isDisabled ? '' : SM_LOOK[variant].hover} ${hit.inner}`}>
           {content}
         </View>
       ) : (

@@ -202,8 +202,6 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
       part.p.value = 1
       part.opacity.value = withTiming(1, { duration: FALL_MS })
     }
-    // The bar in his hands is pale in both themes; it turns once he is behind it, where pale shows.
-    bar.pale.value = withDelay(FALL_MS + M.rise.fadeMs, withTiming(1, { duration: M.rise.swapAt - M.rise.fadeMs }))
     const L = M.land
     bar.bendRest.value = LIFT_BAR.bend
     bar.bend.value = withSequence(withTiming(LIFT_BAR.bend, { duration: FALL_MS }), withTiming(LIFT_BAR.bend + L.whip, { duration: L.whipMs, easing: out }), withSpring(LIFT_BAR.bend, LYFTR_BAR.bend.spring))
@@ -221,6 +219,8 @@ export function MascotLift({ drive, falling }: { drive: Drive; falling: Falling 
     if (reduced || !landed || !first) return
     seen.value = withTiming(1, { duration: M.rise.fadeMs })
     him.value = withSpring(1, M.rise.spring)
+    // The bar in his hands is pale in both themes; it turns once he is behind it, where pale shows.
+    bar.pale.value = withDelay(M.rise.fadeMs, withTiming(1, { duration: M.rise.swapAt - M.rise.fadeMs }))
     bar.opacity.value = withDelay(M.rise.swapAt, withTiming(0, { duration: M.rise.swapMs }))
     const id = setTimeout(() => setUp(true), M.liftAfter)
     return () => clearTimeout(id)

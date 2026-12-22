@@ -6,6 +6,7 @@ import { haptic } from '../../lib/haptics'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useSettingsReady } from '../../lib/useSettingsReady'
 import { startProgramDay } from '../../lib/startProgramDay'
+import { Sky } from '../ui/Sky'
 import { BuildingStep } from './BuildingStep'
 import { defaultWeightUnit } from './defaultWeightUnit'
 import { EquipmentStep } from './EquipmentStep'
@@ -43,7 +44,7 @@ export function OnboardingScreen() {
       live = false
     }
   }, [settingsReady])
-  return initial ? <OnboardingFlow initial={initial.flow} fresh={initial.fresh} /> : <View className="flex-1 bg-surface-base" />
+  return initial ? <OnboardingFlow initial={initial.flow} fresh={initial.fresh} /> : <View className="flex-1 bg-surface-base"><Sky /></View>
 }
 
 // Too soon after a step arrived for a second tap on the same spot to be meant for it.

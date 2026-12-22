@@ -3,7 +3,7 @@ import { Pressable, View, type PressableInstance } from 'react-native'
 import type { LucideIcon } from './icons'
 import { useTheme } from '../../theme/useTheme'
 import { Icon, type IconSize } from './Icon'
-import { PRESS, touchTarget } from './interaction'
+import { PRESS, TOUCH_MIN, touchTarget } from './interaction'
 
 type IconButtonVariant = 'brand' | 'danger' | 'ghost' | 'secondary' | 'solid'
 
@@ -71,7 +71,7 @@ export function IconButton({
       accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
-      style={hit.style}
+      style={onSky ? [hit.style, { minWidth: TOUCH_MIN, minHeight: TOUCH_MIN }] : hit.style}
       className={`items-center justify-center ${PRESS.control} ${disabled ? 'opacity-40' : ''} ${hit.outer} ${className}`}
     >
       <View

@@ -10,7 +10,7 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
   useFocusEffect: jest.fn(),
   usePathname: () => '/',
-  useNavigation: () => ({ getParent: () => undefined }),
+  useNavigation: () => ({ getParent: () => undefined }), useIsFocused: () => true,
 }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({

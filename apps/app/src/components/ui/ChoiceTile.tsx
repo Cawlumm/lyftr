@@ -2,6 +2,7 @@ import { Children, type ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { useTheme } from '../../theme/useTheme'
 import { Choice, ChoiceArt, ChoiceMark, type ChoiceProps } from './choice'
+import { COMPACT_MAX_FONT_SCALE } from './interaction'
 import { AppText } from './Typography'
 
 const GAP = 12
@@ -38,13 +39,15 @@ export function ChoiceTile({ height, art, compact = false, object, ...choice }: 
 export const SMALL_ART = 56
 // One of many that may be picked together: a small picture and a name. Nothing marks it until it is.
 export function SmallChoiceTile({ compact = false, object, ...choice }: ChoiceProps & { compact?: boolean; /** Its picture, SMALL_ART square. */ object: ReactNode }) {
-  // "Bodyweight" is one word, and the longest that has to fit beside the picture.
-  const { width } = useWindowDimensions()
+  // "Bodyweight" is one word, and the longest that has to fit beside the picture. Large text goes under
+  // the picture instead, and stops growing before the word breaks.
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = compact || fontScale > 1.15
   return (
-    <Choice {...choice} radius={20} minHeight={compact ? 96 : 80} fill="right" plain>
-      <View className={`grow items-center ${compact ? 'justify-center gap-0.5 px-2 py-2' : 'flex-row gap-1 px-1 py-2'}`}>
+    <Choice {...choice} radius={20} minHeight={stacked ? 96 : 80} fill="right" plain>
+      <View className={`grow items-center ${stacked ? 'justify-center gap-0.5 px-2 py-2' : 'flex-row gap-1 px-1 py-2'}`}>
         <ChoiceArt size={SMALL_ART} floor={false}>{object}</ChoiceArt>
-        <AppText variant="heading" className={compact ? 'text-center' : 'flex-1'} style={{ fontSize: compact || width < 390 ? 14 : 15, lineHeight: compact ? 17 : 18, letterSpacing: -0.3 }} numberOfLines={2}>{choice.label}</AppText>
+        <AppText variant="heading" maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} className={stacked ? 'text-center' : 'flex-1'} style={{ fontSize: stacked || width < 390 ? 14 : 15, lineHeight: stacked ? 17 : 18, letterSpacing: -0.3 }} numberOfLines={2}>{choice.label}</AppText>
       </View>
       <ChoiceMark size={20} inset={8} quiet />
     </Choice>

@@ -32,6 +32,8 @@ export default function TabsLayout() {
         : (props) => <View role="navigation" aria-label={t('nav.primary')}><BottomTabBar {...props} /></View>}
       screenOptions={{
         headerShown: false,
+        // The navigator's own is grey, and shows while a tab's screen changes.
+        sceneStyle: { backgroundColor: colors.base },
         ...(sidebar ? { tabBarPosition: 'left' as const } : null),
         // brand-500 measures 2.4:1 on the light bar; web holds its 10px labels to AA.
         tabBarActiveTintColor: Platform.OS === 'web' && !isDark ? palette.brand[700] : brand.cyan,
