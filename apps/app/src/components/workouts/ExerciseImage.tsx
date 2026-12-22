@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Image, View } from 'react-native'
 import { exerciseThumbUrl } from '@lyftr/shared'
 import { Dumbbell } from '../ui/icons'
@@ -8,14 +8,16 @@ import { useImageRetry } from '../../hooks/useImageRetry'
 import { useServerStore } from '../../lib/lyftr'
 import { useExercisePhoto } from '../../hooks/useExercisePhoto'
 
-type Size = 'row' | 'hero'
+type Size = 'row' | 'tile' | 'hero'
 
 interface Props {
   url?: string
-  /** 'row' = 44px (web w-11, list/exercise rows) · 'hero' = 56px (web w-14, detail header). */
+  /** 'row' = 44px (web w-11, list/exercise rows) · 'tile' = 48px (the plan at the end of onboarding) · 'hero' = 56px (web w-14, detail header). */
   size?: Size
   /** Glyph shown when there's no image (web uses BookOpen for programs, Dumbbell for exercises). */
   fallbackIcon?: LucideIcon
+  /** Drawn in place of the glyph chip, and seen through the picture's box until it has loaded. */
+  fallback?: ReactNode
   /** A custom exercise's own picture. With a photoId it replaces `url`; without one nothing changes. */
   photo?: { exerciseId: number; photoId?: string }
 }
@@ -27,8 +29,17 @@ export function forgetBrokenThumbs() {
   brokenThumbs.clear()
 }
 
+/** Asks for pictures ahead of the screen that shows them. One that does not come loads there, or falls back. */
+export function warmExerciseImages(urls: readonly (string | undefined)[], serverUrl: string) {
+  for (const url of urls) {
+    const src = exerciseThumbUrl(url, serverUrl) ?? url
+    if (src) void Promise.resolve(Image.prefetch(src)).catch(() => undefined)
+  }
+}
+
 const BOX: Record<Size, { box: string; icon: number }> = {
   row: { box: 'w-11 h-11', icon: 20 },
+  tile: { box: 'w-[48px] h-[48px]', icon: 22 },
   hero: { box: 'w-14 h-14', icon: 24 },
 }
 
@@ -38,7 +49,7 @@ const BOX: Record<Size, { box: string; icon: number }> = {
 // An oedb image is drawn from the server's 192px thumbnail (exerciseThumbUrl). If that fails
 // once - a server older than the app has no such route - every row falls back to the original
 // for good, and the original gets useImageRetry's usual single retry.
-export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumbbell, photo }: Props) {
+export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumbbell, fallback, photo }: Props) {
   // Icon color is an SVG prop (documented className exception) — accent keeps the
   // cyan legible on both themes.
   const { accent } = useTheme()
@@ -52,24 +63,21 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
   const own = useExercisePhoto(photo?.exerciseId ?? 0, 'thumb', photo?.photoId)
 
   const s = BOX[size]
+  const chip = fallback ?? (
+    <View className={`${s.box} rounded-xl bg-brand-500/10 border border-brand-500/20 items-center justify-center`}>
+      <Fallback size={s.icon} color={accent} strokeWidth={2} />
+    </View>
+  )
+  const over = (picture: ReactNode) => (fallback ? <View className={s.box}>{fallback}<View className="absolute inset-0">{picture}</View></View> : picture)
+  const ground = fallback ? '' : 'bg-surface-muted'
   if (photo?.photoId) {
     if (own.uri) {
-      return <Image source={{ uri: own.uri }} resizeMode="cover" className={`${s.box} rounded-xl bg-surface-muted`} />
+      return over(<Image source={{ uri: own.uri }} resizeMode="cover" className={`${s.box} rounded-xl ${ground}`} />)
     }
-    return (
-      <View className={`${s.box} rounded-xl bg-brand-500/10 border border-brand-500/20 items-center justify-center`}>
-        <Fallback size={s.icon} color={accent} strokeWidth={2} />
-      </View>
-    )
+    return chip
   }
-  if (!src || failed) {
-    return (
-      <View className={`${s.box} rounded-xl bg-brand-500/10 border border-brand-500/20 items-center justify-center`}>
-        <Fallback size={s.icon} color={accent} strokeWidth={2} />
-      </View>
-    )
-  }
-  return (
+  if (!src || failed) return chip
+  return over(
     <Image
       key={key}
       source={{ uri: src }}
@@ -78,7 +86,7 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
       // Android decodes an image at its full size unless told otherwise: an original (750x500, or
       // more) per 44px row kept hundreds of MB of bitmaps alive over a long scroll. iOS sizes it already.
       resizeMethod="resize"
-      className={`${s.box} rounded-xl bg-surface-muted`}
-    />
+      className={`${s.box} rounded-xl ${ground}`}
+    />,
   )
 }

@@ -6,6 +6,7 @@ import { COLORS } from '../ui/lyftrBar/shape'
 import { SoftEllipse } from '../ui/SoftEllipse'
 import { muscleLabel } from '../../utils/exerciseUtils'
 import { useTheme } from '../../theme/useTheme'
+import { ExerciseImage } from '../workouts/ExerciseImage'
 import { OptionObject } from './OptionObject'
 import { objectForEquipment } from './options'
 import { PlanRow } from './PlanArrival'
@@ -16,6 +17,7 @@ const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1)
 const TILE = 48
 const PICTURE = 42
 
+// The photo shows what the exercise is; its equipment stands in until the photo is there, or if it never is.
 function ExerciseRow({ ex }: { ex: ProgramExercise }) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
@@ -26,10 +28,17 @@ function ExerciseRow({ ex }: { ex: ProgramExercise }) {
   const line = muscle ? upperFirst(`${muscleLabel(muscle)} · ${targets}`) : targets
   return (
     <View testID="plan-exercise" accessible accessibilityRole="text" accessibilityLabel={`${ex.exercise?.name}, ${line}`} className="flex-row items-center gap-3.5 border-t border-surface-border px-4 py-[9px]">
-      <View className="items-center justify-center overflow-hidden" style={{ width: TILE, height: TILE, borderRadius: 14, backgroundColor: tile.edge }}>
-        <SoftEllipse width={TILE} height={TILE} color={tile.middle} opacity={1} />
-        <OptionObject objectKey={objectForEquipment(ex.exercise?.equipment)} size={PICTURE} />
-      </View>
+      <ExerciseImage
+        size="tile"
+        url={ex.exercise?.image_url}
+        photo={{ exerciseId: ex.exercise_id, photoId: ex.exercise?.photo_id }}
+        fallback={
+          <View className="items-center justify-center overflow-hidden rounded-xl" style={{ width: TILE, height: TILE, backgroundColor: tile.edge }}>
+            <SoftEllipse width={TILE} height={TILE} color={tile.middle} opacity={1} />
+            <OptionObject objectKey={objectForEquipment(ex.exercise?.equipment)} size={PICTURE} />
+          </View>
+        }
+      />
       <View className="flex-1">
         <AppText variant="bodySemibold" className="text-[15px] leading-[20px]" numberOfLines={2}>{ex.exercise?.name}</AppText>
         <AppText variant="caption" color="secondary" className="text-[13px] leading-[18px]">{line}</AppText>

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { countParams, useTranslation, type Program, type StarterPlanRequest, type Translate } from '@lyftr/shared'
+import { useServerStore } from '../../lib/lyftr'
 import { starterPlanFailure } from '../../lib/starterPlanFailure'
 import { useMotion } from '../../lib/useMotion'
 import { BuildingCaption } from './BuildingCaption'
 import { Arrive } from '../ui/Arrive'
+import { warmExerciseImages } from '../workouts/ExerciseImage'
 import { AppText } from '../ui/Typography'
 import { GOAL_OPTIONS, type ChoiceOption } from './options'
 import { PLACE_OPTIONS } from './places'
@@ -90,6 +92,8 @@ export function BuildingStep({ step, total, answers, clientId, unsettled, onUnse
         if (!mounted.current) return
         latest.current.onBuilt(plan)
         markResponse()
+        // The bar's landing is time enough for the first day's photos to arrive.
+        warmExerciseImages((plan.days?.[0]?.exercises ?? []).map((e) => e.exercise?.image_url), useServerStore.getState().serverUrl)
       },
       (err) => {
         running.current = false
