@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Exercises: the English name beside a translated one (additive)
+
+Where an exercise's `name` is sent in another language, `catalog_name` holds the English one: on exercises, also inside workouts and programs, in `GET /stats/bests` and in the year review's records, the last two with `is_custom` as well. It is left out when `name` is the English name.
+
 ## Exercise list: your own history first, and a body part (additive)
 
 `GET /exercises?yours=true` lists only what the caller has logged or made (non-archived), the last logged first; a search orders as usual. `muscle_group` may be a comma-separated list and matches any of them. `GET /info`: `"exercise_yours": true` for both.
