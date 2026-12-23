@@ -8,18 +8,18 @@ import {
   type EditDay, type EditRow, type Exercise, type ProgramDay, type ProgramOp, type SetsDelta,
 } from '@lyftr/shared'
 import {
-  ActionSheet, Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, Screen, Toast, deleteConfirmProps,
+  ActionSheet, Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Loading, PageHeader, Screen, Toast, deleteConfirmProps,
   interactive, linkProps,
 } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
 import {
-  ArrowLeft, ArrowUpDown, BookOpen, Copy, Dumbbell, Edit2, FileText, Moon, MoreVertical, Play, Plus, Trash2,
+  ArrowUpDown, BookOpen, Copy, Dumbbell, Edit2, FileText, Moon, MoreHorizontal, Play, Plus, Trash2,
 } from '../ui/icons'
 import { TextSheet } from '../ui/TextSheet'
 import { useTabBarInset } from '../shell/barLayout'
 import { EditBanners } from '../train/EditNotices'
 import { LiftThing } from '../train/LiftThing'
-import { DISCS } from '../progress/liftArt'
+import { ART } from '../progress/liftArt'
 import { TextLink } from '../train/TextLink'
 import { useOffer } from '../train/useOffer'
 import { liftFigures } from '../train/words'
@@ -44,7 +44,6 @@ import { Wall } from './Wall'
 export const UNDO_MS = 6000
 const PLATE = require('../../../assets/lift/load-2.5.webp')
 // The plate of a best.
-const CREAM = 3
 
 type Menu = 'program' | 'day' | 'addDay'
 type Text = 'name' | 'notes' | 'dayName' | { note: string }
@@ -293,7 +292,7 @@ export function ProgramPage({ id }: { id: number }) {
       {waiting.length || offer.taken ? (
         <View className="mt-3 min-h-[56px] flex-row items-center gap-3 rounded-full bg-surface-muted py-1 pl-4 pr-5">
           {waitingBest ? (
-            <Image source={DISCS[CREAM]} accessible accessibilityLabel={t('programs.page.best')} alt={t('programs.page.best')} style={{ width: 32, height: 32 }} />
+            <Image source={ART.discBest} accessible accessibilityLabel={t('programs.page.best')} alt={t('programs.page.best')} style={{ width: 32, height: 32 }} />
           ) : <Image source={PLATE} accessible={false} aria-hidden style={{ width: 32, height: 44 }} resizeMode="contain" />}
           {offer.taken ? (
             <AppText variant="bodySemibold" className="min-w-0 flex-1" accessibilityLiveRegion="polite">{t('programs.page.used')}</AppText>
@@ -334,7 +333,7 @@ export function ProgramPage({ id }: { id: number }) {
           className={`min-h-11 min-w-0 flex-1 flex-row items-center gap-1 active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
         >
           <AppText variant="heading" headingLevel={2} className="shrink text-[23px] leading-[28px]">{name}</AppText>
-          <MoreVertical size={17} color={colors.txMuted} />
+          <MoreHorizontal size={17} color={colors.txMuted} />
         </Pressable>
         {rows.length > 1 ? <TextLink title={t('workouts.reorder.button')} label={t('workouts.reorder.title')} onPress={orderExercises} /> : null}
       </View>
@@ -361,12 +360,10 @@ export function ProgramPage({ id }: { id: number }) {
 
   return (
     <Screen maxWidth={wide ? 'wide' : 'medium'}>
-      <View className="flex-row items-center pt-2">
-        <View className="-ml-2 mr-auto">
-          <IconButton icon={ArrowLeft} label={t('common.back')} onPress={goBack} variant="ghost" size="md" />
-        </View>
-        <IconButton icon={MoreVertical} label={t('programs.page.more')} onPress={programMenu} variant="ghost" size="md" disabled={edits.busy} />
-      </View>
+      <PageHeader
+        back={{ onPress: goBack, label: t('common.back') }}
+        action={<IconButton icon={MoreHorizontal} label={t('programs.page.more')} onPress={programMenu} variant="ghost" size="md" disabled={edits.busy} />}
+      />
       <ScrollView
         style={edgeBleed.style}
         showsVerticalScrollIndicator={false}

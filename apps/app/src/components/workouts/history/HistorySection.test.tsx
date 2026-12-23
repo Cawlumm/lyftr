@@ -85,8 +85,8 @@ describe('HistorySection', () => {
   describe('with workouts', () => {
     it('shows the best, every time as plates, how it moved and the reps table', async () => {
       const { getProgress } = await setup(full())
-      expect(await screen.findByLabelText(/^your best, .*: 115 lb, 8 reps\. Open that workout$/)).toBeTruthy()
-      expect(screen.getByLabelText(/^Last time, .*, Push A, Record\. 95 lb, 10 reps; 105 lb, 8 reps; 115 lb, 8 reps, your best\. Open/)).toBeTruthy()
+      expect(await screen.findByLabelText(/^Your best, .*: 115 lb, 8 reps\. Open that workout$/)).toBeTruthy()
+      expect(screen.getByLabelText(/^Last time, .*, Push A, Best\. 95 lb, 10 reps; 105 lb, 8 reps; 115 lb, 8 reps, your best\. Open/)).toBeTruthy()
       // One plate is the best ever, in the one workout that holds it.
       expect(screen.getAllByTestId('set-plate-best', { includeHiddenElements: true })).toHaveLength(1)
       expect(screen.getAllByTestId('set-plate', { includeHiddenElements: true })).toHaveLength(8)

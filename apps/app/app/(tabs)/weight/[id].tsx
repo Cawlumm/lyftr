@@ -142,7 +142,7 @@ export default function WeightDetail() {
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
-        <View className={`${COLUMN}gap-5 py-4`}>
+        <View className={`${COLUMN}gap-5 pb-4`}>
           <PageHeader
             back={{ onPress: goBack, label: t('weight.detail.backToWeight') }}
             action={!editing ? (

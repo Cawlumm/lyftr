@@ -57,7 +57,7 @@ export default function ChangeEmailScreen() {
   return (
     <FormPage
       title={t('settings.account.email.pageTitle')}
-      subtitle={<AppText variant="caption" color="muted" className="mt-0.5">{t('settings.account.email.pageSubtitle')}</AppText>}
+      subtitle={t('settings.account.email.pageSubtitle')}
       fallback="/settings"
       error={save.error}
       primary={{ label: t('settings.account.email.submit'), onPress: submit, busy: save.busy, disabled: !ready }}

@@ -5,9 +5,9 @@ import {
   addDays, dayLabel, dayOfWorkout, dayToInstant, dayToLocalDate, defaultWorkoutName, nextPlannedDay, setInputs, todayStr,
   trackingTypeOf, useAsyncAction, useTranslation, uuidV4, type EditDay, type Exercise, type Program, type ProgramDay, type Workout,
 } from '@lyftr/shared'
-import { Alert, AppText, DateInput, IconButton, Screen, interactive } from '../ui'
+import { Alert, AppText, DateInput, PageHeader, Screen, interactive } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
-import { ArrowLeft, BookOpen, ChevronRight, Plus, type LucideIcon } from '../ui/icons'
+import { BookOpen, ChevronRight, Plus, type LucideIcon } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import type { NumberRule } from '../ui/numberLine'
 import { useTabBarInset } from '../shell/barLayout'
@@ -127,13 +127,10 @@ export function LogPast() {
 
   return (
     <Screen maxWidth="medium">
-      <View className="flex-row items-center pt-2">
-        <View className="-ml-2">
-          <IconButton icon={ArrowLeft} label={t('common.goBack')} onPress={goBack} variant="ghost" size="md" />
-        </View>
-      </View>
       <ScrollView style={edgeBleed.style} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: 32 + barInset }}>
-        <AppText variant="display" headingLevel={1} className="mb-3 font-display text-[30px] leading-[35px]">{t('workouts.past.title')}</AppText>
+        <View className="mb-3">
+          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.past.title')} />
+        </View>
         {save.error ? <Alert variant="error" size="compact" className="mb-3">{save.error}</Alert> : null}
         <DateInput label={t('workouts.form.date')} value={day} onChange={setDay} maximumDate={new Date()} />
         <NumberLine rule={MINUTES} value={minutes} onChange={setMinutes} name={t('workouts.form.duration')} unit={t('workouts.detail.minutesUnit')} typing={typing} onTypingChange={setTyping} size={32} />

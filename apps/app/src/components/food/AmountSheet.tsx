@@ -32,7 +32,7 @@ interface Props {
   target: AmountTarget | null
   onClose: () => void
   onSubmit: (food: FoodPortion, meal: FoodMeal, day: string) => Promise<void>
-  /** A bin at the far end: the entry, or an own food. */
+  /** A bin in the sheet's head: the entry, or an own food. */
   remove?: { label: string; run: () => Promise<void> }
   star?: { on: boolean; busy: boolean; toggle: () => void }
 }
@@ -107,8 +107,11 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
 
   return (
     <Sheet open={!!target} onClose={onClose}>
-      <SheetHead onClose={onClose} right={star ? (
-        <IconButton icon={Star} size="md" variant={star.on ? 'brand' : 'ghost'} label={t(star.on ? 'food.favorites.remove' : 'food.favorites.add', { name: food?.name })} onPress={star.toggle} disabled={star.busy} />
+      <SheetHead onClose={onClose} right={star || remove ? (
+        <View className="flex-row items-center">
+          {remove ? <IconButton icon={Trash2} variant="ghost" size="md" label={remove.label} onPress={() => { void drop.run() }} disabled={drop.busy} /> : null}
+          {star ? <IconButton icon={Star} size="md" variant={star.on ? 'brand' : 'ghost'} label={t(star.on ? 'food.favorites.remove' : 'food.favorites.add', { name: food?.name })} onPress={star.toggle} disabled={star.busy} /> : null}
+        </View>
       ) : null}>
         <View className="flex-row items-center gap-3">
           {food?.image_url ? <FoodThumb src={food.image_url} size={40} /> : null}
@@ -182,10 +185,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
           loading={save.busy}
           disabled={servings <= 0 || amount.overLimit}
         />
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          {target?.editing && day !== todayStr() ? <SheetPill label={t('food.add.toToday')} onPress={() => setDay(todayStr())} /> : <View />}
-          {remove ? <IconButton icon={Trash2} variant="ghost" size="md" label={remove.label} onPress={() => { void drop.run() }} disabled={drop.busy} /> : null}
-        </View>
+        {target?.editing && day !== todayStr() ? <View className="items-start"><SheetPill label={t('food.add.toToday')} onPress={() => setDay(todayStr())} /></View> : null}
       </View>
     </Sheet>
   )

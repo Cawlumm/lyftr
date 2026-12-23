@@ -62,7 +62,7 @@ export default function ChangePasswordScreen() {
   return (
     <FormPage
       title={t('settings.account.password.pageTitle')}
-      subtitle={<AppText variant="caption" color="muted" className="mt-0.5">{t('settings.account.password.pageSubtitle')}</AppText>}
+      subtitle={t('settings.account.password.pageSubtitle')}
       fallback="/settings"
       // A wrong current password, or a change that landed elsewhere first. The rules say the rest
       // under their fields, and the button waits for them.

@@ -118,7 +118,7 @@ export default function SettingsScreen() {
         value={value}
         onChange={onChange}
         options={[
-          { value: 'lbs', label: 'lbs' },
+          { value: 'lbs', label: 'lb' },
           { value: 'kg', label: 'kg' },
         ]}
       />
@@ -176,7 +176,7 @@ export default function SettingsScreen() {
   return (
     <Screen maxWidth={wide ? 'wide' : 'medium'}>
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: barInset }}>
-        <View className="gap-6 py-4">
+        <View className={`gap-6 pb-4 ${showBack ? '' : 'pt-4'}`}>
           {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
           {showBack ? <PageHeader back={{ onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') }} /> : null}
 

@@ -4,7 +4,7 @@ import {
   formatDay, formatDistance, formatNumber, secondsToDurationDigits, useTranslation, type HistoryRow,
 } from '@lyftr/shared'
 import { AppText, IconButton, interactive, linkProps, UploadStatusIcon, type UploadStatusKind } from '../ui'
-import { Award, MoreVertical } from '../ui/icons'
+import { Award, MoreHorizontal } from '../ui/icons'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import { Shapes } from '../progress/Shapes'
 import { SLEEVE_H, sleeveShapes } from '../progress/liftLayout'
@@ -63,7 +63,7 @@ export const WallBar = memo(function WallBar({ row, when, unit, width, bleed = 0
         className={`min-h-[56px] pb-3 active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
       >
         <View {...HIDDEN} style={{ pointerEvents: 'none' }}>
-          <View className="flex-row flex-wrap items-baseline gap-x-2" style={{ paddingRight: status || onDeleted ? 44 : 0 }}>
+          <View className="flex-row flex-wrap items-baseline gap-x-2" style={{ paddingRight: status ? 44 : 0 }}>
             <AppText variant="subheading" className="shrink text-[16.5px] leading-[21px]">{row.name}</AppText>
             <AppText variant="caption" color="secondary" className="min-w-0 grow text-[14px]">{[when, length].filter(Boolean).join(', ')}</AppText>
             {bests ? (
@@ -101,7 +101,7 @@ export const WallBar = memo(function WallBar({ row, when, unit, width, bleed = 0
       </Pressable>
       {status ? (
         <View style={{ position: 'absolute', right: -8, top: -10 }}>
-          <IconButton icon={MoreVertical} label={status.optionsLabel} variant="ghost" size="sm" onPress={onPress} />
+          <IconButton icon={MoreHorizontal} label={status.optionsLabel} variant="ghost" size="sm" onPress={onPress} />
         </View>
       ) : null}
       {onDeleted && Platform.OS === 'web' ? <WorkoutActions id={row.id} name={row.name} onDeleted={onDeleted} /> : null}

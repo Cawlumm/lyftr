@@ -69,7 +69,7 @@ export default function StartWorkout() {
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
-        <View className="gap-6 py-4">
+        <View className="gap-6 pb-4">
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.start.title')} />
 
           {/* Active session — resume or discard */}

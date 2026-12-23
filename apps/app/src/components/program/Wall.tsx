@@ -4,6 +4,7 @@ import { dayColours, dayLabel, formatDay, useTranslation, type EditableProgram, 
 import { AppText, interactive } from '../ui'
 import { Moon } from '../ui/icons'
 import { TextLink } from '../train/TextLink'
+import { EmptyPlace } from '../train/EmptyPlace'
 import { DISCS } from '../progress/liftArt'
 import { useTheme } from '../../theme/useTheme'
 
@@ -11,7 +12,6 @@ const DATE = 56
 const COLUMN = 42
 const WIDEST = 76
 const ROWS = 6
-const CREAM = 3
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
 /** Every round of the program: a column a day, a row a round, newest on top. A column's name picks its day. */
@@ -56,7 +56,7 @@ export function Wall({ program, rounds, picked, onPick }: {
       ))}
     </View>
   )
-  const plate = (colour: number, opacity = 1) => <Image source={DISCS[colour]} style={{ width: disc, height: disc, opacity }} />
+  const plate = (colour: number) => <Image source={DISCS[colour]} style={{ width: disc, height: disc }} />
 
   const trainedNow = names.filter((_, i) => days[i].id != null && done.has(days[i].id!)).join(', ')
   const nowKey = 'now'
@@ -65,7 +65,7 @@ export function Wall({ program, rounds, picked, onPick }: {
     const d = days[i]
     if (d.is_rest_day) return <Moon size={16} color={colors.txSecondary} />
     if (d.id != null && done.has(d.id)) return plate(colourOf(names[i]))
-    return plate(CREAM, d.key === next ? 1 : 0.45)
+    return <EmptyPlace size={disc} next={d.key === next} />
   }
   const current = row(nowKey, date(began), spokenNow, cellNow, true)
 

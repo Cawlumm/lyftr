@@ -5,9 +5,9 @@ import {
   dayOfWorkout, editableProgram, formatDay, programRequest, useAsyncAction, useTranslation, workoutDay,
   type EditDay, type Program,
 } from '@lyftr/shared'
-import { Alert, AppText, Button, IconButton, Screen, Sheet, SheetHead, interactive } from '../ui'
+import { Alert, AppText, Button, PageHeader, Screen, Sheet, SheetHead, interactive } from '../ui'
 import { edgeBleed } from '../ui/ContentColumn'
-import { ArrowLeft, ChevronRight } from '../ui/icons'
+import { ChevronRight } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import type { NumberRule } from '../ui/numberLine'
 import { SheetPill } from '../ui/SheetPill'
@@ -99,13 +99,10 @@ export function NewProgram() {
 
   return (
     <Screen maxWidth="medium">
-      <View className="flex-row items-center pt-2">
-        <View className="-ml-2">
-          <IconButton icon={ArrowLeft} label={t('common.goBack')} onPress={goBack} variant="ghost" size="md" />
-        </View>
-      </View>
       <ScrollView style={edgeBleed.style} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: 32 + barInset }}>
-        <AppText variant="display" headingLevel={1} className="mb-2 font-display text-[30px] leading-[35px]">{t('programs.newProgram')}</AppText>
+        <View className="mb-2">
+          <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('programs.newProgram')} />
+        </View>
         {message ? <Alert variant="error" size="compact" className="mb-3">{message}</Alert> : null}
         {rows}
       </ScrollView>

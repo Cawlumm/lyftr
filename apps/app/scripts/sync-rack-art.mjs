@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const src = resolve(process.argv[2] ?? join(root, '../../.claude/work/redesign/v2/r3/kit'))
 const SETS = {
-  rack: { plates: ['flat-bright', 'flat-dark', 'flat-blue', 'flat-cream', 'flat-pale', 'flat-night'] },
+  rack: { plates: ['flat-bright', 'flat-dark', 'flat-blue', 'flat-pale', 'flat-night'] },
   lift: {
     plates: [
       'load-45', 'load-35', 'load-25', 'load-10', 'load-5', 'load-2.5', 'load-1.25', 'set-bright', 'set-dark',
-      'wide-bright', 'wide-dark', 'wide-blue', 'wide-cream', 'wide-pale', 'post', 'disc-bright', 'disc-cream', 'disc-blue', 'disc-dark', 'num-bright', 'num-cream',
+      'wide-bright', 'wide-dark', 'wide-blue', 'wide-pale', 'post', 'disc-bright', 'disc-cream', 'disc-blue', 'disc-dark', 'num-bright', 'num-cream',
     ],
     img: ['bead-bright', 'bead-cream', 'slab-bright', 'slab-pale', 'slab-night', 'pin'],
   },

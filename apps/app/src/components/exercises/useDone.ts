@@ -37,7 +37,7 @@ export function useDone(): (exercise: Exercise) => Done | undefined {
     const type = trackingTypeOf(exercise)
     if (b?.best_set && (type === 'weight_reps' || type === 'reps')) {
       const set = b.best_set
-      done = { value: setValue(set, b.bodyweight, unit, t), spoken: setSpoken(set, unit, t), day: pastDay(set.day, t), lift: { best: set, of: b } }
+      done = { value: setValue(set, b.bodyweight, unit, t), spoken: setSpoken(set, unit, t), day: pastDay(set.day, t, true), lift: { best: set, of: b } }
     } else {
       const time = last[exercise.id]
       const set = time?.sets?.[0]

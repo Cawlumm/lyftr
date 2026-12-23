@@ -21,9 +21,8 @@ export function SettingsPage({ title, subtitle, back, foot, children }: {
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: barInset }}>
-        <View className="flex-1 gap-5 py-4">
-          <PageHeader back={back ?? { onPress: goBack, label: t('common.goBack') }} />
-          {title ? <PageHeader title={title} subtitle={subtitle} /> : null}
+        <View className="flex-1 gap-5 pb-4">
+          <PageHeader back={back ?? { onPress: goBack, label: t('common.goBack') }} title={title} subtitle={subtitle} />
           {children}
           {foot ? <View className="mt-auto pt-4">{foot}</View> : null}
         </View>

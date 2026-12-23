@@ -3,13 +3,14 @@ import { dayColours, dayLabel, useTranslation, type Program, type ProgramDay } f
 import { AppText, interactive } from '../ui'
 import { Moon } from '../ui/icons'
 import { DISCS } from '../progress/liftArt'
+import { EmptyPlace } from './EmptyPlace'
 import { useTheme } from '../../theme/useTheme'
 
 const DISC = 46
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
-// The program's round as discs: done in its day's colour, the next one cream, later ones faint. A tap
-// shows that day, to be started instead.
+// The program's round: a disc in its day's colour for each day done, an empty place for each still to
+// come. A tap shows that day, to be started instead.
 export function Round({ program, picked, next, onPick }: {
   program: Program
   picked: number | undefined
@@ -40,10 +41,10 @@ export function Round({ program, picked, next, onPick }: {
             accessibilityLabel={`${name}, ${how}`}
             className={`min-h-[76px] min-w-[52px] flex-1 items-center justify-end gap-1 px-0.5 active:opacity-70 ${interactive('hover:opacity-85')}`}
           >
-            <View {...HIDDEN} style={{ width: DISC + 6, height: DISC + 6, alignItems: 'center', justifyContent: 'center', borderRadius: DISC, borderWidth: 2, borderColor: on ? accent : 'transparent' }}>
-              {day.is_rest_day ? <Moon size={18} color={colors.txSecondary} /> : (
-                <Image source={DISCS[trained ? colourOf(name) : 3]} style={{ width: DISC, height: DISC, opacity: trained || day.id === next ? 1 : 0.4 }} />
-              )}
+            <View {...HIDDEN} style={{ width: DISC + 6, height: DISC + 6, alignItems: 'center', justifyContent: 'center', borderRadius: DISC, borderWidth: 2, borderColor: on && (trained || day.is_rest_day) ? accent : 'transparent' }}>
+              {day.is_rest_day ? <Moon size={18} color={colors.txSecondary} />
+                : trained ? <Image source={DISCS[colourOf(name)]} style={{ width: DISC, height: DISC }} />
+                  : <EmptyPlace size={DISC} next={day.id === next} picked={on} />}
             </View>
             <AppText variant="caption" color={on ? 'primary' : 'secondary'} numberOfLines={1} className={`text-[12.5px] ${on ? 'font-sans-heavy' : ''}`}>{name}</AppText>
           </Pressable>

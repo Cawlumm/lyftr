@@ -275,7 +275,7 @@ describe('ExerciseBrowser (mobile)', () => {
     it('starts with what you have done, your best and its day on each row', async () => {
       const list = jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench])
       await renderBrowser()
-      expect(await screen.findByLabelText('Bench Press, Chest, barbell, your best 190 lb, 8 reps, Today')).toBeTruthy()
+      expect(await screen.findByLabelText('Bench Press, Chest, barbell, your best 190 lb, 8 reps, today')).toBeTruthy()
       expect(screen.getByText('190 × 8')).toBeTruthy()
       expect(screen.getByTestId('lift-thing', { includeHiddenElements: true })).toBeTruthy()
       expect(list.mock.calls[0][0]).toEqual({ yours: true, page: 1 })

@@ -21,7 +21,7 @@ function Best({ exercise, summary, unit, plates }: { exercise: Exercise; summary
   const best = summary.best_set
   if (!best) return null
   const lift = { best, of: { equipment: exercise.equipment, bodyweight: summary.bodyweight, heaviest: Math.max(best.weight, ...(summary.records ?? []).map((r) => r.weight ?? 0)) } }
-  const day = pastDay(workoutDay(best), t)
+  const day = pastDay(workoutDay(best), t, true)
   const side = sidePlates(lift, plates)
   const caption = [t('exercises.history.bestOn', { day }), side.length ? t('exercises.history.perSide', { plates: side.map((p) => formatNumber(p, { decimals: 2 })).join(' + ') }) : ''].filter(Boolean).join('. ')
   const href = workoutHref(best.workout_id)
