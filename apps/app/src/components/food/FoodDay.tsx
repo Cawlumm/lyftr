@@ -9,6 +9,7 @@ import {
 import {
   AppText, Button, DateInput, IconButton, interactive, Screen, scrollBleed, Skeleton, Toast,
 } from '../ui'
+import { BRAND_IMAGES } from '../ui/brand'
 import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, Copy, ScanBarcode } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
 import { RoundButton } from '../ui/RoundButton'
@@ -29,7 +30,7 @@ import { FoodToast } from './FoodToast'
 import { TargetsSheet } from './TargetsSheet'
 import { grams, kcalOf, whole } from './words'
 
-const MASCOT = require('../../../assets/brand/mascot-buddy.webp')
+const MASCOT = BRAND_IMAGES.mascotBowl
 // The figure shrinks before it wraps at large text; a browser does not scale text, and would cut it.
 const ONE_LINE = Platform.OS === 'web' ? {} : { numberOfLines: 1, adjustsFontSizeToFit: true }
 

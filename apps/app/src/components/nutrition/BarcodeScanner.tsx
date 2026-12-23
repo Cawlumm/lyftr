@@ -4,11 +4,12 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Haptics from 'expo-haptics'
 import { useTranslation } from '@lyftr/shared'
+import { BRAND_IMAGES } from '../ui/brand'
 import { X } from '../ui/icons'
 import { AppText, Button } from '../ui'
 import { Sky } from '../ui/Sky'
 
-const MASCOT = require('../../../assets/brand/mascot-buddy.webp')
+const MASCOT = BRAND_IMAGES.mascotPacket
 
 interface Props {
   onResult: (code: string) => void
