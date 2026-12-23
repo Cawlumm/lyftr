@@ -95,8 +95,8 @@ it('is typed with our own keys, the first one replacing the number', async () =>
   await render(<Line />)
   await fireEvent.press(screen.getByLabelText('weight, 182.4 lb. Type it'))
   const field = screen.getByLabelText('weight, lb')
-  // Ours stand in for the system keyboard.
-  expect(field.props.showSoftInputOnFocus).toBe(false)
+  // Not a field: an iPhone brings its own keyboard up for any field with the focus.
+  expect(field.type).toBe('View')
   for (const key of ['1', '7', '9', '.', '5']) await press(key)
   expect(changes).toHaveBeenLastCalledWith('179.5')
 })
@@ -106,7 +106,7 @@ it('gives a screen reader an ordinary field', async () => {
   await render(<Line />)
   await act(async () => {})
   await fireEvent(screen.getByLabelText('weight, 182.4 lb. Type it'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } })
-  expect(screen.getByLabelText('weight, lb').props.showSoftInputOnFocus).toBe(true)
+  expect(screen.getByLabelText('weight, lb').type).toBe('TextInput')
   expect(screen.queryByRole('button', { name: '7' })).toBeNull()
 })
 

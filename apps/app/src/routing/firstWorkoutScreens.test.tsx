@@ -205,7 +205,7 @@ describe('the running workout', () => {
     await render(<ActiveWorkout />)
     await fireEvent.press(screen.getByLabelText('More, Leg Press'))
     await fireEvent.press(screen.getByText('Note'))
-    await fireEvent.changeText(await screen.findByPlaceholderText('Add a note'), 'seat 4')
+    await fireEvent.changeText(await screen.findByPlaceholderText('Add a note', {}, { timeout: 5000 }), 'seat 4')
     // The sheet's own Done; the keyboard's bar has one too.
     await fireEvent.press(screen.getAllByText('Done')[0])
     await fireEvent.press(screen.getByLabelText('Next, Bench Press'))

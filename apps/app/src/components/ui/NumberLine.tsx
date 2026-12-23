@@ -68,7 +68,7 @@ interface Props {
 // hanging beside them, minus and plus at the edges, a tap to type.
 export function NumberLine({ rule, value, onChange, name, unit, typing, onTypingChange, locked = false, size = 54, window: frame }: Props) {
   const { t } = useTranslation()
-  const { colors } = useTheme()
+  const { colors, isDark, accent } = useTheme()
   const { fontScale } = useWindowDimensions()
   // Large text: the unit goes under the number, which stays in the middle.
   // In a window there is no room under it: the unit stays beside.
@@ -131,14 +131,20 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
     </Text>
   )
 
-  const digits = typing ? (
+  // With our keys on a phone the number is drawn, not a field: an iPhone brings its own keyboard up for
+  // any field that has the focus, whatever showSoftInputOnFocus says, and two pads stood on the screen.
+  const drawn = ownKeys && Platform.OS !== 'web'
+  const digits = typing && drawn ? (
+    <View accessible accessibilityLabel={[name, unit].filter(Boolean).join(', ')} accessibilityValue={{ text }} className="flex-row items-center">
+      <Text maxFontSizeMultiplier={1.3} className="font-display text-tx-primary" style={{ fontSize: fit, fontVariant: ['tabular-nums'], ...(fresh.current && text ? { backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] } : {}) }}>{text}</Text>
+      <View style={{ width: 2.5, height: fit * 0.8, marginLeft: 2, borderRadius: 2, backgroundColor: accent }} />
+    </View>
+  ) : typing ? (
     <TextInput
       autoFocus
       accessibilityLabel={[name, unit].filter(Boolean).join(', ')}
       value={text}
       selectTextOnFocus
-      // Our keys stand in for the system's.
-      showSoftInputOnFocus={!ownKeys}
       inputMode={ownKeys && Platform.OS === 'web' ? 'none' : rule.mode === 'decimal' ? 'decimal' : 'numeric'}
       returnKeyType="done"
       onSubmitEditing={() => onTypingChange(false)}
