@@ -183,7 +183,7 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     '/settings': { path: () => '/settings', ready: async page => { await expect(page.locator('body')).toBeVisible() } },
     '/nutrition/log': {
       path: () => '/nutrition/log',
-      ready: async page => { await expect(page.getByRole('button', { name: 'Often now', exact: true })).toBeVisible() },
+      ready: async page => { await expect(page.getByRole('button', { name: /^All your food/ })).toBeVisible() },
     },
     '/workouts/exercises': { path: () => '/workouts/exercises', ready: async page => { await expect(page.getByText(/^chest$/i).first()).toBeVisible() } },
     '/workouts/:id': {

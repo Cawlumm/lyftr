@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { FoodThumb } from './FoodImage'
+import { FoodPhoto } from './FoodImage'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
@@ -16,22 +16,19 @@ const photo = () => images()[0]
 
 // A photo OpenFoodFacts advertises but never delivers must not decide the layout, so
 // "the src is set" is not what these assert on. Web's FoodImage.test.tsx pins the same.
-describe('FoodThumb', () => {
-  it('shows only the glyph when there is no photo', async () => {
-    await render(<FoodThumb />)
-    expect(images()).toHaveLength(0)
-  })
-
-  it('keeps the glyph visible until the photo has loaded', async () => {
-    await render(<FoodThumb src={SRC} />)
-    expect(photo().props.style.opacity).toBe(0)
+describe('FoodPhoto', () => {
+  it('shows nothing until the photo has loaded, in a box of its own size', async () => {
+    await render(<FoodPhoto src={SRC} size={48} />)
+    expect(photo().props.style).toMatchObject({ width: 48, height: 48, opacity: 0 })
     await fireEvent(photo(), 'load')
     expect(photo().props.style.opacity).toBe(1)
   })
 
-  it('asks OpenFoodFacts for the 200px rendition, not the 400 the search returns', async () => {
+  it('asks OpenFoodFacts for the 200px rendition in a row, and the 400 where it is large', async () => {
     const off = 'https://images.openfoodfacts.org/images/products/500/031/600/0256/front_en.21'
-    await render(<FoodThumb src={`${off}.400.jpg`} />)
+    const view = await render(<FoodPhoto src={`${off}.400.jpg`} size={48} />)
     expect(photo().props.source).toEqual({ uri: `${off}.200.jpg` })
+    await view.rerender(<FoodPhoto src={`${off}.400.jpg`} size={104} large />)
+    expect(photo().props.source).toEqual({ uri: `${off}.400.jpg` })
   })
 })

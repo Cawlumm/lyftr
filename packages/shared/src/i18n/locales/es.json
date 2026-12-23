@@ -402,6 +402,34 @@
       "bar": "La barra",
       "hint": "Desmarca lo que tu gimnasio no tiene. Los pesos están en {{unit}}.",
       "loadFailed": "No se han podido cargar tus discos"
+    },
+    "credits": {
+      "title": "Créditos",
+      "food": {
+        "title": "Comida",
+        "text": "Los datos vienen de Open Food Facts, bajo la Open Database License (ODbL); su contenido, bajo la Database Contents License. Las fotos son de colaboradores de Open Food Facts, Creative Commons Atribución-CompartirIgual, algunas recortadas. Las marcas y envases son de sus dueños."
+      },
+      "exercises": {
+        "title": "Ejercicios",
+        "text": "Los nombres, instrucciones e imágenes vienen de open-exercise-db."
+      },
+      "figure": {
+        "title": "Figura del cuerpo"
+      },
+      "icons": {
+        "title": "Iconos"
+      },
+      "fonts": {
+        "title": "Tipografías"
+      },
+      "app": {
+        "title": "Lyftr",
+        "text": "Software libre bajo la GNU Affero General Public License, versión 3 o posterior. El nombre, el logo, la mascota y las ilustraciones son del dueño del proyecto."
+      },
+      "health": {
+        "title": "Para saber",
+        "text": "Lyftr es un registro de entrenos y comida, no un consejo médico. Consulta a un médico antes de empezar un plan nuevo de entrenamiento o comida."
+      }
     }
   },
   "filters": {
@@ -1150,44 +1178,43 @@
       "slow": "Seguimos buscando. Esto puede tardar unos segundos."
     },
     "day": {
-      "like": {
-        "breakfast": "Desayuno como ayer",
-        "lunch": "Almuerzo como ayer",
-        "dinner": "Cena como ayer",
-        "snacks": "Snacks como ayer"
-      },
       "addOne": "Añadir {{name}}",
-      "overTime": "Con el tiempo",
       "eaten": "kcal consumidas",
-      "left": "kcal por comer de {{target}}",
-      "over": "kcal por encima de {{target}}",
+      "left": "kcal por comer",
+      "over": "kcal de más",
       "targets": "Metas del día",
-      "setTargets": "Fijar metas primero",
+      "setTargets": "Fija tus metas",
       "emptyTitle": "¿Qué comiste hoy?",
-      "emptyHint": "En unos días tu comida habitual te espera aquí, a un toque.",
+      "emptyHint": "Toca una comida. En unos días tu comida habitual te espera aquí.",
       "offlineHint": "Tu comida habitual sigue funcionando. La búsqueda necesita internet.",
-      "mealEaten": "{{meal}}, {{kcal}} kcal. Añadir comida",
       "mealOpen": "{{meal}}, nada todavía. Añadir comida",
-      "add": "añadir",
       "addFood": "Añadir comida",
-      "copyDay": "Pasar todo el día a hoy",
+      "copyDay": "Copiar todo el día a hoy",
       "copyMeal": "Copiar {{meal}} a hoy",
       "gramsProtein": "g de proteína",
       "gramsCarbs": "g de carbos",
       "gramsFat": "g de grasa",
       "addUpTo": "Proteína, carbos y grasa suman {{kcal}} kcal.",
-      "targetsUnread": "No se pudieron leer tus metas."
+      "targetsUnread": "No se pudieron leer tus metas.",
+      "protein": "{{grams}} de proteína",
+      "proteinToGo": "Faltan {{grams}} de proteína",
+      "proteinEnough": "{{grams}} de proteína, suficiente",
+      "numbers": "Los números",
+      "ofKcal": "{{eaten}} de {{target}} kcal",
+      "changeTargets": "Cambiar metas",
+      "overTime": "Comida con el tiempo",
+      "again": "{{name}} otra vez",
+      "againMore": "{{name}} +{{count}} otra vez",
+      "addMore": "Añadir más",
+      "addMoreTo": "Añadir más a {{meal}}",
+      "copyToToday": "Copiar a hoy"
     },
     "add": {
       "line": "{{amount}}, {{kcal}} kcal",
       "placeholder": "Comida, marca o calorías",
-      "toMeal": "en {{meal}}",
       "addTo": "Añadir a {{meal}}",
       "take": "Elegir {{name}}",
-      "addSome_one": "Añadir {{count}}, {{kcal}} kcal",
-      "addSome_other": "Añadir {{count}}, {{kcal}} kcal",
       "list": {
-        "often": "A esta hora",
         "favorites": "Favoritos",
         "yesterday": "Ayer",
         "mine": "Míos"
@@ -1207,8 +1234,6 @@
       "quick": "Añadir {{kcal}} kcal",
       "lookUp": "Buscar el código {{code}}",
       "scanPacket": "Escanear el envase",
-      "hadThese": "Ya comiste esto",
-      "everything": "Todo",
       "busy": "Demasiadas búsquedas ahora",
       "busyHint": "Inténtalo en un minuto o anótalo.",
       "noSearch": "La búsqueda necesita internet",
@@ -1228,21 +1253,28 @@
         "plate": "Un plato",
         "serving": "Una porción"
       },
-      "inServings": "en porciones",
-      "inUnit": "en {{unit}}",
+      "inServings": "Contar en porciones",
+      "inUnit": "Contar en {{unit}}",
       "toToday": "A hoy",
       "added": "{{name}} añadido",
       "addedCount_one": "{{count}} comida añadida",
       "addedCount_other": "{{count}} comidas añadidas",
       "removed": "{{name}} quitado",
       "undoFailed": "No se pudo deshacer",
-      "addSome_many": "Añadir {{count}}, {{kcal}} kcal",
       "addedCount_many": "{{count}} comidas añadidas",
       "servingsUnit_many": "porciones",
       "noNumbers": "{{amount}}, sin datos",
       "refused_one": "{{count}} no se aceptó",
       "refused_other": "{{count}} no se aceptaron",
-      "refused_many": "{{count}} no se aceptaron"
+      "refused_many": "{{count}} no se aceptaron",
+      "done": "Listo, {{kcal}} kcal añadidas",
+      "all": "Toda tu comida",
+      "allHint": "Favoritos, ayer, anotada a mano",
+      "notHere": "¿No está? Anótala",
+      "figures": "{{kcal}} kcal, {{protein}} de proteína",
+      "allFigures": "Todas las cifras",
+      "when": "{{meal}}, {{day}}",
+      "fromBarcode": "por el código de barras"
     },
     "own": {
       "title": "Tu propia comida",
@@ -1277,6 +1309,10 @@
       "of": "de {{target}} g",
       "average": "Al día, de media.",
       "averageFiber": "Al día, de media. Fibra {{grams}} g."
+    },
+    "photo": {
+      "credit": "Foto: colaboradores de Open Food Facts, CC BY-SA",
+      "credits": "Fotos: colaboradores de Open Food Facts, CC BY-SA"
     }
   },
   "workouts": {
@@ -1475,7 +1511,6 @@
     "set": {
       "warmup": "Serie de calentamiento",
       "warmupShort": "C",
-      "options": "Opciones de la serie",
       "numbered": "Serie {{number}}",
       "warmupNumbered": "Calentamiento {{number}}",
       "numberedInline": "serie {{number}}",
@@ -1622,7 +1657,6 @@
     "menu": {
       "more": "Más opciones",
       "addExercise": "Agregar ejercicio",
-      "allExercises": "Todos los ejercicios",
       "subtitle": "{{name}} · {{sets}}"
     },
     "exercises": {

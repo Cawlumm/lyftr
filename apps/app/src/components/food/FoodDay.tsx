@@ -9,10 +9,10 @@ import {
 import {
   AppText, Button, DateInput, IconButton, interactive, Screen, scrollBleed, Skeleton, Toast,
 } from '../ui'
-import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, ChartLine, Copy, Plus, ScanBarcode, Search } from '../ui/icons'
+import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, Copy, ScanBarcode } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
-import { PendingLogRow } from '../uploads/PendingLogRow'
-import { MEALS, mealLabel } from '../nutrition/nutritionMeta'
+import { RoundButton } from '../ui/RoundButton'
+import { MEALS } from '../nutrition/nutritionMeta'
 import { cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { useTabBarInset } from '../shell/barLayout'
 import { addFoods, addMany, onDay, removeFood, say, useFoodNotice, withdraw } from '../../lib/addFood'
@@ -23,28 +23,28 @@ import { useBreakpoint } from '../../lib/useBreakpoint'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
 import { DayBowl } from './DayBowl'
-import { FoodContainer } from '../ui/FoodContainer'
-import { MealThing } from './MealThing'
+import { DayNumbersSheet } from './DayNumbersSheet'
+import { MealRow, type Again } from './MealRow'
 import { FoodToast } from './FoodToast'
 import { TargetsSheet } from './TargetsSheet'
-import { amountText, kcalOf, portionLine, served, whole } from './words'
+import { grams, kcalOf, whole } from './words'
 
-const BOARD = '#3D58A6'
 const MASCOT = require('../../../assets/brand/mascot-buddy.webp')
-
-const MACROS = [{ k: 'protein', target: 'protein_target' }, { k: 'carbs', target: 'carb_target' }, { k: 'fat', target: 'fat_target' }] as const
+// The figure shrinks before it wraps at large text; a browser does not scale text, and would cut it.
+const ONE_LINE = Platform.OS === 'web' ? {} : { numberOfLines: 1, adjustsFontSizeToFit: true }
 
 type Editing = AmountTarget & { entry?: FoodLog; pendingId?: string }
 const entryResult = (f: FoodPortion) => entryToResult(f as FoodLog)
 
-// The day: what is left, the table with a thing for each meal, and what was eaten.
+// The day: what is left, then the four meals, each once.
 export function FoodDay() {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
   const barInset = useTabBarInset()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
-  const { width } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
+  const small = width < 380 || height < 780
   const params = useLocalSearchParams<{ entry?: string; pending?: string }>()
   const settings = useSettingsStore((s) => s.settings)
   const fetchSettings = useSettingsStore((s) => s.fetch)
@@ -62,9 +62,12 @@ export function FoodDay() {
   const [error, setError] = useState<UiMessage | null>(null)
   const [pulling, setPulling] = useState(false)
   const [targets, setTargets] = useState(false)
+  const [numbers, setNumbers] = useState(false)
+  const [open, setOpen] = useState<FoodMeal | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const request = useRef(0)
   const today = todayStr()
+  useEffect(() => { setOpen(null) }, [day])
 
   const load = useCallback(async (date: string) => {
     // Last request wins: paging back on a slow line must not let an earlier day own the screen.
@@ -146,7 +149,7 @@ export function FoodDay() {
     ...pending.filter((e) => e.state === 'pending').map(pendingAsFoodLog),
   ]
   const eaten = kcalOf(counted)
-  const sum = (k: 'protein' | 'carbs' | 'fat') => counted.reduce((n, f) => n + (f[k] || 0), 0)
+  const eatenProtein = counted.reduce((n, f) => n + (f.protein || 0), 0)
   const target = settings.calorie_target || 2000
   const left = Math.round(target - eaten)
   const isToday = day === today
@@ -156,39 +159,41 @@ export function FoodDay() {
     router.push(`/nutrition/log?meal=${meal}&date=${day}${scan ? '&scan=1' : ''}`)
   }
 
-  // The meal that fits the hour and is not written down yet, as it was yesterday; otherwise the food
+  // An empty meal offers itself as it was yesterday; the meal of this hour, failing that, the food
   // most often had at this hour.
   const now = mealForHour(new Date().getHours())
   const yesterday = keptDay === today ? yesterdayKept : []
-  const likeMeal = yesterday.filter((f) => f.meal === now)
   const often = usual.find((f) => !counted.some((c) => c.name === f.name))
-  const offer = !isToday ? null
-    : likeMeal.length && !counted.some((c) => c.meal === now)
-      ? { foods: likeMeal, title: t(`food.day.like.${now}`), sub: t('food.add.line', { amount: likeMeal.map((f) => f.name).join(', '), kcal: whole(kcalOf(likeMeal)) }) }
-      : often ? { foods: [often], title: often.name, sub: portionLine(often) } : null
+  const againFor = (meal: FoodMeal): Again | null => {
+    if (!isToday) return null
+    const like = yesterday.filter((f) => f.meal === meal)
+    const foods = like.length ? like : meal === now && often ? [often] : []
+    if (!foods.length) return null
+    return { names: foods.map((f) => f.name), kcal: kcalOf(foods), busy: copy.busy, run: () => { void copy.run(foods, meal, today) } }
+  }
 
   const nothingYet = isToday && answered && !counted.length && !pending.length && !usual.length && !yesterday.length
 
   const header = (
-    <View className="flex-row items-center justify-between gap-2">
-      <View className="min-w-0 flex-row items-center">
-        <IconButton icon={ChevronLeft} size="md" onSky label={t('food.diary.previousDay')} onPress={() => move(-1)} />
-        <DateInput value={day} onChange={setDay} maximumDate={new Date()}>
-          <View className="min-h-11 justify-center px-1">
-            <AppText variant="title" className="text-[24px] leading-[30px]" headingLevel={1}>{relativeDayLabel(day)}</AppText>
-          </View>
-        </DateInput>
-        <IconButton icon={ChevronRight} size="md" label={t('food.diary.nextDay')} disabled={isToday} onPress={() => move(1)} />
-      </View>
-      <IconButton icon={ChartLine} size="md" label={t('food.day.overTime')} onPress={() => router.push('/nutrition/trends')} />
+    <View className="min-w-0 flex-row items-center">
+      <IconButton icon={ChevronLeft} size="md" onSky label={t('food.diary.previousDay')} onPress={() => move(-1)} />
+      <DateInput value={day} onChange={setDay} maximumDate={new Date()}>
+        <View className="min-h-11 justify-center px-1">
+          <AppText variant="title" className="text-[24px] leading-[30px]" headingLevel={1}>{relativeDayLabel(day)}</AppText>
+        </View>
+      </DateInput>
+      {isToday ? null : <IconButton icon={ChevronRight} size="md" onSky label={t('food.diary.nextDay')} onPress={() => move(1)} />}
     </View>
   )
 
-  const figure = isToday ? Math.abs(left) : Math.round(eaten)
-  const figureWords = !isToday ? t('food.day.eaten')
-    : t(left < 0 ? 'food.day.over' : 'food.day.left', { target: whole(target) })
+  const figure = whole(isToday ? Math.abs(left) : Math.round(eaten))
+  const figureWords = !isToday ? t('food.day.eaten') : t(left < 0 ? 'food.day.over' : 'food.day.left')
+  const proteinLeft = settings.protein_target - eatenProtein
+  const protein = !isToday || !(settings.protein_target > 0) ? t('food.day.protein', { grams: grams(eatenProtein) })
+    : proteinLeft >= 0.5 ? t('food.day.proteinToGo', { grams: grams(proteinLeft) }) : t('food.day.proteinEnough', { grams: grams(eatenProtein) })
+
   const top = (
-    <View className="gap-3">
+    <View className="gap-2">
       {error ? (
         <View role="alert" className="flex-row items-center gap-3 rounded-[20px] border border-surface-border bg-surface-raised py-2 pl-4 pr-1">
           <CloudOff size={20} color={accent} />
@@ -201,165 +206,72 @@ export function FoodDay() {
         </View>
       ) : null}
       {nothingYet ? (
-        <View className="items-center gap-2 py-4">
-          <Image source={MASCOT} accessible={false} alt="" style={{ width: 140, height: 140 }} resizeMode="contain" />
-          <AppText variant="title" headingLevel={2} className="text-center">{t('food.day.emptyTitle')}</AppText>
-          <AppText variant="body" color="secondary" className="text-center">{t('food.day.emptyHint')}</AppText>
-          <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} />
+        <View className="flex-row items-center gap-3 py-2">
+          <Image source={MASCOT} accessible={false} alt="" style={{ width: small ? 96 : 124, height: small ? 96 : 124 }} resizeMode="contain" />
+          <View className="min-w-0 flex-1 gap-1">
+            <AppText variant="title" headingLevel={2} className="text-[25px] leading-[29px]">{t('food.day.emptyTitle')}</AppText>
+            <AppText variant="caption" color="secondary">{t('food.day.emptyHint')}</AppText>
+          </View>
         </View>
       ) : !answered ? (
-        error ? null : <View className="gap-3"><Skeleton width={180} height={60} /><Skeleton width="100%" height={90} /><Skeleton width="100%" height={40} /></View>
+        error ? null : <View className="gap-2 pt-1"><Skeleton width={180} height={66} /><Skeleton width={140} height={44} /></View>
       ) : (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${whole(figure)} ${figureWords}. ${t('food.day.targets')}`}
-            onPress={() => { haptic.select(); setTargets(true) }}
-            className={`flex-row items-center justify-between gap-2 rounded-2xl ${PRESS.row} ${interactive('hover:opacity-80')}`}
-          >
-            <View className="min-w-0 flex-1">
-              <AppText variant="display" maxFontSizeMultiplier={1.3} className="text-[64px] leading-[68px]" style={{ fontVariant: ['tabular-nums'] }}>{whole(figure)}</AppText>
-              <AppText variant="bodySemibold" color="secondary">{figureWords}</AppText>
-            </View>
-            <DayBowl eaten={eaten} target={target} width={width < 380 ? 100 : 128} />
-          </Pressable>
-          <View>
-            <View className="flex-row items-end justify-between">
-              {MEALS.map((m) => {
-                const kcal = kcalOf(counted.filter((f) => f.meal === m))
-                const has = counted.some((f) => f.meal === m)
-                return (
-                  <Pressable
-                    key={m}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(has ? 'food.day.mealEaten' : 'food.day.mealOpen', { meal: mealLabel(m), kcal: whole(kcal) })}
-                    onPress={() => add(m)}
-                    className={`min-h-11 flex-1 items-center rounded-xl ${PRESS.control}`}
-                  >
-                    <View className="h-[64px] items-center justify-end">
-                      <View style={{ opacity: has ? 1 : 0.35 }}>
-                        <MealThing meal={m} scale={(has ? 0.78 + 0.22 * Math.min(1, kcal / 700) : 1) * (width < 380 ? 0.88 : 1)} />
-                      </View>
-                      {has ? null : (
-                        <View className="absolute bottom-3 h-8 w-8 items-center justify-center rounded-full bg-cta">
-                          <Plus size={18} color={colors.ctaInk} />
-                        </View>
-                      )}
-                    </View>
-                  </Pressable>
-                )
-              })}
-            </View>
-            <View style={{ height: 9, borderRadius: 5, backgroundColor: BOARD }} />
-            <View className="flex-row pt-1.5" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-              {MEALS.map((m) => {
-                const has = counted.some((f) => f.meal === m)
-                return (
-                  <View key={m} className="flex-1 items-center">
-                    <AppText variant="label" maxFontSizeMultiplier={1.3} numberOfLines={1} color="primary">{mealLabel(m)}</AppText>
-                    <AppText variant="caption" maxFontSizeMultiplier={1.3}>{has ? whole(kcalOf(counted.filter((f) => f.meal === m))) : t('food.day.add')}</AppText>
-                  </View>
-                )
-              })}
-            </View>
-          </View>
-          <View className="flex-row flex-wrap gap-x-4 gap-y-2">
-            {MACROS.map(({ k, target: of }) => { const goal = settings[of]; return (
-              <View key={k} accessible className="min-w-[88px] flex-1 gap-1">
-                <View className="h-[7px] overflow-hidden rounded-full bg-surface-muted">
-                  <View style={{ height: 7, borderRadius: 4, width: `${goal ? Math.min(100, (sum(k) / goal) * 100) : 0}%`, backgroundColor: colors.series }} />
-                </View>
-                <AppText variant="caption">{t(`food.macro.${k}`)}</AppText>
-                <AppText variant="caption">
-                  <AppText variant="subheading" className="text-[15px]">{whole(sum(k))}</AppText>{` / ${whole(goal)}\u00a0g`}
-                </AppText>
-              </View>
-            ) })}
-          </View>
-        </>
-      )}
-      {offer ? (
         <Pressable
+          testID="day-figure"
           accessibilityRole="button"
-          accessibilityLabel={`${t('food.day.addOne', { name: offer.title })}. ${offer.sub}`}
-          accessibilityState={{ busy: copy.busy }}
-          disabled={copy.busy}
-          onPress={() => { void copy.run(offer.foods, now, today) }}
-          className={`min-h-[60px] flex-row items-center gap-3 rounded-[20px] bg-surface-muted px-3.5 py-2 ${PRESS.row} ${interactive('hover:opacity-80')}`}
+          accessibilityLabel={`${figure} ${figureWords}, ${protein}. ${t('food.day.numbers')}`}
+          onPress={() => { haptic.select(); setNumbers(true) }}
+          className={`flex-row items-center justify-between gap-2 rounded-2xl ${PRESS.row} ${interactive('hover:opacity-80')}`}
         >
-          {/* A meal stands as its own thing; one food as what it is served in. */}
-          {offer.foods.length > 1 ? <MealThing meal={now} scale={0.62} />
-            : <FoodContainer food={served(offer.foods[0])} fit={46} letterOf={offer.foods[0].name} />}
           <View className="min-w-0 flex-1">
-            <AppText variant="subheading">{offer.title}</AppText>
-            <AppText variant="caption" numberOfLines={2}>{offer.sub}</AppText>
+            <AppText variant="display" maxFontSizeMultiplier={1.3} {...ONE_LINE} className={small ? 'text-[54px] leading-[58px]' : 'text-[64px] leading-[68px]'} style={{ fontVariant: ['tabular-nums'] }}>{figure}</AppText>
+            <AppText variant="bodySemibold" color="secondary">{figureWords}</AppText>
+            <View className="min-h-8 flex-row items-center gap-1">
+              <AppText variant="bodySemibold" color="secondary" className="shrink">{protein}</AppText>
+              <ChevronRight size={17} color={colors.txSecondary} />
+            </View>
           </View>
-          <Plus size={26} color={colors.teal} />
+          <DayBowl eaten={eaten} target={target} width={width < 340 ? 92 : small ? 108 : 132} />
         </Pressable>
-      ) : null}
-      {!isToday && entries.length ? (
-        <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} onPress={() => { void copyDay.run() }} />
-      ) : null}
+      )}
     </View>
   )
 
-  const list = (
-    <View className="gap-1">
-      {MEALS.map((m) => {
+  const meals = (
+    <View>
+      {!answered && !error ? (
+        <View className="gap-3 pt-2">{MEALS.map((m) => <Skeleton key={m} width="100%" height={small ? 50 : 64} />)}</View>
+      ) : MEALS.map((m) => {
         const mine = entries.filter((l) => l.meal === m)
-        const waiting = pending.filter((e) => e.payload.meal === m)
-        if (!mine.length && !waiting.length) return null
         return (
-          <View key={m} className="pt-3">
-            <View className="min-h-11 flex-row items-center gap-2">
-              <AppText variant="heading" headingLevel={2} className="flex-1">{mealLabel(m)}</AppText>
-              <AppText variant="caption">{whole(kcalOf(counted.filter((f) => f.meal === m)))}</AppText>
-              {!isToday && mine.length ? (
-                <IconButton icon={Copy} size="md" label={t('food.day.copyMeal', { meal: mealLabel(m) })} onPress={() => { void copy.run(mine.map(portionOf), m, today) }} />
-              ) : null}
-            </View>
-            {waiting.map((e) => <PendingLogRow key={e.client_id} entry={e} onEdit={(x) => openPending(x.client_id)} />)}
-            {mine.map((l) => (
-              <Pressable
-                key={l.id}
-                testID="food-entry"
-                accessibilityRole="button"
-                accessibilityLabel={`${l.name}, ${amountText(l)}, ${t('food.macro.kcal', { n: whole(l.calories) })}`}
-                onPress={() => openEntry(l)}
-                className={`min-h-[52px] flex-row items-center gap-3 rounded-xl py-1.5 ${PRESS.row} ${interactive('hover:bg-surface-muted', { inset: true })}`}
-              >
-                <AppText variant="bodySemibold" className="min-w-0 flex-1">
-                  {l.name}<AppText variant="caption">{`  ${amountText(l)}`}</AppText>
-                </AppText>
-                <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{whole(l.calories)}</AppText>
-              </Pressable>
-            ))}
-          </View>
+          <MealRow
+            key={m}
+            meal={m}
+            entries={mine}
+            pending={pending.filter((e) => e.payload.meal === m)}
+            kcal={kcalOf(counted.filter((f) => f.meal === m))}
+            open={open === m}
+            small={small}
+            again={againFor(m)}
+            onToggle={() => { haptic.select(); setOpen((v) => (v === m ? null : m)) }}
+            onAdd={() => add(m)}
+            onEntry={openEntry}
+            onPending={openPending}
+            onCopy={isToday ? undefined : () => { void copy.run(mine.map(portionOf), m, today) }}
+          />
         )
       })}
+      {!isToday && entries.length ? (
+        <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} onPress={() => { void copyDay.run() }} />
+      ) : null}
+      {nothingYet ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
     </View>
   )
 
   const dock = (
-    <View className="flex-row items-center gap-2">
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => add()}
-        className={`min-h-14 flex-1 flex-row items-center gap-3 rounded-full border border-surface-border bg-surface-raised px-5 ${PRESS.control} ${interactive('hover:bg-surface-muted')}`}
-      >
-        <Search size={20} color={colors.txSecondary} />
-        <AppText variant="body" color="secondary">{t('food.day.addFood')}</AppText>
-      </Pressable>
-      {cameraAvailable ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('food.log.scanLabel')}
-          onPress={() => add(undefined, true)}
-          className={`h-14 w-14 items-center justify-center rounded-full bg-cta ${PRESS.control}`}
-        >
-          <ScanBarcode size={22} color={colors.ctaInk} />
-        </Pressable>
-      ) : null}
+    <View className="flex-row items-center gap-2.5">
+      <Button size="pill" className="min-h-[60px] min-w-0 flex-1" title={t('food.day.addFood')} onPress={() => add()} />
+      {cameraAvailable ? <RoundButton testID="food-scan" label={t('food.log.scanLabel')} icon={ScanBarcode} size={small ? 56 : 60} onPress={() => add(undefined, true)} /> : null}
     </View>
   )
 
@@ -376,13 +288,23 @@ export function FoodDay() {
         {header}
         {wide ? (
           <View className="flex-row items-start gap-12">
-            <View className="min-w-0 flex-1">{top}</View>
-            <View className="min-w-0 flex-1">{dock}{list}</View>
+            <View className="min-w-0 flex-1 gap-6">{top}{dock}</View>
+            <View className="min-w-0 flex-1">{meals}</View>
           </View>
-        ) : <>{top}{list}</>}
+        ) : <>{top}{meals}</>}
       </ScrollView>
       {wide ? null : <View className="pb-2 pt-1" style={{ marginBottom: barInset }}>{dock}</View>}
 
+      <DayNumbersSheet
+        open={numbers}
+        onClose={() => setNumbers(false)}
+        title={relativeDayLabel(day)}
+        eaten={eaten}
+        target={target}
+        foods={counted}
+        onTargets={() => setTargets(true)}
+        onOverTime={() => router.push('/nutrition/trends')}
+      />
       <TargetsSheet open={targets} onClose={() => setTargets(false)} />
       <AmountSheet
         target={editing}
@@ -404,8 +326,8 @@ export function FoodDay() {
           }
         }}
       />
-      {actionError ? <Toast variant="error" icon={AlertCircle} title={actionError} className={wide ? '' : 'bottom-[76px]'} onDismiss={() => { copy.reset(); copyDay.reset(); favorites.setError(null) }} />
-        : <FoodToast className={wide ? '' : 'bottom-[76px]'} />}
+      {actionError ? <Toast variant="error" icon={AlertCircle} title={actionError} className={wide ? '' : 'bottom-[80px]'} onDismiss={() => { copy.reset(); copyDay.reset(); favorites.setError(null) }} />
+        : <FoodToast className={wide ? '' : 'bottom-[80px]'} />}
     </Screen>
   )
 }

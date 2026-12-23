@@ -1,42 +1,56 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
-  entryToResult, formatBarcode, isNotFound, mealForHour, savedToResult, scaleServing, storedServingSize,
-  todayStr, useAsyncAction, useFavorites, useTranslation, type FoodLog, type FoodMeal, type FoodPortion,
-  type FoodSearchResult, type UiMessage, uiMessage,
+  apiErrorMessage, entryToResult, formatBarcode, isNotFound, mealForHour, savedToResult, scaleServing, storedServingSize,
+  todayStr, useFavorites, useTranslation, type FoodLog, type FoodMeal, type FoodPortion, type FoodSearchResult,
+  type UiMessage, uiMessage,
 } from '@lyftr/shared'
 import {
-  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, Sheet, SheetHead, SR_ONLY, Toast,
+  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
+  Toast,
 } from '../ui'
-import { AlertCircle, ChevronDown, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
+import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
 import { BarcodeScanner, cameraAvailable } from '../nutrition/BarcodeScannerLoader'
 import { BarcodeLookup } from '../nutrition/BarcodeLookup'
 import { MEALS, mealLabel } from '../nutrition/nutritionMeta'
 import { useTabBarInset } from '../shell/barLayout'
-import { addFoods } from '../../lib/addFood'
+import { keepFood, say, useFoodNotice } from '../../lib/addFood'
 import { haptic } from '../../lib/haptics'
 import { client, useUsualFood } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
-import { Chips } from './Chips'
 import { FoodPickRow } from './FoodPickRow'
-import { FoodContainer } from '../ui/FoodContainer'
 import { FoodToast } from './FoodToast'
 import { OwnFoodForm } from './OwnFoodForm'
-import { kcalOf, served, whole } from './words'
+import { PhotoCredit } from './PhotoCredit'
+import { kcalOf, whole } from './words'
 
-const LISTS = ['often', 'favorites', 'yesterday', 'mine'] as const
+const LISTS = ['favorites', 'yesterday', 'mine'] as const
 type List = typeof LISTS[number]
 
 const key = (f: { name: string; brand?: string }) => `${f.name.trim()}\n${(f.brand ?? '').trim()}`
-const unique = (foods: FoodPortion[]) => [...new Map(foods.map((f) => [key(f), f] as const).reverse()).values()].reverse()
+// The first of each food, in the order given.
+const unique = (foods: FoodPortion[]) => {
+  const seen = new Set<string>()
+  return foods.filter((f) => !seen.has(key(f)) && !!seen.add(key(f)))
+}
 const portion = (r: FoodSearchResult) => scaleServing(r, 1) as FoodPortion
 const NUMBER = /^\d{1,5}([.,]\d+)?$/
 const BARCODE = /^\d{8,14}$/
+
+/** What was written down on this visit, so it can be taken back. */
+interface Added {
+  key: string
+  meal: FoodMeal
+  calories: number
+  name: string
+  queued: boolean
+  undo: () => Promise<void>
+}
 
 export function AddFood() {
   const params = useLocalSearchParams<{ meal?: string; date?: string; edit?: string; pending?: string; scan?: string }>()
@@ -58,11 +72,23 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   useEffect(() => { void useUsualFood.getState().sync(todayStr(), new Date().getHours()) }, [])
 
   const [meal, setMeal] = useState(initialMeal)
-  const [chip, setChip] = useState<List>('often')
+  const [chip, setChip] = useState<List>('favorites')
   const [query, setQuery] = useState('')
-  const [tray, setTray] = useState<FoodPortion[]>([])
+  const [added, setAdded] = useState<Added[]>([])
+  const addedNow = useRef<Added[]>([])
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => { here.current = false }
+  }, [])
+  const [busy, setBusy] = useState<string[]>([])
+  const busyNow = useRef(new Set<string>())
+  const [addError, setAddError] = useState<{ cause: unknown } | null>(null)
+  const notice = useFoodNotice((s) => s.notice)
   const [sheet, setSheet] = useState<AmountTarget | null>(null)
-  const [view, setView] = useState<'list' | 'scan' | 'own'>(scan ? 'scan' : 'list')
+  const [view, setView] = useState<'list' | 'all' | 'scan' | 'own'>(scan ? 'scan' : 'list')
+  // Where the scanner and the form go back to.
+  const back = useRef<'list' | 'all'>('list')
   const [ownStart, setOwnStart] = useState({ name: '', calories: '' })
   const [results, setResults] = useState<FoodSearchResult[]>([])
   const [searching, setSearching] = useState(false)
@@ -71,7 +97,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const [lookup, setLookup] = useState<{ code: string; error: UiMessage | null } | null>(null)
   const [unknown, setUnknown] = useState<string | null>(null)
 
-  const toList = () => setView('list')
+  const toList = () => setView(back.current)
   const term = query.trim()
   const isNumber = NUMBER.test(term)
   const isCode = BARCODE.test(term)
@@ -95,34 +121,85 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     // A favourite is kept per serving; it is taken with the amount last had, when there is one.
     const last = unique([...kept.usual, ...kept.yesterday, ...kept.own])
     const starred = savedFoods.map((s) => last.find((f) => key(f) === key(s)) ?? portion(savedToResult(s)))
-    return { often: kept.usual, favorites: starred, yesterday: kept.date === todayStr() ? kept.yesterday : [], mine: kept.own }
+    return { favorites: starred, yesterday: kept.date === todayStr() ? kept.yesterday : [], mine: kept.own }
   }, [kept.usual, kept.yesterday, kept.own, kept.date, savedFoods])
+  // What is usually had, this meal's first.
+  const usual = useMemo(() => unique([
+    ...kept.usual.filter((f) => f.meal === meal), ...lists.yesterday.filter((f) => f.meal === meal), ...kept.usual,
+  ]), [kept.usual, lists.yesterday, meal])
   const had = useMemo(() => {
-    const all = unique([...lists.often, ...lists.yesterday, ...lists.mine, ...lists.favorites])
+    const all = unique([...usual, ...lists.yesterday, ...lists.mine, ...lists.favorites])
     const q = term.toLocaleLowerCase()
     return q ? all.filter((f) => `${f.name} ${f.brand ?? ''}`.toLocaleLowerCase().includes(q)) : []
-  }, [lists, term])
+  }, [usual, lists, term])
   // A product nobody entered figures for comes last: the sort keeps the rest as the search ranked it.
   const found = results.map((r) => ({ result: r, food: had.find((f) => key(f) === key(r)) ?? portion(r) }))
     .filter(({ food }) => !had.includes(food))
     .sort((a, b) => Number(!!a.result.no_numbers) - Number(!!b.result.no_numbers))
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/nutrition'))
-  const add = useAsyncAction(async (foods: FoodPortion[], into: FoodMeal, on: string, own?: boolean) => {
-    const refused = await addFoods(foods, { meal: into, day: on, own })
-    // What was kept leaves the tray, so Add sends only the others again.
-    if (refused.length) setTray(refused)
-    else done()
-  }, t('common.saveFailed'))
+  const commit = (next: Added[]) => {
+    addedNow.current = next
+    setAdded(next)
+  }
+  // One notice and one Undo over all of this visit, wherever it is left from.
+  const report = (all: Added[]) => {
+    if (!all.length) { useFoodNotice.getState().clear(); return }
+    say({
+      kind: 'added', count: all.length, name: all.length === 1 ? all[0].name : undefined,
+      meal: all.every((a) => a.meal === all[0].meal) ? all[0].meal : undefined,
+      queued: all.some((a) => a.queued),
+      undo: async () => {
+        await Promise.all(all.map((a) => a.undo()))
+        commit([])
+      },
+    })
+  }
+  const held = async (k: string, run: () => Promise<void>) => {
+    if (busyNow.current.has(k)) return false
+    busyNow.current.add(k)
+    setBusy([...busyNow.current])
+    setAddError(null)
+    try {
+      await run()
+      return true
+    } catch (cause) {
+      setAddError({ cause })
+      return false
+    } finally {
+      busyNow.current.delete(k)
+      setBusy([...busyNow.current])
+    }
+  }
+  // Throws when it was not kept.
+  const keep = async (food: FoodPortion, into: FoodMeal, on: string, own?: boolean) => {
+    const { queued, undo } = await keepFood(food, { meal: into, day: on, own })
+    haptic.success()
+    commit([...addedNow.current, { key: key(food), name: food.name, meal: into, calories: food.calories, queued, undo }])
+    report(addedNow.current)
+    // Left before the answer came: the day behind has read without it, and reads again.
+    if (!here.current) useFoodNotice.getState().touch()
+  }
+  const keepHeld = (food: FoodPortion) => held(key(food), () => keep(food, meal, day))
 
-  const taken = (f: FoodPortion) => tray.some((x) => key(x) === key(f))
+  const taken = (f: FoodPortion) => added.some((a) => a.key === key(f))
+  // The plus writes it down at once; a second tap takes it back.
   const toggle = (f: FoodPortion) => {
     haptic.select()
-    setTray((all) => (taken(f) ? all.filter((x) => key(x) !== key(f)) : [...all, f]))
+    const last = [...addedNow.current].reverse().find((a) => a.key === key(f))
+    if (!last) { void keepHeld(f); return }
+    void held(last.key, async () => {
+      await last.undo()
+      commit(addedNow.current.filter((a) => a !== last))
+      report(addedNow.current)
+    })
   }
-  const open = useCallback((food: FoodPortion, note?: string) => {
+  const addAndLeave = async (food: FoodPortion) => {
+    if (await keepHeld(food)) done()
+  }
+  const open = useCallback((food: FoodPortion, note?: string, scanned?: boolean) => {
     haptic.select()
-    setSheet({ food, meal, day, editing: false, note })
+    setSheet({ food, meal, day, editing: false, note, scanned })
   }, [meal, day])
 
   // The search index answers per 100 g with no serving: a packet is read again in full before it is
@@ -150,7 +227,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     try {
       const product = await client.foodAPI.barcode(code)
       if (product.no_numbers) write(product.name)
-      else open(portion(product))
+      else open(portion(product), undefined, true)
       setLookup(null)
     } catch (err) {
       // Only a 404 means the product is not there; anything else is no answer.
@@ -159,27 +236,38 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
     }
   }
   const write = (name = '', calories = '') => {
+    if (view === 'list' || view === 'all') back.current = view
     setUnknown(null)
     setLookup(null)
     setOwnStart({ name, calories })
     setView('own')
   }
   const startScan = () => { haptic.select(); setUnknown(null); setView('scan') }
+  const openAll = () => { haptic.select(); back.current = 'all'; setView('all') }
+  const closeAll = () => { back.current = 'list'; setView('list') }
 
   if (view === 'own') {
-    return <OwnFoodForm name={ownStart.name} calories={ownStart.calories} onBack={() => toList()} onAdd={async (food) => { await addFoods([food], { meal, day, own: true }); done() }} />
+    return (
+      <OwnFoodForm
+        name={ownStart.name}
+        calories={ownStart.calories}
+        onBack={() => toList()}
+        onAdd={async (food) => { await keep(food, meal, day, true); done() }}
+      />
+    )
   }
 
-  const row = (food: FoodPortion, k: string, onOpen = () => open(food), onTake = () => toggle(food), busy = false, noNumbers = false) => (
-    <FoodPickRow key={k} food={food} taken={taken(food)} busy={busy} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
+  const row = (food: FoodPortion, k: string, onOpen = () => open(food), onTake = () => toggle(food), reread = false, noNumbers = false) => (
+    <FoodPickRow key={k} food={food} taken={taken(food)} busy={reread || busy.includes(key(food))} noNumbers={noNumbers} onOpen={onOpen} onTake={onTake} />
   )
-  const action = (icon: typeof Plus, title: string, sub: string | null, onPress: () => void) => {
+  const credit = (foods: FoodPortion[]) => (foods.some((f) => f.image_url) ? <PhotoCredit many /> : null)
+  const action = (icon: typeof Plus, title: string, sub: string | null, onPress: () => void, leads = false) => {
     const IconFor = icon
     return (
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
-        disabled={add.busy}
+        disabled={busy.length > 0}
         className={`min-h-[60px] flex-row items-center gap-3 rounded-xl ${interactive('hover:bg-surface-muted')} active:opacity-60`}
       >
         <View className="h-12 w-12 items-center justify-center rounded-2xl bg-surface-muted"><IconFor size={20} color={accent} /></View>
@@ -187,10 +275,11 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
           <AppText variant="subheading">{title}</AppText>
           {sub ? <AppText variant="caption">{sub}</AppText> : null}
         </View>
+        {leads ? <ChevronRight size={20} color={colors.txSecondary} /> : null}
       </Pressable>
     )
   }
-  const notice = (icon: typeof Plus, title: string, body: string, act?: { title: string; onPress: () => void }) => {
+  const failedSearch = (icon: typeof Plus, title: string, body: string, act?: { title: string; onPress: () => void }) => {
     const IconFor = icon
     return (
       <View role="alert" className="flex-row items-center gap-3 rounded-[20px] border border-surface-border bg-surface-raised py-2 pl-4 pr-1">
@@ -205,46 +294,57 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   }
   const star = sheet ? entryToResult(sheet.food as FoodLog) : null
   const own = sheet ? kept.own.find((f) => key(f) === key(sheet.food)) : undefined
-  const actionError = add.error ?? favorites.error
+  const actionError = addError ? apiErrorMessage(addError.cause, t('common.saveFailed')) : favorites.error
+  const shown = [...had, ...found.map((f) => f.food)]
+
+  const doneBar = added.length ? (
+    <View className="py-2">
+      <Button size="pill" title={t('food.add.done', { kcal: whole(kcalOf(added)) })} disabled={busy.length > 0} onPress={done} />
+    </View>
+  ) : null
 
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
       <Sky page />
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="narrow">
         <KeyboardAvoid>
-          {/* The search field is the page's title to the eye; this is its name. */}
-          <AppText variant="title" headingLevel={1} style={SR_ONLY}>{t('food.day.addFood')}</AppText>
-          <PageHeader
-            back={{ onPress: done, label: t('common.goBack') }}
-            action={(
-              <Menu
-                label={t('food.add.toMeal', { meal: mealLabel(meal) })}
-                title={t('food.entry.meal')}
-                className="min-h-11 flex-row items-center justify-center gap-1 px-2"
-                align="end"
-                items={MEALS.map((m) => ({ label: mealLabel(m), onSelect: () => setMeal(m) }))}
-              >
-                <View className="flex-row items-center gap-1">
-                  <AppText variant="bodySemibold">{t('food.add.toMeal', { meal: mealLabel(meal) })}</AppText>
-                  <ChevronDown size={16} color={colors.txPrimary} />
+          {view === 'all' ? (
+            <>
+              <PageHeader back={{ onPress: closeAll, label: t('common.goBack') }} title={t('food.add.all')} />
+              <SegmentedControl options={LISTS.map((l) => ({ value: l, label: t(`food.add.list.${l}`) }))} value={chip} onChange={setChip} className="mb-1 mt-3" />
+            </>
+          ) : (
+            <>
+              {/* The meal is the page's title to the eye; this is its name. */}
+              <AppText variant="title" headingLevel={1} style={SR_ONLY}>{t('food.day.addFood')}</AppText>
+              <View className="min-h-12 flex-row items-center gap-1 pt-1">
+                <View className="-ml-2"><IconButton icon={ArrowLeft} label={t('common.goBack')} onPress={done} variant="ghost" size="md" /></View>
+                <Menu
+                  label={`${t('food.add.addTo', { meal: mealLabel(meal) })}, ${t('food.entry.meal')}`}
+                  title={t('food.entry.meal')}
+                  className="min-h-11 flex-row items-center px-1"
+                  items={MEALS.map((m) => ({ label: mealLabel(m), onSelect: () => setMeal(m) }))}
+                >
+                  <View className="flex-row items-center gap-1">
+                    <AppText variant="heading" className="shrink">{t('food.add.addTo', { meal: mealLabel(meal) })}</AppText>
+                    <ChevronDown size={18} color={colors.txPrimary} />
+                  </View>
+                </Menu>
+              </View>
+              <View className="flex-row items-center gap-2 pb-1">
+                <View className="min-w-0 flex-1">
+                  <SearchField
+                    autoComplete={Platform.OS === 'web' ? 'off' : undefined}
+                    loading={searching}
+                    placeholder={t('food.add.placeholder')}
+                    value={query}
+                    onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null) }}
+                  />
                 </View>
-              </Menu>
-            )}
-          />
-          <View className="flex-row items-center gap-2">
-            <View className="min-w-0 flex-1">
-              <SearchField
-                autoFocus={!scan}
-                autoComplete={Platform.OS === 'web' ? 'off' : undefined}
-                loading={searching}
-                placeholder={t('food.add.placeholder')}
-                value={query}
-                onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null) }}
-              />
-            </View>
-            {cameraAvailable ? <IconButton icon={ScanBarcode} size="lg" variant="secondary" label={t('food.log.scanLabel')} onPress={startScan} disabled={!!lookup && !lookup.error} /> : null}
-          </View>
-          {!term ? <Chips options={LISTS.map((l) => ({ value: l, label: t(`food.add.list.${l}`) }))} value={chip} onChange={setChip} /> : null}
+                {cameraAvailable ? <IconButton icon={ScanBarcode} size="lg" variant="secondary" label={t('food.log.scanLabel')} onPress={startScan} disabled={!!lookup && !lookup.error} /> : null}
+              </View>
+            </>
+          )}
           <ScrollView
             style={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
@@ -252,7 +352,14 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
             keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingTop: 4, paddingBottom: 16, gap: 2 }}
           >
-            {lookup && !lookup.error ? <BarcodeLookup code={lookup.code} /> : lookup?.error ? (
+            {view === 'all' ? (
+              <>
+                {lists[chip].map((f) => row(f, key(f)))}
+                {!lists[chip].length ? <AppText variant="body" color="secondary" className="py-6 text-center">{t(`food.add.empty.${chip}`)}</AppText> : null}
+                {action(Pencil, t('food.add.writeOne'), t('food.add.writeHint'), () => write(), true)}
+                {credit(lists[chip])}
+              </>
+            ) : lookup && !lookup.error ? <BarcodeLookup code={lookup.code} /> : lookup?.error ? (
               <ErrorState
                 title={t('food.log.lookupFailed')}
                 message={uiMessage(lookup.error)}
@@ -261,24 +368,33 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
               />
             ) : !term ? (
               <>
-                {lists[chip].map((f, i) => row(f, `${key(f)}${i}`))}
-                {!lists[chip].length ? <AppText variant="body" color="secondary" className="py-6 text-center">{t(`food.add.empty.${chip}`)}</AppText> : null}
-                {chip === 'mine' ? action(Pencil, t('food.add.writeOne'), t('food.add.writeHint'), () => write()) : null}
+                {usual.map((f) => row(f, key(f)))}
+                {!usual.length ? <AppText variant="body" color="secondary" className="py-6 text-center">{t('food.add.empty.often')}</AppText> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={openAll}
+                  className={`min-h-[60px] flex-row items-center gap-3 rounded-xl active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
+                >
+                  <View className="min-w-0 flex-1">
+                    <AppText variant="subheading">{t('food.add.all')}</AppText>
+                    <AppText variant="caption">{t('food.add.allHint')}</AppText>
+                  </View>
+                  <ChevronRight size={20} color={colors.txSecondary} />
+                </Pressable>
+                {credit(usual)}
               </>
             ) : isCode || isNumber ? (
               <>
                 {isCode ? action(ScanBarcode, t('food.add.lookUp', { code: formatBarcode(term) }), null, () => { void lookUp(term) }) : null}
                 {isNumber ? action(Plus, t('food.add.quick', { kcal: whole(Number(term.replace(',', '.'))) }), t('food.log.noMacroBreakdown'), () => {
                   const kcal = Number(term.replace(',', '.'))
-                  void add.run([{ name: `${kcal} kcal`, calories: kcal, protein: 0, carbs: 0, fat: 0, fiber: 0, servings: 1, serving_size: storedServingSize() }], meal, day)
+                  void addAndLeave({ name: `${kcal} kcal`, calories: kcal, protein: 0, carbs: 0, fat: 0, fiber: 0, servings: 1, serving_size: storedServingSize() })
                 }) : null}
                 {isNumber ? action(Pencil, t('food.add.writeProperly'), t('food.add.writeHint'), () => write('', term.replace(',', '.'))) : null}
               </>
             ) : (
               <>
-                {had.length ? <AppText variant="caption" className="pt-2">{t('food.add.hadThese')}</AppText> : null}
-                {had.map((f, i) => row(f, `had${key(f)}${i}`))}
-                {found.length ? <AppText variant="caption" className="pt-2">{t('food.add.everything')}</AppText> : null}
+                {had.map((f) => row(f, `had${key(f)}`))}
                 {found.map(({ result, food }, i) => row(
                   food, `${result.barcode}${key(food)}${i}`,
                   () => { void withResult(result, food, open) },
@@ -287,31 +403,19 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                   result.no_numbers,
                 ))}
                 {searching ? <AppText variant="body" color="secondary" className="py-4 text-center">{t('food.log.search.searching')}</AppText> : null}
-                {failed === 'busy' ? notice(Clock, t('food.add.busy'), t('food.add.busyHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
-                {failed === 'offline' ? notice(CloudOff, t('food.add.noSearch'), t('food.add.noSearchHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
-                {!searching && !failed && !results.length ? (
+                {failed === 'busy' ? failedSearch(Clock, t('food.add.busy'), t('food.add.busyHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
+                {failed === 'offline' ? failedSearch(CloudOff, t('food.add.noSearch'), t('food.add.noSearchHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
+                {!searching && !failed ? (shown.length ? action(Pencil, t('food.add.notHere'), null, () => write(term), true) : (
                   <>
-                    {action(Pencil, t('food.add.writeDown', { name: term }), had.length ? null : t('food.add.nothingFound'), () => write(term))}
+                    {action(Pencil, t('food.add.writeDown', { name: term }), t('food.add.nothingFound'), () => write(term), true)}
                     {cameraAvailable ? action(ScanBarcode, t('food.add.scanPacket'), null, startScan) : null}
                   </>
-                ) : null}
+                )) : null}
+                {credit(shown)}
               </>
             )}
           </ScrollView>
-          {tray.length ? (
-            <View className="flex-row items-center gap-3 py-2">
-              <View className="flex-row items-end" style={{ borderBottomWidth: 7, borderColor: '#3D58A6' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-                {tray.slice(-3).map((f) => <FoodContainer key={key(f)} food={served(f)} fit={36} letterOf={f.name} />)}
-              </View>
-              <Button
-                size="pill"
-                className="min-w-0 flex-1"
-                title={t('food.add.addSome', { count: tray.length, kcal: whole(kcalOf(tray)) })}
-                loading={add.busy}
-                onPress={() => { void add.run(tray, meal, day) }}
-              />
-            </View>
-          ) : null}
+          {doneBar}
         </KeyboardAvoid>
         <View style={{ height: barInset }} />
       </ContentColumn>
@@ -327,7 +431,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
       <AmountSheet
         target={sheet}
         onClose={() => setSheet(null)}
-        onSubmit={async (food, into, on) => { await addFoods([food], { meal: into, day: on }); done() }}
+        onSubmit={async (food, into, on) => { await keep(food, into, on); done() }}
         star={star ? { on: favorites.favoriteOf(star) !== undefined, busy: favorites.isToggling(star), toggle: () => { void favorites.toggle(star).then(() => useUsualFood.getState().sync(todayStr(), new Date().getHours())) } } : undefined}
         remove={own ? {
           label: t('food.add.forget', { name: own.name }),
@@ -337,7 +441,9 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
           },
         } : undefined}
       />
-      {actionError ? <Toast variant="error" icon={AlertCircle} title={actionError} onDismiss={() => { add.reset(); favorites.setError(null) }} /> : <FoodToast />}
+      {/* While adding, the tick is the answer: a notice comes only for what the tick cannot say. */}
+      {actionError ? <Toast variant="error" icon={AlertCircle} title={actionError} onDismiss={() => { setAddError(null); favorites.setError(null) }} />
+        : !added.length ? <FoodToast /> : notice?.queued ? <FoodToast className="bottom-[76px]" /> : null}
     </SafeAreaView>
   )
 }

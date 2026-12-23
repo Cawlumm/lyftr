@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AccessibilityInfo, Animated, BackHandler, Keyboard, PanResponder, Platform, ScrollView, View, type ScrollViewInstance, type ScrollViewProps, type ViewInstance } from 'react-native'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -189,7 +189,7 @@ export function PutAway({ pad, size = 56 }: { pad?: Pad | null; size?: number })
  * The foot of a sheet or a page: the keys, then the way to put them away beside the sheet's own
  * button, which walks from number to number first. Without `title` it is there only while typing.
  */
-export function PadFoot({ pad, title, onPress, onlyTyping = false, disabled, loading, className = '' }: {
+export function PadFoot({ pad, title, onPress, onlyTyping = false, disabled, loading, className = '', before, after }: {
   pad?: Pad | null
   title?: string
   onPress?: () => void
@@ -198,6 +198,9 @@ export function PadFoot({ pad, title, onPress, onlyTyping = false, disabled, loa
   disabled?: boolean
   loading?: boolean
   className?: string
+  /** Round buttons either side of the main one, out of the way while a number is typed. */
+  before?: ReactNode
+  after?: ReactNode
 }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
@@ -210,7 +213,7 @@ export function PadFoot({ pad, title, onPress, onlyTyping = false, disabled, loa
     <View style={{ backgroundColor: 'transparent' }}>
       {pad ? <PadKeys pad={pad} /> : null}
       <View className={`flex-row items-center gap-2.5 px-[22px] pt-3 ${className}`}>
-        {foot.away ? <PutAway pad={pad} /> : null}
+        {foot.away ? <PutAway pad={pad} /> : before}
         <View className="min-w-0 flex-1" style={{ borderColor: colors.border }}>
           <Button
             size="pill"
@@ -220,6 +223,7 @@ export function PadFoot({ pad, title, onPress, onlyTyping = false, disabled, loa
             loading={!foot.next && loading}
           />
         </View>
+        {foot.away ? null : after}
       </View>
     </View>
   )

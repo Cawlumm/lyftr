@@ -3,10 +3,11 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { test, expect } from './fixtures'
 import { API_BASE } from './config'
 import { blackhole } from './faults'
+import { mealRow, openMeal } from './foodHelpers'
 import { WIDTH_GROUPS, sweepWidths } from './widths'
 
-// The food day and adding food across widths. From lg the day's figures are on the left and its
-// entries on the right; below lg it is the phone's single column. Adding keeps a centred narrow
+// The food day and adding food across widths. From lg the day's figure is on the left and its
+// meals on the right; below lg it is the phone's single column. Adding keeps a centred narrow
 // column. The barcode scanner (expo-camera) loads only when Scan is pressed.
 const PREFIX = 'E2E Nutrition'
 const COUNT = 14
@@ -41,8 +42,8 @@ async function open(page: Page, path: string, width: number, height = 800) {
   await page.waitForLoadState('networkidle')
 }
 
-const firstRow = (page: Page) => page.getByTestId('food-entry').locator('visible=true').first()
-const figure = (page: Page) => page.getByText(/kcal (left of|over)/).locator('visible=true')
+const firstRow = (page: Page) => mealRow(page, 'breakfast')
+const figure = (page: Page) => page.getByTestId('day-figure').locator('visible=true')
 const pickDate = (page: Page) => page.getByLabel('Pick date').locator('visible=true')
 const noHorizontalScroll = (page: Page) => page.evaluate(() =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth)
@@ -89,7 +90,8 @@ test('the log flow is a centred narrow column at 1280', async ({ page }) => {
 
 test('an entry opens its sheet and Escape closes it', async ({ page }) => {
   await open(page, '/nutrition', 1280)
-  await firstRow(page).click()
+  await openMeal(page, 'breakfast')
+  await page.getByTestId('food-entry').locator('visible=true').first().click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -107,13 +109,13 @@ test('keyboard: change the day with the arrows and the date field', async ({ pag
   const prev = page.getByRole('button', { name: 'Previous day' })
   const next = page.getByRole('button', { name: 'Next day' })
   const title = page.getByRole('heading', { level: 1 })
-  await expect(next).toHaveAttribute('aria-disabled', 'true')
+  await expect(next).toHaveCount(0)
   await expect(title).toHaveText('Today')
   await prev.focus()
   await page.keyboard.press('Enter')
   await expect(title).toHaveText('Yesterday')
   await next.focus()
-  await page.keyboard.press(' ')
+  await page.keyboard.press('Enter')
   await expect(title).toHaveText('Today')
   // The date field itself: arrow keys step the focused segment (month, in en-US).
   await pickDate(page).focus()

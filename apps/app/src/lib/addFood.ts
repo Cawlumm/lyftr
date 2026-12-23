@@ -73,7 +73,8 @@ interface Options {
   replaces?: string
 }
 
-async function save(food: FoodPortion, { meal, day, own, replaces }: Options) {
+/** One food written down, said by nobody: the caller says what it did. */
+export async function keepFood(food: FoodPortion, { meal, day, own, replaces }: Options) {
   const saved = await saveFoodLog({ food: { ...portionOf(food), ...(own ? { own: true } : {}) }, meal, day, replaces })
   if (saved.status === 'queued') {
     return { queued: true, undo: () => withdraw(saved.clientId) }
@@ -85,7 +86,7 @@ async function save(food: FoodPortion, { meal, day, own, replaces }: Options) {
 /** One request each, one Undo over all that were kept. Returns the ones the server refused, so only
  *  those are tried again; throws when none was kept. */
 export async function addMany<T extends Options & { food: FoodPortion }>(items: T[]): Promise<T[]> {
-  const results = await Promise.allSettled(items.map((i) => save(i.food, i)))
+  const results = await Promise.allSettled(items.map((i) => keepFood(i.food, i)))
   const kept = results.flatMap((r, i) => (r.status === 'fulfilled' ? [{ ...r.value, item: items[i] }] : []))
   const refused = items.filter((_, i) => results[i].status === 'rejected')
   if (!kept.length) {

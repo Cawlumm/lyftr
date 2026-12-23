@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
 import { i18n, todayStr } from '@lyftr/shared'
-import { client, useAuthStore, useLogOutbox, useSettingsStore, useUsualFood } from '../../lib/lyftr'
+import { client, useAuthStore, useLogOutbox, useServerStore, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { addFoods, useFoodNotice } from '../../lib/addFood'
 import { AddFood } from './AddFood'
 import { FoodOverTime } from './FoodOverTime'
@@ -22,6 +22,8 @@ jest.mock('react-native-safe-area-context', () => {
   return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: View }
 })
 
+const written = (name: string, calories: number, meal = 'breakfast', over: object = {}) =>
+  ({ ...food(name, calories, meal), id: name.length + calories, logged_at: new Date().toISOString(), logged_on: todayStr(), ...over })
 const food = (name: string, calories: number, meal = 'breakfast') =>
   ({ name, meal: meal as 'breakfast', calories, protein: 1, carbs: 2, fat: 3, fiber: 0, servings: 1, serving_size: '1 cup' })
 const meal = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snacks' }
@@ -42,15 +44,75 @@ beforeEach(async () => {
   jest.spyOn(client.foodAPI, 'log').mockImplementation(async (p: any) => ({ ...p, id: 1 }))
 })
 
-it('two foods on the tray, one button that says how much', async () => {
+it('each meal stands once, with what was in it in one line, and opens where it stands', async () => {
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([written('Oats', 420), written('Coffee', 60), written('Rice', 640, 'lunch')])
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('Oats, Coffee')).toBeTruthy())
+  for (const name of ['Breakfast', 'Lunch', 'Dinner', 'Snacks']) expect(screen.getAllByText(name)).toHaveLength(1)
+  expect(screen.getByText('880')).toBeTruthy()
+  expect(screen.queryByTestId('food-entry')).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: 'Breakfast, 480 kcal, Oats, Coffee' }))
+  expect(screen.getAllByTestId('food-entry')).toHaveLength(2)
+  expect(screen.queryByText('Oats, Coffee')).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: 'Add more to Breakfast' }))
+  expect(router.push).toHaveBeenCalledWith(`/nutrition/log?meal=breakfast&date=${todayStr()}`)
+  await fireEvent.press(screen.getByRole('button', { name: 'Dinner, nothing yet. Add food' }))
+  expect(router.push).toHaveBeenLastCalledWith(`/nutrition/log?meal=dinner&date=${todayStr()}`)
+})
+
+it('the number opens the jars, targets and food over time', async () => {
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([written('Oats', 420)])
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('159\u00a0g protein to go')).toBeTruthy())
+  await fireEvent.press(screen.getByTestId('day-figure'))
+  expect(screen.getByLabelText('Protein, 1 g, of 160 g')).toBeTruthy()
+  expect(screen.getByText('420 of 2,000 kcal')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'Food over time' }))
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/nutrition/trends'))
+})
+
+it('a food only on this phone marks its meal', async () => {
+  useLogOutbox.setState({ entries: [{
+    kind: 'food.log', client_id: 'c1', user_id: 7, server_url: useServerStore.getState().serverUrl, attempts: 0, state: 'pending', queued_at: new Date().toISOString(),
+    payload: { name: 'Toast', meal: 'lunch', calories: 160, protein: 0, carbs: 0, fat: 0, servings: 1, logged_at: new Date().toISOString(), logged_on: todayStr(), client_id: 'c1' },
+  } as any] })
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Lunch, 160 kcal, Toast, Not uploaded' })).toBeTruthy())
+  expect(screen.getByTestId('meal-status-pending', { includeHiddenElements: true })).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: /^Lunch, 160 kcal/ }))
+  expect(screen.getByRole('button', { name: 'Toast, Not uploaded' })).toBeTruthy()
+})
+
+it('several foods in a row: each plus writes at once, a second tap takes it back, and Done says how much', async () => {
   keep({ usual: [food('Oats', 420), food('Coffee', 60)] })
+  const remove = jest.spyOn(client.foodAPI, 'delete').mockResolvedValue({} as any)
   await render(<AddFood />)
   await fireEvent.press(screen.getByRole('button', { name: 'Take Oats' }))
   await fireEvent.press(screen.getByRole('button', { name: 'Take Coffee' }))
-  expect(client.foodAPI.log).not.toHaveBeenCalled()
-  await fireEvent.press(screen.getByRole('button', { name: 'Add 2, 480 kcal' }))
-  await waitFor(() => expect(router.back).toHaveBeenCalled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Done, 480 kcal added' })).toBeTruthy())
   expect(client.foodAPI.log).toHaveBeenCalledTimes(2)
+  expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 2 })
+  await fireEvent.press(screen.getByRole('button', { name: 'Take Coffee' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Done, 420 kcal added' })).toBeTruthy())
+  expect(remove).toHaveBeenCalledTimes(1)
+  await fireEvent.press(screen.getByRole('button', { name: 'Done, 420 kcal added' }))
+  expect(router.back).toHaveBeenCalled()
+  // One Undo over all that stayed.
+  await act(async () => { await useFoodNotice.getState().notice!.undo!() })
+  expect(remove).toHaveBeenCalledTimes(2)
+})
+
+it('a photo only where there is one, and its credit with it', async () => {
+  keep({ usual: [food('Oats', 420)] })
+  const view = await render(<AddFood />)
+  expect(screen.queryByTestId('food-photo', { includeHiddenElements: true })).toBeNull()
+  expect(screen.queryByRole('link', { name: /Open Food Facts/ })).toBeNull()
+  expect(screen.queryByText(/Open Food Facts/)).toBeNull()
+  await view.unmount()
+  keep({ usual: [{ ...food('Yogurt', 90), image_url: 'https://images.openfoodfacts.org/y.jpg' }, food('Oats', 420)] })
+  await render(<AddFood />)
+  expect(screen.getAllByTestId('food-photo', { includeHiddenElements: true })).toHaveLength(1)
+  expect(screen.getByText('Photos: Open Food Facts contributors, CC BY-SA')).toBeTruthy()
 })
 
 it('a typed number is added in one tap', async () => {
@@ -60,19 +122,21 @@ it('a typed number is added in one tap', async () => {
   await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledWith(expect.objectContaining({ calories: 350, servings: 1 })))
 })
 
-it('a meal as yesterday, in one tap', async () => {
+it('an empty meal offers itself as yesterday, in one tap, with Undo over all of it', async () => {
   keep({ yesterday: [food('Oats', 420, meal()), food('Coffee', 60, meal())] })
   await render(<FoodDay />)
   await waitFor(() => expect(screen.getByText('2,000')).toBeTruthy())
-  await fireEvent.press(screen.getByRole('button', { name: /like yesterday/ }))
+  expect(screen.getByText('Oats +1 again')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'Add Oats, Coffee, 480 kcal' }))
   await waitFor(() => expect(client.foodAPI.log).toHaveBeenCalledTimes(2))
   expect(useFoodNotice.getState().notice).toMatchObject({ kind: 'added', count: 2 })
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
 })
 
 it('over the target is a word', async () => {
   jest.spyOn(client.foodAPI, 'list').mockResolvedValue([{ ...food('Cake', 2120), id: 3, logged_at: new Date().toISOString(), logged_on: todayStr() }])
   await render(<FoodDay />)
-  await waitFor(() => expect(screen.getByText('kcal over 2,000')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('kcal over')).toBeTruthy())
   expect(screen.getByText('120')).toBeTruthy()
   await act(async () => {})
 })
@@ -147,4 +211,19 @@ it('targets: nothing to change over a failed read, and every way out saves', asy
   // Android's back and a swipe end here, as the backdrop does.
   await fireEvent(screen.getByTestId('sheet-grabber', { includeHiddenElements: true }), 'requestClose')
   await waitFor(() => expect(update).toHaveBeenCalledWith({ calorie_target: 2050 }))
+})
+
+it('the sheet: photo large with its credit, the rest one tap away', async () => {
+  keep({ usual: [{ ...food('Yogurt', 90), protein: 16, barcode: '0894700010137', serving_quantity: 170, serving_unit: 'g', image_url: 'https://images.openfoodfacts.org/y.jpg' }] })
+  await render(<AddFood />)
+  await fireEvent.press(screen.getByTestId('food-result'))
+  expect(screen.getAllByTestId('food-photo', { includeHiddenElements: true })).toHaveLength(2)
+  expect(screen.queryByText('Fat')).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: '90 kcal, 16 g protein. All the figures' }))
+  expect(screen.getByText('Fat')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Count in servings' })).toBeTruthy()
+  expect(screen.queryByRole('tab', { name: 'Lunch' })).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: /, today$/ }))
+  expect(screen.getByText('Lunch')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Add Yogurt to favorites' })).toBeTruthy()
 })

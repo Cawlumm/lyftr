@@ -5,10 +5,10 @@ import { Check, Plus } from '../ui/icons'
 import { PRESS } from '../ui/interaction'
 import { SHEET_SOFT } from '../ui/sheetColors'
 import { useTheme } from '../../theme/useTheme'
-import { FoodContainer } from '../ui/FoodContainer'
-import { amountText, portionLine, served } from './words'
+import { FoodPhoto } from '../nutrition/FoodImage'
+import { amountText, portionLine } from './words'
 
-// One food to take: the name opens the amount, the plus takes it as it stands.
+// One food to take: the name opens the amount, the plus writes it down as it stands.
 export function FoodPickRow({ food, taken, busy, noNumbers, onOpen, onTake }: {
   food: FoodPortion
   taken: boolean
@@ -28,13 +28,14 @@ export function FoodPickRow({ food, taken, busy, noNumbers, onOpen, onTake }: {
         accessibilityRole="button"
         accessibilityLabel={`${food.name}, ${line}`}
         onPress={onOpen}
-        className={`min-h-[58px] min-w-0 flex-1 flex-row items-center gap-3 rounded-xl ${PRESS.row} ${interactive('hover:opacity-80')}`}
+        className={`min-h-[58px] min-w-0 flex-1 flex-row items-center gap-3 rounded-xl py-1.5 ${PRESS.row} ${interactive('hover:opacity-80')}`}
       >
-        <FoodContainer food={served(food)} fit={46} letterOf={food.name} />
         <View className="min-w-0 flex-1">
           <AppText variant="bodySemibold">{food.name}</AppText>
           <AppText variant="caption">{line}</AppText>
         </View>
+        {/* Only a food with a photo gives it room. */}
+        {food.image_url ? <View className="h-12 w-12"><FoodPhoto key={food.image_url} src={food.image_url} size={48} /></View> : null}
       </Pressable>
       <Pressable
         accessibilityRole="button"

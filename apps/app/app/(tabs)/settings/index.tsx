@@ -310,6 +310,7 @@ export default function SettingsScreen() {
               onPress={() => { Linking.openURL(PRIVACY_URL).catch(() => {}) }}
               chevron
             />
+            <SettingsRow label={t('settings.credits.title')} divider chevron href="/settings/credits" onPress={() => router.push('/settings/credits')} />
             <SettingsRow label="Lyftr" value={appConfig.expo.version} divider />
           </SettingsGroup>
 
