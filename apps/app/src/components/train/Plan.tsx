@@ -191,6 +191,7 @@ export function Plan() {
   ) : programs.length === 0 ? (
     <EmptyState
       icon={BookOpen}
+      pose="mascotBoard"
       title={t('programs.list.empty.titleNone')}
       subtitle={t('programs.list.empty.startHint')}
       action={

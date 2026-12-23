@@ -1,5 +1,7 @@
 import { Image, Pressable, View } from 'react-native'
 import { displayWeight, formatNumber, useTranslation, weightShort, type WeightLog } from '@lyftr/shared'
+import { BRAND_IMAGES } from '../ui/brand'
+import { HIDDEN } from '../ui/hidden'
 import { AppText } from '../ui/Typography'
 import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
@@ -36,7 +38,7 @@ export function FirstWeighIn() {
   const { t } = useTranslation()
   return (
     <View className="items-center gap-2 px-4 py-6">
-      <Image source={require('../../../assets/brand/mascot-buddy.webp')} style={{ width: 180, height: 180 }} />
+      <Image source={BRAND_IMAGES.mascotScale} {...HIDDEN} alt="" style={{ width: 180, height: 180 }} />
       <AppText variant="heading" className="text-center text-[24px] leading-[30px]">{t('weight.page.firstTitle')}</AppText>
       <AppText variant="body" color="secondary" className="text-center">{t('weight.page.firstSub')}</AppText>
     </View>

@@ -3,7 +3,9 @@ import { Image, Pressable, View } from 'react-native'
 import { AppText, Button, interactive } from '../ui'
 import { Play } from '../ui/icons'
 import { PRESS, TOUCH_MIN } from '../ui/interaction'
-import { BRAND_IMAGES } from '../ui/brand/images'
+import { BRAND_IMAGES, MASCOT_FIGURE } from '../ui/brand'
+
+const MASCOT = 150
 
 export interface HeroButton {
   title: string
@@ -38,10 +40,10 @@ export function HomeHero({ title, sub, rack, main, quiet, error, buddy = false, 
         {sub ? <AppText variant="body" color="secondary" className="mt-1">{sub}</AppText> : null}
         {buddy ? (
           <Image
-            source={BRAND_IMAGES.mascotBuddy}
+            source={BRAND_IMAGES.mascotRest}
             accessible={false}
             aria-hidden
-            style={{ position: 'absolute', right: -22, top: -10, width: 150, height: 150 }}
+            style={{ position: 'absolute', right: -MASCOT * (1 - MASCOT_FIGURE.mascotRest.right), top: -10, width: MASCOT, height: MASCOT }}
           />
         ) : null}
       </View>

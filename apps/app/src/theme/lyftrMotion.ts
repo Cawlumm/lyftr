@@ -95,7 +95,13 @@ export const STEP_MOTION = {
 } as const
 
 // The mascot between Welcome and the corner of the sign-in screens.
-export const MASCOT_MOTION = { x: spring(230, 25), y: spring(135, 18), scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320 } as const
+// The end of y's spring is the landing. Reanimated's own threshold waits half a second after he has
+// visibly stopped.
+export const MASCOT_MOTION = { x: spring(230, 25), y: { ...spring(135, 18), energyThreshold: 1e-5 }, scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320, swapMs: 150 } as const
+
+// The walk up the weight hill: each picture of a step is up for stepMs, `steps` are indexes into
+// WALK_FRAMES with `rest` the one he ends standing on, and `back` is how far behind today he sets off, px.
+export const MASCOT_WALK = { stepMs: 140, steps: [0, 1, 2, 1, 0, 1, 2, 1], rest: 2, back: 56 } as const
 
 // The mascot on Welcome: he jumps up into the screen when the app opens, and hops when tapped. Heights
 // are shares of his picture; a squash is how much shorter he gets, a stretch how much taller.

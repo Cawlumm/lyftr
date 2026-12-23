@@ -185,7 +185,7 @@ export function EntranceShow({ size, isDark, clock, fade, onReady }: EntranceSho
   })
   const footShown = useDerivedValue(() => (valueAt(PATH.up, clock.value) > 0.001 ? 0 : clock.value < FOOT.fade[0][0] ? 0 : lineAt(FOOT.fade, clock.value, 1)))
   const shadow = MASCOT_SHADOW[isDark ? 'dark' : 'light']
-  const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
+  const shadowW = size * MASCOT_FIGURE.mascotBuddy.feetWidth * 1.7
   const shadowH = shadowW * FLAT
   const ground = useAnimatedStyle(() => {
     const t = clock.value

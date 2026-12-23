@@ -112,7 +112,7 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
         />
       ) : null}
       <LinearGradient pointerEvents="none" colors={PLANK} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: GROUND }} />
-      {buddy ? <Image source={BRAND_IMAGES.mascotBuddy} {...HIDDEN} alt="" resizeMode="contain" style={{ position: 'absolute', right: 0, bottom: -8, width: MASCOT, height: MASCOT, pointerEvents: 'none' }} /> : null}
+      {buddy ? <Image source={BRAND_IMAGES.mascotLookup} {...HIDDEN} alt="" resizeMode="contain" style={{ position: 'absolute', right: 0, bottom: -8, width: MASCOT, height: MASCOT, pointerEvents: 'none' }} /> : null}
       {at && words ? (
         <>
           {/* Words over a short stack have nothing to point from. */}
