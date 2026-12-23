@@ -112,3 +112,42 @@ describe('server store', () => {
     expect(storage.dump()).toEqual({})
   })
 })
+
+describe('server store on the demo', () => {
+  const DEMO = 'https://demo.example.com'
+
+  it('uses the demo without storing its address or showing it, and goes back on leaving', async () => {
+    const storage = createMemoryStorage({ [STORAGE_KEYS.serverUrl]: OWN })
+    const store = createServerStore(storage, { demoUrl: DEMO })
+    await store.getState().hydrate()
+    await store.getState().enterDemo()
+    expect(store.getState().serverUrl).toBe(DEMO)
+    expect(ownServerUrl(store.getState())).toBe(OWN)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl]).toBe(OWN)
+
+    const restarted = createServerStore(storage, { demoUrl: DEMO })
+    await restarted.getState().hydrate()
+    expect(restarted.getState()).toMatchObject({ demo: true, serverUrl: DEMO, homeUrl: OWN })
+
+    await restarted.getState().leaveDemo()
+    expect(restarted.getState()).toMatchObject({ demo: false, serverUrl: OWN })
+    expect(storage.dump()[STORAGE_KEYS.demo]).toBeUndefined()
+  })
+
+  it('choosing a server ends the demo', async () => {
+    const storage = createMemoryStorage()
+    const store = createServerStore(storage, { defaultServerUrl: CLOUD, demoUrl: DEMO })
+    await store.getState().enterDemo()
+    expect(needsOwnServerUrl(store.getState())).toBe(false)
+    await store.getState().setServerUrl(OWN)
+    expect(store.getState()).toMatchObject({ demo: false, serverUrl: OWN })
+    expect(storage.dump()[STORAGE_KEYS.demo]).toBeUndefined()
+  })
+
+  it('has no demo without an address for one', async () => {
+    const store = createServerStore(createMemoryStorage({ [STORAGE_KEYS.demo]: '1' }))
+    await store.getState().hydrate()
+    await store.getState().enterDemo()
+    expect(store.getState()).toMatchObject({ demo: false, serverUrl: '' })
+  })
+})

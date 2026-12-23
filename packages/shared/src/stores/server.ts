@@ -11,6 +11,11 @@ export interface ServerStore {
   cloudOffered: boolean
   choice: ServerChoice
   lastOwnUrl: string
+  /** On the public demo: `serverUrl` is the demo's, and `homeUrl` is what leaving goes back to. */
+  demo: boolean
+  homeUrl: string
+  enterDemo: () => Promise<void>
+  leaveDemo: () => Promise<void>
   hydrate: () => Promise<void>
   setServerUrl: (url: string) => Promise<void>
   chooseCloud: () => Promise<void>
@@ -18,18 +23,24 @@ export interface ServerStore {
 }
 
 type ServerState = Pick<ServerStore, 'serverUrl' | 'defaultServerUrl' | 'cloudOffered' | 'choice'>
+  & Partial<Pick<ServerStore, 'demo' | 'homeUrl'>>
+
+// The demo is a name, never an address: while on it these two read the server to go back to.
+const atHome = (s: ServerState): string => (s.demo ? s.homeUrl ?? '' : s.serverUrl)
 
 export const ownServerUrl = (s: ServerState): string =>
-  s.cloudOffered && s.serverUrl === s.defaultServerUrl ? '' : s.serverUrl
+  s.cloudOffered && atHome(s) === s.defaultServerUrl ? '' : atHome(s)
 
 export const needsOwnServerUrl = (s: ServerState): boolean =>
-  s.cloudOffered && s.choice === 'self' && s.serverUrl === s.defaultServerUrl
+  s.cloudOffered && s.choice === 'self' && atHome(s) === s.defaultServerUrl
 
 // Factory — bind to a platform storage adapter. `serverUrl` is loaded via hydrate()
 // at startup and persisted on change. normalizeServerUrl rejects scheme-less/garbage
 // input by returning '' (the caller surfaces the error). `defaultServerUrl` is the
 // validated cloud address (see cloudServerUrl); only the user's own URL is ever stored.
-export function createServerStore(storage: StorageAdapter, opts: { defaultServerUrl?: string } = {}) {
+// `demoUrl` is the public demo ('' = none); the client must be given the same value.
+export function createServerStore(storage: StorageAdapter, opts: { defaultServerUrl?: string; demoUrl?: string } = {}) {
+  const demoUrl = opts.demoUrl ?? ''
   const defaultServerUrl = opts.defaultServerUrl ?? ''
   const cloudOffered = defaultServerUrl !== ''
   const initialChoice: ServerChoice = cloudOffered ? 'cloud' : 'self'
@@ -41,17 +52,34 @@ export function createServerStore(storage: StorageAdapter, opts: { defaultServer
     cloudOffered,
     choice: initialChoice,
     lastOwnUrl: '',
+    demo: false,
+    homeUrl: '',
+
+    enterDemo: async () => {
+      if (!demoUrl || get().demo) return
+      await storage.set(STORAGE_KEYS.demo, '1')
+      set((s) => ({ demo: true, homeUrl: s.serverUrl, serverUrl: demoUrl }))
+    },
+
+    leaveDemo: async () => {
+      if (!get().demo) return
+      await storage.remove(STORAGE_KEYS.demo)
+      set((s) => ({ demo: false, serverUrl: s.homeUrl, homeUrl: '' }))
+    },
 
     hydrate: async () => {
       const raw = await storage.get(STORAGE_KEYS.serverUrl)
       // With a cloud offered, read the value the way the client will (it normalizes, and falls
       // back to the default), so the sheet can never show one server while requests go to another.
       const stored = cloudOffered && raw ? normalizeServerUrl(raw) : raw
-      if (stored && stored !== defaultServerUrl) set({ serverUrl: stored, choice: 'self', isHydrated: true })
-      else set({ serverUrl: defaultServerUrl, choice: initialChoice, isHydrated: true })
+      const own = stored && stored !== defaultServerUrl ? stored : ''
+      const home = own || defaultServerUrl
+      const demo = !!demoUrl && !!(await storage.get(STORAGE_KEYS.demo))
+      set({ serverUrl: demo ? demoUrl : home, homeUrl: demo ? home : '', demo, choice: own ? 'self' : initialChoice, isHydrated: true })
     },
 
     setServerUrl: async (url: string) => {
+      await get().leaveDemo()
       const normalized = normalizeServerUrl(url)
       if (cloudOffered && normalized === defaultServerUrl) {
         await get().chooseCloud()
@@ -68,6 +96,7 @@ export function createServerStore(storage: StorageAdapter, opts: { defaultServer
 
     chooseCloud: async () => {
       if (!cloudOffered) return
+      await get().leaveDemo()
       await storage.remove(STORAGE_KEYS.serverUrl)
       set((s) => ({
         serverUrl: defaultServerUrl,
@@ -76,6 +105,9 @@ export function createServerStore(storage: StorageAdapter, opts: { defaultServer
       }))
     },
 
-    chooseSelfHosted: () => set({ choice: 'self' }),
+    chooseSelfHosted: () => {
+      void get().leaveDemo()
+      set({ choice: 'self' })
+    },
   }))
 }

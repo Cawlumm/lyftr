@@ -33,14 +33,18 @@ import {
   type ProgramEditApi,
 } from '@lyftr/shared'
 import { storage } from './storage'
+import { DEMO_URL } from './demo'
 import { useWorkoutOutcome } from './workoutOutcome'
 
 // Web's own origin is its server, so it never offers the cloud. Unset on every build until the
 // hosted service exists; then the app is exactly as before.
 const defaultServerUrl = Platform.OS === 'web' ? '' : cloudServerUrl(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL)
+// Web is served by its own server, the demo's included, so only the phone app can move to the demo.
+const demoUrl = Platform.OS === 'web' ? '' : DEMO_URL
 
 export const client = createClient(storage, {
   defaultServerUrl,
+  demoUrl,
   // A failed refresh means the session is dead. Say that ONCE, in the one place that
   // owns it - the store - and let app/_layout.tsx's gate move the user. This used to
   // also call router.replace('/login') while leaving isAuthenticated true, so the gate
@@ -64,7 +68,7 @@ export const client = createClient(storage, {
 })
 
 export const useAuthStore = createAuthStore(client, storage)
-export const useServerStore = createServerStore(storage, { defaultServerUrl })
+export const useServerStore = createServerStore(storage, { defaultServerUrl, demoUrl })
 // Ask the OS, not Intl: Hermes doesn't expose the device zone to JavaScript, so a
 // polyfilled Intl.DateTimeFormat().resolvedOptions().timeZone reports "UTC" on
 // every phone — which would look like the feature worked while doing nothing.
@@ -100,6 +104,18 @@ useServerStore.subscribe((now, before) => {
     void useSettingsStore.getState().changeServer()
   }
 })
+// The demo lasts as long as its session. Signing out goes back to the server used before, and so does
+// a start that finds no session (the app closed while the demo was signing in). Left a moment after
+// the sign-out, so the goodbye request is already on its way to the demo, never to another server.
+useAuthStore.subscribe((now, before) => {
+  if (before.isAuthenticated && !now.isAuthenticated) queueMicrotask(() => { void useServerStore.getState().leaveDemo() })
+})
+const dropStaleDemo = () => {
+  const auth = useAuthStore.getState()
+  if (auth.isHydrated && useServerStore.getState().isHydrated && !auth.isAuthenticated) void useServerStore.getState().leaveDemo()
+}
+useAuthStore.subscribe((now, before) => { if (now.isHydrated && !before.isHydrated) dropStaleDemo() })
+useServerStore.subscribe((now, before) => { if (now.isHydrated && !before.isHydrated) dropStaleDemo() })
 // The unit can be corrected behind a field someone is typing in: the keyboard goes, so the
 // converted number is read before anything more is typed.
 useSettingsStore.subscribe((now, before) => {

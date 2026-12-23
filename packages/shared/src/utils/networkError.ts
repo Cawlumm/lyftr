@@ -33,6 +33,9 @@ export const nativeErrorDetail = (err: any): string => {
   }
 }
 
+// NSURLError's own sentences for a certificate it will not take; Android's name Java classes.
+const IOS_CERTIFICATE = /certificate for this server is invalid|An SSL error has occurred/i
+
 // Ordered most-specific first: a hostname mismatch and a missing trust anchor are both
 // SSL failures, so the narrow patterns have to win before the generic SSL ones.
 const PATTERNS: ReadonlyArray<[RegExp, NetworkFailure]> = [
@@ -47,8 +50,7 @@ const PATTERNS: ReadonlyArray<[RegExp, NetworkFailure]> = [
   [/Hostname .* not verified/i, 'hostname-mismatch'],
   [/Trust anchor for certification path not found/i, 'certificate-untrusted'],
   [/CertPathValidatorException|SSLHandshakeException/i, 'certificate-untrusted'],
-  [/certificate for this server is invalid/i, 'certificate-untrusted'],
-  [/An SSL error has occurred/i, 'certificate-untrusted'],
+  [IOS_CERTIFICATE, 'certificate-untrusted'],
   [/Failed to connect to|Could not connect to the server|ECONNREFUSED/i, 'unreachable'],
 ]
 
@@ -114,7 +116,10 @@ export const networkFailureMessage = (err: any, detail: MessageDetail = 'brief')
     // action — it affects every app that trusts the user store, not just Lyftr — so it is
     // offered as the fallback it is, not as the headline fix.
     case 'certificate-untrusted':
-      return i18n.t('errors.network.full.certificateUntrusted')
+      // The way to install your own CA differs by phone, and the native words say which this is.
+      return i18n.t(IOS_CERTIFICATE.test(nativeErrorDetail(err))
+        ? 'errors.network.full.certificateUntrustedIos'
+        : 'errors.network.full.certificateUntrusted')
     case 'hostname-mismatch':
       return i18n.t('errors.network.full.hostnameMismatch')
     case 'timeout':

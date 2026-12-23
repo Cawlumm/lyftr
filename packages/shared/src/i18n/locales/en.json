@@ -368,8 +368,13 @@
     "yourData": {
       "title": "Your data"
     },
+    "demo": {
+      "title": "Demo account",
+      "note": "This is the public demo. Everything in it is reset every hour. Sign out to leave it."
+    },
     "about": {
-      "title": "About"
+      "title": "About",
+      "devVersion": "Development version"
     },
     "plates": {
       "title": "Plates I own",
@@ -403,7 +408,7 @@
       },
       "health": {
         "title": "Good to know",
-        "text": "Lyftr is a training and food log, not medical advice. Ask a doctor before you start a new training or eating plan."
+        "text": "Lyftr is a training and food log, not a medical device, and gives no medical advice. Ask a doctor before you start a new training or eating plan, and for any diagnosis or treatment."
       }
     }
   },
@@ -751,6 +756,7 @@
       "full": {
         "cleartextBlocked": "This device blocked the connection because the URL uses plain http://. Switch the server to https:// — a reverse proxy can issue a certificate for a LAN-only hostname with no ports open.",
         "certificateUntrusted": "The server's certificate isn't trusted by this device. Best fix: give the server a real certificate — a reverse proxy can issue one for a LAN-only hostname with no ports open. Or install your own CA under Settings → Security → Encryption & credentials, which trusts it for every app on the device, not just Lyftr.",
+        "certificateUntrustedIos": "The server's certificate isn't trusted by this device. Best fix: give the server a real certificate — a reverse proxy can issue one for a LAN-only hostname with no ports open. Or install your own CA as a profile, then turn it on under Settings → General → About → Certificate Trust Settings, which trusts it for every app on the device, not just Lyftr.",
         "hostnameMismatch": "The server's certificate doesn't cover this address. Reissue it with this hostname or IP listed in the certificate's Subject Alternative Name (SAN).",
         "timeout": "The server didn't respond in time. Check that it's running and reachable from this device.",
         "unreachable": "Couldn't connect to the server. Check the URL and that the backend is running.",
@@ -825,8 +831,10 @@
       "submit": "Sign in",
       "failed": "Invalid email or password.",
       "demoFailed": "Couldn't sign in to the demo account.",
+      "demoUnreachable": "Couldn't reach the demo server. Check your connection and try again.",
       "demo": "Try demo account",
       "demoHint": "no sign-up",
+      "demoHintApp": "no sign-up · resets every hour",
       "newHere": "New here?",
       "privacyLink": "Privacy policy",
       "createAccountLink": "Create account"
@@ -1964,7 +1972,6 @@
         "uploadFailed": "Couldn't upload the photo.",
         "removeFailed": "Couldn't remove the photo.",
         "pickFailed": "Couldn't read that picture. Try another one.",
-        "deniedLibrary": "Lyftr can't open your photos. Allow access in your device settings, then try again.",
         "deniedCamera": "Lyftr can't use the camera. Allow access in your device settings, then try again.",
         "savedNoPhoto": "The exercise was saved, but its photo didn't upload.",
         "tryAgain": "Try again",
@@ -2095,6 +2102,7 @@
     }
   },
   "home": {
+    "demo": "Demo account. It resets every hour.",
     "greeting": {
       "morning": "Good morning, {{name}}",
       "morning_anonymous": "Good morning",

@@ -393,8 +393,13 @@
     "yourData": {
       "title": "Tus datos"
     },
+    "demo": {
+      "title": "Cuenta de demostración",
+      "note": "Esta es la demostración pública. Todo lo que contiene se borra cada hora. Cierra sesión para salir."
+    },
     "about": {
-      "title": "Acerca de"
+      "title": "Acerca de",
+      "devVersion": "Versión de desarrollo"
     },
     "plates": {
       "title": "Mis discos",
@@ -428,7 +433,7 @@
       },
       "health": {
         "title": "Para saber",
-        "text": "Lyftr es un registro de entrenos y comida, no un consejo médico. Consulta a un médico antes de empezar un plan nuevo de entrenamiento o comida."
+        "text": "Lyftr es un registro de entrenos y comida, no es un producto sanitario y no da consejo médico. Consulta a un médico antes de empezar un plan nuevo de entrenamiento o comida, y para cualquier diagnóstico o tratamiento."
       }
     }
   },
@@ -781,6 +786,7 @@
       "full": {
         "cleartextBlocked": "Este dispositivo bloqueó la conexión porque la URL usa http:// sin cifrar. Cambia el servidor a https:// — un proxy inverso puede emitir un certificado para un nombre de host de red local sin abrir puertos.",
         "certificateUntrusted": "Este dispositivo no confía en el certificado del servidor. La mejor solución: dale al servidor un certificado real — un proxy inverso puede emitir uno para un nombre de host de red local sin abrir puertos. O instala tu propia CA en Configuración → Seguridad → Encriptación y credenciales, con lo que todas las apps del dispositivo confiarán en ella, no solo Lyftr.",
+        "certificateUntrustedIos": "Este dispositivo no confía en el certificado del servidor. La mejor solución: dale al servidor un certificado real — un proxy inverso puede emitir uno para un nombre de host de red local sin abrir puertos. O instala tu propia CA como perfil y actívala en Ajustes → General → Información → Ajustes de confianza de los certificados, con lo que todas las apps del dispositivo confiarán en ella, no solo Lyftr.",
         "hostnameMismatch": "El certificado del servidor no cubre esta dirección. Vuelve a emitirlo con este nombre de host o esta IP en el Nombre alternativo del sujeto (SAN) del certificado.",
         "timeout": "El servidor no respondió a tiempo. Revisa que esté en marcha y accesible desde este dispositivo.",
         "unreachable": "No se pudo conectar con el servidor. Revisa la URL y que el backend esté en marcha.",
@@ -857,8 +863,10 @@
       "submit": "Iniciar sesión",
       "failed": "Correo o contraseña incorrectos.",
       "demoFailed": "No se pudo iniciar sesión en la cuenta de demostración.",
+      "demoUnreachable": "No se pudo conectar con el servidor de demostración. Revisa tu conexión e inténtalo de nuevo.",
       "demo": "Probar cuenta demo",
       "demoHint": "sin registro",
+      "demoHintApp": "sin registro · se borra cada hora",
       "newHere": "¿Primera vez por aquí?",
       "privacyLink": "Política de privacidad",
       "createAccountLink": "Crear cuenta"
@@ -2034,7 +2042,6 @@
         "uploadFailed": "No se pudo subir la foto.",
         "removeFailed": "No se pudo quitar la foto.",
         "pickFailed": "No se pudo leer esa imagen. Prueba con otra.",
-        "deniedLibrary": "Lyftr no puede abrir tus fotos. Permite el acceso en los ajustes del dispositivo e inténtalo de nuevo.",
         "deniedCamera": "Lyftr no puede usar la cámara. Permite el acceso en los ajustes del dispositivo e inténtalo de nuevo.",
         "savedNoPhoto": "El ejercicio se guardó, pero su foto no se subió.",
         "tryAgain": "Reintentar",
@@ -2168,6 +2175,7 @@
     }
   },
   "home": {
+    "demo": "Cuenta de demostración. Se borra cada hora.",
     "greeting": {
       "morning": "Buenos días, {{name}}",
       "morning_anonymous": "Buenos días",

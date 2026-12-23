@@ -2,7 +2,8 @@
 
 What the Play Console asks for, answered from the code, plus the listing draft and the
 owner's steps. Package `local.lyftr.app`. Checked against the linked Google pages on
-4 November 2026; recheck anything marked *unverified* when you fill the form.
+4 November 2026 and corrected on 23 December 2026; recheck anything marked *unverified* when
+you fill the form.
 
 ## Build and upload
 
@@ -18,14 +19,25 @@ owner's steps. Package `local.lyftr.app`. Checked against the linked Google page
 - `.github/workflows/play-submit.yml` (manual only): builds the AAB on the runner with the
   EAS keystore, checks it, then `eas submit` to internal as a draft. Needs `EXPO_TOKEN` and
   a Play service-account key uploaded to EAS (never committed; the workflow header has the
-  steps). Releasing a draft to testers is done in Play Console.
+  steps). Releasing a draft to testers is done in Play Console. The workflow has never run.
+- A store build's version is three plain numbers (`1.0.0`): `app.config.js` fails a
+  `production` build without one, on a runner or on hosted EAS.
 - Do not use `eas-build.yml`'s manual `production` option for Play: it builds on hosted
   EAS, where `LYFTR_VERSION` from the runner never arrives
   ([Expo: config mismatch](https://github.com/expo/fyi/blob/main/eas-config-mismatch.md)),
-  so the bundle would be named `0.0.0-dev` (`app.config.js` falls back to `app.json`).
+  so the build now stops with an error.
 - Signing: the upload key is the EAS-held keystore. With Play App Signing, Play re-signs
-  for users, so Play installs and GitHub-release APKs have **different signatures** and
-  cannot update one another. Tell users to pick one source.
+  for users unless Play is given our own app signing key **before the first closed or
+  production release**
+  ([app signing](https://support.google.com/googleplay/android-developer/answer/9842756)).
+  Give it that key, and Play installs and GitHub-release APKs can update one another; keep
+  an offline backup of it.
+- Package id: permanent after the first upload. `local.lyftr.app` is a placeholder; decide
+  it, with the name, before anything is uploaded.
+- Developer verification: from 2027 certified Android phones also refuse unregistered apps
+  installed outside Play, updates included. Creating the app in Play Console registers the
+  id; add the GitHub signing key there too
+  ([developer verification](https://developer.android.com/developer-verification)).
 
 ## Permissions (final manifest)
 
@@ -34,8 +46,13 @@ opens, with a "denied" state that explains how to re-enable). `app.json`
 `android.blockedPermissions` strips `SYSTEM_ALERT_WINDOW`, `READ/WRITE_EXTERNAL_STORAGE`
 (template and `expo-file-system` defaults the app never uses) and `RECORD_AUDIO`.
 AndroidX and Play-services libraries can still merge normal permissions (for example
-`ACCESS_NETWORK_STATE`): check the list Play shows under App bundle explorer after the
-first upload.
+`ACCESS_NETWORK_STATE`, and `USE_BIOMETRIC` / `USE_FINGERPRINT` from the secure store): check
+the list Play shows under App bundle explorer after the first upload. Choosing a photo uses
+the system photo picker and needs no permission.
+
+At target SDK 37 the app will not reach a server on the home network until the person
+allows it ([local network permission](https://developer.android.com/privacy-and-security/local-network-permission));
+plan that prompt before Play asks for 37.
 
 ## Data safety
 
@@ -60,15 +77,16 @@ user's own server or user-initiated.
 | App info and performance → Diagnostics | Yes | No | Yes | Analytics | Google ML Kit, only when the barcode scanner runs ([ML Kit disclosure](https://developers.google.com/ml-kit/android-data-disclosure)) |
 | Device or other IDs | Yes | No | Yes | Analytics | ML Kit per-installation id, same condition |
 | Photos and videos → Photos | Yes | No | Yes | App functionality | pictures attached to custom exercises, uploaded to the user's server; camera frames of the barcode scanner are processed on device only |
-| Location, Contacts, Financial, Messages, Audio, Files, Calendar, Web browsing | No | | | | |
+| Files and docs | Yes | No | Yes | App functionality | a workout history file you choose to import |
+| Location, Contacts, Financial, Messages, Audio, Calendar, Web browsing | No | | | | |
 
-- **Encrypted in transit:** owner decision, see `owner-questions` / the PR. ML Kit uses
-  HTTPS; app↔server traffic is HTTPS only when the user's server is `https://`, and the
-  app allows `http://` for LAN servers. The strictly true answer is **No**.
+- **Encrypted in transit:** owner decision. ML Kit uses HTTPS; app↔server traffic is HTTPS
+  only when the user's server is `https://`, and the app allows `http://` for LAN servers.
+  The strictly true answer is **No**.
 - **Account deletion:** Yes. In app: Settings → Delete account (`DELETE /api/v1/me`,
   cascades every user table). Web link:
-  `https://lyftr-app.pages.dev/privacy/#delete-your-account-and-data` (needs the privacy
-  page to be live on the production site first).
+  `https://lyftr-app.pages.dev/delete-account/`. The developer name on that page must be
+  the one Play shows, and its package id the final one.
 - **Privacy policy URL:** `https://lyftr-app.pages.dev/privacy/`.
 - Keep "no analytics" out of the listing: the ML Kit rows above are declared with purpose
   Analytics, and a listing that says otherwise reads as misleading next to them.
@@ -89,23 +107,36 @@ user's own server or user-initiated.
 - **Account type:** Google requires an Organization account for "Health apps, such as
   Medical apps and Human Subjects Research apps"
   ([account types](https://support.google.com/googleplay/android-developer/answer/10788890)).
-  Whether fitness/nutrition-only apps fall under that is *unverified*; check before paying.
+  Fitness and nutrition apps under a person's name are live on Play, so a personal account
+  is very likely accepted; Google's text does not say so outright.
+- **Trader status** (shown in the EU): the owner answers. Before publishing Google also asks
+  for a real Android phone in the Play Console app and a public developer email.
+- **Health policy** ([text](https://support.google.com/googleplay/android-developer/answer/16679511)):
+  the store description must say the app is not a medical device and does not diagnose,
+  treat, cure or prevent any medical condition, and users must be reminded to ask a
+  healthcare professional. The description below does both; in the app the same is said
+  under Settings, Credits, Good to know.
+- **Exercise photos and instructions:** no right to publish the catalogue's can be shown
+  ([free-exercise-db](https://github.com/yuhonas/free-exercise-db),
+  [exercises.json](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images)).
+  Settle this before an upload, and keep them out of every store picture.
 
 ## App access (reviewer instructions)
 
 All functionality needs a server and a sign-in. Paste into App access → "All or some
 functionality is restricted":
 
-> Lyftr connects to a server the user runs. Use our public demo server.
-> 1. Open the app. On the sign-in screen tap "Server settings", enter `https://lyftr-demo.fly.dev`, tap "Test & Save".
-> 2. Sign in with email `demo@lyftr.local`, password `password123`.
+> Lyftr connects to a server the user runs. For review we run a public demo.
+> 1. Open the app and tap "Try demo account" on the first screen. You are signed in.
+> 2. By hand instead: tap "I already have an account", enter `https://lyftr-demo.fly.dev`,
+>    tap "Test & save", then sign in with email `demo@lyftr.local`, password `password123`.
 > The demo account has 10 weeks of sample workouts, food and weight data. The demo server
 > resets to that sample data every hour, so anything you add disappears at the top of the
-> hour. To test account deletion (Settings → Delete account), please create a new account
-> with Sign up first, so the shared demo account stays available.
-
-On Android the login screen's "Try the demo" button opens the demo website in the browser
-rather than signing in, so the steps above matter.
+> hour. To test account deletion (Settings → Delete account), sign out, then create a new
+> account with "Get started" on the same server address, so the shared demo account stays
+> available.
+> The camera is used only to scan food barcodes and to take a picture for an exercise you
+> create.
 
 Pre-launch report: the automated crawler starts with no server address, so unless Play's
 pre-launch settings can supply one it will mostly see the sign-in screen. That limits the
@@ -119,7 +150,7 @@ running for the whole review and closed test.
 ## Store listing draft
 
 - **App name** (≤30): `Lyftr: Self-Hosted Fitness` (26)
-- **Short description** (≤80): `Log workouts, food and weight on a server you run yourself. No ads, no tracking.` (80)
+- **Short description** (≤80): `Log workouts, food and body weight on a server you run yourself.` (64)
 - **Category:** Health & Fitness. **Tags:** pick from Play's list (fitness tracking,
   workout tracker, calorie counter if offered; *unverified* which tags exist).
 - **Contact:** website `https://lyftr-app.pages.dev`; email is the owner's choice (Play
@@ -149,14 +180,18 @@ running for the whole review and closed test.
 >
 > YOUR DATA, YOUR SERVER
 > • Everything is stored on the server you connect to, not with us
-> • No ads, no tracking, no subscription
+> • No ads and no subscription
 > • Delete your account and everything in it from Settings at any time
 > • Same account in the browser: your server also serves the web app
 >
 > HTTPS is recommended; plain HTTP works on a home network and the app marks it as not
 > encrypted. English and Spanish.
+>
+> Lyftr is not a medical device and does not diagnose, treat, cure, or prevent any medical
+> condition. Ask a doctor or another health professional for medical advice.
 
-  (Every bullet should be re-checked against the release being submitted.)
+  (Every bullet should be re-checked against the release being submitted. "with images" goes
+  if the catalogue photos go. Do not write "no tracking" or "no analytics": see Data safety.)
 - **Release notes** (first release): `First Google Play release. Log workouts, programs, food and bodyweight on your own Lyftr server.`
 
 ## Assets (`apps/app/store/android/`)
@@ -165,19 +200,18 @@ running for the whole review and closed test.
 |---|---|---|
 | `icon-512.png` | 512×512, 32-bit PNG with alpha, ≤1024 KB | 512×512 RGBA from `assets/icon.png`, 17 KB |
 | `feature-graphic.png` | 1024×500, JPEG or 24-bit PNG, no alpha | 1024×500 RGB PNG |
-| `phone/*.jpg` | 2–8 per device type, JPEG or 24-bit PNG, 320–3840 px, long side ≤2× short; 9:16 at ≥1080×1920 recommended | seven 1080×1920 JPEGs, dark and light |
+| `phone/*.jpg` | 2–8 per device type, JPEG or 24-bit PNG, 320–3840 px, long side ≤2.3× short, ≤8 MB; 9:16 at ≥1080×1920 recommended | seven 1080×1920 JPEGs, dark and light |
 
-The phone screenshots are the Android app's own screens rendered from the web export of
-the same code (demo data, 390 pt wide). Replace any that differ on a real device once the
-internal-test build is installed. No tablet screenshots: optional.
+The pictures now in the folder show the old design, and some show catalogue photos: replace
+the phone set and the feature graphic before the listing goes up. No tablet screenshots:
+optional.
 
 ## Owner steps, in order
 
-1. Decide account type (above) and create the developer account; identity and device
+1. Decide the name, the package id and the account type, then create the developer account; identity and device
    verification; accept agreements.
-2. Publish the privacy page to production (merge the site branch), so the policy and
-   deletion URLs resolve.
-3. Create the app (`local.lyftr.app`, free, app not game), fill App content using this
+2. Check the privacy and deletion pages (both live) name the final developer and package id.
+3. Create the app (the final id, free, app not game), fill App content using this
    page, upload the listing text and assets.
 4. Create a Google Cloud service account, grant it release access in Play Console, upload
    its JSON key to EAS; add `EXPO_TOKEN` if missing.

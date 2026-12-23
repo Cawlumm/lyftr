@@ -13,7 +13,7 @@ import { LastWorkout } from '../train/LastWorkout'
 import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
-import { useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useAuthStore, useSettingsStore, useWorkoutSession, useServerStore } from '../../lib/lyftr'
 import { useFoodNotice } from '../../lib/addFood'
 import { FoodToast } from '../food/FoodToast'
 import { haptic } from '../../lib/haptics'
@@ -145,6 +145,7 @@ export function Home() {
   const queued = useQueuedWorkouts(workouts, data.load)
   const uploads = useLogUploads()
   const userId = useAuthStore((s) => s.user?.id)
+  const demo = useServerStore((s) => s.demo)
   const pendingFood = uploads.some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const yearReview = useYearReviewBanner()
   // An Undo of food added from here: the day's figures are read again.
@@ -300,6 +301,7 @@ export function Home() {
             </Pressable>
           )}
         </View>
+        {demo ? <AppText variant="caption" color="secondary">{t('home.demo')}</AppText> : null}
         {wide ? (
           <View className="flex-row items-start gap-14">
             <View className="min-w-0 flex-1">{top}</View>
