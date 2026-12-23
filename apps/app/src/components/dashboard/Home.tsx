@@ -2,17 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets, nameInitial,
+  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets,
   sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
   rowOfWorkout,
 } from '@lyftr/shared'
-import { AppText, Button, ErrorState, Screen, scrollBleed, Toast, touchTarget } from '../ui'
-import { Apple, CloudOff, Scale } from '../ui/icons'
+import { AppText, Button, ErrorState, Screen, scrollBleed, Toast } from '../ui'
+import { Apple, CloudOff, Scale, Settings } from '../ui/icons'
+import { interactive, PRESS } from '../ui/interaction'
 import { LastWorkout } from '../train/LastWorkout'
 import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
-import { useAuthStore, useDisplayName, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useFoodNotice } from '../../lib/addFood'
 import { FoodToast } from '../food/FoodToast'
 import { haptic } from '../../lib/haptics'
@@ -131,7 +132,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
 // line each for food and body weight.
 export function Home() {
   const { t } = useTranslation()
-  const { accent } = useTheme()
+  const { accent, colors } = useTheme()
   const data = useHomeData()
   const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
   const barInset = useTabBarInset()
@@ -140,7 +141,6 @@ export function Home() {
   const wUnit = weightShort(unit)
   const sessionName = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
   const plates = useWorkoutSession(livePlates)
-  const username = useDisplayName()
   const serverUrl = useCurrentServerUrl()
   const queued = useQueuedWorkouts(workouts, data.load)
   const uploads = useLogUploads()
@@ -276,7 +276,6 @@ export function Home() {
     </>
   )
   const last = workouts[0]
-  const avatar = touchTarget(36, 36)
 
   return (
     <Screen maxWidth={wide ? 'wide' : undefined} tallSky>
@@ -289,18 +288,15 @@ export function Home() {
       >
         <View className="min-h-[48px] flex-row items-center justify-between gap-3">
           <AppText variant="bodySemibold" color="secondary" className="min-w-0 flex-1">{formatDate(now, 'weekdayMonthDayLong')}</AppText>
-          {/* The picture opens Settings; the wide window's sidebar has its user menu for that. */}
+          {/* The wide window's sidebar has its user menu for this. */}
           {wide ? null : (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('nav.settings')}
               onPress={() => open('/settings')}
-              style={avatar.style}
-              className={`-mr-1 active:scale-95 ${avatar.outer}`}
+              className={`-mr-2.5 h-12 w-12 items-center justify-center rounded-full ${PRESS.control} ${interactive('hover:opacity-80')}`}
             >
-              <View className={`h-[36px] w-[36px] items-center justify-center rounded-full bg-primary ${avatar.inner}`}>
-                <Text maxFontSizeMultiplier={1.2} className="font-sans-bold text-[15px] text-white">{nameInitial(username)}</Text>
-              </View>
+              <Settings size={26} color={colors.txPrimary} strokeWidth={1.9} />
             </Pressable>
           )}
         </View>

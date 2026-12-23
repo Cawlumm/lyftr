@@ -1,8 +1,8 @@
 import { View } from 'react-native'
 import { router } from 'expo-router'
-import { nameInitial, useTranslation } from '@lyftr/shared'
-import { AppText, Icon, Menu } from '../ui'
-import { ChevronsUpDown, LogOut, Moon, Sun, User } from '../ui/icons'
+import { useTranslation } from '@lyftr/shared'
+import { AppText, Icon, Menu, NamePlate } from '../ui'
+import { ChevronsUpDown, LogOut, Moon, Settings, Sun } from '../ui/icons'
 import { useAuthStore, useDisplayName } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
 import { useSignOut } from './useSignOut'
@@ -18,7 +18,7 @@ export function UserMenu() {
   const name = useDisplayName()
 
   const items = [
-    { label: t('nav.settings'), icon: User, onSelect: () => router.navigate('/settings') },
+    { label: t('nav.settings'), icon: Settings, onSelect: () => router.navigate('/settings') },
     { label: t(isDark ? 'nav.lightMode' : 'nav.darkMode'), icon: isDark ? Sun : Moon, onSelect: () => { void toggle() } },
     { label: t('nav.signOut'), icon: LogOut, destructive: true, onSelect: signOut.request },
   ]
@@ -31,9 +31,7 @@ export function UserMenu() {
       align="start"
       className="w-full flex-row items-center gap-3 rounded-xl p-2"
     >
-      <View className="h-9 w-9 items-center justify-center rounded-full bg-primary">
-        <AppText variant="subheading" color="white">{nameInitial(name)}</AppText>
-      </View>
+      <NamePlate name={name} size={40} />
       <View className="min-w-0 flex-1">
         <AppText variant="bodySemibold" numberOfLines={1}>{name}</AppText>
         {email ? <AppText variant="caption" color="secondary" numberOfLines={1}>{email}</AppText> : null}

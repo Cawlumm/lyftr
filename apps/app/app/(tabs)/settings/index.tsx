@@ -16,6 +16,7 @@ import { useAsyncAction,
 } from '@lyftr/shared'
 import {
   AppText,
+  NamePlate,
   Button,
   ConfirmSheet,
   ErrorState,
@@ -177,7 +178,7 @@ export default function SettingsScreen() {
     <Screen maxWidth={wide ? 'wide' : 'medium'}>
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: barInset }}>
         <View className={`gap-6 pb-4 ${showBack ? '' : 'pt-4'}`}>
-          {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
+          {/* Back — Settings is reached from the gear on Home (no footer tab). */}
           {showBack ? <PageHeader back={{ onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') }} /> : null}
 
           {/* Two columns on a wide window: who you are and how you train; then everything else. */}
@@ -185,9 +186,7 @@ export default function SettingsScreen() {
           <View className={column}>
           <View>
             <View className="flex-row items-center gap-3.5 pb-2">
-              <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="h-[58px] w-[58px] items-center justify-center rounded-full bg-cta">
-                <AppText variant="heading" style={{ color: colors.ctaInk }} maxFontSizeMultiplier={1.3}>{name.slice(0, 1).toUpperCase()}</AppText>
-              </View>
+              <NamePlate name={name} size={64} />
               <View className="min-w-0 flex-1">
                 <AppText variant="title" numberOfLines={2}>{t('settings.title')}</AppText>
                 <Muted>{t('settings.account.since', { when: memberSince(user?.created_at) })}</Muted>
