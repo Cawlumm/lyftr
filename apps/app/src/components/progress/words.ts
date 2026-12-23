@@ -29,7 +29,7 @@ const numberWord = (n: number, say: Say): string => say(NUMBERS[n - 1] ?? NUMBER
 
 const asDate = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12)
 
-export function sentence(lifts: RackLift[], look: Look, range: Range, hasBack: boolean, today: string, t: TFunction): { title: string; sub: string } {
+export function sentence(lifts: RackLift[], look: Look, range: Range, hasBack: boolean, today: string, t: TFunction, history: { first: string; last: string } = { first: today, last: today }): { title: string; sub: string } {
   const say = t as unknown as Say
   if (look !== 'now') {
     const then = addDays(today, -RANGE_DAYS[look])
@@ -38,7 +38,16 @@ export function sentence(lifts: RackLift[], look: Look, range: Range, hasBack: b
       sub: look === 'y' ? formatDate(asDate(then), 'monthYearLong') : say('training.ago.weekOf', { day: formatDay(mondayOf(then), 'monthDayLong') }),
     }
   }
-  if (!hasBack) return { title: say('training.say.first'), sub: say('training.say.firstSub') }
+  // The bars show the last four weeks: with nothing in them, say that and when the last one was.
+  if (history.last < addDays(today, 1 - RANGE_DAYS.m)) {
+    return { title: say('training.say.quiet'), sub: say('training.say.quietSub', { day: formatDay(history.last, 'monthDayYear') }) }
+  }
+  // "First" only for someone who began inside those weeks.
+  if (!hasBack) {
+    return history.first < addDays(today, 1 - RANGE_DAYS.m)
+      ? { title: say('training.say.plain'), sub: '' }
+      : { title: say('training.say.first'), sub: say('training.say.firstSub') }
+  }
   const c = compareLifts(lifts, range)
   if (!c.compared) return { title: say('training.say.plain'), sub: '' }
   const then = addDays(today, -RANGE_DAYS[range])

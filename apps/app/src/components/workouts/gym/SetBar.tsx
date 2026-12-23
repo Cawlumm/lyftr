@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Image, Platform, Pressable, Text, View } from 'react-native'
 import Svg, { Ellipse } from 'react-native-svg'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated'
@@ -16,7 +16,9 @@ import { SET } from './art'
 import { barSteps, memberTag, plateColour, type Step } from './model'
 
 /** The set just logged: `n` counts them, `key` is its place, `quick` is two in one breath. */
-export interface Landing { n: number; key: string; quick: boolean; flight?: 'first' | 'last' }
+export interface Landing { n: number; key: string; quick: boolean; flight?: 'first' | 'last'; at: number }
+// A plate that mounts later than this after its logging is simply on the bar.
+const FRESH_MS = 1000
 export const stepKey = (s: Step) => `${s.exIdx}:${s.setIdx}`
 
 const web = Platform.OS === 'web'
@@ -82,7 +84,7 @@ function Pip({ small, room }: { small: boolean; room: number }) {
 }
 
 // Around the one set the big plate is about: empty until it is done.
-function Oval({ small }: { small: boolean }) {
+function Oval({ small, clear }: { small: boolean; clear: boolean }) {
   const { isDark } = useTheme()
   const theme = isDark ? 'dark' : 'light'
   const { k, h } = sizes(small)
@@ -91,7 +93,7 @@ function Oval({ small }: { small: boolean }) {
   return (
     <View testID="gym-set-ring" pointerEvents="none" style={{ position: 'absolute', top: 0, left: 3 * k, width, height }}>
       <Svg width={width} height={height}>
-        <Ellipse cx={width / 2} cy={height / 2} rx={(width - 2.25) / 2} ry={(height - 2.25) / 2} stroke={PLATE[theme].on} strokeWidth={2.25} fill={STEEL[theme].spot} />
+        <Ellipse cx={width / 2} cy={height / 2} rx={(width - 2.25) / 2} ry={(height - 2.25) / 2} stroke={PLATE[theme].on} strokeWidth={2.25} fill={clear ? 'none' : STEEL[theme].spot} />
       </Svg>
     </View>
   )
@@ -160,13 +162,27 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const at = current ? steps.findIndex((s) => stepKey(s) === stepKey(current)) : -1
   const size = sizes(small)
   const { w, k, thick, top, height } = size
+  const add = (style: object) => (
+    <Pressable
+      testID="gym-add-set"
+      onPress={onAdd}
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={t('workouts.active.addSet')}
+      className={`h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}
+      style={style}
+    >
+      <Plus size={20} color={ink.quiet} strokeWidth={2.2} />
+    </Pressable>
+  )
 
   const dip = useSharedValue(0)
+  const seen = useRef(landing?.n)
   useEffect(() => {
-    if (!landing || landing.quick || reduced) return
+    if (!landing || landing.n === seen.current) return
+    seen.current = landing.n
+    if (landing.quick || reduced) return
     const depth = landing.flight === 'last' ? M.lastDip : M.barDip
     dip.value = withDelay(landing.flight ? M.flightMs : M.dropMs, withSequence(withTiming(depth, { duration: M.dipInMs }), withSpring(0, M.barSpring)))
-    // Only a new logging moves it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landing?.n])
   const dipped = useAnimatedStyle(() => ({ transform: [{ translateY: dip.value }] }))
@@ -181,7 +197,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     const label = t(key, { set: name })
     return s.exIdx === exIdx ? label : `${rows[s.exIdx].exercise.name}, ${label}`
   }
-  const arrival = (s: Step) => (landing?.key === stepKey(s) && !landing.quick ? (landing.flight ? 'fly' : 'drop') : undefined)
+  const arrival = (s: Step) => (landing?.key === stepKey(s) && !landing.quick && Date.now() - landing.at < FRESH_MS ? (landing.flight ? 'fly' : 'drop') : undefined)
 
   // What stands at a set's place: its plate once done, a ring before; the current one has the oval.
   const picture = (s: Step, left: number, room: number) => {
@@ -189,24 +205,24 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     return (
       <View key={stepKey(s)} pointerEvents="none" style={{ position: 'absolute', top: 0, left, width: w, height }}>
         {set(s).completed ? <Threaded source={source(s)} small={small} arrive={arrival(s)} /> : on ? null : <Pip small={small} room={room} />}
-        {on && (editing || !set(s).completed) ? <Oval small={small} /> : null}
+        {on && (editing || !set(s).completed) ? <Oval small={small} clear={set(s).completed} /> : null}
       </View>
     )
   }
 
   if (closed) {
-    const gap = Math.min(w * PACKED, (width / 2 - w) / Math.max(1, steps.length - 1))
+    const gap = Math.min(w * PACKED, (width * 0.4 - w) / Math.max(1, steps.length - 1))
     const apartPitch = Math.min(MOST_PITCH, (width - LEAD - END_ROOM) / Math.max(1, steps.length))
     const first = 20 * k
     const end = first + (steps.length - 1) * gap + w + 8 * k
     return (
-      <View testID="gym-set-bar" style={{ minHeight: height, marginHorizontal: -20, marginTop: 8 }}>
+      <View testID="gym-set-bar" className="flex-row items-center" style={{ minHeight: height, marginHorizontal: -20, marginTop: 8, paddingRight: 8 }}>
         <Pressable
           testID="gym-bar-closed"
           onPress={closed.onOpen}
           accessibilityRole={WEB_BUTTON}
           accessibilityLabel={[closed.title, closed.value, closed.than, t('gym.done.open')].filter(Boolean).join(', ')}
-          className="flex-row items-center active:opacity-70"
+          className="min-w-0 flex-1 flex-row items-center active:opacity-70"
           style={{ minHeight: height }}
         >
           <View style={{ width: end + 12 * k, height }}>
@@ -219,7 +235,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
             ))}
             <Cap small={small} left={end - 4 * k} />
           </View>
-          <View className="min-w-0 flex-1 pr-4">
+          <View className="min-w-0 flex-1 pr-1">
             <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-display text-base text-tx-primary">{closed.title}</Text>
             <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-sans text-sm" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
               {closed.than ? `${closed.value}, ` : closed.value}
@@ -227,6 +243,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
             </Text>
           </View>
         </Pressable>
+        {add({})}
       </View>
     )
   }
@@ -304,16 +321,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
         {pictures}
         <Cap small={small} left={end - 4 * k} />
         {targets}
-        <Pressable
-          testID="gym-add-set"
-          onPress={onAdd}
-          accessibilityRole={WEB_BUTTON}
-          accessibilityLabel={t('workouts.active.addSet')}
-          className={`absolute h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}
-          style={{ left: Math.min(end + 6, width - TARGET), top: size.mid - TARGET / 2 }}
-        >
-          <Plus size={20} color={ink.quiet} strokeWidth={2.2} />
-        </Pressable>
+        {add({ position: 'absolute', left: Math.min(end + 6, width - TARGET), top: size.mid - TARGET / 2 })}
       </Animated.View>
     </View>
   )

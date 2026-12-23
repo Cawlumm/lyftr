@@ -119,14 +119,15 @@ export function Plan() {
         key={`${l.exerciseId}:${i}`}
         {...linkProps(href, () => router.navigate(href as never))}
         accessibilityLabel={[l.name, amount, weight, was ? t('train.was', { weight: was }) : ''].filter(Boolean).join(', ')}
-        className={`min-h-[64px] flex-row items-center gap-3 active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
+        className={`min-h-[64px] flex-row items-center gap-3 py-2 active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
       >
-        <View className="-ml-2">
-          <LiftThing
-            equipment={l.equipment} tracking={l.tracking} lbs={l.weight} reps={l.reps ?? 0} unit={unit} settings={settings}
-            heaviest={bests?.find((b) => b.exercise_id === l.exerciseId)?.heaviest ?? 0}
-          />
-        </View>
+        <LiftThing
+          start
+          // A narrow phone gives the names the room.
+          scale={window.width < 360 ? 0.72 : 1}
+          equipment={l.equipment} tracking={l.tracking} lbs={l.weight} reps={l.reps ?? 0} unit={unit} settings={settings}
+          heaviest={bests?.find((b) => b.exercise_id === l.exerciseId)?.heaviest ?? 0}
+        />
         <View className="min-w-0 flex-1">
           <AppText variant="subheading" className="text-[16.5px] leading-[20px]">{shortExerciseName(l.name)}</AppText>
           <AppText variant="bodySemibold" color="secondary" className="text-[15px]">

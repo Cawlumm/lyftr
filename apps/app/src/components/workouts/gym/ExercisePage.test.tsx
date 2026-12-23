@@ -191,6 +191,13 @@ describe('the sideways swipe over the plate', () => {
     expect(store().gymExIdx).toBe(0)
   })
 
+  it('works over the whole middle of the page: the bar, the plate and what stands under it, and not the foot row', async () => {
+    await two()
+    const area = within(screen.getByTestId('gym-swipe'))
+    for (const id of ['gym-set-bar', 'gym-info-line', 'gym-set-plate', 'gym-rest-strip', 'gym-under']) expect(area.getByTestId(id)).toBeTruthy()
+    expect(area.queryByTestId('gym-foot')).toBeNull()
+  })
+
   it('has the same two moves for a screen reader, and none with one exercise', async () => {
     await two()
     await turn('next')

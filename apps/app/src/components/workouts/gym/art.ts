@@ -38,3 +38,6 @@ export const DISC = {
 /** What is laid over and under a face: the signs in its grips, and its shadow on the page. */
 export const SIGN = { minus: require('../../../../assets/gym/minus.webp'), plus: require('../../../../assets/gym/plus.webp') } as const
 export const SHADOW = require('../../../../assets/gym/shadow.webp')
+
+/** Everything the big plate is drawn of, fetched before it is looked for. */
+export const PLATE_PAGE = [...Object.values(FACE.four), ...Object.values(FACE.two), SIGN.minus, SIGN.plus, SHADOW]

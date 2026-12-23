@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react'
+import { Fragment, useId, useRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import type { LucideIcon } from './icons'
@@ -14,6 +14,8 @@ export interface SheetAction {
   icon?: LucideIcon
   /** Destructive actions are written in red. */
   destructive?: boolean
+  /** Starts a new group: a line is drawn above it. */
+  separated?: boolean
   onPress: () => void
 }
 
@@ -68,9 +70,10 @@ export function ActionSheet({ open, title, subtitle, header, actions, cancelLabe
         {header}
       </SheetHead>
       <ScrollView style={{ maxHeight: height * 0.65 }} contentContainerClassName="px-[14px]">
-        {actions.map(({ label, icon: Icon, destructive, onPress }, i) => (
+        {actions.map(({ label, icon: Icon, destructive, separated, onPress }, i) => (
+          <Fragment key={i}>
+          {separated && i > 0 ? <View testID="action-group" className="mx-2 my-1 h-px bg-surface-border" /> : null}
           <Pressable
-            key={i}
             accessibilityRole="button"
             onPress={() => run(onPress)}
             className={`min-h-14 flex-row items-center gap-[14px] rounded-2xl px-2 py-2 active:opacity-60 ${interactive('hover:opacity-70', { inset: true })}`}
@@ -78,6 +81,7 @@ export function ActionSheet({ open, title, subtitle, header, actions, cancelLabe
             {Icon ? <Icon size={22} color={destructive ? danger : colors.txPrimary} strokeWidth={2} /> : null}
             <AppText variant="bodySemibold" className="min-w-0 flex-1" style={destructive ? { color: danger } : undefined}>{label}</AppText>
           </Pressable>
+          </Fragment>
         ))}
         {note}
       </ScrollView>

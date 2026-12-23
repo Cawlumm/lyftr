@@ -5,7 +5,6 @@ import { i18n, type ActiveSession, type ExerciseBests } from '@lyftr/shared'
 import { useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import * as finishModule from '../../../lib/finishWorkout'
 import { GymModeWorkout } from '../GymModeWorkout'
-import { SHEET_CLOSE_MAX_MS } from '../../ui/Sheet'
 import * as SetFieldsModule from '../SetFields'
 
 jest.mock('expo-router', () => ({
@@ -126,15 +125,12 @@ describe('an exercise done', () => {
     await view.unmount()
   })
 
-  it('adds a set to the lift it shows', async () => {
+  it('adds a set to the lift it shows, from the "+" on its bar', async () => {
     const view = await render(<GymModeWorkout />)
     await finishBench()
-    // The bar shows the lift just finished, so there is no "+" on it: the menu's Add set is for this one.
-    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    await fireEvent.press(screen.getByText('Add set'))
-    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(state().session!.exercises.map((e) => e.sets.length)).toEqual([2, 3])
-    expect(state().gymExIdx).toBe(1)
+    await fireEvent.press(screen.getByTestId('gym-add-set'))
+    expect(state().session!.exercises.map((e) => e.sets.length)).toEqual([3, 2])
+    expect(state().gymExIdx).toBe(0)
     await view.unmount()
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Image, Platform, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native'
+import { Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField, KEYBOARD_DONE_ID } from '../../ui'
@@ -70,7 +70,7 @@ function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
       className="items-center justify-center rounded-[36px] active:bg-white/20"
       style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
     >
-      <Image source={up ? SIGN.plus : SIGN.minus} style={{ width: 29.3, height: 29.3 }} />
+      <Image source={up ? SIGN.plus : SIGN.minus} fadeDuration={0} style={{ width: 29.3, height: 29.3 }} />
     </Pressable>
   )
 }
@@ -212,23 +212,30 @@ interface Props {
   added?: boolean
 }
 
+// The room the plate last had, so the next one to mount is the right size from its first frame.
+let lastRoom: { width: number; height: number } | undefined
+
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
 export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, weightRef, repsRef, landing, watch, rim, onHold, added = false }: Props) {
   const { t } = useTranslation()
   const { reduced } = useMotion()
   const known = useUnitKnown()
-  const [room, setRoom] = useState({ width: SIZE, height: SIZE })
-  const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, (room.height + 10) / SIZE))
+  const window = useWindowDimensions()
+  const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
+  const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / SIZE))
   const fields = plateFields(type)
   const one = fields.length === 1
   const ink = colour === 'blue' ? PLATE.onBlue : PLATE.onFelt
 
   const press = useSharedValue(1)
+  // Only a logging that happens while the plate is here moves it.
+  const seen = useRef(landing?.n)
   useEffect(() => {
-    if (!landing || reduced) return
+    if (!landing || landing.n === seen.current) return
+    seen.current = landing.n
+    if (reduced) return
     press.value = withSequence(withTiming(landing.quick ? M.quickPress : M.press, { duration: M.pressMs }), withSpring(1, M.pressSpring))
-    // Only a new logging moves it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landing?.n])
   const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale * press.value }] }), [scale])
@@ -293,12 +300,12 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   return (
     <View
       testID="gym-set-plate"
-      onLayout={(e) => setRoom({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
+      onLayout={(e) => { lastRoom = { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height }; setRoom(lastRoom) }}
       className="min-h-[216px] flex-1 items-center justify-center"
     >
       <Animated.View style={[{ position: 'absolute', width: SIZE, height: SIZE }, pressed]}>
-        <Image source={SHADOW} style={{ position: 'absolute', left: -45, top: -45, width: 450, height: 450 }} />
-        <Image testID={`gym-plate-${colour}`} source={FACE[one ? 'two' : 'four'][colour]} style={{ position: 'absolute', width: SIZE, height: SIZE }} />
+        <Image source={SHADOW} fadeDuration={0} style={{ position: 'absolute', left: -45, top: -45, width: 450, height: 450 }} />
+        <Image testID={`gym-plate-${colour}`} fadeDuration={0} source={FACE[one ? 'two' : 'four'][colour]} style={{ position: 'absolute', width: SIZE, height: SIZE }} />
         {rim}
         {fields.map((f, i) => row(f, i > 0))}
         {watch ? (

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
-import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type PressableInstance } from 'react-native'
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type PressableInstance, type TextInputInstance } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
 import {
   ArrowUpDown, Dots, Flag, Minimise,
-  Link2, List, MoreVertical, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
+  Link2, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
 } from '../ui/icons'
 import {
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, occurrenceKeys, weightShort, useTranslation, type Exercise,
@@ -19,7 +19,6 @@ import { RestSheet } from './gym/RestSheet'
 import { pairLive } from '../../lib/pairLiveSession'
 import { UnitAsk } from '../settings/UnitQuestion'
 import { ExercisePicker } from './ExercisePicker'
-import { ReorderExercisesSheet } from './ReorderExercisesSheet'
 import { GymExercisesSheet, type ExercisesSheetMode } from './GymExercisesSheet'
 import { ElapsedClock } from './GymProgress'
 import { SwapExercisePicker } from './SwapExercisePicker'
@@ -74,8 +73,15 @@ const webNotes = (exIdx: number, notes: string, onSave: (i: number, v: string) =
 // line, rest strip and main button. Side by side on a wide window.
 function ExerciseNotes({ exIdx, notes, onSave, onDraft }: { exIdx: number; notes: string; onSave: (i: number, v: string) => void; onDraft: (text: string) => void }) {
   const { t } = useTranslation()
+  const field = useRef<TextInputInstance>(null)
+  // Once the sheet has arrived: an iPhone gives no keyboard to a field still on its way in.
+  useEffect(() => {
+    const timer = setTimeout(() => field.current?.focus(), SHEET_ANIM_MS)
+    return () => clearTimeout(timer)
+  }, [])
   return (
     <Field
+      ref={field}
       multiline
       accessibilityLabel={t('gym.plate.note')}
       inputAccessoryViewID={KEYBOARD_DONE_ID}
@@ -148,8 +154,6 @@ export function GymModeWorkout() {
   const [faceIdx, setFaceIdx] = useState(0)
   const onShown = useCallback((setIdx: number, face: number) => { setShownIdx(setIdx); setFaceIdx(face) }, [])
   const [supersetOpen, setSupersetOpen] = useState(false)
-  // The list's own reorder: it has no sheet of exercises to go back to.
-  const [reordering, setReordering] = useState(false)
   // On web, a jump unmounts the control focus would go back to, so focus is put on its
   // counterpart instead of falling to the page.
   const switcherRef = useRef<PressableInstance>(null)
@@ -225,8 +229,10 @@ export function GymModeWorkout() {
 
   const handleMinimize = () => {
     minimizeGym()
-    // Web navigates away from /workout/active so the list UI doesn't show underneath.
-    if (pathname === '/workouts/active') router.replace('/workouts')
+    // Back to where one came from (docs/guides/tabs.md); an address opened by itself has only the list.
+    if (pathname !== '/workouts/active') return
+    if (router.canGoBack()) router.back()
+    else router.replace('/workouts')
   }
 
   // At once, with Undo: no question first.
@@ -328,14 +334,6 @@ export function GymModeWorkout() {
         onAdd={() => { addAfterSheet.current = true; setExercisesSheet(null) }}
         onClosed={() => { if (addAfterSheet.current) { addAfterSheet.current = false; setShowPicker(true) } }}
       />
-      <ReorderExercisesSheet
-        open={reordering}
-        names={session.exercises.map((e) => e.exercise.name)}
-        rowKeys={occurrenceKeys(session.exercises.map((e) => e.exercise_id))}
-        groups={session.exercises.map((e) => e.superset_group)}
-        onMove={moveExercise}
-        onClose={() => setReordering(false)}
-      />
       {swapFor != null ? <SwapExercisePicker exIdx={swapFor} onClose={() => setSwapFor(null)} /> : null}
       <SupersetSheet
         visible={supersetOpen}
@@ -388,62 +386,50 @@ export function GymModeWorkout() {
   const openRest = () => setRestFor(roundRest(session.exercises, activeIdx, Math.max(0, shownIdx)).sourceExIdx)
   // The list's rows ask about their own exercise, which becomes the one the button is about.
   const at = (i: number, setIdx?: number) => setGymState('exercise', i, setIdx ?? cursorSet(session.exercises[i]?.sets ?? []))
+  // An exercise's own rows, the same by its name on the plate and on its line in the list. One that
+  // is not on the plate is brought there first: the sheets they open are about that one.
+  const exerciseItems = (i: number): MenuItem[] => {
+    const item = session.exercises[i]
+    if (!item) return []
+    const group = groupOf(session.exercises, i)
+    const take = () => { if (i !== activeIdx) openAt(i) }
+    return [
+      ...(item.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => { take(); setSwapFor(i) } }] : []),
+      { label: t('gym.plate.note'), icon: StickyNote, onSelect: () => { take(); setNoteOpen(true) } },
+      { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: () => { take(); setRestFor(roundRest(session.exercises, i, i === activeIdx ? Math.max(0, shownIdx) : 0).sourceExIdx) } },
+      ...(group
+        ? [{ label: t('workouts.superset.menuRemove', { letter: group.letter }), icon: Unlink2, onSelect: () => removeFromSuperset(i) }]
+        : session.exercises.length > 1
+          ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { take(); setSupersetOpen(true) } }]
+          : []),
+      { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(i) },
+    ]
+  }
   const requests: ListRequests = {
     onOptions: (i, setIdx) => { at(i, setIdx); setOptionsFor(setIdx) },
-    menu: (i) => {
-      const item = session.exercises[i]
-      if (!item) return []
-      const group = groupOf(session.exercises, i)
-      return [
-        { label: t('gym.plate.note'), icon: StickyNote, onSelect: () => { at(i); setNoteOpen(true) } },
-        { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: () => { at(i); setRestFor(roundRest(session.exercises, i, 0).sourceExIdx) } },
-        ...(group
-          ? [{ label: t('workouts.superset.menuRemove', { letter: group.letter }), icon: Unlink2, onSelect: () => removeFromSuperset(i) }]
-          : session.exercises.length > 1
-            ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => { at(i); setSupersetOpen(true) } }]
-            : []),
-        ...(item.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(i) }] : []),
-        { label: t('gym.removeExercise'), icon: Trash2, destructive: true, separated: true, onSelect: () => removeAt(i) },
-      ]
-    },
+    menu: exerciseItems,
     onHowTo: (i) => { at(i); setGymState('exercise-info', i, useWorkoutSession.getState().gymSetIdx) },
     onOpen: (i) => at(i),
     onAddSet: (i) => { haptic.tap(); addSet(i) },
     onNote: (i) => { at(i); setNoteOpen(true) },
     onAddExercise: () => setShowPicker(true),
-    onReorder: () => setReordering(true),
-    onDiscard: () => setConfirmCancel(true),
   }
   const resting = restFor == null ? undefined : session.exercises[restFor]
 
   const some = session.exercises.length > 0
-  // Adding and swapping are about the lift in front, which is opened first.
+  // The menu is about the lift in front.
   const face = session.exercises[faceIdx] ? faceIdx : activeIdx
-  const toFace = () => { if (face !== activeIdx) openAt(face) }
   const openSwitcher = () => setExercisesSheet('list')
-  const menuItems: MenuItem[] = [
-    { label: t('gym.menu.addExercise'), icon: Plus, onSelect: () => setShowPicker(true) },
+  // The list has a menu on each exercise and Add under them: up there only the rest of the workout's.
+  const listOnly = list && !wide
+  const workoutItems: MenuItem[] = [
+    ...(listOnly || !some ? [] : [{ label: t('gym.menu.addExercise'), icon: Plus, separated: true, onSelect: () => setShowPicker(true) }]),
     ...(session.exercises.length > 1
       ? [{ label: t('workouts.reorder.title'), icon: ArrowUpDown, onSelect: () => setExercisesSheet('reorder') }]
       : []),
-    ...(some ? [{ label: t('gym.menu.allExercises'), icon: List, onSelect: () => setExercisesSheet('list') }] : []),
-    ...(activeGroup
-      ? [{ label: t('workouts.superset.menuRemove', { letter: activeGroup.letter }), icon: Unlink2, onSelect: () => removeFromSuperset(activeIdx) }]
-      : pairCandidates.length > 0 && some
-        ? [{ label: t('workouts.superset.menuPair'), icon: Link2, onSelect: () => setSupersetOpen(true) }]
-        : []),
-    ...(ex
-      ? [
-          { label: t('gym.plate.note'), icon: StickyNote, onSelect: () => setNoteOpen(true) },
-          { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: openRest },
-          ...(ex.sets[shownIdx] ? [{ label: t('workouts.set.options'), icon: MoreVertical, onSelect: () => setOptionsFor(shownIdx) }] : []),
-          { label: t('workouts.active.addSet'), icon: Plus, onSelect: () => { haptic.tap(); addSet(face); toFace() } },
-          ...(session.exercises[face].sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => { toFace(); setSwapFor(face) } }] : []),
-          { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(activeIdx) },
-        ]
-      : []),
     { label: t('gym.discardWorkout'), icon: Trash2, destructive: true, separated: true, onSelect: () => setConfirmCancel(true) },
   ]
+  const menuItems = [...(listOnly ? [] : exerciseItems(face)), ...workoutItems]
   const setProgress = t('workouts.active.setProgress', { done: completedSets, total: totalSets })
   const switchView = () => {
     // How to is about the plate's lift: it does not lie over the list.
@@ -470,10 +456,10 @@ export function GymModeWorkout() {
         <Minimise size={23} color={colors.txPrimary} strokeWidth={2.1} />
       </Pressable>
       <ElapsedClock startedAt={session.started_at} />
+      {!some || listOnly ? moreMenu : null}
       <Pressable onPress={requestFinish} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
         <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color: accent }}>{t('workouts.active.finish')}</Text>
       </Pressable>
-      {!some || (list && !wide) ? moreMenu : null}
     </View>
   )
 

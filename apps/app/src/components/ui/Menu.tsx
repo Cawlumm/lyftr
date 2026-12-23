@@ -57,7 +57,7 @@ export function Menu({ label, items, children, className, disabled, title, subti
         onClose={() => setOpen(false)}
         title={title}
         subtitle={subtitle}
-        actions={items.map(i => ({ label: i.label, icon: i.icon, destructive: i.destructive, onPress: i.onSelect }))}
+        actions={items.map(i => ({ label: i.label, icon: i.icon, destructive: i.destructive, separated: i.separated, onPress: i.onSelect }))}
       />
     </>
   )
