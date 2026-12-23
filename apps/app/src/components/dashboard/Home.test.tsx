@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { router } from 'expo-router'
 import { addDays, daysAgoStr, i18n, todayStr, type Program, type Workout } from '@lyftr/shared'
-import { client, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { Home } from './Home'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn() }))
@@ -131,4 +131,17 @@ it('when nothing came, the whole page says so', async () => {
   jest.spyOn(client.workoutAPI, 'list').mockRejectedValue(new Error('offline'))
   await render(<Home />)
   expect(await screen.findByText("Couldn't load your dashboard")).toBeTruthy()
+})
+
+// Signed in, or restarted, with a workout still running: the page after it needs the week before it.
+it('a workout running: the rest of the week is still kept for the finish page', async () => {
+  await mockAsyncStorage.removeItem('lyftr_week')
+  useAuthStore.setState({ user: { id: 7 } as never })
+  server({ workouts: [trainedOn(todayStr(), 9)] })
+  useWorkoutSession.setState({ session: { name: 'Legs', started_at: new Date().toISOString(), tz_offset_minutes: 0, exercises: [{ exercise_id: 3, exercise: { id: 3, name: 'Leg Press' }, notes: '', sets: [{ set_number: 1, completed: true }] }] } as never })
+  await home()
+  await waitFor(async () => expect(await mockAsyncStorage.getItem('lyftr_week')).toBeTruthy())
+  const kept = JSON.parse((await mockAsyncStorage.getItem('lyftr_week'))!) as { days: { day: string; how: string; groups: number[] }[] }
+  // Today's saved workout alone: the running one is not in it.
+  expect(kept.days.find((d) => d.day === todayStr())).toMatchObject({ how: 'done', groups: [1] })
 })

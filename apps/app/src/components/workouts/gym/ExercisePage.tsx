@@ -411,7 +411,12 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     if (does !== 'weight' && does !== 'reps') pad.close()
     switch (does) {
       case 'back': setEdit(null); Keyboard.dismiss(); return
-      case 'next': haptic.tap(); goTo(nextOpenExercise(all, i)); return
+      case 'next':
+        haptic.tap()
+        // With the next lift's plate up the press says Start: the rest before it is over with.
+        if (peek != null) now.clearRest()
+        goTo(nextOpenExercise(all, i))
+        return
       // Nor is it an answer to Finish: the last set's button has only just turned into it.
       case 'finish': if (Date.now() - lastLog.current >= QUICK_MS) onFinish(); return
       case 'weight':
@@ -469,7 +474,9 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
     haptic.tap()
     setBestLine(null)
     if (!at) return
-    goTo(at.exIdx, at.setIdx)
+    // A removed set comes back where it was, and the person stays on the set they were on.
+    if (!at.restored) goTo(at.exIdx, at.setIdx)
+    else if (at.exIdx === exIdx && shownIdx >= 0) goTo(exIdx, at.setIdx < shownIdx ? shownIdx + 1 : shownIdx)
     announce(t(at.restored ? 'gym.plate.restored' : 'gym.plate.undone', { set: setOrdinalLabel(t, setOrdinals(rowsNow()[at.exIdx].sets)[at.setIdx]), name: rowsNow()[at.exIdx].exercise.name }))
   }
 

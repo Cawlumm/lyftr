@@ -1,4 +1,4 @@
-import { fmtClock, nextIncompleteSet, formatElapsed, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe, normaliseRpe } from './workoutSets'
+import { fmtClock, nextIncompleteSet, formatElapsed, formatElapsedShort, restLabel, numericRange, setOrdinals, setProgress, exerciseDone, sessionProgress, RPE_CHOICES, formatRpe, normaliseRpe } from './workoutSets'
 
 describe('fmtClock', () => {
   it('formats seconds as m:ss with zero-padding', () => {
@@ -109,5 +109,11 @@ describe('RPE', () => {
     expect(formatRpe(0)).toBe('')
     expect(formatRpe(8)).toBe('8')
     expect(formatRpe(8.5)).toBe('8.5')
+  })
+})
+
+describe('formatElapsedShort', () => {
+  it('always fits the round button', () => {
+    expect([59 * 60 + 59, 3600, 3600 + 5 * 60 + 12, 19 * 3600 + 120].map(formatElapsedShort)).toEqual(['59:59', '1h 00', '1h 05', '19h'])
   })
 })

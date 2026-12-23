@@ -427,7 +427,9 @@
     },
     "duration": {
       "seconds": "{{value}}s",
-      "minutes": "{{value}}m"
+      "minutes": "{{value}}m",
+      "hours": "{{value}}h",
+      "hoursAndMinutes": "{{h}}h {{m}}"
     },
     "close": "Close",
     "dateFormat": {
@@ -1161,7 +1163,12 @@
       "mealOpen": "{{meal}}, nothing yet. Add food",
       "addFood": "Add food",
       "copyDay": "Copy the whole day to today",
-      "copyMeal": "Copy {{meal}} to today",
+      "copyMeal": {
+        "breakfast": "Copy Breakfast to today",
+        "lunch": "Copy Lunch to today",
+        "dinner": "Copy Dinner to today",
+        "snacks": "Copy Snacks to today"
+      },
       "gramsProtein": "g protein",
       "gramsCarbs": "g carbs",
       "gramsFat": "g fat",
@@ -1177,13 +1184,23 @@
       "again": "{{name}} again",
       "againMore": "{{name}} +{{count}} again",
       "addMore": "Add more",
-      "addMoreTo": "Add more to {{meal}}",
+      "addMoreTo": {
+        "breakfast": "Add more to Breakfast",
+        "lunch": "Add more to Lunch",
+        "dinner": "Add more to Dinner",
+        "snacks": "Add more to Snacks"
+      },
       "copyToToday": "Copy to today"
     },
     "add": {
       "line": "{{amount}}, {{kcal}} kcal",
       "placeholder": "Food, brand or calories",
-      "addTo": "Add to {{meal}}",
+      "addTo": {
+        "breakfast": "Add to Breakfast",
+        "lunch": "Add to Lunch",
+        "dinner": "Add to Dinner",
+        "snacks": "Add to Snacks"
+      },
       "take": "Take {{name}}",
       "list": {
         "favorites": "Favorites",
@@ -1414,7 +1431,13 @@
       },
       "howToAll": "Show every step",
       "howToAllLabel": "Show every step, {{name}}",
-      "removeSetLast": "Remove set"
+      "removeSetLast": "Remove set",
+      "leftOpen": {
+        "ended": "You were done at {{time}}, {{minutes}} min.",
+        "countNow": "Count until now",
+        "counting": "Counting until now, {{minutes}} min.",
+        "stop": "Stop at {{time}}"
+      }
     },
     "reorder": {
       "title": "Reorder exercises",

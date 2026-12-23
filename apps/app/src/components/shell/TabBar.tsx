@@ -50,6 +50,7 @@ export function TabBar(props: BottomTabBarProps & { placement: ReturnType<typeof
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
   const { reduced } = useMotion()
+  const keyboardUp = useKeyboardUp()
   const { lit, press } = useTabPress(props)
   const at = tabs.findIndex((tab) => tab.key === lit)
   const [width, setWidth] = useState(0)
@@ -64,13 +65,19 @@ export function TabBar(props: BottomTabBarProps & { placement: ReturnType<typeof
   }, [at, slot, reduced, placed, x])
   const marker = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }))
 
-  if (placement.mode === 'hidden') return null
+  // Behind the keyboard it is only put out of sight: taken down, the plate's picture would load again
+  // as it comes back, and blink.
+  const away = placement.mode === 'hidden'
+  if (away && !keyboardUp) return null
 
   return (
     <View
       testID="tab-bar"
-      pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: BAR.side, paddingBottom: placement.gap }}
+      pointerEvents={away ? 'none' : 'box-none'}
+      aria-hidden={away}
+      accessibilityElementsHidden={away}
+      importantForAccessibility={away ? 'no-hide-descendants' : 'auto'}
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: BAR.side, paddingBottom: placement.gap, opacity: away ? 0 : 1 }}
     >
       <View pointerEvents="box-none" className="w-full max-w-md flex-row items-center self-center" style={{ gap: BAR.gap }}>
         <View

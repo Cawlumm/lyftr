@@ -6,6 +6,7 @@ import { useWorkoutSession } from '../../../lib/lyftr'
 import { useRestTimer } from '../../../hooks/useRestTimer'
 import { WEB_BUTTON } from '../../ui/interaction'
 import { useTheme } from '../../../theme/useTheme'
+import { semanticInk } from '../../../theme/theme'
 import { PLATE } from '../../ui/objects/hues'
 import { useRunningSeconds } from './useRunningSeconds'
 import { RimMarks } from './SetPlate'
@@ -36,7 +37,7 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
   announce: (message: string) => void
 }) {
   const { t } = useTranslation()
-  const { isDark, brand, accent } = useTheme()
+  const { isDark, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   const { active, paused, done, left } = useRestTimer()
   const adjustRest = useWorkoutSession((s) => s.adjustRest)
@@ -80,7 +81,7 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
               accessibilityValue={{ text: fmtClock(left) }}
               className={`min-h-11 items-center justify-center active:opacity-60 ${narrow ? 'min-w-[96px]' : 'min-w-[122px]'}`}
             >
-              <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small || upNext ? 36 : 46, color: !paused && left <= 10 ? brand.warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
+              <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small || upNext ? 36 : 46, color: !paused && left <= 10 ? semanticInk[isDark ? 'dark' : 'light'].warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
                 {fmtClock(left)}
               </Text>
             </Pressable>

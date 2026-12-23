@@ -171,6 +171,36 @@ describe('rest', () => {
   })
 })
 
+describe('on the phone', () => {
+  it('Start set takes the rest notice with it', async () => {
+    await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
+    await press()
+    await wait(120_500)
+    expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
+    expect(main().props.accessibilityLabel).toBe('Start set 1, Overhead Press')
+    await press()
+    expect(screen.queryByTestId('gym-rest-over')).toBeNull()
+    expect(screen.queryByText('Next: Overhead Press')).toBeNull()
+  })
+
+  it('Undo of a removed set stays on the set one was on', async () => {
+    await open(exercise(1, 'Bench Press', sets(4)))
+    await press()
+    expect(store().gymSetIdx).toBe(1)
+    await act(async () => { store().removeSet(0, 2) })
+    await fireEvent.press(screen.getByTestId('gym-undo'))
+    expect([store().session!.exercises[0].sets.length, store().gymSetIdx]).toEqual([4, 1])
+    expect(screen.getByText('Set 2 done, 185 lb × 8'.split(',')[0])).toBeTruthy()
+  })
+
+  it('says its last ten seconds in a colour that reads', async () => {
+    await two()
+    await press()
+    await wait(113_000)
+    expect(StyleSheet.flatten(screen.getByTestId('gym-rest-clock').props.style).color).toBe('#854d0e')
+  })
+})
+
 describe('the one place under the plate', () => {
   const inSlot = () => within(screen.getByTestId('gym-slot'))
   beforeEach(() => { useLastSets.setState({ known: true, last: {} }) })

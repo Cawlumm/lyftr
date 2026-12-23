@@ -9,7 +9,7 @@ it('only finishWorkout, the outbox binding and logging a past workout create wor
 
 // The plate and the list are one screen, so there is one Finish and one way out of it.
 it('the workout finishes through finishWorkout', () => {
-  expect(offenders([/finishWorkout\(\)/]).some((p) => /GymModeWorkout\.tsx$/.test(p))).toBe(true)
+  expect(offenders([/(?<!function )finishWorkout\(/]).some((p) => /GymModeWorkout\.tsx$/.test(p))).toBe(true)
 })
 
 it('the workout leaves through leaveFinishedWorkout, so the first finish shows its screen', () => {

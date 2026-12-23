@@ -215,7 +215,8 @@ export interface WorkoutSessionStore {
   moveExercise: (from: number, to: number) => void
   linkWithNext: (exIdx: number) => void
   unlinkFromNext: (exIdx: number) => void
-  buildPayload: () => any
+  /** `endedAt` (epoch ms) is when the workout ended, where that is not now. */
+  buildPayload: (endedAt?: number) => any
   cancelSession: () => void
   // The one place that decides whose session is in the slot: the signed-in account's, or none.
   // Another account's goes to the parked list and comes back when its owner signs in again.
@@ -521,7 +522,8 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
           const target = i === exIdx && j === setIdx
           if (target) {
             const { log_id: _old, ...unlogged } = s
-            s = ticking ? { ...unlogged, log_id: logId } : unlogged
+            const { done_at: _was, ...plain } = unlogged
+            s = ticking ? { ...plain, log_id: logId, done_at: now } : plain
           }
           // Ticking a set stops every running stopwatch, each writing its own elapsed time: a stale
           // one on another set must not leave rest disabled. The ticked set is also completed.
@@ -569,7 +571,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
           ...ex,
           sets: ex.sets.map((s, j) => {
             if (j !== at.setIdx) return s
-            const { log_id: _drop, ...rest } = s
+            const { log_id: _drop, done_at: _was, ...rest } = s
             return { ...rest, completed: false }
           }),
         },
@@ -839,10 +841,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ session: updated })
     },
 
-    buildPayload: () => {
+    buildPayload: (endedAt) => {
       const session = get().session
       if (!session) return null
-      const durationSec = Math.round((Date.now() - new Date(session.started_at).getTime()) / 1000)
+      const durationSec = Math.round(((endedAt ?? Date.now()) - new Date(session.started_at).getTime()) / 1000)
       return {
         name: session.name,
         notes: '',

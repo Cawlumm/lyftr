@@ -9,10 +9,11 @@ import {
 } from '../ui/icons'
 import {
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, occurrenceKeys, weightShort, useTranslation, type Exercise,
-  groupColorIndex, restLabel,
+  groupColorIndex, restLabel, formatInstant, formatNumber, leftOpenEnd,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { ConfirmSheet, Field, Menu, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
+import { AppText, ConfirmSheet, Field, Menu, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
+import { SheetPill } from '../ui/SheetPill'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
 import { RestSheet } from './gym/RestSheet'
@@ -204,12 +205,19 @@ export function GymModeWorkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIdx, session?.exercises.length])
 
+  // A workout left open is offered the end it had, as read when Finish was pressed.
+  const [leftOpen, setLeftOpen] = useState<number | null>(null)
+  const [untilNow, setUntilNow] = useState(false)
+  const endedAt = leftOpen != null && !untilNow ? leftOpen : undefined
+  const endedRef = useRef(endedAt)
+  endedRef.current = endedAt
+
   // The sheet stays OPEN when this fails. The session is intact and the server may
   // be reachable again in a moment, so the retry belongs under the finger that just
   // tapped Finish - the alternative, dismissing to a banner at the top of a scrolled
   // list, is what #145 felt like from the user's seat.
   const finish = useAsyncAction(async () => {
-    const result = await finishWorkout()
+    const result = await finishWorkout(endedRef.current)
     if (result === 'saved') haptic.success()
     else haptic.tap()
     minimizeGym()
@@ -225,9 +233,14 @@ export function GymModeWorkout() {
   // Asked only when sets are open. With all done it saves at the tap; the sheet shows it saving, and
   // stays with the reason if that fails.
   const requestFinish = () => {
+    const end = leftOpenEnd(session, settings)
+    setLeftOpen(end)
+    setUntilNow(false)
     setConfirmFinish(true)
-    if (allDone && !finish.busy) void finish.run()
+    // Its end is for the person to see first.
+    if (allDone && end == null && !finish.busy) void finish.run()
   }
+  const minutesTo = (at: number) => formatNumber(Math.round((at - Date.parse(session.started_at)) / 60_000), { decimals: 0, grouped: true })
 
 
   const handleMinimize = () => {
@@ -301,14 +314,27 @@ export function GymModeWorkout() {
         icon={finishCopy.nothingToSave ? Trash2 : Flag}
         destructive={finishCopy.nothingToSave}
         title={finishCopy.title}
-        summary={confirmFinish && allDone ? sessionFinishLine(t, session, shownUnit) || undefined : undefined}
+        summary={confirmFinish && allDone ? sessionFinishLine(t, session, shownUnit, endedAt) || undefined : undefined}
         message={finish.error && allDone ? '' : finishCopy.message}
         confirmLabel={finish.error ? t('common.tryAgain') : finishCopy.confirmLabel} busyLabel={t('common.saving')} cancelLabel={t('workouts.active.keepGoing')} busy={finish.busy}
         error={finish.error}
         onConfirm={() => {
           if (finishCopy.nothingToSave) { setOutcome({ kind: 'discarded', session }); cancelSession(); handleMinimize() } else void finish.run()
         }} onCancel={() => { setConfirmFinish(false); finish.reset() }}
-      />
+      >
+        {confirmFinish && leftOpen != null && !finishCopy.nothingToSave ? (
+          <View testID="finish-left-open" className="items-start gap-2">
+            <AppText variant="body">
+              {untilNow ? t('workouts.active.leftOpen.counting', { minutes: minutesTo(Date.now()) })
+                : t('workouts.active.leftOpen.ended', { time: formatInstant(new Date(leftOpen).toISOString()), minutes: minutesTo(leftOpen) })}
+            </AppText>
+            <SheetPill
+              label={untilNow ? t('workouts.active.leftOpen.stop', { time: formatInstant(new Date(leftOpen).toISOString()) }) : t('workouts.active.leftOpen.countNow')}
+              onPress={() => { if (!finish.busy) setUntilNow((v) => !v) }}
+            />
+          </View>
+        ) : null}
+      </ConfirmSheet>
       <ConfirmSheet
         open={confirmCancel}
         icon={Trash2} destructive

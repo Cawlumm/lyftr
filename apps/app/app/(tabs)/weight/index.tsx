@@ -46,6 +46,9 @@ type HistoryRow =
   | { kind: 'pending'; key: string; entry: WeightOutboxEntry }
 
 
+// How far the page fades out above the pinned button.
+const FADE = 36
+
 export default function Weight() {
   const barInset = useTabBarInset()
   const { t } = useTranslation()
@@ -422,7 +425,7 @@ export default function Weight() {
         renderItem={({ item }) => renderRow(item)}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: barInset + dock + 16 }}
+        contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: dock + 16 }}
         ListHeaderComponent={<View className="gap-2 pt-4">{header}{figures}{heading}</View>}
         ListFooterComponent={hasMore && rows.length > 0 ? <Skeleton height={48} radius={12} className="mt-2" /> : undefined}
         onEndReached={loadMore}
@@ -432,10 +435,12 @@ export default function Weight() {
       {/* Pinned above the tab bar, where the thumb is; the page fades out under it. */}
       <View
         onLayout={(e) => setDock(e.nativeEvent.layout.height)}
-        className="absolute left-0 right-0 px-5 pt-5"
-        style={{ bottom: barInset, paddingBottom: 8, pointerEvents: 'box-none' }}
+        testID="weight-dock"
+        className="absolute bottom-0 left-0 right-0 px-5 pt-5"
+        style={{ paddingBottom: barInset + 8, pointerEvents: 'box-none' }}
       >
-        <LinearGradient pointerEvents="none" colors={[`${colors.base}00`, colors.base]} locations={[0, 0.45]} style={StyleSheet.absoluteFill} />
+        {/* Down to the screen's edge: no page text shows between the button and the bar. */}
+        <LinearGradient pointerEvents="none" colors={[`${colors.base}00`, colors.base]} locations={[0, dock > FADE ? FADE / dock : 0.3]} style={StyleSheet.absoluteFill} />
         {logButton}
       </View>
       {overlays}

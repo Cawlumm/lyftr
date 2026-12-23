@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useTranslation, type FoodLog, type FoodMeal, type FoodOutboxEntry } from '@lyftr/shared'
 import { AppText, interactive, UploadStatusIcon } from '../ui'
@@ -48,7 +49,15 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
     name, t('food.macro.kcal', { n: whole(kcal) }), names,
     waiting ? t(waiting === 'rejected' ? 'outbox.needsFix' : 'outbox.notUploaded') : null,
   ].filter(Boolean).join(', ')
-  const indent = small ? 'pl-[64px]' : 'pl-[74px]'
+  const gutter = small ? 'gap-2.5' : 'gap-3.5'
+  const column = small ? 'w-[58px]' : 'w-[66px]'
+  // What opens under the meal starts where its name does: the same column and gap as the head.
+  const under = (children: ReactNode) => (
+    <View className={`flex-row pb-2 ${gutter}`}>
+      <View className={column} />
+      <View className="min-w-0 flex-1">{children}</View>
+    </View>
+  )
   const link = (label: string, icon: typeof Plus, onPress: () => void, spoken?: string) => {
     const Glyph = icon
     return (
@@ -66,9 +75,9 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
         accessibilityState={empty ? undefined : { expanded: open }}
         aria-expanded={empty ? undefined : open}
         onPress={empty ? onAdd : onToggle}
-        className={`${small ? 'min-h-[62px] gap-2.5' : 'min-h-[76px] gap-3.5'} flex-row items-center rounded-2xl ${PRESS.row} ${interactive('hover:opacity-80')}`}
+        className={`${small ? 'min-h-[62px]' : 'min-h-[76px]'} ${gutter} flex-row items-center rounded-2xl ${PRESS.row} ${interactive('hover:opacity-80')}`}
       >
-        <View className={`${small ? 'w-[58px]' : 'w-[66px]'} items-center`}>
+        <View className={`${column} items-center`}>
           <View style={{ opacity: empty ? 0.38 : 1 }}>
             <MealThing meal={meal} scale={(empty ? 0.8 : 0.62 + 0.2 * Math.min(1, kcal / 700)) * (small ? 0.84 : 1)} />
           </View>
@@ -84,8 +93,7 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
           </View>
         ) : <AppText variant="subheading" className="text-[20px]" style={{ fontVariant: ['tabular-nums'] }}>{whole(kcal)}</AppText>}
       </Pressable>
-      {empty && again ? (
-        <View className={`pb-2 ${indent}`}>
+      {empty && again ? under(
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${t('food.day.addOne', { name: again.names.join(', ') })}, ${t('food.macro.kcal', { n: whole(again.kcal) })}`}
@@ -99,11 +107,10 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
               {again.names.length > 1 ? t('food.day.againMore', { name: again.names[0], count: again.names.length - 1 }) : t('food.day.again', { name: again.names[0] })}
             </AppText>
             <AppText variant="subheading" style={{ color: colors.teal }}>{whole(again.kcal)}</AppText>
-          </Pressable>
-        </View>
+          </Pressable>,
       ) : null}
-      {open && !empty ? (
-        <View className={`pb-2 ${indent}`}>
+      {open && !empty ? under(
+        <>
           {pending.map((e) => <PendingLogRow key={e.client_id} entry={e} onEdit={(x) => onPending(x.client_id)} />)}
           {entries.map((l) => (
             <Pressable
@@ -122,10 +129,10 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
             </Pressable>
           ))}
           <View className="flex-row flex-wrap gap-x-5">
-            {link(t('food.day.addMore'), Plus, onAdd, t('food.day.addMoreTo', { meal: name }))}
-            {onCopy && entries.length ? link(t('food.day.copyToToday'), Copy, onCopy, t('food.day.copyMeal', { meal: name })) : null}
+            {link(t('food.day.addMore'), Plus, onAdd, t(`food.day.addMoreTo.${meal}`))}
+            {onCopy && entries.length ? link(t('food.day.copyToToday'), Copy, onCopy, t(`food.day.copyMeal.${meal}`)) : null}
           </View>
-        </View>
+        </>,
       ) : null}
     </View>
   )

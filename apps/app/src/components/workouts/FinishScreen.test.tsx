@@ -202,6 +202,25 @@ describe('FinishScreen', () => {
   })
 })
 
+// The phone may hold no week, right after signing in: the server's and the queue's plates join it.
+it("takes the week's other workouts, earlier days and the same day, once they are read", async () => {
+  const lifted = (started_at: string, n: number) => ({ id: n, name: 'W', started_at, tz_offset_minutes: -300, exercises: [{ sets: Array.from({ length: n }, () => ({})) }] })
+  jest.spyOn(client.workoutAPI, 'list').mockResolvedValue([lifted(STARTED, 1), lifted('2026-12-21T15:00:00.000Z', 4), lifted('2026-12-22T15:00:00.000Z', 2)] as never)
+  jest.setSystemTime(new Date('2026-12-22T17:00:00.000Z'))
+  await show(session([true]), 38)
+  await act(async () => { useFinished.setState((s) => ({ finish: { ...s.finish!, first: false, bests: 0 } })) })
+  await act(async () => {})
+  // The page stands on the day trained: the earlier workout of that day lies under this one, and the
+  // next day's is on its own peg.
+  expect(screen.getByLabelText('Today, trained, 5 sets')).toBeTruthy()
+  expect(screen.getByLabelText('Tuesday, trained, 2 sets')).toBeTruthy()
+})
+
+it('says long minutes with their thousands mark', async () => {
+  await show(session([true]), 1150)
+  expect(screen.getByLabelText('1,150 minutes')).toBeTruthy()
+})
+
 // What stands under the fold is cut at the rack's shelf.
 it('takes height off the rack until the page fits above Done', async () => {
   useFinished.getState().set(finished(session([true]), { first: false, bests: 0 }))

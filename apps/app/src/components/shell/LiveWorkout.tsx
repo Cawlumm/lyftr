@@ -1,6 +1,6 @@
 import { Image, Pressable, Text, View } from 'react-native'
 import { router, usePathname } from 'expo-router'
-import { fmtClock, formatElapsed, sessionTitle, useElapsedSeconds, useTranslation } from '@lyftr/shared'
+import { fmtClock, formatElapsed, formatElapsedShort, sessionTitle, useElapsedSeconds, useTranslation } from '@lyftr/shared'
 import { useRestTimer } from '../../hooks/useRestTimer'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { AppText, Icon, interactive } from '../ui'
@@ -33,18 +33,18 @@ function useLiveWorkout() {
 }
 
 // The clock is read here and not by the bar, so a tick redraws this alone.
-function useClock() {
+function useClock(format: (seconds: number) => string) {
   const { t } = useTranslation()
   const elapsed = useElapsedSeconds(useWorkoutSession((s) => s.session?.started_at))
   const { active, paused, done, left } = useRestTimer()
-  if (!active) return { resting: false, clock: formatElapsed(elapsed), word: null }
+  if (!active) return { resting: false, clock: format(elapsed), word: null }
   const word = done ? t('workouts.rest.label.over') : paused ? t('workouts.rest.label.paused') : t('nav.session.rest')
-  return { resting: true, clock: done ? formatElapsed(elapsed) : fmtClock(left), word }
+  return { resting: true, clock: done ? format(elapsed) : fmtClock(left), word }
 }
 
 function Plate({ name, open }: { name: string; open: () => void }) {
   const { t } = useTranslation()
-  const { resting, clock, word } = useClock()
+  const { resting, clock, word } = useClock(formatElapsedShort)
   const look = resting ? 'resting' : 'running'
   return (
     <Pressable
@@ -66,7 +66,7 @@ function Plate({ name, open }: { name: string; open: () => void }) {
 function Line({ name, open }: { name: string; open: () => void }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
-  const { resting, clock, word } = useClock()
+  const { resting, clock, word } = useClock(formatElapsed)
   return (
     <Pressable
       testID="live-workout"

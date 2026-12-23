@@ -1,5 +1,5 @@
 import type { ActiveSession, AttemptResult, OutboxEntry } from '@lyftr/shared'
-import { newBestSets, todayStr } from '@lyftr/shared'
+import { newBestSets, todayStr, workoutDay } from '@lyftr/shared'
 import { finishedOf, useFinished } from './finished'
 import { weekOnPhone } from './weekOnPhone'
 import { useAuthStore, useBests, useServerStore, useTrainingHistory, useWorkoutOutbox, useWorkoutSession } from './lyftr'
@@ -12,7 +12,7 @@ export const FINISH_WAIT_MS = SAVE_WAIT_MS
 export type FinishResult = 'saved' | 'queued'
 
 export interface FinishDeps {
-  session: () => { session: ActiveSession | null; buildPayload: () => Record<string, any> | null; cancelSession: () => void }
+  session: () => { session: ActiveSession | null; buildPayload: (endedAt?: number) => Record<string, any> | null; cancelSession: () => void }
   outbox: {
     enqueue: (entry: OutboxEntry) => Promise<void>
     attempt: (clientId: string) => Promise<AttemptResult>
@@ -21,6 +21,8 @@ export interface FinishDeps {
   identity: () => { userId: number | null; serverUrl: string }
   setOutcome: (o: WorkoutOutcome) => void
   now?: () => Date
+  /** When the workout ended, where that is not now (leftOpenEnd). */
+  endedAt?: number
   waitMs?: number
 }
 
@@ -32,7 +34,7 @@ export interface FinishDeps {
 // Throws without touching the session when the write to the outbox fails.
 export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   const { session, buildPayload, cancelSession } = deps.session()
-  const payload = buildPayload()
+  const payload = buildPayload(deps.endedAt)
   const { userId, serverUrl } = deps.identity()
   if (!session || !payload || userId == null) throw new Error('nothing to finish')
   if (session.owner && (session.owner.user_id !== userId || session.owner.server_url !== serverUrl)) {
@@ -72,14 +74,14 @@ export async function runFinish(deps: FinishDeps): Promise<FinishResult> {
   return 'queued'
 }
 
-export async function finishWorkout(): Promise<FinishResult> {
+export async function finishWorkout(endedAt?: number): Promise<FinishResult> {
   const { session } = useWorkoutSession.getState()
-  const finishedAt = Date.now()
+  const finishedAt = endedAt ?? Date.now()
   // The larger of the two: the count on the session is from when it started.
   const before = Math.max(session?.finished_before ?? -1, useTrainingHistory.getState().finished ?? -1)
   const userId = useAuthStore.getState().user?.id ?? null
   // Read before the workout is let go: the finish page opens with no wait after it.
-  const week = await weekOnPhone(userId == null ? null : { user_id: userId, server_url: useServerStore.getState().serverUrl }, todayStr())
+  const week = await weekOnPhone(userId == null ? null : { user_id: userId, server_url: useServerStore.getState().serverUrl }, session ? workoutDay(session) : todayStr())
   const held = useBests.getState().bests
   const bests = session && held ? newBestSets(session, (id) => held.find((b) => b.exercise_id === id)).size : null
   const result = await runFinish({
@@ -87,6 +89,7 @@ export async function finishWorkout(): Promise<FinishResult> {
     outbox: useWorkoutOutbox.getState(),
     identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
     setOutcome: useWorkoutOutcome.getState().setOutcome,
+    endedAt,
   })
   useTrainingHistory.getState().noteFinished()
   if (session) {

@@ -450,6 +450,8 @@ export interface ActiveSessionSet {
   program_set_id?: number
   /** Given when the set is ticked, so undo finds it after sets or exercises move. Never sent to the server. */
   log_id?: string
+  /** When the set was ticked (epoch ms). Never sent to the server. */
+  done_at?: number
 }
 
 export interface ActiveSessionExercise {
