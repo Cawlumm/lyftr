@@ -223,7 +223,7 @@ describe('the list beside its board', () => {
 
   it('has no empty note field, and shows a note that exists', async () => {
     const view = await show()
-    expect(screen.queryByPlaceholderText('+ Add note…')).toBeNull()
+    expect(screen.queryByPlaceholderText('Add a note')).toBeNull()
     await act(async () => state().updateExerciseNotes(0, 'seat 4'))
     expect(screen.getByText('seat 4')).toBeTruthy()
     await view.unmount()

@@ -1,4 +1,5 @@
 import type { PlateArt } from '@lyftr/shared'
+import { STEEL } from '../ui/objects/hues'
 
 // The pictures Progress is drawn with and their sizes in points (the board's plates.json; files are
 // 3x). scripts/sync-rack-art.mjs copies them in. Static requires: a dynamic import() fails on native
@@ -56,5 +57,5 @@ export const WIDE_BEFORE = {
 }
 
 /** The bar, lit from above, in each theme: navy steel on a light page, steel blue on a dark one. */
-export const BAR = { light: ['#3A4E7C', '#1B2A4A'], dark: ['#8AA6D6', '#48639A'] } as const
+export const BAR = { light: ['#3A4E7C', '#1B2A4A'], dark: [STEEL.dark.body, STEEL.dark.shade] } as const
 export const SHELF_INK = '#3D58A6'
