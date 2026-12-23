@@ -1,14 +1,63 @@
-import { useState } from 'react'
-import { Image, Text, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Text, View, type ImageSourcePropType } from 'react-native'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { daysBetween, displayWeight, formatDay, formatNumber, todayStr, useTranslation, type TrendPoint } from '@lyftr/shared'
+import { useMotion } from '../../lib/useMotion'
+import { MASCOT_WALK } from '../../theme/lyftrMotion'
 import { useTheme } from '../../theme/useTheme'
+import { MASCOT_FIGURE } from '../ui/brand'
+import { WALK_FRAMES } from '../ui/brand/walkFrames'
+import { HIDDEN } from '../ui/hidden'
 import { HILL } from './hillColors'
 
 const HEIGHT = 168
 const MASCOT = 78
 // Room at the right for the mascot to stand at today.
 const END = 46
+// He stands on the line at today as the picture he rests in does: where its feet are and end.
+const REST = MASCOT_FIGURE.mascotWalk3
+const WALK_MS = MASCOT_WALK.steps.length * MASCOT_WALK.stepMs
+
+/** Which picture of the walk is up `ms` after he set off; from the end on he stands. */
+export function walkFrame(ms: number): number {
+  'worklet'
+  return ms >= WALK_MS ? MASCOT_WALK.rest : MASCOT_WALK.steps[Math.floor(ms / MASCOT_WALK.stepMs)]
+}
+
+function Step({ index, source, clock, onLoad }: { index: number; source: ImageSourcePropType; clock: SharedValue<number>; onLoad: (index: number) => void }) {
+  const style = useAnimatedStyle(() => ({ opacity: walkFrame(clock.value) === index ? 1 : 0 }))
+  return <Animated.Image testID={`walk-frame-${index}`} source={source} onLoadEnd={() => onLoad(index)} fadeDuration={0} resizeMode="contain" style={[{ position: 'absolute', left: 0, top: 0, width: MASCOT, height: MASCOT }, style]} />
+}
+
+// The last steps up to today, along the ground, once. `path` is how far above or below today the
+// ground is at even distances on the way. With less motion he is simply there.
+function Walker({ left, top, back, path }: { left: number; top: number; back: number; path: readonly number[] }) {
+  const { reduced } = useMotion()
+  const clock = useSharedValue(reduced ? WALK_MS : 0)
+  const loaded = useRef(new Set<number>())
+  const [ready, setReady] = useState(false)
+  const onLoad = (index: number) => {
+    loaded.current.add(index)
+    if (loaded.current.size === WALK_FRAMES.length) setReady(true)
+  }
+  useEffect(() => {
+    if (reduced) clock.value = WALK_MS
+    // He sets off when every picture is in, so no step is a blank.
+    else if (ready) clock.value = withTiming(WALK_MS, { duration: WALK_MS, easing: Easing.linear })
+  }, [reduced, ready, clock])
+  const moving = useAnimatedStyle(() => {
+    const p = Math.min(1, clock.value / WALK_MS)
+    const at = p * (path.length - 1)
+    const i = Math.min(path.length - 2, Math.floor(at))
+    return { transform: [{ translateX: -back * (1 - p) }, { translateY: path[i] + (path[i + 1] - path[i]) * (at - i) }] }
+  })
+  return (
+    <Animated.View testID="weight-walker" pointerEvents="none" style={[{ position: 'absolute', left, top, width: MASCOT, height: MASCOT }, moving]} {...HIDDEN}>
+      {WALK_FRAMES.map((source, i) => <Step key={i} index={i} source={source} clock={clock} onLoad={onLoad} />)}
+    </Animated.View>
+  )
+}
 
 // A smooth line through the points: each point bends it, the midpoints carry it.
 const smooth = (points: [number, number][]) => points.reduce((d, [x, y], i) => {
@@ -39,6 +88,16 @@ export function WeightHill({ points, unit }: { points: readonly TrendPoint[]; un
   const ground = `${smooth(top)}L${width} ${endY}`
   // The ridge behind, only for depth.
   const ridge = `${smooth(top.map(([px, py], i): [number, number] => [px, py - 15 - 9 * Math.sin(i / 3.1)]))}L${width} ${endY - 22}`
+  const back = Math.min(MASCOT_WALK.back, endX)
+  // The ground between two days, straight enough at his size.
+  const groundAt = (at: number) => {
+    const i = top.findIndex(([px]) => px >= at)
+    if (i <= 0) return top[Math.max(0, i)][1]
+    const [ax, ay] = top[i - 1]
+    const [bx, by] = top[i]
+    return ay + (by - ay) * ((at - ax) / (bx - ax))
+  }
+  const path = Array.from({ length: 9 }, (_, i) => groundAt(endX - back * (1 - i / 8)) - endY)
   const end = last.day === todayStr()
     ? t('weight.page.todayMark', { weight: shown(last.average) })
     : t('weight.page.dayMark', { day: formatDay(last.day, 'monthDay'), weight: shown(last.average) })
@@ -77,7 +136,7 @@ export function WeightHill({ points, unit }: { points: readonly TrendPoint[]; un
           <Text maxFontSizeMultiplier={1.5} className="absolute font-display text-[18px] text-tx-primary" style={{ left: 20, top: Math.max(0, Math.min(...top.filter(([px]) => px <= 80).map(([, py]) => py)) - 44) }}>{shown(first.average)}</Text>
           <Text maxFontSizeMultiplier={1.5} className="absolute bottom-[10px] left-5 font-sans-semibold text-[14px] text-white">{formatDay(first.day, 'monthDayLong')}</Text>
           <Text maxFontSizeMultiplier={1.5} className="absolute bottom-[10px] right-4 font-sans-semibold text-[14px] text-white">{end}</Text>
-          <Image source={require('../../../assets/brand/mascot-buddy.webp')} style={{ position: 'absolute', width: MASCOT, height: MASCOT, left: endX - 34, top: endY - 69 }} />
+          <Walker left={endX + 4 - MASCOT * REST.feetCenter} top={endY + 5 - MASCOT * REST.bottom} back={back} path={path} />
         </>
       ) : null}
     </View>

@@ -122,7 +122,7 @@ export function TowerCard({ title, layout }: { title: string; layout: TowerLayou
         </G>
         {[...layout.plates].reverse().map((p, i) => <Picture key={i} {...p} />)}
         <Rect x={0} y={layout.height - GROUND} width={CARD_W} height={GROUND} fill="url(#tr-plank)" />
-        <Picture image={BRAND_IMAGES.mascotBuddy as number} x={CARD_W - MASCOT} y={layout.height - MASCOT + 8} w={MASCOT} h={MASCOT} fit={WHOLE} />
+        <Picture image={BRAND_IMAGES.mascotLookup as number} x={CARD_W - MASCOT} y={layout.height - MASCOT + 8} w={MASCOT} h={MASCOT} fit={WHOLE} />
       </G>
     </Card>
   )

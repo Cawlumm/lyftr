@@ -12,7 +12,7 @@ export function LittleDataCard({ review }: { review: YearReview }) {
   const left = Math.max(0, review.min_workouts - review.workouts)
   return (
     <View className="flex-1 items-center justify-center gap-4 px-2 pb-10">
-      <Image source={BRAND_IMAGES.mascotBuddy} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
+      <Image source={BRAND_IMAGES.mascotParty} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
       <AppText variant="heading" headingLevel={2} className="text-center">{t('yearReview.little.title')}</AppText>
       <AppText variant="body" color="secondary" className="text-center">
         {t('yearReview.little.logged', { count: review.workouts, year: String(review.year) })}{' '}

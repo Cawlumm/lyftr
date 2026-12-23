@@ -40,7 +40,7 @@ const SHADOW_ROOM = 16
 function HeroBuddy({ size, floor, isDark, arrives, wide, entrance }: { size: number; floor: number; isDark: boolean; arrives: boolean; wide: boolean; entrance: Entrance }) {
   const { phase, clock, Show, start, leave } = entrance
   const home = useMascotHome('hero', 1, leave)
-  const jump = useBuddyJump({ size, from: floor - size * MASCOT_FIGURE.top, arrives, wait: phase !== 'jump' })
+  const jump = useBuddyJump({ size, from: floor - size * MASCOT_FIGURE.mascotBuddy.top, arrives, wait: phase !== 'jump' })
   const playing = phase === 'play'
   const { stand } = jump
   // During his entrance the still picture and its shadow are there, unseen, for when it is over.
@@ -48,12 +48,12 @@ function HeroBuddy({ size, floor, isDark, arrives, wide, entrance }: { size: num
     if (phase === 'play' || phase === 'stand') stand()
   }, [phase, stand])
   const shadow = MASCOT_SHADOW[isDark ? 'dark' : 'light']
-  const shadowW = size * MASCOT_FIGURE.feetWidth * 1.7
+  const shadowW = size * MASCOT_FIGURE.mascotBuddy.feetWidth * 1.7
   const shadowH = shadowW * 0.16
-  const feet = `${MASCOT_FIGURE.feetCenter * 100}% ${MASCOT_FIGURE.bottom * 100}%`
+  const feet = `${MASCOT_FIGURE.mascotBuddy.feetCenter * 100}% ${MASCOT_FIGURE.mascotBuddy.bottom * 100}%`
   return (
     <View ref={home.ref} collapsable={false} pointerEvents="box-none" style={{ width: size, height: size }}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: size * MASCOT_FIGURE.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.bottom - shadowH * 0.6, width: shadowW, height: shadowH, opacity: playing ? 0 : 1 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: size * MASCOT_FIGURE.mascotBuddy.feetCenter - shadowW / 2, top: size * MASCOT_FIGURE.mascotBuddy.bottom - shadowH * 0.6, width: shadowW, height: shadowH, opacity: playing ? 0 : 1 }}>
         <Animated.View style={[{ width: shadowW, height: shadowH }, jump.shadow]}>
           <SoftEllipse width={shadowW} height={shadowH} color={shadow.color} opacity={shadow.welcome} />
         </Animated.View>
@@ -73,7 +73,7 @@ function HeroBuddy({ size, floor, isDark, arrives, wide, entrance }: { size: num
       ) : null}
       <View
         testID="welcome-buddy"
-        style={{ position: 'absolute', left: size * MASCOT_FIGURE.left, top: size * MASCOT_FIGURE.top, width: size * MASCOT_FIGURE_W, height: size * MASCOT_FIGURE_H }}
+        style={{ position: 'absolute', left: size * MASCOT_FIGURE.mascotBuddy.left, top: size * MASCOT_FIGURE.mascotBuddy.top, width: size * MASCOT_FIGURE_W, height: size * MASCOT_FIGURE_H }}
         onStartShouldSetResponder={() => true}
         onResponderRelease={playing ? undefined : jump.hop}
       />
@@ -106,7 +106,7 @@ export function WelcomeScreen() {
   const headline = useHeadlineReaction(entrance.clock)
   const bloom = useBloomReaction(entrance.clock)
   useEffect(() => {
-    void preloadPictures('welcome', [BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite])
+    void preloadPictures('welcome', [BRAND_IMAGES.mascotBuddy, BRAND_IMAGES.wordmarkNavy, BRAND_IMAGES.wordmarkWhite, BRAND_IMAGES.mascotKey])
   }, [])
   // After his own pictures: they are what is on screen.
   useEffect(() => {
@@ -125,8 +125,8 @@ export function WelcomeScreen() {
     : 0
   const figureH = size * MASCOT_FIGURE_H
   const figureTop = slot ? Math.max(0, (slot.h - SHADOW_ROOM - figureH) / 2) : 0
-  const pictureLeft = slot ? (slot.w - size * (MASCOT_FIGURE.left + MASCOT_FIGURE.right)) / 2 : 0
-  const pictureTop = figureTop - size * MASCOT_FIGURE.top
+  const pictureLeft = slot ? (slot.w - size * (MASCOT_FIGURE.mascotBuddy.left + MASCOT_FIGURE.mascotBuddy.right)) / 2 : 0
+  const pictureTop = figureTop - size * MASCOT_FIGURE.mascotBuddy.top
   const glow = size * 1.4
   const light = MASCOT_LIGHT[isDark ? 'dark' : 'light']
   const fontSize = width < 340 ? 28 : width < 380 ? 32 : 36

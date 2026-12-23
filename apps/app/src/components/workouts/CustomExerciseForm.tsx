@@ -414,7 +414,7 @@ export function CustomExerciseForm({ mode, base }: { mode: 'create' | 'edit'; ba
     return (
       <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
         <Sky page />
-        <EmptyState icon={Lock} title={t('exercises.custom.unsupportedTitle')} subtitle={t('exercises.custom.unsupportedBody')} action={<Button title={t('common.goBack')} variant="secondary" onPress={goBack} />} />
+        <EmptyState icon={Lock} pose="mascotPlug" title={t('exercises.custom.unsupportedTitle')} subtitle={t('exercises.custom.unsupportedBody')} action={<Button title={t('common.goBack')} variant="secondary" onPress={goBack} />} />
       </SafeAreaView>
     )
   }

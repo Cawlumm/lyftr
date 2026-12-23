@@ -306,6 +306,7 @@ export function History() {
             ) : (
               <EmptyState
                 icon={Dumbbell}
+                pose={debouncedSearch ? 'mascotLens' : 'mascotPlate'}
                 title={t(debouncedSearch ? 'workouts.list.empty.title' : 'workouts.list.empty.titleNone')}
                 subtitle={debouncedSearch ? t('common.tryDifferentSearch') : t('workouts.list.empty.startOrLogHint')}
                 action={debouncedSearch ? undefined : <Button title={t('workouts.start.title')} link={linkProps('/workouts/start', () => router.push('/workouts/start'))} />}

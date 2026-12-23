@@ -22,7 +22,7 @@ const NON_COPY_PROPS = [
   // enums and tokens the component switches on
   'variant', 'size', 'tone', 'icon', 'kind', 'mode', 'control', 'layout', 'edges', 'behavior',
   // which part of a tab a header is on; which shape the running workout takes
-  'part', 'as',
+  'part', 'as', 'pose',
   'haptic', 'descriptionTone', 'descriptionId', 'animationType', 'presentation',
   'resizeMode', 'resizeMethod', 'contentFit', 'pointerEvents', 'role', 'accessibilityRole', 'backBehavior',
   // keyboard, scrolling, camera and live-region behaviour
