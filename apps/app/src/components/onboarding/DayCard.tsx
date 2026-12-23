@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { shortExerciseName, countParams, dayLabel, liftKindOf, trackingTypeOf, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
+import { shortExerciseName, countParams, dayLabel, isBodyOnly, trackingTypeOf, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
 import { AppText } from '../ui/Typography'
 import { CHOICE, ON_NAVY, PLAN_TILE } from '../ui/objects/hues'
 import { COLORS } from '../ui/lyftrBar/shape'
@@ -36,7 +36,7 @@ function ExerciseRow({ ex }: { ex: ProgramExercise }) {
         fallback={
           <View className="items-center justify-center overflow-hidden rounded-xl" style={{ width: TILE, height: TILE, backgroundColor: tile.edge }}>
             <SoftEllipse width={TILE} height={TILE} color={tile.middle} opacity={1} />
-            <OptionObject objectKey={timedObject(trackingTypeOf(ex.exercise), liftKindOf(ex.exercise?.equipment) === 'beads') ?? objectForEquipment(ex.exercise?.equipment)} size={PICTURE} />
+            <OptionObject objectKey={timedObject(trackingTypeOf(ex.exercise), isBodyOnly(ex.exercise?.equipment)) ?? objectForEquipment(ex.exercise?.equipment)} size={PICTURE} />
           </View>
         }
       />

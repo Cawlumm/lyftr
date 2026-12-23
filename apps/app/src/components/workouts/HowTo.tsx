@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { router, type Href } from 'expo-router'
 import Body, { type Slug } from 'react-native-body-highlighter'
-import { exerciseSteps, howToSteps, liftKindOf, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep } from '@lyftr/shared'
+import { exerciseSteps, howToSteps, isBodyOnly, muscleLabel, trackingTypeOf, useTranslation, type Exercise, type HowToStep } from '@lyftr/shared'
 import { AppText } from '../ui'
 import { Camera, ChevronDown, ChevronUp, CloudOff, Info, Pencil, X } from '../ui/icons'
 import { WEB_BUTTON, interactive } from '../ui/interaction'
@@ -27,7 +27,7 @@ export const OBJECT_FOR: Partial<Record<string, ObjectKey>> = { barbell: 'barbel
 
 /** The thing an exercise stands as: what a timed one is, else its gear. */
 export const exerciseObject = (exercise: { equipment: string; tracking_type?: string }): ObjectKey =>
-  timedObject(trackingTypeOf(exercise), liftKindOf(exercise.equipment) === 'beads') ?? OBJECT_FOR[exercise.equipment] ?? 'kettlebell'
+  timedObject(trackingTypeOf(exercise), isBodyOnly(exercise.equipment)) ?? OBJECT_FOR[exercise.equipment] ?? 'kettlebell'
 
 const SIDES = ['front', 'back'] as const
 

@@ -2619,7 +2619,13 @@
     "lifts": {
       "title": "Tus levantamientos",
       "label": "{{name}}, {{set}}",
-      "none": "{{name}}, sin series entonces"
+      "none": "{{name}}, sin series entonces",
+      "more_one": "{{count}} más que en {{month}}",
+      "more_many": "{{count}} más que en {{month}}",
+      "more_other": "{{count}} más que en {{month}}",
+      "moreYear_one": "{{count}} más que hace un año",
+      "moreYear_many": "{{count}} más que hace un año",
+      "moreYear_other": "{{count}} más que hace un año"
     },
     "count": {
       "workouts_one": "{{count}} entreno",

@@ -1,5 +1,5 @@
-import { plateArt, type LiftKind } from '@lyftr/shared'
-import { ART, LOAD, SLEEVE_PLATES, WIDE, WIDE_BEFORE } from './liftArt'
+import { plateArt, type LiftPicture } from '@lyftr/shared'
+import { ART, LOAD, PICTURES, SLEEVE_PLATES, WIDE, WIDE_BEFORE } from './liftArt'
 
 // Where everything on the rack and the tower stands, in points of the board. The screen draws these
 // shapes with views and the shared pictures draw the same ones as SVG, so the two cannot differ.
@@ -71,21 +71,83 @@ export function barShapes(plates: BarPlate[], width: number, line: number, z: nu
   ]
 }
 
-const SLABS = 9
-const SLAB_PITCH = 7.1
-export const stackUp = (weight: number, heaviest: number) =>
-  heaviest > 0 ? Math.max(1, Math.min(SLABS, Math.round((weight / heaviest) * SLABS))) : 1
+// Laid out at the size it is seen at. A transform would blow up a picture already decoded small.
+export const sized = (shapes: Shape[], k: number, dx = 0, dy = 0): Shape[] =>
+  shapes.map((s) => ({ ...s, x: s.x * k + dx, y: s.y * k + dy, w: s.w * k, h: s.h * k, ...('r' in s && s.r ? { r: s.r * k } : null) }))
+
+/* ---- every other lift, in points of one box: the THING of train/LiftThing ---- */
+
+export const BOX = { w: 136, h: 62 } as const
+/** A rack row's pictures are this many times the box's size. */
+export const RACK_SCALE = 1.32
+
+// A stack is six slabs from the floor up. What is lifted rises by `rise`; with nothing lifted the
+// lat bar and handle stand that much lower, and the press arm and foot plate `give` to the right.
+const STACK = { slabs: 6, pitch: 7.19, rise: 5.4, give: 3 } as const
+
+/** Slabs that are lifted: the weight against the heaviest ever used there; none with no weight known. */
+export const slabsUp = (weight: number, heaviest: number) =>
+  weight > 0 ? Math.max(1, Math.min(STACK.slabs, Math.round((weight / Math.max(weight, heaviest)) * STACK.slabs))) : 0
+
+/** A kettlebell's height in the box: it grows with its weight. */
+const bellHeight = (lbs: number) => Math.min(60, 22 + 4.1 * Math.sqrt(Math.max(10, lbs)))
+
+// Where the app's own bar runs (its middle) for what hangs from it, and the floor for what is done on it.
+const BAR_AT: Partial<Record<LiftPicture, number>> = { 'doll-pull-up': 15.2, 'doll-hang': 4.9, rings: 6.4 }
+const BAR_THICK = 6
+const FLOOR = 59.4
+const ON_FLOOR: readonly LiftPicture[] = ['doll-push-up', 'doll-plank', 'doll-crunch', 'doll-leg-raise', 'doll-squat', 'doll-stretch']
+
+const pic = (name: keyof typeof PICTURES, dx = 0, dy = 0) => {
+  const [x, y, w, h] = PICTURES[name].at
+  return { image: PICTURES[name].image, x: x + dx, y: y + dy, w, h }
+}
+
+export interface Load { weight?: number; heaviest?: number }
+export type Pictured = Exclude<LiftPicture, 'bar' | 'dumbbells'>
+
+/** What is drawn, back to front, in a room `width` points of the box wide. */
+export function pictureShapes(picture: Pictured, { weight = 0, heaviest = 0 }: Load = {}, width: number = BOX.w): Shape[] {
+  const dx = (width - BOX.w) / 2
+  if (picture === 'cable-bar' || picture === 'cable-grip' || picture === 'press' || picture === 'legs') {
+    const up = slabsUp(weight, heaviest)
+    const slabs = Array.from({ length: STACK.slabs }, (_, i) => {
+      const lifted = i >= STACK.slabs - up
+      return pic(lifted ? 'stack-up' : 'stack-rest', dx, -i * STACK.pitch - (lifted ? STACK.rise : 0))
+    })
+    const give = up ? 0 : STACK.give
+    if (picture === 'press') return [pic('press-frame', dx), pic('press-arm', dx + give), ...slabs]
+    if (picture === 'legs') return [pic('legs-frame', dx), pic('legs-plate', dx + give), ...slabs]
+    // The cable runs up behind the beam, so the handle is drawn first.
+    return [
+      pic(picture, dx, up ? 0 : STACK.rise), pic('cable-frame', dx),
+      ...(picture === 'cable-bar' ? [pic('cable-seat', dx)] : []), ...slabs,
+    ]
+  }
+  if (picture === 'kettlebell') {
+    const s = pic(picture)
+    const k = bellHeight(weight) / s.h
+    return [{ image: s.image, x: dx + BOX.w / 2 + (s.x - BOX.w / 2) * k, y: BOX.h - 1 - s.h * k, w: s.w * k, h: s.h * k }]
+  }
+  const bar = BAR_AT[picture]
+  const floor = Math.min(124, width - 12)
+  return [
+    ...(bar !== undefined ? [{ fill: 'bar' as const, x: 0, y: bar - BAR_THICK / 2, w: width, h: BAR_THICK, r: 3 }] : []),
+    ...(ON_FLOOR.includes(picture) ? [{ fill: 'shelf' as const, x: (width - floor) / 2, y: FLOOR, w: floor, h: 2.6, r: 1.3 }] : []),
+    pic(picture, dx),
+  ]
+}
 
 export interface Still {
-  kind: Exclude<LiftKind, 'bar'>
-  /** Pounds: what a dumbbell's head grows with. */
+  picture: Exclude<LiftPicture, 'bar'>
+  /** Pounds: what a dumbbell and a kettlebell grow with, and what a stack lifts. */
   lbs: number
-  /** A stack's slabs that go up, or the beads there are. */
-  count: number
-  /** Beads from this one on are new since the look back. */
-  fresh?: number
+  /** What a stack is measured against. */
+  heaviest?: number
   /** One dumbbell and no shelf: a lift in a line of a list. */
   one?: boolean
+  /** Nothing was done then: the rod alone. */
+  rod?: boolean
 }
 
 const MOST_HEAD = 78
@@ -115,49 +177,13 @@ function dumbbells({ lbs, one }: Still, width: number, size: RowSize): Shape[] {
   return one ? pair : [{ fill: 'shelf', x: 18, y: line + 26 * k, w: width - 36, h: 9, r: 5 }, ...pair]
 }
 
-function stack({ count }: Still, width: number, size: RowSize, dark: boolean): Shape[] {
-  const k = size.z / ROW.tall.z
-  const top = size.line - 40 * k
-  const x = width / 2 - 66 * k
-  return [
-    { fill: 'pole', x: width / 2 - 2.5, y: top - 4, w: 5, h: 78 * k, r: 3 },
-    ...Array.from({ length: SLABS }, (_, i) => ({
-      image: i < count ? ART.slab : dark ? ART.slabNight : ART.slabPale,
-      x, y: top + (i * SLAB_PITCH + (i < count ? 0 : 6)) * k, w: 132 * k, h: 8.4 * k,
-    })),
-    { image: ART.pin, x: x + 112 * k, y: top + ((count - 1) * SLAB_PITCH - 3) * k, w: 40 * k, h: 16 * k },
-  ]
-}
-
-const MOST_BEADS = 14
-
-function beads({ count, fresh = MOST_BEADS }: Still, width: number, size: RowSize): Shape[] {
-  const n = Math.min(count, MOST_BEADS)
-  const pitch = Math.min(22, (width - 116) / MOST_BEADS)
-  return [
-    { fill: 'bar', x: 0, y: size.line - BAR_H / 2, w: width, h: BAR_H, r: 3 },
-    ...Array.from({ length: n }, (_, i) => ({
-      image: i < fresh ? ART.bead : ART.beadNew, x: 58 + i * pitch, y: size.line - 12, w: 24, h: 24,
-    })),
-  ]
-}
-
-// Anything else done with a weight: one plate on the shelf, which claims no more than "a set".
-function other(width: number, size: RowSize): Shape[] {
-  const d = size.line * 1.3
-  return [
-    { fill: 'shelf', x: 18, y: size.line + d / 2 - 2, w: width - 36, h: 9, r: 5 },
-    { image: ART.disc, x: width / 2 - d / 2, y: size.line - d / 2, w: d, h: d },
-  ]
-}
-
-export function stillShapes(still: Still, width: number, size: RowSize, dark: boolean): Shape[] {
-  switch (still.kind) {
-    case 'dumbbells': return dumbbells(still, width, size)
-    case 'stack': return stack(still, width, size, dark)
-    case 'beads': return beads(still, width, size)
-    case 'other': return other(width, size)
-  }
+export function stillShapes(still: Still, width: number, size: RowSize): Shape[] {
+  if (still.rod) return [{ fill: 'bar', x: 0, y: size.line - BAR_H / 2, w: width, h: BAR_H, r: 3 }]
+  if (still.picture === 'dumbbells') return dumbbells(still, width, size)
+  // Gear stands where the dumbbells' shelf is, a point down.
+  const down = size.box / ROW.tall.box
+  const k = RACK_SCALE * down
+  return sized(pictureShapes(still.picture, { weight: still.lbs, heaviest: still.heaviest }, width / k), k, 0, down)
 }
 
 /* ---- a workout as a bar, one plate for each set ---- */

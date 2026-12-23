@@ -157,3 +157,35 @@ it('calls nothing the first when there are older workouts than the ones stacked'
   expect(screen.queryByText(/your first/)).toBeNull()
   expect(screen.queryByText('Your first bars.')).toBeNull()
 })
+
+const hidden = { includeHiddenElements: true }
+// Every picture drawn, by its file.
+const buddy = () => {
+  const files: string[] = []
+  const walk = (node: any) => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(walk)
+    const source = node.props?.source
+    if (source) files.push(String(source.testUri ?? source.uri ?? source))
+    walk(node.children)
+  }
+  walk(screen.toJSON())
+  return files.some((f) => f.includes('mascot-buddy'))
+}
+const towerShown = async (workouts: Workout[]) => {
+  await page(workouts)
+  await fireEvent(await waitFor(() => screen.getByTestId('tower-scroll')), 'layout', { nativeEvent: { layout: { width: 390, height: 0, x: 0, y: 0 } } })
+}
+
+it('has no line pointing from words that stand over a short tower', async () => {
+  await towerShown([trained(1, 190)])
+  expect(screen.queryByTestId('tower-pointer', hidden)).toBeNull()
+})
+
+it.each([['barbell', true], ['body-only', false]] as const)('stands the mascot by the tower of a %s lift: %s', async (equipment, shown) => {
+  const done = trained(1, 0, 8, equipment)
+  done.exercises![0].exercise!.name = 'Pullups'
+  if (equipment === 'barbell') done.exercises![0].sets![0].weight = 100
+  await towerShown([done])
+  expect(buddy()).toBe(shown)
+})

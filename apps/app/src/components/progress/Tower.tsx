@@ -40,7 +40,7 @@ function Plate({ at, order, fall }: { at: TowerLayout['plates'][number]; order: 
  * Everything lifted, a plate for a workout or a week, the newest on top, on the same board as the
  * rack. `picked` is the plate its words are about; a tap on a plate picks it, a second one opens it.
  */
-export function Tower({ layout, width, words, picked, onPick, onOpen, fall, beforeWords, children }: {
+export function Tower({ layout, width, words, picked, onPick, onOpen, fall, beforeWords, buddy = true, children }: {
   layout: TowerLayout
   width: number
   words?: TowerWords
@@ -50,6 +50,7 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
   /** True once it has come into sight. */
   fall: boolean
   beforeWords?: string
+  buddy?: boolean
   children?: ReactNode
 }) {
   const { isDark, colors } = useTheme()
@@ -109,10 +110,11 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
         />
       ) : null}
       <LinearGradient pointerEvents="none" colors={PLANK} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: GROUND }} />
-      <Image source={BRAND_IMAGES.mascotBuddy} {...HIDDEN} alt="" resizeMode="contain" style={{ position: 'absolute', right: 0, bottom: -8, width: MASCOT, height: MASCOT, pointerEvents: 'none' }} />
+      {buddy ? <Image source={BRAND_IMAGES.mascotBuddy} {...HIDDEN} alt="" resizeMode="contain" style={{ position: 'absolute', right: 0, bottom: -8, width: MASCOT, height: MASCOT, pointerEvents: 'none' }} /> : null}
       {at && words ? (
         <>
-          <View pointerEvents="none" style={{ position: 'absolute', top: middle, height: 2, width: 16, left: low ? centre - gap + 4 : centre + gap - 20, backgroundColor: colors.txSecondary }} />
+          {/* Words over a short stack have nothing to point from. */}
+          {layout.short ? null : <View testID="tower-pointer" pointerEvents="none" style={{ position: 'absolute', top: middle, height: 2, width: 16, left: low ? centre - gap + 4 : centre + gap - 20, backgroundColor: colors.txSecondary }} />}
           <Pressable
             accessibilityRole={onOpen ? 'button' : undefined}
             accessibilityLabel={words.label}

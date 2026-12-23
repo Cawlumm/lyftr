@@ -30,7 +30,7 @@ describe('rackLifts', () => {
   })
 
   it('hangs heaviest on top and bodyweight last, each as what it is done with', () => {
-    expect(rackLifts(history, TODAY, 't').map((l) => [l.exerciseId, l.kind])).toEqual([[3, 'stack'], [1, 'bar'], [2, 'beads']])
+    expect(rackLifts(history, TODAY, 't').map((l) => [l.exerciseId, l.picture])).toEqual([[3, 'press'], [1, 'bar'], [2, 'mat']])
     expect(rackLifts(history, TODAY, 't')[0].heaviest).toBe(400)
   })
 
@@ -49,7 +49,7 @@ describe('rackLifts', () => {
       now: { weight: 190, reps: 8, day: TODAY }, ago_52: { weight: 135, reps: 8, day: TODAY }, sets_4: 4, sets_12: 12, sets_52: 50,
     }
     const [lift] = rack([answered, { ...answered, exercise_id: 10, now: undefined }], 't')
-    expect(lift).toMatchObject({ exerciseId: 9, kind: 'bar', sets: 12, heaviest: 225, looks: { now: { weight: 190, reps: 8 }, y: { weight: 135, reps: 8 } } })
+    expect(lift).toMatchObject({ exerciseId: 9, picture: 'bar', sets: 12, heaviest: 225, looks: { now: { weight: 190, reps: 8 }, y: { weight: 135, reps: 8 } } })
     expect(rack([answered, { ...answered, exercise_id: 10, now: undefined }], 't')).toHaveLength(1)
   })
 

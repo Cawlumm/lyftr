@@ -3,7 +3,7 @@ import { AccessibilityInfo, Image, Platform, Pressable, RefreshControl, ScrollVi
 import { LinearGradient } from 'expo-linear-gradient'
 import { router, useFocusEffect } from 'expo-router'
 import {
-  addDays, displayVolume, formatDay, formatNumber, looksBack, muscleChipLabel, newBests, RANGES,
+  addDays, displayVolume, formatDay, formatNumber, isFigure, looksBack, muscleChipLabel, newBests, RANGES,
   rackLifts, todayStr, towerOf, trainingSummary, uiMessage, useTranslation, volumeComparison, weightShort, workoutDay,
   type Look, type Range, type TowerPlate,
 } from '@lyftr/shared'
@@ -72,7 +72,7 @@ export function Training() {
   const tower = useMemo(() => towerOf(workouts ?? [], today, range), [workouts, today, range])
   const summary = useMemo(() => trainingSummary(workouts ?? [], today, range), [workouts, today, range])
   const bests = useMemo(() => newBests(workouts ?? []).slice(0, 3), [workouts])
-  const rows = useMemo(() => (unit ? rackRows(lifts, shown, range, unit, settings, t) : []), [lifts, shown, range, unit, settings, t])
+  const rows = useMemo(() => (unit ? rackRows(lifts, shown, range, unit, settings, t, today) : []), [lifts, shown, range, unit, settings, t, today])
   const history = useMemo(() => {
     const days = (workouts ?? []).map(workoutDay).sort()
     return days.length ? { first: days[0], last: days[days.length - 1] } : undefined
@@ -224,6 +224,8 @@ export function Training() {
                 onPick={(i) => { haptic.select(); setPicked(i) }}
                 onOpen={plate.workoutId === undefined ? undefined : () => open(`/workouts/${plate.workoutId}`)}
                 words={plateWords(plate)}
+                // A felt figure on the rack is his colour: they do not share the page.
+                buddy={!lifts.some((l) => isFigure(l.picture))}
                 fall={fall}
                 beforeWords={tower.before.length ? t('training.tower.before', { span: t(`training.before.${range}`) }) : undefined}
               />
@@ -299,9 +301,9 @@ export function Training() {
     : t('training.share.towerHidden', { workouts: counted, span })
   const barsTitle = t('training.share.barsTitle', { month: formatDay(today, 'monthYearLong') })
   // The plates stay: they are the picture. Only what is written goes.
-  const barsRows = sharing === 'bars' ? rows.map((r) => (hidden ? { ...r, value: '' } : r)) : []
+  const barsRows = sharing === 'bars' ? rows.map((r) => (hidden ? { ...r, value: '', note: undefined } : r)) : []
   const towerCard = sharing === 'tower' ? layoutFor(CARD_W) : null
-  const cardH = sharing === 'bars' ? barsCardHeight(barsRows.length) : towerCard ? towerCardHeight(towerCard) : 0
+  const cardH = sharing === 'bars' ? barsCardHeight(barsRows) : towerCard ? towerCardHeight(towerCard) : 0
   const previewH = Math.min(360, window.height * 0.45)
 
   return (
@@ -335,7 +337,7 @@ export function Training() {
           version={[sharing, hidden, shown, range, isDark, unit].join()}
           words={{
             title: t('training.share.sheet'),
-            alt: sharing === 'bars' ? [barsTitle, ...barsRows.map((r) => [r.name, r.value].filter(Boolean).join(' '))].join(', ') : towerTitle,
+            alt: sharing === 'bars' ? [barsTitle, ...barsRows.map((r) => [r.name, r.value, r.note?.trim()].filter(Boolean).join(' '))].join(', ') : towerTitle,
             save: t('yearReview.sheet.save'),
             share: t('training.share.send'),
             failed: t('yearReview.sheet.failed'),

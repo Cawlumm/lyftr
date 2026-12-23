@@ -240,7 +240,7 @@ export function ProgramPage({ id }: { id: number }) {
     const full = row.exercise?.name ?? t('workouts.form.exerciseFallback')
     const href = `/programs/exercise/${row.exercise_id}`
     return (
-      <View key={row.key} className="min-h-[64px] flex-row items-center gap-3">
+      <View key={row.key} className="min-h-[64px] flex-row items-center gap-3 py-1">
         <Pressable
           {...linkProps(href, () => router.push(href as Href))}
           accessibilityLabel={t('programs.page.howName', { name: full })}
@@ -248,7 +248,7 @@ export function ProgramPage({ id }: { id: number }) {
         >
           <LiftThing
             start
-            equipment={lift.equipment} tracking={lift.tracking} lbs={lift.weight} reps={lift.reps ?? 0} unit={unit} settings={settings}
+            picture={lift.picture} lbs={lift.weight} unit={unit} settings={settings}
             heaviest={bests?.find((b) => b.exercise_id === row.exercise_id)?.heaviest ?? 0}
           />
         </Pressable>

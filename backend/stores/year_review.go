@@ -27,15 +27,18 @@ type YearMuscle struct {
 }
 
 type YearRecord struct {
-	ExerciseID int64   `json:"exercise_id"`
-	Name       string  `json:"name"`
-	Equipment  string  `json:"equipment"`
-	BeforeLbs  float64 `json:"before_lbs"`
-	BeforeReps int     `json:"before_reps"`
-	BestLbs    float64 `json:"best_lbs"`
-	BestReps   int     `json:"best_reps"`
-	BestDay    string  `json:"best_day"`
-	GainLbs    float64 `json:"gain_lbs"`
+	ExerciseID int64  `json:"exercise_id"`
+	Name       string `json:"name"`
+	Equipment  string `json:"equipment"`
+	// CatalogName and IsCustom are models.Exercise's.
+	CatalogName string  `json:"catalog_name,omitempty"`
+	IsCustom    bool    `json:"is_custom,omitempty"`
+	BeforeLbs   float64 `json:"before_lbs"`
+	BeforeReps  int     `json:"before_reps"`
+	BestLbs     float64 `json:"best_lbs"`
+	BestReps    int     `json:"best_reps"`
+	BestDay     string  `json:"best_day"`
+	GainLbs     float64 `json:"gain_lbs"`
 }
 
 type YearRecords struct {
@@ -274,6 +277,7 @@ func (s *WorkoutStore) YearReview(uid int64, year int, locale string) (YearRevie
 	for i := range r.Records.Top {
 		facts := names[r.Records.Top[i].ExerciseID]
 		r.Records.Top[i].Name, r.Records.Top[i].Equipment = facts.name, facts.equipment
+		r.Records.Top[i].CatalogName, r.Records.Top[i].IsCustom = facts.catalogName, facts.custom
 	}
 	return r, nil
 }

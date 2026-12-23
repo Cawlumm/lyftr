@@ -42,6 +42,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     && context.originModulePath.includes('react-native-body-highlighter')) {
     return { type: 'empty' }
   }
+  // WEB-ONLY: and it draws no outline (bodyFigureWeb.test.ts holds that too).
+  if (platform === 'web' && moduleName.endsWith('/SvgMaleWrapper') && context.originModulePath.includes('react-native-body-highlighter')) {
+    return { type: 'sourceFile', filePath: path.resolve(projectRoot, 'src/lib/bodyWrapperWeb.js') }
+  }
   // WEB-ONLY: reanimated's start-up check of the worklets version brings semver with it.
   if (platform === 'web' && moduleName === 'react-native-reanimated/scripts/validate-worklets-version') {
     return { type: 'sourceFile', filePath: path.resolve(projectRoot, 'src/lib/webWorkletsCheck.js') }

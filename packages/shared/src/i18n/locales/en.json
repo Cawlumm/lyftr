@@ -2516,7 +2516,11 @@
     "lifts": {
       "title": "Your lifts",
       "label": "{{name}}, {{set}}",
-      "none": "{{name}}, not done then"
+      "none": "{{name}}, not done then",
+      "more_one": "{{count}} more than in {{month}}",
+      "more_other": "{{count}} more than in {{month}}",
+      "moreYear_one": "{{count}} more than a year ago",
+      "moreYear_other": "{{count}} more than a year ago"
     },
     "count": {
       "workouts_one": "{{count}} workout",

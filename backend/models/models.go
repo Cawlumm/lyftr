@@ -91,8 +91,10 @@ func DefaultUserSettings(uid int64) UserSettings {
 }
 
 type Exercise struct {
-	ID               int64    `json:"id" db:"id"`
-	Name             string   `json:"name" db:"name"`
+	ID   int64  `json:"id" db:"id"`
+	Name string `json:"name" db:"name"`
+	// CatalogName is the English name where Name is a translation of it.
+	CatalogName      string   `json:"catalog_name,omitempty" db:"-"`
 	MuscleGroup      string   `json:"muscle_group" db:"muscle_group"`
 	SecondaryMuscles []string `json:"secondary_muscles" db:"-"` // decoded from JSON column
 	Category         string   `json:"category" db:"category"`   // a slug from stores/taxonomy.go, e.g. "strength", "cardio", "stretching"

@@ -1,4 +1,8 @@
-import { ROW, WORDS_ROOM, barPlates, barScale, barShapes, sleeveShapes, stackUp, towerLayout } from './liftLayout'
+import { isFigure, type LiftPicture } from '@lyftr/shared'
+import { PICTURES } from './liftArt'
+import {
+  BOX, ROW, WORDS_ROOM, barPlates, barScale, barShapes, pictureShapes, slabsUp, sleeveShapes, stillShapes, towerLayout, type Pictured,
+} from './liftLayout'
 
 it('lays plates from the middle out, smaller on larger, both sides alike', () => {
   const plates = barPlates([45, 25, 2.5], 'lbs')
@@ -17,7 +21,66 @@ it('makes every bar smaller together when the widest does not fit', () => {
 })
 
 it('shows a stack as the share of the heaviest used there', () => {
-  expect([stackUp(340, 400), stackUp(5, 400), stackUp(400, 400)]).toEqual([8, 1, 9])
+  expect([slabsUp(340, 400), slabsUp(5, 400), slabsUp(400, 400), slabsUp(100, 0), slabsUp(0, 400)]).toEqual([5, 1, 6, 6, 0])
+})
+
+const ALL: Pictured[] = [
+  'cable-bar', 'cable-grip', 'press', 'legs', 'kettlebell', 'band', 'ball', 'ball-big', 'box', 'plate', 'rings', 'roller', 'mat', 'bag', 'shoe',
+  'doll-pull-up', 'doll-hang', 'doll-dip', 'doll-push-up', 'doll-plank', 'doll-crunch', 'doll-leg-raise', 'doll-squat', 'doll-stretch',
+]
+const images = (picture: Pictured, weight = 0, heaviest = 0) =>
+  pictureShapes(picture, { weight, heaviest }).flatMap((s) => ('image' in s ? [s] : []))
+const up = (weight: number, heaviest: number) => images('press', weight, heaviest).filter((s) => s.image === PICTURES['stack-up'].image).length
+
+it.each(ALL)('keeps %s inside its box, with and without a weight', (picture) => {
+  for (const weight of [0, 18, 400]) {
+    for (const s of pictureShapes(picture, { weight, heaviest: 200 })) {
+      expect(s.x).toBeGreaterThanOrEqual(0)
+      expect(s.x + s.w).toBeLessThanOrEqual(BOX.w + 3)
+      expect(s.y).toBeGreaterThanOrEqual(0)
+      expect(s.y + s.h).toBeLessThanOrEqual(BOX.h + 0.1)
+    }
+  }
+})
+
+it('lifts none, some or all of a stack, and none with no weight known', () => {
+  expect([up(0, 200), up(100, 200), up(200, 200), up(100, 0), up(0, 0)]).toEqual([0, 3, 6, 6, 0])
+  const at = (weight: number) => images('cable-bar', weight, 200)
+  // The handle and its cable rise with what is lifted; the frame stands still.
+  expect(at(0)[0].y - at(100)[0].y).toBeCloseTo(5.4)
+  expect(at(0)[1]).toEqual(at(100)[1])
+  expect(images('press', 0)[1].x - images('press', 50, 50)[1].x).toBe(3)
+})
+
+it('grows a kettlebell with its weight, standing on one line', () => {
+  const bell = (lbs: number) => images('kettlebell', lbs)[0]
+  expect(bell(18).h).toBeLessThan(bell(53).h)
+  expect(bell(400).h).toBe(60)
+  for (const lbs of [0, 18, 53, 400]) expect(bell(lbs).y + bell(lbs).h).toBeCloseTo(61)
+})
+
+it('hangs a figure from the bar across the room, hands over it', () => {
+  for (const picture of ['doll-pull-up', 'doll-hang', 'rings'] as const) {
+    const [bar, figure] = pictureShapes(picture, {}, 300)
+    expect(bar).toMatchObject({ fill: 'bar', x: 0, w: 300 })
+    expect(figure.y).toBeLessThan(bar.y)
+    expect(figure.y + figure.h).toBeGreaterThan(bar.y + bar.h)
+    // A raised leg reaches a little to one side.
+    expect(Math.abs(figure.x + figure.w / 2 - 150)).toBeLessThanOrEqual(6)
+  }
+})
+
+it.each(ALL.filter((p): p is Pictured => isFigure(p as LiftPicture) || p === 'press'))('draws %s on a rack row, tall or short, inside its height', (picture) => {
+  for (const size of [ROW.tall, ROW.short]) {
+    for (const s of stillShapes({ picture, lbs: 100, heaviest: 100 }, 296, size)) {
+      expect(s.y).toBeGreaterThanOrEqual(0)
+      expect(s.y + s.h).toBeLessThanOrEqual(size.box)
+    }
+  }
+})
+
+it('leaves the rod alone where nothing was done', () => {
+  expect(stillShapes({ picture: 'doll-dip', lbs: 0, rod: true }, 300, ROW.tall)).toEqual([expect.objectContaining({ fill: 'bar', x: 0, w: 300 })])
 })
 
 it('draws a tower plate wider for more moved and never lets one hide', () => {

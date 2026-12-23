@@ -108,7 +108,10 @@ func BaseLanguage(locale string) string {
 // read that returns exercise text joins through translationJoin and selects
 // localizedName / localizedDescription / localizedInstructions.
 const (
-	localizedName        = `COALESCE(NULLIF(tr.name, ''), e.name)`
+	localizedName = `COALESCE(NULLIF(tr.name, ''), e.name)`
+	// The English name, sent only where the reader is shown another: what a lift is drawn as is read
+	// from it. Empty when the name sent is the English one.
+	catalogName          = `CASE WHEN tr.name <> '' AND tr.name <> e.name THEN e.name ELSE '' END`
 	localizedDescription = `COALESCE(NULLIF(tr.description, ''), e.description)`
 	// The translated list wins only when the translation has steps; '[]' is its "not served".
 	localizedInstructions = `COALESCE(NULLIF(tr.instructions, '[]'), e.instructions)`
@@ -132,7 +135,7 @@ func translationJoin(locale string) (string, []any) {
 func exerciseSelect(locale string, userID int64) (string, []any) {
 	join, args := translationJoin(locale)
 	trackCols, trackJoin := ResolvedTrackingTypeSQL("?")
-	return `SELECT e.id, ` + localizedName + `, e.muscle_group, e.secondary_muscles, e.category, e.equipment, ` +
+	return `SELECT e.id, ` + localizedName + `, ` + catalogName + `, e.muscle_group, e.secondary_muscles, e.category, e.equipment, ` +
 		localizedDescription + `, ` + localizedInstructions + `, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, e.archived_at IS NOT NULL, e.merged_into_id, COALESCE(e.photo_id, ''), ` +
 		trackCols + ` FROM exercises e` + join + trackJoin, append(args, userID)
 }
@@ -142,7 +145,7 @@ type scanner interface{ Scan(dest ...any) error }
 func scanExercise(row scanner, e *models.Exercise) error {
 	var secondaryRaw, instructionsRaw string
 	var merged sql.NullInt64
-	if err := row.Scan(&e.ID, &e.Name, &e.MuscleGroup, &secondaryRaw, &e.Category, &e.Equipment, &e.Description, &instructionsRaw, &e.ImageURL, &e.ImageURLEnd,
+	if err := row.Scan(&e.ID, &e.Name, &e.CatalogName, &e.MuscleGroup, &secondaryRaw, &e.Category, &e.Equipment, &e.Description, &instructionsRaw, &e.ImageURL, &e.ImageURLEnd,
 		&e.IsCustom, &e.Archived, &merged, &e.PhotoID, &e.TrackingType, &e.TrackingTypeOverridden); err != nil {
 		return err
 	}

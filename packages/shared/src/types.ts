@@ -58,6 +58,8 @@ export type UserSettingsPatch = Partial<UserSettings> & { onboarding_done?: bool
 export interface Exercise {
   id: number
   name: string
+  // The English name, sent where `name` is a translation of it (absent from older servers).
+  catalog_name?: string
   muscle_group: string
   secondary_muscles: string[]
   category: string
@@ -707,6 +709,8 @@ export interface YearReviewRecord {
   gain_lbs: number
   // Absent from a server older than these.
   equipment?: string
+  catalog_name?: string
+  is_custom?: boolean
   before_reps?: number
   best_reps?: number
   best_day?: string
@@ -894,6 +898,9 @@ export interface BestLift {
 export interface ExerciseBests {
   exercise_id: number
   name: string
+  // As on Exercise.
+  catalog_name?: string
+  is_custom?: boolean
   equipment: string
   bodyweight: boolean
   best_set: BestLift | null

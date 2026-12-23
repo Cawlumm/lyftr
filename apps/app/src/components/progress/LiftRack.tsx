@@ -20,7 +20,9 @@ export interface RackRow {
   value: string
   /** The row as a screen reader says it: the numbers, not the plates. */
   label: string
-  draw: { kind: 'bar'; on: BarPlate[]; all: BarPlate[][] } | Still
+  /** A line under the value: how many reps a body lift gained. A space keeps its place on a look back. */
+  note?: string
+  draw: { kind: 'bar'; on: BarPlate[]; all: BarPlate[][] } | (Still & { kind?: never })
 }
 
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
@@ -133,11 +135,12 @@ export function LiftRack({ rows, label, short = false, hrefOf }: {
                 {row.value.split(' × ').map((part, i) => (i ? <Text key={i}><Text className="text-tx-secondary"> × </Text>{part}</Text> : part))}
               </AppText>
             </View>
+            {row.note ? <AppText variant="bodySemibold" color="secondary" className="text-right text-[13px] leading-[16px]" style={{ paddingHorizontal: pad }}>{row.note}</AppText> : null}
             <View {...HIDDEN} style={{ height: size.box, overflow: 'hidden', pointerEvents: 'none' }}>
               {width ? (
                 row.draw.kind === 'bar'
                   ? <Bar draw={row.draw} width={width} size={size} z={z} />
-                  : <Shapes shapes={stillShapes(row.draw, width, size, isDark)} />
+                  : <Shapes shapes={stillShapes(row.draw, width, size)} />
               ) : null}
             </View>
           </Pressable>

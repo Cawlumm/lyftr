@@ -22,6 +22,8 @@ const HEAD = 70
 const FOOT = 44
 const NAMES = 22
 const ROW_H = NAMES + ROW.tall.box
+// A line more for a row that says how many reps it gained.
+const NOTE = 15
 // The mark and the wordmark as they were drawn (218 by 96), side by side.
 const MARK = 26
 const WORD = { w: 59, h: 26 }
@@ -29,7 +31,9 @@ const WORD = { w: 59, h: 26 }
 const FROM_TOP = 'xMidYMin slice'
 const WHOLE = 'xMidYMid meet'
 
-export const barsCardHeight = (rows: number) => HEAD + rows * ROW_H + 14 + FOOT
+const noteOf = (row: RackRow) => (row.note?.trim() ? NOTE : 0)
+const rackHeight = (rows: RackRow[]) => rows.reduce((h, r) => h + ROW_H + noteOf(r), 14)
+export const barsCardHeight = (rows: RackRow[]) => HEAD + rackHeight(rows) + FOOT
 export const towerCardHeight = (layout: TowerLayout) => HEAD + layout.height + FOOT
 
 // The browser needs the picture's address; native takes the module.
@@ -83,20 +87,22 @@ export function Card({ height, title, children }: { height: number; title: strin
 }
 
 export function BarsCard({ title, rows }: { title: string; rows: RackRow[] }) {
-  const { isDark, colors } = useTheme()
+  const { colors } = useTheme()
   const size = ROW.tall
   const z = barScale(rows.flatMap((r) => (r.draw.kind === 'bar' ? [r.draw.on] : [])), RACK_W, size)
-  const rack = rows.length * ROW_H + 14
+  const rack = rackHeight(rows)
+  const tops = rows.map((_, i) => rows.slice(0, i).reduce((h, r) => h + ROW_H + noteOf(r), 0))
   return (
-    <Card height={barsCardHeight(rows.length)} title={title}>
+    <Card height={barsCardHeight(rows)} title={title}>
       <G transform={`translate(${RACK_X} ${HEAD})`}>
         {[POST.inset, RACK_W - POST.inset - POST.w].map((x) => <Picture key={x} image={ART.post} x={x} y={0} w={POST.w} h={rack} fit={FROM_TOP} />)}
         {rows.map((r, i) => (
-          <G key={r.key} transform={`translate(0 ${i * ROW_H})`}>
+          <G key={r.key} transform={`translate(0 ${tops[i]})`}>
             <SvgText x={46} y={16} fontFamily={SHARE_FONT.bold} fontSize={14} fill={colors.txPrimary}>{[...r.name].length > 22 ? `${[...r.name].slice(0, 21).join('')}…` : r.name}</SvgText>
             <SvgText x={RACK_W - 46} y={16} textAnchor="end" fontFamily={SHARE_FONT.display} fontSize={16} fill={colors.txPrimary}>{r.value}</SvgText>
-            <G transform={`translate(0 ${NAMES})`}>
-              <Drawn shapes={r.draw.kind === 'bar' ? barShapes(r.draw.on, RACK_W, size.line, z) : stillShapes(r.draw, RACK_W, size, isDark)} />
+            {noteOf(r) ? <SvgText x={RACK_W - 46} y={31} textAnchor="end" fontFamily={SHARE_FONT.bold} fontSize={12} fill={colors.txSecondary}>{r.note}</SvgText> : null}
+            <G transform={`translate(0 ${NAMES + noteOf(r)})`}>
+              <Drawn shapes={r.draw.kind === 'bar' ? barShapes(r.draw.on, RACK_W, size.line, z) : stillShapes(r.draw, RACK_W, size)} />
             </G>
           </G>
         ))}

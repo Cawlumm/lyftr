@@ -315,7 +315,7 @@ export function Home() {
                 onDeleted={() => { data.load().catch(() => {}) }}
               />
               <View className="mt-6">
-                <HomeLifts unit={unit} />
+                <HomeLifts unit={unit} figures={!hero.buddy} />
               </View>
             </View>
           </View>

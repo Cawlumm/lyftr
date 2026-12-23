@@ -3,7 +3,7 @@ import { Image, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import {
-  busiestMonth, countsReps, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n,
+  busiestMonth, countsReps, dayToLocalDate, displayVolume, displayWeight, favouriteWeekday, formatDate, formatNumber, i18n, liftPictureOf,
   timeOfDay, usualHour, useTranslation, formatDay, shortExerciseName, volumeComparison, weightShort, type YearReview,
 } from '@lyftr/shared'
 import { AppText } from '../ui'
@@ -372,7 +372,8 @@ export function RecordsCard({ review, weightUnit, active = true }: CardProps) {
       </View>
     )
   }
-  const equipment = hero.equipment
+  // A server too old to send the equipment says nothing about what to draw.
+  const picture = hero.equipment ? liftPictureOf(hero) : null
   const was = set(hero.before_lbs, hero.before_reps)
   return (
     <View className="flex-1">
@@ -382,13 +383,13 @@ export function RecordsCard({ review, weightUnit, active = true }: CardProps) {
       </View>
       <Heading>{t('yearReview.records.biggest')}</Heading>
       <AppText variant="subheading">{t('yearReview.records.more', { name: shortExerciseName(hero.name), amount: `${w(hero.gain_lbs)} ${unit}` })}</AppText>
-      <Fill min={equipment ? 90 : 0}>
+      <Fill min={picture ? 90 : 0}>
         {(width, height) => {
-          if (!equipment) return null
+          if (!picture) return null
           const k = Math.min(width / THING.w, height / THING.h, 3)
           return (
             <View className="items-center justify-center" style={{ height }}>
-              <LiftThing equipment={equipment} lbs={hero.best_lbs} reps={hero.best_reps ?? 1} unit={weightUnit} settings={settings} heaviest={hero.best_lbs} scale={k} />
+              <LiftThing picture={picture} lbs={hero.best_lbs} unit={weightUnit} settings={settings} heaviest={hero.best_lbs} scale={k} />
             </View>
           )
         }}

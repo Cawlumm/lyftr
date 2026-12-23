@@ -831,7 +831,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(programOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT pe.id, pe.program_day_id, pe.exercise_id, pe.order_index, pe.notes, pe.rest_seconds, pe.superset_group,
-		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+catalogName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
 		        `+trackCols+`, COALESCE(pe.client_id, '')
 		 FROM program_exercises pe
 		 JOIN exercises e ON e.id = pe.exercise_id`+join+trackJoin+`
@@ -848,7 +848,7 @@ func (s *ProgramStore) loadExercises(dayID int64, locale string, instructions bo
 		var instructionsRaw, imageEnd string
 		if err := rows.Scan(
 			&pe.ID, &pe.ProgramDayID, &pe.ExerciseID, &pe.OrderIndex, &pe.Notes, &pe.RestSeconds, &group,
-			&pe.Exercise.Name, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
+			&pe.Exercise.Name, &pe.Exercise.CatalogName, &instructionsRaw, &pe.Exercise.MuscleGroup, &pe.Exercise.Category,
 			&pe.Exercise.Equipment, &pe.Exercise.ImageURL, &imageEnd, &pe.Exercise.IsCustom, &pe.Exercise.PhotoID,
 			&pe.Exercise.TrackingType, &pe.Exercise.TrackingTypeOverridden, &pe.ClientID,
 		); err != nil {

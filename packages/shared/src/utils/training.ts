@@ -1,6 +1,7 @@
 import { workoutTitle } from './programUtils'
 import type { ExerciseBests, Workout, WorkoutExercise } from '../types'
 import { addDays, weekdayOf, workoutDay } from './dateUtils'
+import { isBodyOnly, liftPictureOf, type LiftPicture, type PictureExercise } from './liftPicture'
 import { beatsSet } from './records'
 import { countsForWeightStats, setInputs, trackingTypeOf } from './trackingType'
 import { calcVolume, muscleBalanceSets } from './workout'
@@ -14,15 +15,14 @@ export const RANGES: readonly Range[] = ['y', 't', 'm']
 export const RANGE_DAYS: Record<Range, number> = { m: 28, t: 84, y: 364 }
 export const RACK_LIFTS = 4
 
-/** The thing a lift is done with, which is what is drawn. */
-export type LiftKind = 'bar' | 'dumbbells' | 'stack' | 'beads' | 'other'
-
 export interface LiftSet { weight: number; reps: number }
 
 export interface RackLift {
   exerciseId: number
   name: string
-  kind: LiftKind
+  picture: LiftPicture
+  /** Done with the body: its weights are added ones, and none is written as reps. */
+  bodyweight: boolean
   /** The heaviest this person ever used there: what a stack is measured against. */
   heaviest: number
   /** Working sets in the range. */
@@ -31,24 +31,19 @@ export interface RackLift {
   looks: Partial<Record<Look, LiftSet>>
 }
 
-const BODY_ONLY = new Set(['body-only', 'body only', 'bodyweight', 'none'])
-const KINDS: Record<string, LiftKind> = {
-  barbell: 'bar', 'e-z curl bar': 'bar', 'e-z-curl-bar': 'bar', dumbbell: 'dumbbells', machine: 'stack', cable: 'stack',
-}
-const equipmentOf = (equipment: string) => equipment.trim().toLowerCase()
+/** What the plate maths and the object pictures ask: a bar, the body alone, or anything else. */
+export const liftKindOf = (equipment: string | undefined): 'bar' | 'body' | 'other' =>
+  isBodyOnly(equipment) ? 'body' : liftPictureOf({ equipment }) === 'bar' ? 'bar' : 'other'
 
-/** What an exercise is drawn as, from its equipment; one done with the body alone is beads. */
-export const liftKindOf = (equipment: string | undefined): LiftKind => {
-  const eq = equipmentOf(equipment ?? '')
-  return BODY_ONLY.has(eq) ? 'beads' : KINDS[eq] ?? 'other'
-}
-
-/** What a lift is drawn as; null when any drawing would claim something that did not happen. */
-export const liftKind = (b: Pick<ExerciseBests, 'equipment' | 'bodyweight' | 'heaviest'>): LiftKind | null => {
-  const eq = equipmentOf(b.equipment ?? '')
-  if (!b.bodyweight) return KINDS[eq] ?? 'other'
-  // A bar or a stack with no weight noted would be drawn as something it was not.
-  return KINDS[eq] && !(b.heaviest > 0) ? null : 'beads'
+/**
+ * What a logged lift is drawn as; null for a bar or dumbbells with no weight noted, which would be
+ * drawn as something they were not. A stack then has no slab up, which says nothing false.
+ */
+export const bestPicture = (
+  b: PictureExercise & Pick<ExerciseBests, 'bodyweight' | 'heaviest'>,
+): LiftPicture | null => {
+  const picture = liftPictureOf(b)
+  return b.bodyweight && !(b.heaviest > 0) && (picture === 'bar' || picture === 'dumbbells') ? null : picture
 }
 
 // The set that stands for a window: the highest estimated single, the weight really lifted.
@@ -99,7 +94,7 @@ export function bestsFromWorkouts(workouts: Workout[], today: string): ExerciseB
   return histories(workouts).map((h) => {
     const equipment = h.exercise?.equipment ?? ''
     const every = h.done.flatMap((d) => d.sets.map((s) => ({ ...s, day: d.day })))
-    const bodyweight = BODY_ONLY.has(equipmentOf(equipment)) || isPureBodyweight(h)
+    const bodyweight = isBodyOnly(equipment) || isPureBodyweight(h)
     // A set with no weight says nothing about a weighted lift.
     const counted = bodyweight ? every : every.filter((s) => s.weight > 0)
     const bestIn = ([a, b]: [string, string]) => best(counted.filter((s) => s.day >= a && s.day <= b), bodyweight)
@@ -107,6 +102,8 @@ export function bestsFromWorkouts(workouts: Workout[], today: string): ExerciseB
     return {
       exercise_id: h.id,
       name: h.exercise?.name ?? '',
+      catalog_name: h.exercise?.catalog_name,
+      is_custom: h.exercise?.is_custom,
       equipment,
       bodyweight,
       best_set: best(counted, bodyweight) ?? null,
@@ -129,20 +126,20 @@ const SETS = { m: 'sets_4', t: 'sets_12', y: 'sets_52' } as const
 export function rackLifts(bests: ExerciseBests[], range: Range): RackLift[] {
   const all: RackLift[] = []
   for (const b of bests) {
-    const kind = liftKind(b)
+    const picture = bestPicture(b)
     const sets = b[SETS[range]]
-    if (!kind || !sets || !b.now) continue
+    if (!picture || !sets || !b.now) continue
     const looks: RackLift['looks'] = {}
     for (const look of Object.keys(AGO) as Look[]) {
       const set = b[AGO[look]]
       if (set) looks[look] = { weight: set.weight, reps: set.reps }
     }
-    all.push({ exerciseId: b.exercise_id, name: b.name, kind, heaviest: b.heaviest, sets, looks })
+    all.push({ exerciseId: b.exercise_id, name: b.name, picture, bodyweight: b.bodyweight, heaviest: b.heaviest, sets, looks })
   }
   return all
     .sort((a, b) => b.sets - a.sets || a.exerciseId - b.exerciseId)
     .slice(0, RACK_LIFTS)
-    .sort((a, b) => Number(a.kind === 'beads') - Number(b.kind === 'beads') || b.looks.now!.weight - a.looks.now!.weight || b.sets - a.sets)
+    .sort((a, b) => Number(a.bodyweight) - Number(b.bodyweight) || b.looks.now!.weight - a.looks.now!.weight || b.sets - a.sets)
 }
 
 const same = (a: number, b: number) => Math.abs(a - b) < 0.05

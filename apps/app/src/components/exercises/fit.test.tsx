@@ -16,7 +16,7 @@ describe('dumbbells', () => {
   it('stay inside their box at every weight, alone or as a pair', () => {
     for (const lbs of [0, 5, 60, 150, 250, 500, 2000]) {
       for (const one of [true, false]) {
-        for (const shape of stillShapes({ kind: 'dumbbells', lbs, count: 1, one }, 230, ROW.tall, false)) {
+        for (const shape of stillShapes({ picture: 'dumbbells', lbs, one }, 230, ROW.tall)) {
           if (!('image' in shape)) continue
           expect(shape.y).toBeGreaterThanOrEqual(0)
           expect(shape.y + shape.h).toBeLessThanOrEqual(ROW.tall.box)

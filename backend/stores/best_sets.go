@@ -18,11 +18,14 @@ type BestLift struct {
 
 // ExerciseBests is one exercise's. Bodyweight and BestSet are what isBest asks for.
 type ExerciseBests struct {
-	ExerciseID int64     `json:"exercise_id"`
-	Name       string    `json:"name"`
-	Equipment  string    `json:"equipment"`
-	Bodyweight bool      `json:"bodyweight"`
-	BestSet    *BestLift `json:"best_set"`
+	ExerciseID int64  `json:"exercise_id"`
+	Name       string `json:"name"`
+	// CatalogName and IsCustom are models.Exercise's.
+	CatalogName string    `json:"catalog_name,omitempty"`
+	IsCustom    bool      `json:"is_custom,omitempty"`
+	Equipment   string    `json:"equipment"`
+	Bodyweight  bool      `json:"bodyweight"`
+	BestSet     *BestLift `json:"best_set"`
 	// Heaviest is the most weight ever on a counted set, at any reps.
 	Heaviest float64 `json:"heaviest"`
 	// The best of the four weeks up to the day asked for, and of the four weeks around the day
@@ -107,7 +110,10 @@ func (s *WorkoutStore) workoutDays(uid int64) (map[int64]string, error) {
 	return out, rows.Err()
 }
 
-type exerciseFacts struct{ name, equipment string }
+type exerciseFacts struct {
+	name, catalogName, equipment string
+	custom                       bool
+}
 
 // exerciseFacts is each exercise's name, in the reader's language, and equipment.
 func (s *WorkoutStore) exerciseFacts(ids []int64, locale string) (map[int64]exerciseFacts, error) {
@@ -119,7 +125,7 @@ func (s *WorkoutStore) exerciseFacts(ids []int64, locale string) (map[int64]exer
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := s.db.Query(`SELECT e.id, `+localizedName+`, COALESCE(e.equipment, '') FROM exercises e`+join+
+	rows, err := s.db.Query(`SELECT e.id, `+localizedName+`, `+catalogName+`, COALESCE(e.equipment, ''), e.owner_user_id IS NOT NULL FROM exercises e`+join+
 		` WHERE e.id IN (?`+strings.Repeat(",?", len(ids)-1)+`)`, args...)
 	if err != nil {
 		return nil, err
@@ -128,7 +134,7 @@ func (s *WorkoutStore) exerciseFacts(ids []int64, locale string) (map[int64]exer
 	for rows.Next() {
 		var id int64
 		var f exerciseFacts
-		if err := rows.Scan(&id, &f.name, &f.equipment); err != nil {
+		if err := rows.Scan(&id, &f.name, &f.catalogName, &f.equipment, &f.custom); err != nil {
 			return nil, err
 		}
 		out[id] = f
@@ -164,7 +170,8 @@ func (s *WorkoutStore) Bests(uid int64, date, locale string) (Bests, error) {
 		return out, err
 	}
 	for _, id := range ids {
-		e := ExerciseBests{ExerciseID: id, Name: facts[id].name, Equipment: facts[id].equipment}
+		f := facts[id]
+		e := ExerciseBests{ExerciseID: id, Name: f.name, CatalogName: f.catalogName, IsCustom: f.custom, Equipment: f.equipment}
 		weighted := false
 		for _, r := range lifts[id] {
 			weighted = weighted || r.set.Weight > 0

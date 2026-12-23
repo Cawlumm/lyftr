@@ -16,3 +16,13 @@ it('no screen asks the muscle diagram for a gender', () => {
   })
   expect(asking).toEqual([])
 })
+
+it('every muscle diagram is drawn without the outline the web export leaves out', () => {
+  const app = join(__dirname, '../../..')
+  for (const path of [...sources(join(app, 'src')), ...sources(join(app, 'app'))]) {
+    const text = readFileSync(path, 'utf8')
+    if (!text.includes("from 'react-native-body-highlighter'")) continue
+    // Each `<Body data=` or `<Body` opening the library's component says so.
+    for (const tag of text.match(/<Body\b(?=[^>]*\b(data|side)=)[\s\S]*?\/>/g) ?? []) expect(tag).toContain('border="none"')
+  }
+})

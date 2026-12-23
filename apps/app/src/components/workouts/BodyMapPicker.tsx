@@ -47,7 +47,8 @@ type Props = {
   }
 )
 
-// Regions that are not a muscle group (they would only swallow taps near the real ones).
+// Regions that are not a muscle group (they would only swallow taps near the real ones). Not handed
+// to the figure as disabledParts: it paints those near white, over the resting colour.
 const INERT: Slug[] = ['head', 'hair', 'hands', 'feet', 'knees', 'ankles']
 const SIDES = ['front', 'back'] as const
 const FIGURE_W = 200
@@ -81,7 +82,6 @@ function Figures({ main, others, onPick, width, dim, plain }: { main: string | n
           <View style={dim ? { opacity: 0.35 } : undefined}>
             <Body
               data={withRest(data, bodyFigure(isDark).rest)} side={side} scale={scale} colors={bodyFigure(isDark).colors} defaultFill={bodyFigure(isDark).rest} border="none"
-              disabledParts={INERT}
               onBodyPartPress={(part) => { if (part.slug) pick(part.slug) }}
             />
           </View>

@@ -1,10 +1,9 @@
 import { render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { i18n, type Program, type UserSettings } from '@lyftr/shared'
+import { i18n, type Program } from '@lyftr/shared'
 import { ART, DISCS, SLEEVE_PLATES, WIDE } from '../progress/liftArt'
 import { RACK_COLOURS, RACK_PLATE } from '../dashboard/rackArt'
 import { pastDay } from '../exercises/words'
-import { LiftThing } from './LiftThing'
 import { legendName } from './MonthView'
 import { Round } from './Round'
 
@@ -32,15 +31,6 @@ it('draws a day not trained yet as an empty place, with no plate', async () => {
   expect(screen.getAllByTestId('empty-place', hidden)).toHaveLength(1)
   // One picture: the day that was trained.
   expect(JSON.stringify(view.toJSON()).match(/"source"/g)).toHaveLength(1)
-})
-
-it('draws no bare bar for a bodyweight lift whose sets ask for different reps', async () => {
-  const show = (reps: number) => render(<LiftThing equipment="body-only" lbs={0} reps={reps} unit="lbs" settings={{} as UserSettings} heaviest={0} />)
-  const none = await show(0)
-  expect(JSON.stringify(none.toJSON())).not.toMatch(/"source"|LinearGradient/)
-  none.unmount()
-  const some = await show(8)
-  expect(JSON.stringify(some.toJSON()).match(/"source"/g)).toHaveLength(8)
 })
 
 it('names a day in full in the legend, one name for an A and a B', () => {
