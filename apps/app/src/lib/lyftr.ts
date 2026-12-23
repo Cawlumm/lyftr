@@ -1,7 +1,7 @@
 // App-wide singletons: one API client + the Zustand stores, all bound to the mobile
 // SecureStore/AsyncStorage adapter. Import these hooks anywhere in the app.
 import * as Localization from 'expo-localization'
-import { Keyboard, Platform } from 'react-native'
+import { Keyboard, Platform, AppState } from 'react-native'
 import {
   createClient,
   createUseRestTimer,
@@ -181,7 +181,13 @@ useServerStore.subscribe((now, before) => {
 })
 
 // Rest-timer state derived from the session store above. Logic in @lyftr/shared.
-export const useRestTimer = createUseRestTimer(useWorkoutSession)
+// On the web AppState follows the page's visibility.
+const inSight = (run: () => void) => {
+  if (AppState.currentState !== 'background') { run(); return () => {} }
+  const sub = AppState.addEventListener('change', (state) => { if (state === 'active') { sub.remove(); run() } })
+  return () => sub.remove()
+}
+export const useRestTimer = createUseRestTimer(useWorkoutSession, inSight)
 
 export const useDisplayName = createUseDisplayName(useSettingsStore, useAuthStore)
 

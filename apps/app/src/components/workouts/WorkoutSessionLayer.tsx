@@ -1,21 +1,23 @@
 import { useEffect, useRef } from 'react'
-import * as Haptics from 'expo-haptics'
+import { AppState } from 'react-native'
+import { haptic } from '../../lib/haptics'
 import { useSessionKeepAwake } from '../../lib/keepAwake'
 import { KeepAwakeNotice, publishKeepAwake } from './KeepAwakeNotice'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { preloadFinish, preloadPlatePage } from '../../lib/preloadRoutes'
 import { useRestTimer } from '../../hooks/useRestTimer'
 
-// One success buzz the moment rest hits zero — you're not looking at the screen mid-
-// rest, so the haptic is the cue. ISOLATED in its own null-rendering leaf: useRestTimer
-// ticks (setState every ~300ms), and if that tick lived on WorkoutSessionLayer it would
-// re-render <GymModeWorkout/> every tick (reloading its images + muscle diagram). Here
-// the tick only re-renders this leaf, which renders nothing.
+// The buzz the moment rest hits zero: you're not looking at the screen mid-rest. None for a rest
+// that ran out while the app was away: a late buzz says nothing. ISOLATED in its own null-rendering
+// leaf: useRestTimer ticks (setState every ~300ms), and if that tick lived on WorkoutSessionLayer it
+// would re-render <GymModeWorkout/> every tick. Here the tick only re-renders this leaf.
+const LATE_MS = 2000
 function RestOverHaptic() {
   const { done } = useRestTimer()
   const prevDone = useRef(false)
   useEffect(() => {
-    if (done && !prevDone.current) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+    const endsAt = useWorkoutSession.getState().restEndsAt
+    if (done && !prevDone.current && endsAt != null && Date.now() - endsAt < LATE_MS && AppState.currentState !== 'background') haptic.restOver()
     prevDone.current = done
   }, [done])
   return null

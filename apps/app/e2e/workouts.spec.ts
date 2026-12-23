@@ -494,7 +494,9 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     await complete.click()
     await expect(complete).toHaveText('Finish workout')
-    await expect(button(page, 'Pause rest timer')).toBeVisible()
+    // Nothing is left to do, so no rest runs on.
+    await expect(button(page, 'Pause rest timer')).toHaveCount(0)
+    await expect(button(page, 'Resume rest timer')).toHaveCount(0)
     await expect.poll(() => page.evaluate(key => {
       const session = JSON.parse(localStorage.getItem(key)!)
       return session.exercises[0].sets.filter((s: { completed: boolean }) => s.completed).length

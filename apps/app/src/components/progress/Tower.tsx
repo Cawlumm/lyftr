@@ -70,6 +70,8 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
   const wordsTop = layout.short ? 0 : Math.max(0, Math.min(height - wordsHeight - GROUND, middle - wordsHeight / 2))
   // Words on the left can come down to where the pale stack is named; they are the ones to stay.
   const covered = low && wordsTop + wordsHeight > height - layout.beforeTop - BEFORE_WORDS
+  // The pale stack's words end before the tallest stack begins: on a narrow phone they ran under it.
+  const beforeRoom = Math.min(width * 0.29, Math.min(width, ...plates.map((p) => p.x)) - 6)
   return (
     <View style={{ height }}>
       {layout.before.length ? (
@@ -80,7 +82,7 @@ export function Tower({ layout, width, words, picked, onPick, onOpen, fall, befo
         </View>
       ) : null}
       {beforeWords && !covered ? (
-        <View style={{ position: 'absolute', left: 4, width: width * 0.29, bottom: layout.beforeTop }}>
+        <View style={{ position: 'absolute', left: 4, width: beforeRoom, bottom: layout.beforeTop }}>
           <AppText variant="caption" className="text-center text-[12.5px] leading-[15px]">{beforeWords}</AppText>
         </View>
       ) : null}

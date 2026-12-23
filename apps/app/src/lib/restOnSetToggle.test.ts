@@ -8,7 +8,7 @@ const mkSet = (n: number) => ({ set_number: n, target_reps: 5, target_weight: 10
 const mkEx = (rest_seconds?: number | null) => ({
   exercise_id: 1,
   exercise: { id: 1, name: 'Bench', muscle_group: 'Chest', equipment: 'barbell', category: 'strength', secondary_muscles: [], description: '', image_url: null },
-  notes: '', rest_seconds, sets: [mkSet(1), mkSet(2)],
+  notes: '', rest_seconds, sets: [mkSet(1), mkSet(2), mkSet(3)],
 })
 
 function seed(exRest: number | null | undefined, settings: { rest_enabled?: boolean; rest_seconds_default?: number }) {
@@ -66,6 +66,28 @@ describe('applyRestOnToggle', () => {
   })
 })
 
+describe('the end of the workout', () => {
+  it('starts no rest after the very last open set, and ends the one running', () => {
+    seed(45, { rest_enabled: true })
+    applyRestOnToggle(0, 0)
+    applyRestOnToggle(0, 1)
+    expect(rest()).toEqual([0, 1, 45])
+    applyRestOnToggle(0, 2)
+    expect(rest()).toEqual([null, null, null])
+  })
+  it('rests while an earlier exercise still has sets, and a skipped warm-up is not one', () => {
+    seed(45, { rest_enabled: true })
+    const session = useWorkoutSession.getState().session!
+    const warm = { ...mkEx(45), sets: [{ ...mkSet(1), is_warmup: true }, mkSet(2)] }
+    useWorkoutSession.setState({ session: { ...session, exercises: [warm] } as never })
+    applyRestOnToggle(0, 1)
+    expect(rest()).toEqual([null, null, null])
+    useWorkoutSession.setState({ session: { ...session, exercises: [mkEx(45), mkEx(30)] } as never })
+    for (const i of [0, 1, 2]) applyRestOnToggle(1, i)
+    expect(rest()).toEqual([1, 2, 30])
+  })
+})
+
 describe('applyRestOnToggle in a superset', () => {
   const named = (id: number, rest: number | null, sets: number, group: number | null) => ({
     ...mkEx(rest), exercise_id: id, superset_group: group,
@@ -92,14 +114,14 @@ describe('applyRestOnToggle in a superset', () => {
     expect(rest()).toEqual([0, 0, 75])
   })
   it('takes the seconds of the last member that has a set in an unequal final round', () => {
-    seedGroup([named(1, 30, 2, 1), named(2, 75, 1, 1)])
+    seedGroup([named(1, 30, 2, 1), named(2, 75, 1, 1), named(3, 60, 1, null)])
     applyRestOnToggle(0, 0)
     applyRestOnToggle(1, 0)
     applyRestOnToggle(0, 1)
     expect(rest()).toEqual([0, 1, 30])
   })
   it('falls back to the default when the source member has no rest of its own', () => {
-    seedGroup([named(1, 30, 1, 1), named(2, null, 1, 1)], { rest_enabled: true, rest_seconds_default: 120 })
+    seedGroup([named(1, 30, 1, 1), named(2, null, 1, 1), named(3, 60, 1, null)], { rest_enabled: true, rest_seconds_default: 120 })
     applyRestOnToggle(0, 0)
     applyRestOnToggle(1, 0)
     expect(rest()).toEqual([1, 0, 120])
@@ -118,12 +140,14 @@ describe('applyRestOnToggle in a superset', () => {
     expect(applyRestOnToggle(0, 0)).toBe(true)
     expect(rest()).toEqual([null, null, null])
   })
-  it('un-ticking a set of another round leaves the rest alone', () => {
+  it('the next set ends the round\'s rest, mid-round too', () => {
     seedGroup([named(1, 30, 2, 1), named(2, 75, 2, 1)])
     applyRestOnToggle(0, 0)
     applyRestOnToggle(1, 0)
     applyRestOnToggle(0, 1)
+    // The next set ends the rest; taking it back does not bring it here.
+    expect(rest()).toEqual([null, null, null])
     applyRestOnToggle(0, 1)
-    expect(rest()).toEqual([1, 0, 75])
+    expect(rest()).toEqual([null, null, null])
   })
 })

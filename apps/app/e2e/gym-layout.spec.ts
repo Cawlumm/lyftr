@@ -648,7 +648,7 @@ test.describe('reduced motion', () => {
     await openGym(page, 1280)
     await logButton(dialog(page)).click()
     await page.getByRole('button', { name: 'Shorten rest by 15 seconds' }).click()
-    await expect(dialog(page).getByText('Rested. Whenever you are ready.')).toBeVisible()
+    await expect(dialog(page).getByTestId('gym-rest-over')).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length)).toBe(0)
   })
 })

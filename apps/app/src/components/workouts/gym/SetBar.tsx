@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Image, Platform, Pressable, Text, View } from 'react-native'
 import Svg, { Ellipse } from 'react-native-svg'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
+import { removableSet, setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
 import { setOrdinalLabel } from '../SetOptionsSheet'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
-import { Plus } from '../../ui/icons'
+import { Minus, Plus } from '../../ui/icons'
 import { SoftEllipse } from '../../ui/SoftEllipse'
 import { Rod } from '../../ui/objects/steel'
 import { PLATE, STEEL } from '../../ui/objects/hues'
@@ -30,6 +30,9 @@ const PACKED = 13.4 / 44
 // Where the first plate stands, past the stop; and the room the bar's end and "+" take after the last.
 const LEAD = 26
 const END_ROOM = 64
+// With the minus before the "+": two targets and a little between them.
+const PAIR_STEP = TARGET + 4
+const PAIR_ROOM = END_ROOM + PAIR_STEP - 6
 const MOST_PITCH = 60
 
 // The bar and what stands on it, at a set's picture of 44 x 70, smaller on a short phone. `hole` is the
@@ -147,12 +150,14 @@ interface Props {
   onSelect: (step: Step) => void
   /** The "+" at the bar's end. */
   onAdd: () => void
+  /** The minus beside it, for the last set still to do. */
+  onRemove: (setIdx: number) => void
   /** The sets that are a new best, as "exIdx:setIdx": their plates stay cream. */
   bests: Set<string>
   closed?: Closed
 }
 
-export function SetBar({ rows, exIdx, current, editing, restingKey, landing, small, onSelect, onAdd, bests, closed }: Props) {
+export function SetBar({ rows, exIdx, current, editing, restingKey, landing, small, onSelect, onAdd, onRemove, bests, closed }: Props) {
   const { t } = useTranslation()
   const { isDark, accent } = useTheme()
   const { reduced } = useMotion()
@@ -162,18 +167,23 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const at = current ? steps.findIndex((s) => stepKey(s) === stepKey(current)) : -1
   const size = sizes(small)
   const { w, k, thick, top, height } = size
-  const add = (style: object) => (
+  const round = (id: string, label: string, Icon: typeof Plus, onPress: () => void, style: object) => (
     <Pressable
-      testID="gym-add-set"
-      onPress={onAdd}
+      testID={id}
+      onPress={onPress}
       accessibilityRole={WEB_BUTTON}
-      accessibilityLabel={t('workouts.active.addSet')}
+      accessibilityLabel={label}
       className={`h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}
       style={style}
     >
-      <Plus size={20} color={ink.quiet} strokeWidth={2.2} />
+      <Icon size={20} color={ink.quiet} strokeWidth={2.2} />
     </Pressable>
   )
+  const add = (style: object) => round('gym-add-set', t('workouts.active.addSet'), Plus, onAdd, style)
+  const sets = rows[exIdx]?.sets ?? []
+  const spare = removableSet(sets)
+  // Room for the pair is kept while there is more than one set, so the plates stay where they are.
+  const endRoom = sets.length > 1 ? PAIR_ROOM : END_ROOM
 
   const dip = useSharedValue(0)
   const seen = useRef(landing?.n)
@@ -248,7 +258,7 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     )
   }
 
-  const room = width - LEAD - END_ROOM
+  const room = width - LEAD - endRoom
   const n = Math.max(1, steps.length)
   const apart = steps.length <= APART && room / n >= TARGET
   const pictures: React.ReactNode[] = []
@@ -321,7 +331,8 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
         {pictures}
         <Cap small={small} left={end - 4 * k} />
         {targets}
-        {add({ position: 'absolute', left: Math.min(end + 6, width - TARGET), top: size.mid - TARGET / 2 })}
+        {spare >= 0 ? round('gym-remove-set', t('gym.set.removeLast', { set: setOrdinalLabel(t, setOrdinals(sets)[spare]) }), Minus, () => onRemove(spare), { position: 'absolute', left: Math.min(end + 6, width - TARGET - PAIR_STEP), top: size.mid - TARGET / 2 }) : null}
+        {add({ position: 'absolute', left: Math.min(end + 6 + (spare >= 0 ? PAIR_STEP : 0), width - TARGET), top: size.mid - TARGET / 2 })}
       </Animated.View>
     </View>
   )

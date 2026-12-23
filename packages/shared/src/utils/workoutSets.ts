@@ -58,6 +58,11 @@ export function cursorSet(sets: Tickable[]): number {
   return Math.max(0, sets.reduce((last, s, i) => (s.completed ? i : last), -1))
 }
 
+// The set a "remove" beside "add" takes: the last one still to do. -1 when there is none, or the
+// exercise would be left with no set.
+export const removableSet = (sets: Tickable[]): number =>
+  sets.length < 2 ? -1 : sets.reduce((last, s, i) => (s.completed ? last : i), -1)
+
 // The first exercise after `from` with something still to do, round to the start; -1 when none.
 export function nextOpenExercise(rows: { sets: Tickable[] }[], from = -1): number {
   const others = from < 0 ? rows.length : rows.length - 1

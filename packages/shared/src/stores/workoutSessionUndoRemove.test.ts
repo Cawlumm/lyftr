@@ -31,6 +31,20 @@ it('puts a removed done set back with Undo, and un-ticks no other', () => {
   expect(sets().map((s) => s.completed)).toEqual([true, false, false])
 })
 
+it('brings a removed set that was not done back with its numbers, stopwatch stopped', () => {
+  jest.useFakeTimers()
+  const { store, sets } = open(row(1, [set(), set({ actual_reps: 5, duration: 10 })]))
+  store.getState().startSetTimer(0, 1)
+  jest.advanceTimersByTime(3000)
+  store.getState().removeSet(0, 1)
+  expect(sets()).toHaveLength(1)
+  jest.advanceTimersByTime(60_000)
+  expect(store.getState().undoLast()).toEqual({ exIdx: 0, setIdx: 1, restored: true })
+  expect(sets()[1]).toMatchObject({ actual_reps: 5, duration: 13, completed: false })
+  expect(sets()[1].timer_started_at).toBeUndefined()
+  jest.useRealTimers()
+})
+
 it('writes a held grip at most once a second, and when it is let go', () => {
   jest.useFakeTimers()
   const { store, storage } = open(row(1, [set()]))

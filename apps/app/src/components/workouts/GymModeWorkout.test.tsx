@@ -409,7 +409,7 @@ describe('supersets', () => {
     useWorkoutSession.getState().completeSet(0, 0)
     useWorkoutSession.setState({ gymExIdx: 1, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    expect(screen.getByText('then rest')).toBeTruthy()
+    expect(screen.getByText('Rest 1:15')).toBeTruthy()
     expect(screen.getByLabelText(`Rest 1:15, then Bench Press · set 2`)).toBeTruthy()
     expect(screen.getByTestId('gym-plate-blue')).toBeTruthy()
     await view.unmount()

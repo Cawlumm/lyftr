@@ -731,15 +731,20 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       })
       const updated = { ...session, exercises }
       const out = session.exercises[exIdx]?.sets[setIdx]
-      if (out?.completed) {
+      // Kept for Undo, done or not: typed numbers come back with it. A running stopwatch is stopped.
+      if (out) {
         const id = uuidV4()
+        const { timer_started_at, ...stopped } = out
+        const kept = timer_started_at == null ? out : { ...stopped, duration: elapsedSeconds(timer_started_at, out.duration) }
         updated.logged = [...loggedIds(session).filter((logId) => logId !== out.log_id), id]
-        updated.removed = [...(session.removed ?? []), { id, exercise_id: session.exercises[exIdx].exercise_id, exIdx, setIdx, set: out }]
+        updated.removed = [...(session.removed ?? []), { id, exercise_id: session.exercises[exIdx].exercise_id, exIdx, setIdx, set: kept }]
       }
       saveLocal(updated)
-      // Removing a set shifts set indices, invalidating the positional restSetIdx — cancel
-      // the (ephemeral) rest rather than let it point at the wrong set.
-      set({ session: updated, ...CLEARED_REST })
+      // A running rest follows its set. It ends with that set, or with nothing left to rest for.
+      const { restExIdx, restSetIdx } = get()
+      const own = restExIdx === exIdx && restSetIdx != null
+      const over = (own && restSetIdx === setIdx) || nextOpenExercise(exercises) < 0
+      set({ session: updated, ...(over ? CLEARED_REST : own && restSetIdx > setIdx && { restSetIdx: restSetIdx - 1 }) })
     },
 
     addExercise: (ex) => {
