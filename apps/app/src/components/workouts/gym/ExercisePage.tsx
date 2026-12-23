@@ -250,6 +250,9 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   // looked at.
   const moveRef = useRef<(direction: 1 | -1) => void>(() => {})
   const swipe = useSwipe((direction) => moveRef.current(direction))
+  const room = useRef({ seen: 0, content: 0 })
+  const [fits, setFits] = useState(true)
+  const measure = () => setFits(room.current.content <= room.current.seen + 1)
   // Set below, once there is a row to log: hooks come before the early return.
   const pressRef = useRef<() => void>(() => {})
   // A tick in the list asks its own row's field, also where the plate stands beside it.
@@ -757,7 +760,15 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
         accessibilityElementsHidden={howTo}
         importantForAccessibility={howTo ? 'no-hide-descendants' : 'auto'}
       >
-      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        className="flex-1"
+        // With nothing to scroll the plate's shadow may fall past the edge instead of ending in a line.
+        style={fits ? { overflow: 'visible' } : undefined}
+        onLayout={(e) => { room.current.seen = e.nativeEvent.layout.height; measure() }}
+        onContentSizeChange={(_w, h) => { room.current.content = h; measure() }}
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }}
+        keyboardShouldPersistTaps="handled"
+      >
         {typing ? null : (
           <SetBar
             rows={rows}
