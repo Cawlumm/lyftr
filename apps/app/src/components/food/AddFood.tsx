@@ -320,13 +320,13 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
               <View className="min-h-12 flex-row items-center gap-1 pt-1">
                 <View className="-ml-2"><IconButton icon={ArrowLeft} label={t('common.goBack')} onPress={done} variant="ghost" size="md" /></View>
                 <Menu
-                  label={`${t('food.add.addTo', { meal: mealLabel(meal) })}, ${t('food.entry.meal')}`}
+                  label={`${t(`food.add.addTo.${meal}`)}, ${t('food.entry.meal')}`}
                   title={t('food.entry.meal')}
                   className="min-h-11 flex-row items-center px-1"
                   items={MEALS.map((m) => ({ label: mealLabel(m), onSelect: () => setMeal(m) }))}
                 >
                   <View className="flex-row items-center gap-1">
-                    <AppText variant="heading" className="shrink">{t('food.add.addTo', { meal: mealLabel(meal) })}</AppText>
+                    <AppText variant="heading" className="shrink">{t(`food.add.addTo.${meal}`)}</AppText>
                     <ChevronDown size={18} color={colors.txPrimary} />
                   </View>
                 </Menu>

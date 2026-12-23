@@ -217,7 +217,7 @@ it('the sheet: photo large with its credit, the rest one tap away', async () => 
   keep({ usual: [{ ...food('Yogurt', 90), protein: 16, barcode: '0894700010137', serving_quantity: 170, serving_unit: 'g', image_url: 'https://images.openfoodfacts.org/y.jpg' }] })
   await render(<AddFood />)
   await fireEvent.press(screen.getByTestId('food-result'))
-  expect(screen.getAllByTestId('food-photo', { includeHiddenElements: true })).toHaveLength(2)
+  expect(screen.getAllByTestId('food-photo', { includeHiddenElements: true })).toHaveLength(3)
   expect(screen.queryByText('Fat')).toBeNull()
   await fireEvent.press(screen.getByRole('button', { name: '90 kcal, 16 g protein. All the figures' }))
   expect(screen.getByText('Fat')).toBeTruthy()
@@ -226,4 +226,24 @@ it('the sheet: photo large with its credit, the rest one tap away', async () => 
   await fireEvent.press(screen.getByRole('button', { name: /, today$/ }))
   expect(screen.getByText('Lunch')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Add Yogurt to favorites' })).toBeTruthy()
+})
+
+const PHOTO = 'https://images.openfoodfacts.org/images/products/000/000/000/0001/front_en.3.400.jpg'
+const SMALL = PHOTO.replace('.400.', '.200.')
+
+it('shows the small photo already loaded while the large one comes', async () => {
+  keep({ usual: [{ ...food('Oats', 420), image_url: PHOTO }] })
+  await render(<AddFood />)
+  await fireEvent.press(screen.getByTestId('food-result'))
+  const shown = screen.getAllByTestId('food-photo', { includeHiddenElements: true }).map((i) => i.props.source.uri)
+  // The row's, the same small one in the sheet, and the large one over it.
+  expect(shown).toEqual([SMALL, SMALL, PHOTO])
+})
+
+it('puts a meal into a Spanish sentence with its article', async () => {
+  await i18n.changeLanguage('es')
+  expect((['breakfast', 'lunch', 'dinner', 'snacks'] as const).map((m) => i18n.t(`food.add.addTo.${m}`))).toEqual(['Añadir al desayuno', 'Añadir al almuerzo', 'Añadir a la cena', 'Añadir a los snacks'])
+  expect(i18n.t('food.day.copyMeal.dinner')).toBe('Copiar la cena a hoy')
+  await i18n.changeLanguage('en')
+  expect(i18n.t('food.add.addTo.dinner')).toBe('Add to Dinner')
 })

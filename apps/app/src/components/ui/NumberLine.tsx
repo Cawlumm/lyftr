@@ -21,6 +21,8 @@ export const HOLD = { delay: 380, every: 95, fast: 45, after: 12 } as const
 const DIGIT = 0.62
 // What stays clear inside each side of a window.
 const FRAME_AIR = 13
+// What stays clear between a long unit and the minus or plus.
+const UNIT_AIR = 8
 
 /** A thing the number stands in the window of, such as a scale: its picture at the size shown,
  *  where the window is, and how far down it the minus and plus sit. */
@@ -95,7 +97,7 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
   const shown = text
   const framed = !!frame
   // A window has a frame for the unit to run into.
-  const free = room - (stacked ? 0 : unitWidth * 2) - (framed ? FRAME_AIR * 2 : 0)
+  const free = room - (stacked ? 0 : unitWidth * 2) - (framed ? FRAME_AIR * 2 : stacked ? 0 : UNIT_AIR * 2)
   const fit = room > 0 && free > 0 ? Math.min(size, Math.floor(free / (Math.max(1, shown.length) * DIGIT))) : size
 
   const step = (direction: 1 | -1, held: boolean) => {

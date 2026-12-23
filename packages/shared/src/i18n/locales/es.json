@@ -447,7 +447,9 @@
     },
     "duration": {
       "seconds": "{{value}} s",
-      "minutes": "{{value}} min"
+      "minutes": "{{value}} min",
+      "hours": "{{value}}h",
+      "hoursAndMinutes": "{{h}}h {{m}}"
     },
     "close": "Cerrar",
     "dateFormat": {
@@ -1190,7 +1192,12 @@
       "mealOpen": "{{meal}}, nada todavía. Añadir comida",
       "addFood": "Añadir comida",
       "copyDay": "Copiar todo el día a hoy",
-      "copyMeal": "Copiar {{meal}} a hoy",
+      "copyMeal": {
+        "breakfast": "Copiar el desayuno a hoy",
+        "lunch": "Copiar el almuerzo a hoy",
+        "dinner": "Copiar la cena a hoy",
+        "snacks": "Copiar los snacks a hoy"
+      },
       "gramsProtein": "g de proteína",
       "gramsCarbs": "g de carbos",
       "gramsFat": "g de grasa",
@@ -1206,13 +1213,23 @@
       "again": "{{name}} otra vez",
       "againMore": "{{name}} +{{count}} otra vez",
       "addMore": "Añadir más",
-      "addMoreTo": "Añadir más a {{meal}}",
+      "addMoreTo": {
+        "breakfast": "Añadir más al desayuno",
+        "lunch": "Añadir más al almuerzo",
+        "dinner": "Añadir más a la cena",
+        "snacks": "Añadir más a los snacks"
+      },
       "copyToToday": "Copiar a hoy"
     },
     "add": {
       "line": "{{amount}}, {{kcal}} kcal",
       "placeholder": "Comida, marca o calorías",
-      "addTo": "Añadir a {{meal}}",
+      "addTo": {
+        "breakfast": "Añadir al desayuno",
+        "lunch": "Añadir al almuerzo",
+        "dinner": "Añadir a la cena",
+        "snacks": "Añadir a los snacks"
+      },
       "take": "Elegir {{name}}",
       "list": {
         "favorites": "Favoritos",
@@ -1452,7 +1469,13 @@
       },
       "howToAll": "Ver todos los pasos",
       "howToAllLabel": "Ver todos los pasos, {{name}}",
-      "removeSetLast": "Quitar serie"
+      "removeSetLast": "Quitar serie",
+      "leftOpen": {
+        "ended": "Terminaste: {{time}}, {{minutes}} min.",
+        "countNow": "Contar hasta ahora",
+        "counting": "Contando hasta ahora, {{minutes}} min.",
+        "stop": "Terminar en {{time}}"
+      }
     },
     "reorder": {
       "title": "Reordenar ejercicios",

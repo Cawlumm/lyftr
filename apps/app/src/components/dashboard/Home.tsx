@@ -49,6 +49,8 @@ const livePlates = (s: ReturnType<typeof useWorkoutSession.getState>) =>
     }).join(',')
     : null
 
+const asPlan = (next: HomeNext) => (next.kind === 'plan' ? next : null)
+
 // The live button's clock ticks on its own.
 function useBackTo(name: string | null): string {
   const { t } = useTranslation()
@@ -180,7 +182,7 @@ export function Home() {
   }
   const days = rackWeek({
     today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, live: liveSets,
-    plan: next.kind === 'plan' ? next : null,
+    plan: asPlan(next),
   })
 
   // Today's plates fall on when there are more of them than Home last drew: a workout just finished.
@@ -192,8 +194,12 @@ export function Home() {
     if (loaded) seen.current = todayDone
   }, [loaded, todayDone])
   if (loaded && seen.current !== null && todayDone > seen.current && !reduced) drop.current = true
-  // For the page after a workout, which may have no signal to ask again. A running workout's peg is not kept.
-  const week = !loaded || data.error || liveSets ? '' : JSON.stringify(days)
+  // For the page after a workout, which may have no signal to ask again.
+  // A running workout is left out of what is kept: the rest of the week still belongs there.
+  const week = !loaded || data.error ? '' : JSON.stringify(!liveSets ? days : rackWeek({
+    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week,
+    plan: asPlan(homeNext({ sessionName: null, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })),
+  }))
   useEffect(() => {
     if (week && userId !== undefined) void keepWeek({ user_id: userId, server_url: serverUrl }, JSON.parse(week))
   }, [week, userId, serverUrl])

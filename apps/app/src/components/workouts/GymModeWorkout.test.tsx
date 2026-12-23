@@ -321,6 +321,50 @@ describe('top bar', () => {
   })
 })
 
+describe('a workout left open', () => {
+  const MINUTE = 60_000
+  afterEach(() => { jest.restoreAllMocks() })
+  // Started yesterday evening, last set ticked 52 minutes in, finished now.
+  const stale = (done: boolean) => {
+    useWorkoutSession.getState().clearRest()
+    const s = session()
+    const start = Date.now() - 19 * 60 * MINUTE
+    const last = start + 50.5 * MINUTE
+    useWorkoutSession.setState({ session: { ...s, started_at: new Date(start).toISOString(), exercises: [{ ...s.exercises[0], sets: s.exercises[0].sets.map((set) => ({ ...set, completed: done || set.set_number === 1, ...((done || set.set_number === 1) && { done_at: last }) })) }] } })
+    return last + 90_000
+  }
+  const finish = async () => {
+    const spy = jest.spyOn(finishModule, 'finishWorkout').mockResolvedValue('saved')
+    await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText('Finish'))
+    return spy
+  }
+
+  it('offers the end of the last set and its rest, and saves that', async () => {
+    const end = stale(false)
+    const spy = await finish()
+    expect(screen.getByText(/^You were done at .*, 52 min\.$/)).toBeTruthy()
+    await fireEvent.press(screen.getAllByText('Finish').at(-1)!)
+    expect(spy).toHaveBeenCalledWith(end)
+    expect(useWorkoutSession.getState().buildPayload(end).duration).toBe(52 * 60)
+  })
+
+  it('asks before saving when every set is done, and can count until now', async () => {
+    stale(true)
+    const spy = await finish()
+    expect(spy).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByRole('button', { name: 'Count until now' }))
+    expect(screen.getByText('Counting until now, 1,140 min.')).toBeTruthy()
+    await fireEvent.press(screen.getAllByText('Finish').at(-1)!)
+    expect(spy).toHaveBeenCalledWith(undefined)
+  })
+
+  it('says nothing of it for a workout still going', async () => {
+    await finish()
+    expect(screen.queryByTestId('finish-left-open')).toBeNull()
+  })
+})
+
 describe('Finish sheet', () => {
   const setCompleted = (done: boolean[]) => {
     const s = session()

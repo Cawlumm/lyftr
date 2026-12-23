@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Redirect, router } from 'expo-router'
-import { countParams, daysBetween, formatNumber, suggestNextDay, todayStr, upcomingDayLabel, useTranslation } from '@lyftr/shared'
-import { client, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
+import { countParams, daysBetween, formatNumber, suggestNextDay, todayStr, upcomingDayLabel, useTranslation, type Workout } from '@lyftr/shared'
+import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFinished, type Finished } from '../../lib/finished'
 import { useTheme } from '../../theme/useTheme'
@@ -13,7 +13,9 @@ import { PRESS, interactive } from '../ui/interaction'
 import { Arrive, LayerContext, type Layer } from '../ui/Arrive'
 import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLift'
 import { Rack, rackSize } from '../dashboard/Rack'
-import { nextWhen } from '../dashboard/week'
+import { nextWhen, rackWeek } from '../dashboard/week'
+import { filledWeek } from '../../lib/weekOnPhone'
+import { pendingAsWorkout } from '../../lib/pendingUploads'
 import { useGymMotion } from './gym/moments'
 
 // Plates stay plates down to here; a page still too long scrolls.
@@ -44,6 +46,7 @@ function Page({ finish }: { finish: Finished }) {
   const { less } = useGymMotion()
   const { height } = useWindowDimensions()
   const bests = useBestCount(finish)
+  const week = useWholeWeek(finish)
   const { first, name } = finish
   const rested = daysBetween(finish.day, next) > 1
 
@@ -101,14 +104,14 @@ function Page({ finish }: { finish: Finished }) {
             <View className="mt-5 flex-row border-y border-surface-border py-3.5">
               {first || bests === null ? <Stat value={formatNumber(exercises)} label={t('workouts.finished.exercises', { count: exercises })} /> : null}
               <Stat value={formatNumber(sets)} label={t('workouts.finished.sets', { count: sets })} />
-              <Stat value={minutes > 0 ? formatNumber(minutes) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
+              <Stat value={minutes > 0 ? formatNumber(minutes, { decimals: 0, grouped: true }) : t('workouts.finished.underOne')} label={t('workouts.finished.minutes', { count: Math.max(1, minutes) })} />
               {!first && bests !== null ? <Stat value={formatNumber(bests)} label={t('workouts.finished.bests', { count: bests })} /> : null}
             </View>
           </Driven></Arrive>
           <Arrive at={2}><Driven drive={drive} share={0.5}>
             {!first ? (
               <View className="mt-5">
-                <Rack days={finish.week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={{ height: full.height - shrink, stack: full.stack - shrink }} drop={!less} />
+                <Rack days={week.map((d) => (d.day === finish.day ? { ...d, queued, workoutId: undefined } : d))} today={finish.day} size={{ height: full.height - shrink, stack: full.stack - shrink }} drop={!less} />
               </View>
             ) : next ? (
               <View className={`${CARD} mt-3.5 p-4`} testID="finish-next">
@@ -163,6 +166,30 @@ function useBestCount(finish: Finished): number | null {
     return () => { gone = true }
   }, [id, finish.first])
   return answer ?? finish.bests
+}
+
+// The rack opens as the phone held it, then takes what the server and the queue have of that week:
+// the phone may hold none, right after signing in. Plates only come, into pegs already standing.
+function useWholeWeek(finish: Finished) {
+  const [week, setWeek] = useState(finish.week)
+  const day = finish.day
+  useEffect(() => {
+    let gone = false
+    const fill = (listed: Workout[]) => {
+      if (gone) return
+      const serverUrl = useServerStore.getState().serverUrl
+      const userId = useAuthStore.getState().user?.id
+      const starts = new Set(listed.map((w) => Date.parse(w.started_at)))
+      const queued = useWorkoutOutbox.getState().entries
+        .filter((e) => e.server_url === serverUrl && e.user_id === userId && !starts.has(Date.parse(String(e.payload.started_at))))
+        .map(pendingAsWorkout)
+      setWeek((held) => filledWeek(held, rackWeek({ today: day, listed, queued, plan: null })))
+    }
+    // With no answer, what waits on the phone still counts.
+    client.workoutAPI.list({ limit: 84 }).then((ws) => fill(Array.isArray(ws) ? ws : []), () => fill([]))
+    return () => { gone = true }
+  }, [day])
+  return week
 }
 
 // After every finished workout: what was done, the week with it on, and what comes next. All of it was

@@ -110,6 +110,15 @@ export function formatElapsed(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
+// The same in a few characters, for a place as small as the round button: from an hour on the
+// seconds go, and from ten hours the minutes too.
+export function formatElapsedShort(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  if (h === 0) return formatElapsed(seconds)
+  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')
+  return h < 10 ? i18n.t('common.duration.hoursAndMinutes', { h, m }) : i18n.t('common.duration.hours', { value: h })
+}
+
 // Rest interval as a compact label: whole minutes collapse to "2m", anything else
 // stays in seconds ("90s"). Shown on program and workout set rows.
 export const restLabel = (s: number): string =>

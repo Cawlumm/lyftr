@@ -46,12 +46,17 @@ interface Props {
 // A product's photo, large. The felt thing holds the place until it comes, and stays if it never does.
 function Picture({ food, full, onLoad }: { food: FoodPortion; full: number; onLoad: () => void }) {
   const [loaded, setLoaded] = useState(false)
+  const shown = () => { setLoaded(true); onLoad() }
   if (!food.image_url) return <FoodContainer food={served(food)} full={full} />
   return (
     <View className="h-[104px] w-[104px] items-center justify-center self-center">
       {loaded ? null : <FoodContainer food={served(food)} full={full} />}
+      {/* The small one the list already has stands until the large one is in. */}
       <View className="absolute">
-        <FoodPhoto src={food.image_url} size={104} large onLoad={() => { setLoaded(true); onLoad() }} />
+        <FoodPhoto src={food.image_url} size={104} onLoad={shown} />
+      </View>
+      <View className="absolute">
+        <FoodPhoto src={food.image_url} size={104} large onLoad={shown} />
       </View>
     </View>
   )
@@ -230,7 +235,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
       {save.error || drop.error ? <AppText variant="caption" color="error" accessibilityRole="alert" className="px-[22px] pt-3">{save.error ?? drop.error}</AppText> : null}
       <PadFoot
         pad={pad}
-        title={target?.editing ? t('common.save') : t('food.add.addTo', { meal: mealLabel(meal) })}
+        title={target?.editing ? t('common.save') : t(`food.add.addTo.${meal}`)}
         onPress={() => { void save.run() }}
         loading={save.busy}
         disabled={servings <= 0 || amount.overLimit}

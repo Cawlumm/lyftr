@@ -30,3 +30,12 @@ export const withFinished = (week: RackDay[], day: string, groups: number[]): Ra
     if (d.day !== day) return d.how === 'plan' ? { ...d, how: 'later' } : d
     return { day, how: 'done', groups: [...(d.how === 'done' ? d.groups : []), ...groups] }
   })
+
+const platesDone = (d: RackDay) => (d.how === 'done' ? d.groups.reduce((a, b) => a + b, 0) : 0)
+
+/** The week with what a fuller reading has of its days. A day never loses a plate to it. */
+export const filledWeek = (week: RackDay[], fuller: RackDay[]): RackDay[] =>
+  week.map((d) => {
+    const f = fuller.find((x) => x.day === d.day)
+    return f && f.how === 'done' && platesDone(f) >= platesDone(d) ? f : d
+  })
