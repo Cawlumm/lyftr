@@ -19,7 +19,7 @@ export const HOLD = { delay: 380, every: 95, fast: 45, after: 12 } as const
 // A digit of the display face against its size, for making a long number fit.
 const DIGIT = 0.62
 // What stays clear inside each side of a window.
-const FRAME_AIR = 6
+const FRAME_AIR = 13
 
 // A keyboard to type on and a screen reader both get an ordinary field, without our keys.
 function useOwnKeys() {
