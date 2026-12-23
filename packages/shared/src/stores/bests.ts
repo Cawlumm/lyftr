@@ -3,6 +3,7 @@ import * as types from '../types'
 import { StorageAdapter } from '../storage'
 import type { LyftrClient } from '../client'
 import { todayStr } from '../utils/dateUtils'
+import { i18n } from '../i18n'
 import { isRecord } from './workoutSession'
 
 // Every exercise's best sets really lifted (GET /stats/bests), kept on the phone so a screen draws
@@ -37,6 +38,8 @@ export function createBestsStore(client: LyftrClient, storage: StorageAdapter, o
   let triedAt = 0
   // The day the held answer was asked for: its windows move with the date.
   let day = ''
+  // The language it was asked in: the names come translated.
+  let language: string | undefined
   let restoring: Promise<void> | null = null
   let reading: Promise<void> | null = null
   let writing: Promise<unknown> = Promise.resolve()
@@ -65,6 +68,7 @@ export function createBestsStore(client: LyftrClient, storage: StorageAdapter, o
       const from = version
       const asked = todayStr()
       triedAt = Date.now()
+      language = i18n.resolvedLanguage
       const run: Promise<void> = (async () => {
         try {
           const answer = await client.statsAPI.bests(asked)
@@ -108,7 +112,8 @@ export function createBestsStore(client: LyftrClient, storage: StorageAdapter, o
         if (!owner) return
         await restore(owner)
         const now = Date.now()
-        if ((now - readAt < READ_AGAIN_MS && day === todayStr()) || now - triedAt < RETRY_MS) return
+        const fresh = (now - readAt < READ_AGAIN_MS && day === todayStr()) || now - triedAt < RETRY_MS
+        if (fresh && language === i18n.resolvedLanguage) return
         await read()
       },
 

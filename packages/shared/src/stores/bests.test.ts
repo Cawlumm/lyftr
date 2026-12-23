@@ -1,4 +1,5 @@
 import { createClient } from '../client'
+import { i18n } from '../i18n'
 import type { StorageAdapter } from '../storage'
 import type { ExerciseBests, SessionOwner } from '../types'
 import { BESTS_KEY, createBestsStore } from './bests'
@@ -44,6 +45,20 @@ describe('bests store', () => {
     store.getState().changed()
     await flush()
     expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again in another language, whose names it does not hold', async () => {
+    const { store, read } = setup()
+    await store.getState().sync()
+    await i18n.changeLanguage('es')
+    try {
+      await store.getState().sync()
+      expect(read).toHaveBeenCalledTimes(2)
+      await store.getState().sync()
+      expect(read).toHaveBeenCalledTimes(2)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('takes nobody else\'s answer or copy', async () => {
