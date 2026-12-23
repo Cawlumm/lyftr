@@ -138,3 +138,11 @@ it('draws a longer number smaller, so it is not cut', async () => {
   await view.rerender(plate({ value: { weight: 260255, reps: 6 }, unit: 'lbs' }))
   expect(size()).toBeLessThan(five)
 })
+
+it('shows a dash and says added for no weight on top of the body, not a word to fill in', async () => {
+  const view = await render(plate({ added: true, unit: 'lb' }))
+  expect(screen.getByText('added lb')).toBeTruthy()
+  expect(screen.getByLabelText('Weight').props.placeholder).toBe('–')
+  await view.rerender(plate({ unit: 'lb' }))
+  expect(screen.getByLabelText('Weight').props.placeholder).toBe('Add')
+})

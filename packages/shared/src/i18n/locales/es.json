@@ -1378,7 +1378,7 @@
       },
       "setProgress": "{{done}}/{{total}} series",
       "notes": {
-        "placeholderMobile": "+ Agregar nota…",
+        "placeholderMobile": "Agregar una nota",
         "label": "Notas, {{name}}"
       },
       "completeSet": "Completar {{set}}, {{name}}",
@@ -1387,7 +1387,6 @@
       "weightLabel": "Peso, {{set}}, {{name}}",
       "addSet": "Agregar serie",
       "addExercise": "Agregar ejercicio",
-      "cancelWorkout": "Cancelar entrenamiento",
       "saveFailed": "No se pudo guardar el entrenamiento",
       "keepGoing": "Seguir entrenando",
       "finishConfirm": {
@@ -1668,6 +1667,10 @@
     },
     "plate": {
       "add": "Peso",
+      "setOf": "Serie {{n}} de {{total}}",
+      "startSet": "Empezar serie {{n}}",
+      "startWarmup": "Empezar calentamiento",
+      "added": "{{unit}} extra",
       "setDone": "Serie {{n}} hecha",
       "warmupDone": "Calentamiento hecho",
       "tagDone": "{{tag}} hecha",
@@ -1681,7 +1684,6 @@
       "enterWeight": "Escribir el peso",
       "noWeight": "Anotar sin peso",
       "undo": "Deshacer",
-      "addSet": "Serie",
       "howTo": "Técnica",
       "notDone": "Sin hacer",
       "warmup": "Calent.",
@@ -1702,16 +1704,13 @@
       "then": "luego {{name}}",
       "thenRest": "luego descanso",
       "undone": "{{set}} de {{name}} deshecha",
-      "swap": "Cambiar",
       "enterReps": "Escribe las repeticiones",
       "logged": "{{set}} registrada: {{values}}",
       "restored": "{{set}} de {{name}} recuperada"
     },
     "view": {
       "list": "Ver como lista",
-      "plate": "Ver serie por serie",
-      "short": "Lista",
-      "plateShort": "Disco"
+      "plate": "Ver serie por serie"
     },
     "best": {
       "title": "Tu mejor marca",
@@ -1736,7 +1735,7 @@
       "addSet": "Agregar serie, {{name}}",
       "reps": "reps",
       "lastTime": "última vez {{value}}",
-      "jump": "{{name}}, todos los ejercicios",
+      "backTo": "Volver a {{name}}",
       "removed": "{{name}} quitado",
       "more": "Más, {{name}}"
     }

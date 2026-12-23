@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Image, Platform, Pressable, Text, View } from 'react-native'
+import Svg, { Ellipse } from 'react-native-svg'
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { setOrdinals, useTranslation, type ActiveSessionExercise } from '@lyftr/shared'
 import { setOrdinalLabel } from '../SetOptionsSheet'
-import { WEB_BUTTON } from '../../ui/interaction'
-import { PLATE } from '../../ui/objects/hues'
+import { WEB_BUTTON, interactive } from '../../ui/interaction'
+import { Plus } from '../../ui/icons'
+import { SoftEllipse } from '../../ui/SoftEllipse'
+import { Rod } from '../../ui/objects/steel'
+import { PLATE, STEEL } from '../../ui/objects/hues'
 import { useMotion } from '../../../lib/useMotion'
 import { useTheme } from '../../../theme/useTheme'
 import { GYM_MOMENT, GYM_SET as M } from '../../../theme/lyftrMotion'
@@ -19,45 +23,93 @@ const web = Platform.OS === 'web'
 // Up to this many plates stand apart; more are pushed together, as on a real bar.
 const APART = 6
 const TARGET = 44
-// A set's picture: 44 x 70, smaller on a short phone.
-const plate = (small: boolean) => (small ? { w: 32, h: 51 } : { w: 44, h: 70 })
-// Plates pushed together stand this far apart, share of a full-size one.
+// Plates of a finished exercise stand this far apart, share of a full-size one.
 const PACKED = 13.4 / 44
+// Where the first plate stands, past the stop; and the room the bar's end and "+" take after the last.
+const LEAD = 26
+const END_ROOM = 64
+const MOST_PITCH = 60
 
-// A plate that has just been logged drops onto the bar, or for a moment worth marking flies to it from
-// the big plate. It is already there for everything but the eye.
-function Edge({ source, arrive, small, left }: { source: number; arrive?: 'drop' | 'fly'; small: boolean; left?: number }) {
+// The bar and what stands on it, at a set's picture of 44 x 70, smaller on a short phone. `hole` is the
+// plate's hole from the picture's left, where the bar comes out.
+const sizes = (small: boolean) => {
+  const w = small ? 32 : 44
+  const h = small ? 51 : 70
+  const k = w / 44
+  const thick = small ? 7 : 9
+  // The middle of the bar.
+  const mid = h / 2 + 0.5
+  return { w, h, k, thick, mid, top: mid - thick / 2, hole: 28 * k, height: small ? 58 : 78 }
+}
+
+// A plate threaded on the bar: the bar runs behind its left side, comes out of its hole and goes on
+// over its face, so no hole shows. `arrive`: it has just been logged and drops onto the bar, or for a
+// moment worth marking flies to it from the big plate. It is already there for everything but the eye.
+function Threaded({ source, small, arrive }: { source: number; small: boolean; arrive?: 'drop' | 'fly' }) {
   const { reduced } = useMotion()
   const fall = useSharedValue(0)
   useEffect(() => {
     if (!arrive || reduced) return
     fall.value = 1
     fall.value = withTiming(0, { duration: arrive === 'fly' ? M.flightMs : M.dropMs })
-    // Only as it mounts: a later logging is another plate's.
+    // Only as it mounts or lands: a later logging is another plate's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [arrive])
   const fly = arrive === 'fly'
   const style = useAnimatedStyle(() => (fly
     ? { transform: [{ translateY: M.flightPx * fall.value }, { scale: 1 + M.flightGrow * fall.value }] }
     : { transform: [{ translateY: -M.dropPx * fall.value }], opacity: 1 - 0.6 * fall.value }))
-  const { w, h } = plate(small)
+  const { w, h, k, thick, top, hole } = sizes(small)
+  const from = hole - 2.5 * k
   return (
-    <Animated.View style={[{ position: 'absolute', top: 0, left: left ?? '50%', marginLeft: -w / 2, width: w, height: h }, style]}>
-      <Image source={source} style={{ width: w, height: h }} />
-    </Animated.View>
+    <>
+      <SoftEllipse width={24 * k} height={7 * k} color="#05142D" opacity={0.4} style={{ left: 25 * k, top: top + thick }} />
+      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: w, height: h }, style]}>
+        <Image source={source} style={{ width: w, height: h }} />
+      </Animated.View>
+      <Rod testID="gym-set-through" style={{ left: from, width: w + 2 - from, top, height: thick, borderTopLeftRadius: thick / 2, borderBottomLeftRadius: thick / 2, boxShadow: '-1.5px 1.5px 2px -1px rgba(5,20,45,0.55)' }} />
+    </>
   )
 }
 
-// A set still to do: the same plate, pale by day and without light by night.
-function Planned({ small, left }: { small: boolean; left?: number }) {
+// A set still to do: a small ring on the bar.
+function Pip({ small, room }: { small: boolean; room: number }) {
   const { isDark } = useTheme()
-  const { w, h } = plate(small)
-  return <Image testID="gym-set-planned" source={SET[isDark ? 'night' : 'pale']} style={{ position: 'absolute', top: 0, left: left ?? '50%', marginLeft: -w / 2, width: w, height: h }} />
+  const steel = STEEL[isDark ? 'dark' : 'light']
+  const { k, mid, w } = sizes(small)
+  const d = Math.max(8, Math.min(15 * Math.max(0.8, k), room - 2))
+  return <View testID="gym-set-planned" style={{ position: 'absolute', left: (w - d) / 2 - k / 2, top: mid - d / 2, width: d, height: d, borderRadius: d / 2, borderWidth: d / 5, borderColor: steel.body, backgroundColor: steel.pip }} />
+}
+
+// Around the one set the big plate is about: empty until it is done.
+function Oval({ small }: { small: boolean }) {
+  const { isDark } = useTheme()
+  const theme = isDark ? 'dark' : 'light'
+  const { k, h } = sizes(small)
+  const width = 37 * k
+  const height = h + 1
+  return (
+    <View testID="gym-set-ring" pointerEvents="none" style={{ position: 'absolute', top: 0, left: 3 * k, width, height }}>
+      <Svg width={width} height={height}>
+        <Ellipse cx={width / 2} cy={height / 2} rx={(width - 2.25) / 2} ry={(height - 2.25) / 2} stroke={PLATE[theme].on} strokeWidth={2.25} fill={STEEL[theme].spot} />
+      </Svg>
+    </View>
+  )
+}
+
+// The stop at the bar's left end and the cap at its right.
+function Stop({ small }: { small: boolean }) {
+  const { k, mid } = sizes(small)
+  return <Rod stops={[0, 0.14, 0.34, 0.6, 1]} style={{ left: 6 * k, top: mid - 15.5 * k, width: 11 * k, height: 31 * k, borderRadius: 5 * k }} />
+}
+function Cap({ small, left }: { small: boolean; left: number }) {
+  const { k, mid } = sizes(small)
+  return <Rod style={{ left, top: mid - 6 * k, width: 7 * k, height: 12 * k, borderRadius: 3.5 * k }} />
 }
 
 // A plate of a finished exercise slides up to its neighbour: the bar closes up.
-function Closing({ source, from, to, small, still, delay }: { source: number; from: number; to: number; small: boolean; still: boolean; delay: number }) {
-  const { w, h } = plate(small)
+function Closing({ from, to, small, still, delay, children }: { from: number; to: number; small: boolean; still: boolean; delay: number; children: React.ReactNode }) {
+  const { w, h } = sizes(small)
   const off = useSharedValue(still ? 0 : from - to)
   useEffect(() => {
     if (still) return
@@ -66,11 +118,7 @@ function Closing({ source, from, to, small, still, delay }: { source: number; fr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: off.value }] }))
-  return (
-    <Animated.View style={[{ position: 'absolute', top: 0, left: to, width: w, height: h }, style]}>
-      <Image source={source} style={{ width: w, height: h }} />
-    </Animated.View>
-  )
+  return <Animated.View style={[{ position: 'absolute', top: 0, left: to, width: w, height: h }, style]}>{children}</Animated.View>
 }
 
 /** A finished exercise in place of its plates, with what it came to. */
@@ -85,16 +133,6 @@ export interface Closed {
   onOpen: () => void
 }
 
-// Around the one set the big plate is about.
-function Ring({ width, small }: { width: number; small: boolean }) {
-  const { isDark } = useTheme()
-  const h = plate(small).h
-  return <View testID="gym-set-ring" style={{ position: 'absolute', top: -2, height: h + 4, left: width / 2 - 18, width: 36, borderRadius: 15, borderWidth: 2.5, borderColor: PLATE[isDark ? 'dark' : 'light'].on }} />
-}
-
-// Set on the group, not on each plate, or they would show through each other.
-const PLANNED_OPACITY = { light: 0.9, dark: 1 }
-
 interface Props {
   rows: ActiveSessionExercise[]
   exIdx: number
@@ -105,12 +143,14 @@ interface Props {
   landing: Landing | null
   small: boolean
   onSelect: (step: Step) => void
+  /** The "+" at the bar's end. */
+  onAdd: () => void
   /** The sets that are a new best, as "exIdx:setIdx": their plates stay cream. */
   bests: Set<string>
   closed?: Closed
 }
 
-export function SetBar({ rows, exIdx, current, editing, restingKey, landing, small, onSelect, bests, closed }: Props) {
+export function SetBar({ rows, exIdx, current, editing, restingKey, landing, small, onSelect, onAdd, bests, closed }: Props) {
   const { t } = useTranslation()
   const { isDark, accent } = useTheme()
   const { reduced } = useMotion()
@@ -118,6 +158,8 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
   const [width, setWidth] = useState(360)
   const steps = barSteps(rows, exIdx)
   const at = current ? steps.findIndex((s) => stepKey(s) === stepKey(current)) : -1
+  const size = sizes(small)
+  const { w, k, thick, top, height } = size
 
   const dip = useSharedValue(0)
   useEffect(() => {
@@ -127,15 +169,10 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     // Only a new logging moves it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landing?.n])
-  const rod = useAnimatedStyle(() => ({ transform: [{ translateY: dip.value }] }))
+  const dipped = useAnimatedStyle(() => ({ transform: [{ translateY: dip.value }] }))
 
   const set = (s: Step) => rows[s.exIdx].sets[s.setIdx]
   const source = (s: Step) => SET[bests.has(stepKey(s)) ? 'cream' : plateColour(rows, s.exIdx, set(s).is_warmup)]
-  const planned = PLANNED_OPACITY[isDark ? 'dark' : 'light']
-  const shortName = (s: Step) => {
-    const o = setOrdinals(rows[s.exIdx].sets)[s.setIdx]
-    return o.warmup ? t('workouts.set.warmupShort') : `${memberTag(rows, s.exIdx) ?? ''}${o.ordinal}`
-  }
   const spoken = (s: Step) => {
     const name = setOrdinalLabel(t, setOrdinals(rows[s.exIdx].sets)[s.setIdx])
     const key = set(s).completed
@@ -144,44 +181,26 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     const label = t(key, { set: name })
     return s.exIdx === exIdx ? label : `${rows[s.exIdx].exercise.name}, ${label}`
   }
-  // The number stands under the ring of the current set, never inside it.
-  const height = small ? 80 : 100
-  const labelStyle = (on: boolean) => ({ fontSize: on ? (small ? 18 : 21) : small ? 14 : 15, color: on ? ink.text : ink.quiet, fontVariant: ['tabular-nums' as const] })
-  const label = (text: string, on: boolean) => (
-    <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className={`absolute left-0 right-0 text-center ${on ? 'font-sans-bold' : 'font-sans-semibold'}`} style={[labelStyle(on), { top: plate(small).h + 4 }]}>{text}</Text>
-  )
-
   const arrival = (s: Step) => (landing?.key === stepKey(s) && !landing.quick ? (landing.flight ? 'fly' : 'drop') : undefined)
 
-  const slot = (s: Step, left: number, w: number) => {
+  // What stands at a set's place: its plate once done, a ring before; the current one has the oval.
+  const picture = (s: Step, left: number, room: number) => {
     const on = at >= 0 && stepKey(s) === stepKey(steps[at])
     return (
-      <Pressable
-        key={stepKey(s)}
-        testID={`gym-plate-slot-${s.exIdx}-${s.setIdx}`}
-        onPress={() => onSelect(s)}
-        accessibilityRole={WEB_BUTTON}
-        accessibilityLabel={spoken(s)}
-        accessibilityState={{ selected: on }}
-        {...(web ? { 'aria-pressed': on } : {})}
-        style={{ position: 'absolute', top: 0, left, width: w, height }}
-      >
-        {set(s).completed
-          ? <Edge source={source(s)} small={small} arrive={arrival(s)} />
-          : <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height, opacity: on ? 1 : planned }}><Planned small={small} /></View>}
-        {on && (editing || !set(s).completed) ? <Ring width={w} small={small} /> : null}
-        {label(shortName(s), on)}
-      </Pressable>
+      <View key={stepKey(s)} pointerEvents="none" style={{ position: 'absolute', top: 0, left, width: w, height }}>
+        {set(s).completed ? <Threaded source={source(s)} small={small} arrive={arrival(s)} /> : on ? null : <Pip small={small} room={room} />}
+        {on && (editing || !set(s).completed) ? <Oval small={small} /> : null}
+      </View>
     )
   }
 
   if (closed) {
-    const { w, h } = plate(small)
     const gap = Math.min(w * PACKED, (width / 2 - w) / Math.max(1, steps.length - 1))
-    const apartPitch = Math.min(64, (width - 92) / Math.max(1, steps.length))
-    const pack = 14 + (steps.length - 1) * gap + w
+    const apartPitch = Math.min(MOST_PITCH, (width - LEAD - END_ROOM) / Math.max(1, steps.length))
+    const first = 20 * k
+    const end = first + (steps.length - 1) * gap + w + 8 * k
     return (
-      <View testID="gym-set-bar" style={{ minHeight: height, marginHorizontal: -20, marginTop: 4 }}>
+      <View testID="gym-set-bar" style={{ minHeight: height, marginHorizontal: -20, marginTop: 8 }}>
         <Pressable
           testID="gym-bar-closed"
           onPress={closed.onOpen}
@@ -190,11 +209,15 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
           className="flex-row items-center active:opacity-70"
           style={{ minHeight: height }}
         >
-          <View pointerEvents="none" style={{ position: 'absolute', left: -6, top: small ? 19.5 : 29, height: 12, width: pack + 14, borderRadius: 6, backgroundColor: ink.bar }} />
-          <View style={{ width: pack + 18, height: h }}>
+          <View style={{ width: end + 12 * k, height }}>
+            <Rod style={{ left: 0, width: end, top, height: thick }} />
+            <Stop small={small} />
             {steps.map((s, i) => (
-              <Closing key={stepKey(s)} source={set(s).completed ? source(s) : SET[isDark ? 'night' : 'pale']} from={40 + i * apartPitch - w / 2} to={14 + i * gap} small={small} still={closed.still} delay={closed.delay} />
+              <Closing key={stepKey(s)} from={LEAD + i * apartPitch} to={first + i * gap} small={small} still={closed.still} delay={closed.delay}>
+                {set(s).completed ? <Threaded source={source(s)} small={small} /> : <Pip small={small} room={gap} />}
+              </Closing>
             ))}
+            <Cap small={small} left={end - 4 * k} />
           </View>
           <View className="min-w-0 flex-1 pr-4">
             <Text numberOfLines={2} maxFontSizeMultiplier={1.4} className="font-display text-base text-tx-primary">{closed.title}</Text>
@@ -208,53 +231,63 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
     )
   }
 
-  const pitch = Math.min(64, (width - 92) / Math.max(1, steps.length))
-  const apart = steps.length <= APART && pitch >= TARGET
-  let end = 40
-  const slots: React.ReactNode[] = []
+  const room = width - LEAD - END_ROOM
+  const n = Math.max(1, steps.length)
+  const apart = steps.length <= APART && room / n >= TARGET
+  const pictures: React.ReactNode[] = []
+  const targets: React.ReactNode[] = []
+  let end = LEAD
+
+  const slot = (s: Step, left: number, wide: number) => {
+    const on = at >= 0 && stepKey(s) === stepKey(steps[at])
+    targets.push(
+      <Pressable
+        key={stepKey(s)}
+        testID={`gym-plate-slot-${s.exIdx}-${s.setIdx}`}
+        onPress={() => onSelect(s)}
+        accessibilityRole={WEB_BUTTON}
+        accessibilityLabel={spoken(s)}
+        accessibilityState={{ selected: on }}
+        {...(web ? { 'aria-pressed': on } : {})}
+        style={{ position: 'absolute', top: 0, left, width: wide, height }}
+      />,
+    )
+  }
+
   if (apart) {
+    const pitch = Math.min(MOST_PITCH, room / n)
     for (const s of steps) {
-      slots.push(slot(s, end - pitch / 2, pitch))
+      pictures.push(picture(s, end, pitch))
+      slot(s, end + w / 2 - pitch / 2, pitch)
       end += pitch
     }
   } else {
     const done = steps.filter((s, i) => i !== at && set(s).completed)
     const todo = steps.filter((s, i) => i !== at && !set(s).completed)
-    const gap = Math.min(plate(small).w * PACKED, (width - 170) / steps.length)
-    const pack = (list: Step[], name: string, to: Step) => {
-      if (!list.length) return
-      const w = Math.max(56, list.length * gap + 6)
-      const off = (w - (list.length - 1) * gap) / 2
-      slots.push(
-        <Pressable
-          key={name}
-          onPress={() => onSelect(to)}
-          accessibilityRole={WEB_BUTTON}
-          accessibilityLabel={name}
-          style={{ position: 'absolute', top: 0, left: end, width: w, height }}
-        >
-          {list.every((s) => !set(s).completed) ? (
-            <View needsOffscreenAlphaCompositing style={{ position: 'absolute', top: 0, left: 0, width: w, height, opacity: planned }}>
-              {list.map((s, i) => <Planned key={stepKey(s)} left={off + i * gap} small={small} />)}
-            </View>
-          ) : list.map((s, i) => (set(s).completed
-            ? <Edge key={stepKey(s)} left={off + i * gap} source={source(s)} small={small} arrive={arrival(s)} />
-            : <Planned key={stepKey(s)} left={off + i * gap} small={small} />))}
-          {label(name, false)}
-        </Pressable>,
-      )
-      end += w + 4
+    const now = at >= 0 ? TARGET : 0
+    // All one gap, the current one with room of its own; a short run still to do keeps a finger's width.
+    let gap = Math.min(MOST_PITCH, (room - now) / Math.max(1, done.length + todo.length))
+    let ahead = gap
+    if (todo.length && todo.length * gap < TARGET) {
+      gap = Math.min(MOST_PITCH, (room - now - TARGET) / Math.max(1, done.length))
+      ahead = TARGET / todo.length
     }
-    end = 14
+    const pack = (list: Step[], name: string, to: Step, step: number, from: number) => {
+      if (!list.length) return
+      list.forEach((s, i) => pictures.push(picture(s, end + i * step, step)))
+      const right = end + list.length * step
+      targets.push(<Pressable key={name} onPress={() => onSelect(to)} accessibilityRole={WEB_BUTTON} accessibilityLabel={name} style={{ position: 'absolute', top: 0, left: from, width: right - from, height }} />)
+      end = right
+    }
     // Each press on the done ones goes one set further back.
     const before = editing && at >= 0 ? steps.slice(0, at).filter((s) => set(s).completed) : done
-    pack(done, t('gym.plate.done', { count: done.length }), before[before.length - 1] ?? done[done.length - 1])
+    pack(done, t('gym.plate.done', { count: done.length }), before[before.length - 1] ?? done[done.length - 1], gap, 0)
     if (at >= 0) {
-      slots.push(slot(steps[at], end, TARGET + 2))
-      end += TARGET + 8
+      pictures.push(picture(steps[at], end, TARGET))
+      slot(steps[at], end, TARGET)
+      end += TARGET
     }
-    pack(todo, t('gym.plate.toGo', { count: todo.length }), todo.find((s) => steps.indexOf(s) > at) ?? todo[0])
-    end += 20
+    pack(todo, t('gym.plate.toGo', { count: todo.length }), todo.find((s) => steps.indexOf(s) > at) ?? todo[0], ahead, end)
   }
 
   return (
@@ -263,10 +296,25 @@ export function SetBar({ rows, exIdx, current, editing, restingKey, landing, sma
       role="group"
       accessibilityLabel={t('gym.labels.sets')}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ height, marginHorizontal: -20, marginTop: 4 }}
+      style={{ height, marginHorizontal: -20, marginTop: 8 }}
     >
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -6, top: small ? 19.5 : 29, height: 12, width: Math.min(end + 2, width - 6), borderRadius: 6, backgroundColor: ink.bar }, rod]} />
-      {slots}
+      <Animated.View pointerEvents="box-none" style={[{ height }, dipped]}>
+        <Rod style={{ left: 0, width: end, top, height: thick }} />
+        <Stop small={small} />
+        {pictures}
+        <Cap small={small} left={end - 4 * k} />
+        {targets}
+        <Pressable
+          testID="gym-add-set"
+          onPress={onAdd}
+          accessibilityRole={WEB_BUTTON}
+          accessibilityLabel={t('workouts.active.addSet')}
+          className={`absolute h-11 w-11 items-center justify-center rounded-full active:opacity-60 ${interactive('hover:opacity-70')}`}
+          style={{ left: Math.min(end + 6, width - TARGET), top: size.mid - TARGET / 2 }}
+        >
+          <Plus size={20} color={ink.quiet} strokeWidth={2.2} />
+        </Pressable>
+      </Animated.View>
     </View>
   )
 }

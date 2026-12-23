@@ -36,6 +36,23 @@ export const PLATE = {
   light: { text: '#0F172A', quiet: '#334A6B', on: '#0F172A', ghost: '#6E93B6', fill: 'rgba(255,255,255,0.75)', bar: '#2C4488', line: 'rgba(20,60,110,0.14)' },
   dark: { text: '#F1F5F9', quiet: '#B9C7DC', on: '#F1F5F9', ghost: '#5F83B3', fill: 'rgba(20,48,90,0.6)', bar: '#6C86C8', line: 'rgba(148,190,235,0.16)' },
 } as const
+// The steel a bar is turned from, lit along its top: shade, body, light. `pip` is the middle of a set
+// still to come, `spot` the light inside the current set's oval.
+export const STEEL = {
+  light: { light: '#8BA0DC', body: '#4A62B4', shade: '#263A7E', pip: '#EAF1FA', spot: 'rgba(255,255,255,0.34)' },
+  dark: { light: '#C9DBF6', body: '#8AA6D6', shade: '#48639A', pip: '#0F2444', spot: 'rgba(148,190,235,0.12)' },
+} as const
+
+// An upright pole, lit from one side as the rack's plates are: edge, shine, body, far edge.
+export const POLE = {
+  light: ['#8FA3BB', '#FDFEFF', '#DBE5EF', '#93A7BF'],
+  dark: ['#6F86A8', '#EAF7FF', '#B8CBE4', '#6F86A8'],
+} as const
+export const POLE_STOPS = [0, 0.38, 0.6, 1] as const
+
+// The round buttons beside the main button.
+export const ROUND_BUTTON = { light: 'rgba(14,60,110,0.08)', dark: 'rgba(148,190,235,0.14)' } as const
+
 // The toast: a navy pill over the page in both themes, with its own inks.
 export const TOAST = { light: '#0F172A', dark: '#24385F', ink: '#FFFFFF', quiet: '#C3D0E4', act: '#7AE7FD' } as const
 

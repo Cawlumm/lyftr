@@ -2,6 +2,7 @@ import { Image, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useTheme } from '../../theme/useTheme'
 import { PLANK } from '../dashboard/rackArt'
+import { Pole } from '../ui/objects/steel'
 import { BAR, SHELF_INK } from './liftArt'
 import type { Shape } from './liftLayout'
 
@@ -19,7 +20,8 @@ export function Shapes({ shapes }: { shapes: Shape[] }) {
             </View>
           )
         }
-        const colors = s.fill === 'bar' ? BAR[isDark ? 'dark' : 'light'] : s.fill === 'shelf' ? ([SHELF_INK, PLANK[1]] as const) : (['#FFFFFF', '#BCCEDF'] as const)
+        if (s.fill === 'pole') return <Pole key={i} style={at} />
+        const colors = s.fill === 'bar' ? BAR[isDark ? 'dark' : 'light'] : ([SHELF_INK, PLANK[1]] as const)
         return <LinearGradient key={i} colors={colors} style={[at, { borderRadius: s.r ?? 0 }]} />
       })}
     </>

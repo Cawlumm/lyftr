@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
+import { swipeExercise } from './swipe'
 import { API_BASE as API } from './config'
 import { cleanupSeed } from './seedHelpers'
 
@@ -430,7 +431,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
 
     await dialog(page).getByRole('button', { name: 'How to', exact: true }).click()
     await expect(dialog(page).getByTestId('how-to-view')).toBeVisible()
-    await button(page, 'Close').click()
+    await dialog(page).getByRole('button', { name: 'How to', exact: true }).click()
     await expect(dialog(page).getByTestId('how-to-view')).toHaveCount(0)
     await expect(logButton(page)).toBeVisible()
   })
@@ -524,7 +525,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     ])
     await openGym(page)
 
-    await button(page, 'Next exercise').click()
+    await swipeExercise(page, dialog(page), 1)
     await expect(dialog(page).getByText('Exercise Two').first()).toBeVisible()
 
     await exitMenu(page, 'Minimize')
@@ -542,7 +543,7 @@ test.describe('Gym Mode', { tag: '@mobile' }, () => {
     ])
     await openGym(page)
 
-    await button(page, 'Next exercise').click()
+    await swipeExercise(page, dialog(page), 1)
     await expect(dialog(page).getByText('Deadlift').first()).toBeVisible()
     await expect(logButton(page)).toBeVisible()
 

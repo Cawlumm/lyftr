@@ -7,7 +7,7 @@ import { shortExerciseName,
   currentRound, totalRounds, paceLabel, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
 } from '@lyftr/shared'
 import { AppText, KEYBOARD_DONE_ID, Menu, type MenuItem } from '../../ui'
-import { ChevronDown, Info, Plus } from '../../ui/icons'
+import { ChevronDown, Info, Plus, ChevronUp, Ellipsis } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { linkProps } from '../../ui/link'
 import { PLATE } from '../../ui/objects/hues'
@@ -40,8 +40,6 @@ export interface SetListActions {
   menu: (exIdx: number) => MenuItem[]
   onAddSet: (exIdx: number) => void
   onNote: (exIdx: number) => void
-  /** Every exercise in a sheet, to jump to one. */
-  onJump: () => void
   onAddExercise: () => void
   onReorder: () => void
   onDiscard: () => void
@@ -246,7 +244,9 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
         >
           <Info size={18} color={colors.txMuted} />
         </Pressable>
-        <Menu label={t('gym.list.more', { name: row.exercise.name })} title={row.exercise.name} items={actions.menu(exIdx)} />
+        <Menu label={t('gym.list.more', { name: row.exercise.name })} title={row.exercise.name} items={actions.menu(exIdx)}>
+          <Ellipsis size={18} color={colors.txMuted} />
+        </Menu>
       </View>
       {/* A new lifter's first workouts lead with how it is done and what to put on. */}
       {guided ? <HowToCard exercise={row.exercise} initiallyOpen={howToOpen} started={row.sets.some((s) => s.completed)} /> : null}
@@ -287,11 +287,16 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
   useEffect(() => { reveal() }, [cursor, reveal])
   // The name of the exercise in hand stays in sight once its own line has scrolled away.
   const headerRef = useRef<ViewRef | null>(null)
-  const [away, setAway] = useState(false)
+  const [away, setAway] = useState<'up' | 'down' | false>(false)
   const look = () => {
     const frame = scroll.current?.getNativeScrollRef?.() as ViewRef | null | undefined
     frame?.measureInWindow((_x, top, _w, height) => {
-      headerRef.current?.measureInWindow((_hx, y, _hw, h) => setAway(y + h / 2 < top || y > top + height))
+      headerRef.current?.measureInWindow((_hx, y, _hw, h) => setAway(y + h / 2 < top ? 'up' : y > top + height ? 'down' : false))
+    })
+  }
+  const back = () => {
+    topRef.current?.measureInWindow((_x, top) => {
+      headerRef.current?.measureInWindow((_hx, y) => scroll.current?.scrollTo({ y: Math.max(0, y - top), animated: true }))
     })
   }
   const inHand = useWorkoutSession((s) => s.session?.exercises[s.gymExIdx]?.exercise.name ?? '')
@@ -391,21 +396,21 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
           </Pressable>
         ) : null}
         <Pressable onPress={actions.onDiscard} accessibilityRole={WEB_BUTTON} className="min-h-11 justify-center rounded-xl px-3 active:opacity-60">
-          <Text className="font-sans text-sm text-tx-muted">{t('workouts.active.cancelWorkout')}</Text>
+          <Text className="font-sans text-sm text-tx-muted">{t('gym.discardWorkout')}</Text>
         </Pressable>
       </View>
     </ScrollView>
     {away ? (
       <Pressable
         testID="gym-pinned-name"
-        onPress={actions.onJump}
+        onPress={back}
         accessibilityRole={WEB_BUTTON}
-        accessibilityLabel={t('gym.list.jump', { name: inHand })}
+        accessibilityLabel={t('gym.list.backTo', { name: inHand })}
         className="flex-row items-center gap-1 border-b border-surface-border bg-surface-base px-3 active:opacity-70"
         style={{ position: 'absolute', top: 0, left: 0, right: 0, height: PINNED }}
       >
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="shrink font-display text-lg text-tx-primary">{shortExerciseName(inHand)}</Text>
-        <ChevronDown size={16} color={colors.txSecondary} />
+        {away === 'up' ? <ChevronUp size={16} color={colors.txSecondary} /> : <ChevronDown size={16} color={colors.txSecondary} />}
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="shrink font-display text-lg text-tx-primary">{t('gym.list.backTo', { name: shortExerciseName(inHand) })}</Text>
       </Pressable>
     ) : null}
     </View>

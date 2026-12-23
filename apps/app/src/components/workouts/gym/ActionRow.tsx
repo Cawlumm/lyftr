@@ -12,18 +12,16 @@ export interface Act {
   icon: LucideIcon
   disabled?: boolean
   selected?: boolean
-  /** Opens and closes something: whether it is open, drawn in the text's own ink when it is. */
-  expanded?: boolean
   onPress: () => void
 }
 
-/** What people do between sets. At large text it becomes two rows of two. */
+/** What can be done to a set already done, while it is on the plate. At large text two rows of two. */
 export function ActionRow({ acts, wrap }: { acts: Act[]; wrap: boolean }) {
   const { isDark, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   return (
     <View testID="gym-action-row" className={`min-h-[46px] flex-row items-center justify-between ${wrap ? 'flex-wrap' : ''}`}>
-      {acts.map(({ id, label, say, icon: Icon, disabled, selected, expanded, onPress }) => (
+      {acts.map(({ id, label, say, icon: Icon, disabled, selected, onPress }) => (
         <Pressable
           key={id}
           testID={`gym-act-${id}`}
@@ -31,12 +29,11 @@ export function ActionRow({ acts, wrap }: { acts: Act[]; wrap: boolean }) {
           disabled={disabled}
           accessibilityRole={WEB_BUTTON}
           accessibilityLabel={say ?? label}
-          accessibilityState={{ disabled: !!disabled, ...(selected != null && { selected }), ...(expanded != null && { expanded }) }}
-          {...(expanded != null ? { 'aria-expanded': expanded } : {})}
+          accessibilityState={{ disabled: !!disabled, ...(selected != null && { selected }) }}
           className={`min-h-11 min-w-11 flex-row items-center justify-center gap-1 rounded-xl active:opacity-60 ${wrap ? 'w-1/2' : ''} ${disabled ? 'opacity-40' : ''} ${interactive('hover:opacity-70', { disabled })}`}
         >
-          <Icon size={17} color={selected ? accent : expanded ? ink.text : ink.quiet} />
-          <Text numberOfLines={1} maxFontSizeMultiplier={2} className={`text-sm ${expanded ? 'font-sans-bold' : 'font-sans-semibold'}`} style={{ color: selected ? accent : expanded ? ink.text : ink.quiet }}>{label}</Text>
+          <Icon size={17} color={selected ? accent : ink.quiet} />
+          <Text numberOfLines={1} maxFontSizeMultiplier={2} className="font-sans-semibold text-sm" style={{ color: selected ? accent : ink.quiet }}>{label}</Text>
         </Pressable>
       ))}
     </View>

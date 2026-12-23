@@ -5,6 +5,7 @@ import { i18n, type ActiveSession, type ExerciseBests } from '@lyftr/shared'
 import { useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import * as finishModule from '../../../lib/finishWorkout'
 import { GymModeWorkout } from '../GymModeWorkout'
+import { SHEET_CLOSE_MAX_MS } from '../../ui/Sheet'
 import * as SetFieldsModule from '../SetFields'
 
 jest.mock('expo-router', () => ({
@@ -103,7 +104,7 @@ describe('an exercise done', () => {
     await finishBench()
     expect(screen.getByTestId('gym-bar-closed')).toHaveTextContent(/Bench Press done.*190 × 8/)
     expect(screen.getByTestId('gym-exercise-switcher')).toHaveTextContent('Overhead Press')
-    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Next: Overhead Press')
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Start set 1')
     expect(spoken()).toContain('Bench Press done')
     // Nothing moved yet: the next tap does.
     expect(state().gymExIdx).toBe(0)
@@ -128,7 +129,10 @@ describe('an exercise done', () => {
   it('adds a set to the lift it shows', async () => {
     const view = await render(<GymModeWorkout />)
     await finishBench()
-    await fireEvent.press(screen.getByLabelText('Add set'))
+    // The bar shows the lift just finished, so there is no "+" on it: the menu's Add set is for this one.
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Add set'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(state().session!.exercises.map((e) => e.sets.length)).toEqual([2, 3])
     expect(state().gymExIdx).toBe(1)
     await view.unmount()

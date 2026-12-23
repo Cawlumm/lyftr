@@ -27,6 +27,8 @@ export function pegShapes(counts: number[], width: number, height: number): Shap
     return [
       { fill: 'pole' as const, x: middle - 3, y: height - pole, w: 6, h: pole, r: 3 },
       ...Array.from({ length: n }, (_, k) => ({ image, x: middle - w / 2, y: height - h - k * pitch, w, h })),
+      // Up again out of the top plate's hole.
+      ...(n ? [{ fill: 'pole' as const, x: middle - 3, y: height - pole, w: 6, h: pole - h - (n - 1) * pitch + (h * RACK_PLATE.hole) / RACK_PLATE.height + 1.4, r: 3 }] : []),
     ]
   })
 }

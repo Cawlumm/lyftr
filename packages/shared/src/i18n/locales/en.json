@@ -1334,7 +1334,7 @@
       },
       "setProgress": "{{done}}/{{total}} sets",
       "notes": {
-        "placeholderMobile": "+ Add note…",
+        "placeholderMobile": "Add a note",
         "label": "Notes, {{name}}"
       },
       "completeSet": "Complete {{set}}, {{name}}",
@@ -1343,7 +1343,6 @@
       "weightLabel": "Weight, {{set}}, {{name}}",
       "addSet": "Add set",
       "addExercise": "Add exercise",
-      "cancelWorkout": "Cancel workout",
       "saveFailed": "Failed to save workout",
       "keepGoing": "Go on training",
       "finishConfirm": {
@@ -1611,6 +1610,10 @@
     },
     "plate": {
       "add": "Add",
+      "setOf": "Set {{n}} of {{total}}",
+      "startSet": "Start set {{n}}",
+      "startWarmup": "Start warm-up",
+      "added": "added {{unit}}",
       "setDone": "Set {{n}} done",
       "warmupDone": "Warm-up done",
       "tagDone": "{{tag}} done",
@@ -1624,7 +1627,6 @@
       "enterWeight": "Enter the weight",
       "noWeight": "Log without weight",
       "undo": "Undo",
-      "addSet": "Add set",
       "howTo": "How to",
       "notDone": "Not done",
       "warmup": "Warm-up",
@@ -1643,16 +1645,13 @@
       "then": "then {{name}}",
       "thenRest": "then rest",
       "undone": "{{set}} of {{name}} taken back",
-      "swap": "Swap",
       "enterReps": "Enter the reps",
       "logged": "{{set}} logged: {{values}}",
       "restored": "{{set}} of {{name}} put back"
     },
     "view": {
       "list": "Show as a list",
-      "plate": "Show one set at a time",
-      "short": "List",
-      "plateShort": "Plate"
+      "plate": "Show one set at a time"
     },
     "best": {
       "title": "Your best yet",
@@ -1675,7 +1674,7 @@
       "addSet": "Add set, {{name}}",
       "reps": "reps",
       "lastTime": "last time {{value}}",
-      "jump": "{{name}}, all exercises",
+      "backTo": "Back to {{name}}",
       "removed": "{{name}} removed",
       "more": "More, {{name}}"
     }

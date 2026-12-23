@@ -92,14 +92,16 @@ interface NumberProps {
   inputRef?: (r: TextInputInstance | null) => void
   /** Under UnitLock: read only as well, for a keyboard that gets to it some other way. */
   locked: boolean
+  /** A weight added to the body's own: none is a dash, not something to fill in. */
+  added: boolean
 }
 
 // The number itself is the field: the same buffers and masks as every other set input (#141, #385).
-function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inputRef, locked }: NumberProps) {
+function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inputRef, locked, added }: NumberProps) {
   const { t } = useTranslation()
   const [distance, setDistance] = useDistanceText(value.distance ?? 0, unit)
   const text = field === 'distance' && unit ? distance : valueText(field, value, unit)
-  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' ? (unit ? t('gym.plate.add') : '–') : '0')
+  const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' ? (unit && !added ? t('gym.plate.add') : '–') : '0')
   const label = t(({ weight: 'gym.labels.weight', reps: 'gym.labels.reps', distance: 'gym.labels.distance', duration: 'gym.labels.time' } as const)[field])
   // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
@@ -202,11 +204,13 @@ interface Props {
   rim?: ReactNode
   repsRef?: (r: TextInputInstance | null) => void
   onHold?: (on: boolean) => void
+  /** The exercise needs no weight: what is typed is added to the body's own. */
+  added?: boolean
 }
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, weightRef, repsRef, landing, watch, rim, onHold }: Props) {
+export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, weightRef, repsRef, landing, watch, rim, onHold, added = false }: Props) {
   const { t } = useTranslation()
   const { reduced } = useMotion()
   const known = useUnitKnown()
@@ -225,7 +229,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   }, [landing?.n])
   const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale * press.value }] }), [scale])
 
-  const unitName = (f: SetField) => (f === 'weight' ? unit || t('common.weightName')
+  const unitName = (f: SetField) => (f === 'weight' ? (added && unit && !value.weight && !targets.weight ? t('gym.plate.added', { unit }) : unit || t('common.weightName'))
     : f === 'distance' ? (unit ? distanceUnitLabel(unit) : t('gym.labels.distanceName'))
       : f === 'reps' ? t('gym.labels.repsName') : t('gym.labels.timeName'))
   const name = (f: SetField) => t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[f])
@@ -234,13 +238,14 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   const row = (field: SetField, lower: boolean) => {
     const locked = !known && (field === 'weight' || field === 'distance')
     const running = field === 'duration' && runningSince != null
-    const top = one ? 80 : lower ? 184 : 64
-    const height = one ? 200 : 118
+    const top = one ? 58 : lower ? 184 : 56
+    const height = one ? 220 : lower ? 124 : 126
     const left = one ? 24 : 36
     const width = SIZE - left * 2
-    const gripY = (one ? 180 : lower ? 234 : 126) - top
-    const gripX = one ? 61 : 73
-    const caption = one ? 216 - top : lower ? 272 - top : 66 - top
+    // The middle of the grips in the picture, and the captions clear of the hub.
+    const gripY = (one ? 180 : lower ? 232 : 130) - top
+    const gripX = one ? 64 : 74
+    const caption = one ? 216 - top : lower ? 272 - top : 58 - top
     const unitText = (
       <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 64, right: 64, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
         {unitName(field)}
@@ -260,7 +265,8 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
         onStep={(big) => onStep(field, (up ? 1 : -1) * big)}
       />
     )
-    const numberTop = one ? 82 - top : lower ? 195 - top : 82 - top
+    // The hub is 153 to 207 on the 360 square: the digits end over it and start under it, 5 clear.
+    const numberTop = one ? 60 - top : lower ? 195 - top : 74 - top
     return (
       <View key={field} style={{ position: 'absolute', left, top, width, height }}>
         <UnitLock locked={locked} className="h-full w-full">
@@ -269,7 +275,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
           <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: 104 - left, width: 152, top: numberTop }}>
             {running
               ? <RunningNumber since={runningSince} base={value.duration ?? 0} target={targetSeconds} one={one} ink={ink} />
-              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : field === 'reps' ? repsRef : undefined} locked={locked} />}
+              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : field === 'reps' ? repsRef : undefined} locked={locked} added={added} />}
           </View>
           {running ? null : grip(true)}
           {lower || one ? unitText : null}

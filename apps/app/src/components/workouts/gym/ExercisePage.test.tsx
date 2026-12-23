@@ -37,12 +37,39 @@ const store = () => useWorkoutSession.getState()
 const done = (ex = 0) => store().session!.exercises[ex].sets.map((s) => s.completed)
 const main = () => screen.getByTestId('gym-main-button')
 const press = () => fireEvent.press(main())
+// The name's own actions, which a screen reader offers in place of the swipe.
+const turn = (actionName: 'next' | 'previous') => fireEvent(screen.getByTestId('gym-exercise-switcher'), 'accessibilityAction', { nativeEvent: { actionName } })
+// A finger across the plate, through the view's own responder handlers as RN's touch system would.
+async function swipe(fromX: number, toX: number, dy = 0) {
+  const view = () => screen.getByTestId('gym-swipe').props
+  let ts = 1
+  const event = (x: number, y: number, px: number, py: number) => {
+    ts += 16
+    return {
+      nativeEvent: { touches: [], changedTouches: [] },
+      touchHistory: {
+        numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: ts,
+        touchBank: [{ touchActive: true, startPageX: fromX, startPageY: 100, startTimeStamp: 1, currentPageX: x, currentPageY: y, currentTimeStamp: ts, previousPageX: px, previousPageY: py, previousTimeStamp: ts - 16 }],
+      },
+    }
+  }
+  let taken = false
+  await act(async () => {
+    view().onStartShouldSetResponderCapture(event(fromX, 100, fromX, 100))
+    taken = view().onMoveShouldSetResponderCapture(event(toX, 100 + dy, fromX, 100))
+    if (!taken) return
+    view().onResponderGrant(event(toX, 100 + dy, toX, 100 + dy))
+    view().onResponderMove(event(toX, 100 + dy, toX, 100 + dy))
+    view().onResponderRelease(event(toX, 100 + dy, toX, 100 + dy))
+  })
+  return taken
+}
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms) })
 
 beforeEach(async () => {
   jest.useFakeTimers()
   await i18n.changeLanguage('en')
-  useSettingsStore.setState(({ settings }) => ({ loaded: true, loadFailed: false, settings: { ...settings, weight_unit: 'lbs', rest_enabled: true } }))
+  useSettingsStore.setState(({ settings }) => ({ loaded: true, loadFailed: false, settings: { ...settings, weight_unit: 'lbs', rest_enabled: true, workout_layout: 'gym' } }))
 })
 afterEach(async () => {
   await act(async () => { store().cancelSession() })
@@ -62,7 +89,7 @@ describe('the main button', () => {
     }
     expect(heights.size).toBe(1)
     expect(words[0]).toBe('Set 1 done, 185 lb × 8')
-    expect(words.slice(4)).toEqual(['Next: Overhead Press'])
+    expect(words.slice(4)).toEqual(['Start set 1, Overhead Press'])
   })
 
   it('counts eight presses in one frame as seven sets and one move on', async () => {
@@ -119,7 +146,7 @@ describe('the row under it', () => {
     await wait(36_000)
     await press()
     await wait(1100)
-    await fireEvent.press(screen.getByLabelText('Next exercise'))
+    await turn('next')
     await fireEvent.press(screen.getByLabelText('Undo'))
     expect([store().gymExIdx, store().gymSetIdx, ...done()]).toEqual([0, 1, true, false, false, false])
     expect(screen.getByTestId('gym-rest-clock').props.children).toBe('1:23')
@@ -141,7 +168,6 @@ describe('the row under it', () => {
     await fireEvent.press(screen.getByLabelText(/^Set 2, done/))
     await fireEvent.press(screen.getByLabelText('Increase reps'))
     expect(screen.getByText('Back to set 4')).toBeTruthy()
-    expect(screen.queryByLabelText('Undo')).toBeNull()
     for (const name of ['Not done', 'Warm-up', 'Effort', 'Remove']) expect(screen.getByLabelText(name)).toBeTruthy()
     await press()
     expect(store().session!.exercises[0].sets.map((s) => [s.actual_reps, s.completed])).toEqual([[8, true], [9, true], [8, true], [8, false]])
@@ -149,10 +175,61 @@ describe('the row under it', () => {
   })
 })
 
+describe('the sideways swipe over the plate', () => {
+  it('goes to the next exercise leftwards and back rightwards', async () => {
+    await two()
+    await swipe(300, 150)
+    expect(store().gymExIdx).toBe(1)
+    await swipe(100, 260)
+    expect(store().gymExIdx).toBe(0)
+  })
+
+  it('leaves the left edge to the back gesture, and an up-and-down drag to the scroll', async () => {
+    await two()
+    expect(await swipe(10, 200)).toBe(false)
+    expect(await swipe(300, 150, 120)).toBe(false)
+    expect(store().gymExIdx).toBe(0)
+  })
+
+  it('has the same two moves for a screen reader, and none with one exercise', async () => {
+    await two()
+    await turn('next')
+    expect(store().gymExIdx).toBe(1)
+    await turn('previous')
+    expect(store().gymExIdx).toBe(0)
+    expect(screen.getByTestId('gym-exercise-switcher').props.accessibilityActions.map((a: { label: string }) => a.label)).toEqual(['Previous exercise', 'Next exercise'])
+  })
+})
+
+describe('the foot', () => {
+  it('keeps undo, the main button and the list in one row, with nothing under it', async () => {
+    await two()
+    const foot = () => within(screen.getByTestId('gym-foot'))
+    expect(foot().getByTestId('gym-undo')).toBeTruthy()
+    expect(foot().getByTestId('gym-main-button')).toBeTruthy()
+    await fireEvent.press(foot().getByLabelText('Show as a list'))
+    expect(foot().getByLabelText('Show one set at a time')).toBeTruthy()
+    expect(screen.queryByTestId('gym-action-row')).toBeNull()
+  })
+
+  it('says which set this is under the bar, beside last time', async () => {
+    await two()
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 1 of 4')
+    await press()
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 2 of 4')
+  })
+})
+
 describe('swap', () => {
+  const openSwap = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Swap exercise'))
+    await wait(1000)
+  }
+
   it('opens the picker on the same muscle, for today only', async () => {
     await two()
-    await fireEvent.press(screen.getByLabelText('Swap exercise'))
+    await openSwap()
     expect(screen.getByText('Swap Bench Press')).toBeTruthy()
     expect(screen.getByText('For today only. Your program stays as it is.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Chest', selected: true })).toBeTruthy()
@@ -160,7 +237,8 @@ describe('swap', () => {
 
   it('has nothing to swap once every set is done', async () => {
     await open(exercise(1, 'Bench Press', sets(2, { completed: true })))
-    expect(screen.getByLabelText('Swap exercise').props.accessibilityState.disabled).toBe(true)
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    expect(screen.queryByText('Swap exercise')).toBeNull()
   })
 })
 
@@ -195,8 +273,8 @@ describe('the plate and the bar', () => {
     await open(exercise(1, 'Back Squat', sets(8)))
     for (let i = 0; i < 4; i++) await press()
     const bar = () => within(screen.getByTestId('gym-set-bar'))
-    expect(bar().getByText('4 done')).toBeTruthy()
-    expect(bar().getByText('3 to go')).toBeTruthy()
+    expect(bar().getByLabelText('4 done')).toBeTruthy()
+    expect(bar().getByLabelText('3 to go')).toBeTruthy()
     await fireEvent.press(bar().getByLabelText('4 done'))
     expect(store().gymSetIdx).toBe(3)
     // The one being changed stands alone, so the pack holds three.

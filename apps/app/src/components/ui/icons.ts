@@ -3,6 +3,8 @@
 // import icons from here and add new ones here. These are the same modules the barrel
 // re-exports, so native rendering is identical.
 
+import createLucideIcon from 'lucide-react-native/dist/esm/createLucideIcon'
+
 export { default as AlertCircle } from 'lucide-react-native/dist/esm/icons/circle-alert'
 export { default as AlertTriangle } from 'lucide-react-native/dist/esm/icons/triangle-alert'
 export { default as Apple } from 'lucide-react-native/dist/esm/icons/apple'
@@ -106,3 +108,15 @@ export { default as Zap } from 'lucide-react-native/dist/esm/icons/zap'
 export type { LucideIcon, LucideProps } from 'lucide-react-native'
 export { default as StickyNote } from 'lucide-react-native/dist/esm/icons/sticky-note'
 export { default as Undo2 } from 'lucide-react-native/dist/esm/icons/undo-2'
+
+// The workout screen's own glyphs, drawn for one weight (2.1 at 24). Sets is a row of plates beside
+// their lines.
+const dot = (key: string, cx: string, cy: string, r: string): [string, Record<string, string>] => ['circle', { key, cx, cy, r, fill: 'currentColor', stroke: 'none' }]
+const line = (key: string, d: string): [string, Record<string, string>] => ['path', { key, d }]
+
+export const Minimise = createLucideIcon('Minimise', [line('a', 'M5.5 9l6.5 6.5L18.5 9')])
+export const About = createLucideIcon('About', [['circle', { key: 'a', cx: '12', cy: '12', r: '8.8' }], line('b', 'M12 11.2v5'), ['circle', { key: 'c', cx: '12', cy: '7.8', r: '.6', fill: 'currentColor' }]])
+export const Dots = createLucideIcon('Dots', [dot('a', '5.2', '12', '2'), dot('b', '12', '12', '2'), dot('c', '18.8', '12', '2')])
+export const Back = createLucideIcon('Back', [line('a', 'M8.5 5L4 9.5 8.5 14'), line('b', 'M4.5 9.5H14a5.5 5.5 0 010 11h-2.5')])
+export const Sets = createLucideIcon('Sets', [dot('a', '5.4', '6.2', '2.3'), dot('b', '5.4', '12', '2.3'), dot('c', '5.4', '17.8', '2.3'), line('d', 'M11 6.2h9M11 12h9M11 17.8h9')])
+export const OnePlate = createLucideIcon('OnePlate', [['circle', { key: 'a', cx: '12', cy: '12', r: '8.5' }], ['circle', { key: 'b', cx: '12', cy: '12', r: '2.2' }]])

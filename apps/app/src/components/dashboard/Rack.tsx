@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { formatDay, useTranslation } from '@lyftr/shared'
 import { Icon, interactive, linkProps } from '../ui'
+import { Pole } from '../ui/objects/steel'
 import { CloudOff } from '../ui/icons'
 import { haptic } from '../../lib/haptics'
 import { useTheme } from '../../theme/useTheme'
@@ -12,31 +13,17 @@ import { PLANK, PLANNED_OPACITY, RACK_COLOURS, RACK_PLATE } from './rackArt'
 import type { RackDay } from './week'
 
 const SHELF = 48
-// The peg, from the board.
-const PEG = {
-  light: ['#FFFFFF', '#BCCEDF'],
-  dark: ['#EAF7FF', '#8FA6C4'],
-} as const
-
+// An empty day's pole; how far a pole stands out of its top plate, and how deep it sits in the hole.
+const BARE_POLE = 30
+const TIP = 19
+const POLE_SEAT = 1.4
 export const rackSize = ({ wide, short }: { wide: boolean; short: boolean }) =>
   wide ? { height: 280, stack: 214 } : short ? { height: 172, stack: 108 } : { height: 236, stack: 170 }
-
-function Peg({ bottom, height, ink }: { bottom: number; height: number; ink: readonly [string, string] }) {
-  return (
-    <LinearGradient
-      colors={ink}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 0 }}
-      style={{ position: 'absolute', alignSelf: 'center', bottom, height, width: 7, borderTopLeftRadius: 4, borderTopRightRadius: 4 }}
-    />
-  )
-}
 
 function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pitch: number; drop: boolean }) {
   const { t } = useTranslation()
   const { isDark, colors } = useTheme()
   const theme = isDark ? 'dark' : 'light'
-  const ink = PEG[theme]
   // The picture keeps its shape until a crowded peg has to squeeze the pile.
   const squash = Math.min(1, pitch / RACK_PLATE.pitch)
   const height = RACK_PLATE.height * squash
@@ -49,8 +36,8 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
   const plates = [...sized.filter((p) => p.solid), ...sized.filter((p) => !p.solid)]
   const solid = plates.filter((p) => p.solid).length
   const top = plates.length * pitch
-  // The peg stands behind what is on it; behind a planned stack only its tip shows, above the pile.
-  const behind = plates.length === 0 ? 26 : solid > 0 ? solid * pitch + 26 : 0
+  // The pole stands behind what is on it, and comes up again out of the top plate's hole.
+  const behind = plates.length === 0 ? BARE_POLE : solid > 0 ? solid * pitch + 18 : 0
   const at = (i: number) => ({ position: 'absolute', alignSelf: 'center', bottom: SHELF - 3 + i * pitch, width: '100%', maxWidth: RACK_PLATE.width, height }) as const
 
   const sets = t('common.count.sets', { count: plates.length })
@@ -60,7 +47,7 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
 
   const body = (
     <>
-      {behind ? <Peg bottom={SHELF} height={behind} ink={ink} /> : null}
+      {behind ? <Pole style={{ alignSelf: 'center', bottom: SHELF, height: behind }} /> : null}
       {plates.slice(0, solid).map((p, i) => (
         <Animated.View key={drop ? `drop${i}` : i} entering={drop ? FadeInUp.delay(i * RACK_MOTION.stepMs).duration(RACK_MOTION.ms) : undefined} style={at(i)}>
           <Image source={RACK_PLATE.image[p.colour]} resizeMode="stretch" style={{ width: '100%', height: '100%' }} />
@@ -79,7 +66,9 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
           ))}
         </View>
       ) : null}
-      {plates.length ? <Peg bottom={SHELF + top + 3} height={17} ink={ink} /> : null}
+      {plates.length ? (
+        <Pole through style={{ alignSelf: 'center', bottom: SHELF - 3 + top - pitch + height - RACK_PLATE.hole * squash - POLE_SEAT, height: TIP }} />
+      ) : null}
       {entry.queued ? (
         <View style={{ position: 'absolute', alignSelf: 'center', bottom: SHELF + top + 22 }}>
           <Icon icon={CloudOff} size="md" color={colors.txSecondary} />
@@ -115,7 +104,7 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
   )
 }
 
-/** The week: seven pegs on a shelf. `drop` lets today's plates fall on, once, after a workout. */
+/** The week: seven poles on a shelf. `drop` lets today's plates fall on, once, after a workout. */
 export function Rack({ days, today, size, drop = false }: { days: RackDay[]; today: string; size: ReturnType<typeof rackSize>; drop?: boolean }) {
   const { t } = useTranslation()
   const { isDark } = useTheme()

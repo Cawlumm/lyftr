@@ -39,8 +39,15 @@ export function barPlates(side: number[], unit: 'lbs' | 'kg'): BarPlate[] {
   })
 }
 
-/** Where the bar's end begins: the face of the last plate. */
-export const barTip = (plates: BarPlate[]) => (plates.length ? plates[plates.length - 1].x + plates[plates.length - 1].t * 0.47 : BARE_TIP)
+// Half a plate's hole, as a share of its picture's width. A bar that comes out of a plate starts this
+// far back from the hole's middle, or the dark of the hole shows beside it.
+const HOLE = 0.045
+
+/** Where the bar's end begins: in the hole on the face of the last plate. */
+export const barTip = (plates: BarPlate[]) => {
+  const last = plates[plates.length - 1]
+  return last ? last.x + last.t * 0.47 - last.w * HOLE : BARE_TIP
+}
 
 /** One size for every bar of a rack, so they are true against each other and the widest still fits. */
 export function barScale(loads: BarPlate[][], width: number, size: RowSize): number {
@@ -98,6 +105,11 @@ function dumbbells({ lbs, one }: Still, width: number, size: RowSize): Shape[] {
       ...[-1, 1].flatMap((s) => [ART.setBright, ART.setDark].map((image, q) => ({
         image, flip: s < 0, x: cx + s * (24 * k + q * 11 * z) - W / 2, y: line - 35 * z, w: W, h: 70 * z,
       }))),
+      // Out of each outer plate's hole.
+      ...[-1, 1].map((s) => {
+        const from = 24 * k + 11 * z + (SET.face - HOLE * SET.w) * z
+        return { fill: 'bar' as const, x: s > 0 ? cx + from : cx - half, y: line - 4, w: Math.max(0, half - from), h: 8, r: 3 }
+      }),
     ]
   })
   return one ? pair : [{ fill: 'shelf', x: 18, y: line + 26 * k, w: width - 36, h: 9, r: 5 }, ...pair]
@@ -176,6 +188,8 @@ export function sleeveShapes(groups: number[], width: number, tail: number, from
   let x = LEAD
   let last = 0
   const plates: Shape[] = []
+  // Where the bar comes out of a plate: a little inside its hole.
+  const out = () => last + (SET.face - HOLE * SET.w) * z
   groups.forEach((n, k) => {
     for (let j = 0; j < n; j++) {
       plates.push({ image: SLEEVE_PLATES[k % SLEEVE_PLATES.length], x: x - w / 2, y: (tall + 4 - h * PICTURE_H) / 2, w, h: h * PICTURE_H })
@@ -183,13 +197,14 @@ export function sleeveShapes(groups: number[], width: number, tail: number, from
       x += SET.pitch * z
     }
     x += (SET.w - SET.pitch) * z + h * 0.07
+    // Between two exercises the hole is in the open: the bar comes out of it to the next plate.
+    if (k < groups.length - 1 && n > 0) plates.push({ fill: 'bar', x: out(), y, w: x - out(), h: rod, r: rod / 2 })
   })
-  const face = last + SET.face * z
   const end = Math.min(width, last + w / 2 + tail)
   return [
     { fill: 'bar', x: from, y, w: last - from, h: rod, r: rod / 2 },
     ...plates,
-    { fill: 'bar', x: face, y, w: Math.max(0, end - face), h: rod, r: rod / 2 },
+    { fill: 'bar', x: out(), y, w: Math.max(0, end - out()), h: rod, r: rod / 2 },
   ]
 }
 

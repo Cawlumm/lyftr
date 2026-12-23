@@ -4,7 +4,7 @@ import { Asset } from 'expo-asset'
 import Svg, { Defs, G, Image as SvgImage, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { useTheme } from '../../theme/useTheme'
 import { BRAND_IMAGES } from '../ui/brand'
-import { SKY } from '../ui/objects/hues'
+import { POLE, POLE_STOPS, SKY } from '../ui/objects/hues'
 import { PLANK } from '../dashboard/rackArt'
 import { SHARE_FONT } from '../share/fonts'
 import { ART, BAR, SHELF_INK } from './liftArt'
@@ -55,8 +55,8 @@ const fit = (text: string, base: number) => Math.min(base, Math.floor((CARD_W - 
 export function Card({ height, title, children }: { height: number; title: string; children: ReactNode }) {
   const { isDark, colors } = useTheme()
   const [top, middle] = SKY[isDark ? 'dark' : 'light']
-  const gradient = (id: string, from: string, to: string, flat = false) => (
-    <LinearGradient id={id} x1="0" y1="0" x2="0" y2={flat ? '0' : '1'}>
+  const gradient = (id: string, from: string, to: string) => (
+    <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
       <Stop offset="0" stopColor={from} />
       <Stop offset="1" stopColor={to} />
     </LinearGradient>
@@ -67,7 +67,9 @@ export function Card({ height, title, children }: { height: number; title: strin
         {gradient('tr-sky', top, middle)}
         {gradient('tr-bar', BAR[isDark ? 'dark' : 'light'][0], BAR[isDark ? 'dark' : 'light'][1])}
         {gradient('tr-shelf', SHELF_INK, PLANK[1])}
-        {gradient('tr-pole', '#FFFFFF', '#BCCEDF', true)}
+        <LinearGradient id="tr-pole" x1="0" y1="0" x2="1" y2="0">
+          {POLE[isDark ? 'dark' : 'light'].map((color, i) => <Stop key={i} offset={POLE_STOPS[i]} stopColor={color} />)}
+        </LinearGradient>
         {gradient('tr-plank', PLANK[0], PLANK[1])}
       </Defs>
       <Rect x={0} y={0} width={CARD_W} height={height} fill={colors.base} />

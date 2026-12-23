@@ -41,6 +41,7 @@ const main = () => screen.getByTestId('gym-main-button')
 const says = () => main().props.accessibilityLabel as string
 const press = () => fireEvent.press(main())
 const tap = (label: string | RegExp) => fireEvent.press(screen.getByLabelText(label))
+const turn = (actionName: 'next' | 'previous') => fireEvent(screen.getByTestId('gym-exercise-switcher'), 'accessibilityAction', { nativeEvent: { actionName } })
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms) })
 
 beforeEach(async () => {
@@ -85,7 +86,7 @@ describe('How to', () => {
   it('looks at another lift without moving the workout', async () => {
     await two()
     await tap('How to')
-    await tap('Next exercise')
+    await turn('next')
     expect(screen.getByLabelText(/^Exercises, 2 of 2, Overhead Press/)).toBeTruthy()
     expect(store().gymExIdx).toBe(0)
     expect(says()).toBe('Set 1 done, 185 lb × 8')
@@ -203,8 +204,8 @@ describe('the main button', () => {
 
   it('does not offer a skipped warm-up as the next set', async () => {
     await open(exercise(1, 'Bench Press', [...sets(1, { is_warmup: true }), ...sets(1, { completed: true })]), exercise(2, 'Row', sets(1)))
-    await tap('Next exercise')
-    await tap('Previous exercise')
+    await turn('next')
+    await turn('previous')
     expect(says()).toBe('Next: Row')
   })
 
@@ -270,10 +271,12 @@ describe('the note', () => {
 })
 
 describe('the set strip', () => {
-  it('stands the sets still to come as pale plates, apart from the coloured ones done', async () => {
+  it('stands the sets still to come as rings, the current one as an empty oval', async () => {
     await two()
     await press()
-    expect(screen.getAllByTestId('gym-set-planned', { includeHiddenElements: true })).toHaveLength(2)
+    expect(screen.getAllByTestId('gym-set-planned', { includeHiddenElements: true })).toHaveLength(1)
+    // The bar comes out of the one plate on it.
+    expect(screen.getAllByTestId('gym-set-through', { includeHiddenElements: true })).toHaveLength(1)
     expect(screen.getAllByTestId('gym-set-ring', { includeHiddenElements: true })).toHaveLength(1)
   })
 })

@@ -35,7 +35,7 @@ export function RestStrip({ next, small, off, onLength }: {
   )
 
   return (
-    <View testID="gym-rest-strip" className="flex-row items-center border-t" style={{ height: small ? 50 : 62, borderColor: ink.line }}>
+    <View testID="gym-rest-strip" className="flex-row items-center" style={{ height: small ? 50 : 60 }}>
       {active && !done ? (
         <>
           {button(t('workouts.rest.shorten'), '−15', () => adjustRest(-15), ink.quiet)}

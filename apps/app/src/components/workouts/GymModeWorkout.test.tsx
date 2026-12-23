@@ -165,7 +165,7 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('switches between the plate and the list from the button beside Finish, keeping the main button and the row under it', async () => {
+  it('switches between the plate and the list from the button beside the main button, keeping the main button and Undo', async () => {
     const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByLabelText('Show as a list'))
     expect(useSettingsStore.getState().settings.workout_layout).toBe('list')
@@ -173,10 +173,20 @@ describe('top bar', () => {
     expect(screen.queryByTestId('gym-set-plate')).toBeNull()
     expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Set 2 done')
     expect(screen.getByTestId('gym-rest-strip')).toBeTruthy()
-    expect(screen.getByTestId('gym-action-row')).toBeTruthy()
+    expect(screen.getByTestId('gym-undo')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Show one set at a time'))
     expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
     await view.unmount()
+  })
+
+  it('leaves How to when the list is asked for, so nothing lies over it', async () => {
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText('How to'))
+    await fireEvent.press(screen.getByLabelText('Show as a list'))
+    expect(useWorkoutSession.getState().gymPhase).toBe('exercise')
+    expect(screen.queryByTestId('gym-how-to')).toBeNull()
+    await view.unmount()
+    await act(async () => { await useSettingsStore.getState().setWorkoutLayout('gym') })
   })
 
   it('tapping the exercise being worked only closes the sheet', async () => {
@@ -203,11 +213,12 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('opens every exercise from the set count, to jump in two taps', async () => {
+  it('has Add set in the menu, beside Swap', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByTestId('gym-jump'))
-    await fireEvent.press(screen.getByLabelText('2. Squat, 1/3 sets done'))
-    expect(useWorkoutSession.getState().gymExIdx).toBe(1)
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getAllByText('Add set').at(-1)!)
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    expect(useWorkoutSession.getState().session!.exercises.map((e) => e.sets.length)).toEqual([4, 3])
     await view.unmount()
   })
 
@@ -234,11 +245,11 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('marks a warm-up as W on the bar, on a cream plate, with its own words on the button', async () => {
+  it('names a warm-up under the bar, on a cream plate, with its own words on the button', async () => {
     useWorkoutSession.getState().setWarmup(0, 1, true)
     const view = await render(<GymModeWorkout />)
     expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
-    expect(screen.getByText('W')).toBeTruthy()
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Warm-up 1')
     expect(screen.getByTestId('gym-plate-cream')).toBeTruthy()
     expect(screen.getByText('Warm-up done')).toBeTruthy()
     await view.unmount()
@@ -249,7 +260,8 @@ describe('top bar', () => {
     useWorkoutSession.setState({ session: { ...s, started_at: new Date(Date.now() - 90_000).toISOString() } })
     const view = await render(<GymModeWorkout />)
     expect(screen.getByLabelText('Workout time 01:30')).toBeTruthy()
-    expect(screen.getByText('2/6 sets')).toBeTruthy()
+    // The set count is in the menu's heading, not on the screen.
+    expect(screen.queryByText('2/6 sets')).toBeNull()
     await act(async () => { jest.advanceTimersByTime(1_000) })
     expect(screen.getByText('01:31')).toBeTruthy()
     await view.unmount()
@@ -330,8 +342,7 @@ describe('supersets', () => {
   it('tags the members, names the partner, and offers Remove from superset in the menu', async () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getByText('A')).toBeTruthy()
-    expect(screen.getByText('A1')).toBeTruthy()
-    expect(screen.getByText('B1')).toBeTruthy()
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 1 of 2')
     expect(screen.getByText('then Row')).toBeTruthy()
     expect(screen.getByLabelText('Straight to Row · set 1, no rest')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))

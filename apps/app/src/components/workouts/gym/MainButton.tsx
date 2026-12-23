@@ -19,14 +19,14 @@ export function MainButton({ label, say, small, onPress, hold }: {
   const { fontScale } = useWindowDimensions()
   const seconds = useRunningSeconds(hold?.since, hold?.base)
   const words = hold ? t('gym.plate.stopAt', { time: formatDuration(seconds) }) : label
-  const height = fontScale > 1.3 ? 78 : small ? 58 : 64
+  const height = fontScale > 1.3 ? 78 : small ? 58 : 62
   return (
     <Pressable
       testID="gym-main-button"
       onPress={onPress}
       accessibilityRole={WEB_BUTTON}
       accessibilityLabel={hold ? words : say ?? words}
-      className="w-full items-center justify-center rounded-full px-5 active:opacity-80"
+      className="w-full items-center justify-center rounded-full px-3 active:opacity-80"
       style={{ height, backgroundColor: isDark ? brand.cyan : colors.txPrimary }}
     >
       <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-display text-[19px] leading-[23px]" style={{ color: colors.txInverse, fontVariant: ['tabular-nums'] }}>

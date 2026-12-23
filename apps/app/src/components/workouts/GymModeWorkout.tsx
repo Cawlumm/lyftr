@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
-import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View, type PressableInstance } from 'react-native'
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, View, type PressableInstance } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '../../lib/haptics'
 import { router, usePathname } from 'expo-router'
 import {
-  ArrowUpDown, ChevronDown, CircleDot, Ellipsis, Flag,
-  LayoutList, Link2, List, MoreVertical, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
+  ArrowUpDown, Dots, Flag, Minimise,
+  Link2, List, MoreVertical, StickyNote, Plus, Repeat, Timer, Trash2, Unlink2,
 } from '../ui/icons'
 import {
   useAsyncAction, exerciseDone, sessionProgress, sessionTitle, setOrdinals, setProgress as progressOf, occurrenceKeys, weightShort, useTranslation, type Exercise,
   groupColorIndex, restLabel,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { ConfirmSheet, Menu, KeyboardDoneAccessory, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
+import { ConfirmSheet, Field, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
 import { RestSheet } from './gym/RestSheet'
@@ -55,6 +55,10 @@ const UNSEEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', 
 // single-line field). Escape puts back what was saved, as the Vite page did, and is kept from
 // the dialog, which would otherwise minimize on the same key.
 const webNotes = (exIdx: number, notes: string, onSave: (i: number, v: string) => void, onDraft: (text: string) => void) => ({
+  // Enter saves; Shift+Enter is a new line.
+  blurOnSubmit: true,
+  // The web only holds back the new line when there is something to submit to.
+  onSubmitEditing: () => {},
   onBlur: (e: { nativeEvent: { text: string } }) => onSave(exIdx, e.nativeEvent.text),
   onKeyPress: (e: { nativeEvent: { key: string }; target: unknown }) => {
     if (e.nativeEvent.key !== 'Escape') return
@@ -70,16 +74,16 @@ const webNotes = (exIdx: number, notes: string, onSave: (i: number, v: string) =
 // line, rest strip and main button. Side by side on a wide window.
 function ExerciseNotes({ exIdx, notes, onSave, onDraft }: { exIdx: number; notes: string; onSave: (i: number, v: string) => void; onDraft: (text: string) => void }) {
   const { t } = useTranslation()
-  const { colors } = useTheme()
   return (
-    <TextInput
+    <Field
+      multiline
+      accessibilityLabel={t('gym.plate.note')}
+      inputAccessoryViewID={KEYBOARD_DONE_ID}
       defaultValue={notes}
       onChangeText={onDraft}
       onEndEditing={(e) => onSave(exIdx, e.nativeEvent.text)}
       {...(web ? webNotes(exIdx, notes, onSave, onDraft) : {})}
       placeholder={t('workouts.active.notes.placeholderMobile')}
-      placeholderTextColor={colors.txMuted}
-      className="min-h-11 font-sans text-xs text-tx-secondary"
     />
   )
 }
@@ -140,6 +144,9 @@ export function GymModeWorkout() {
   const [optionsFor, setOptionsFor] = useState<number | null>(null)
   // The set on the plate, told by the exercise page, for the menu that acts on it.
   const [shownIdx, setShownIdx] = useState(0)
+  // The exercise on the plate: the next one already, once this one is finished.
+  const [faceIdx, setFaceIdx] = useState(0)
+  const onShown = useCallback((setIdx: number, face: number) => { setShownIdx(setIdx); setFaceIdx(face) }, [])
   const [supersetOpen, setSupersetOpen] = useState(false)
   // The list's own reorder: it has no sheet of exercises to go back to.
   const [reordering, setReordering] = useState(false)
@@ -403,7 +410,6 @@ export function GymModeWorkout() {
     onOpen: (i) => at(i),
     onAddSet: (i) => { haptic.tap(); addSet(i) },
     onNote: (i) => { at(i); setNoteOpen(true) },
-    onJump: () => setExercisesSheet('list'),
     onAddExercise: () => setShowPicker(true),
     onReorder: () => setReordering(true),
     onDiscard: () => setConfirmCancel(true),
@@ -411,6 +417,9 @@ export function GymModeWorkout() {
   const resting = restFor == null ? undefined : session.exercises[restFor]
 
   const some = session.exercises.length > 0
+  // Adding and swapping are about the lift in front, which is opened first.
+  const face = session.exercises[faceIdx] ? faceIdx : activeIdx
+  const toFace = () => { if (face !== activeIdx) openAt(face) }
   const openSwitcher = () => setExercisesSheet('list')
   const menuItems: MenuItem[] = [
     { label: t('gym.menu.addExercise'), icon: Plus, onSelect: () => setShowPicker(true) },
@@ -428,14 +437,19 @@ export function GymModeWorkout() {
           { label: t('gym.plate.note'), icon: StickyNote, onSelect: () => setNoteOpen(true) },
           { label: t('workouts.howTo.restLength'), icon: Timer, onSelect: openRest },
           ...(ex.sets[shownIdx] ? [{ label: t('workouts.set.options'), icon: MoreVertical, onSelect: () => setOptionsFor(shownIdx) }] : []),
-          ...(ex.sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => setSwapFor(activeIdx) }] : []),
+          { label: t('workouts.active.addSet'), icon: Plus, onSelect: () => { haptic.tap(); addSet(face); toFace() } },
+          ...(session.exercises[face].sets.some((s) => !s.completed) ? [{ label: t('workouts.swap.action'), icon: Repeat, onSelect: () => { toFace(); setSwapFor(face) } }] : []),
           { label: t('gym.removeExercise'), icon: Trash2, onSelect: () => removeAt(activeIdx) },
         ]
       : []),
     { label: t('gym.discardWorkout'), icon: Trash2, destructive: true, separated: true, onSelect: () => setConfirmCancel(true) },
   ]
   const setProgress = t('workouts.active.setProgress', { done: completedSets, total: totalSets })
-  const switchView = () => void setWorkoutLayout(list ? 'gym' : 'list')
+  const switchView = () => {
+    // How to is about the plate's lift: it does not lie over the list.
+    if (phase === 'exercise-info') setGymState('exercise', activeIdx, activeSetIdx)
+    void setWorkoutLayout(list ? 'gym' : 'list')
+  }
   const moreMenu = (
     <Menu
       label={t('gym.menu.more')}
@@ -444,29 +458,22 @@ export function GymModeWorkout() {
       items={menuItems}
       className="h-11 w-11 items-center justify-center rounded-xl active:bg-surface-muted"
     >
-      <Ellipsis size={20} color={colors.txMuted} />
+      <Dots size={23} color={colors.txSecondary} strokeWidth={2.1} />
     </Menu>
   )
 
-  // One line of whole-workout things: minimize, the clock and set count, the list, Finish and the
-  // menu (kept last, at the right edge), every one a 44pt target.
+  // One line of whole-workout things: minimize, the clock and Finish. The menu stands by the exercise's
+  // name; the list and an empty workout have no name over them, so there it is up here.
   const lineBar = (
-    <View className="flex-shrink-0 flex-row items-center gap-1 px-3 py-1">
+    <View className="flex-shrink-0 flex-row items-center gap-1 px-2.5 py-1">
       <Pressable onPress={handleMinimize} accessibilityRole="button" accessibilityLabel={t('gym.minimize')} className={`h-11 w-11 items-center justify-center rounded-xl active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
-        <ChevronDown size={20} color={colors.txMuted} />
+        <Minimise size={23} color={colors.txPrimary} strokeWidth={2.1} />
       </Pressable>
-      <ElapsedClock startedAt={session.started_at} done={completedSets} total={totalSets} onJump={some ? openSwitcher : undefined} />
-      {/* Said in words, not by the icon alone: it is how someone who had the list finds it again. */}
-      {!wide && session.exercises.length > 0 ? (
-        <Pressable onPress={switchView} accessibilityRole={WEB_BUTTON} accessibilityLabel={t(list ? 'gym.view.plate' : 'gym.view.list')} className={`min-h-11 min-w-11 flex-row items-center justify-center gap-1.5 rounded-xl border border-surface-border px-2.5 active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
-          {list ? <CircleDot size={16} color={colors.txSecondary} /> : <LayoutList size={16} color={colors.txSecondary} />}
-          <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm text-tx-secondary">{t(list ? 'gym.view.plateShort' : 'gym.view.short')}</Text>
-        </Pressable>
-      ) : null}
+      <ElapsedClock startedAt={session.started_at} />
       <Pressable onPress={requestFinish} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
         <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color: accent }}>{t('workouts.active.finish')}</Text>
       </Pressable>
-      {moreMenu}
+      {!some || (list && !wide) ? moreMenu : null}
     </View>
   )
 
@@ -500,14 +507,15 @@ export function GymModeWorkout() {
         requests={requests}
         notice={notice}
         header={lineBar}
+        menu={moreMenu}
+        onView={wide ? undefined : switchView}
         switcherRef={switcherRef}
         onSwitcher={openSwitcher}
         onFinish={requestFinish}
         onRestLength={openRest}
-        onSwap={setSwapFor}
         onNote={() => setNoteOpen(true)}
         onSetOptions={setOptionsFor}
-        onShown={setShownIdx}
+        onShown={onShown}
         announce={announce}
       />
       <RestSheet

@@ -22,8 +22,8 @@ interface SheetProps {
   onRemove?: () => void
 }
 
-// The per-set menu: warm-up on/off, RPE, and Remove. Changes apply as they are made; Done only
-// closes. One Sheet so a phone gets a bottom sheet and a wide web screen a dialog.
+// The per-set menu: warm-up on/off, RPE, and Remove. Changes apply as they are made; Done, at the
+// top right, only closes. One Sheet so a phone gets a bottom sheet and a wide web screen a dialog.
 export function SetOptionsSheet({
   open, onClose, setLabel, exerciseName, isWarmup, rpe, onWarmupChange, onRpeChange, onRemove,
 }: SheetProps) {
@@ -39,7 +39,7 @@ export function SetOptionsSheet({
   const set = rpe || undefined
   return (
     <Sheet open={open} onClose={onClose} onClosed={closed} haptic="selection" labelledBy={headingId} width="sm">
-      <SheetHead title={setLabel} sub={exerciseName} titleId={headingId} />
+      <SheetHead title={setLabel} sub={exerciseName} titleId={headingId} onClose={onClose} closeLabel={t('common.done')} />
       <View className="gap-4 px-[22px]">
         <View className="min-h-11 flex-row items-center gap-3">
           {/* The label is a convenience tap target; the switch beside it is the one control assistive tech and the keyboard reach. */}
@@ -85,7 +85,6 @@ export function SetOptionsSheet({
               onPress={() => { pendingRemove.current = onRemove; onClose() }}
             />
           ) : null}
-          <SheetButton label={t('common.done')} variant="muted" onPress={onClose} />
         </View>
       </View>
     </Sheet>
