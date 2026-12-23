@@ -404,7 +404,8 @@ export async function sendProgramField(api: ProgramEditApi, confirmed: EditableP
       const found = changes.filter((x) => sets.some((s) => s.id === x.set))
       // A set named by its id alone keeps what it has.
       const next = found.length ? merge(now, await api.updateExercise(id, c.day, c.row, { sets: sets.map((s) => Object.assign({ id: s.id! }, ...found.filter((x) => x.set === s.id).map((x) => x.patch))) })) : now
-      if (found.length < changes.length) throw new EditError('row')
+      const lost = changes.find((x) => !found.includes(x))
+      if (lost) throw new EditError('row', { doc: next, lost })
       return next
     }
   }

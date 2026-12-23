@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '../storage'
+import { EditError } from '../utils/edits'
 import { createEditQueues, type EditQueue } from './editQueues'
 
 // The queue of field changes: what the three reviews of it found that still applies.
@@ -313,4 +314,29 @@ it('sends the changes that go together as one request', async () => {
   await put(q, set('a', 'one'), set('b', 'two'), set('x', 'apart'))
   expect(sent).toEqual([2, 1])
   expect(q.state().pending).toBe(0)
+})
+
+it('still says a kept change was refused after a later one has gone well', async () => {
+  const { storage } = phone()
+  const q = run(storage, async () => { throw refusal }).open()
+  await put(q, set('a', 'one'))
+  q.say(null)
+  expect(q.state().failure).toMatchObject({ response: refusal.response })
+  q.dismiss()
+  expect(q.state().failure).toBeNull()
+  // What a change of its own said goes with the next one that ends well.
+  q.say({ edit: 'signal' })
+  q.say(null)
+  expect(q.state().failure).toBeNull()
+})
+
+it('shows what was saved of changes that went out together when one of them was lost', async () => {
+  const { storage } = phone()
+  const lost = set('b', 'two')
+  const q = run(storage, async (d, c) => { throw new EditError('row', { doc: apply(d, c), lost }) }).open()
+  await put(q, set('a', 'one'))
+  expect(q.state()).toMatchObject({ view: { names: { a: 'one', b: 'B' } }, failure: { edit: 'row' } })
+  // It is the lost one that is answered by changing it again, not the one that was saved.
+  q.say(null)
+  expect(q.state().failure).toEqual({ edit: 'row' })
 })

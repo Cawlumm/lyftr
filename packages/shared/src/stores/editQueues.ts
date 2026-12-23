@@ -229,7 +229,9 @@ export function createEditQueues(deps: {
           if (verdict === 'gone' || (verdict === 'rejected' && GONE.includes(e.response?.data?.code ?? ''))) gone()
           else if (verdict === 'rejected') {
             out.forEach(drop)
-            refused = item.change
+            const partly = err instanceof EditError ? err.partly : undefined
+            if (partly) confirmed = partly.doc
+            refused = (partly?.lost ?? item.change) as Field
             failure = err instanceof EditError ? { edit: err.edit } : { response: { status: e.response?.status, data: e.response?.data } }
           } else {
             waiting = true
@@ -300,8 +302,8 @@ export function createEditQueues(deps: {
         } else emit()
       },
       say: (next) => {
-        failure = next
-        refused = null
+        // The good end of another change does not wipe a refusal nobody may have read yet.
+        if (next || !refused) { failure = next; refused = null }
         version += 1
         emit()
         void remember()

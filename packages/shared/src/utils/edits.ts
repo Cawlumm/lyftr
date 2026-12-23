@@ -2,7 +2,8 @@
 
 /** A change that cannot be made: what it is about is not there. Said, never skipped. */
 export class EditError extends Error {
-  constructor(public edit: 'row' | 'signal' | 'deleted') { super(edit) }
+  /** `partly`: the rest of what went out with it was saved, as this document, and only `lost` was not. */
+  constructor(public edit: 'row' | 'signal' | 'deleted', public partly?: { doc: unknown; lost: unknown }) { super(edit) }
 }
 
 /** Two field changes of the same field of the same ids as one, the later value standing; else null. */

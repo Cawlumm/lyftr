@@ -110,6 +110,14 @@ describe('what may wait without signal', () => {
     expect(calls[0][3]).toEqual({ sets: [{ id: 10, target_weight: 190 }, { id: 11 }] })
   })
 
+  it('hands back what it saved when one of the sets it was for is gone', async () => {
+    const { api, calls } = fakeServer()
+    const lost = { t: 'set', day: 1, row: 1, set: 99, patch: { target_weight: 150 } } as const
+    const failed = await sendProgramField(api, start(), { t: 'set', day: 1, row: 1, set: 10, patch: { target_weight: 150 } }, [lost]).catch((e) => e)
+    expect(calls).toHaveLength(1)
+    expect(failed).toMatchObject({ edit: 'row', partly: { doc: { id: start().id }, lost } })
+  })
+
   it('says so when the set it is for is gone', async () => {
     const { api, calls } = fakeServer()
     await expect(sendProgramField(api, start(), { t: 'set', day: 1, row: 1, set: 99, patch: {} })).rejects.toMatchObject({ edit: 'row' })
