@@ -111,7 +111,8 @@ export function FoodOverTime() {
                   {JARS.map((j) => <Jar key={j.macro} macro={j.macro} value={average[j.macro]} target={settings[j.target]} />)}
                 </View>
                 <AppText variant="caption" className="text-center">
-                  {average.fiber == null ? t('food.over.average') : t('food.over.averageFiber', { grams: whole(average.fiber) })}
+                  {/* Nothing known comes through as 0. */}
+                  {!average.fiber || average.fiber < 0.5 ? t('food.over.average') : t('food.over.averageFiber', { grams: whole(average.fiber) })}
                 </AppText>
               </View>
             ) : (

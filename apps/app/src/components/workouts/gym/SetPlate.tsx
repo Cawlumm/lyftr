@@ -2,9 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Image, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
-import { NumberField, KEYBOARD_DONE_ID } from '../../ui'
+import { NumberField } from '../../ui'
+import { decimalMark } from '../../ui/numberLine'
+import { NO_KEYBOARD } from '../../ui/Pad'
+import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../../ui/Pad'
 import { Timer, TimerOff } from '../../ui/icons'
-import { WEB_BUTTON } from '../../ui/interaction'
+import { NO_INPUT_OUTLINE, WEB_BUTTON } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
 import { useMotion } from '../../../lib/useMotion'
 import { useUnitKnown } from '../../../lib/useUnitKnown'
@@ -78,6 +81,11 @@ function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
 // The room between the grips, and the largest a number is before it runs into the hub.
 const NUMBER = { one: { left: 74, most: 75 }, upper: { left: 90, most: 75 }, lower: { left: 90, most: 65 } } as const
 const place = (one: boolean, lower: boolean) => NUMBER[one ? 'one' : lower ? 'lower' : 'upper']
+/** The pocket round a typed number: clear of the captions over and under it. */
+const POCKET = 68
+// A long number gives up a little for the pocket round it.
+const pocketed = (size: number, text: string) => (text.length > 3 ? Math.round(size * 0.84) : size)
+
 const numberSize = (text: string, one: boolean, lower: boolean) => {
   const { left, most } = place(one, lower)
   const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.28 : 0.56), 0)
@@ -94,32 +102,101 @@ interface NumberProps {
   lower: boolean
   ink: string
   inputRef?: (r: TextInputInstance | null) => void
+  /** What this number is called on the page's pad. */
+  padId?: string
   /** Under UnitLock: read only as well, for a keyboard that gets to it some other way. */
   locked: boolean
   /** A weight added to the body's own: none is a dash, not something to fill in. */
   added: boolean
 }
 
+/** A plate number as typed into the set; false when it is refused. */
+export function commitPlateNumber(field: SetField, next: string, unit: string, onType: (field: SetField, value: number) => void): boolean {
+  if (field === 'weight' && unit && clampValue(next) > maxWeight(unit)) return false
+  onType(field, field === 'reps' ? Math.round(clampValue(next)) : field === 'weight' ? clampValue(next) : field === 'duration' ? Number(next) || 0 : parseField(field, next, unit))
+  return true
+}
+
+// With our keys on a phone: the number, in a pocket while it is the one typed.
+function DrawnNumber({ pad, id, field, text, value, placeholder, label, size, ink }: {
+  pad: Pad
+  id: string
+  field: SetField
+  /** The number as held, '' for none; a time as its clock. */
+  text: string
+  /** As stored in the field: seconds for a time. */
+  value: string
+  placeholder: string
+  label: string
+  size: number
+  ink: string
+}) {
+  const at = usePadState(pad, (s) => s.at === id)
+  const typed = usePadText(pad, id, value)
+  const held = (typed == null || field === 'duration' ? text : typed).replace('.', decimalMark())
+  // While typing never a 0 or a word: the planned number, or nothing.
+  const words = !at ? held || placeholder : typed === '' ? '' : held || (/\d/.test(placeholder) ? placeholder : '')
+  const real = at && typed != null ? true : !!text
+  return (
+    <Pressable
+      testID={`gym-number-${field}`}
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={label}
+      accessibilityValue={{ text: words }}
+      onPress={() => pad.open(id)}
+      className="w-full items-center justify-center"
+      style={{ height: 86 }}
+    >
+      <View
+        testID={at ? 'gym-typed' : undefined}
+        className="flex-row items-center justify-center rounded-3xl px-2"
+        style={{ height: POCKET, minWidth: 88, borderWidth: 3, borderColor: at ? PLATE.mark : 'transparent', backgroundColor: at && typed == null ? PLATE.typed : 'transparent' }}
+      >
+        <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: at ? pocketed(size, words) : size, color: real ? ink : `${ink}99`, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{words}</Text>
+        {at ? <View style={{ width: 3, height: size * 0.7, marginLeft: 2, borderRadius: 2, backgroundColor: ink }} /> : null}
+      </View>
+    </Pressable>
+  )
+}
+
 // The number itself is the field: the same buffers and masks as every other set input (#141, #385).
-function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inputRef, locked, added }: NumberProps) {
+function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inputRef, padId, locked, added }: NumberProps) {
   const { t } = useTranslation()
+  const context = useContextPad()
+  const own = useOwnKeys()
+  const pad = padId ? context : null
   const [distance, setDistance] = useDistanceText(value.distance ?? 0, unit)
   const text = field === 'distance' && unit ? distance : valueText(field, value, unit)
+  const typed = usePadText(pad, padId, field === 'duration' ? String(value.duration ?? '') : text)
+  const at = usePadState(pad, (s) => s.at === padId)
   const placeholder = target ?? (field === 'duration' ? '0:00' : field === 'weight' ? (unit && !added ? t('gym.plate.add') : '–') : '0')
   const label = t(({ weight: 'gym.labels.weight', reps: 'gym.labels.reps', distance: 'gym.labels.distance', duration: 'gym.labels.time' } as const)[field])
   // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
-  const drawn = field === 'duration' && value.duration ? formatDuration(value.duration) : text || placeholder
+  const drawn = field === 'duration' && value.duration ? formatDuration(value.duration) : typed ?? (text || placeholder)
   const style = { fontSize: numberSize(drawn, one, lower), color: ink, height: 86, padding: 0, includeFontPadding: false, fontVariant: ['tabular-nums' as const] }
-  const shared = { placeholderColor: `${ink}99`, accessibilityLabel: label, inputAccessoryViewID: KEYBOARD_DONE_ID, style, className: 'w-full text-center font-display' }
-  if (field === 'duration') return <DurationNumber seconds={value.duration ?? 0} onChange={(s) => onType(field, s)} placeholder={placeholder} {...shared} />
+  if (Platform.OS !== 'web' && pad && own && !locked) {
+    const held = field === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : text
+    return <DrawnNumber pad={pad} id={padId!} field={field} text={held} value={field === 'duration' ? String(value.duration ?? '') : text} placeholder={placeholder} label={label} size={style.fontSize} ink={ink} />
+  }
+  const shared = {
+    placeholderColor: `${ink}99`, accessibilityLabel: label, style, className: 'w-full text-center font-display',
+    // A real field: entering it says which number is typed, and Enter is the button.
+    onFocus: pad ? () => pad.open(padId!) : undefined,
+    onSubmit: pad ? () => pad.submit() : undefined,
+    noKeyboard: !!pad && own && Platform.OS === 'web',
+  }
+  // A web phone types on our keys into a real field: the same pocket says which.
+  if (Platform.OS === 'web' && shared.noKeyboard && at) Object.assign(shared.style, { height: POCKET, marginTop: (86 - POCKET) / 2, fontSize: pocketed(style.fontSize, drawn), borderWidth: 3, borderRadius: 24, borderColor: PLATE.mark, backgroundColor: typed == null ? PLATE.typed : 'transparent' }, NO_INPUT_OUTLINE)
+  if (field === 'duration') return <DurationNumber seconds={value.duration ?? 0} onChange={(s) => onType(field, s)} placeholder={placeholder} inputRef={inputRef} {...shared} />
   return (
     <NumberField
       {...shared}
       inputRef={inputRef}
       disabled={locked}
       inputMode={field === 'reps' ? 'numeric' : 'decimal'}
-      value={text}
+      // The separator just typed is not yet in the stored number.
+      value={typed ?? text}
       placeholder={placeholder}
       maxFontSizeMultiplier={1}
       // The first digit replaces the number. Android does it without a selection: there the selection
@@ -127,21 +204,23 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
       selectOnFocus={Platform.OS !== 'android'}
       replaceOnType={Platform.OS === 'android'}
       onChange={(next) => {
-        if (field === 'weight' && unit && clampValue(next) > maxWeight(unit)) return false
         if (field === 'distance') setDistance(next)
-        onType(field, field === 'reps' ? Math.round(clampValue(next)) : field === 'weight' ? clampValue(next) : parseField(field, next, unit))
+        return commitPlateNumber(field, next, unit, onType)
       }}
     />
   )
 }
 
-function DurationNumber({ seconds, onChange, placeholder, placeholderColor, accessibilityLabel, inputAccessoryViewID, style, className }: {
+function DurationNumber({ seconds, onChange, placeholder, placeholderColor, accessibilityLabel, style, className, inputRef, onFocus, onSubmit, noKeyboard }: {
+  inputRef?: (r: TextInputInstance | null) => void
+  onFocus?: () => void
+  onSubmit?: () => void
+  noKeyboard?: boolean
   seconds: number
   onChange: (s: number) => void
   placeholder: string
   placeholderColor: string
   accessibilityLabel: string
-  inputAccessoryViewID: string
   style: object
   className: string
 }) {
@@ -154,13 +233,15 @@ function DurationNumber({ seconds, onChange, placeholder, placeholderColor, acce
       onChangeText={type}
       placeholder={placeholder}
       placeholderTextColor={placeholderColor}
-      keyboardType="number-pad"
+      ref={inputRef}
+      {...(noKeyboard ? NO_KEYBOARD : { keyboardType: 'number-pad' as const })}
+      onFocus={onFocus}
+      onSubmitEditing={onSubmit}
       returnKeyType="done"
       selectTextOnFocus
       maxFontSizeMultiplier={1}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={t('workouts.form.timeHint')}
-      inputAccessoryViewID={inputAccessoryViewID}
       style={style}
       className={className}
     />
@@ -200,13 +281,17 @@ interface Props {
   onStep: (field: SetField, direction: number) => void
   /** Remounts the typed buffers when the set on the plate changes. */
   resetKey: string
-  weightRef?: (r: TextInputInstance | null) => void
+  /** The real fields, for a keyboard or a screen reader. */
+  inputRef?: (field: SetField, r: TextInputInstance | null) => void
+  /** This set on the page's pad, as "exercise:set"; its numbers are typed there. */
+  padRow?: string
+  /** The keys are up: the plate may be smaller. */
+  compact?: boolean
   landing: Landing | null
   /** A stopwatch for a set that is timed beside a distance; a hold is run by the main button. */
   watch?: { running: boolean; onStart: () => void; onStop: () => void }
   /** Marks round the rim. */
   rim?: ReactNode
-  repsRef?: (r: TextInputInstance | null) => void
   onHold?: (on: boolean) => void
   /** The exercise needs no weight: what is typed is added to the body's own. */
   added?: boolean
@@ -217,7 +302,7 @@ let lastRoom: { width: number; height: number } | undefined
 
 // This set's numbers on a felt plate, and the grips that change them. Laid out on a 360 square and
 // scaled to the room there is.
-export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, weightRef, repsRef, landing, watch, rim, onHold, added = false }: Props) {
+export function SetPlate({ type, colour, unit, value, targets, targetSeconds, runningSince, onType, onStep, resetKey, inputRef, padRow, compact, landing, watch, rim, onHold, added = false }: Props) {
   const { t } = useTranslation()
   const { reduced } = useMotion()
   const known = useUnitKnown()
@@ -287,7 +372,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
           <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: room - left, width: SIZE - room * 2, top: numberTop }}>
             {running
               ? <RunningNumber since={runningSince} base={value.duration ?? 0} target={targetSeconds} one={one} ink={ink} />
-              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : field === 'reps' ? repsRef : undefined} locked={locked} added={added} />}
+              : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={inputRef ? (r) => inputRef(field, r) : undefined} padId={padRow ? `${padRow}:${field}` : undefined} locked={locked} added={added} />}
           </View>
           {running ? null : grip(true)}
           {lower || one ? unitText : null}
@@ -301,7 +386,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     <View
       testID="gym-set-plate"
       onLayout={(e) => { lastRoom = { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height }; setRoom(lastRoom) }}
-      className="min-h-[216px] flex-1 items-center justify-center"
+      className={`${compact ? 'min-h-[198px]' : 'min-h-[216px]'} flex-1 items-center justify-center`}
     >
       <Animated.View style={[{ position: 'absolute', width: SIZE, height: SIZE }, pressed]}>
         <Image source={SHADOW} fadeDuration={0} style={{ position: 'absolute', left: -45, top: -45, width: 450, height: 450 }} />

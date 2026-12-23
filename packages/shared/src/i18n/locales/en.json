@@ -436,7 +436,6 @@
     "deleteNamedConfirmMessage": "\"{{name}}\" will be permanently deleted.",
     "dismiss": "Dismiss",
     "done": "Done",
-    "dismissKeyboard": "Dismiss keyboard",
     "pickDate": "Pick date",
     "selectDate": "Select date",
     "figureFailed": "Couldn't load this figure",
@@ -462,7 +461,6 @@
       "days_one": "{{count}} day",
       "days_other": "{{count}} days"
     },
-    "weightWithUnit": "Weight ({{unit}})",
     "weightName": "weight",
     "loadingMore": "Loading more…",
     "tryDifferentSearch": "Try a different search",
@@ -837,7 +835,6 @@
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "Failed to delete entry",
     "log": {
-      "weightField": "Weight",
       "submitting": "Logging…",
       "failed": "Failed to log weight"
     },
@@ -897,7 +894,8 @@
       "remove": "Remove {{weight}} {{unit}}",
       "removed": "{{weight}} {{unit}} removed",
       "undo": "Undo",
-      "keepFirst": "Keep the first one"
+      "keepFirst": "Keep the first one",
+      "first": "Your first one"
     }
   },
   "programs": {
@@ -1300,7 +1298,6 @@
       "date": "Date",
       "duration": "Duration",
       "exerciseFallback": "exercise",
-      "reps": "Reps",
       "removeSet": "Remove set",
       "programPicker": {
         "title": "Load from program",
@@ -1315,10 +1312,6 @@
         "noMatches": "No matching programs"
       },
       "time": "Time",
-      "distanceWithUnit": "Distance ({{unit}})",
-      "distanceShort": "Dist ({{unit}})",
-      "weightUnknown": "Weight",
-      "weightShort": "Wt ({{unit}})",
       "timeHint": "Digits fill from the right: 130 = 1:30. You can also paste a clock like 1:30 or 1:05:00."
     },
     "active": {
@@ -2089,7 +2082,6 @@
     },
     "quickWeighIn": {
       "title": "Weigh in",
-      "weight": "Weight",
       "date": "Date",
       "note": "Note"
     },
@@ -2624,5 +2616,9 @@
     "count_one": "{{count}} workout",
     "count_other": "{{count}} workouts",
     "weekInMonth": "{{month}} {{from}} to {{to}}"
+  },
+  "pad": {
+    "next": "Next, {{name}}",
+    "away": "Put the keys away"
   }
 }

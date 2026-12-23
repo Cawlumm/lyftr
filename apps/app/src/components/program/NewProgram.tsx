@@ -10,6 +10,7 @@ import { edgeBleed } from '../ui/ContentColumn'
 import { ChevronRight } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import type { NumberRule } from '../ui/numberLine'
+import { orAway, PadFoot, PadScroll, usePad } from '../ui/Pad'
 import { SheetPill } from '../ui/SheetPill'
 import { OBJECT_IMAGES } from '../ui/objects/images'
 import type { ObjectKey } from '../ui/objects'
@@ -123,7 +124,7 @@ function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: numb
   const [goal, setGoal] = useState(() => GOAL_OPTIONS.find((o) => o.value === settings.goal)?.value ?? ASSUMED.goal)
   const [experience, setExperience] = useState(() => EXPERIENCE_OPTIONS.find((o) => o.value === settings.experience)?.value ?? ASSUMED.experience)
   const [days, setDays] = useState(() => String(settings.days_per_week || ASSUMED.days_per_week))
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['days'])
 
   const make = useAsyncAction(async () => {
     const perWeek = Math.min(DAYS_RULE.max, Math.max(DAYS_RULE.min, Math.round(Number(days) || ASSUMED.days_per_week)))
@@ -134,9 +135,9 @@ function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: numb
   const build = () => { void make.run() }
 
   return (
-    <Sheet open onClose={onClose} labelledBy={titleId}>
+    <Sheet open onClose={orAway(pad, onClose)} labelledBy={titleId}>
       <SheetHead title={t('programs.new.make')} titleId={titleId} onClose={onClose} />
-      <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+      <PadScroll pad={pad} style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
         <View className="gap-2 px-[22px] pb-2">
           <AppText variant="bodySemibold">{t('onboarding.goal.title')}</AppText>
           <View className="flex-row flex-wrap gap-2" role="group" aria-label={t('onboarding.goal.title')}>
@@ -144,16 +145,16 @@ function MakeSheet({ onClose, onMade }: { onClose: () => void; onMade: (id: numb
           </View>
           <AppText variant="bodySemibold" className="mt-2">{t('onboarding.training.title')}</AppText>
         </View>
-        <NumberLine rule={DAYS_RULE} value={days} onChange={setDays} name={t('onboarding.training.title')} unit={t('programs.new.daysUnit')} typing={typing} onTypingChange={setTyping} size={32} />
+        <NumberLine rule={DAYS_RULE} value={days} onChange={setDays} name={t('onboarding.training.title')} unit={t('programs.new.daysUnit')} pad={pad} id="days" size={32} />
         <View className="gap-2 px-[22px] pt-2">
           <AppText variant="bodySemibold">{t('onboarding.training.experience.label')}</AppText>
           <View className="flex-row flex-wrap gap-2" role="group" aria-label={t('onboarding.training.experience.label')}>
             {EXPERIENCE_OPTIONS.map((o) => <SheetPill key={o.value} label={t(o.labelKey) as string} selected={experience === o.value} onPress={() => setExperience(o.value)} />)}
           </View>
           {make.error ? <Alert variant="error" size="compact" className="mt-1">{make.error}</Alert> : null}
-          <Button size="pill" className="mt-2" title={t('programs.new.build')} onPress={build} loading={make.busy} />
         </View>
-      </ScrollView>
+      </PadScroll>
+      <PadFoot pad={pad} title={t('programs.new.build')} onPress={build} loading={make.busy} />
     </Sheet>
   )
 }

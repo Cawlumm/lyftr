@@ -28,6 +28,8 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
+import { reads, typeOnPad } from '../testing/pad'
+
 jest.mock('./saveLog', () => ({ saveWeightLog: jest.fn(async () => ({ status: 'queued' })) }))
 
 const QUESTION = 'Do you lift in kg or lb?'
@@ -130,7 +132,9 @@ it('closing the question leaves the screen usable, and the weight field takes no
   await waitFor(() => expect(screen.queryByText(QUESTION)).toBeNull())
   const field = screen.getByLabelText(WEIGHT_FIELD, { includeHiddenElements: true })
   expect(field.props.editable).toBe(false)
-  expect(screen.getByLabelText(REPS_FIELD).props.editable).toBe(true)
+  // The reps are typed all the same.
+  await typeOnPad(screen.getByLabelText(REPS_FIELD), '6')
+  expect(useWorkoutSession.getState().session!.exercises[0].sets[0].actual_reps).toBe(6)
   await act(async () => { fireEvent.press(screen.getByTestId('unit-lock')) })
   expect(screen.getByText(QUESTION)).toBeTruthy()
 })
@@ -140,10 +144,10 @@ it('a set typed as kg stays that weight when the account turns out to be in lb',
   await render(<ActiveWorkout />)
   await choose('kg')
   const field = () => screen.getByLabelText(WEIGHT_FIELD)
-  await fireEvent.changeText(field(), '100')
+  await typeOnPad(field(), '100')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
   await arrive('lbs')
-  expect(field().props.value).toBe('220.5')
+  expect(reads(field())).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
 })
 
@@ -155,7 +159,6 @@ it('a weigh-in typed as kg is shown in lb when that arrives, and saves the same 
   expect(screen.getByLabelText('weight, kg').props.accessibilityValue.text).toBe('100')
   await arrive('lbs')
   expect(screen.getByLabelText('weight, lb').props.accessibilityValue.text).toBe('220.5')
-  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
   await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Save' })) })
   expect(jest.mocked(saveWeightLog).mock.calls[0][0].weight).toBeCloseTo(100 * LB_PER_KG, 6)
 })
@@ -211,9 +214,9 @@ it('gym mode plate takes nothing until the unit is known, then keep what was typ
   await render(<GymModeWorkout />)
   expect(screen.getByLabelText('Weight', { includeHiddenElements: true }).props.editable).toBe(false)
   await choose('kg')
-  await fireEvent.changeText(screen.getByLabelText('Weight'), '100')
+  await typeOnPad(screen.getByLabelText('Weight'), '100')
   await arrive('lbs')
-  expect(screen.getByLabelText('Weight').props.value).toBe('220.5')
+  expect(reads(screen.getByLabelText('Weight'))).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
 })
 
@@ -225,10 +228,10 @@ it('a distance waits for the unit too, and keeps its length', async () => {
   const field = () => screen.getByLabelText(/distance.*bench press|bench press.*distance/i, { includeHiddenElements: true })
   expect(field().props.editable).toBe(false)
   await choose('kg')
-  await fireEvent.changeText(field(), '5')
+  await typeOnPad(field(), '5')
   await arrive('lbs')
   expect(useWorkoutSession.getState().session!.exercises[0].sets[0].distance).toBeCloseTo(5000, 3)
-  expect(field().props.value).toBe('3.11')
+  expect(reads(field())).toBe('3.11')
 })
 
 it('a set typed as kg reads the same after a restart that finds the account in lb', async () => {
@@ -238,7 +241,7 @@ it('a set typed as kg reads the same after a restart that finds the account in l
   useWorkoutSession.getState().startSession('W', session().exercises, 1, 1)
   const view = await render(<ActiveWorkout />)
   await choose('kg')
-  await fireEvent.changeText(screen.getByLabelText(WEIGHT_FIELD), '100')
+  await typeOnPad(screen.getByLabelText(WEIGHT_FIELD), '100')
   await act(async () => { await new Promise((r) => setTimeout(r, 1000)) })
   await view.unmount()
   // A new run of the app: the session comes back from the phone.
@@ -246,6 +249,6 @@ it('a set typed as kg reads the same after a restart that finds the account in l
   await act(async () => { await useWorkoutSession.getState().hydrate() })
   await arrive('lbs')
   await render(<ActiveWorkout />)
-  expect(screen.getByLabelText(WEIGHT_FIELD).props.value).toBe('220.5')
+  expect(reads(screen.getByLabelText(WEIGHT_FIELD))).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
 })

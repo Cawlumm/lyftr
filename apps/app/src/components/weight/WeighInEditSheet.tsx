@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, View, useWindowDimensions } from 'react-native'
 import { useAsyncAction, dayToInstant, displayWeight, entryDay, formatDay, formatNumber, resolveWeightLbs, semanticInk, useTranslation, weightError, weightShort, type WeightLog } from '@lyftr/shared'
 import { Alert, DateInput, Field, Sheet, SheetHead } from '../ui'
 import { Icon } from '../ui/Icon'
@@ -7,6 +7,7 @@ import { Trash2 } from '../ui/icons'
 import { interactive } from '../ui/interaction'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule } from '../ui/numberLine'
+import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { SheetPill } from '../ui/SheetPill'
 import { UnitQuestion } from '../settings/UnitQuestion'
 import { useSettingsStore, client } from '../../lib/lyftr'
@@ -37,7 +38,8 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
   const [date, setDate] = useState('')
   const [notes, setNotes] = useState('')
   const [extras, setExtras] = useState({ date: false, note: false })
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['weight'])
+  const typing = useFoot(pad).away
   const [rejected, setRejected] = useState<number | null>(null)
   const save = useAsyncAction(async (entry: WeightLog) => {
     await client.weightAPI.update(entry.id, {
@@ -60,7 +62,7 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
     setDate(entryDay(log))
     setNotes(log.notes ?? '')
     setExtras({ date: false, note: false })
-    setTyping(false)
+    pad.close()
     setRejected(null)
     save.reset()
     remove.reset()
@@ -74,7 +76,7 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
     // A second press after a refusal leaves it as it was.
     if (!known || !changed || save.error || rejected !== null) { onClose(); return }
     const w = parseFloat(weight.text)
-    if (weightError(w, unit)) { setTyping(false); setRejected(w); return }
+    if (weightError(w, unit)) { setRejected(w); return }
     void save.run(log)
   }
 
@@ -82,24 +84,24 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
   const danger = semanticInk[isDark ? 'dark' : 'light'].error
   const error = rejected === null ? save.error || remove.error : weightError(rejected, unit)
   return (
-    <Sheet open={!!log} onClose={done} haptic="selection" labelledBy={titleId}>
+    <Sheet open={!!log} onClose={orAway(pad, done)} haptic="selection" labelledBy={titleId}>
       {!known ? <UnitQuestion titleId={titleId} /> : log ? (
         <>
           <SheetHead
-            title={typing ? t('home.quickWeighIn.weight') : weighInDay(entryDay(log))}
+            title={weighInDay(entryDay(log))}
             titleId={titleId}
-            onClose={typing ? () => setTyping(false) : done}
+            onClose={typing ? undefined : done}
             closeLabel={t('common.done')}
           />
-          <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <PadScroll pad={pad} style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <NumberLine
               rule={rule}
               value={weight.text}
               onChange={(next) => { setRejected(null); save.reset(); weight.type(next) }}
               name={t('common.weightName')}
               unit={weightShort(unit)}
-              typing={typing}
-              onTypingChange={setTyping}
+              pad={pad}
+              id="weight"
               size={40}
               window={SCALE_LOW}
             />
@@ -127,7 +129,8 @@ export function WeighInEditSheet({ log, recent, onClose, onSaved, onRemoved }: {
                 </>
               )}
             </View>
-          </ScrollView>
+          </PadScroll>
+          <PadFoot pad={pad} title={t('common.save')} onPress={done} onlyTyping />
         </>
       ) : null}
     </Sheet>

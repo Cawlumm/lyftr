@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { sanitizeNumericInput, storedFoodName, storedServingSize, useAsyncAction, useTranslation, type FoodPortion } from '@lyftr/shared'
+import { storedFoodName, storedServingSize, useAsyncAction, useTranslation, type FoodPortion } from '@lyftr/shared'
 import { AppText, FormField, FormPage, interactive } from '../ui'
 import { ChevronDown, ChevronUp } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
+import { NumberBox } from '../ui/NumberBox'
+import { usePad } from '../ui/Pad'
 import { whole } from './words'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber'] as const
@@ -25,6 +27,7 @@ export function OwnFoodForm({ name: startName, calories = '', onBack, onAdd }: P
   const [per, setPer] = useState('')
   const [macros, setMacros] = useState<Partial<Record<Macro, string>>>({})
   const [open, setOpen] = useState(false)
+  const pad = usePad(['kcal', ...MACROS])
   const number = (v: string | undefined) => Number(v) || 0
   const save = useAsyncAction(async () => {
     await onAdd({
@@ -38,6 +41,7 @@ export function OwnFoodForm({ name: startName, calories = '', onBack, onAdd }: P
 
   return (
     <FormPage
+      pad={pad}
       title={t('food.own.title')}
       subtitle={<AppText variant="caption">{t('food.own.subtitle')}</AppText>}
       onBack={onBack}
@@ -47,7 +51,7 @@ export function OwnFoodForm({ name: startName, calories = '', onBack, onAdd }: P
       <FormField label={t('food.own.name')} value={name} onChangeText={setName} />
       <View className="flex-row flex-wrap gap-3">
         <View className="min-w-[120px] flex-1">
-          <FormField label={t('food.diary.calories')} required inputMode="decimal" value={kcal} onChangeText={(v) => setKcal(sanitizeNumericInput(v, 'decimal'))} />
+          <NumberBox pad={pad} id="kcal" name={t('food.add.kcalUnit')} label={t('food.diary.calories')} required value={kcal} onChange={setKcal} />
         </View>
         <View className="min-w-[120px] flex-1">
           <FormField label={t('food.own.per')} placeholder={t('food.own.perHint')} value={per} onChangeText={setPer} />
@@ -70,7 +74,7 @@ export function OwnFoodForm({ name: startName, calories = '', onBack, onAdd }: P
         <View className="flex-row flex-wrap gap-3">
           {MACROS.map((m) => (
             <View key={m} className="min-w-[120px] flex-1">
-              <FormField label={`${t(`food.macro.${m}`)} (g)`} inputMode="decimal" value={macros[m] ?? ''} onChangeText={(v) => setMacros((all) => ({ ...all, [m]: sanitizeNumericInput(v, 'decimal') }))} />
+              <NumberBox pad={pad} id={m} name={t(`food.macro.${m}`).toLowerCase()} label={`${t(`food.macro.${m}`)} (g)`} value={macros[m] ?? ''} onChange={(v) => setMacros((all) => ({ ...all, [m]: v }))} />
             </View>
           ))}
         </View>

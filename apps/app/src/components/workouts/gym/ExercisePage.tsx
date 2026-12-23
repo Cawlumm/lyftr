@@ -5,12 +5,14 @@ import { BackHandler, Keyboard, Platform, Pressable, ScrollView, Text, View, use
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import { shortExerciseName,
-  bestSet, unitKnown, clampStep, displayToLbs, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
+  bestSet, unitKnown, clampStep, displayToMeters, displayWeight, formatDuration, groupOf, MAX_DURATION_SECONDS,
   formatSet, lastSetFor, lastTimeWords, nextOpenExercise, cursorSet, restLabel, sessionSetEffort, metersToDisplay, nextSupersetTarget, paceLabel, roundRest, setInputs, setOrdinals, setsBefore, setStep, platesFor, shownTarget, trackingTypeOf, useTranslation,
   needsWeight, weightShort, againstLast, type ActiveSessionExercise, type ActiveSessionSet, type SetValues,
 } from '@lyftr/shared'
 import { AppText } from '../../ui'
-import { KeyboardAvoid, useKeyboardUp } from '../../ui/KeyboardAvoid'
+import { KeyboardAvoid } from '../../ui/KeyboardAvoid'
+import { PadKeys, PutAway, useFoot, useOwnKeys } from '../../ui/Pad'
+import { writeSetValue, gymFieldId, type GymPad } from './useGymPad'
 import { About, Back, Ellipsis, Flame, Gauge, OnePlate, Sets, Trash2, Undo2 } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
@@ -38,7 +40,7 @@ import { SetBar, stepKey, type Landing } from './SetBar'
 import { RestStrip, Rim } from './RestStrip'
 import { MainButton } from './MainButton'
 import { ActionRow, type Act } from './ActionRow'
-import { RoundButton } from './RoundButton'
+import { RoundButton } from '../../ui/RoundButton'
 import { useSwipe } from './useSwipe'
 import { actionFor, memberTag, plateColour, shownSet, type Step } from './model'
 import { BestMoment, type Best } from './BestMoment'
@@ -118,6 +120,8 @@ function RollIn({ delay, still, children }: { delay: number; still: boolean; chi
 export interface ListRequests extends Omit<SetListActions, 'onTick' | 'onFocusSet'> {}
 
 interface Props {
+  /** The workout's number pad (useGymPad). */
+  pad: GymPad
   /** The list in place of the plate. */
   list: boolean
   /** A wide window: the plate and the list side by side. */
@@ -142,7 +146,7 @@ interface Props {
   announce: (message: string) => void
 }
 
-export function ExercisePage({ list, wide, requests, notice, header, menu, onView, switcherRef, onSwitcher, onFinish, onRestLength, onNote, onSetOptions, onShown, announce }: Props) {
+export function ExercisePage({ pad, list, wide, requests, notice, header, menu, onView, switcherRef, onSwitcher, onFinish, onRestLength, onNote, onSetOptions, onShown, announce }: Props) {
   const { t } = useTranslation()
   const rows = useWorkoutSession((s) => s.session?.exercises)
   const logged = useWorkoutSession((s) => !!s.session?.logged?.length)
@@ -174,7 +178,10 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
   const { reduced } = useMotion()
   const small = height < SHORT_HEIGHT
   const large = fontScale >= 1.3
-  const typing = useKeyboardUp()
+  const keys = useFoot(pad)
+  // With the keys up, ours or the phone's, the bar and the lines give way to the plate.
+  const typing = keys.keys || keys.keyboard
+  const drawnKeys = useOwnKeys() && Platform.OS !== 'web'
 
   // A done set picked to be changed. Held in a ref too: a press reads it before the next render.
   const [edit, setEditState] = useState<{ exIdx: number; setIdx: number } | null>(null)
@@ -214,11 +221,12 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
   const [bestLine, setBestLine] = useState<{ exIdx: number; text: string } | null>(null)
   const [finished, setFinished] = useState<{ exIdx: number; delay: number } | null>(null)
   const endMoment = useCallback(() => setMoment(null), [])
-  const weightInput = useRef<TextInputInstance | null>(null)
-  const repsInput = useRef<TextInputInstance | null>(null)
+  const inputsAt = useRef<Partial<Record<SetField, TextInputInstance | null>>>({})
   // A done set picked to be changed, and a weight asked for, belong to the exercise on screen: they
   // are dropped the moment another one is, also by a reorder.
   useEffect(() => useWorkoutSession.subscribe((now, before) => {
+    // The pad is about one set: another one on the plate puts it away. What was typed is in the set.
+    if (now.gymExIdx !== before.gymExIdx || now.gymSetIdx !== before.gymSetIdx || now.gymPhase !== before.gymPhase) pad.close()
     const id = (s: typeof now) => s.session?.exercises[s.gymExIdx]?.exercise_id
     if (now.gymExIdx === before.gymExIdx && id(now) === id(before)) return
     editRef.current = null
@@ -228,7 +236,9 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
     setMoment(null)
     setBestLine(null)
     setFinished(null)
-  }), [])
+  }), [pad])
+  // Another view is another place for the number.
+  useEffect(() => () => pad.close(), [list, pad])
 
   const row = rows?.[exIdx]
   const shown = row ? shownSet(row.sets, cursor, edit?.exIdx === exIdx ? edit.setIdx : null) : null
@@ -312,6 +322,7 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
   goRef.current = (i, setIdx) => goTo(i, setIdx)
   const logSet = (i: number, setIdx: number) => {
     Keyboard.dismiss()
+    pad.close()
     setMoment(null)
     setBestLine(null)
     setFinished(null)
@@ -386,13 +397,16 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
     const asking = all[i].sets[at.setIdx]
     if (weightAsked && !(asking?.actual_weight > 0) && Date.now() - askedAt.current < QUICK_MS) return
     setMoment(null)
-    const focus = (input: typeof weightInput) => {
-      if (listOnly || fromList.current) { listRef.current?.focus(i, at.setIdx, input === weightInput ? 'weight' : 'reps'); return }
+    const focus = (field: 'weight' | 'reps') => {
+      if (drawnKeys) { pad.open(gymFieldId(i, at.setIdx, field)); return }
+      if (listOnly || fromList.current) { listRef.current?.focus(i, at.setIdx, field); return }
       // Once the plate is back in sight: a hidden field takes no focus on web.
-      if (wasReading) setTimeout(() => input.current?.focus())
-      else input.current?.focus()
+      if (wasReading) setTimeout(() => inputsAt.current[field]?.focus())
+      else inputsAt.current[field]?.focus()
     }
-    switch (actionFor(all, i, at, weightAsked)) {
+    const does = actionFor(all, i, at, weightAsked)
+    if (does !== 'weight' && does !== 'reps') pad.close()
+    switch (does) {
       case 'back': setEdit(null); Keyboard.dismiss(); return
       case 'next': haptic.tap(); goTo(nextOpenExercise(all, i)); return
       // Nor is it an answer to Finish: the last set's button has only just turned into it.
@@ -403,9 +417,9 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
         asked.current = key
         askedAt.current = Date.now()
         setAsked(key)
-        focus(weightInput)
+        focus('weight')
         return
-      case 'reps': focus(repsInput); return
+      case 'reps': focus('reps'); return
       case 'hold': haptic.commit(); startWatch(i, at.setIdx); return
       case 'stop':
         // A double tap on Start must not log a hold of no time.
@@ -418,20 +432,21 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
   }
 
   pressRef.current = press
-
-  const update = (field: SetField, v: number) => {
-    const i = exIdx
-    const setIdx = shown.setIdx
-    if (field === 'reps') session().updateSet(i, setIdx, 'actual_reps', v)
-    else if (field === 'weight') session().updateSet(i, setIdx, 'actual_weight', displayToLbs(v, settings.weight_unit))
-    else session().updateSet(i, setIdx, field, v)
+  // Enter on a real keyboard is the button.
+  pad.action.current = press
+  pad.focus.current = (i, setIdx, field) => {
+    if (listOnly) listRef.current?.focus(i, setIdx, field)
+    else inputsAt.current[field]?.focus()
   }
+
+  const update = (field: SetField, v: number) => writeSetValue(exIdx, shown.setIdx, field, v)
 
   // From the store, not the render: a held grip steps many times between two renders. An empty
   // number steps from the grey one it is shown as.
   const step = (field: SetField, delta: number) => {
     const s = rowsNow()[exIdx]?.sets[shown.setIdx]
     if (!s) return
+    pad.replace()
     const size = setStep(field, { equipment: row.exercise.equipment, unit, cardio: inputs.distance, plates: platesFor(settings.weight_unit, useSettingsStore.getState().settings) })
     const by = delta * size
     const from = shownTarget(s)
@@ -605,6 +620,8 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
               <View className="min-w-6 items-center rounded-full bg-tx-primary px-2 py-0.5"><Text className="font-sans-bold text-sm text-tx-inverse">{upNext ? t('workouts.howTo.next') : readTag}</Text></View>
             ) : null}
           </Pressable>
+          {/* While typing, last time stands where the two icons were. */}
+          {typing ? (last ? <Text testID="last-time" numberOfLines={2} maxFontSizeMultiplier={1.4} accessibilityLabel={last.label} className="shrink pr-2.5 text-right font-sans-semibold text-base" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>{last.text}</Text> : null) : <>
           <Pressable
             testID="gym-how-to-button"
             onPress={toggleHowTo}
@@ -617,8 +634,9 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
             <About size={23} color={howTo ? colors.txInverse : colors.txSecondary} strokeWidth={2.1} />
           </Pressable>
           {menu}
+          </>}
         </View>
-        {row.notes && !howTo && peek == null ? (
+        {row.notes && !howTo && !typing && peek == null ? (
           <Pressable onPress={onNote} accessibilityRole="button" accessibilityLabel={`${t('gym.plate.note')}: ${row.notes}`} className="min-h-11 justify-center">
             <AppText variant="caption" color="secondary" numberOfLines={1}>{row.notes}</AppText>
           </Pressable>
@@ -644,9 +662,10 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
       onType={update}
       onStep={step}
       resetKey={stepKey({ exIdx: face, setIdx: faceIdx })}
-      weightRef={(r) => { weightInput.current = r }}
+      inputRef={(field, r) => { inputsAt.current[field] = r }}
+      padRow={peek == null ? `${face}:${faceIdx}` : undefined}
+      compact={typing}
       landing={peek == null ? landing : null}
-      repsRef={(r) => { repsInput.current = r }}
       onHold={session().holdSaves}
       added={!needsWeight(faceRow.exercise)}
       // A hold stopped by mistake goes on from here; the main button only logs what it has.
@@ -730,6 +749,9 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
         testID="gym-plate-area"
         className="flex-1"
         style={howTo ? (Platform.OS === 'web' ? { visibility: 'hidden' } as object : { opacity: 0 }) : undefined}
+        // A tap beside the numbers and the grips puts the keys away.
+        onStartShouldSetResponder={() => keys.keys}
+        onResponderRelease={() => pad.close()}
         pointerEvents={howTo ? 'none' : 'auto'}
         aria-hidden={howTo}
         accessibilityElementsHidden={howTo}
@@ -782,20 +804,20 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
   // Smaller at large text, where the button needs the room.
   const knob = large ? 48 : small ? 56 : 62
   const foot = (
-      <View className="px-5" style={{ paddingBottom: typing ? 8 : insets.bottom + 14 }}>
+      <View className="px-5" style={{ paddingTop: keys.keys ? 8 : 0, paddingBottom: keys.keyboard ? 8 : insets.bottom + 14 }}>
         {/* One row, the same in every state, so the main button never moves. */}
         <View testID="gym-foot" className="flex-row items-center" style={{ gap: 10 }}>
-          <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />
+          {keys.away ? <PutAway pad={pad} size={knob} /> : <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />}
           <View className="min-w-0 flex-1">
             <MainButton
-              label={logs}
-              say={say}
+              label={keys.next ?? logs}
+              say={keys.next ?? say}
               small={small}
-              onPress={press}
+              onPress={keys.next ? () => { pad.next() } : press}
               hold={action === 'stop' ? { since: set!.timer_started_at!, base: set!.duration } : undefined}
             />
           </View>
-          {onView ? <RoundButton testID="gym-view" label={t(list ? 'gym.view.plate' : 'gym.view.list')} icon={list ? OnePlate : Sets} size={knob} onPress={onView} /> : null}
+          {onView && !keys.away ? <RoundButton testID="gym-view" label={t(list ? 'gym.view.plate' : 'gym.view.list')} icon={list ? OnePlate : Sets} size={knob} onPress={onView} /> : null}
         </View>
       </View>
   )
@@ -839,6 +861,7 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
         <View className="flex-1 flex-row">
           <View className="min-w-0 flex-1">
             {middle}
+            <PadKeys pad={pad} />
             {foot}
           </View>
           <View className="w-[440px] pt-2">{listView}</View>
@@ -846,6 +869,7 @@ export function ExercisePage({ list, wide, requests, notice, header, menu, onVie
       ) : (
         <>
           {middle}
+          <PadKeys pad={pad} />
           {foot}
         </>
       )}

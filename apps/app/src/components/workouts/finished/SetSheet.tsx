@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, View, useWindowDimensions } from 'react-native'
 import {
   formatRpe, liftKindOf, platesFor, semanticInk, trackingTypeOf, useTranslation,
   type EditExercise, type EditSet, type SetPatch,
@@ -12,7 +12,8 @@ import { SheetBar } from '../../ui/SheetBar'
 import { SheetPill } from '../../ui/SheetPill'
 import { UnitQuestion } from '../../settings/UnitQuestion'
 import { RpeChips } from '../RpeChips'
-import { asked, LINES, SetLine, storedOf, textOf, useTyping, type Stored, type Typed } from '../setLines'
+import { asked, LINES, SetLine, storedOf, textOf, type Stored, type Typed } from '../setLines'
+import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../../ui/Pad'
 import { useKept } from './useKept'
 import { useSettingsStore } from '../../../lib/lyftr'
 import { useUnitKnown } from '../../../lib/useUnitKnown'
@@ -57,7 +58,8 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
   const [warmup, setWarmup] = useState(!!set.is_warmup)
   const [rpe, setRpe] = useState(set.rpe || 0)
   const [effort, setEffort] = useState(false)
-  const { typing, setTyping, on } = useTyping()
+  const pad = usePad(LINES)
+  const typing = useFoot(pad).away
 
   const patch = (): SetPatch => {
     const out: SetPatch = {}
@@ -91,8 +93,7 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
       unit={unit}
       equipment={gear}
       locked={(l === 'weight' || l === 'distance') && !known}
-      typing={typing === l}
-      onTypingChange={on(l)}
+      pad={pad}
     />
   ))
   const barWeight = parseFloat(textOf('weight', stored.weight, typed, unit)) || 0
@@ -100,17 +101,17 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
   const head = t(set.is_warmup ? 'workouts.set.warmupNumbered' : 'workouts.set.numbered', { number: target.number })
 
   return (
-    <Sheet open={open} onClose={done} haptic="selection" labelledBy={titleId}>
+    <Sheet open={open} onClose={orAway(pad, done)} haptic="selection" labelledBy={titleId}>
       {!known && (ask.weight || ask.distance) ? <UnitQuestion titleId={titleId} /> : (
         <>
           <SheetHead
             title={head}
             sub={exercise.exercise?.name}
             titleId={titleId}
-            onClose={typing ? () => setTyping(null) : done}
+            onClose={typing ? undefined : done}
             closeLabel={t('common.done')}
           />
-          <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <PadScroll pad={pad} style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {ask.weight && known && liftKindOf(exercise.exercise?.equipment) === 'bar' && unit ? (
               <SheetBar weight={barWeight} unit={unit === 'kg' ? 'kg' : 'lbs'} plates={platesFor(unit === 'kg' ? 'kg' : 'lbs', settings)} />
             ) : null}
@@ -133,7 +134,8 @@ function SetForm({ open, target, onClose, onChange, onAdd, onRemove }: Omit<Prop
                 {effort ? <RpeChips value={rpe || undefined} onChange={(v) => setRpe(v ?? 0)} /> : null}
               </View>
             )}
-          </ScrollView>
+          </PadScroll>
+          <PadFoot pad={pad} onPress={done} onlyTyping />
         </>
       )}
     </Sheet>

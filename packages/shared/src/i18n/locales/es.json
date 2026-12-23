@@ -461,7 +461,6 @@
     "deleteNamedConfirmMessage": "\"{{name}}\" se eliminará de forma permanente.",
     "dismiss": "Descartar",
     "done": "Listo",
-    "dismissKeyboard": "Cerrar teclado",
     "pickDate": "Elegir fecha",
     "selectDate": "Seleccionar fecha",
     "figureFailed": "No se pudo cargar esta cifra",
@@ -491,7 +490,6 @@
       "days_other": "{{count}} días",
       "days_many": "{{count}} de días"
     },
-    "weightWithUnit": "Peso ({{unit}})",
     "weightName": "peso",
     "loadingMore": "Cargando más…",
     "tryDifferentSearch": "Prueba con otra búsqueda",
@@ -869,7 +867,6 @@
     "deleteSubject": "{{date}} · {{weight}} {{unit}}",
     "deleteFailed": "No se pudo eliminar el registro",
     "log": {
-      "weightField": "Peso",
       "submitting": "Registrando…",
       "failed": "No se pudo registrar el peso"
     },
@@ -929,7 +926,8 @@
       "remove": "Quitar {{weight}} {{unit}}",
       "removed": "{{weight}} {{unit}} quitado",
       "undo": "Deshacer",
-      "keepFirst": "Dejar el primero"
+      "keepFirst": "Dejar el primero",
+      "first": "La primera"
     }
   },
   "programs": {
@@ -1342,7 +1340,6 @@
       "date": "Fecha",
       "duration": "Duración",
       "exerciseFallback": "ejercicio",
-      "reps": "Reps",
       "removeSet": "Quitar serie",
       "programPicker": {
         "title": "Cargar desde un programa",
@@ -1358,10 +1355,6 @@
         "noMatches": "No hay programas que coincidan"
       },
       "time": "Tiempo",
-      "distanceWithUnit": "Distancia ({{unit}})",
-      "distanceShort": "Dist. ({{unit}})",
-      "weightUnknown": "Peso",
-      "weightShort": "Peso ({{unit}})",
       "timeHint": "Los dígitos se rellenan desde la derecha: 130 = 1:30. También puedes pegar un reloj como 1:30 o 1:05:00."
     },
     "active": {
@@ -2164,7 +2157,6 @@
     },
     "quickWeighIn": {
       "title": "Pesarme",
-      "weight": "Peso",
       "date": "Fecha",
       "note": "Nota"
     },
@@ -2737,5 +2729,9 @@
     "count_other": "{{count}} entrenos",
     "count_many": "{{count}} entrenos",
     "weekInMonth": "{{from}} al {{to}} de {{month}}"
+  },
+  "pad": {
+    "next": "Siguiente: {{name}}",
+    "away": "Guardar el teclado"
   }
 }

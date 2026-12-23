@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics'
 import { fmtClock, platesFor, plateArt, useTranslation, type ThemeChoice, type UserSettings } from '@lyftr/shared'
 import { AppText, interactive } from '../ui'
 import { NumberLine } from '../ui/NumberLine'
+import { orAway, PadFoot, usePad, useFoot } from '../ui/Pad'
 import { numberRule } from '../ui/numberLine'
 import { Sheet, SheetHead } from '../ui/Sheet'
 import { LOAD } from '../progress/liftArt'
@@ -82,11 +83,12 @@ const REST_RULE = { ...numberRule('rest'), step: 5 }
 export function RestChips({ value, onChange }: { value: number; onChange: (seconds: number) => void }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['rest'])
+  const typing = useFoot(pad).away
   const titleId = useId()
   const { colors } = useTheme()
   const other = !REST_PRESETS.includes(value)
-  const close = () => { setOpen(false); setTyping(false) }
+  const close = () => { setOpen(false); pad.close() }
   const chip = (key: string, label: string, on: boolean, press: () => void, name?: string) => (
     <Pressable
       key={key}
@@ -104,17 +106,18 @@ export function RestChips({ value, onChange }: { value: number; onChange: (secon
     <View role="group" accessibilityLabel={t('settings.workout.defaultRest.label')} className="flex-row flex-wrap gap-2 pb-3">
       {REST_PRESETS.map((s) => chip(String(s), fmtClock(s), value === s, () => onChange(s)))}
       {chip(OTHER, other ? fmtClock(value) : t('settings.workout.defaultRest.other'), other, () => setOpen(true), other ? `${t('settings.workout.defaultRest.other')}, ${fmtClock(value)}` : undefined)}
-      <Sheet open={open} onClose={close} haptic="selection" labelledBy={titleId} width="sm">
-        <SheetHead title={t('settings.workout.defaultRest.label')} titleId={titleId} onClose={close} />
+      <Sheet open={open} onClose={orAway(pad, close)} haptic="selection" labelledBy={titleId} width="sm">
+        <SheetHead title={t('settings.workout.defaultRest.label')} titleId={titleId} onClose={typing ? undefined : close} />
         <NumberLine
           rule={REST_RULE}
           value={String(value)}
           onChange={(v) => onChange(Math.max(0, Math.min(REST_MAX, Number(v) || 0)))}
           name={t('settings.workout.defaultRest.label')}
           unit=""
-          typing={typing}
-          onTypingChange={setTyping}
+          pad={pad}
+          id="rest"
         />
+        <PadFoot pad={pad} onPress={close} onlyTyping />
       </Sheet>
     </View>
   )

@@ -6,6 +6,7 @@ import { AppText, ErrorState, Icon, Muted, SettingsRow, Toast, interactive } fro
 import { Check } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule } from '../ui/numberLine'
+import { orAway, PadFoot, usePad, useFoot } from '../ui/Pad'
 import { Sheet, SheetHead } from '../ui/Sheet'
 import { LOAD } from '../progress/liftArt'
 import { useSettingsStore } from '../../lib/lyftr'
@@ -26,7 +27,8 @@ export function PlatesScreen() {
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   // The bar as it is being changed in the sheet; saved once, when the sheet closes.
   const [bar, setBar] = useState<string | null>(null)
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['bar'])
+  const typing = useFoot(pad).away
   const titleId = useId()
 
   const unit = settings.weight_unit
@@ -49,7 +51,7 @@ export function PlatesScreen() {
   const closeBar = () => {
     const weight = Number(bar)
     setBar(null)
-    setTyping(false)
+    pad.close()
     if (bar !== null && weight > 0 && weight !== owned.bar) save({ ...owned, bar: weight })
   }
 
@@ -91,17 +93,18 @@ export function PlatesScreen() {
             <Muted>{t('settings.plates.hint', { unit: weightShort(unit) })}</Muted>
           </>
         )}
-        <Sheet open={bar !== null} onClose={closeBar} haptic="selection" labelledBy={titleId} width="sm">
-          <SheetHead title={t('settings.plates.bar')} titleId={titleId} onClose={closeBar} />
+        <Sheet open={bar !== null} onClose={orAway(pad, closeBar)} haptic="selection" labelledBy={titleId} width="sm">
+          <SheetHead title={t('settings.plates.bar')} titleId={titleId} onClose={typing ? undefined : closeBar} />
           <NumberLine
             rule={barRule}
             value={bar ?? String(owned.bar)}
             onChange={setBar}
             name={t('settings.plates.bar')}
             unit={weightShort(unit)}
-            typing={typing}
-            onTypingChange={setTyping}
+            pad={pad}
+            id="bar"
           />
+          <PadFoot pad={pad} onPress={closeBar} onlyTyping />
         </Sheet>
       </SettingsPage>
       {failure ? (

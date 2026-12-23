@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { useAsyncAction, useTranslation } from '@lyftr/shared'
 import { AppText, Sheet, SheetHead } from '../ui'
 import { NumberLine } from '../ui/NumberLine'
+import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { numberRule } from '../ui/numberLine'
 import { useSettingsStore } from '../../lib/lyftr'
 import { whole } from './words'
@@ -17,7 +18,8 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
   // Over a failed read the figures are defaults, not the person's: nothing is offered to change.
   const unread = useSettingsStore((s) => s.loadFailed)
   const [values, setValues] = useState<Partial<Record<Key, string>>>({})
-  const [typing, setTyping] = useState<Key | null>(null)
+  const pad = usePad(KEYS)
+  const typing = useFoot(pad).away
   const value = (k: Key) => values[k] ?? String(settings[k] ?? 0)
   const save = useAsyncAction(async () => {
     const patch = Object.fromEntries(Object.entries(values)
@@ -28,7 +30,7 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
   }, t('common.saveFailed'))
 
   useEffect(() => {
-    if (open) { setValues({}); setTyping(null); save.reset() }
+    if (open) { setValues({}); pad.close(); save.reset() }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -43,9 +45,9 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const fromMacros = Number(value('protein_target')) * 4 + Number(value('carb_target')) * 4 + Number(value('fat_target')) * 9
 
   return (
-    <Sheet open={open} onClose={close}>
-      <SheetHead title={t('food.day.targets')} onClose={close} closeLabel={t('common.done')} />
-      <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+    <Sheet open={open} onClose={orAway(pad, close)}>
+      <SheetHead title={t('food.day.targets')} onClose={typing ? undefined : close} closeLabel={t('common.done')} />
+      <PadScroll pad={pad} style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
         {unread ? <AppText variant="body" className="px-[22px]">{t('food.day.targetsUnread')}</AppText> : KEYS.map((k, i) => (
           <NumberLine
             key={k}
@@ -55,15 +57,16 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
             onChange={(v) => setValues((all) => ({ ...all, [k]: v }))}
             name={names[k][0]}
             unit={names[k][1]}
-            typing={typing === k}
-            onTypingChange={(on) => setTyping(on ? k : null)}
+            pad={pad}
+            id={k}
           />
         ))}
         <View className="px-[22px] pt-2">
           {unread ? null : <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>}
           {save.error ? <AppText variant="caption" color="error" accessibilityRole="alert">{save.error}</AppText> : null}
         </View>
-      </ScrollView>
+      </PadScroll>
+      <PadFoot pad={pad} onPress={close} onlyTyping />
     </Sheet>
   )
 }

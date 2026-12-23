@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, View, useWindowDimensions } from 'react-native'
 import {
   formatSet, liftKindOf, platesFor, semanticInk, setsDelta, trackingTypeOf, useTranslation, uuidV4, weightShort,
   type EditRow, type EditTarget, type RowPatch, type SetsDelta,
@@ -13,7 +13,8 @@ import { numberRule } from '../ui/numberLine'
 import { SheetBar } from '../ui/SheetBar'
 import { SheetPill } from '../ui/SheetPill'
 import { UnitQuestion } from '../settings/UnitQuestion'
-import { asked, LINES, SetLine, storedOf, textOf, useTyping, type Line, type Stored, type Typed } from '../workouts/setLines'
+import { asked, LINES, SetLine, storedOf, textOf, type Line, type Stored, type Typed } from '../workouts/setLines'
+import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { useKept } from '../workouts/finished/useKept'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useUnitKnown } from '../../lib/useUnitKnown'
@@ -56,7 +57,8 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   const same = (list: Draft[]) => list.every((d) => LINES.every((l) => storedOf(l, storedFor(d.set)[l], d.typed) === storedOf(l, storedFor(list[0].set)[l], list[0].typed)))
   const [each, setEach] = useState(() => !same(drafts))
   const [at, setAt] = useState(0)
-  const { typing, setTyping, on } = useTyping<Line | 'sets' | 'rest'>()
+  const pad = usePad(LINES)
+  const typing = useFoot(pad).away
   const shown = drafts[Math.min(at, drafts.length - 1)]
 
   const values = (d: Draft): Stored => {
@@ -108,8 +110,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
       unit={unit}
       equipment={gear}
       locked={(l === 'weight' || l === 'distance') && !known}
-      typing={typing === l}
-      onTypingChange={on(l)}
+      pad={pad}
     />
   ) : null)
   const lines = [number('weight'), number('distance')]
@@ -120,21 +121,16 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
   }
   const setsRule = numberRule('sets')
   const restRule = numberRule('rest')
-  const typingSets = on('sets')
-  const typingRest = on('rest')
-  const typingThere = (line: 'sets' | 'rest') => typing === line
-  const atSets = typingThere('sets')
-  const atRest = typingThere('rest')
   const barWeight = parseFloat(textOf('weight', storedFor(shown.set).weight, shown.typed, unit)) || 0
   const danger = semanticInk[isDark ? 'dark' : 'light'].error
   const name = row.exercise?.name ?? t('workouts.form.exerciseFallback')
 
   return (
-    <Sheet open={open} onClose={done} haptic="selection" labelledBy={titleId}>
+    <Sheet open={open} onClose={orAway(pad, done)} haptic="selection" labelledBy={titleId}>
       {!known && (ask.weight || ask.distance) ? <UnitQuestion titleId={titleId} /> : (
         <>
-          <SheetHead title={name} titleId={titleId} onClose={typing ? () => setTyping(null) : done} closeLabel={t('common.done')} />
-          <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <SheetHead title={name} titleId={titleId} onClose={typing ? undefined : done} closeLabel={t('common.done')} />
+          <PadScroll pad={pad} style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {ask.weight && known && unit && liftKindOf(gear) === 'bar' ? (
               <SheetBar weight={barWeight} unit={unit === 'kg' ? 'kg' : 'lbs'} plates={platesFor(unit === 'kg' ? 'kg' : 'lbs', settings)} />
             ) : null}
@@ -148,7 +144,7 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                         aria-pressed={on}
-                        onPress={() => { setAt(i); setTyping(null) }}
+                        onPress={() => { setAt(i); pad.close() }}
                         className={`min-h-11 min-w-0 flex-1 justify-center px-3 active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
                       >
                         <AppText variant="bodySemibold">{t('programs.page.setLine', { number: i + 1, what: spoken(d) })}</AppText>
@@ -176,8 +172,8 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
                 onChange={(v) => count(Math.round(Number(v) || 1))}
                 name={t('programs.page.setsName')}
                 unit={t('programs.page.sets')}
-                typing={atSets}
-                onTypingChange={typingSets}
+                pad={pad}
+                id="sets"
                 size={32}
               />
             )}
@@ -189,8 +185,8 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
                 onChange={setRest}
                 name={t('workouts.page.restName')}
                 unit={t('workouts.page.restName')}
-                typing={atRest}
-                onTypingChange={typingRest}
+                pad={pad}
+                id="rest"
                 size={32}
               />
             ) : null}
@@ -224,7 +220,8 @@ function ExerciseForm({ open, row, onClose, onChange, onRemove, onSwap, onNote, 
                 </View>
               </View>
             )}
-          </ScrollView>
+          </PadScroll>
+          <PadFoot pad={pad} onPress={done} onlyTyping />
         </>
       )}
     </Sheet>

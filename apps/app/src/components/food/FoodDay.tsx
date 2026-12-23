@@ -271,7 +271,7 @@ export function FoodDay() {
                 </View>
                 <AppText variant="caption">{t(`food.macro.${k}`)}</AppText>
                 <AppText variant="caption">
-                  <AppText variant="subheading" className="text-[15px]">{whole(sum(k))}</AppText>{` / ${whole(goal)} g`}
+                  <AppText variant="subheading" className="text-[15px]">{whole(sum(k))}</AppText>{` / ${whole(goal)}\u00a0g`}
                 </AppText>
               </View>
             ) })}

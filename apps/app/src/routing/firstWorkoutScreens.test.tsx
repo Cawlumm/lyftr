@@ -206,8 +206,8 @@ describe('the running workout', () => {
     await fireEvent.press(screen.getByLabelText('More, Leg Press'))
     await fireEvent.press(screen.getByText('Note'))
     await fireEvent.changeText(await screen.findByPlaceholderText('Add a note', {}, { timeout: 5000 }), 'seat 4')
-    // The sheet's own Done; the keyboard's bar has one too.
-    await fireEvent.press(screen.getAllByText('Done')[0])
+    // The note's own button, under it.
+    await fireEvent.press(screen.getByText('Save'))
     await fireEvent.press(screen.getByLabelText('Next, Bench Press'))
     expect(useWorkoutSession.getState().session!.exercises[0].notes).toBe('seat 4')
     await fireEvent.press(screen.getByLabelText('1 set, Leg Press'))

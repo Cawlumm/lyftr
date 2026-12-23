@@ -176,6 +176,8 @@ describe('the main button', () => {
     await open(exercise(1, 'Carry', blank(), {}, 'time_weight'))
     expect(says()).toBe('Enter the weight')
     await press()
+    expect(says()).toBe('Next, time')
+    await press()
     await wait(1000)
     expect(says()).toBe('Start the hold')
     await press()

@@ -3,10 +3,10 @@ import { Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions
 import { router, type Href } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 import { shortExerciseName,
-  displayToLbs, displayWeight, exerciseDone, formatDuration, formatRpe, groupColorIndex, groupOf, lastSetFor, lastTimeWords, metersToDisplay, needsWeight,
+  displayWeight, exerciseDone, formatDuration, formatRpe, groupColorIndex, groupOf, lastSetFor, lastTimeWords, metersToDisplay, needsWeight,
   currentRound, totalRounds, paceLabel, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
 } from '@lyftr/shared'
-import { AppText, KEYBOARD_DONE_ID, Menu, type MenuItem } from '../../ui'
+import { AppText, Menu, type MenuItem } from '../../ui'
 import { ChevronDown, Info, Plus, ChevronUp, Ellipsis } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { linkProps } from '../../ui/link'
@@ -22,11 +22,13 @@ import { SupersetBlock, SupersetConnector, SupersetRestFooter } from '../superse
 import { HowToCard, WeightTip } from '../HowToCard'
 import { ExerciseQueueRow } from '../ExerciseQueueRow'
 import { useRevealNext } from '../useRevealNext'
+import { useContextPad, useRevealTyped } from '../../ui/Pad'
 import { DISC } from './art'
 import { memberTag, plateColour, shownSet } from './model'
 import { useIsNewBest } from './moments'
 import { useRunningSeconds } from './useRunningSeconds'
 import { shortWords } from './words'
+import { writeSetValue } from './useGymPad'
 
 /** What the list can ask of the workout. The same object for as long as the screen lives, so no row redraws for it. */
 export interface SetListActions {
@@ -79,7 +81,6 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   const { isDark, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   const large = useWindowDimensions().fontScale >= 1.3
-  const weightUnit = useSettingsStore((s) => s.settings.weight_unit)
   const set = useWorkoutSession((s) => s.session?.exercises[exIdx]?.sets[setIdx])
   const ord = useWorkoutSession(useShallow((s) => setOrdinals(s.session?.exercises[exIdx]?.sets ?? [])[setIdx]))
   const current = useWorkoutSession((s) => s.gymExIdx === exIdx && shownSet(s.session?.exercises[exIdx]?.sets ?? [], s.gymSetIdx, null).setIdx === setIdx)
@@ -137,10 +138,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
             value={{ weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, duration: set.duration, distance: set.distance }}
             onChange={(field, v) => {
               actions.onFocusSet(exIdx, setIdx)
-              const store = useWorkoutSession.getState()
-              if (field === 'reps') store.updateSet(exIdx, setIdx, 'actual_reps', v)
-              else if (field === 'weight') store.updateSet(exIdx, setIdx, 'actual_weight', displayToLbs(v, weightUnit))
-              else store.updateSet(exIdx, setIdx, field, v)
+              writeSetValue(exIdx, setIdx, field, v)
             }}
             placeholders={{
               reps: set.target_reps > 0 ? String(set.target_reps) : '–',
@@ -155,7 +153,7 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
               duration: t('workouts.active.timeLabel', labelArgs),
               distance: t('workouts.active.distanceLabel', labelArgs),
             }}
-            inputAccessoryViewID={KEYBOARD_DONE_ID}
+            padRow={`${exIdx}:${setIdx}`}
             onPress={() => actions.onFocusSet(exIdx, setIdx)}
             onNext={setIdx < row.sets.length - 1 ? () => onNext(exIdx, setIdx) : undefined}
           />
@@ -284,6 +282,9 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
   const scroll = useRef<ScrollViewInstance>(null)
   const { nextRef, topRef, reveal } = useRevealNext(scroll, PINNED + 8)
   useEffect(() => { reveal() }, [cursor, reveal])
+  // The row being typed stays over the keys, moved only when they would hide it.
+  const offset = useRef(0)
+  useRevealTyped(useContextPad(), scroll, offset, () => nextRef.current)
   // The name of the exercise in hand stays in sight once its own line has scrolled away.
   const headerRef = useRef<ViewRef | null>(null)
   const [away, setAway] = useState<'up' | 'down' | false>(false)
@@ -331,7 +332,7 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
 
   return (
     <View className="flex-1">
-    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={look} scrollEventThrottle={100}>
+    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; look() }} scrollEventThrottle={100}>
       <View ref={topRef} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }} />
       {stage.guided && ids.length > 0 ? <Text className="px-2 pb-1 font-sans text-sm text-tx-muted">{t('workouts.active.exerciseOf', { current: openIdx + 1, total: ids.length })}</Text> : null}
       {segments.map(({ start, end }) => {

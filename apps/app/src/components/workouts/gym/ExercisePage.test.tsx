@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { i18n, type ActiveSession, type ActiveSessionExercise, type ActiveSessionSet } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { haptic } from '../../../lib/haptics'
+import { typeOnPad } from '../../../testing/pad'
 import { GymModeWorkout } from '../GymModeWorkout'
 
 jest.mock('expo-router', () => ({
@@ -254,8 +255,10 @@ describe('the plate and the bar', () => {
     await open(exercise(1, 'Leg Press', sets(3, { actual_weight: 0, target_weight: 0 })))
     await press()
     expect(done()).toEqual([false, false, false])
-    expect(screen.getByText('Log without weight')).toBeTruthy()
-    await fireEvent.changeText(screen.getByLabelText('Weight'), '140')
+    // The keys are up on the weight, and the button goes on to the reps.
+    await typeOnPad(null, '140')
+    expect(main().props.accessibilityLabel).toBe('Next, reps')
+    await press()
     await press()
     expect(store().session!.exercises[0].sets.map((s) => [s.actual_weight, s.completed])).toEqual([[140, true], [140, false], [140, false]])
   })
@@ -263,6 +266,9 @@ describe('the plate and the bar', () => {
   it('logs without a weight on a second press', async () => {
     await open(exercise(1, 'Leg Press', sets(2, { actual_weight: 0, target_weight: 0 })))
     await press()
+    // On to the reps, where it says what it will do.
+    await press()
+    expect(main().props.accessibilityLabel).toContain('Log without weight')
     await wait(1000)
     await press()
     expect(done()).toEqual([true, false])

@@ -1,7 +1,7 @@
 import { useReducer, useRef, type Ref } from 'react'
 import { Platform, TextInput, type StyleProp, type TextInputInstance, type TextStyle } from 'react-native'
-import { WEB_REQUIRED } from './interaction'
-import { useTheme } from '../../theme/useTheme'
+import { NO_KEYBOARD } from './Pad'
+import { decimalMark } from './numberLine'
 import { insertedInto, sanitizeNumericInput, useNumericText } from '@lyftr/shared'
 
 interface Props {
@@ -13,35 +13,34 @@ interface Props {
   placeholder?: string
   disabled?: boolean
   accessibilityLabel?: string
-  /** iOS: id of an InputAccessoryView (e.g. KEYBOARD_DONE_ID) to show a Done bar. */
-  inputAccessoryViewID?: string
-  /** Must be filled: aria-required on web. */
-  required?: boolean
   /** Select the whole value on focus, so typing replaces it. */
   selectOnFocus?: boolean
   /** The same without a selection: the first digit typed after entering replaces the value, wherever
    *  the caret landed. A deletion edits it as usual. */
   replaceOnType?: boolean
-  /** A field that is not in a StepperTile (the gym plate) brings its own look. */
-  className?: string
-  style?: StyleProp<TextStyle>
-  placeholderColor?: string
+  className: string
+  style: StyleProp<TextStyle>
+  placeholderColor: string
   maxFontSizeMultiplier?: number
   inputRef?: Ref<TextInputInstance>
+  /** Our own keys type into it: the focus brings no keyboard up (web touch). */
+  noKeyboard?: boolean
+  onFocus?: () => void
+  onSubmit?: () => void
 }
 
-// Mirrors web ui/NumberField: borderless big-number field for the inside of a
-// StepperTile (the tile is the visual container). Robust partial-entry typing via
-// useNumericText; the parent owns conversion/validation in onChange.
+// The gym plate's real field, for a keyboard or a screen reader: the plate brings the look. Partial
+// entry is kept by useNumericText; the parent owns conversion and validation in onChange.
 export function NumberField({
   value,
   onChange,
   inputMode = 'decimal',
-  placeholder = '0',
-  disabled = false,
+  placeholder,
+  disabled,
   accessibilityLabel,
-  inputAccessoryViewID,
-  required = false,
+  noKeyboard,
+  onFocus,
+  onSubmit,
   selectOnFocus = true,
   replaceOnType = false,
   className,
@@ -50,7 +49,6 @@ export function NumberField({
   maxFontSizeMultiplier,
   inputRef,
 }: Props) {
-  const { colors } = useTheme()
   const [text, setText] = useNumericText(value)
   const [, resync] = useReducer((n: number) => n + 1, 0)
   // True from the moment the field is entered until the first change.
@@ -59,19 +57,19 @@ export function NumberField({
     <TextInput
       ref={inputRef}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
-      value={text}
+      // On our keys the parent holds the text; it reads as the person writes it.
+      value={noKeyboard ? value.replace('.', decimalMark()) : text}
       editable={!disabled}
       placeholder={placeholder}
-      placeholderTextColor={placeholderColor ?? colors.txMuted}
-      keyboardType={inputMode === 'numeric' ? 'number-pad' : 'decimal-pad'}
+      placeholderTextColor={placeholderColor}
+      {...(noKeyboard ? NO_KEYBOARD : { keyboardType: inputMode === 'numeric' ? 'number-pad' as const : 'decimal-pad' as const })}
+      onSubmitEditing={onSubmit}
       returnKeyType="done"
       // An amount is never something to autofill (web only; native autofill is unchanged).
       autoComplete={Platform.OS === 'web' ? 'off' : undefined}
       selectTextOnFocus={selectOnFocus}
       accessibilityLabel={accessibilityLabel}
-      inputAccessoryViewID={inputAccessoryViewID}
-      {...(required ? WEB_REQUIRED : {})}
-      onFocus={replaceOnType ? () => { entered.current = true } : undefined}
+      onFocus={() => { if (replaceOnType) entered.current = true; onFocus?.() }}
       onChangeText={(raw) => {
         const typed = entered.current ? insertedInto(text, raw) : null
         entered.current = false
@@ -84,9 +82,8 @@ export function NumberField({
         }
         setText(v)
       }}
-      // tabular-nums keeps the value from jittering as digits change (web parity).
-      className={className ?? `w-full rounded-xl py-1 text-center font-display-heavy text-3xl text-tx-primary ${disabled ? 'opacity-40' : ''}`}
-      style={style ?? { fontVariant: ['tabular-nums'] }}
+      className={className}
+      style={style}
     />
   )
 }

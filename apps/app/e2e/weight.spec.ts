@@ -23,7 +23,6 @@ async function typeWeight(page: Page, value: string) {
   const sheet = sheetOf(page)
   await sheet.getByRole('button', { name: /Type it$/ }).click()
   await sheet.getByRole('textbox', { name: /^weight/ }).fill(value)
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
 }
 const weightHeading = (page: Page) => page.getByRole('heading', { name: 'Progress', exact: true })
 
