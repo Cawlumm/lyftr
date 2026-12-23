@@ -1,5 +1,5 @@
 import { memo, useRef } from 'react'
-import { Pressable, View, useWindowDimensions } from 'react-native'
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { haptic } from '../../lib/haptics'
 import { useTheme } from '../../theme/useTheme'
@@ -26,21 +26,24 @@ export const NumberKeys = memo(function NumberKeys({ decimal, onKey }: { decimal
   )
 })
 
-// Each key is its own responder and counts as the finger touches it: a second thumb that comes down
-// before the first has lifted takes nothing from it.
+// A key counts as the finger comes down, from the touch itself: a press will not do, because React
+// Native lets one thing be pressed at a time and drops a second thumb that lands before the first lifts.
 function Key({ name, onKey }: { name: string; onKey: (key: string) => void }) {
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
   const short = useWindowDimensions().height < 700
   const counted = useRef(false)
   const type = () => { haptic.tap(); onKey(name) }
+  const down = () => { counted.current = true; type() }
+  // After the press that the same touch may end in.
+  const up = () => { setTimeout(() => { counted.current = false }, 0) }
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name === 'del' ? t('common.delete') : name === '.' ? decimalMark() : name}
-      onPressIn={() => { counted.current = true; type() }}
+      {...(Platform.OS === 'web' ? { onPointerDown: down, onPointerUp: up, onPointerCancel: up } : { onTouchStart: down, onTouchEnd: up, onTouchCancel: up })}
       // Only for what presses without touching: assistive tech.
-      onPress={() => { if (!counted.current) type(); counted.current = false }}
+      onPress={() => { if (!counted.current) type() }}
       style={{ backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] }}
       className={`${short ? 'min-h-11' : 'min-h-[52px]'} flex-1 items-center justify-center rounded-2xl active:opacity-60 ${interactive('hover:opacity-80')}`}
     >

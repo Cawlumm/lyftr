@@ -75,14 +75,14 @@ it('replaces at the first key, adds after it, and starts over once plus or minus
 it('loses no digit to two thumbs that overlap', async () => {
   await render(<Two />)
   await open('weight')
-  await fireEvent(key('2'), 'pressIn')
-  await fireEvent(key('6'), 'pressIn')
-  await fireEvent(key('2'), 'pressOut')
-  await fireEvent(key('5'), 'pressIn')
-  await fireEvent(key('6'), 'pressOut')
-  await fireEvent.press(key('6'))
-  await fireEvent(key('5'), 'pressOut')
-  await fireEvent.press(key('5'))
+  // As a phone sends it: every finger its own touch, but a press only for the first one down.
+  await fireEvent(key('2'), 'touchStart')
+  await fireEvent(key('6'), 'touchStart')
+  await fireEvent.press(key('2'))
+  await fireEvent(key('2'), 'touchEnd')
+  await fireEvent(key('5'), 'touchStart')
+  await fireEvent(key('6'), 'touchEnd')
+  await fireEvent(key('5'), 'touchEnd')
   expect(typed('weight, lb')).toBe('265')
 })
 
