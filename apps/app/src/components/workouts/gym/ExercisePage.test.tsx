@@ -3,7 +3,7 @@ import * as finishModule from '../../../lib/finishWorkout'
 import { StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type ActiveSessionExercise, type ActiveSessionSet } from '@lyftr/shared'
-import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import { useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { haptic } from '../../../lib/haptics'
 import { typeOnPad } from '../../../testing/pad'
 import { GymModeWorkout } from '../GymModeWorkout'
@@ -132,11 +132,105 @@ describe('rest', () => {
     expect(screen.getByText('Rest 2:00')).toBeTruthy()
   })
 
-  it('says it is over when it runs out', async () => {
+  it('says it is over, and what is next, for six seconds; then the quiet line is back', async () => {
+    const buzz = jest.spyOn(haptic, 'restOver').mockImplementation(() => {})
     await two()
     await press()
     await wait(120_500)
-    expect(screen.getByText('Rested. Whenever you are ready.')).toBeTruthy()
+    const over = within(screen.getByTestId('gym-rest-over'))
+    expect(over.getByText('Rest is over')).toBeTruthy()
+    expect(over.getByText('Set 2 of 4')).toBeTruthy()
+    await wait(5000)
+    expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
+    for (let i = 0; i < 16; i++) await wait(100)
+    expect(screen.queryByTestId('gym-rest-over')).toBeNull()
+    expect(screen.getByText('Rest 2:00')).toBeTruthy()
+    buzz.mockRestore()
+  })
+
+  it("after an exercise's last set says what comes next, running and over", async () => {
+    await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(3)))
+    await press()
+    expect(screen.getByTestId('gym-rest-next').props.children).toBe('Next: Overhead Press')
+    await wait(120_500)
+    expect(within(screen.getByTestId('gym-rest-over')).getByText('Next: Overhead Press')).toBeTruthy()
+  })
+
+  it('starts none after the last open set of the workout, and ends the one running', async () => {
+    await open(exercise(1, 'Bench Press', sets(2)))
+    await press()
+    expect(store().restEndsAt).not.toBeNull()
+    await wait(1000)
+    await press()
+    expect(store().restEndsAt).toBeNull()
+    expect(screen.queryByTestId('gym-rest-clock')).toBeNull()
+    expect(screen.getByText('Finish workout')).toBeTruthy()
+    // A set added after the end starts none by itself.
+    await act(async () => { store().addSet(0) })
+    expect(store().restEndsAt).toBeNull()
+  })
+})
+
+describe('the one place under the plate', () => {
+  const inSlot = () => within(screen.getByTestId('gym-slot'))
+  beforeEach(() => { useLastSets.setState({ known: true, last: {} }) })
+  afterEach(() => { useLastSets.setState({ known: false }) })
+
+  it('holds the card, then the rest, then the quiet line, and a warm-up takes the card only for its rest', async () => {
+    const warm = sets(3)
+    warm[0].is_warmup = true
+    await open(exercise(1, 'Bench Press', warm))
+    expect(inSlot().getByTestId('gym-first-time')).toBeTruthy()
+    expect(inSlot().queryByTestId('gym-rest-strip')).toBeNull()
+    await press()
+    expect(inSlot().queryByTestId('gym-first-time')).toBeNull()
+    expect(inSlot().getByTestId('gym-rest-clock')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Skip'))
+    expect(inSlot().getByTestId('gym-first-time')).toBeTruthy()
+    await press()
+    await fireEvent.press(screen.getByLabelText('Skip'))
+    expect(inSlot().queryByTestId('gym-first-time')).toBeNull()
+    expect(inSlot().getByTestId('gym-rest-line')).toBeTruthy()
+  })
+
+  it("puts a picked done set's actions over a running rest", async () => {
+    await two()
+    await press()
+    await fireEvent.press(screen.getByTestId('gym-plate-slot-0-0'))
+    expect(inSlot().getByTestId('gym-action-row')).toBeTruthy()
+    expect(inSlot().queryByTestId('gym-rest-strip')).toBeNull()
+  })
+})
+
+describe('removing a set', () => {
+  it('takes the last set still to do, with its numbers back on Undo', async () => {
+    await two()
+    await press()
+    await act(async () => { store().updateSet(0, 3, 'actual_reps', 5) })
+    await fireEvent.press(screen.getByLabelText('Remove Set 4'))
+    expect(done()).toEqual([true, false, false])
+    // The rest the set before started goes on.
+    expect(store().restEndsAt).not.toBeNull()
+    await fireEvent.press(screen.getByTestId('gym-undo'))
+    expect(done()).toEqual([true, false, false, false])
+    expect(store().session!.exercises[0].sets[3].actual_reps).toBe(5)
+  })
+
+  it('is not offered for the only set, nor with every set done', async () => {
+    await open(exercise(1, 'Bench Press', sets(1)), exercise(2, 'Overhead Press', sets(2, { completed: true })))
+    expect(screen.queryByTestId('gym-remove-set')).toBeNull()
+    await turn('next')
+    expect(screen.queryByTestId('gym-remove-set')).toBeNull()
+    expect(screen.getByTestId('gym-add-set')).toBeTruthy()
+  })
+
+  it('stands beside Add set in the list too', async () => {
+    useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'list' } }))
+    await two()
+    await fireEvent.press(screen.getByLabelText('Remove set, Bench Press'))
+    expect(done()).toEqual([false, false, false])
+    await fireEvent.press(screen.getByTestId('gym-undo'))
+    expect(done()).toEqual([false, false, false, false])
   })
 })
 
@@ -195,7 +289,7 @@ describe('the sideways swipe over the plate', () => {
   it('works over the whole middle of the page: the bar, the plate and what stands under it, and not the foot row', async () => {
     await two()
     const area = within(screen.getByTestId('gym-swipe'))
-    for (const id of ['gym-set-bar', 'gym-info-line', 'gym-set-plate', 'gym-rest-strip', 'gym-under']) expect(area.getByTestId(id)).toBeTruthy()
+    for (const id of ['gym-set-bar', 'gym-info-line', 'gym-set-plate', 'gym-rest-strip', 'gym-slot']) expect(area.getByTestId(id)).toBeTruthy()
     expect(area.queryByTestId('gym-foot')).toBeNull()
   })
 

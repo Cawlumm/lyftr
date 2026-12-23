@@ -1368,7 +1368,8 @@
         "body": "Pick one you could lift 2 or 3 more times at the end."
       },
       "howToAll": "Show every step",
-      "howToAllLabel": "Show every step, {{name}}"
+      "howToAllLabel": "Show every step, {{name}}",
+      "removeSetLast": "Remove set"
     },
     "reorder": {
       "title": "Reorder exercises",
@@ -1588,7 +1589,9 @@
       "chip": "{{set}}",
       "chipDone": "{{set}}, done",
       "chipResting": "{{set}}, resting",
-      "chipDoneResting": "{{set}}, done, resting"
+      "chipDoneResting": "{{set}}, done, resting",
+      "removeLast": "Remove {{set}}",
+      "removed": "{{set}} removed"
     },
     "removeExercise": "Remove this exercise",
     "superset": {
@@ -1628,7 +1631,6 @@
       "remove": "Remove",
       "note": "Note",
       "restNext": "Rest {{time}}",
-      "rested": "Rested. Whenever you are ready.",
       "previousExercise": "Previous exercise",
       "nextExercise": "Next exercise",
       "done_one": "{{count}} done",
@@ -1637,11 +1639,11 @@
       "toGo_other": "{{count}} to go",
       "allDone": "All sets done",
       "then": "then {{name}}",
-      "thenRest": "then rest",
       "undone": "{{set}} of {{name}} taken back",
       "enterReps": "Enter the reps",
       "logged": "{{set}} logged: {{values}}",
-      "restored": "{{set}} of {{name}} put back"
+      "restored": "{{set}} of {{name}} put back",
+      "restOver": "Rest is over"
     },
     "view": {
       "list": "Show as a list",
@@ -1670,7 +1672,8 @@
       "lastTime": "last time {{value}}",
       "backTo": "Back to {{name}}",
       "removed": "{{name}} removed",
-      "more": "More, {{name}}"
+      "more": "More, {{name}}",
+      "removeSet": "Remove set, {{name}}"
     }
   },
   "exercises": {

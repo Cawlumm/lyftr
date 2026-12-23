@@ -96,7 +96,7 @@ it('Remove set in Set options removes the set', async () => {
   layout('list')
   await render(<GymModeWorkout />)
   await fireEvent.press(screen.getByLabelText('Options, Set 2, Bench Press'))
-  await fireEvent.press(screen.getByText('Remove set'))
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove set' }))
   await wait(SHEET_CLOSE_MAX_MS)
   expect(state().session!.exercises[0].sets).toHaveLength(2)
 })

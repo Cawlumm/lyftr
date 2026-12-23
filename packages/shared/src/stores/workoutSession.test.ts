@@ -106,15 +106,33 @@ describe('workoutSession rest timer (ephemeral)', () => {
     expect(store().restExIdx).toBeNull()
   })
 
-  it('removeSet clears the rest (set indices shift)', () => {
+  const rows = () => [
+    { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [{ set_number: 1, completed: true }, { set_number: 2, completed: true }, { set_number: 3 }, { set_number: 4 }] },
+  ] as any
+
+  it('removeSet keeps the rest with its set, which moves up with the ones before it gone', () => {
     const { store } = setup()
-    store().startSession('T', [
-      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [{ set_number: 1 }, { set_number: 2 }] },
-    ] as any)
+    store().startSession('T', rows())
     store().startRest(60, 0, 1)
+    store().removeSet(0, 3)
+    expect(store().restSetIdx).toBe(1)
     store().removeSet(0, 0)
-    expect(store().restEndsAt).toBeNull()
-    expect(store().restSetIdx).toBeNull()
+    expect(store().restSetIdx).toBe(0)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('removeSet ends the rest with its own set, or with nothing left to do', () => {
+    const a = setup()
+    a.store().startSession('T', rows())
+    a.store().startRest(60, 0, 1)
+    a.store().removeSet(0, 1)
+    expect(a.store().restEndsAt).toBeNull()
+    const b = setup()
+    b.store().startSession('T', rows())
+    b.store().startRest(60, 0, 1)
+    b.store().removeSet(0, 3)
+    b.store().removeSet(0, 2)
+    expect(b.store().restEndsAt).toBeNull()
   })
 
   it('rest state is never written to storage (ephemeral)', async () => {

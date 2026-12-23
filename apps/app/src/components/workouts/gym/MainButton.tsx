@@ -16,7 +16,7 @@ export function MainButton({ label, say, small, onPress, hold }: {
 }) {
   const { t } = useTranslation()
   const { isDark, colors, brand } = useTheme()
-  const { fontScale } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
   const seconds = useRunningSeconds(hold?.since, hold?.base)
   const words = hold ? t('gym.plate.stopAt', { time: formatDuration(seconds) }) : label
   const height = fontScale > 1.3 ? 78 : small ? 58 : 62
@@ -29,7 +29,8 @@ export function MainButton({ label, say, small, onPress, hold }: {
       className="w-full items-center justify-center rounded-full px-3 active:opacity-80"
       style={{ height, backgroundColor: isDark ? brand.cyan : colors.txPrimary }}
     >
-      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-display text-[19px] leading-[23px]" style={{ color: colors.txInverse, fontVariant: ['tabular-nums'] }}>
+      {/* Smaller on the narrowest phones: "entrenamiento" was cut off. */}
+      <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className={`text-center font-display leading-[23px] ${width < 360 ? 'text-[17px]' : 'text-[19px]'}`} style={{ color: colors.txInverse, fontVariant: ['tabular-nums'] }}>
         {words}
       </Text>
     </Pressable>

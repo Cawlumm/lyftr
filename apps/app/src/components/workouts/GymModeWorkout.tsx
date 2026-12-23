@@ -417,6 +417,11 @@ export function GymModeWorkout() {
     onHowTo: (i) => { at(i); setGymState('exercise-info', i, useWorkoutSession.getState().gymSetIdx) },
     onOpen: (i) => at(i),
     onAddSet: (i) => { haptic.tap(); addSet(i) },
+    onRemoveSet: (i, setIdx) => {
+      haptic.tap()
+      announce(t('gym.set.removed', { set: setOrdinalLabel(t, setOrdinals(session.exercises[i].sets)[setIdx]) }))
+      removeSet(i, setIdx)
+    },
     onNote: (i) => { at(i); setNoteOpen(true) },
     onAddExercise: () => setShowPicker(true),
   }

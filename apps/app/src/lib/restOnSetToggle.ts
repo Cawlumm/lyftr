@@ -1,9 +1,10 @@
-import { groupOf, roundRest, savesUnseenFigure, unitKnown } from '@lyftr/shared'
+import { groupOf, nextOpenExercise, roundRest, savesUnseenFigure, unitKnown } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from './lyftr'
 import { useUnitAsk } from './useUnitKnown'
 
 // Ticks or un-ticks a set and applies the one rest-timer rule, shared by the list layout
-// and Gym Mode, and the only caller of roundRest. Ticking starts rest only once the set's
+// and Gym Mode. Ticking ends the rest that was running: the next set is being done. It starts
+// one only while another set of the workout is still to do, and only once the set's
 // round is complete (an exercise outside a superset is a round of one): the length is the
 // round's source member's own, else the default, else 90s, unless the timer is switched off
 // or the length is zero. Un-ticking any set of the round whose rest is running cancels it.
@@ -32,6 +33,9 @@ export function applyRestOnToggle(exIdx: number, setIdx: number): boolean {
     }
     return wasCompleted
   }
+  state.clearRest()
+  // After the very last set there is nothing to rest for: the button says Finish.
+  if (nextOpenExercise(exercises) < 0) return wasCompleted
   const { settings } = useSettingsStore.getState()
   if (settings.rest_enabled === false) return wasCompleted
   const round = roundRest(exercises, exIdx, setIdx)

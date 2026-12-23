@@ -1415,7 +1415,8 @@
         "body": "Elige uno con el que podrías hacer 2 o 3 repeticiones más al final."
       },
       "howToAll": "Ver todos los pasos",
-      "howToAllLabel": "Ver todos los pasos, {{name}}"
+      "howToAllLabel": "Ver todos los pasos, {{name}}",
+      "removeSetLast": "Quitar serie"
     },
     "reorder": {
       "title": "Reordenar ejercicios",
@@ -1645,7 +1646,9 @@
       "chip": "{{set}}",
       "chipDone": "{{set}}, hecha",
       "chipResting": "{{set}}, en descanso",
-      "chipDoneResting": "{{set}}, hecha, en descanso"
+      "chipDoneResting": "{{set}}, hecha, en descanso",
+      "removeLast": "Quitar {{set}}",
+      "removed": "{{set}} quitada"
     },
     "removeExercise": "Quitar este ejercicio",
     "superset": {
@@ -1685,7 +1688,6 @@
       "remove": "Quitar",
       "note": "Nota",
       "restNext": "Descanso {{time}}",
-      "rested": "Descanso terminado. Cuando quieras.",
       "previousExercise": "Ejercicio anterior",
       "nextExercise": "Ejercicio siguiente",
       "done_one": "{{count}} hecha",
@@ -1696,11 +1698,11 @@
       "toGo_other": "faltan {{count}}",
       "allDone": "Todas las series hechas",
       "then": "luego {{name}}",
-      "thenRest": "luego descanso",
       "undone": "{{set}} de {{name}} deshecha",
       "enterReps": "Escribe las repeticiones",
       "logged": "{{set}} registrada: {{values}}",
-      "restored": "{{set}} de {{name}} recuperada"
+      "restored": "{{set}} de {{name}} recuperada",
+      "restOver": "Terminó el descanso"
     },
     "view": {
       "list": "Ver como lista",
@@ -1731,7 +1733,8 @@
       "lastTime": "última vez {{value}}",
       "backTo": "Volver a {{name}}",
       "removed": "{{name}} quitado",
-      "more": "Más, {{name}}"
+      "more": "Más, {{name}}",
+      "removeSet": "Quitar serie, {{name}}"
     }
   },
   "exercises": {

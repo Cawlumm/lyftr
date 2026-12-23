@@ -37,7 +37,7 @@ export function FirstTime({ exercise, weighted, small, onPress }: {
           <ExerciseMotion quiet sky source={{ uri }} endUrl={exercise.photo_id ? undefined : exercise.image_url_end} onError={() => setFailed(true)} className={small ? 'h-[44px] w-[60px] rounded-xl' : 'h-[48px] w-[72px] rounded-xl'} />
         </View>
       ) : null}
-      <Text numberOfLines={3} maxFontSizeMultiplier={1.6} className={`flex-1 font-sans ${small ? 'text-[13px] leading-[17px]' : 'text-sm leading-[18px]'}`} style={{ color: ink.quiet }}>{hint || title}</Text>
+      <Text numberOfLines={4} maxFontSizeMultiplier={1.3} className={`flex-1 font-sans ${small ? 'text-[13px] leading-[17px]' : 'text-sm leading-[18px]'}`} style={{ color: ink.quiet }}>{hint || title}</Text>
       <ChevronRight size={18} color={colors.txMuted} />
     </Pressable>
   )

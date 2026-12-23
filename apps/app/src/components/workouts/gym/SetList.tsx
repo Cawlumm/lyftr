@@ -4,10 +4,10 @@ import { router, type Href } from 'expo-router'
 import { useShallow } from 'zustand/react/shallow'
 import { shortExerciseName,
   displayWeight, exerciseDone, formatDuration, formatRpe, groupColorIndex, groupOf, lastSetFor, lastTimeWords, metersToDisplay, needsWeight,
-  currentRound, totalRounds, paceLabel, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
+  currentRound, totalRounds, paceLabel, removableSet, restLabel, setOrdinals, setsBefore, shownTarget, trackingTypeOf, useTranslation,
 } from '@lyftr/shared'
 import { AppText, Menu, type MenuItem } from '../../ui'
-import { ChevronDown, Info, Plus, ChevronUp, Ellipsis } from '../../ui/icons'
+import { ChevronDown, Info, Minus, Plus, ChevronUp, Ellipsis } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { linkProps } from '../../ui/link'
 import { GUTTER } from '../../ui/ContentColumn'
@@ -42,6 +42,7 @@ export interface SetListActions {
   onFocusSet: (exIdx: number, setIdx: number) => void
   menu: (exIdx: number) => MenuItem[]
   onAddSet: (exIdx: number) => void
+  onRemoveSet: (exIdx: number, setIdx: number) => void
   onNote: (exIdx: number) => void
   onAddExercise: () => void
 }
@@ -177,6 +178,26 @@ const SetRow = memo(function SetRow({ exIdx, setIdx, unit, actions, register, on
   )
 })
 
+// The last set still to do goes. Its own reader, so a tick does not redraw the exercise.
+function RemoveSet({ exIdx, name, onRemove }: { exIdx: number; name: string; onRemove: (exIdx: number, setIdx: number) => void }) {
+  const { t } = useTranslation()
+  const { accent } = useTheme()
+  const spare = useWorkoutSession((s) => removableSet(s.session?.exercises[exIdx]?.sets ?? []))
+  if (spare < 0) return null
+  return (
+    <Pressable
+      testID={`gym-list-remove-set-${exIdx}`}
+      onPress={() => onRemove(exIdx, spare)}
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={t('gym.list.removeSet', { name })}
+      className="min-h-11 min-w-11 flex-row items-center gap-1 px-2 active:opacity-60"
+    >
+      <Minus size={16} color={accent} />
+      <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm" style={{ color: accent }}>{t('workouts.active.removeSetLast')}</Text>
+    </Pressable>
+  )
+}
+
 // One exercise: its name and menu, then its rows. It reads only what changes its own shape, so a
 // tick redraws the ticked row and not this.
 const Block = memo(function Block({ exIdx, unit, actions, register, onNext, currentRef, headerRef, guided, howToOpen, tipFor }: {
@@ -256,15 +277,18 @@ const Block = memo(function Block({ exIdx, unit, actions, register, onNext, curr
       {Array.from({ length: count }, (_, setIdx) => (
         <SetRow key={setIdx} exIdx={exIdx} setIdx={setIdx} unit={unit} actions={actions} register={register} onNext={onNext} currentRef={currentRef} last={each[setIdx] === (once || each[setIdx - 1]) ? '' : each[setIdx] ?? ''} />
       ))}
-      <Pressable
-        onPress={() => actions.onAddSet(exIdx)}
-        accessibilityRole={WEB_BUTTON}
-        accessibilityLabel={t('gym.list.addSet', { name: row.exercise.name })}
-        className="min-h-11 min-w-11 flex-row items-center gap-1 self-start px-2 active:opacity-60"
-      >
-        <Plus size={16} color={accent} />
-        <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm" style={{ color: accent }}>{t('workouts.active.addSet')}</Text>
-      </Pressable>
+      <View className="flex-row flex-wrap gap-x-4">
+        <Pressable
+          onPress={() => actions.onAddSet(exIdx)}
+          accessibilityRole={WEB_BUTTON}
+          accessibilityLabel={t('gym.list.addSet', { name: row.exercise.name })}
+          className="min-h-11 min-w-11 flex-row items-center gap-1 px-2 active:opacity-60"
+        >
+          <Plus size={16} color={accent} />
+          <Text maxFontSizeMultiplier={1.6} className="font-sans-semibold text-sm" style={{ color: accent }}>{t('workouts.active.addSet')}</Text>
+        </Pressable>
+        <RemoveSet exIdx={exIdx} name={row.exercise.name} onRemove={actions.onRemoveSet} />
+      </View>
       {!group ? <View className="mt-1 h-px" style={{ backgroundColor: ink.line }} /> : null}
     </View>
   )

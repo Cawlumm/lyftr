@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Pressable, Text, View, useWindowDimensions } from 'react-native'
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
 import { fmtClock, useTranslation } from '@lyftr/shared'
 import { useWorkoutSession } from '../../../lib/lyftr'
 import { useRestTimer } from '../../../hooks/useRestTimer'
@@ -7,16 +9,31 @@ import { useTheme } from '../../../theme/useTheme'
 import { PLATE } from '../../ui/objects/hues'
 import { useRunningSeconds } from './useRunningSeconds'
 import { RimMarks } from './SetPlate'
+import { useGymMotion } from './moments'
 
-// The rest has one place of one height, so nothing under or over it moves when one starts or ends.
-// Its own leaf: the once-a-second tick re-renders these few lines and nothing else.
-export function RestStrip({ next, small, off, onLength }: {
+const PULSE_IN_MS = 300
+const PULSE_OUT_MS = 900
+// The rest last said to be over: a screen reader hears each once, however often the strip comes back.
+let saidFor: number | null = null
+
+/** What stands in the line while a superset goes straight on, or before its rest. */
+export interface Then { text: string; label: string }
+
+// The running rest, "Rest is over", or the quiet line. Its own leaf: the once-a-second tick
+// re-renders these few lines and nothing else.
+export function RestStrip({ next, small, off, onLength, then, upNext, overWords, announce }: {
   next: number
   small: boolean
   /** This exercise has no rest; the line still says so, or it could not be given one. */
   off?: boolean
   /** While no rest runs, the line is the way to this exercise's rest. */
   onLength?: () => void
+  then?: Then | null
+  /** After an exercise's last set: what the rest leads to. */
+  upNext?: string
+  /** What there is to do now that the rest is over. */
+  overWords: string
+  announce: (message: string) => void
 }) {
   const { t } = useTranslation()
   const { isDark, brand, accent } = useTheme()
@@ -27,7 +44,18 @@ export function RestStrip({ next, small, off, onLength }: {
   const pauseRest = useWorkoutSession((s) => s.pauseRest)
   const resumeRest = useWorkoutSession((s) => s.resumeRest)
   const narrow = useWindowDimensions().width < 360
-  const idle = next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : off ? t('workouts.howTo.restOff') : ''
+  // Mid-round in a superset no rest follows: the line says who does.
+  const straight = !!then && !next
+  const idle = straight ? then.text : next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : off ? t('workouts.howTo.restOff') : ''
+  const lengthable = !!onLength && !!idle && !straight
+  useEffect(() => {
+    const endsAt = useWorkoutSession.getState().restEndsAt
+    if (!done || saidFor === endsAt) return
+    saidFor = endsAt
+    announce([t('gym.plate.restOver'), overWords].filter(Boolean).join('. '))
+    // Once as it runs out, whatever the words become after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done])
 
   const button = (label: string, text: string, onPress: () => void, color: string, wide = false) => (
     <Pressable onPress={onPress} accessibilityRole={WEB_BUTTON} accessibilityLabel={label} className={`h-11 items-center justify-center rounded-xl active:opacity-60 ${wide ? 'min-w-[44px] items-end' : narrow ? 'min-w-[44px]' : 'min-w-14'}`}>
@@ -35,42 +63,70 @@ export function RestStrip({ next, small, off, onLength }: {
     </Pressable>
   )
 
+  const running = active && !done
   return (
-    <View testID="gym-rest-strip" className="flex-row items-center" style={{ height: small ? 50 : 60 }}>
-      {active && !done ? (
+    <View testID="gym-rest-strip" className="h-full justify-center">
+      {running ? (
         <>
-          {/* The clock stands in the middle of the page, over the main button: both ends take the same. */}
-          <View className="flex-1" />
-          {button(t('workouts.rest.shorten'), '−15', () => adjustRest(-15), ink.quiet)}
-          <Pressable
-            onPress={paused ? resumeRest : pauseRest}
-            accessibilityRole={WEB_BUTTON}
-            accessibilityLabel={t(paused ? 'workouts.rest.resume' : 'workouts.rest.pause')}
-            accessibilityValue={{ text: fmtClock(left) }}
-            className={`h-full items-center justify-center active:opacity-60 ${narrow ? 'min-w-[96px]' : 'min-w-[122px]'}`}
-          >
-            <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small ? 36 : 46, color: !paused && left <= 10 ? brand.warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
-              {fmtClock(left)}
-            </Text>
-          </Pressable>
-          {button(t('workouts.rest.extend'), '+15', () => adjustRest(15), ink.quiet)}
-          <View className="flex-1 flex-row justify-end">{button(t('workouts.rest.skip'), t('workouts.rest.skip'), clearRest, accent, true)}</View>
+          <View className={`flex-row items-center ${narrow ? 'justify-between' : ''}`}>
+            {/* The clock stands in the middle of the page, over the main button: both ends take the same.
+                The narrowest phones have no room for that: at large text Skip ran into +15. */}
+            {narrow ? null : <View className="flex-1" />}
+            {button(t('workouts.rest.shorten'), '−15', () => adjustRest(-15), ink.quiet)}
+            <Pressable
+              onPress={paused ? resumeRest : pauseRest}
+              accessibilityRole={WEB_BUTTON}
+              accessibilityLabel={t(paused ? 'workouts.rest.resume' : 'workouts.rest.pause')}
+              accessibilityValue={{ text: fmtClock(left) }}
+              className={`min-h-11 items-center justify-center active:opacity-60 ${narrow ? 'min-w-[96px]' : 'min-w-[122px]'}`}
+            >
+              <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small || upNext ? 36 : 46, color: !paused && left <= 10 ? brand.warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
+                {fmtClock(left)}
+              </Text>
+            </Pressable>
+            {button(t('workouts.rest.extend'), '+15', () => adjustRest(15), ink.quiet)}
+            <View className={`flex-row justify-end ${narrow ? '' : 'flex-1'}`}>{button(t('workouts.rest.skip'), t('workouts.rest.skip'), clearRest, accent, true)}</View>
+          </View>
+          {upNext ? <Text testID="gym-rest-next" numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-center font-sans-semibold text-sm" style={{ color: ink.quiet }}>{upNext}</Text> : null}
         </>
+      ) : done ? (
+        <View testID="gym-rest-over" className="items-center">
+          <Text maxFontSizeMultiplier={1.2} className={`text-center font-display ${narrow ? 'text-xl' : 'text-2xl'}`} style={{ color: ink.text }}>{t('gym.plate.restOver')}</Text>
+          {overWords ? <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet }}>{overWords}</Text> : null}
+        </View>
       ) : (
         <Pressable
           testID="gym-rest-line"
-          disabled={!onLength || !idle}
+          disabled={!lengthable}
           onPress={onLength}
-          accessibilityRole={onLength && idle ? WEB_BUTTON : undefined}
-          accessibilityHint={onLength && idle ? t('workouts.howTo.restHint') : undefined}
-          className="h-full flex-1 items-center justify-center active:opacity-60"
+          accessibilityRole={lengthable ? WEB_BUTTON : undefined}
+          accessibilityHint={lengthable ? t('workouts.howTo.restHint') : undefined}
+          className="min-h-11 items-center justify-center active:opacity-60"
         >
-          <Text maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
-            {done ? t('gym.plate.rested') : idle}
+          <Text testID={then ? 'gym-superset-then' : undefined} accessibilityLabel={then?.label} maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
+            {idle}
           </Text>
         </Pressable>
       )}
     </View>
+  )
+}
+
+// The rim's one calm pulse as a rest runs out.
+function RestOverRim() {
+  const { less } = useGymMotion()
+  const seen = useSharedValue(0)
+  useEffect(() => {
+    if (!less) seen.value = withSequence(withTiming(1, { duration: PULSE_IN_MS }), withTiming(0, { duration: PULSE_OUT_MS }))
+    // Once, as it runs out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const style = useAnimatedStyle(() => ({ opacity: seen.value }))
+  if (less) return null
+  return (
+    <Animated.View testID="gym-rim-over" pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, style]}>
+      <RimMarks share={1} filling />
+    </Animated.View>
   )
 }
 
@@ -80,6 +136,7 @@ export function Rim({ holdSince, holdBase, holdTarget }: { holdSince?: number; h
   const duration = useWorkoutSession((s) => s.restDurationSec)
   const held = useRunningSeconds(holdSince, holdBase)
   if (holdSince != null) return holdTarget ? <RimMarks share={Math.min(1, held / holdTarget)} filling /> : null
-  if (!active || done || !duration) return null
+  if (!active || !duration) return null
+  if (done) return <RestOverRim />
   return <RimMarks share={Math.min(1, left / duration)} filling={false} />
 }
