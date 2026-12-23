@@ -125,7 +125,9 @@ export function FormPage({
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-            contentContainerStyle={{ paddingBottom: 16 }}
+            // Out to the column's edge: a scroll view cuts off what reaches past it, as the back button does.
+            style={{ marginHorizontal: -20 }}
+            contentContainerStyle={{ paddingBottom: 16, paddingHorizontal: 20 }}
           >
             {/* A tap on space that is not a control puts the keyboard away without a wrapper here:
                 keyboardShouldPersistTaps="handled" makes the ScrollView itself dismiss it for a tap no

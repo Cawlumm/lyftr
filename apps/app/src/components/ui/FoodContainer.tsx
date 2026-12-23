@@ -32,7 +32,7 @@ const ART: Record<FoodContainerKind, { width: number; height: number; layers: (f
     layers: (full) => [
       { source: require('../../../assets/food/plate.webp'), left: 0, top: 0, width: 180, height: 62 },
       // The helping grows from the plate's middle.
-      { source: require('../../../assets/food/some.webp'), left: 90 - (115 * (0.5 + full / 2)) / 2, top: 36 - 36 * (0.45 + full * 0.55), width: 115 * (0.5 + full / 2), height: 36 * (0.45 + full * 0.55) },
+      { source: require('../../../assets/food/some.webp'), left: 90 - 52 * (0.5 + full / 2), top: 45 - 39 * (0.5 + full / 2), width: 104 * (0.5 + full / 2), height: 39 * (0.5 + full / 2) },
     ],
   },
   packet: {

@@ -18,6 +18,7 @@ const SHELF = 48
 // An empty day's pole; how far a pole stands out of its top plate, and how deep it sits in the hole.
 const BARE_POLE = 30
 const TIP = 19
+const STRETCH = 'none'
 const POLE_SEAT = 1.4
 export const rackSize = ({ wide, short }: { wide: boolean; short: boolean }) =>
   wide ? { height: 280, stack: 214 } : short ? { height: 172, stack: 108 } : { height: 236, stack: 170 }
@@ -32,7 +33,7 @@ function HollowPile({ sets, pitch, rim, today, from, height }: { sets: number; p
   const front = (y: number) => `M${l} ${y} A${rx} ${rim} 0 0 0 ${r} ${y}`
   return (
     <View testID="rack-planned" pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', bottom: from, width: '100%', maxWidth: W, height, opacity: today ? 1 : 0.5 }}>
-      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none">
+      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${height}`} preserveAspectRatio={STRETCH}>
         <Path d={`M${l} ${top} A${rx} ${rim} 0 0 1 ${r} ${top} V${foot} A${rx} ${rim} 0 0 1 ${l} ${foot} Z`} fill={STEEL[isDark ? 'dark' : 'light'].spot} />
         {Array.from({ length: Math.max(0, sets - 1) }, (_, i) => foot - (i + 1) * pitch).filter((y) => y > top + pitch / 2).map((y) => (
           <Path key={y} d={front(y)} fill="none" stroke={colors.txSecondary} strokeWidth={1} opacity={0.35} />
