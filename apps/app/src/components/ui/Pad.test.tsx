@@ -2,6 +2,7 @@ import { useState } from 'react'
 import * as RN from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { NumberLine } from './NumberLine'
+import { keyUnder } from './NumberKeys'
 import { numberRule } from './numberLine'
 import { orAway, PadFoot, usePad } from './Pad'
 
@@ -75,15 +76,31 @@ it('replaces at the first key, adds after it, and starts over once plus or minus
 it('loses no digit to two thumbs that overlap', async () => {
   await render(<Two />)
   await open('weight')
-  // As a phone sends it: every finger its own touch, but a press only for the first one down.
-  await fireEvent(key('2'), 'touchStart')
-  await fireEvent(key('6'), 'touchStart')
+  // As an iPhone sends it: every finger on its own key, but a press only for the first one down.
+  await fireEvent(key('2'), 'touchStart', { nativeEvent: { locationX: 20, locationY: 20 } })
+  await fireEvent(key('6'), 'touchStart', { nativeEvent: { locationX: 20, locationY: 20 } })
   await fireEvent.press(key('2'))
   await fireEvent(key('2'), 'touchEnd')
-  await fireEvent(key('5'), 'touchStart')
+  await fireEvent(key('5'), 'touchStart', { nativeEvent: { locationX: 20, locationY: 20 } })
   await fireEvent(key('6'), 'touchEnd')
   await fireEvent(key('5'), 'touchEnd')
   expect(typed('weight, lb')).toBe('265')
+})
+
+it('knows the key a second finger is on when Android reports it on the first one\'s', async () => {
+  const size = { width: 120, height: 52 }
+  // From the middle of 1 to the middles of 8, 3 and delete, and beyond the pad.
+  expect(keyUnder('1', { x: 60 + 127, y: 26 + 118 }, size)).toBe('8')
+  expect(keyUnder('1', { x: 60 + 254, y: 26 }, size)).toBe('3')
+  expect(keyUnder('5', { x: 60 + 127, y: 26 + 118 }, size)).toBe('del')
+  expect(keyUnder('5', { x: 60 - 127, y: 26 - 59 }, size)).toBe('1')
+  expect(keyUnder('0', { x: 60, y: 26 + 59 }, size)).toBeNull()
+  await render(<Two />)
+  await open('weight')
+  await fireEvent(key('1'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, ...size } } })
+  await fireEvent(key('1'), 'touchStart', { nativeEvent: { locationX: 60, locationY: 26 } })
+  await fireEvent(key('1'), 'touchStart', { nativeEvent: { locationX: 187, locationY: 144 } })
+  expect(typed('weight, lb')).toBe('18')
 })
 
 it('puts the keys away by its own button or a tap beside, keeping what was typed', async () => {
