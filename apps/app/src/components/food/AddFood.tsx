@@ -8,9 +8,9 @@ import {
   type FoodSearchResult, type UiMessage, uiMessage,
 } from '@lyftr/shared'
 import {
-  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, SearchField, Sheet, SheetHead, SR_ONLY, Toast,
+  AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, Sheet, SheetHead, SR_ONLY, Toast,
 } from '../ui'
-import { AlertCircle, ArrowLeft, ChevronDown, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
+import { AlertCircle, ChevronDown, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
 import { BarcodeScanner, cameraAvailable } from '../nutrition/BarcodeScannerLoader'
@@ -214,21 +214,23 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
         <KeyboardAvoid>
           {/* The search field is the page's title to the eye; this is its name. */}
           <AppText variant="title" headingLevel={1} style={SR_ONLY}>{t('food.day.addFood')}</AppText>
-          <View className="flex-row items-center justify-between gap-2 py-1">
-            <IconButton icon={ArrowLeft} size="md" onSky label={t('common.goBack')} onPress={done} />
-            <Menu
-              label={t('food.add.toMeal', { meal: mealLabel(meal) })}
-              title={t('food.entry.meal')}
-              className="min-h-11 flex-row items-center justify-center gap-1 px-2"
-              align="end"
-              items={MEALS.map((m) => ({ label: mealLabel(m), onSelect: () => setMeal(m) }))}
-            >
-              <View className="flex-row items-center gap-1">
-                <AppText variant="bodySemibold">{t('food.add.toMeal', { meal: mealLabel(meal) })}</AppText>
-                <ChevronDown size={16} color={colors.txPrimary} />
-              </View>
-            </Menu>
-          </View>
+          <PageHeader
+            back={{ onPress: done, label: t('common.goBack') }}
+            action={(
+              <Menu
+                label={t('food.add.toMeal', { meal: mealLabel(meal) })}
+                title={t('food.entry.meal')}
+                className="min-h-11 flex-row items-center justify-center gap-1 px-2"
+                align="end"
+                items={MEALS.map((m) => ({ label: mealLabel(m), onSelect: () => setMeal(m) }))}
+              >
+                <View className="flex-row items-center gap-1">
+                  <AppText variant="bodySemibold">{t('food.add.toMeal', { meal: mealLabel(meal) })}</AppText>
+                  <ChevronDown size={16} color={colors.txPrimary} />
+                </View>
+              </Menu>
+            )}
+          />
           <View className="flex-row items-center gap-2">
             <View className="min-w-0 flex-1">
               <SearchField

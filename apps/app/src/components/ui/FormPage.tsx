@@ -3,14 +3,14 @@ import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-nativ
 import { router, usePreventRemove, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAsyncAction, useTranslation } from '@lyftr/shared'
-import { ArrowLeft, Trash2 } from './icons'
+import { Trash2 } from './icons'
 import { Alert } from './Alert'
 import { Field } from './Field'
 import { AppText } from './Typography'
 import { Button } from './Button'
 import { ConfirmSheet } from './ConfirmSheet'
 import { ContentColumn } from './ContentColumn'
-import { IconButton } from './IconButton'
+import { PageHeader } from './PageHeader'
 import { KeyboardAvoid, useKeyboardUp } from './KeyboardAvoid'
 import { Sky } from './Sky'
 import { KEYBOARD_DONE_ID, KeyboardDoneAccessory } from './KeyboardDoneAccessory'
@@ -130,14 +130,8 @@ export function FormPage({
             {/* A tap on space that is not a control puts the keyboard away without a wrapper here:
                 keyboardShouldPersistTaps="handled" makes the ScrollView itself dismiss it for a tap no
                 child handled. A Pressable around the content became one TalkBack focus target. */}
-            <View className="gap-4 py-4">
-              <View className="flex-row items-center gap-3">
-                <IconButton icon={ArrowLeft} label={t('common.goBack')} variant="ghost" size="md" onPress={back} />
-                <View className="flex-1">
-                  <AppText variant="title" headingLevel={1}>{title}</AppText>
-                  {subtitle}
-                </View>
-              </View>
+            <View className="gap-4 pb-4">
+              <PageHeader back={{ onPress: back, label: t('common.goBack') }} title={title} subtitle={subtitle} />
               {children}
               {destructive ? (
                 <Button variant="danger" title={destructive.label} onPress={() => setConfirmOpen(true)} />

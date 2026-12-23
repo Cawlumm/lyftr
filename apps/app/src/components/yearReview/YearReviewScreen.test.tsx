@@ -117,7 +117,7 @@ describe('YearReviewScreen', () => {
     expect(screen.getByText('Bench Press')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))
     // The label stands under the number, beside the plate; the two are read as one.
-    expect(screen.getByLabelText('23 new PRs')).toBeTruthy()
+    expect(screen.getByLabelText('23 new bests')).toBeTruthy()
     expect(screen.getByText('Squat, 50 lb more')).toBeTruthy()
     expect(screen.getByText('It was 225 lb.')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Next card'))

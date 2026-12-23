@@ -1058,7 +1058,7 @@
       "ready_many": "Listo para más en {{count}} ejercicios",
       "workouts_many": "{{count}} entrenos",
       "restShort": "Libre",
-      "best": "Un nuevo récord"
+      "best": "Una nueva marca"
     },
     "new": {
       "numbered": "Programa {{n}}",
@@ -1296,7 +1296,7 @@
     "deleteFailed": "No se pudo eliminar el entrenamiento",
     "deleteConfirmTitle": "¿Eliminar entrenamiento?",
     "toast": {
-      "newPr": "Nuevo récord en {{name}}",
+      "newPr": "Nueva marca en {{name}}",
       "newTargets": "Nuevos objetivos en {{name}}",
       "reviewUpdates_one": "Toca para revisar {{count}} actualización",
       "reviewUpdates_other": "Toca para revisar {{count}} actualizaciones",
@@ -1916,7 +1916,7 @@
       "showAll": "Ver todo",
       "oneInRange": "Solo un entrenamiento en este período",
       "tapHint": "Toca un punto para ver ese entrenamiento",
-      "legendRecord": "Récord",
+      "legendRecord": "Marca",
       "weekly": "Un punto por semana",
       "monthly": "Un punto por mes",
       "bucket": {
@@ -1949,7 +1949,7 @@
         "seeAll_one": "Ver {{amount}} entrenamiento",
         "seeAll_many": "Ver {{amount}} de entrenamientos",
         "seeAll_other": "Ver los {{amount}} entrenamientos",
-        "record": "Récord"
+        "record": "Marca"
       },
       "list": {
         "title": "Entrenamientos con {{name}}",
@@ -1957,7 +1957,7 @@
       },
       "empty": {
         "title": "Tu progreso empieza aquí",
-        "body": "Haz este ejercicio en un entrenamiento. Tu gráfico, tus récords y tus entrenamientos anteriores aparecerán aquí.",
+        "body": "Haz este ejercicio en un entrenamiento. Tu gráfico, tus marcas y tus entrenamientos anteriores aparecerán aquí.",
         "start": "Empezar un entrenamiento con él",
         "add": "Añadir a tu entrenamiento",
         "go": "Ir a tu entrenamiento"
@@ -1979,7 +1979,7 @@
       "repsWord_one": "rep",
       "repsWord_many": "reps",
       "repsWord_other": "reps",
-      "bestOn": "tu mejor marca, {{day}}",
+      "bestOn": "Tu mejor marca, {{day}}",
       "perSide": "{{plates}} por lado.",
       "lastTimeRow": "La última vez, {{day}}",
       "times": "Cada vez",
@@ -2293,10 +2293,10 @@
       "muscles": "Músculos"
     },
     "records": {
-      "count_one": "{{value}} nuevo récord",
-      "count_many": "{{value}} de nuevos récords",
-      "count_other": "{{value}} nuevos récords",
-      "none": "Ningún récord nuevo este año. El próximo está por estrenar.",
+      "count_one": "{{value}} nueva marca",
+      "count_many": "{{value}} de nuevas marcas",
+      "count_other": "{{value}} nuevas marcas",
+      "none": "Ninguna marca nueva este año. El próximo está por estrenar.",
       "biggest": "Mayor salto",
       "more": "{{name}}, {{amount}} más",
       "was": "Antes: {{set}}.",
@@ -2320,9 +2320,9 @@
       "workouts_one": "{{value}} entrenamiento",
       "workouts_many": "{{value}} de entrenamientos",
       "workouts_other": "{{value}} entrenamientos",
-      "records_one": "{{value}} récord nuevo",
-      "records_many": "{{value}} de récords nuevos",
-      "records_other": "{{value}} récords nuevos",
+      "records_one": "{{value}} nueva marca",
+      "records_many": "{{value}} de nuevas marcas",
+      "records_other": "{{value}} nuevas marcas",
       "reps_one": "{{value}} repetición",
       "reps_many": "{{value}} de repeticiones",
       "reps_other": "{{value}} repeticiones",

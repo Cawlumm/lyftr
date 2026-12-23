@@ -4,13 +4,16 @@ import type { Say } from '../progress/words'
 
 type TFunction = ReturnType<typeof useTranslation>['t']
 
-/** A past day as a row names it: today, yesterday, the weekday within the week, else the date. */
-export function pastDay(day: string, t: TFunction): string {
+/** A past day as a row names it: today, yesterday, the weekday within the week, else the date.
+ *  `inSentence` for the middle of a line, where today and yesterday take no capital. */
+export function pastDay(day: string, t: TFunction, inSentence = false): string {
   const ago = daysBetween(day, todayStr())
   // The typed `t` over this many keys is past what TypeScript will instantiate.
   const say = t as unknown as Say
-  if (ago === 0) return say('common.day.today')
-  if (ago === 1) return say('common.day.yesterday')
+  if (ago === 0 || ago === 1) {
+    const word = say(ago ? 'common.day.yesterday' : 'common.day.today')
+    return inSentence ? word.toLocaleLowerCase(i18n.language) : word
+  }
   return ago > 1 && ago < 7 ? formatDay(day, 'weekdayLong') : formatDayInYear(day)
 }
 

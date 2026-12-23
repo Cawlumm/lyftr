@@ -30,17 +30,17 @@ export const ART = {
 } as const
 
 const setBlue = require('../../../assets/gym/set-blue.webp') as number
-const setCream = require('../../../assets/gym/set-cream.webp') as number
+const setViolet = require('../../../assets/lift/set-violet.webp') as number
 
 /** The plates of a workout's bar, in the order its exercises take them. */
-export const SLEEVE_PLATES: readonly number[] = [ART.setBright, ART.setDark, setBlue, setCream, ART.setDark, ART.setBright]
+export const SLEEVE_PLATES: readonly number[] = [ART.setBright, ART.setDark, setBlue, setViolet, ART.setDark, ART.setBright]
 
 /** A plate seen from the front: a day of a round, or of a month. In the order of dayColours. */
 export const DISCS: readonly number[] = [
   ART.disc,
   require('../../../assets/lift/disc-blue.webp'),
   require('../../../assets/lift/disc-dark.webp'),
-  ART.discBest,
+  require('../../../assets/lift/disc-violet.webp'),
 ]
 
 /** A plate of the tower, in the order of TowerPlate.colour. */
@@ -48,13 +48,13 @@ export const WIDE: readonly number[] = [
   require('../../../assets/lift/wide-bright.webp'),
   require('../../../assets/lift/wide-blue.webp'),
   require('../../../assets/lift/wide-dark.webp'),
-  require('../../../assets/lift/wide-cream.webp'),
+  require('../../../assets/lift/wide-violet.webp'),
 ]
 export const WIDE_BEFORE = {
   light: require('../../../assets/lift/wide-pale.webp') as number,
   dark: require('../../../assets/lift/wide-dark.webp') as number,
 }
 
-/** The bar, lit from above, in each theme. */
-export const BAR = { light: ['#3A4E7C', '#1B2A4A'], dark: ['#FFFFFF', '#EAF7FF'] } as const
+/** The bar, lit from above, in each theme: navy steel on a light page, steel blue on a dark one. */
+export const BAR = { light: ['#3A4E7C', '#1B2A4A'], dark: ['#8AA6D6', '#48639A'] } as const
 export const SHELF_INK = '#3D58A6'

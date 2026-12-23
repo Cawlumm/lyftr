@@ -41,3 +41,8 @@ describe('number line rules', () => {
     expect(showValue('182', 'decimal', true)).toBe('182,0')
   })
 })
+
+it('groups a long number as the rest of the app does', async () => {
+  await i18n.changeLanguage('en')
+  expect(showValue('2300', 'numeric')).toBe('2,300')
+})

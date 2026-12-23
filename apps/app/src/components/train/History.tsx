@@ -181,7 +181,7 @@ export function History() {
     return (
       <View className="mb-1 mt-4 flex-row items-baseline justify-between gap-3">
         <AppText variant="heading" className="min-w-0 shrink">{item.monday === weekStartOf(today) ? t('history.thisWeek') : [range, year].filter(Boolean).join(', ')}</AppText>
-        {item.count === null ? null : <AppText variant="caption" color="secondary" accessibilityLabel={t('history.count', { count: item.count })}>{item.count}</AppText>}
+        {item.count === null ? null : <AppText variant="caption" color="secondary">{t('history.count', { count: item.count })}</AppText>}
       </View>
     )
   }, [draw, column, today, t])

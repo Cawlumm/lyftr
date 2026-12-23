@@ -12,7 +12,7 @@ import { ProgramCard } from '../programs/ProgramCard'
 import { ProgramsSkeleton } from '../programs/ProgramsSkeleton'
 import { TrainHeader } from '../shell/TabHeader'
 import { useTabBarInset } from '../shell/barLayout'
-import { homeDay, nextWhen } from '../dashboard/week'
+import { homeDay } from '../dashboard/week'
 import { lastTimesNow, useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { usePendingUploads, pendingAsWorkout } from '../../lib/pendingUploads'
 import { startProgramDay } from '../../lib/startProgramDay'
@@ -179,10 +179,10 @@ export function Plan() {
       </View>
       {off && sessionName === null ? (
         <AppText variant="bodySemibold" className="mt-1">
-          {`${t(off.mode === 'dayOff' ? 'train.dayOff' : off.mode === 'doneToday' ? 'train.doneToday' : 'train.weekDone')} ${nextWhen(off.on, today, name, t)}`}
+          {t(off.mode === 'dayOff' ? 'train.dayOff' : off.mode === 'doneToday' ? 'train.doneToday' : 'train.weekDone')}
         </AppText>
       ) : null}
-      <View className="mt-1">{lifts.map(liftRow)}</View>
+      <View className={off && sessionName === null ? 'mt-3' : 'mt-1'}>{lifts.map(liftRow)}</View>
       {offerLine}
       {offer.error ? <AppText variant="body" color="error" role="alert" className="mt-2">{offer.error}</AppText> : null}
       {wide ? <View className="mt-4 max-w-[380px]">{button}</View> : null}

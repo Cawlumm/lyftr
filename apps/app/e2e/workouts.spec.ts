@@ -171,7 +171,7 @@ test.describe('Workouts', () => {
       await expect(page.getByText(/\d lb\b/)).toHaveCount(0)
     } finally {
       await page.goto('/settings')
-      await Promise.all([savedSetting(), page.getByRole('button', { name: 'lbs', exact: true }).click()])
+      await Promise.all([savedSetting(), page.getByRole('button', { name: 'lb', exact: true }).click()])
     }
   })
 

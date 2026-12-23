@@ -198,7 +198,7 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
 
   const content = (
     <>
-      <View className="px-5 pb-3 pt-3">
+      <View className={`px-5 pb-3 ${header ? 'pt-3' : ''}`}>
         {header ? header(add) : (
           <PageHeader
             back={{ onPress: goBack, label: t('exercises.browse.backToWorkouts') }}

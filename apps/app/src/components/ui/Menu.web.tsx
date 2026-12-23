@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Pressable, View } from 'react-native'
-import { MoreVertical } from './icons'
+import { MoreHorizontal } from './icons'
 import { useTheme } from '../../theme/useTheme'
 import { AnchoredOverlay } from './AnchoredOverlay.web'
 import { Icon } from './Icon'
@@ -111,9 +111,9 @@ export function Menu({ label, items, children, className, disabled, align = 'end
       >
         {className === undefined ? (
           <View ref={node => setBox(node as unknown as HTMLElement | null)} className={`${MENU_TRIGGER_BOX} group-hover/hit:bg-surface-muted ${hit.inner}`}>
-            {children ?? <Icon icon={MoreVertical} size="sm" color={colors.txMuted} />}
+            {children ?? <Icon icon={MoreHorizontal} size="sm" color={colors.txMuted} />}
           </View>
-        ) : (children ?? <Icon icon={MoreVertical} size="sm" color={colors.txMuted} />)}
+        ) : (children ?? <Icon icon={MoreHorizontal} size="sm" color={colors.txMuted} />)}
       </Pressable>
       {button ? (
         <AnchoredOverlay

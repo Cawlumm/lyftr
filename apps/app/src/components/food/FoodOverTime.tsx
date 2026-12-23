@@ -5,12 +5,10 @@ import {
   foodOverTime, formatDay, todayStr, uiMessage, useTranslation,
   type FoodHistoryPoint, type FoodRange, type UiMessage,
 } from '@lyftr/shared'
-import { AppText, Button, ErrorState, IconButton, interactive, Screen, scrollBleed, Skeleton } from '../ui'
-import { ArrowLeft } from '../ui/icons'
+import { AppText, Button, ErrorState, interactive, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton } from '../ui'
 import { useTabBarInset } from '../shell/barLayout'
 import { client, useSettingsStore } from '../../lib/lyftr'
 import { haptic } from '../../lib/haptics'
-import { Chips } from './Chips'
 import { DayBowl } from './DayBowl'
 import { Jar } from './Jar'
 import { whole } from './words'
@@ -62,18 +60,16 @@ export function FoodOverTime() {
   return (
     <Screen maxWidth={Platform.OS === 'web' ? 'medium' : undefined} tallSky>
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + barInset }}>
-        <IconButton icon={ArrowLeft} size="md" onSky className="self-start" label={t('common.goBack')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/nutrition'))} />
+        <PageHeader
+          back={{ onPress: () => (router.canGoBack() ? router.back() : router.replace('/nutrition')), label: t('common.goBack') }}
+          title={points ? (average ? t('food.over.title', { kcal: whole(average.kcal) }) : t('food.over.empty')) : undefined}
+          subtitle={points ? t(byWeek ? 'food.over.hintWeek' : 'food.over.hint', { kcal: whole(target) }) : undefined}
+        />
         {points == null ? (
           error ? <ErrorState size="page" title={t('food.over.failed')} message={uiMessage(error)} onRetry={load} />
             : <View className="gap-4"><Skeleton width={240} height={40} /><Skeleton width="100%" height={150} /><Skeleton width="100%" height={110} /></View>
         ) : (
-          <View className="gap-3">
-            <View>
-              <AppText variant="title" headingLevel={1} className="text-[34px] leading-[40px]">
-                {average ? t('food.over.title', { kcal: whole(average.kcal) }) : t('food.over.empty')}
-              </AppText>
-              <AppText variant="body" color="secondary">{t(byWeek ? 'food.over.hintWeek' : 'food.over.hint', { kcal: whole(target) })}</AppText>
-            </View>
+          <View className="mt-3 gap-3">
             {rows.map((row) => (
               <View key={row[0].from}>
                 <View className="flex-row">
@@ -108,7 +104,7 @@ export function FoodOverTime() {
               {chosen.kcal == null ? null : <AppText variant="title" role={undefined} style={{ fontVariant: ['tabular-nums'] }}>{whole(chosen.kcal)}</AppText>}
               <AppText variant="body" color="secondary">{pickedWords}</AppText>
             </View>
-            <Chips options={RANGES.map((r) => ({ value: r, label: t(`food.over.range.${r}`) }))} value={range} onChange={(r) => { setRange(r); setPicked(null) }} />
+            <SegmentedControl options={RANGES.map((r) => ({ value: r, label: t(`food.over.range.${r}`) }))} value={range} onChange={(r) => { setRange(r); setPicked(null) }} />
             {average ? (
               <View className="gap-2">
                 <View className="flex-row gap-1">

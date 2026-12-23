@@ -1255,7 +1255,7 @@
     "deleteFailed": "Failed to delete workout",
     "deleteConfirmTitle": "Delete workout?",
     "toast": {
-      "newPr": "New PR in {{name}}",
+      "newPr": "New best in {{name}}",
       "newTargets": "New targets in {{name}}",
       "reviewUpdates_one": "Tap to review {{count}} update",
       "reviewUpdates_other": "Tap to review {{count}} updates",
@@ -1851,7 +1851,7 @@
       "showAll": "Show all",
       "oneInRange": "Only one workout in this range",
       "tapHint": "Tap a point to see that workout",
-      "legendRecord": "Record",
+      "legendRecord": "Best",
       "weekly": "One point per week",
       "monthly": "One point per month",
       "bucket": {
@@ -1881,7 +1881,7 @@
       "recent": {
         "seeAll_one": "See all {{amount}} workout",
         "seeAll_other": "See all {{amount}} workouts",
-        "record": "Record"
+        "record": "Best"
       },
       "list": {
         "title": "Workouts with {{name}}",
@@ -1889,7 +1889,7 @@
       },
       "empty": {
         "title": "Your progress starts here",
-        "body": "Do this exercise in a workout. Your chart, records and past workouts will show up here.",
+        "body": "Do this exercise in a workout. Your chart, bests and past workouts will show up here.",
         "start": "Start a workout with it",
         "add": "Add it to your workout",
         "go": "Go to your workout"
@@ -1908,7 +1908,7 @@
       "best": "your best",
       "repsWord_one": "rep",
       "repsWord_other": "reps",
-      "bestOn": "your best, {{day}}",
+      "bestOn": "Your best, {{day}}",
       "perSide": "{{plates}} a side.",
       "lastTimeRow": "Last time, {{day}}",
       "times": "Every time",
@@ -2156,7 +2156,7 @@
   "yearReview": {
     "title": "Year in review",
     "bannerTitle": "Your {{year}} in Lyftr is ready",
-    "bannerBody": "Seven pages, one plate for every workout",
+    "bannerBody": "One plate for every workout",
     "dismiss": "Hide",
     "close": "Close",
     "prev": "Previous card",
@@ -2207,9 +2207,9 @@
       "muscles": "Muscles"
     },
     "records": {
-      "count_one": "{{value}} new PR",
-      "count_other": "{{value}} new PRs",
-      "none": "No new PRs this year. Next year is wide open.",
+      "count_one": "{{value}} new best",
+      "count_other": "{{value}} new bests",
+      "none": "No new bests this year. Next year is wide open.",
       "biggest": "Biggest jump",
       "more": "{{name}}, {{amount}} more",
       "was": "It was {{set}}.",
@@ -2232,8 +2232,8 @@
       "training": "{{value}} training",
       "workouts_one": "{{value}} workout",
       "workouts_other": "{{value}} workouts",
-      "records_one": "{{value}} new record",
-      "records_other": "{{value}} new records",
+      "records_one": "{{value}} new best",
+      "records_other": "{{value}} new bests",
       "reps_one": "{{value}} rep",
       "reps_other": "{{value}} reps",
       "mostDone": "Most done: {{name}}"

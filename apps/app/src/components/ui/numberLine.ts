@@ -36,7 +36,7 @@ export function showValue(value: string, mode: NumberRule['mode'], fixed = false
   const n = parseFloat(value)
   if (!Number.isFinite(n)) return '0'
   if (mode === 'clock') return fmtClock(n)
-  const shown = formatNumber(n, { fixed: fixed && !value.endsWith('.') })
+  const shown = formatNumber(n, { grouped: true, fixed: fixed && !value.endsWith('.') })
   return value.endsWith('.') ? shown + decimalMark() : shown
 }
 

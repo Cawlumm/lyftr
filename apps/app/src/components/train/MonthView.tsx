@@ -16,8 +16,8 @@ const LARGEST = 45
 const CELL = { flex: 1, minWidth: 0, height: 62 } as const
 const HIDDEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const, 'aria-hidden': true }
 
-// "Push A" and "Push B" are one kind of day, as the colours have it.
-const kindOf = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+// "Push A" and "Push B" are one day in the legend; any other two names are two.
+export const legendName = (name: string) => name.trim().replace(/\s+[AB]$/i, '')
 
 // Weeks of seven, the last one filled up. A row each: seven widths of a seventh, rounded to an
 // iPhone's pixels, came to more than the row and put Sunday on the next one.
@@ -106,9 +106,9 @@ export function MonthView({ header, bottom }: { header: React.ReactNode; bottom:
   }, [load]))
 
   const colourOf = dayColours([...(rows ?? [])].reverse().map((r) => r.name))
-  // One name and plate for each colour in use, for reading the month by.
-  const legend = new Map<number, string>()
-  for (const r of rows ?? []) if (r.exercises.length) legend.set(colourOf(r.name), kindOf(r.name))
+  // Each name in full beside its plate, for reading the month by.
+  const legend = new Map<string, number>()
+  for (const r of rows ?? []) if (r.exercises.length) legend.set(legendName(r.name), colourOf(r.name))
 
   return (
     <ScrollView style={edgeBleed.style} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: edgeBleed.pad, paddingBottom: 32 + bottom }}>
@@ -119,8 +119,8 @@ export function MonthView({ header, bottom }: { header: React.ReactNode; bottom:
         <View className="w-full max-w-[620px]">
           {legend.size > 1 ? (
             <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-1">
-              {[...legend].map(([colour, name]) => (
-                <View key={colour} className="flex-row items-center gap-1.5">
+              {[...legend].map(([name, colour]) => (
+                <View key={name} className="flex-row items-center gap-1.5">
                   <Image source={DISCS[colour]} style={{ width: 20, height: 20 }} />
                   <AppText variant="bodySemibold" className="text-[14px]">{name}</AppText>
                 </View>

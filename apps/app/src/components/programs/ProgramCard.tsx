@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { Edit2, MoreVertical, Play, Trash2 } from '../ui/icons'
+import { Edit2, MoreHorizontal, Play, Trash2 } from '../ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { useAsyncAction,
   dayLabel, isDayStartable, programExerciseCount,
@@ -144,7 +144,7 @@ export function ProgramCard({ program, onPress, onDeleted }: Props) {
         </Pressable>
         {startButton}
         <IconButton
-          icon={MoreVertical}
+          icon={MoreHorizontal}
           label={t('programs.card.optionsNamed', { name: program.name })}
           variant="ghost"
           size="sm"

@@ -62,7 +62,7 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
   return (
     <Screen maxWidth="medium">
       <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
-        <View className="gap-4 py-4">
+        <View className="gap-4 pb-4">
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('exercises.history.list.title', { name: exercise?.name ?? '' }).trim()} titleLines={2} />
           {initialLoading || (!summary && !summaryError) ? (
             <SkeletonList count={6} avatar={48} lines={2} />

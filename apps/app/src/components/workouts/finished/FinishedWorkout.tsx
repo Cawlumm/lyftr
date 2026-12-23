@@ -8,11 +8,11 @@ import { shortExerciseName, workoutTitle,
   workoutDay, workoutDistance, type EditExercise, type Exercise, type SetPatch, type WorkoutChange,
 } from '@lyftr/shared'
 import {
-  Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Icon, Loading, Menu, Screen, Toast, deleteConfirmProps,
+  Alert, AppText, Button, ConfirmSheet, ErrorState, IconButton, Icon, Loading, Menu, PageHeader, Screen, Toast, deleteConfirmProps,
   interactive, linkProps,
 } from '../../ui'
 import { edgeBleed } from '../../ui/ContentColumn'
-import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Edit2, FileText, ArrowUpDown, Clock, Link2, MoreVertical, Plus, Unlink2, Repeat, Share, Trash2 } from '../../ui/icons'
+import { BookOpen, CalendarDays, ChevronRight, Edit2, FileText, ArrowUpDown, Clock, Link2, MoreHorizontal, Plus, Unlink2, Repeat, Share, Trash2 } from '../../ui/icons'
 import { useTabBarInset } from '../../shell/barLayout'
 import { EditBanners } from '../../train/EditNotices'
 import { TextLink } from '../../train/TextLink'
@@ -218,7 +218,7 @@ export function FinishedWorkout({ id }: { id: number }) {
           </Pressable>
           {rest ? <AppText variant="caption">{rest}</AppText> : null}
           <Menu label={t('workouts.page.exerciseOptions', { name })} title={name} items={exerciseActions(ex)} className={MENU_BOX}>
-            <Icon icon={MoreVertical} size="md" color={colors.txSecondary} />
+            <Icon icon={MoreHorizontal} size="md" color={colors.txSecondary} />
           </Menu>
         </View>
         <View className="flex-row flex-wrap items-start gap-x-2 gap-y-2">
@@ -244,7 +244,7 @@ export function FinishedWorkout({ id }: { id: number }) {
         onPress={editName}
         className={`min-h-11 justify-center active:opacity-60 ${interactive('hover:opacity-85', { inset: true })}`}
       >
-        <AppText variant="display" headingLevel={1} className="font-display text-[34px] leading-[39px]">{title}</AppText>
+        <AppText variant="display" headingLevel={1} className="font-display text-[30px] leading-[35px]">{title}</AppText>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -286,29 +286,31 @@ export function FinishedWorkout({ id }: { id: number }) {
 
   return (
     <Screen maxWidth={wide ? 'wide' : 'medium'}>
-      <View className="flex-row items-center pt-2">
-        <View className="-ml-2 mr-auto">
-          <IconButton icon={ArrowLeft} label={t('common.back')} onPress={goBack} variant="ghost" size="md" />
-        </View>
-        <IconButton icon={Share} label={t('workouts.page.share')} onPress={() => setSharing(true)} variant="ghost" size="md" />
-        {/* At its button on a wide window; a sheet on a phone. */}
-        <Menu
-          label={t('workouts.page.more')}
-          title={title}
-          className={MENU_BOX}
-          disabled={edits.busy}
-          items={[
-            { label: t('workouts.page.when'), icon: CalendarDays, onSelect: editWhen },
-            { label: t('workouts.page.rename'), icon: Edit2, onSelect: editName },
-            { label: t('common.notes'), icon: FileText, onSelect: editNote },
-            ...(workout.exercises.length > 1 ? [{ label: t('workouts.page.order'), icon: ArrowUpDown, onSelect: openOrder }] : []),
-            ...(info?.program_edits ? [{ label: t('workouts.page.makeDay'), icon: BookOpen, onSelect: () => setMaking(true) }] : []),
-            { label: t('workouts.detail.deleteLabel'), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
-          ]}
-        >
-          <Icon icon={MoreVertical} size="lg" color={colors.txPrimary} />
-        </Menu>
-      </View>
+      <PageHeader
+        back={{ onPress: goBack, label: t('common.back') }}
+        action={(
+          <>
+            <IconButton icon={Share} label={t('workouts.page.share')} onPress={() => setSharing(true)} variant="ghost" size="md" />
+            {/* At its button on a wide window; a sheet on a phone. */}
+            <Menu
+              label={t('workouts.page.more')}
+              title={title}
+              className={MENU_BOX}
+              disabled={edits.busy}
+              items={[
+                { label: t('workouts.page.when'), icon: CalendarDays, onSelect: editWhen },
+                { label: t('workouts.page.rename'), icon: Edit2, onSelect: editName },
+                { label: t('common.notes'), icon: FileText, onSelect: editNote },
+                ...(workout.exercises.length > 1 ? [{ label: t('workouts.page.order'), icon: ArrowUpDown, onSelect: openOrder }] : []),
+                ...(info?.program_edits ? [{ label: t('workouts.page.makeDay'), icon: BookOpen, onSelect: () => setMaking(true) }] : []),
+                { label: t('workouts.detail.deleteLabel'), icon: Trash2, destructive: true, onSelect: () => setConfirming(true) },
+              ]}
+            >
+              <Icon icon={MoreHorizontal} size="lg" color={colors.txPrimary} />
+            </Menu>
+          </>
+        )}
+      />
       <ScrollView
         style={edgeBleed.style}
         showsVerticalScrollIndicator={false}

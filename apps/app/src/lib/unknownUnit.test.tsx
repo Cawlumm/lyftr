@@ -130,7 +130,7 @@ it('a saved weigh-in reads as a dash, not as pounds', async () => {
 it('Settings offers the assumed unit for correction while no read has given one', async () => {
   useSettingsStore.getState().assumeUnit('kg')
   await render(<Settings />)
-  await fireEvent.press(screen.getByRole('button', { name: 'lbs' }))
+  await fireEvent.press(screen.getByRole('button', { name: 'lb' }))
   expect(useSettingsStore.getState()).toMatchObject({ assumedUnit: 'lbs' })
 })
 

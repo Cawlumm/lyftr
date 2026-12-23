@@ -46,7 +46,8 @@ export function LiftThing({ equipment, tracking = 'weight_reps', lbs, reps, unit
   const plates = kind === 'bar' && unit && lbs ? barPlates(plateLoad(lbsToDisplay(lbs, unit), platesFor(unit, settings)).side, unit) : []
   const shapes = (): Shape[] => {
     if (kind === 'bar') return sized(barShapes(plates, THING.w, BAR_SIZE.line, barScale([plates], THING.w, BAR_SIZE)), scale)
-    if (kind === 'other') return []
+    // Sets of different reps give no one count of beads, and a bar with none reads as an empty barbell.
+    if (kind === 'other' || (kind === 'beads' && !reps)) return []
     // Past the sharpest size the picture stays that big, in the middle of its room.
     const k = Math.min(SMALL * scale, Math.max(SMALL, SHARPEST))
     const still = { kind, lbs, count: kind === 'beads' ? reps : stackUp(lbs, heaviest || lbs), one: true }
