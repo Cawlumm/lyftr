@@ -413,7 +413,7 @@ export function RhythmCard({ review }: CardProps) {
     <View className="flex-1">
       {bucket ? (
         <>
-          <AppText variant="display" headingLevel={2} className="mt-4 text-[40px] leading-[45px]">{t(`yearReview.rhythm.${bucket}`)}</AppText>
+          <AppText variant="display" headingLevel={2} className="mt-4 text-[40px] leading-[48px]">{t(`yearReview.rhythm.${bucket}`)}</AppText>
           <AppText variant="body" color="secondary">{t('yearReview.rhythm.usual', { time: formatDate(new Date(2000, 0, 1, peakHour), 'time') })}</AppText>
         </>
       ) : null}

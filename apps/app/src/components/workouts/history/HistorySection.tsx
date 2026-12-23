@@ -33,7 +33,7 @@ function Best({ exercise, summary, unit, plates }: { exercise: Exercise; summary
       className={`active:opacity-80 ${interactive('hover:opacity-90', { inset: true })}`}
     >
       <LiftStage lift={lift} plates={plates} />
-      <AppText variant="display" className="text-center text-[38px] leading-[44px]" style={{ fontVariant: ['tabular-nums'] }}>{setValue(best, summary.bodyweight, unit, t)}</AppText>
+      <AppText variant="display" className="text-center text-[38px] leading-[45px]" style={{ fontVariant: ['tabular-nums'] }}>{setValue(best, summary.bodyweight, unit, t)}</AppText>
       <AppText variant="body" color="secondary" className="text-center">{caption}</AppText>
     </Pressable>
   )

@@ -80,7 +80,7 @@ export function AuthStack({ heading, subtitle, children }: { heading: string; su
               <Arrive at={0}>
                 {/* Room for the buddy beside the title. */}
                 <View className="mt-4 gap-2 pr-[104px]">
-                  <AppText variant="title" headingLevel={1} className="text-[36px] leading-[39px]">{heading}</AppText>
+                  <AppText variant="title" headingLevel={1} className="text-[36px] leading-[43px]">{heading}</AppText>
                   <AppText variant="body" color="secondary">{subtitle}</AppText>
                 </View>
               </Arrive>

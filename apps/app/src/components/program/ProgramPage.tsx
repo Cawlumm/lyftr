@@ -274,7 +274,7 @@ export function ProgramPage({ id }: { id: number }) {
         onPress={editName}
         className={`min-h-11 justify-center active:opacity-60 ${interactive('hover:opacity-85', { inset: true })}`}
       >
-        <AppText variant="display" headingLevel={1} className="font-display text-[30px] leading-[35px]">{program.name}</AppText>
+        <AppText variant="display" headingLevel={1} className="font-display text-[30px] leading-[36px]">{program.name}</AppText>
       </Pressable>
       {subtitle ? <AppText variant="body" color="secondary">{subtitle}</AppText> : null}
       {program.notes ? (

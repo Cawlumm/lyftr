@@ -34,7 +34,7 @@ export function HomeHero({ title, sub, rack, main, quiet, error, buddy = false, 
   return (
     <View testID="home-next">
       <View className={buddy ? 'min-h-[112px] pr-[128px]' : ''}>
-        <AppText variant="display" headingLevel={1} numberOfLines={3} className="mt-1 font-display text-[40px] leading-[43px]">{title}</AppText>
+        <AppText variant="display" headingLevel={1} numberOfLines={3} className="mt-1 font-display text-[40px] leading-[48px]">{title}</AppText>
         {sub ? <AppText variant="body" color="secondary" className="mt-1">{sub}</AppText> : null}
         {buddy ? (
           <Image

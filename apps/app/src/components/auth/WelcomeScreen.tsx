@@ -168,7 +168,7 @@ export function WelcomeScreen() {
           <Animated.View testID="welcome-headline" style={headline}>
             <View className="gap-1 pb-6">
               {/* Already as large as large text; past this its longest word breaks in the middle. */}
-              <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: fontSize + 4, letterSpacing: -0.3 }}>{lines}</AppText>
+              <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: Math.ceil(fontSize * 1.18), letterSpacing: -0.3 }}>{lines}</AppText>
               <AppText variant="body" color="secondary" className="mt-2 text-base">{t('auth.welcome.subline')}</AppText>
             </View>
           </Animated.View>

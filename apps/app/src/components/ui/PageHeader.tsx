@@ -22,9 +22,9 @@ interface Props {
 export function PageHeader({ title, titleLines, subtitle, action, back }: Props) {
   // A long one-word title ("Entrenamientos") would break mid-word beside its action on a small phone.
   const narrow = useWindowDimensions().width < 360
-  const tabTitle = narrow ? 'text-[34px] leading-[37px]' : 'text-[40px] leading-[43px]'
+  const tabTitle = narrow ? 'text-[34px] leading-[41px]' : 'text-[40px] leading-[48px]'
   const heading = title ? (
-    <AppText variant="title" numberOfLines={titleLines} className={back ? 'text-[30px] leading-[35px]' : tabTitle}>{title}</AppText>
+    <AppText variant="title" numberOfLines={titleLines} className={back ? 'text-[30px] leading-[36px]' : tabTitle}>{title}</AppText>
   ) : null
   const line = typeof subtitle === 'string' && subtitle
     ? <AppText variant="caption" className={title ? 'mt-0.5' : ''}>{subtitle}</AppText>

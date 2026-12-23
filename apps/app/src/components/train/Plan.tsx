@@ -168,7 +168,7 @@ export function Plan() {
       {sessionName !== null ? <AppText variant="bodySemibold" role="status" className="mb-2">{t('train.running', { name: sessionName })}</AppText> : null}
       <View className="flex-row flex-wrap items-center justify-between gap-x-3">
         <View className="min-w-0 flex-1">
-          <AppText variant="display" headingLevel={2} className="font-display text-[34px] leading-[38px]">{name}</AppText>
+          <AppText variant="display" headingLevel={2} className="font-display text-[34px] leading-[41px]">{name}</AppText>
           <AppText variant="body" color="secondary">
             {workoutDays.length > 1 ? t('train.nth', { at, of: workoutDays.length, program: program.name }) : program.name}
           </AppText>
