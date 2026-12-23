@@ -210,7 +210,7 @@ export function FoodDay() {
         <View className="flex-row items-center gap-3 py-2">
           <Image source={MASCOT} accessible={false} alt="" style={{ width: small ? 96 : 124, height: small ? 96 : 124 }} resizeMode="contain" />
           <View className="min-w-0 flex-1 gap-1">
-            <AppText variant="title" headingLevel={2} className="text-[25px] leading-[29px]">{t('food.day.emptyTitle')}</AppText>
+            <AppText variant="title" headingLevel={2} className="text-[25px] leading-[30px]">{t('food.day.emptyTitle')}</AppText>
             <AppText variant="caption" color="secondary">{t('food.day.emptyHint')}</AppText>
           </View>
         </View>
@@ -225,7 +225,7 @@ export function FoodDay() {
           className={`flex-row items-center justify-between gap-2 rounded-2xl ${PRESS.row} ${interactive('hover:opacity-80')}`}
         >
           <View className="min-w-0 flex-1">
-            <AppText variant="display" maxFontSizeMultiplier={1.3} {...ONE_LINE} className={small ? 'text-[54px] leading-[58px]' : 'text-[64px] leading-[68px]'} style={{ fontVariant: ['tabular-nums'] }}>{figure}</AppText>
+            <AppText variant="display" maxFontSizeMultiplier={1.3} {...ONE_LINE} className={small ? 'text-[54px] leading-[64px]' : 'text-[64px] leading-[68px]'} style={{ fontVariant: ['tabular-nums'] }}>{figure}</AppText>
             <AppText variant="bodySemibold" color="secondary">{figureWords}</AppText>
             <View className="min-h-8 flex-row items-center gap-1">
               <AppText variant="bodySemibold" color="secondary" className="shrink">{protein}</AppText>
