@@ -133,7 +133,7 @@ export function LogPast() {
         </View>
         {save.error ? <Alert variant="error" size="compact" className="mb-3">{save.error}</Alert> : null}
         <DateInput label={t('workouts.form.date')} value={day} onChange={setDay} maximumDate={new Date()} />
-        <NumberLine rule={MINUTES} value={minutes} onChange={setMinutes} name={t('workouts.form.duration')} unit={t('workouts.detail.minutesUnit')} typing={typing} onTypingChange={setTyping} size={32} />
+        <NumberLine rule={MINUTES} value={minutes} onChange={setMinutes} name={t('workouts.form.duration')} unit={t('workouts.detail.minutesUnit')} typing={typing} onTypingChange={setTyping} size={32} flush />
         <AppText variant="heading" className="mt-4">{t('workouts.past.startFrom')}</AppText>
         {next ? start(`d${next.day.id}`, t('workouts.past.planned', { name: dayLabel(next.day, next.day.order_index) }), fromDay(next.day, dayLabel(next.day, next.day.order_index))) : null}
         {last.map((w) => start(`w${w.id}`, t('workouts.past.lastTime', { name: w.name }), dayOfWorkout(w)))}

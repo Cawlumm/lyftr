@@ -10,6 +10,7 @@ import { AppText, KEYBOARD_DONE_ID, Menu, type MenuItem } from '../../ui'
 import { ChevronDown, Info, Plus, ChevronUp, Ellipsis } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
 import { linkProps } from '../../ui/link'
+import { GUTTER } from '../../ui/ContentColumn'
 import { PLATE } from '../../ui/objects/hues'
 import { useTheme } from '../../../theme/useTheme'
 import { useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
@@ -41,8 +42,6 @@ export interface SetListActions {
   onAddSet: (exIdx: number) => void
   onNote: (exIdx: number) => void
   onAddExercise: () => void
-  onReorder: () => void
-  onDiscard: () => void
 }
 
 export interface SetListHandle { focus: (exIdx: number, setIdx: number, field: SetField) => void }
@@ -332,7 +331,7 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
 
   return (
     <View className="flex-1">
-    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={look} scrollEventThrottle={100}>
+    <ScrollView ref={scroll} testID="gym-set-list" className="flex-1" contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={look} scrollEventThrottle={100}>
       <View ref={topRef} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1 }} />
       {stage.guided && ids.length > 0 ? <Text className="px-2 pb-1 font-sans text-sm text-tx-muted">{t('workouts.active.exerciseOf', { current: openIdx + 1, total: ids.length })}</Text> : null}
       {segments.map(({ start, end }) => {
@@ -385,20 +384,10 @@ export const SetList = memo(forwardRef<SetListHandle, { unit: string; actions: S
           </View>
         )
       })}
-      <View className="flex-row flex-wrap items-center justify-center gap-x-2 pt-2">
-        <Pressable onPress={actions.onAddExercise} accessibilityRole={WEB_BUTTON} className="min-h-11 flex-row items-center gap-1.5 rounded-xl px-3 active:opacity-60">
-          <Plus size={16} color={colors.txSecondary} />
-          <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
-        </Pressable>
-        {ids.length > 1 ? (
-          <Pressable onPress={actions.onReorder} accessibilityRole={WEB_BUTTON} className="min-h-11 justify-center rounded-xl px-3 active:opacity-60">
-            <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.reorder.title')}</Text>
-          </Pressable>
-        ) : null}
-        <Pressable onPress={actions.onDiscard} accessibilityRole={WEB_BUTTON} className="min-h-11 justify-center rounded-xl px-3 active:opacity-60">
-          <Text className="font-sans text-sm text-tx-muted">{t('gym.discardWorkout')}</Text>
-        </Pressable>
-      </View>
+      <Pressable onPress={actions.onAddExercise} accessibilityRole={WEB_BUTTON} className="mt-2 min-h-11 flex-row items-center gap-1.5 self-center rounded-xl px-3 active:opacity-60">
+        <Plus size={16} color={colors.txSecondary} />
+        <Text className="font-sans-semibold text-sm text-tx-secondary">{t('workouts.active.addExercise')}</Text>
+      </Pressable>
     </ScrollView>
     {away ? (
       <Pressable

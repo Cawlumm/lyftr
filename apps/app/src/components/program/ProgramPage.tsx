@@ -244,9 +244,10 @@ export function ProgramPage({ id }: { id: number }) {
         <Pressable
           {...linkProps(href, () => router.push(href as Href))}
           accessibilityLabel={t('programs.page.howName', { name: full })}
-          className={`-ml-2 justify-center active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
+          className={`justify-center active:opacity-70 ${interactive('hover:opacity-85', { inset: true })}`}
         >
           <LiftThing
+            start
             equipment={lift.equipment} tracking={lift.tracking} lbs={lift.weight} reps={lift.reps ?? 0} unit={unit} settings={settings}
             heaviest={bests?.find((b) => b.exercise_id === row.exercise_id)?.heaviest ?? 0}
           />

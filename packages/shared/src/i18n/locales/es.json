@@ -2593,7 +2593,9 @@
       "since": "desde {{month}}",
       "sinceLast": "desde {{month}} del año pasado",
       "upOne": "Ha subido.",
-      "upAll": "Las {{number}} han subido."
+      "upAll": "Las {{number}} han subido.",
+      "quiet": "Nada en las últimas 4 semanas.",
+      "quietSub": "Tu último entrenamiento fue el {{day}}."
     },
     "number": {
       "1": "una",
@@ -2645,8 +2647,7 @@
       "eachWorkout": "Un disco es un entreno. Cuanto más ancho, más peso movido.",
       "eachWeek_one": "Un disco es una semana con entreno, {{count}} de 52.",
       "eachWeek_many": "Un disco es una semana con entreno, {{count}} de 52.",
-      "eachWeek_other": "Un disco es una semana con entreno, {{count}} de 52.",
-      "none": "No hay entrenos en este periodo."
+      "eachWeek_other": "Un disco es una semana con entreno, {{count}} de 52."
     },
     "bests": {
       "title": "Nuevas marcas",

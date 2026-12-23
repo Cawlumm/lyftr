@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { router, useFocusEffect } from 'expo-router'
 import {
   addDays, displayVolume, formatDay, formatNumber, looksBack, muscleChipLabel, newBests, RANGES,
-  rackLifts, todayStr, towerOf, trainingSummary, uiMessage, useTranslation, volumeComparison, weightShort,
+  rackLifts, todayStr, towerOf, trainingSummary, uiMessage, useTranslation, volumeComparison, weightShort, workoutDay,
   type Look, type Range, type TowerPlate,
 } from '@lyftr/shared'
 import { AppText, Button, EmptyState, ErrorState, IconButton, interactive, linkProps, ListRow, Screen, SegmentedControl, Skeleton, SR_ONLY, Toast } from '../ui'
@@ -73,7 +73,11 @@ export function Training() {
   const summary = useMemo(() => trainingSummary(workouts ?? [], today, range), [workouts, today, range])
   const bests = useMemo(() => newBests(workouts ?? []).slice(0, 3), [workouts])
   const rows = useMemo(() => (unit ? rackRows(lifts, shown, range, unit, settings, t) : []), [lifts, shown, range, unit, settings, t])
-  const say = sentence(lifts, shown, range, available.length > 0, today, t)
+  const history = useMemo(() => {
+    const days = (workouts ?? []).map(workoutDay).sort()
+    return days.length ? { first: days[0], last: days[days.length - 1] } : undefined
+  }, [workouts])
+  const say = sentence(lifts, shown, range, available.length > 0, today, t, history)
 
   // A screen reader hears what changed: the sentence and the numbers now hanging there.
   const changed = useRef<Look | null>(null)
@@ -148,8 +152,9 @@ export function Training() {
   const unitWord = weightShort(unit)
   const amount = (lbs: number) => formatNumber(displayVolume(lbs, unit), { decimals: 0, grouped: true })
   const counted = t('training.count.workouts', { count: tower.workouts })
-  const span = available.length ? t(`training.span.${range}`) : t('training.span.first', { count: tower.workouts })
-  const spanned = available.length ? `${span}, ${counted}` : span
+  // "Your first" only when it holds every workout there is.
+  const span = available.length || workouts.length > tower.workouts ? t(`training.span.${range}`) : t('training.span.first', { count: tower.workouts })
+  const spanned = available.length || workouts.length > tower.workouts ? `${span}, ${counted}` : span
   const like = volumeComparison(tower.lbs)
   const pitched = available.length ? range : 'm'
   const at = Math.min(picked, Math.max(0, tower.plates.length - 1))
@@ -186,7 +191,8 @@ export function Training() {
     </View>
   )
 
-  const stacked = (
+  // Nothing in this time: no tower, and no sky of its own to end on an edge.
+  const stacked = !tower.workouts ? null : (
     <View ref={towerRef} onLayout={see} collapsable={false}>
       <LinearGradient
         // Clear in the sky's own colour: iOS runs 'transparent', which is clear black, through grey.
@@ -223,9 +229,7 @@ export function Training() {
               />
             ) : null}
           </View>
-        ) : (
-          <AppText variant="body" color="secondary" className="py-6">{t('training.tower.none')}</AppText>
-        )}
+) : null}
       </LinearGradient>
       {like ? <AppText variant="subheading" className="mt-3 text-[17px]">{t('training.tower.like', { object: t(`yearReview.total.compare.${like.key}`, { count: like.count }) })}</AppText> : null}
       {tower.plates.length ? (

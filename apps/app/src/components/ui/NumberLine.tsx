@@ -62,11 +62,13 @@ interface Props {
   /** The unit is not known yet: no number, no unit, and a press asks (UnitLock). */
   locked?: boolean
   size?: number
+  /** On a page rather than a sheet: minus and plus on its margins, in line with its fields. */
+  flush?: boolean
 }
 
 // One number of a sheet: the digits on the sheet's middle axis whatever their length, the unit
 // hanging beside them, minus and plus at the edges, a tap to type.
-export function NumberLine({ rule, value, onChange, name, unit, typing, onTypingChange, locked = false, size = 54, window: frame }: Props) {
+export function NumberLine({ rule, value, onChange, name, unit, typing, onTypingChange, locked = false, size = 54, window: frame, flush = false }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const { fontScale } = useWindowDimensions()
@@ -190,7 +192,7 @@ export function NumberLine({ rule, value, onChange, name, unit, typing, onTyping
 
   return (
     <UnitLock locked={locked}>
-      <View className={`min-h-[64px] flex-row ${framed ? 'items-start justify-center px-3' : 'items-center px-[22px]'}`}>
+      <View className={`min-h-[64px] flex-row ${framed ? 'items-start justify-center px-3' : `items-center ${flush ? '' : 'px-[22px]'}`}`}>
         {typing ? null : <Nudge icon={Minus} label={t('common.stepper.decrease', { name })} disabled={locked} size={framed ? frame.nudge : undefined} onStep={(held) => step(-1, held)} />}
         {framed ? (
           <View className="min-w-0 flex-1 items-center">

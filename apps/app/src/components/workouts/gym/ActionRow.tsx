@@ -16,7 +16,7 @@ export interface Act {
 }
 
 /** What can be done to a set already done, while it is on the plate. At large text two rows of two. */
-export function ActionRow({ acts, wrap }: { acts: Act[]; wrap: boolean }) {
+export function ActionRow({ acts, wrap, plain }: { acts: Act[]; wrap: boolean; plain?: boolean }) {
   const { isDark, accent } = useTheme()
   const ink = PLATE[isDark ? 'dark' : 'light']
   return (
@@ -32,7 +32,8 @@ export function ActionRow({ acts, wrap }: { acts: Act[]; wrap: boolean }) {
           accessibilityState={{ disabled: !!disabled, ...(selected != null && { selected }) }}
           className={`min-h-11 min-w-11 flex-row items-center justify-center gap-1 rounded-xl active:opacity-60 ${wrap ? 'w-1/2' : ''} ${disabled ? 'opacity-40' : ''} ${interactive('hover:opacity-70', { disabled })}`}
         >
-          <Icon size={17} color={selected ? accent : ink.quiet} />
+          {/* Words alone on a narrow phone: with pictures the four ran into each other. */}
+          {plain ? null : <Icon size={17} color={selected ? accent : ink.quiet} />}
           <Text numberOfLines={1} maxFontSizeMultiplier={2} className="font-sans-semibold text-sm" style={{ color: selected ? accent : ink.quiet }}>{label}</Text>
         </Pressable>
       ))}

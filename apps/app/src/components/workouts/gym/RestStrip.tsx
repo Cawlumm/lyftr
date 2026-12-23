@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View, useWindowDimensions } from 'react-native'
 import { fmtClock, useTranslation } from '@lyftr/shared'
 import { useWorkoutSession } from '../../../lib/lyftr'
 import { useRestTimer } from '../../../hooks/useRestTimer'
@@ -26,10 +26,11 @@ export function RestStrip({ next, small, off, onLength }: {
   const clearRest = useWorkoutSession((s) => s.clearRest)
   const pauseRest = useWorkoutSession((s) => s.pauseRest)
   const resumeRest = useWorkoutSession((s) => s.resumeRest)
+  const narrow = useWindowDimensions().width < 360
   const idle = next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : off ? t('workouts.howTo.restOff') : ''
 
   const button = (label: string, text: string, onPress: () => void, color: string, wide = false) => (
-    <Pressable onPress={onPress} accessibilityRole={WEB_BUTTON} accessibilityLabel={label} className={`h-11 items-center justify-center rounded-xl active:opacity-60 ${wide ? 'ml-auto min-w-16 items-end' : 'min-w-14'}`}>
+    <Pressable onPress={onPress} accessibilityRole={WEB_BUTTON} accessibilityLabel={label} className={`h-11 items-center justify-center rounded-xl active:opacity-60 ${wide ? 'min-w-[44px] items-end' : narrow ? 'min-w-[44px]' : 'min-w-14'}`}>
       <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color, fontVariant: ['tabular-nums'] }}>{text}</Text>
     </Pressable>
   )
@@ -38,20 +39,22 @@ export function RestStrip({ next, small, off, onLength }: {
     <View testID="gym-rest-strip" className="flex-row items-center" style={{ height: small ? 50 : 60 }}>
       {active && !done ? (
         <>
+          {/* The clock stands in the middle of the page, over the main button: both ends take the same. */}
+          <View className="flex-1" />
           {button(t('workouts.rest.shorten'), '−15', () => adjustRest(-15), ink.quiet)}
           <Pressable
             onPress={paused ? resumeRest : pauseRest}
             accessibilityRole={WEB_BUTTON}
             accessibilityLabel={t(paused ? 'workouts.rest.resume' : 'workouts.rest.pause')}
             accessibilityValue={{ text: fmtClock(left) }}
-            className="h-full min-w-[122px] items-center justify-center active:opacity-60"
+            className={`h-full items-center justify-center active:opacity-60 ${narrow ? 'min-w-[96px]' : 'min-w-[122px]'}`}
           >
             <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small ? 36 : 46, color: !paused && left <= 10 ? brand.warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
               {fmtClock(left)}
             </Text>
           </Pressable>
           {button(t('workouts.rest.extend'), '+15', () => adjustRest(15), ink.quiet)}
-          {button(t('workouts.rest.skip'), t('workouts.rest.skip'), clearRest, accent, true)}
+          <View className="flex-1 flex-row justify-end">{button(t('workouts.rest.skip'), t('workouts.rest.skip'), clearRest, accent, true)}</View>
         </>
       ) : (
         <Pressable

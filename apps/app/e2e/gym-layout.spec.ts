@@ -271,7 +271,8 @@ test('the list is one tap away and back, at the same exercise', async ({ page })
   await expect(heading(page)).toHaveAccessibleName(/^Exercises, 2 of 3, Barbell Row/)
   await button(dialog(page), 'Show as a list').click()
   await expect(dialog(page).getByTestId('gym-set-list')).toBeVisible()
-  await expect(dialog(page).getByTestId('gym-set-plate')).toHaveCount(0)
+  // The plate stays where it is under the list, out of sight and of reach.
+  await expect(dialog(page).getByTestId('gym-set-plate')).toBeHidden()
   expect(await page.evaluate(() => localStorage.getItem('lyftr_workout_layout'))).toBe('list')
   await page.getByRole('button', { name: 'Show one set at a time' }).click()
   await expect(heading(page)).toHaveAccessibleName(/^Exercises, 2 of 3, Barbell Row/)
@@ -283,8 +284,9 @@ test('the menu holds the workout actions and discards only once confirmed; the c
   await openGym(page, 390, 844)
   const more = button(dialog(page), 'More options')
   await more.click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Add exercise', 'Reorder exercises', 'All exercises', 'Superset with…', 'Note', 'Rest length', 'Set options', 'Add set', 'Swap exercise', 'Remove this exercise', 'Discard workout'])
-  await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(1)
+  // The exercise's rows, then the workout's, then Discard apart.
+  await expect(page.getByRole('menuitem')).toHaveText(['Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout'])
+  await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(2)
   await page.getByRole('menuitem', { name: 'Discard workout' }).click()
   const confirm = page.getByRole('dialog').filter({ hasText: 'Discard the workout?' })
   await expect(confirm).toBeVisible()
@@ -304,7 +306,7 @@ test('the menu holds the workout actions and discards only once confirmed; the c
   expect(await storedSession(page)).toBeNull()
 })
 
-test('the menu opens the picker, the reorder list and the exercise list', async ({ page }) => {
+test('the menu opens the picker and the reorder list; the name opens the exercise list', async ({ page }) => {
   await seed(page, { names: NAMES })
   await openGym(page, 390, 844)
   const more = button(dialog(page), 'More options')
@@ -322,8 +324,7 @@ test('the menu opens the picker, the reorder list and the exercise list', async 
   await page.keyboard.press('Escape')
   await expect(reorder).toBeHidden()
 
-  await more.click()
-  await page.getByRole('menuitem', { name: 'All exercises' }).click()
+  await heading(page).click()
   await expect(exercisesSheet(page).getByRole('button', { name: /^1\. Bench Press, current exercise/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(exercisesSheet(page)).toBeHidden()
@@ -354,7 +355,7 @@ test('keyboard: Minimize, Finish, the heading, How to, the menu; Escape returns 
   // stays open under both.
   await tabTo(page, more)
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('menuitem', { name: 'Add exercise' })).toBeFocused()
+  await expect(page.getByRole('menuitem', { name: 'Swap exercise' })).toBeFocused()
   await page.keyboard.press('End')
   await expect(page.getByRole('menuitem', { name: 'Discard workout' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -364,13 +365,14 @@ test('keyboard: Minimize, Finish, the heading, How to, the menu; Escape returns 
 
   // A sheet opened from the menu hands focus back to the menu button when it closes.
   await page.keyboard.press('Enter')
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('menuitem', { name: 'All exercises' })).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('menuitem', { name: 'Reorder exercises' })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(exercisesSheet(page)).toBeVisible()
+  const reorder = page.getByRole('dialog', { name: 'Reorder exercises' })
+  await expect(reorder).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(exercisesSheet(page)).toBeHidden()
+  await expect(reorder).toBeHidden()
   await expect(more).toBeFocused()
   await expect(dialog(page)).toBeVisible()
 
@@ -407,7 +409,7 @@ test('in Spanish at 360 the top row fits and nothing scrolls sideways @mobile', 
   await expect(gym.getByTestId('gym-set-of')).toHaveText('Serie 1 de 2')
 
   await button(gym, 'Más opciones').click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Agregar ejercicio', 'Reordenar ejercicios', 'Todos los ejercicios', 'Superserie con…', 'Nota', 'Descanso', 'Opciones de la serie', 'Agregar serie', 'Cambiar ejercicio', 'Quitar este ejercicio', 'Descartar entrenamiento'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Cambiar ejercicio', 'Nota', 'Descanso', 'Superserie con…', 'Quitar este ejercicio', 'Agregar ejercicio', 'Reordenar ejercicios', 'Descartar entrenamiento'])
   expect(await noHorizontalScroll(page)).toBe(true)
   await page.keyboard.press('Escape')
 
@@ -475,7 +477,7 @@ test('Escape closes a sheet over the plate and never the workout under it', asyn
   await seed(page, { names: NAMES })
   await openGym(page, 1280)
   const sheets = [
-    { open: async () => { await button(dialog(page), 'More options').click(); await page.getByRole('menuitem', { name: 'Set options' }).click() }, title: /RPE/ },
+    { open: async () => { await dialog(page).getByTestId('gym-set-options').click() }, title: /RPE/ },
     { open: async () => { await heading(page).click() }, title: /Exercises/ },
     { open: async () => { await button(dialog(page), 'More options').click(); await page.getByRole('menuitem', { name: 'Swap exercise' }).click() }, title: /Swap Bench Press/ },
   ]

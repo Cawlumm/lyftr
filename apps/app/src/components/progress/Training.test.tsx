@@ -141,3 +141,19 @@ it('fades into the sky from the sky\'s own colour', async () => {
   // By name or as the number it is processed to.
   expect(colors.filter((c) => c === 'transparent' || c === 0)).toEqual([])
 })
+
+it('says when the last workout was, once the last four weeks hold none', async () => {
+  await page([trained(180, 95)])
+  await waitFor(() => expect(screen.getByText('Nothing in the last 4 weeks.')).toBeTruthy())
+  expect(screen.getByText(/^Your last workout was /)).toBeTruthy()
+  // No tower of nothing: no "first 0 workouts", and nothing said twice.
+  expect(screen.queryByText(/first 0|No workouts/)).toBeNull()
+  expect(screen.queryByText('And all of it, stacked')).toBeNull()
+})
+
+it('calls nothing the first when there are older workouts than the ones stacked', async () => {
+  await page([trained(1, 95), trained(200, 95, 8)])
+  await waitFor(() => expect(screen.getByText('And all of it, stacked')).toBeTruthy())
+  expect(screen.queryByText(/your first/)).toBeNull()
+  expect(screen.queryByText('Your first bars.')).toBeNull()
+})

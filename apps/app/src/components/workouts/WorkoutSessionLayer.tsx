@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics'
 import { useSessionKeepAwake } from '../../lib/keepAwake'
 import { KeepAwakeNotice, publishKeepAwake } from './KeepAwakeNotice'
 import { useWorkoutSession } from '../../lib/lyftr'
-import { preloadFinish } from '../../lib/preloadRoutes'
+import { preloadFinish, preloadPlatePage } from '../../lib/preloadRoutes'
 import { useRestTimer } from '../../hooks/useRestTimer'
 
 // One success buzz the moment rest hits zero — you're not looking at the screen mid-
@@ -43,6 +43,7 @@ export function WorkoutSessionLayer() {
   // wait behind them. A workout with nothing ticked has no finish screen.
   const ticked = useWorkoutSession((s) => !!s.session?.exercises.some((e) => e.sets.some((set) => set.completed)))
   useEffect(() => { if (ticked) preloadFinish() }, [ticked])
+  useEffect(() => { if (hasSession) preloadPlatePage() }, [hasSession])
 
   return (
     <>

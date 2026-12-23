@@ -1,14 +1,15 @@
-import { AccessibilityInfo } from 'react-native'
+import { AccessibilityInfo, TextInput } from 'react-native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { router } from 'expo-router'
 import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import * as finishModule from '../../lib/finishWorkout'
 import { GymModeWorkout } from './GymModeWorkout'
-import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
+import { SHEET_ANIM_MS, SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
   usePathname: () => '/workouts/active',
 }))
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -127,6 +128,17 @@ describe('top bar', () => {
     expect(screen.queryByText('Minimize')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Minimize' }))
     expect(useWorkoutSession.getState().gymOpen).toBe(false)
+    // Back to where one came from; only an address opened by itself has nothing to go back to.
+    expect(router.back).toHaveBeenCalled()
+    expect(router.replace).not.toHaveBeenCalled()
+    await view.unmount()
+  })
+
+  it('goes to the workouts list when there is nothing to go back to', async () => {
+    jest.mocked(router.canGoBack).mockReturnValueOnce(false)
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Minimize' }))
+    expect(router.replace).toHaveBeenCalledWith('/workouts')
     await view.unmount()
   })
 
@@ -134,8 +146,11 @@ describe('top bar', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    const labels = ['Add exercise', 'Reorder exercises', 'All exercises', 'Swap exercise', 'Discard workout']
+    // The exercise's rows, then the workout's; what is on the screen already is not said again.
+    const labels = ['Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
+    for (const l of ['All exercises', 'Add set', 'Set options']) expect(screen.queryByText(l)).toBeNull()
+    expect(screen.getAllByTestId('action-group')).toHaveLength(2)
     expect(screen.getByText('Workout · 2/6 sets')).toBeTruthy()
     await fireEvent.press(screen.getByText('Discard workout'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
@@ -144,10 +159,8 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it.each([
-    ['Reorder exercises', 'Move Bench Press down'],
-    ['All exercises', '2. Squat, 1/3 sets done'],
-  ])('the menu item %s opens the exercises sheet on its view', async (item, inSheet) => {
+  it('the menu item Reorder exercises opens the exercises sheet on that view', async () => {
+    const [item, inSheet] = ['Reorder exercises', 'Move Bench Press down']
     const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     await fireEvent.press(screen.getByText(item))
@@ -172,7 +185,11 @@ describe('top bar', () => {
     expect(screen.getByTestId('gym-set-list')).toBeTruthy()
     expect(screen.queryByTestId('gym-set-plate')).toBeNull()
     expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Set 2 done')
+    // With no rest running the list takes the line's place; the open set's rest is in its menu.
+    expect(screen.queryByTestId('gym-rest-strip')).toBeNull()
+    await act(async () => { useWorkoutSession.getState().startRest(90, 0, 0) })
     expect(screen.getByTestId('gym-rest-strip')).toBeTruthy()
+    await act(async () => { useWorkoutSession.getState().clearRest() })
     expect(screen.getByTestId('gym-undo')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Show one set at a time'))
     expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
@@ -213,12 +230,49 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('has Add set in the menu, beside Swap', async () => {
+  it('keeps Add set on the bar, not in the menu', async () => {
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByTestId('gym-add-set'))
+    expect(useWorkoutSession.getState().session!.exercises.map((e) => e.sets.length)).toEqual([4, 3])
+    await view.unmount()
+  })
+
+  it('keeps a way to add a set on the bar of an exercise just finished', async () => {
+    useWorkoutSession.getState().completeSet(0, 1)
+    useWorkoutSession.setState({ gymSetIdx: 2 })
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByText('Set 3 done'))
+    expect(screen.getByTestId('gym-bar-closed')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('gym-add-set'))
+    expect(useWorkoutSession.getState().session!.exercises.map((e) => e.sets.length)).toEqual([4, 3])
+    await view.unmount()
+  })
+
+  it('asks for the rest timer to be on where a length is chosen while it is off', async () => {
+    const setRestEnabled = jest.fn(async (on: boolean) => { useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, rest_enabled: on } })) })
+    useSettingsStore.setState(({ settings }) => ({ setRestEnabled, settings: { ...settings, rest_enabled: false } }))
     const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    await fireEvent.press(screen.getAllByText('Add set').at(-1)!)
+    await fireEvent.press(screen.getByText('Rest length'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(useWorkoutSession.getState().session!.exercises.map((e) => e.sets.length)).toEqual([4, 3])
+    expect(screen.getByText('Rest timer is off — turn it on in Settings')).toBeTruthy()
+    await fireEvent(screen.getByLabelText('Rest timer'), 'valueChange', true)
+    expect(setRestEnabled).toHaveBeenCalledWith(true)
+    expect(screen.queryByTestId('gym-rest-off')).toBeNull()
+    await view.unmount()
+  })
+
+  it('opens the note with its field focused, once the sheet has arrived', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus')
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Note'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    focus.mockClear()
+    await act(async () => { jest.advanceTimersByTime(SHEET_ANIM_MS) })
+    expect(screen.getByLabelText('Note')).toBeTruthy()
+    expect(focus).toHaveBeenCalled()
+    focus.mockRestore()
     await view.unmount()
   })
 
@@ -235,10 +289,9 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('offers the set on the plate its options from the menu, Remove set among them', async () => {
+  it('offers the open set its options from its name, Remove set among them', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    await fireEvent.press(screen.getByText('Set options'))
+    await fireEvent.press(screen.getByLabelText('Options, Set 2, Bench Press'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(screen.getByText('RPE')).toBeTruthy()
     expect(screen.getByText('Remove set')).toBeTruthy()

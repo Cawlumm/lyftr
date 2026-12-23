@@ -5,7 +5,7 @@ import { useTrainingHistory, useWorkoutSession } from '../../lib/lyftr'
 import { WorkoutSessionLayer } from './WorkoutSessionLayer'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
-jest.mock('../../lib/preloadRoutes', () => ({ preloadFinish: jest.fn() }))
+jest.mock('../../lib/preloadRoutes', () => ({ preloadFinish: jest.fn(), preloadPlatePage: jest.fn() }))
 jest.mock('../../lib/keepAwake', () => ({ useSessionKeepAwake: () => false }))
 jest.mock('./KeepAwakeNotice', () => ({ KeepAwakeNotice: () => null, publishKeepAwake: () => {} }))
 

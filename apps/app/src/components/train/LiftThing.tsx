@@ -24,11 +24,13 @@ const objectOf = (equipment: string): ObjectKey => {
 }
 
 /** A lift as the thing it is done with, loaded as planned: decoration, the line beside it says it. */
-export function LiftThing({ equipment, tracking = 'weight_reps', lbs, reps, unit, settings, heaviest, scale = 1 }: {
+export function LiftThing({ equipment, tracking = 'weight_reps', lbs, reps, unit, settings, heaviest, scale = 1, start = false }: {
   equipment: string
   tracking?: TrackingType
   /** How many times THING's size it is drawn. */
   scale?: number
+  /** Drawn from the left edge of its room, for a column of them on a page's margin. */
+  start?: boolean
   /** The planned weight in stored pounds; 0 when none is known. */
   lbs: number
   reps: number
@@ -51,7 +53,9 @@ export function LiftThing({ equipment, tracking = 'weight_reps', lbs, reps, unit
     // Past the sharpest size the picture stays that big, in the middle of its room.
     const k = Math.min(SMALL * scale, Math.max(SMALL, SHARPEST))
     const still = { kind, lbs, count: kind === 'beads' ? reps : stackUp(lbs, heaviest || lbs), one: true }
-    return sized(stillShapes(still, THING.w / SMALL, ROW.tall, isDark), k, (width - (THING.w / SMALL) * k) / 2, (height - ROW.tall.box * k) / 2)
+    const drawn = sized(stillShapes(still, THING.w / SMALL, ROW.tall, isDark), k, (width - (THING.w / SMALL) * k) / 2, (height - ROW.tall.box * k) / 2)
+    const left = start && drawn.length ? Math.min(...drawn.map((s) => s.x)) : 0
+    return left ? drawn.map((s) => ({ ...s, x: s.x - left })) : drawn
   }
   return (
     <View
@@ -59,7 +63,7 @@ export function LiftThing({ equipment, tracking = 'weight_reps', lbs, reps, unit
       style={{ width, height, overflow: 'hidden', pointerEvents: 'none' }}
     >
       {timed || kind === 'other' ? (
-        <Image testID={`lift-object-${timed ?? objectOf(equipment)}`} source={OBJECT_IMAGES[timed ?? objectOf(equipment)]} style={{ width, height }} resizeMode="contain" />
+        <Image testID={`lift-object-${timed ?? objectOf(equipment)}`} source={OBJECT_IMAGES[timed ?? objectOf(equipment)]} style={{ width: start ? height : width, height }} resizeMode="contain" />
       ) : (
         <Shapes shapes={shapes()} />
       )}

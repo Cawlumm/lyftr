@@ -69,14 +69,15 @@ async function touchDrag(page: Page, x: number, y: number, dy: number, holdMs: n
   await fire('touchend', y + dy)
 }
 
-// One way in per screen: a single button beside "Add exercise", none on the cards.
+// One way in per screen: the workout's menu, none on the cards.
 async function openSheet(page: Page): Promise<Locator> {
-  const entry = page.getByRole('button', { name: 'Reorder exercises' })
-  await expect(entry).toHaveCount(1)
+  const more = page.getByRole('dialog', { name: 'Workout' }).getByRole('button', { name: 'More options', exact: true })
+  await expect(more).toBeVisible()
   // The workout's own dialog fades in: react-native-web takes it for the top one when that ends, so
   // a sheet opened before then is left without its role. No thumb is that fast.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
-  await entry.click()
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Reorder exercises' }).click()
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
   // A phone's sheet slides up: a box measured on the way is not where the row ends up.
@@ -289,10 +290,11 @@ test.describe('Reorder exercises (#166)', () => {
     await sheet.getByRole('button', { name: 'Done' }).click()
     await expect(sheet).toBeHidden()
 
-    // All exercises, from the workout's menu: the second is now C.
-    await page.getByRole('button', { name: 'More options' }).click()
-    await page.getByRole('menuitem', { name: 'All exercises' }).click()
+    // The exercise list, from the name on the plate: the second is now C.
+    await page.getByRole('button', { name: 'Show one set at a time' }).click()
+    await page.getByTestId('gym-exercise-switcher').click()
     await page.getByRole('button', { name: new RegExp(`^2\\. ${c.name},`) }).click()
+    await page.getByRole('button', { name: 'Show as a list' }).click()
     const title = page.getByText(c.name, { exact: true }).last()
     await expect.poll(async () => (await title.boundingBox())?.y ?? -1).toBeGreaterThan(150)
     await expect.poll(async () => (await title.boundingBox())?.y ?? 9999).toBeLessThan(400)
