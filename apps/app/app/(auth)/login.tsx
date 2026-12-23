@@ -54,7 +54,6 @@ export default function Login() {
     setLocalError(null)
     try { await login(email.trim(), password) } catch {}
   }
-  const demoFailed = (err: unknown) => setLocalError({ key: 'auth.login.demoFailed', cause: err })
 
   const shownError = localError || error
   // What is wrong with one field is said under it; the rest above the button.
@@ -122,7 +121,7 @@ export default function Login() {
           </Fragment>
         ),
         <Fragment key="other">{otherScreen}</Fragment>,
-        urlStep ? null : <DemoButton key="demo" demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={demoFailed} />,
+        urlStep ? null : <DemoButton key="demo" demoEnabled={demoMode(serverInfo)} signIn={login} onFailed={setLocalError} />,
         serverFirst ? null : server,
       ]}
       <View style={{ marginTop: 16, paddingBottom: 16, alignItems: 'center' }}>

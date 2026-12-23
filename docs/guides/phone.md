@@ -10,12 +10,13 @@ Working on the phone with no server and no account is behind a build switch, `EX
 - **`apps/app/src/lib/lyftr.ts`** is the only place that picks (`phoneBundle.guard.test.ts`). `probe` there answers `/info` for the phone without a request.
 - A person on the phone has `useAuthStore().place === 'phone'` and `serverUrl === 'phone'` (`PHONE_OWNER`). Everything kept under an owner (outboxes, edit queues, copies, the workout in progress) therefore stays apart, and nothing kept for a server is sent while on the phone. `'phone'` is no web address: a place that shows or fetches an address asks `place` first.
 - The stored server address is not touched. `ownServerUrl` reads the one to go back to.
+- The phone and the demo never hold at once: entering one ends the other, and the server answers the demo. `homeUrl` keeps the address from before both.
 
 ## The start table (`createAuthStore.hydrate`)
 
 | Found | Then |
 |---|---|
-| Session and an address (own or hosted) | server; the phone's data is not opened |
+| Session and an address (own, hosted or the demo's) | server; the phone's data is not opened |
 | Session, no address | clear the session, go on |
 | No session, the phone holds a person and says it is in use | phone |
 | No session, a person that is not in use | signed out, `phoneData` |

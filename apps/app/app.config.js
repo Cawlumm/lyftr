@@ -36,9 +36,15 @@ const BUILD_ARCHS = {
 
 module.exports = ({ config }) => {
   const archs = BUILD_ARCHS[process.env.EAS_BUILD_PROFILE]
+  const version = process.env.LYFTR_VERSION || config.version
+  // The App Store takes three plain numbers and nothing else, and a store build must not go out
+  // as the placeholder.
+  if (process.env.EAS_BUILD_PROFILE === 'production' && !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`A production build needs LYFTR_VERSION as three plain numbers, for example 1.0.0 (got ${version}).`)
+  }
   return {
     ...config,
-    version: process.env.LYFTR_VERSION || config.version,
+    version,
     plugins: archs
       ? [...(config.plugins ?? []), ['expo-build-properties', { android: { buildArchs: archs } }]]
       : config.plugins,

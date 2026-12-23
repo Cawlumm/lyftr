@@ -144,7 +144,7 @@ describe('the entrance', () => {
     expect(transformed('Get started')).toBe(false)
     expect(transformed('I already have an account')).toBe(false)
     expect(screen.queryByTestId('welcome-entrance')).toBeNull()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
+    expect(screen.getAllByRole('button')).toHaveLength(3)
     expect(screen.getAllByRole('image')).toHaveLength(1)
   })
 })
