@@ -170,7 +170,7 @@ const buddy = () => {
     walk(node.children)
   }
   walk(screen.toJSON())
-  return files.some((f) => f.includes('mascot-buddy'))
+  return files.some((f) => f.includes('mascot-lookup'))
 }
 const towerShown = async (workouts: Workout[]) => {
   await page(workouts)

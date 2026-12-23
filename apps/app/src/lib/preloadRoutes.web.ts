@@ -16,6 +16,11 @@ export const preloadOnboarding = () => quietly(() => import('../../app/onboardin
 export const preloadHome = () => {
   quietly(() => import('../../app/(tabs)/_layout'))
   quietly(() => import('../../app/(tabs)/index'))
+  // The walk up the weight hill.
+  quietly(async () => {
+    const [{ WALK_FRAMES }, { preloadPictures }] = await Promise.all([import('../components/ui/brand/walkFrames'), import('../components/onboarding/preloadArt')])
+    await preloadPictures('walk', WALK_FRAMES)
+  })
 }
 
 // The running workout, fetched while the plan that starts it is on screen.

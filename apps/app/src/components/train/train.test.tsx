@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { addDays, i18n, todayStr, type Program, type Workout, type WorkoutSummary } from '@lyftr/shared'
 import { router } from 'expo-router'
@@ -40,6 +40,10 @@ beforeEach(async () => {
   jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([])
 })
 
+// Which of the mascot's poses the page shows.
+// (An element handed on as a prop holds its whole tree, which does not serialise.)
+const pose = () => JSON.stringify(screen.toJSON(), (k, v) => (k === '_owner' ? undefined : v)).match(/mascot-(\w+)/)?.[1]
+
 describe('Plan', () => {
   const page = async (p: Program) => {
     jest.spyOn(client.programAPI, 'list').mockResolvedValue([p])
@@ -47,6 +51,13 @@ describe('Plan', () => {
     await settle()
   }
   const startedWeight = () => useWorkoutSession.getState().session!.exercises[0].sets[0].actual_weight
+
+  it('shows the mascot with an empty plan when there is no program', async () => {
+    jest.spyOn(client.programAPI, 'list').mockResolvedValue([])
+    await render(<Plan />)
+    await settle()
+    expect(pose()).toBe('board')
+  })
 
   it('starts the due day in one tap, and another day of the round in two', async () => {
     await page(program())
@@ -96,6 +107,19 @@ describe('Plan', () => {
 })
 
 describe('History', () => {
+  it('shows the mascot with the first plate, and with a magnifier once a search finds nothing', async () => {
+    jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([])
+    // A search reads whole workouts.
+    jest.spyOn(client.workoutAPI, 'list').mockResolvedValue([])
+    await render(<History />)
+    await settle()
+    expect(pose()).toBe('plate')
+    await fireEvent.press(screen.getByRole('button', { name: 'Search' }))
+    await fireEvent.changeText(screen.getByPlaceholderText(/search/i), 'zzzz')
+    await waitFor(() => expect(screen.getByText('No workouts found')).toBeTruthy())
+    expect(pose()).toBe('lens')
+  })
+
   it('draws each workout under its week with its length, sets and bests', async () => {
     jest.spyOn(client.workoutAPI, 'summaries').mockResolvedValue([
       summary({ bests: [{ exercise_id: 9, name: 'Squat', set_id: 1, weight: 200, reps: 5 }] }),

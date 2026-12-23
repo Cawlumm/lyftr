@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Image, View } from 'react-native'
-import { OBJECT_IMAGES } from './objects/images'
+import { BRAND_IMAGES } from './brand'
 import { useTranslation } from '@lyftr/shared'
 import { semanticInk } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
@@ -62,7 +62,7 @@ export function ErrorState({
       className={`items-center justify-center px-6 ${page ? 'flex-1 py-16 gap-3' : 'py-10 gap-2.5'}`}
     >
       {page ? (
-        <Image source={OBJECT_IMAGES['barbell-empty']} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
+        <Image source={BRAND_IMAGES.mascotPlug} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
       ) : (
         <BarbellBroken size={44} color={ink} />
       )}
