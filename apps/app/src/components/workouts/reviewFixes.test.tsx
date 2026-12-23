@@ -158,12 +158,9 @@ it('a time is typed as a time, and reads as one while it is typed', async () => 
   await render(<Sheet />)
   const field = () => screen.getByLabelText('rest')
   // It was "90": the seconds.
-  expect(field().props.value).toBe('1:30')
-  // Three digits over the selected clock, as a keyboard sends them.
-  await fireEvent.changeText(field(), '2')
-  await fireEvent.changeText(field(), '0:020')
-  await fireEvent.changeText(field(), '0:200')
-  expect(field().props.value).toBe('2:00')
+  expect(field().props.accessibilityValue.text).toBe('1:30')
+  for (const key of ['2', '0', '0']) await fireEvent.press(screen.getByRole('button', { name: key }))
+  expect(field().props.accessibilityValue.text).toBe('2:00')
   expect(saved).toBe('120')
 })
 

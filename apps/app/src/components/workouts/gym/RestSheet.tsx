@@ -42,7 +42,7 @@ export function RestSheet({ open, name, value, onChange, onClose }: {
         </View>
         {off ? (
           <View testID="gym-rest-off" className="min-h-11 flex-row items-center gap-3">
-            <View className="flex-1"><AppText variant="caption">{t('common.rest.timerOff')}</AppText></View>
+            <View className="flex-1"><AppText variant="caption">{t('common.rest.timerIsOff')}</AppText></View>
             <Toggle value={false} onValueChange={(on) => { void setRestEnabled(on) }} accessibilityLabel={t('settings.workout.restTimer.label')} />
           </View>
         ) : null}

@@ -471,7 +471,8 @@
     "saveFailed": "Failed to save",
     "todayChip": "TODAY",
     "rest": {
-      "timerOff": "Rest timer is off — turn it on in Settings"
+      "timerOff": "Rest timer is off. Turn it on in Settings",
+      "timerIsOff": "Rest timer is off"
     },
     "anonymousName": "there",
     "notes": "Notes",

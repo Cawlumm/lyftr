@@ -500,7 +500,8 @@
     "saveFailed": "No se pudo guardar",
     "todayChip": "HOY",
     "rest": {
-      "timerOff": "El temporizador de descanso está desactivado: actívalo en Ajustes"
+      "timerOff": "El temporizador de descanso está desactivado. Actívalo en Ajustes",
+      "timerIsOff": "Temporizador de descanso desactivado"
     },
     "anonymousName": "usuario",
     "notes": "Notas",

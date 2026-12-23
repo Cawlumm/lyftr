@@ -255,7 +255,7 @@ describe('top bar', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     await fireEvent.press(screen.getByText('Rest length'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(screen.getByText('Rest timer is off — turn it on in Settings')).toBeTruthy()
+    expect(screen.getByText('Rest timer is off')).toBeTruthy()
     await fireEvent(screen.getByLabelText('Rest timer'), 'valueChange', true)
     expect(setRestEnabled).toHaveBeenCalledWith(true)
     expect(screen.queryByTestId('gym-rest-off')).toBeNull()
