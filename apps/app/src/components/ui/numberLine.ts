@@ -58,5 +58,5 @@ export function typeKey(value: string, key: string, fresh: boolean, mode: Number
   const next = sanitizeNumericInput(base + key, mode)
   // Weights and grams are kept to one decimal place.
   if (next.length > LONGEST || /\.\d\d/.test(next)) return value
-  return next.startsWith('.') ? `0${next}` : next
+  return next.startsWith('.') ? `0${next}` : next.replace(/^0+(?=\d)/, '')
 }

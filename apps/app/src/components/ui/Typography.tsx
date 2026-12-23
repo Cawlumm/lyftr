@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { Text as RNText, TextProps, TextStyle } from 'react-native'
+import { Platform, Text as RNText, TextProps, TextStyle } from 'react-native'
 import { semanticInk, type SemanticTone } from '@lyftr/shared'
 import { useTheme } from '../../theme/useTheme'
 
@@ -95,6 +95,11 @@ const DEFAULT_COLOR: Record<TextVariant, TextColor> = {
 // stop metric values from jittering as they tick (mirrors the web's tabular-nums).
 const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] }
 
+// The large faces stand on a line shorter than their letters, and Android cuts what hangs below it off
+// (the g of Progress). The room is given back, so nothing under it moves.
+const TAIL: TextStyle | undefined = Platform.OS === 'android' ? { paddingBottom: 4, marginBottom: -4 } : undefined
+const TIGHT: ReadonlySet<TextVariant> = new Set(['display', 'title'])
+
 export interface AppTextProps extends TextProps {
   variant?: TextVariant
   color?: TextColor
@@ -121,7 +126,7 @@ export function AppText({
   const inkStyle: TextStyle | undefined = tone
     ? { color: semanticInk[isDark ? 'dark' : 'light'][tone] }
     : undefined
-  const styles = [variant === 'numeric' ? TABULAR : undefined, inkStyle, style].filter(Boolean)
+  const styles = [variant === 'numeric' ? TABULAR : undefined, TIGHT.has(variant) ? TAIL : undefined, inkStyle, style].filter(Boolean)
   // A caller that names a role of its own (none, for a figure inside a button) gets no level either:
   // aria-level is only allowed on a heading.
   const level = 'role' in rest && rest.role !== 'heading' ? undefined : headingLevel ?? HEADING_LEVEL[variant]

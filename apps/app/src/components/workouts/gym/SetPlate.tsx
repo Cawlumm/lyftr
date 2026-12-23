@@ -83,6 +83,8 @@ const NUMBER = { one: { left: 74, most: 75 }, upper: { left: 90, most: 75 }, low
 const place = (one: boolean, lower: boolean) => NUMBER[one ? 'one' : lower ? 'lower' : 'upper']
 /** The pocket round a typed number: clear of the captions over and under it. */
 const POCKET = 68
+// The display face's own line. A phone cuts a text off at a lower box round it unless told its height.
+const LINE = 1.26
 // A long number gives up a little for the pocket round it.
 const pocketed = (size: number, text: string) => (text.length > 3 ? Math.round(size * 0.84) : size)
 
@@ -137,6 +139,7 @@ function DrawnNumber({ pad, id, field, text, value, placeholder, label, size, in
   // While typing never a 0 or a word: the planned number, or nothing.
   const words = !at ? held || placeholder : typed === '' ? '' : held || (/\d/.test(placeholder) ? placeholder : '')
   const real = at && typed != null ? true : !!text
+  const drawn = at ? pocketed(size, words) : size
   return (
     <Pressable
       testID={`gym-number-${field}`}
@@ -152,7 +155,7 @@ function DrawnNumber({ pad, id, field, text, value, placeholder, label, size, in
         className="flex-row items-center justify-center rounded-3xl px-2"
         style={{ height: POCKET, minWidth: 88, borderWidth: 3, borderColor: at ? PLATE.mark : 'transparent', backgroundColor: at && typed == null ? PLATE.typed : 'transparent' }}
       >
-        <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: at ? pocketed(size, words) : size, color: real ? ink : `${ink}99`, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{words}</Text>
+        <Text maxFontSizeMultiplier={1} numberOfLines={1} className="font-display" style={{ fontSize: drawn, height: Math.ceil(drawn * LINE), flexShrink: 0, color: real ? ink : `${ink}99`, includeFontPadding: false, fontVariant: ['tabular-nums'] }}>{words}</Text>
         {at ? <View style={{ width: 3, height: size * 0.7, marginLeft: 2, borderRadius: 2, backgroundColor: ink }} /> : null}
       </View>
     </Pressable>

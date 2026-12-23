@@ -57,7 +57,9 @@ export function createPad(source: PadSource) {
     /** The main button's own action, which Enter runs on the last number. */
     action: { current: undefined as (() => void) | undefined },
     open: (id: string) => {
-      if (store.getState().at === id || !source.get(id)) return
+      // A tap on the number being typed starts it over.
+      if (store.getState().at === id) { pad.replace(); return }
+      if (!source.get(id)) return
       before = null
       store.setState({ at: id, text: null })
     },

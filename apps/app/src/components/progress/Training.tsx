@@ -173,7 +173,7 @@ export function Training() {
   const lead = (
     <View>
       <View {...LIVE} style={SR_ONLY}><Text>{said}</Text></View>
-      <AppText variant="heading" className="mt-3 text-[27px] leading-[31px]">{say.title}</AppText>
+      <AppText variant="heading" className="mt-3 text-[27px] leading-[33px]">{say.title}</AppText>
       {say.sub ? <AppText variant="body" color="secondary">{say.sub}</AppText> : null}
       {available.length ? (
         <SegmentedControl

@@ -46,3 +46,8 @@ it('groups a long number as the rest of the app does', async () => {
   await i18n.changeLanguage('en')
   expect(showValue('2300', 'numeric')).toBe('2,300')
 })
+
+it('drops a zero typed before a digit', () => {
+  expect(typeKey(typeKey('190', '0', true, 'decimal'), '5', false, 'decimal')).toBe('5')
+  expect(typeKey('0', '.', false, 'decimal')).toBe('0.')
+})
