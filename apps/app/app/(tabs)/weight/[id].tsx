@@ -5,8 +5,8 @@ import * as Haptics from 'expo-haptics'
 import { Pencil, Scale, Trash2 } from '../../../src/components/ui/icons'
 import { useAsyncAction, uiMessage, isNotFound, dayToInstant, shownWeight, resolveWeightLbs, weightError, weightShort, type WeightLog, entryDay, formatDay, useTranslation, type UiMessage } from '@lyftr/shared'
 import { Alert,
-  AppText, Button, Card, ConfirmSheet, DateInput, ErrorState, Field, IconButton, Label, Loading, NumberField, PageHeader, RequiredLegend,
-  KeyboardDoneAccessory, KEYBOARD_DONE_ID, Screen, scrollBleed, StepperTile, deleteConfirmProps,
+  AppText, Button, Card, ConfirmSheet, DateInput, ErrorState, Field, IconButton, Label, Loading, PageHeader,
+  Screen, scrollBleed, deleteConfirmProps,
 } from '../../../src/components/ui'
 import { useWeightEntry } from '../../../src/lib/useWeightEntry'
 import { useDisplayUnit, useUnitKnown } from '../../../src/lib/useUnitKnown'
@@ -14,7 +14,10 @@ import { UnitAsk } from '../../../src/components/settings/UnitQuestion'
 import { client, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useTabBarInset } from '../../../src/components/shell/barLayout'
-import { WeighInField } from '../../../src/components/weight/WeighInField'
+import { NumberLine } from '../../../src/components/ui/NumberLine'
+import { numberRule } from '../../../src/components/ui/numberLine'
+import { PadFoot, usePad, usePadState } from '../../../src/components/ui/Pad'
+import { KeyboardAvoid } from '../../../src/components/ui/KeyboardAvoid'
 
 // Web centres the entry in a narrower column than the screen default: a single entry at
 // the list's width is a stretched phone card. Native keeps the full width.
@@ -48,6 +51,10 @@ export default function WeightDetail() {
   const [editNotes, setEditNotes] = useState('')
   // The value the box was rejected for, not the sentence, so the banner follows a language switch.
   const [badWeight, setBadWeight] = useState<number | null>(null)
+
+  const pad = usePad(['weight'])
+  const weightRule = numberRule('bodyweight', { unit })
+  const typing = usePadState(pad, (s) => s.at != null)
 
   // Delete confirm
   const [confirming, setConfirming] = useState(false)
@@ -141,7 +148,8 @@ export default function WeightDetail() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
+      <KeyboardAvoid>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 + barInset }}>
         <View className={`${COLUMN}gap-5 pb-4`}>
           <PageHeader
             back={{ onPress: goBack, label: t('weight.detail.backToWeight') }}
@@ -186,12 +194,22 @@ export default function WeightDetail() {
             <Card>
               <AppText variant="heading" className="mb-4">{t('weight.detail.editTitle')}</AppText>
               <View className="gap-4">
-                <RequiredLegend />
                 {editError || saveEdit.error ? (
                   <Alert variant="error" size="compact">{editError || saveEdit.error}</Alert>
                 ) : null}
 
-                <WeighInField value={editWeight} onChange={setEditWeight} accessibilityLabel={t('weight.log.weightField')} />
+                <NumberLine
+                  pad={pad}
+                  id="weight"
+                  rule={weightRule}
+                  value={editWeight}
+                  onChange={setEditWeight}
+                  name={t('common.weightName')}
+                  unit={wUnit}
+                  locked={!known}
+                  size={40}
+                  flush
+                />
 
                 <DateInput label={t('weight.detail.date')} value={editDate} onChange={setEditDate} maximumDate={new Date()} />
 
@@ -216,6 +234,8 @@ export default function WeightDetail() {
           ) : null}
         </View>
       </ScrollView>
+      {editing ? <View style={{ marginBottom: typing ? barInset : 0 }}><PadFoot pad={pad} title={t('common.save')} onPress={handleSave} disabled={!known || !(parseFloat(editWeight) > 0)} loading={saveEdit.busy} onlyTyping className="pb-2" /></View> : null}
+      </KeyboardAvoid>
 
       <ConfirmSheet
         {...deleteConfirmProps({
@@ -228,8 +248,6 @@ export default function WeightDetail() {
         onConfirm={() => { void remove.run() }}
         onCancel={() => { setConfirming(false); remove.reset() }}
       />
-      {/* iOS Done bar above the numeric keyboard (the edit weight NumberField links it). */}
-      <KeyboardDoneAccessory />
       {editing ? <UnitAsk /> : null}
     </Screen>
   )

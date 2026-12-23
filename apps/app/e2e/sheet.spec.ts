@@ -142,11 +142,13 @@ test('the weigh-in number stands on the middle of its sheet', async ({ page }) =
     const middle = (el: Element) => el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2
     return Math.abs(middle(ghost.nextElementSibling!) - middle(ghost.closest('[role="dialog"]')!.querySelector('[data-testid="sheet-sky"]')!))
   })
+  // A mouse and a keyboard get an ordinary field, which stays while the sheet does.
+  // With nothing weighed yet it opens on the field.
+  const type = dialog.getByRole('button', { name: /Type it$/ })
+  await expect(type.or(dialog.getByRole('textbox', { name: /^weight/ })).first()).toBeVisible()
+  if (await type.count()) await type.click()
   for (const value of ['5', '100.5']) {
-    // A mouse and a keyboard get an ordinary field.
-    await dialog.getByRole('button', { name: /Type it$/ }).click()
     await dialog.getByRole('textbox', { name: /^weight/ }).fill(value)
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click()
     await expect.poll(off).toBeLessThan(1)
   }
 })

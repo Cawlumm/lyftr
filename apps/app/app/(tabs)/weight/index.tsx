@@ -8,7 +8,7 @@ import {
   weekChange, weightError, weightShort, weightTrend, type WeightLog, type WeightOutboxEntry,
 } from '@lyftr/shared'
 import { edgeBleed } from '../../../src/components/ui/ContentColumn'
-import { AppText, Button, KeyboardDoneAccessory, Screen, scrollBleed, SegmentedControl, Skeleton, Toast } from '../../../src/components/ui'
+import { AppText, Button, Screen, scrollBleed, SegmentedControl, Skeleton, Toast } from '../../../src/components/ui'
 import { CloudOff } from '../../../src/components/ui/icons'
 import { useRemoval, RemovableRow } from '../../../src/components/ui/RemovableRow'
 import { NumberLine } from '../../../src/components/ui/NumberLine'
@@ -270,8 +270,7 @@ export default function Weight() {
             name={t('common.weightName')}
             unit={wUnit}
             locked={!known}
-            typing={false}
-            onTypingChange={() => setSheet({ typing: true })}
+            onType={() => setSheet({ typing: true })}
             size={short ? 31 : 39}
             window={short ? SCALE_SHORT : SCALE_TALL}
           />
@@ -374,7 +373,6 @@ export default function Weight() {
       {queuedToast ? (
         <Toast className={wide ? '' : 'bottom-[84px]'} icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
       ) : null}
-      <KeyboardDoneAccessory />
       <UnitAsk />
     </>
   )

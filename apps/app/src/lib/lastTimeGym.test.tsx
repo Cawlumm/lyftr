@@ -1,5 +1,7 @@
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 
+import { reads } from '../testing/pad'
+
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, usePathname: () => '/workouts/active' }))
 jest.mock('react-native-safe-area-context', () => ({
@@ -21,8 +23,8 @@ it('shows last time in Gym Mode, greys its figures, and drops them once the othe
   useWorkoutSession.setState({ gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
   await render(createElement(GymModeWorkout))
   expect(screen.getByTestId('last-time')).toHaveTextContent(/Last time 1\.24 mi/)
-  expect(screen.getByPlaceholderText('1.24')).toBeTruthy()
+  expect(reads(screen.getByTestId('gym-number-distance'))).toBe('1.24')
   expect(screen.queryByText(/Target/)).toBeNull()
   await act(async () => useWorkoutSession.getState().updateSet(0, 0, 'duration', 500))
-  expect(screen.queryByPlaceholderText('1.24')).toBeNull()
+  expect(reads(screen.getByTestId('gym-number-distance'))).not.toBe('1.24')
 })

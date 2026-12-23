@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { workoutTitle, useTranslation, workoutDay, movedToDay, todayStr, dayToLocalDate, type EditableWorkout, type WorkoutChange } from '@lyftr/shared'
 import { DateInput, Sheet, SheetHead } from '../../ui'
 import { NumberLine } from '../../ui/NumberLine'
 import { numberRule, type NumberRule } from '../../ui/numberLine'
+import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../../ui/Pad'
 import { TextSheet } from '../../ui/TextSheet'
 import { useKept } from './useKept'
 
@@ -68,7 +69,8 @@ function WhenForm({ open, workout, onClose, onChange }: FormProps) {
   const titleId = useId()
   const [day, setDay] = useState(() => workoutDay(workout))
   const [minutes, setMinutes] = useState(() => String(Math.round(workout.duration / 60)))
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['minutes'])
+  const typing = useFoot(pad).away
   const done = () => {
     const patch: Info = {}
     if (day !== workoutDay(workout)) patch.started_at = movedToDay(workout, day)
@@ -79,9 +81,9 @@ function WhenForm({ open, workout, onClose, onChange }: FormProps) {
   // A workout recorded further east can stand after this device's today.
   const today = dayToLocalDate(day > todayStr() ? day : todayStr())
   return (
-    <Sheet open={open} onClose={done} labelledBy={titleId}>
-      <SheetHead title={t('workouts.page.when')} titleId={titleId} onClose={typing ? () => setTyping(false) : done} closeLabel={t('common.done')} />
-      <ScrollView keyboardShouldPersistTaps="handled">
+    <Sheet open={open} onClose={orAway(pad, done)} labelledBy={titleId}>
+      <SheetHead title={t('workouts.page.when')} titleId={titleId} onClose={typing ? undefined : done} closeLabel={t('common.done')} />
+      <PadScroll pad={pad} keyboardShouldPersistTaps="handled">
         <View className="px-[22px] pb-3 pt-2">
           <DateInput label={t('workouts.form.date')} value={day} onChange={setDay} maximumDate={today} />
         </View>
@@ -91,11 +93,12 @@ function WhenForm({ open, workout, onClose, onChange }: FormProps) {
           onChange={setMinutes}
           name={t('workouts.form.duration')}
           unit={t('workouts.detail.minutesUnit')}
-          typing={typing}
-          onTypingChange={setTyping}
+          pad={pad}
+          id="minutes"
           size={40}
         />
-      </ScrollView>
+      </PadScroll>
+      <PadFoot pad={pad} onPress={done} onlyTyping />
     </Sheet>
   )
 }
@@ -105,23 +108,25 @@ function RestForm({ open, at, workout, onClose, onExercise }: FormProps & { at: 
   const titleId = useId()
   const exercise = workout.exercises.find((e) => e.key === at)
   const [seconds, setSeconds] = useState(() => String(exercise?.rest_seconds ?? 0))
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['rest'])
+  const typing = useFoot(pad).away
   const done = () => {
     if (Number(seconds) !== (exercise?.rest_seconds ?? 0)) onExercise(at, { rest_seconds: Math.round(Number(seconds) || 0) })
     onClose()
   }
   return (
-    <Sheet open={open} onClose={done} labelledBy={titleId}>
-      <SheetHead title={t('workouts.page.restTitle')} sub={exercise?.exercise?.name} titleId={titleId} onClose={typing ? () => setTyping(false) : done} closeLabel={t('common.done')} />
+    <Sheet open={open} onClose={orAway(pad, done)} labelledBy={titleId}>
+      <SheetHead title={t('workouts.page.restTitle')} sub={exercise?.exercise?.name} titleId={titleId} onClose={typing ? undefined : done} closeLabel={t('common.done')} />
       <NumberLine
         rule={REST}
         value={seconds}
         onChange={setSeconds}
         name={t('workouts.page.restName')}
         unit={t('workouts.page.restName')}
-        typing={typing}
-        onTypingChange={setTyping}
+        pad={pad}
+        id="rest"
       />
+      <PadFoot pad={pad} onPress={done} onlyTyping />
     </Sheet>
   )
 }

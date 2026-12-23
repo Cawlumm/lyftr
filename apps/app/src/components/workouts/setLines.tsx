@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import {
   displayToMeters, displayWeight, distanceUnitLabel, metersToDisplay, resolveWeightLbs, setInputs, useTranslation,
   weightShort, type TrackingType,
 } from '@lyftr/shared'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule, type NumberRule } from '../ui/numberLine'
+import type { ScreenPad } from '../ui/Pad'
 
 // The numbers of sets being changed in a sheet, the one set of a finished workout or the targets of
 // a program's exercise. What was typed is kept with the unit it was typed in, and everything else is
@@ -47,15 +47,14 @@ export function asked(type: TrackingType, sets: readonly Stored[]): Record<Line,
 }
 
 /** One line of the sheet. */
-export function SetLine({ line, value, onChange, unit, equipment, locked, typing, onTypingChange }: {
+export function SetLine({ line, value, onChange, unit, equipment, locked, pad }: {
   line: Line
   value: string
   onChange: (next: string) => void
   unit: string
   equipment?: string
   locked: boolean
-  typing: boolean
-  onTypingChange: (typing: boolean) => void
+  pad: ScreenPad
 }) {
   const { t } = useTranslation()
   const rule = line === 'weight' ? numberRule('weight', { unit, equipment })
@@ -75,15 +74,9 @@ export function SetLine({ line, value, onChange, unit, equipment, locked, typing
       name={words[0]}
       unit={words[1]}
       locked={locked}
-      typing={typing}
-      onTypingChange={onTypingChange}
+      pad={pad}
+      id={line}
       size={line === 'weight' || line === 'distance' ? 54 : 32}
     />
   )
-}
-
-/** Which line is being typed into. */
-export function useTyping<T extends string = Line>() {
-  const [typing, setTyping] = useState<T | null>(null)
-  return { typing, setTyping, on: (line: T) => (open: boolean) => setTyping(open ? line : null) }
 }

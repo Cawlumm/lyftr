@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, View, useWindowDimensions } from 'react-native'
 import {
   entryToResult, foodContainer, formatNumber, MAX_SERVINGS, scaledFigures, scaleServing, todayStr, useAsyncAction, useFoodAmount,
   useTranslation, type FoodLog, type FoodMeal, type FoodPortion,
 } from '@lyftr/shared'
-import { AppText, Button, DateInput, IconButton, interactive, SegmentedControl, Sheet, SheetHead } from '../ui'
+import { AppText, DateInput, IconButton, interactive, SegmentedControl, Sheet, SheetHead } from '../ui'
 import { Star, Trash2 } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule } from '../ui/numberLine'
+import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { SHEET_SOFT } from '../ui/sheetColors'
 import { FoodThumb } from '../nutrition/FoodImage'
 import { MEALS, mealLabel } from '../nutrition/nutritionMeta'
@@ -41,8 +42,10 @@ interface Props {
 export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) {
   const { t } = useTranslation()
   const { isDark } = useTheme()
+  const { height } = useWindowDimensions()
   const [byServings, setByServings] = useState(false)
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['amount'])
+  const typing = useFoot(pad).away
   const [meal, setMeal] = useState<FoodMeal>('breakfast')
   const [day, setDay] = useState(todayStr())
   const food = target?.food ?? null
@@ -64,7 +67,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
   useEffect(() => {
     if (!target) return
     setByServings(false)
-    setTyping(false)
+    pad.close()
     setMeal(target.meal)
     setDay(target.day)
     save.reset()
@@ -89,7 +92,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         aria-pressed={on}
-        onPress={() => { setTyping(false); count(n) }}
+        onPress={() => { pad.close(); count(n) }}
         style={on ? undefined : soft}
         className={`min-h-11 min-w-11 items-center justify-center rounded-full px-3.5 active:opacity-70 ${on ? 'bg-cta' : ''} ${interactive('hover:opacity-80')}`}
       >
@@ -106,7 +109,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
   ] : []
 
   return (
-    <Sheet open={!!target} onClose={onClose}>
+    <Sheet open={!!target} onClose={orAway(pad, onClose)}>
       <SheetHead onClose={onClose} right={star || remove ? (
         <View className="flex-row items-center">
           {remove ? <IconButton icon={Trash2} variant="ghost" size="md" label={remove.label} onPress={() => { void drop.run() }} disabled={drop.busy} /> : null}
@@ -123,20 +126,30 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
           </View>
         </View>
       </SheetHead>
-      <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+      <PadScroll pad={pad} style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingTop: 6 }}>
         {target?.note ? <AppText variant="caption" className="px-[22px]">{target.note}</AppText> : null}
         {/* Full at a large helping. */}
-        {food ? <FoodContainer food={served(food)} full={servings / 1.5} /> : null}
+        {/* A short phone needs the room for the number while it is typed. */}
+        {food && !(typing && height < 700) ? <FoodContainer food={served(food)} full={servings / 1.5} /> : null}
         <NumberLine
           rule={{ ...GRAMS, step: basis ? 10 : 0.5, max: MAX_SERVINGS * (basis?.quantity ?? 1) }}
           value={amount.text}
           onChange={(v) => { amount.setText(v) }}
           name={t('food.entry.amount')}
           unit={basis ? basis.unit : t('food.add.servingsUnit', { count: servings })}
-          typing={typing}
-          onTypingChange={setTyping}
+          pad={pad}
+          id="amount"
         />
-        <View className="flex-row flex-wrap justify-center gap-2 px-[22px]">
+        <View className="flex-row flex-wrap justify-around px-[22px]">
+          {cells.map(([value, label]) => (
+            <View key={label} accessible className="items-center px-1">
+              <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{value}</AppText>
+              <AppText variant="caption">{label}</AppText>
+            </View>
+          ))}
+        </View>
+        {/* While the number is typed the rest waits under the keys. */}
+        {typing ? null : <View className="flex-row flex-wrap justify-center gap-2 px-[22px]">
           {preset(0.5, t('food.add.half'))}
           {preset(1, t(kind && kind !== 'packet' ? `food.add.one.${kind}` : 'food.add.one.serving'))}
           {preset(1.5, t('food.add.large'))}
@@ -154,15 +167,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
               <AppText variant="bodySemibold">{byServings ? t('food.add.inUnit', { unit: item.serving_unit === 'ml' ? 'ml' : 'g' }) : t('food.add.inServings')}</AppText>
             </Pressable>
           ) : null}
-        </View>
-        <View className="flex-row flex-wrap justify-around px-[22px]">
-          {cells.map(([value, label]) => (
-            <View key={label} accessible className="items-center px-1">
-              <AppText variant="subheading" style={{ fontVariant: ['tabular-nums'] }}>{value}</AppText>
-              <AppText variant="caption">{label}</AppText>
-            </View>
-          ))}
-        </View>
+        </View>}
         {/* An empty or over-full amount says why the button is off. */}
         {servings <= 0 || amount.limitHint || basis ? (
           <AppText variant="caption" color={amount.limitHint ? 'warning' : 'muted'} className="px-[22px] text-center">
@@ -171,22 +176,20 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
               : amount.limitHint ?? t('food.log.servingsOf', { count: amount.servingsLabel, serving: food?.serving_size })}
           </AppText>
         ) : null}
-        <View className="gap-2 px-[22px]">
+        {typing ? null : <View className="gap-2 px-[22px]">
           <SegmentedControl size="sm" options={MEALS.map((m) => ({ value: m, label: mealLabel(m) }))} value={meal} onChange={setMeal} />
           <DateInput label={t('food.log.when')} value={day} onChange={setDay} maximumDate={new Date()} />
-        </View>
-      </ScrollView>
-      <View className="gap-2 px-[22px] pt-3">
-        {save.error || drop.error ? <AppText variant="caption" color="error" accessibilityRole="alert">{save.error ?? drop.error}</AppText> : null}
-        <Button
-          size="pill"
-          title={target?.editing ? t('common.save') : t('food.add.addTo', { meal: mealLabel(meal) })}
-          onPress={() => { void save.run() }}
-          loading={save.busy}
-          disabled={servings <= 0 || amount.overLimit}
-        />
-        {target?.editing && day !== todayStr() ? <View className="items-start"><SheetPill label={t('food.add.toToday')} onPress={() => setDay(todayStr())} /></View> : null}
-      </View>
+        </View>}
+      </PadScroll>
+      {save.error || drop.error ? <AppText variant="caption" color="error" accessibilityRole="alert" className="px-[22px] pt-3">{save.error ?? drop.error}</AppText> : null}
+      <PadFoot
+        pad={pad}
+        title={target?.editing ? t('common.save') : t('food.add.addTo', { meal: mealLabel(meal) })}
+        onPress={() => { void save.run() }}
+        loading={save.busy}
+        disabled={servings <= 0 || amount.overLimit}
+      />
+      {target?.editing && day !== todayStr() && !typing ? <View className="items-start px-[22px] pt-2"><SheetPill label={t('food.add.toToday')} onPress={() => setDay(todayStr())} /></View> : null}
     </Sheet>
   )
 }

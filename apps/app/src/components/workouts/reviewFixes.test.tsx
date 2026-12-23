@@ -10,6 +10,7 @@ import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import * as finishModule from '../../lib/finishWorkout'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule } from '../ui/numberLine'
+import { PadKeys, usePad } from '../ui/Pad'
 import { TextSheet } from '../ui/TextSheet'
 import { FinishScreen } from './FinishScreen'
 import { GymModeWorkout } from './GymModeWorkout'
@@ -153,9 +154,16 @@ it('a time is typed as a time, and reads as one while it is typed', async () => 
   let saved = '90'
   function Sheet() {
     const [value, setValue] = useState('90')
-    return <NumberLine rule={numberRule('rest')} value={value} onChange={(v) => { saved = v; setValue(v) }} name="rest" unit="" typing onTypingChange={() => {}} />
+    const pad = usePad(['rest'])
+    return (
+      <>
+        <NumberLine rule={numberRule('rest')} value={value} onChange={(v) => { saved = v; setValue(v) }} name="rest" unit="" pad={pad} id="rest" />
+        <PadKeys pad={pad} />
+      </>
+    )
   }
   await render(<Sheet />)
+  await fireEvent.press(screen.getByLabelText(/1:30/))
   const field = () => screen.getByLabelText('rest')
   // It was "90": the seconds.
   expect(field().props.accessibilityValue.text).toBe('1:30')

@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from 'react'
-import { ScrollView, View, useWindowDimensions } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useAsyncAction, todayStr, weightError, weightShort, type WeightLog, entryDay, formatDate, formatNumber, displayWeight, relativeDayLabel, useTranslation } from '@lyftr/shared'
-import { Alert, Button, DateInput, Field, KeyboardDoneAccessory, Sheet, SheetHead } from '../ui'
+import { Alert, DateInput, Field, Sheet, SheetHead } from '../ui'
 import { NumberLine } from '../ui/NumberLine'
 import { numberRule } from '../ui/numberLine'
+import { orAway, PadFoot, PadScroll, useFoot, usePad } from '../ui/Pad'
 import { SheetPill } from '../ui/SheetPill'
 import { useSettingsStore } from '../../lib/lyftr'
 import { useUnitKnown } from '../../lib/useUnitKnown'
@@ -50,7 +51,8 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
   const [date, setDate] = useState(todayStr())
   const [notes, setNotes] = useState('')
   const [extras, setExtras] = useState({ date: false, note: false })
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['weight'])
+  const typing = useFoot(pad).away
   // The rejected weight, not the sentence about it: the text is made at render from the current
   // unit and language, so a banner already on screen follows a switch of either.
   const [rejected, setRejected] = useState<number | null>(null)
@@ -65,7 +67,10 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
     setDate(todayStr())
     setNotes('')
     setExtras({ date: false, note: false })
-    setTyping(startTyping)
+    // Nothing to start from: the keys are up and the window is empty.
+    const first = !lastLog && !(lastValue && lastValue > 0)
+    pad.close()
+    if (startTyping || first) pad.open('weight')
     setRejected(null)
     setAsking(false)
     // Not on a change of unit: that converts what is in the box (useWeightEntry), and must not
@@ -94,7 +99,6 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
 
   const submit = () => {
     if (save.busy) return
-    setTyping(false)
     const w = parseFloat(value)
     if (weightError(w, unit)) {
       setRejected(w)
@@ -106,7 +110,7 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
   }
 
   return (
-    <Sheet open={open} onClose={onClose} haptic="selection" labelledBy={titleId} onHeight={onHeight}>
+    <Sheet open={open} onClose={orAway(pad, onClose)} haptic="selection" labelledBy={titleId} onHeight={onHeight}>
       {!known ? <UnitQuestion titleId={titleId} /> : asking && lastLog ? (
         <WeighInAgain
           titleId={titleId}
@@ -121,23 +125,22 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
       ) : (
         <>
           <SheetHead
-            title={typing ? t('home.quickWeighIn.weight') : t('home.quickWeighIn.title')}
-            sub={typing ? t('home.quickWeighIn.title') : lastLog
+            title={t('home.quickWeighIn.title')}
+            sub={lastLog
               ? t('weight.page.last', { day: relativeDayLabel(entryDay(lastLog)), weight: formatNumber(displayWeight(lastLog.weight, unit), { fixed: true }) })
-              : undefined}
+              : t('weight.page.first')}
             titleId={titleId}
-            onClose={typing ? () => setTyping(false) : onClose}
-            closeLabel={typing ? t('common.done') : undefined}
+            onClose={onClose}
           />
-          <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <PadScroll pad={pad} style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.75 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <NumberLine
               rule={rule}
               value={value}
               onChange={setValue}
               name={t('common.weightName')}
               unit={wUnit}
-              typing={typing}
-              onTypingChange={setTyping}
+              pad={pad}
+              id="weight"
               size={40}
               window={SCALE_LOW}
             />
@@ -160,18 +163,17 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
                   ) : null}
                 </>
               )}
-              <Button
-                size="pill"
-                title={save.busy ? t('common.saving') : t('common.save')}
-                onPress={submit}
-                loading={save.busy}
-                disabled={!(parseFloat(value) > 0) || save.busy}
-              />
             </View>
-          </ScrollView>
+          </PadScroll>
+          <PadFoot
+            pad={pad}
+            title={save.busy ? t('common.saving') : t('common.save')}
+            onPress={submit}
+            loading={save.busy}
+            disabled={!(parseFloat(value) > 0) || save.busy}
+          />
         </>
       )}
-      <KeyboardDoneAccessory />
     </Sheet>
   )
 }

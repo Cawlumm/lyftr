@@ -12,7 +12,7 @@ import {
   groupColorIndex, restLabel,
 } from '@lyftr/shared'
 import { SHEET_ANIM_MS } from '../ui/Sheet'
-import { ConfirmSheet, Field, Menu, KeyboardDoneAccessory, KEYBOARD_DONE_ID, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
+import { ConfirmSheet, Field, Menu, Sheet, SheetHead, type MenuItem, Toast } from '../ui'
 import { Sky } from '../ui/Sky'
 import { SetOptionsSheet, setOrdinalLabel } from './SetOptionsSheet'
 import { RestSheet } from './gym/RestSheet'
@@ -41,6 +41,8 @@ import { groupOf, nextSupersetTarget, nextOpenExercise, cursorSet, roundRest } f
 import { muscleLabel } from '../../utils/exerciseUtils'
 import { SupersetSheet, useGroupColors } from './superset'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { PadContext, PadFoot, putAway } from '../ui/Pad'
+import { useGymPad } from './gym/useGymPad'
 
 const supersetInfo = (rows: { superset_group?: number | null }[], i: number) => {
   const g = groupOf(rows, i)
@@ -84,7 +86,6 @@ function ExerciseNotes({ exIdx, notes, onSave, onDraft }: { exIdx: number; notes
       ref={field}
       multiline
       accessibilityLabel={t('gym.plate.note')}
-      inputAccessoryViewID={KEYBOARD_DONE_ID}
       defaultValue={notes}
       onChangeText={onDraft}
       onEndEditing={(e) => onSave(exIdx, e.nativeEvent.text)}
@@ -126,6 +127,8 @@ export function GymModeWorkout() {
   const settings = useSettingsStore((s) => s.settings)
   const setWorkoutLayout = useSettingsStore((s) => s.setWorkoutLayout)
   const { lg: wide } = useBreakpoint()
+  // The one pad of the workout's numbers, on the plate and in the list.
+  const pad = useGymPad()
   const list = settings.workout_layout === 'list'
   const shownUnit = useDisplayUnit()
   const wUnit = weightShort(shownUnit)
@@ -278,7 +281,12 @@ export function GymModeWorkout() {
   // their returned elements reconcile by real type (SafeAreaView/View) — no remount.
   const overlay = (children: React.ReactNode) => (
     // Back and Escape put How to away first.
-    <GymFrame onClose={phase === 'exercise-info' ? () => setGymState('exercise', activeIdx, activeSetIdx) : handleMinimize}>
+    <GymFrame onClose={() => {
+      // The pad goes first, then How to.
+      if (pad.store.getState().at != null) putAway(pad)
+      else if (phase === 'exercise-info') setGymState('exercise', activeIdx, activeSetIdx)
+      else handleMinimize()
+    }}>
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1 }} className="bg-surface-base">
       {/* The page's heading for a screen reader and the browser; to the eye the plate says where one is. */}
       {web ? <Text role="heading" aria-level={1} style={UNSEEN}>{sessionTitle(session)}</Text> : null}
@@ -344,8 +352,6 @@ export function GymModeWorkout() {
         onCreate={pairExercise}
         onClose={() => setSupersetOpen(false)}
       />
-      {/* iOS Done bar above the numeric keyboard (the reps/weight NumberFields link it). */}
-      <KeyboardDoneAccessory />
     </SafeAreaView>
     </GymFrame>
   )
@@ -455,7 +461,7 @@ export function GymModeWorkout() {
       <Pressable onPress={handleMinimize} accessibilityRole="button" accessibilityLabel={t('gym.minimize')} className={`h-11 w-11 items-center justify-center rounded-xl active:bg-surface-muted ${interactive('hover:bg-surface-muted')}`}>
         <Minimise size={23} color={colors.txPrimary} strokeWidth={2.1} />
       </Pressable>
-      <ElapsedClock startedAt={session.started_at} />
+      <ElapsedClock pad={pad} startedAt={session.started_at} />
       {!some || listOnly ? moreMenu : null}
       <Pressable onPress={requestFinish} accessibilityRole={WEB_BUTTON} accessibilityLabel={t('workouts.active.finish')} className={`min-h-11 min-w-11 items-center justify-center rounded-xl px-2 active:opacity-60 ${interactive('hover:opacity-70')}`}>
         <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color: accent }}>{t('workouts.active.finish')}</Text>
@@ -487,7 +493,9 @@ export function GymModeWorkout() {
   return overlay(
     <>
       <Sky />
+      <PadContext.Provider value={pad}>
       <ExercisePage
+        pad={pad}
         list={list}
         wide={wide}
         requests={requests}
@@ -504,6 +512,7 @@ export function GymModeWorkout() {
         onShown={onShown}
         announce={announce}
       />
+      </PadContext.Provider>
       <RestSheet
         open={!!resting}
         name={resting?.exercise.name ?? ''}
@@ -512,10 +521,11 @@ export function GymModeWorkout() {
         onClose={() => setRestFor(null)}
       />
       <Sheet open={noteOpen} onClose={closeNote} labelledBy="gym-note" width="sm">
-        <SheetHead title={t('gym.plate.note')} titleId="gym-note" onClose={closeNote} closeLabel={t('common.done')} />
+        <SheetHead title={t('gym.plate.note')} titleId="gym-note" />
         <View className="px-6 pb-2">
           <ExerciseNotes key={activeIdx} exIdx={activeIdx} notes={ex.notes} onSave={updateExerciseNotes} onDraft={(text) => { noteDraft.current = { exIdx: activeIdx, text } }} />
         </View>
+        <PadFoot title={t('common.save')} onPress={closeNote} />
       </Sheet>
       {/* There from the start: it has to outlive its own closing to do the removal. */}
       <SetOptionsSheet

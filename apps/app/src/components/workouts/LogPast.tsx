@@ -10,6 +10,7 @@ import { edgeBleed } from '../ui/ContentColumn'
 import { BookOpen, ChevronRight, Plus, type LucideIcon } from '../ui/icons'
 import { NumberLine } from '../ui/NumberLine'
 import type { NumberRule } from '../ui/numberLine'
+import { PadFoot, usePad } from '../ui/Pad'
 import { useTabBarInset } from '../shell/barLayout'
 import { client, lastTimesNow, useSettingsStore } from '../../lib/lyftr'
 import { useTheme } from '../../theme/useTheme'
@@ -37,7 +38,7 @@ export function LogPast() {
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const [day, setDay] = useState(() => addDays(todayStr(), -1))
   const [minutes, setMinutes] = useState('45')
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['minutes'])
   const [programs, setPrograms] = useState<Program[]>([])
   const [recent, setRecent] = useState<Workout[]>([])
   const [picking, setPicking] = useState<'program' | 'exercises' | null>(null)
@@ -133,13 +134,14 @@ export function LogPast() {
         </View>
         {save.error ? <Alert variant="error" size="compact" className="mb-3">{save.error}</Alert> : null}
         <DateInput label={t('workouts.form.date')} value={day} onChange={setDay} maximumDate={new Date()} />
-        <NumberLine rule={MINUTES} value={minutes} onChange={setMinutes} name={t('workouts.form.duration')} unit={t('workouts.detail.minutesUnit')} typing={typing} onTypingChange={setTyping} size={32} flush />
+        <NumberLine rule={MINUTES} value={minutes} onChange={setMinutes} name={t('workouts.form.duration')} unit={t('workouts.detail.minutesUnit')} pad={pad} id="minutes" size={32} flush />
         <AppText variant="heading" className="mt-4">{t('workouts.past.startFrom')}</AppText>
         {next ? start(`d${next.day.id}`, t('workouts.past.planned', { name: dayLabel(next.day, next.day.order_index) }), fromDay(next.day, dayLabel(next.day, next.day.order_index))) : null}
         {last.map((w) => start(`w${w.id}`, t('workouts.past.lastTime', { name: w.name }), dayOfWorkout(w)))}
         {programs.length ? other(BookOpen, t('workouts.past.programDay'), pickProgram) : null}
         {other(Plus, t('workouts.past.nothing'), pickExercises)}
       </ScrollView>
+      <View style={{ marginBottom: barInset }}><PadFoot pad={pad} onlyTyping className="pb-2" /></View>
 
       {picking === 'program' ? (
         <ProgramPicker

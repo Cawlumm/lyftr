@@ -1,8 +1,8 @@
 import { Pressable } from 'react-native'
-import type { LucideIcon } from '../../ui/icons'
-import { WEB_BUTTON, interactive } from '../../ui/interaction'
-import { PLATE, ROUND_BUTTON } from '../../ui/objects/hues'
-import { useTheme } from '../../../theme/useTheme'
+import type { LucideIcon } from './icons'
+import { WEB_BUTTON, interactive } from './interaction'
+import { PLATE, ROUND_BUTTON } from './objects/hues'
+import { useTheme } from '../../theme/useTheme'
 
 /** A round button beside the main button. */
 export function RoundButton({ testID, label, icon: Icon, size, disabled, onPress }: {

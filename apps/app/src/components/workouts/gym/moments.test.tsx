@@ -1,6 +1,6 @@
 import { Profiler, createElement } from 'react'
 import { AccessibilityInfo } from 'react-native'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type ExerciseBests } from '@lyftr/shared'
 import { useBests, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import * as finishModule from '../../../lib/finishWorkout'
@@ -56,7 +56,7 @@ describe('a new best', () => {
     const view = await render(<GymModeWorkout />)
     await press()
     expect(screen.getByTestId('gym-best-moment', { includeHiddenElements: true })).toBeTruthy()
-    expect(screen.getByText('190', { includeHiddenElements: true })).toBeTruthy()
+    expect(within(screen.getByTestId('gym-best-moment', { includeHiddenElements: true })).getByText('190', { includeHiddenElements: true })).toBeTruthy()
     expect(screen.getByText('× 8', { includeHiddenElements: true })).toBeTruthy()
     expect(screen.getByText('was 185 × 8', { includeHiddenElements: true })).toBeTruthy()
     expect(screen.getByTestId('gym-best-line')).toHaveTextContent('Best yet: 190 × 8')

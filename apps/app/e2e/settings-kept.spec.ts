@@ -28,7 +28,6 @@ async function logHundred(page: Page) {
   // A new account has no weigh-in: the page's button opens the sheet on its keys.
   await page.getByRole('button', { name: 'Enter my weight' }).filter({ visible: true }).click()
   await page.getByRole('textbox', { name: /^weight/ }).fill('100')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 

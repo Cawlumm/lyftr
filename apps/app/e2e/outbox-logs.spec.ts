@@ -76,7 +76,6 @@ const logWeight = async (page: Page) => {
   await expect(box.or(type).first()).toBeVisible()
   if (await box.count() === 0) await type.click()
   await sheet.getByRole('textbox', { name: /^weight/ }).fill('171.3')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('button', { name: /^Today/ }).click()
   await page.locator('input[type="date"]').fill(WEIGH_DAY)
   await page.getByRole('button', { name: 'Add a note' }).click()

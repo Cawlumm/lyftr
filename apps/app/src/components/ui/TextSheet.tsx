@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { Alert } from './Alert'
 import { Field } from './Field'
+import { PadFoot } from './Pad'
 import { Sheet, SheetHead } from './Sheet'
 
 /** One line or a note, changed in a sheet and handed over as it closes; only when it changed. */
@@ -30,7 +31,8 @@ export function TextSheet({ open, title, sub, value, required, multiline, onSave
   }
   return (
     <Sheet open={open} onClose={done} labelledBy={titleId}>
-      <SheetHead title={title} sub={sub} titleId={titleId} onClose={done} closeLabel={t('common.done')} />
+      {/* A note's return key makes a new line, so its way out is the button under it. */}
+      <SheetHead title={title} sub={sub} titleId={titleId} onClose={multiline ? undefined : done} closeLabel={t('common.done')} />
       <View className="gap-3 px-[22px] pt-2">
         <Field
           accessibilityLabel={title}
@@ -43,6 +45,7 @@ export function TextSheet({ open, title, sub, value, required, multiline, onSave
         />
         {blank ? <Alert variant="error" size="compact">{required}</Alert> : null}
       </View>
+      {multiline ? <PadFoot title={t('common.save')} onPress={done} /> : null}
     </Sheet>
   )
 }

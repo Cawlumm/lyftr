@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { HOLD, NumberLine } from './NumberLine'
 import { numberRule } from './numberLine'
+import { PadKeys, usePad } from './Pad'
 import { useUnitAsk } from '../../lib/useUnitKnown'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -16,18 +17,21 @@ const changes = jest.fn()
 
 function Line({ start = '182.4', locked = false }: { start?: string; locked?: boolean }) {
   const [value, setValue] = useState(start)
-  const [typing, setTyping] = useState(false)
+  const pad = usePad(['weight'])
   return (
+    <>
     <NumberLine
       rule={numberRule('bodyweight', { unit: 'lbs' })}
       value={value}
       onChange={(v) => { changes(v); setValue(v) }}
       name="weight"
       unit="lb"
-      typing={typing}
-      onTypingChange={setTyping}
+      pad={pad}
+      id="weight"
       locked={locked}
     />
+    <PadKeys pad={pad} />
+    </>
   )
 }
 
@@ -113,7 +117,7 @@ it('gives a screen reader an ordinary field', async () => {
 // 181.9 in the weigh-in's window had its unit against the frame.
 it('keeps the unit clear of a window\'s frame', async () => {
   const frame = { source: 1, width: 188, height: 69, box: { left: 12, top: 9, width: 164, height: 51 }, nudge: { top: 11, width: 72, height: 46 } }
-  await render(<NumberLine rule={numberRule('bodyweight', { unit: 'lbs' })} value="181.9" onChange={changes} name="weight" unit="lb" typing={false} onTypingChange={() => {}} size={40} window={frame} />)
+  await render(<NumberLine rule={numberRule('bodyweight', { unit: 'lbs' })} value="181.9" onChange={changes} name="weight" unit="lb" size={40} window={frame} />)
   const box = screen.getByTestId('number-window', hidden)
   await fireEvent(box, 'layout', { nativeEvent: { layout: { width: 164 } } })
   await fireEvent(screen.getByTestId('number-unit', hidden), 'layout', { nativeEvent: { layout: { width: 20 } } })

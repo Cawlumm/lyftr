@@ -1,13 +1,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { Platform, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
+import { Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import {
   distanceUnitLabel, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
-  useTranslation, type TrackingType,
+  useTranslation, formatDuration, type TrackingType,
 } from '@lyftr/shared'
-import type { TFunction } from 'i18next'
 import { useTheme } from '../../theme/useTheme'
 import { useUnitKnown } from '../../lib/useUnitKnown'
 import { useDurationText } from '../ui/useDurationText'
+import { NO_KEYBOARD } from '../ui/Pad'
+import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../ui/Pad'
+import { decimalMark } from '../ui/numberLine'
+import { WEB_BUTTON } from '../ui/interaction'
 import { UnitLock } from '../settings/UnitQuestion'
 import { semanticInk } from '../../theme/theme'
 
@@ -33,18 +36,6 @@ export const setFieldColumns = (type: TrackingType): SetField[] => FIELD_ORDER.f
 // Below this a phone cannot fit full headers and comfortable cells in one live row.
 export const NARROW_WIDTH = 360
 export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
-
-// The column header for a field; `unit` is the weight unit (kg or lb), distance follows it.
-// `short` is for narrow phones, where a full header would wrap over two lines.
-export function setColumnLabel(field: SetField, unit: string, t: TFunction, short = false): string {
-  switch (field) {
-    // No unit, none claimed: just the field's name.
-    case 'weight': return !unit ? t('workouts.form.weightUnknown') : short ? t('workouts.form.weightShort', { unit }) : t('common.weightWithUnit', { unit })
-    case 'reps': return t('workouts.form.reps')
-    case 'distance': return !unit ? t('gym.labels.distance') : t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
-    case 'duration': return t('workouts.form.time')
-  }
-}
 
 // A clock and a distance need more room than a count; the live row's header and cells share this.
 const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1.4, duration: 1.4 }
@@ -98,7 +89,8 @@ interface Props {
   invites?: Partial<Record<SetField, boolean>>
   /** Each input's accessibility label (the caller knows the set and exercise). */
   labels?: Partial<Record<SetField, string>>
-  inputAccessoryViewID?: string
+  /** This set on the page's pad, as "exercise:set"; its numbers are typed there. */
+  padRow?: string
   /** The last field's "next" key. Absent means the key reads Done. */
   onNext?: () => void
   /** `plate` is the gym screen's list. */
@@ -124,12 +116,15 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext, look, onPress }: RowProps) {
+function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, padRow, onNext, look, onPress }: RowProps) {
   const { colors, accent } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
   const single = fields.length === 1
   const known = useUnitKnown()
+  const context = useContextPad()
+  const pad = padRow ? context : null
+  const own = useOwnKeys()
   // A finished set reads at full contrast, still not editable: no fill, no border, no fade.
   const skin = disabled ? 'border-transparent bg-transparent' : 'border-surface-border/60 bg-surface-overlay'
   return (
@@ -148,15 +143,21 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           className: look ? CELL_PLATE : `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
           selectOnFocus: compact || !!look,
           onPress,
-          inputAccessoryViewID,
-          onNext: advance,
+          // With a pad, Enter is the button.
+          onNext: pad ? () => pad.submit() : advance,
+          returnNext: !!advance,
+          onFocus: pad ? () => pad.open(`${padRow}:${field}`) : undefined,
+          noKeyboard: !!pad && own && Platform.OS === 'web',
+          typedOn: pad && own && Platform.OS === 'web' ? { pad, id: `${padRow}:${field}` } : undefined,
         }
         const suffix = !look || field === 'duration' ? '' : field === 'reps' ? t('gym.list.reps')
           : field === 'weight' ? unit : unit ? distanceUnitLabel(unit) : ''
         return (
           <View key={field} className={`min-w-0 ${look ? 'flex-row items-center' : single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
             <UnitLock locked={locked} className={look ? 'min-w-0 flex-1' : 'w-full'}>
-            {field === 'duration'
+            {Platform.OS !== 'web' && pad && own && !locked && !disabled
+              ? <DrawnCell pad={pad} id={`${padRow}:${field}`} text={field === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(field, value, unit)} held={field === 'duration' ? String(value.duration ?? '') : valueText(field, value, unit)} clock={field === 'duration'} {...common} />
+              : field === 'duration'
               ? <DurationCell {...common} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} />
               : (
                 <NumberCell
@@ -185,9 +186,36 @@ interface CellProps {
   editable: boolean
   className: string
   selectOnFocus: boolean
-  inputAccessoryViewID?: string
   onNext?: () => void
+  /** The return key reads Next. */
+  returnNext: boolean
+  onFocus?: () => void
+  noKeyboard: boolean
   onPress?: () => void
+  /** A web phone types into this field on our keys. */
+  typedOn?: { pad: Pad; id: string }
+}
+
+// With our keys on a phone the row's number is drawn, in a pocket while it is the one typed.
+function DrawnCell({ pad, id, text, clock, placeholder, placeholderColor, accessibilityLabel, className, held, onPress }: CellProps & { pad: Pad; id: string; text: string; held: string; clock: boolean }) {
+  const { colors, accent } = useTheme()
+  const at = usePadState(pad, (s) => s.at === id)
+  const typed = usePadText(pad, id, held)
+  const words = (typed == null || clock ? text : typed).replace('.', decimalMark())
+  const shown = typed === '' ? '' : words || (at && !/\d/.test(placeholder) ? '' : placeholder)
+  return (
+    <Pressable
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ text: shown }}
+      onPress={() => { onPress?.(); pad.open(id) }}
+      className={`${className} flex-row items-center justify-end`}
+      style={{ borderWidth: 2, borderColor: at ? colors.teal : 'transparent' }}
+    >
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} className="shrink font-display text-[1.25rem]" style={{ color: words ? colors.txPrimary : placeholderColor, fontVariant: ['tabular-nums'] }}>{shown}</Text>
+      {at ? <View style={{ width: 2, height: 22, marginLeft: 1, backgroundColor: accent }} /> : null}
+    </Pressable>
+  )
 }
 
 function cellProps(p: CellProps) {
@@ -197,11 +225,11 @@ function cellProps(p: CellProps) {
     onPressIn: p.onPress,
     // The browser's: react-native-web's TextInput has no onPressIn.
     ...(Platform.OS === 'web' && { onPointerDown: p.onPress }),
-    returnKeyType: p.onNext ? ('next' as const) : ('done' as const),
-    submitBehavior: p.onNext ? ('submit' as const) : ('blurAndSubmit' as const),
+    returnKeyType: p.returnNext ? ('next' as const) : ('done' as const),
+    submitBehavior: p.returnNext ? ('submit' as const) : ('blurAndSubmit' as const),
+    onFocus: p.onFocus,
     onSubmitEditing: p.onNext,
     selectTextOnFocus: p.selectOnFocus,
-    inputAccessoryViewID: p.inputAccessoryViewID,
     placeholder: p.placeholder,
     placeholderTextColor: p.placeholderColor,
     accessibilityLabel: p.accessibilityLabel,
@@ -235,11 +263,13 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
   onChange: (next: string) => void
 }) {
   const [buffer, setBuffer] = useToleratedText(text, tolerance)
+  // A separator just typed is not yet in the stored number.
+  const typed = usePadText(cell.typedOn?.pad, cell.typedOn?.id, text)
   return (
     <TextInput
       {...cellProps(cell)}
-      value={buffer}
-      keyboardType={mode === 'numeric' ? 'number-pad' : 'decimal-pad'}
+      value={cell.typedOn ? (typed ?? buffer).replace('.', decimalMark()) : buffer}
+      {...(cell.noKeyboard ? NO_KEYBOARD : { keyboardType: mode === 'numeric' ? 'number-pad' as const : 'decimal-pad' as const })}
       onChangeText={(raw) => {
         const v = sanitizeNumericInput(raw, mode)
         setBuffer(v)
@@ -256,7 +286,7 @@ function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: num
       {...cellProps(cell)}
       onBlur={settle}
       value={text}
-      keyboardType="number-pad"
+      {...(cell.noKeyboard ? NO_KEYBOARD : { keyboardType: 'number-pad' as const })}
       onChangeText={type}
     />
   )

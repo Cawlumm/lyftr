@@ -33,6 +33,8 @@ export const QUIET_PILL = { light: '#E8EEF6', dark: '#1A2744' } as const
 // `onBlue` on the blue; `mark` is the sixty marks round the rim.
 export const PLATE = {
   onFelt: '#0B1B33', onBlue: '#FFFFFF', mark: '#F1E7D2',
+  // The pocket behind a number being typed, filled while the next key replaces it.
+  typed: 'rgba(241,231,210,0.34)',
   light: { text: '#0F172A', quiet: '#334A6B', on: '#0F172A', ghost: '#6E93B6', fill: 'rgba(255,255,255,0.75)', bar: '#2C4488', line: 'rgba(20,60,110,0.14)' },
   dark: { text: '#F1F5F9', quiet: '#B9C7DC', on: '#F1F5F9', ghost: '#5F83B3', fill: 'rgba(20,48,90,0.6)', bar: '#6C86C8', line: 'rgba(148,190,235,0.16)' },
 } as const

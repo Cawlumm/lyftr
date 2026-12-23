@@ -122,9 +122,9 @@ it('a saved weigh-in reads as a dash, not as pounds', async () => {
   expect(screen.queryByText('200')).toBeNull()
   expect(screen.queryAllByText(UNIT)).toEqual([])
   await fireEvent.press(screen.getByText('Edit'))
-  expect(screen.getByLabelText('Weight', { includeHiddenElements: true }).props.value).toBe('')
+  expect(screen.getByLabelText(/^weight, –/, { includeHiddenElements: true })).toBeTruthy()
   await arrive()
-  expect(screen.getByLabelText('Weight').props.value).toBe('90.7')
+  expect(screen.getByLabelText('weight, 90.7 kg. Type it')).toBeTruthy()
 })
 
 it('Settings offers the assumed unit for correction while no read has given one', async () => {
