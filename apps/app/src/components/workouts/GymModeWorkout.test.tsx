@@ -245,12 +245,12 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('names a warm-up under the bar, on a cream plate, with its own words on the button', async () => {
+  it('names a warm-up under the bar, on a pale plate, with its own words on the button', async () => {
     useWorkoutSession.getState().setWarmup(0, 1, true)
     const view = await render(<GymModeWorkout />)
     expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
     expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Warm-up 1')
-    expect(screen.getByTestId('gym-plate-cream')).toBeTruthy()
+    expect(screen.getByTestId('gym-plate-pale')).toBeTruthy()
     expect(screen.getByText('Warm-up done')).toBeTruthy()
     await view.unmount()
   })

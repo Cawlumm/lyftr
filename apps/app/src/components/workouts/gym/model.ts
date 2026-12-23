@@ -43,7 +43,7 @@ export function memberTag(rows: ActiveSessionExercise[], exIdx: number): string 
 }
 
 export function plateColour(rows: ActiveSessionExercise[], exIdx: number, warmup: boolean | undefined): PlateColour {
-  if (warmup) return 'cream'
+  if (warmup) return 'pale'
   const g = groupOf(rows, exIdx)
   return g && (exIdx - g.start) % 2 === 1 ? 'blue' : 'bright'
 }

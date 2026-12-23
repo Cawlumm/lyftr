@@ -3,7 +3,7 @@ import { Image, Platform, Pressable, Text, TextInput, View, type TextInputInstan
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated'
 import { clampValue, distanceUnitLabel, formatDuration, maxWeight, setInputs, useTranslation, type TrackingType } from '@lyftr/shared'
 import { NumberField, KEYBOARD_DONE_ID } from '../../ui'
-import { Minus, Plus, Timer, TimerOff } from '../../ui/icons'
+import { Timer, TimerOff } from '../../ui/icons'
 import { WEB_BUTTON } from '../../ui/interaction'
 import { PLATE } from '../../ui/objects/hues'
 import { useMotion } from '../../../lib/useMotion'
@@ -14,7 +14,7 @@ import { UnitLock } from '../../settings/UnitQuestion'
 import { useDistanceText, parseField, valueText, type SetField, type SetFieldValues } from '../SetFields'
 import { useRunningSeconds } from './useRunningSeconds'
 import { useDurationText } from '../../ui/useDurationText'
-import { FACE, type PlateColour } from './art'
+import { FACE, SHADOW, SIGN, type PlateColour } from './art'
 import type { Landing } from './SetBar'
 
 /** The order the numbers stand on the plate, top first. Which there are is setInputs' business. */
@@ -26,11 +26,11 @@ const SIZE = 360
 // A press is one step; holding runs, in double steps after a dozen. onPress and onLongPress rather
 // than the touch going down, so a scroll that starts on a grip changes nothing and a screen
 // reader's activation is a press like any other.
-function Grip({ label, value, ink, x, y, tall, up, onStep, onHold }: {
+function Grip({ label, value, x, y, tall, up, onStep, onHold }: {
   label: string
   /** The number it changes, as a screen reader says it. */
   value: string
-  ink: string; x: number; y: number; tall: boolean; up: boolean
+  x: number; y: number; tall: boolean; up: boolean
   onStep: (big: number) => void
   /** A held grip starts and stops running. */
   onHold?: (on: boolean) => void
@@ -55,8 +55,7 @@ function Grip({ label, value, ink, x, y, tall, up, onStep, onHold }: {
     let n = 0
     run.current = setInterval(() => step.current(++n > M.holdDoubleAfter ? 2 : 1), M.holdEveryMs)
   }
-  const Icon = up ? Plus : Minus
-  const h = tall ? 132 : 100
+  const h = tall ? 132 : 90
   return (
     <Pressable
       onPress={press}
@@ -71,14 +70,19 @@ function Grip({ label, value, ink, x, y, tall, up, onStep, onHold }: {
       className="items-center justify-center rounded-[36px] active:bg-white/20"
       style={{ position: 'absolute', left: x - 37, top: y - h / 2, width: 74, height: h }}
     >
-      <Icon size={28} color={ink} strokeWidth={2.8} />
+      <Image source={up ? SIGN.plus : SIGN.minus} style={{ width: 29.3, height: 29.3 }} />
     </Pressable>
   )
 }
 
-const numberSize = (text: string, one: boolean, lower: boolean) =>
-  one ? (text.length > 4 ? Math.min(70, Math.floor(350 / text.length)) : text.length === 4 ? 70 : 92)
-    : text.length > 4 ? Math.floor(230 / text.length) : text.length === 4 ? 54 : lower ? 68 : 76
+// The room between the grips, and the largest a number is before it runs into the hub.
+const NUMBER = { one: { left: 74, most: 75 }, upper: { left: 90, most: 75 }, lower: { left: 90, most: 65 } } as const
+const place = (one: boolean, lower: boolean) => NUMBER[one ? 'one' : lower ? 'lower' : 'upper']
+const numberSize = (text: string, one: boolean, lower: boolean) => {
+  const { left, most } = place(one, lower)
+  const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.28 : 0.56), 0)
+  return Math.min(most, Math.floor((SIZE - left * 2) / Math.max(1, ems)))
+}
 
 interface NumberProps {
   field: SetField
@@ -106,7 +110,7 @@ function PlateNumber({ field, value, unit, target, onType, one, lower, ink, inpu
   // Shown with a full stop while typed and stored; a longer number is drawn smaller, never cut.
   // A time's buffer is its seconds; what is drawn is the clock.
   const drawn = field === 'duration' && value.duration ? formatDuration(value.duration) : text || placeholder
-  const style = { fontSize: numberSize(drawn, one, lower), color: ink, height: one ? 104 : 86, padding: 0, includeFontPadding: false, fontVariant: ['tabular-nums' as const] }
+  const style = { fontSize: numberSize(drawn, one, lower), color: ink, height: 86, padding: 0, includeFontPadding: false, fontVariant: ['tabular-nums' as const] }
   const shared = { placeholderColor: `${ink}99`, accessibilityLabel: label, inputAccessoryViewID: KEYBOARD_DONE_ID, style, className: 'w-full text-center font-display' }
   if (field === 'duration') return <DurationNumber seconds={value.duration ?? 0} onChange={(s) => onType(field, s)} placeholder={placeholder} {...shared} />
   return (
@@ -177,7 +181,7 @@ function RunningNumber({ since, base, target, one, ink }: { since: number; base:
       accessibilityLabel={`${t('gym.labels.time')} ${clock}`}
       maxFontSizeMultiplier={1}
       className="w-full text-center font-display"
-      style={{ color: ink, fontSize: numberSize(clock, one, true), height: one ? 104 : 86, fontVariant: ['tabular-nums'] }}
+      style={{ color: ink, fontSize: numberSize(clock, one, true), height: 86, fontVariant: ['tabular-nums'] }}
     >
       {clock}
     </Text>
@@ -238,16 +242,17 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   const row = (field: SetField, lower: boolean) => {
     const locked = !known && (field === 'weight' || field === 'distance')
     const running = field === 'duration' && runningSince != null
-    const top = one ? 58 : lower ? 184 : 56
-    const height = one ? 220 : lower ? 124 : 126
-    const left = one ? 24 : 36
+    const top = one ? 58 : lower ? 180 : 56
+    const height = one ? 220 : lower ? 128 : 124
+    // A grip is pressed inside its row only (Android), so the row reaches out to it.
+    const left = one ? 8 : 16
     const width = SIZE - left * 2
     // The middle of the grips in the picture, and the captions clear of the hub.
-    const gripY = (one ? 180 : lower ? 232 : 130) - top
-    const gripX = one ? 64 : 74
+    const gripY = (one ? 180 : lower ? 226 : 134) - top
+    const gripX = one ? 46 : 54
     const caption = one ? 216 - top : lower ? 272 - top : 58 - top
     const unitText = (
-      <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 64, right: 64, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
+      <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
         {unitName(field)}
       </Text>
     )
@@ -257,7 +262,6 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
         value={[field === 'duration' ? formatDuration(value.duration ?? 0) : valueText(field, value, unit) || targets[field] || '0', unitName(field)].join(' ')}
         onHold={onHold}
         label={t(up ? 'common.stepper.increase' : 'common.stepper.decrease', { name: name(field) })}
-        ink={ink}
         x={(up ? SIZE - gripX : gripX) - left}
         y={gripY}
         tall={one}
@@ -266,13 +270,14 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
       />
     )
     // The hub is 153 to 207 on the 360 square: the digits end over it and start under it, 5 clear.
-    const numberTop = one ? 60 - top : lower ? 195 - top : 74 - top
+    const numberTop = (lower ? 193 : 70) - top
+    const room = place(one, lower).left
     return (
       <View key={field} style={{ position: 'absolute', left, top, width, height }}>
         <UnitLock locked={locked} className="h-full w-full">
           {lower || one ? null : unitText}
           {running ? null : grip(false)}
-          <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: 104 - left, width: 152, top: numberTop }}>
+          <View key={`${field}-${resetKey}`} style={{ position: 'absolute', left: room - left, width: SIZE - room * 2, top: numberTop }}>
             {running
               ? <RunningNumber since={runningSince} base={value.duration ?? 0} target={targetSeconds} one={one} ink={ink} />
               : <PlateNumber field={field} value={value} unit={unit} target={targets[field]} onType={onType} one={one} lower={lower} ink={ink} inputRef={field === 'weight' ? weightRef : field === 'reps' ? repsRef : undefined} locked={locked} added={added} />}
@@ -292,6 +297,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
       className="min-h-[216px] flex-1 items-center justify-center"
     >
       <Animated.View style={[{ position: 'absolute', width: SIZE, height: SIZE }, pressed]}>
+        <Image source={SHADOW} style={{ position: 'absolute', left: -45, top: -45, width: 450, height: 450 }} />
         <Image testID={`gym-plate-${colour}`} source={FACE[one ? 'two' : 'four'][colour]} style={{ position: 'absolute', width: SIZE, height: SIZE }} />
         {rim}
         {fields.map((f, i) => row(f, i > 0))}
