@@ -31,7 +31,7 @@ export const MASCOT_FIGURE: Record<MascotPose, MascotBox> = {
   mascotParty: box(0.241, 0.759, 0.039, 0.944, 0.5, 0.404),
   mascotLookup: box(0.137, 0.865, 0.063, 0.946, 0.521, 0.433),
   mascotPacket: box(0.2, 0.8, 0.039, 0.946, 0.498, 0.411),
-  mascotBowl: box(0.072, 0.928, 0.046, 0.946, 0.56, 0.43),
+  mascotBowl: box(0.08, 0.92, 0.041, 0.944, 0.567, 0.43),
   mascotRest: box(0.081, 0.917, 0.041, 0.944, 0.498, 0.758),
 }
 
