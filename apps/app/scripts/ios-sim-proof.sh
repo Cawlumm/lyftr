@@ -235,18 +235,24 @@ expect 08-app-restarted-again 'sets done 2,' 'nothing counted twice after a seco
 
 xcrun simctl ui "$UDID" appearance dark || true
 
-# 6b. On a later card the system asks again ("Do you want to continue to allow Live Activities?")
-# and offers "Always Allow". Answered here, so the pictures after it show the card alone.
-flow h-continue '- pressKey: home' '- pressKey: home' \
-  '- openLink: "lyftr://workouts/active?activity-sample=lifting"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" "$(pic 17-lock-second-card)"
-locate second-card
-allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-second-card.json" --text 'Always Allow')"
-if [ -n "$allow" ]; then
-  echo "Always Allow at $allow (second card)" | tee -a "$OUT/allow.txt"
-  flow h-always-allow "$LOCKED" '- tapOn:' "    point: \"$allow\"" "$PAUSE" "$(pic 18-lock-after-always-allow)"
-else
-  echo "no 'Always Allow' on the second card either" | tee -a "$OUT/allow.txt"
-fi
+# 6b. On a later card the system asks again ("Do you want to continue to allow Live Activities
+# from Lyftr?") and offers "Always Allow". Run 51631125382 found no question on the first later
+# card and then photographed it on every card of the sheet: so it is looked for more than once,
+# each time on a fresh card after a moment's wait, and answered where it stands.
+always_allow() {
+  local tag="$1" fixture="$2" at
+  flow "always-allow-$tag" '- pressKey: home' '- pressKey: home' \
+    "- openLink: \"lyftr://workouts/active?activity-sample=$fixture\"" "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" "$WAIT3" "$(pic "17-lock-$tag")"
+  locate "always-allow-$tag"
+  at="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-always-allow-$tag.json" --text 'Always Allow')"
+  if [ -n "$at" ]; then
+    echo "Always Allow at $at ($tag)" | tee -a "$OUT/allow.txt"
+    flow "always-allow-$tag-tap" "$LOCKED" '- tapOn:' "    point: \"$at\"" "$PAUSE" "$(pic "18-lock-after-always-allow-$tag")"
+  else
+    echo "no 'Always Allow' on the card ($tag)" | tee -a "$OUT/allow.txt"
+  fi
+}
+always_allow second-card lifting
 
 # 6a. The alert at the end of a rest. The app asks whether it may alert at the first rest that
 # runs with the app in front; answered here. Then, with the app stopped, the card's buttons must
@@ -392,6 +398,7 @@ sheet() {
   for name in "$@"; do lines="$lines$(card "$tag" "$name")"$'\n'; done
   flow "sheet-$tag" '- pressKey: home' '- pressKey: home' "$lines"
 }
+always_allow before-sheet all-done
 sheet 20-dark lifting resting last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
 
 # The exercise's own figure in place of the gear drawing: a placeholder here, the extension holds
