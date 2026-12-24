@@ -146,3 +146,14 @@ it('shows a dash and says added for no weight on top of the body, not a word to 
   await view.rerender(plate({ unit: 'lb' }))
   expect(screen.getByLabelText('Weight').props.placeholder).toBe('Add')
 })
+
+it('draws the word that asks for a weight small enough to be whole, and the English one as before', async () => {
+  const size = () => StyleSheet.flatten(screen.getByLabelText(i18n.t('gym.labels.weight')).props.style).fontSize as number
+  const view = await render(plate({ unit: 'lb' }))
+  expect(size()).toBe(75)
+  await view.unmount()
+  await i18n.changeLanguage('es')
+  await render(plate({ unit: 'lb' }))
+  // 158 of the plate's 360 are the word's; a letter of this face takes up to 0.62 of its size.
+  expect(size() * 0.62 * i18n.t('gym.plate.add').length).toBeLessThanOrEqual(158)
+})

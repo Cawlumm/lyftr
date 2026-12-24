@@ -90,6 +90,8 @@ const pocketed = (size: number, text: string) => (text.length > 3 ? Math.round(s
 
 const numberSize = (text: string, one: boolean, lower: boolean) => {
   const { left, most } = place(one, lower)
+  // A word asking for the number: its letters run wider than digits, and the pocket's edge takes 22.
+  if (!/\d/.test(text)) return Math.min(most, Math.floor((SIZE - left * 2 - 22) / (text.length * 0.62)))
   const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.28 : 0.56), 0)
   return Math.min(most, Math.floor((SIZE - left * 2) / Math.max(1, ems)))
 }
