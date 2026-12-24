@@ -15,11 +15,11 @@ public enum WorkoutActivityRemote {
 
   // Every change of the snapshot comes through here, from the app or from a press with
   // JavaScript asleep: the card is redrawn and the alert at the end of the rest follows it.
-  static let store = ActivityStore(directory: directory) { snapshot in
+  static let store = ActivityStore(directory: WorkoutActivityRemote.directory) { snapshot in
     if #available(iOS 17.0, *) {
       await WorkoutActivityDriver.draw(snapshot)
     }
-    await syncAlarm(snapshot)
+    await WorkoutActivityRemote.syncAlarm(snapshot)
   }
 
   static func syncAlarm(_ snapshot: ActivitySnapshot?) async {
