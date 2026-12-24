@@ -86,3 +86,24 @@ struct WorkoutSkipRestIntent: LiveActivityIntent {
     return .result()
   }
 }
+
+@available(iOS 17.0, *)
+struct WorkoutUndoIntent: LiveActivityIntent {
+  static let title: LocalizedStringResource = "Undo"
+  static let isDiscoverable = false
+  static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+  @Parameter(title: "Workout") var sessionId: String
+  @Parameter(title: "Drawn") var renderSeq: Int
+
+  init() {}
+  init(sessionId: String, renderSeq: Int) {
+    self.sessionId = sessionId
+    self.renderSeq = renderSeq
+  }
+
+  func perform() async throws -> some IntentResult {
+    await WorkoutActivityPress.send("undo", sessionId: sessionId, renderSeq: renderSeq)
+    return .result()
+  }
+}

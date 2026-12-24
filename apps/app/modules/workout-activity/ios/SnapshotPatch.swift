@@ -41,11 +41,23 @@ public enum SnapshotPatch {
       guard let done = snapshot.current, done.set_uid == action.set_uid else { return next }
       next.current = snapshot.upcoming.first
       next.upcoming = Array(snapshot.upcoming.dropFirst())
+      next.last_done = ActivityLastDone(log_id: action.id, target: done)
       next.rest = done.rest_after_sec > 0
         ? ActivityRest(
           rest_id: restId(after: action.id), ends_at: action.at + Int64(done.rest_after_sec) * 1000,
           duration_sec: done.rest_after_sec, after_set_uid: done.set_uid, paused_remaining_ms: nil)
         : nil
+      return next
+    }
+    if action.kind == RemoteAction.undo {
+      guard let last = snapshot.last_done, last.log_id == action.log_id else { return next }
+      let behind = (snapshot.current.map { [$0] } ?? []) + snapshot.upcoming
+      next.current = last.target
+      next.upcoming = Array(behind.prefix(RemoteAction.upcomingKept))
+      next.open_beyond = snapshot.open_beyond + max(0, behind.count - RemoteAction.upcomingKept)
+      next.last_done = nil
+      // The rest that tick started goes with it; one that follows another set stays.
+      if let rest = snapshot.rest, rest.after_set_uid == last.target.set_uid { next.rest = nil }
       return next
     }
     guard let rest = snapshot.rest, rest.rest_id == action.rest_id, !restIsOver(rest, at: action.at) else { return next }

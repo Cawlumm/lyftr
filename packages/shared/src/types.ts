@@ -505,6 +505,8 @@ export interface ActiveSession {
   applied_actions?: string[]
   /** The highest `seq` among them: what native is told it may forget, with every snapshot. */
   remote_seq?: number
+  /** The set a press outside the app put back in front (an undo), so the app's picture and the lock screen's agree; gone with the next tick. Never sent. */
+  front_uid?: string
 }
 
 export interface SessionOwner {

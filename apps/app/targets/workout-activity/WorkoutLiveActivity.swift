@@ -53,12 +53,31 @@ private struct PressButton<I: AppIntent>: View {
         .font(.subheadline.weight(.semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, minHeight: 28)
+        .frame(maxWidth: .infinity, minHeight: 44)
     }
     .buttonStyle(.borderedProminent)
     .buttonBorderShape(.capsule)
     .tint(prominent ? accent : Color.secondary.opacity(0.35))
     .foregroundStyle(prominent ? Color.black : Color.primary)
+  }
+}
+
+// Takes the latest tick back: small, beside the others, named for VoiceOver by the catalogue's word.
+private struct UndoButton: View {
+  let state: WorkoutActivityAttributes.ContentState
+  let sessionId: String
+
+  var body: some View {
+    Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) {
+      Image(systemName: "arrow.uturn.backward")
+        .font(.subheadline.weight(.semibold))
+        .frame(minWidth: 44, minHeight: 44)
+    }
+    .buttonStyle(.borderedProminent)
+    .buttonBorderShape(.capsule)
+    .tint(Color.secondary.opacity(0.35))
+    .foregroundStyle(Color.primary)
+    .accessibilityLabel(state.undoLabel)
   }
 }
 
@@ -72,11 +91,17 @@ private struct Buttons: View {
   var body: some View {
     if state.resting(stale: stale) != nil {
       HStack(spacing: 8) {
+        if state.canUndo { UndoButton(state: state, sessionId: sessionId) }
         PressButton(label: state.addRestLabel, symbol: "plus", prominent: false, intent: WorkoutAddRestIntent(sessionId: sessionId, renderSeq: state.seq))
         PressButton(label: state.skipRestLabel, symbol: "forward.end.fill", prominent: true, intent: WorkoutSkipRestIntent(sessionId: sessionId, renderSeq: state.seq))
       }
     } else if state.hasCurrent && state.canLog && state.restPausedSeconds == nil {
-      PressButton(label: state.doneLabel, symbol: "checkmark", prominent: true, intent: WorkoutSetDoneIntent(sessionId: sessionId, renderSeq: state.seq))
+      HStack(spacing: 8) {
+        if state.canUndo { UndoButton(state: state, sessionId: sessionId) }
+        PressButton(label: state.doneLabel, symbol: "checkmark", prominent: true, intent: WorkoutSetDoneIntent(sessionId: sessionId, renderSeq: state.seq))
+      }
+    } else if state.canUndo && state.restPausedSeconds == nil {
+      UndoButton(state: state, sessionId: sessionId)
     }
   }
 }

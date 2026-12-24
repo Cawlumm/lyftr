@@ -23,9 +23,9 @@ export function startActivitySample(): (() => void) | null {
     const { isHydrated, session, startSession } = useWorkoutSession.getState()
     if (seeded || !isHydrated) return
     seeded = true
-    if (session) return
     // Nobody is signed in, so no unit is known: the pictures are taken in kilograms.
     useSettingsStore.getState().assumeUnit('kg')
+    if (session) return
     startSession('Push day', [
       lift(1, 'Bench press', 4, 176.4, 8, 120),
       lift(2, 'Incline dumbbell press with a pause at the bottom', 3, 55, 10),

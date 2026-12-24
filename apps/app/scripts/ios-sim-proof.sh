@@ -7,10 +7,12 @@ set -uo pipefail
 
 APP="$1"
 OUT="$2"
-BUNDLE_ID="local.lyftr.app"
-DEVICE_NAME="${SIM_DEVICE:-iPhone 17 Pro}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# The one place the id is written is app.json; a new id must not need a change here.
+BUNDLE_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["expo"]["ios"]["bundleIdentifier"])' "$HERE/../app.json")"
+DEVICE_NAME="${SIM_DEVICE:-iPhone 17 Pro}"
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 
 shot() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" >/dev/null 2>&1 && echo "shot $1" || echo "shot $1 FAILED"; }
 
@@ -77,75 +79,89 @@ flow() {
   { printf 'appId: %s\n---\n' "$BUNDLE_ID"; printf '%s\n' "$@"; } > "$OUT/flow-$name.yaml"
   (cd "$OUT" && maestro --device "$UDID" test "flow-$name.yaml" > "maestro-$name.log" 2>&1) && echo "maestro $name ok" || echo "maestro $name FAILED (see maestro-$name.log)"
 }
-WAKE='- pressKey: home'
-press() { printf -- '- tapOn:\n    text: "%s"\n    optional: true\n- waitForAnimationToEnd:\n    timeout: 3000\n' "$1"; }
+# A picture from inside a flow, by its full path: Maestro's own folder for them is not the artefact.
+pic() { printf -- '- takeScreenshot:\n    path: "%s/%s"\n' "$OUT" "$1"; }
+# The lock screen, awake, whatever was showing: the side button twice would be the same.
+LOCKED='- pressKey: lock
+- pressKey: home'
+PAUSE='- waitForAnimationToEnd:
+    timeout: 1500'
 
-# 1. Between sets, app alive behind the lock: island, then the lock screen and its buttons.
+# Where the activity's buttons are now. A tap by text misses: inside the activity the system
+# reports positions in the activity's own coordinates (ios-sim-locate.py).
+locate() {
+  maestro --device "$UDID" hierarchy > "$OUT/hierarchy-$1.json" 2> "$OUT/hierarchy-$1.err" || true
+  python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-$1.json" > "$OUT/buttons-$1.tsv" || true
+  echo "buttons $1:"; cat "$OUT/buttons-$1.tsv"
+}
+# A tap on the button whose label starts with $2, where `locate $1` saw it. No such button: a
+# line in the log and no tap, never a tap somewhere else.
+press() {
+  local at
+  at="$(awk -F'\t' -v label="$2" 'index($1, label) == 1 { print $2 "," $3; exit }' "$OUT/buttons-$1.tsv" 2>/dev/null)"
+  if [ -z "$at" ]; then echo "NO BUTTON '$2' in layout $1" | tee -a "$OUT/missing-buttons.txt" >&2; printf -- '- waitForAnimationToEnd:\n    timeout: 500\n'; return; fi
+  printf -- '- tapOn:\n    point: "%s"\n%s\n' "$at" "$PAUSE"
+}
+running() { xcrun simctl spawn "$UDID" launchctl list | grep "$BUNDLE_ID" > "$OUT/process-$1.txt" || echo "no app process" > "$OUT/process-$1.txt"; echo "process $1: $(cat "$OUT/process-$1.txt")"; }
+
+# 1. Between sets: the island, then the lock screen as it first comes.
 flow a-between-sets \
   '- pressKey: home' \
-  '- takeScreenshot: 02-island-compact-between-sets' \
+  "$(pic 02-island-compact-between-sets)" \
   '- longPressOn:' '    point: "50%,3%"' \
-  '- takeScreenshot: 03-island-expanded-between-sets' \
+  "$(pic 03-island-expanded-between-sets)" \
   '- pressKey: home' \
-  '- pressKey: lock' \
-  "$WAKE" \
-  '- takeScreenshot: 04-lock-first-time' \
-  "$(press 'Allow')" \
-  '- takeScreenshot: 05-lock-between-sets-light'
-maestro --device "$UDID" hierarchy > "$OUT/lock-hierarchy.json" 2>"$OUT/lock-hierarchy.err" || true
-flow b-press-done \
-  "$WAKE" \
-  "$(press 'Done')" \
-  '- takeScreenshot: 06-lock-resting-after-done' \
-  "$(press '\\+30 s')" \
-  '- takeScreenshot: 07-lock-resting-after-more-rest'
-state 02-pressed-app-alive
+  "$LOCKED" \
+  "$(pic 04-lock-first-time)" \
+  '- tapOn:' '    text: "Allow"' '    optional: true' \
+  "$PAUSE" \
+  "$(pic 05-lock-between-sets)"
+locate lifting
 
-# 2. The same with the app's process gone: only native can answer the press.
+# 2. "Done" on the locked screen, the app alive behind it.
+flow b-done "$LOCKED" "$(press lifting 'Done')" "$(pic 06-lock-after-done)"
+state 02-done-app-alive
+locate resting
+
+# 3. The app's process is gone: only native can answer. More rest, then skip.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 sleep 2
-flow c-press-app-killed \
-  "$WAKE" \
-  '- takeScreenshot: 08-lock-app-killed-before-press' \
-  "$(press 'Skip')" \
-  '- takeScreenshot: 09-lock-app-killed-after-skip' \
-  "$(press 'Done')" \
-  '- takeScreenshot: 10-lock-app-killed-after-done'
-xcrun simctl spawn "$UDID" launchctl list | grep "$BUNDLE_ID" > "$OUT/process-after-killed-press.txt" || echo "no app process after the press" > "$OUT/process-after-killed-press.txt"
-state 03-pressed-app-killed
+running before-killed-presses
+flow c-killed-rest "$LOCKED" "$(pic 07-lock-killed-resting)" \
+  "$(press resting '+')" "$(pic 08-lock-killed-more-rest)" \
+  "$(press resting 'Skip')" "$(pic 09-lock-killed-skipped)"
+running after-killed-presses
+state 03-rest-presses-app-killed
+locate lifting-with-undo
 
-# 3. The app comes back: it must take the presses in, once, and native must forget them.
-xcrun simctl launch "$UDID" "$BUNDLE_ID"
-sleep 12
-state 04-app-back
+# 4. Still without the app on screen: done, then the wrong tap taken back.
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
+sleep 2
+flow d-killed-done-undo "$LOCKED" \
+  "$(press lifting-with-undo 'Done')" "$(pic 10-lock-killed-done)" \
+  "$(press resting 'Undo')" "$(pic 11-lock-killed-undone)"
+running after-killed-done-undo
+state 04-done-undo-app-killed
+
+# 5. The app comes back: it must take the presses in, once, and native must forget them. And again.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
-sleep 12
-state 05-app-restarted-again
+sleep 15
+state 05-app-back
+shot 12-app-after
+xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+xcrun simctl launch "$UDID" "$BUNDLE_ID"
+sleep 15
+state 06-app-restarted-again
 
-# 4. Dark, and the island while resting. The app's own tick (a link only this proof build knows) starts a rest.
+# 6. Dark.
 xcrun simctl ui "$UDID" appearance dark || true
-xcrun simctl openurl "$UDID" "lyftr://activity-sample/tick" || true
-sleep 4
-flow d-dark \
-  "$WAKE" \
-  '- takeScreenshot: 11-lock-resting-dark' \
-  '- swipe:' '    start: "50%,98%"' '    end: "50%,40%"' '    duration: 300' \
-  '- pressKey: home' \
-  '- takeScreenshot: 12-island-compact-resting' \
-  '- longPressOn:' '    point: "50%,3%"' \
-  '- takeScreenshot: 13-island-expanded-resting'
-state 06-after-app-tick
+flow e-dark "$LOCKED" "$(pic 13-lock-dark)" \
+  '- pressKey: home' '- pressKey: home' "$(pic 14-island-compact-dark)" \
+  '- longPressOn:' '    point: "50%,3%"' "$(pic 15-island-expanded-dark)"
 
-# 5. Spanish: every word on the activity comes from the app's catalogue.
-xcrun simctl terminate "$UDID" "$BUNDLE_ID"
-xcrun simctl launch "$UDID" "$BUNDLE_ID" -AppleLanguages "(es)" -AppleLocale es_ES
-sleep 12
-flow e-spanish \
-  '- pressKey: home' \
-  '- pressKey: lock' \
-  "$WAKE" \
-  '- takeScreenshot: 14-lock-spanish'
+# Pictures Maestro put somewhere else after all.
+find "$HOME/.maestro" "$PWD" -name '[0-9][0-9]-*.png' -newer "$OUT/devices.txt" -not -path "$OUT/*" -exec cp {} "$OUT/" \; 2>/dev/null || true
 
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true

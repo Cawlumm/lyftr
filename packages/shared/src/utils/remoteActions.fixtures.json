@@ -41,9 +41,11 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -93,6 +95,18 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
     "rest": {
      "rest_id": "session-1:5:set_done:rest",
      "ends_at": 1800000121000,
@@ -101,6 +115,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -144,6 +159,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r0",
      "ends_at": 1800000050000,
@@ -152,6 +168,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -191,9 +208,22 @@
     },
     "upcoming": [],
     "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    },
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -227,9 +257,11 @@
     },
     "upcoming": [],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -261,9 +293,22 @@
     "current": null,
     "upcoming": [],
     "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    },
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -307,9 +352,11 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -359,9 +406,11 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -405,6 +454,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r0",
      "ends_at": 1800000120000,
@@ -413,6 +463,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -452,6 +503,18 @@
     },
     "upcoming": [],
     "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a2",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 2 of 3",
+      "position_short": "2/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
     "rest": {
      "rest_id": "session-1:5:set_done:rest",
      "ends_at": 1800000210000,
@@ -460,6 +523,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -503,6 +567,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -511,6 +576,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -561,6 +627,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000090000,
@@ -569,6 +636,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -612,6 +680,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -620,6 +689,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -670,6 +740,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000040000,
@@ -678,6 +749,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -721,6 +793,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -729,6 +802,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -779,6 +853,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000040000,
@@ -787,6 +862,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -830,6 +906,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -838,6 +915,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -888,6 +966,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -896,6 +975,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -939,6 +1019,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -947,6 +1028,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -997,6 +1079,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -1005,6 +1088,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -1048,6 +1132,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": null,
@@ -1057,6 +1142,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -1107,6 +1193,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": null,
@@ -1116,6 +1203,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -1159,6 +1247,7 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": {
      "rest_id": "r1",
      "ends_at": 1800000060000,
@@ -1167,6 +1256,7 @@
     },
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -1216,9 +1306,11 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -1262,9 +1354,11 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",
@@ -1314,9 +1408,516 @@
      }
     ],
     "open_beyond": 0,
+    "last_done": null,
     "rest": null,
     "rest_step_sec": 30,
     "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "undo puts the set back in front and ends the rest its tick started",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": {
+     "rest_id": "session-1:5:set_done:rest",
+     "ends_at": 1800000121000,
+     "duration_sec": 120,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:6:undo",
+    "seq": 6,
+    "kind": "undo",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000003000,
+    "log_id": "session-1:5:set_done"
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 7,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a1",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 1 of 3",
+     "position_short": "1/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a2",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 2 of 3",
+      "position_short": "2/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     },
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "undo leaves a rest that follows another set",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": {
+     "rest_id": "r9",
+     "ends_at": 1800000060000,
+     "duration_sec": 60,
+     "after_set_uid": "zz"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:6:undo",
+    "seq": 6,
+    "kind": "undo",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000003000,
+    "log_id": "session-1:5:set_done"
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 7,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a1",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 1 of 3",
+     "position_short": "1/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a2",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 2 of 3",
+      "position_short": "2/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     },
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": {
+     "rest_id": "r9",
+     "ends_at": 1800000060000,
+     "duration_sec": 60,
+     "after_set_uid": "zz"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "undo for a tick that is not the latest changes nothing",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": {
+     "rest_id": "session-1:5:set_done:rest",
+     "ends_at": 1800000121000,
+     "duration_sec": 120,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:6:undo",
+    "seq": 6,
+    "kind": "undo",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000003000,
+    "log_id": "something-else"
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 7,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:5:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": {
+     "rest_id": "session-1:5:set_done:rest",
+     "ends_at": 1800000121000,
+     "duration_sec": 120,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "undo with nothing to take back changes nothing",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": {
+     "rest_id": "session-1:5:set_done:rest",
+     "ends_at": 1800000121000,
+     "duration_sec": 120,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:6:undo",
+    "seq": 6,
+    "kind": "undo",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000003000,
+    "log_id": "session-1:5:set_done"
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 7,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": {
+     "rest_id": "session-1:5:set_done:rest",
+     "ends_at": 1800000121000,
+     "duration_sec": 120,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
      "done": "Done",
      "add_rest": "+30 s",
      "skip_rest": "Skip",

@@ -13,6 +13,8 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
   // Never goes back, also not when a workout ends: an action id must not come twice.
   let seq = published?.seq ?? 0
   const events: string[] = []
+  // When the last "done" was taken: a press within half a second after it is dropped.
+  let doneAt: number | null = null
   const model = {
     get snapshot() { return snapshot },
     get log() { return log },
@@ -21,11 +23,15 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
     press(kind: RemoteAction['kind'], sessionId: string, renderSeq: number, at: number): boolean {
       if (!snapshot || snapshot.finished || snapshot.session_id !== sessionId || snapshot.seq !== renderSeq) return false
       if (at > snapshot.started_at + HOURS_8) return false
+      if (doneAt != null && at >= doneAt && at - doneAt < 500) return false
       const base = { id: remoteActionId(sessionId, renderSeq, kind), seq: renderSeq, session_id: sessionId, base_rev: snapshot.rev, at }
       let action: RemoteAction
       if (kind === 'set_done') {
         if (!snapshot.current?.can_log) return false
         action = { ...base, kind, set_uid: snapshot.current.set_uid }
+      } else if (kind === 'undo') {
+        if (!snapshot.last_done) return false
+        action = { ...base, kind, log_id: snapshot.last_done.log_id }
       } else {
         const rest = snapshot.rest
         if (!rest || rest.ends_at == null || rest.ends_at <= at) return false
@@ -34,6 +40,7 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
       log = [...log, action]
       events.push('append')
       snapshot = patchSnapshot(snapshot, action)
+      if (kind === 'set_done') doneAt = at
       seq = snapshot.seq
       events.push('update')
       return true

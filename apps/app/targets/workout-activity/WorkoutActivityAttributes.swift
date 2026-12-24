@@ -19,10 +19,13 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
     public var canLog: Bool
     /// Sets still to do when no set is in front: the app has to be opened to go on.
     public var moreToDo: Bool
+    /// A tick can be taken back.
+    public var canUndo: Bool
     public var restId: String?
     public var restEndsAt: Date?
     public var restStartsAt: Date?
     public var restPausedSeconds: Int?
+    public var undoLabel: String
     public var doneLabel: String
     public var addRestLabel: String
     public var skipRestLabel: String
@@ -35,8 +38,8 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
 
     public init(
       seq: Int, hasCurrent: Bool, title: String, detail: String, position: String, positionShort: String,
-      canLog: Bool, moreToDo: Bool, restId: String?, restEndsAt: Date?, restStartsAt: Date?, restPausedSeconds: Int?,
-      doneLabel: String, addRestLabel: String, skipRestLabel: String, restLabel: String, restOverLabel: String,
+      canLog: Bool, moreToDo: Bool, canUndo: Bool, restId: String?, restEndsAt: Date?, restStartsAt: Date?, restPausedSeconds: Int?,
+      undoLabel: String, doneLabel: String, addRestLabel: String, skipRestLabel: String, restLabel: String, restOverLabel: String,
       pausedLabel: String, nextLabel: String, openToContinueLabel: String, allDoneLabel: String
     ) {
       self.seq = seq
@@ -47,10 +50,12 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
       self.positionShort = positionShort
       self.canLog = canLog
       self.moreToDo = moreToDo
+      self.canUndo = canUndo
       self.restId = restId
       self.restEndsAt = restEndsAt
       self.restStartsAt = restStartsAt
       self.restPausedSeconds = restPausedSeconds
+      self.undoLabel = undoLabel
       self.doneLabel = doneLabel
       self.addRestLabel = addRestLabel
       self.skipRestLabel = skipRestLabel

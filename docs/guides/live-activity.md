@@ -3,7 +3,7 @@
 **The rule: native only writes a press down and redraws; JavaScript alone changes the workout.**
 
 The running workout shows on the iPhone's lock screen and in the Dynamic Island, with buttons: set
-done, more rest, skip rest. A button may be pressed while the app's JavaScript is not running (the
+done, undo, more rest, skip rest. A button may be pressed while the app's JavaScript is not running (the
 phone is locked, the app was closed), so the button's own code cannot be allowed to change the
 workout, and the workout cannot be allowed to miss the press.
 
@@ -35,6 +35,15 @@ else, and never publish without taking the log in first.
 The snapshot and the sync are for the phone only, so they are not in the package's index: import
 them from `@lyftr/shared/src/activity`, and only from a file that has a `.web.ts` twin. The web
 export carries the reducer (the session store uses it) and nothing else of this.
+
+**Undo** takes back the latest tick, and only that one: the action names the tick (`log_id`), and
+both sides drop it when another tick or a removed set has come since. One step back, not two: the
+set an undo put back stays in front (`front_uid` in the session) until the next tick, and while it
+is there no earlier tick is offered. The order of the sets behind must not depend on whether a rest
+is on, because native keeps the order it was given through a tick and an undo (`projectSnapshot`).
+
+A press within half a second after an accepted "done" is dropped (`ActivityStore.settleMs`): the
+buttons change under the finger with the redraw, and that second press was not meant.
 
 "Done" is drawn only where `can_log` is true: where a tick made without looking would be a set the
 finished workout keeps (`canLogBlind`). It logs the planned numbers.
@@ -96,6 +105,8 @@ make a widget target and prebuild breaks.
 - `packages/shared/src/utils/remoteActions.fixtures.json`: one press on one snapshot and what
   native must show next. Jest runs it through `patchSnapshot`, the macOS job through
   `SnapshotPatch.swift`. Change the rule on one side and the other goes red.
+- `apps/app/src/lib/workoutActivity.silent.test.ts`: with no native half (Android, Expo Go, iOS 16,
+  the web) nothing is started and nothing listens.
 - `apps/app/modules/workout-activity/tests/ActivityStoreTests.swift`: the native log itself (same
   press twice, stale button, publish racing a press, the line on disk before the redraw). Runs on
   the macOS job only; nothing on Linux compiles Swift.
@@ -111,6 +122,12 @@ and the kept state as the artefact `ios-sim-proof`. No signing, no Apple account
 The proof build sets `EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1`, which makes the app start a made-up
 workout at launch and tick a set when `lyftr://activity-sample/tick` is opened
 (`src/lib/workoutActivitySample.ts`). No other build sets it.
+
+The script reads the bundle id from `app.json` and finds each button's place on the screen from
+`maestro hierarchy` (`ios-sim-locate.py`): inside a Live Activity the system reports positions in
+the activity's own coordinates, so a tap by text lands somewhere else. The id is written nowhere
+else in what this feature added (the extension's is relative, `.workout-activity`), and
+`workoutActivity.guard.test.ts` keeps it so.
 
 ## What a simulator cannot say
 

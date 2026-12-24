@@ -30,6 +30,7 @@ export interface SnapshotTarget {
 }
 
 export interface SnapshotLabels {
+  undo: string
   done: string
   add_rest: string
   skip_rest: string
@@ -53,6 +54,8 @@ export interface ActivitySnapshot {
   upcoming: SnapshotTarget[]
   /** Sets still to do after the ones listed: with none in front, whether the app has to be opened to go on. */
   open_beyond: number
+  /** The latest tick, and its set as it would stand in front again: what "undo" takes back. */
+  last_done: { log_id: string; target: SnapshotTarget } | null
   rest: RunningRest | null
   /** Seconds a press on "more rest" adds. */
   rest_step_sec: number
@@ -106,8 +109,44 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
   if (!session?.client_id) return null
   let rows = session.exercises
   const targets: SnapshotTarget[] = []
-  // While resting, the next set is the one after the set the rest follows.
-  let at = nextTarget(rows, rest ? findSetByUid(rows, rest.after_set_uid) : null)
+  const describe = (exercises: types.ActiveSessionExercise[], here: At, open: types.ActiveSessionSet): SnapshotTarget => {
+    const ex = exercises[here.exIdx]
+    const done = exercises.map((r, i) => (i !== here.exIdx ? r : { ...r, sets: r.sets.map((s, j) => (j === here.setIdx ? { ...s, completed: true } : s)) }))
+    return {
+      set_uid: open.uid ?? '',
+      title: format.title(ex),
+      detail: format.detail(ex, open),
+      position: format.position(ex, here.setIdx),
+      position_short: format.positionShort(ex, here.setIdx),
+      rest_after_sec: Math.round(format.restAfter(done, here.exIdx, here.setIdx)),
+      // Judged as the set stands now; JavaScript draws again whenever anything about it changes.
+      can_log: !!open.uid && format.canLog(session, ex, open),
+    }
+  }
+  // The latest tick, if its set is still there and still done.
+  const lastId = session.logged?.[session.logged.length - 1]
+  let last_done: ActivitySnapshot['last_done'] = null
+  let lastAt: At | null = null
+  if (lastId) {
+    for (let i = 0; i < rows.length && !last_done; i++) {
+      const j = rows[i].sets.findIndex((s) => s.completed && s.log_id === lastId)
+      if (j < 0) continue
+      const open = { ...rows[i].sets[j], completed: false }
+      const before = rows.map((r, k) => (k !== i ? r : { ...r, sets: r.sets.map((s, n) => (n === j ? open : s)) }))
+      lastAt = { exIdx: i, setIdx: j }
+      last_done = { log_id: lastId, target: describe(before, lastAt, open) }
+    }
+  }
+  // A set an undo put back in front stays there. Else the next set is the one after the set the rest
+  // follows, or after the latest tick; with neither, the first open one. Native keeps the order it
+  // was given through a tick and an undo, so the order here must not depend on a rest being on.
+  const found = findSetByUid(rows, session.front_uid)
+  const front = found && !rows[found.exIdx].sets[found.setIdx].completed ? found : null
+  // One step back, not two: with an undone set in front, the tick before it is not offered.
+  if (front) last_done = null
+  let at = front
+    ? front
+    : nextTarget(rows, (rest && findSetByUid(rows, rest.after_set_uid)) ?? lastAt)
   let beyond = 0
   while (at) {
     // Past what native is given, the sets are only counted.
@@ -118,20 +157,9 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
       at = beyond < 500 ? nextTarget(rows, at) : null
       continue
     }
-    const ex = rows[at.exIdx]
-    const set = ex.sets[at.setIdx]
     const here = at
-    const done = rows.map((r, i) => (i !== here.exIdx ? r : { ...r, sets: r.sets.map((s, j) => (j === here.setIdx ? { ...s, completed: true } : s)) }))
-    targets.push({
-      set_uid: set.uid ?? '',
-      title: format.title(ex),
-      detail: format.detail(ex, set),
-      position: format.position(ex, at.setIdx),
-      position_short: format.positionShort(ex, at.setIdx),
-      rest_after_sec: Math.round(format.restAfter(done, at.exIdx, at.setIdx)),
-      // Judged as the set stands now; JavaScript draws again whenever anything about it changes.
-      can_log: !!set.uid && format.canLog(session, ex, set),
-    })
+    targets.push(describe(rows, here, rows[here.exIdx].sets[here.setIdx]))
+    const done = rows.map((r, i) => (i !== here.exIdx ? r : { ...r, sets: r.sets.map((x, j) => (j === here.setIdx ? { ...x, completed: true } : x)) }))
     rows = done
     at = nextTarget(rows, at)
   }
@@ -145,6 +173,7 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
     current: targets[0] ?? null,
     upcoming: targets.slice(1),
     open_beyond: beyond,
+    last_done,
     // Native reads whole numbers.
     rest: rest && {
       ...rest,
@@ -168,7 +197,7 @@ export function canLogBlind(session: types.ActiveSession, ex: types.ActiveSessio
 }
 
 /** Seconds one press on "more rest" outside the app adds. */
-export const REMOTE_REST_STEP_SEC = 30
+export const REMOTE_REST_STEP_SEC = 15
 
 // The app's own formatting for a snapshot. `unit` is the unit to show ('' while unknown).
 export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs }): SnapshotFormat {
@@ -197,6 +226,7 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
     canLog: (session, ex, set) => canLogBlind(session, ex, set, opts.unitKnown),
     restAfter: (exercises, exIdx, setIdx) => restAfterSet(exercises, exIdx, setIdx, opts.prefs),
     labels: {
+      undo: t('common.undo') as string,
       done: t('workouts.activity.done') as string,
       add_rest: t('workouts.activity.addRest', { seconds: formatNumber(REMOTE_REST_STEP_SEC, { decimals: 0 }) }) as string,
       skip_rest: t('workouts.rest.skip') as string,
@@ -230,9 +260,23 @@ export function patchSnapshot(snapshot: NativeSnapshot, action: RemoteAction): N
     const [current = null, ...upcoming] = snapshot.upcoming
     return {
       ...next, current, upcoming,
+      last_done: { log_id: action.id, target: done },
       rest: done.rest_after_sec > 0
         ? { rest_id: restIdAfter(action.id), ends_at: action.at + done.rest_after_sec * 1000, duration_sec: done.rest_after_sec, after_set_uid: done.set_uid }
         : null,
+    }
+  }
+  if (action.kind === 'undo') {
+    const last = snapshot.last_done
+    if (!last || last.log_id !== action.log_id) return next
+    const behind = snapshot.current ? [snapshot.current, ...snapshot.upcoming] : snapshot.upcoming
+    return {
+      ...next,
+      current: last.target,
+      upcoming: behind.slice(0, SNAPSHOT_UPCOMING),
+      open_beyond: snapshot.open_beyond + Math.max(0, behind.length - SNAPSHOT_UPCOMING),
+      last_done: null,
+      rest: snapshot.rest && snapshot.rest.after_set_uid === last.target.set_uid ? null : snapshot.rest,
     }
   }
   const rest = snapshot.rest

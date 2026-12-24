@@ -13,11 +13,11 @@ enum WorkoutActivityDriver {
     let state = WorkoutActivityAttributes.ContentState(
       seq: s.drawnSeq, hasCurrent: target != nil, title: target?.title ?? s.name, detail: target?.detail ?? "",
       position: target?.position ?? "", positionShort: target?.position_short ?? "",
-      canLog: target?.can_log ?? false, moreToDo: s.open_beyond > 0,
+      canLog: target?.can_log ?? false, moreToDo: s.open_beyond > 0, canUndo: s.last_done != nil,
       restId: s.rest?.rest_id, restEndsAt: ends,
       restStartsAt: ends.map { $0.addingTimeInterval(-Double(s.rest?.duration_sec ?? 0)) },
       restPausedSeconds: s.rest?.paused_remaining_ms.map { Int(($0 + 999) / 1000) },
-      doneLabel: s.labels.done, addRestLabel: s.labels.add_rest, skipRestLabel: s.labels.skip_rest,
+      undoLabel: s.labels.undo, doneLabel: s.labels.done, addRestLabel: s.labels.add_rest, skipRestLabel: s.labels.skip_rest,
       restLabel: s.labels.rest, restOverLabel: s.labels.rest_over, pausedLabel: s.labels.paused,
       nextLabel: s.labels.next, openToContinueLabel: s.labels.open_to_continue, allDoneLabel: s.labels.all_done)
     // Stale at the end of the rest: the picture turns to "rest over" by itself, with the app asleep.

@@ -8,6 +8,10 @@ public actor ActivityStore {
 
   static let eightHoursMs: Int64 = 8 * 3600 * 1000
 
+  /// After a "done" the buttons change under the finger; a press this soon after it is dropped.
+
+  static let settleMs: Int64 = 500
+
   private let directory: URL
   private let now: @Sendable () -> Date
   private let redraw: Redraw
@@ -16,6 +20,8 @@ public actor ActivityStore {
   // Never goes back, also not when a workout ends: an action id is made from it and must not come twice.
   private var seq: Int = 0
   private var loaded = false
+  /// When the last "done" was taken: the button that lands under the same finger right after it is not meant.
+  private var doneAt: Int64?
   private var drawing: Task<Void, Never>?
 
   public init(directory: URL, now: @escaping @Sendable () -> Date = { Date() }, redraw: @escaping Redraw) {
@@ -119,6 +125,10 @@ public actor ActivityStore {
   public func press(kind: String, sessionId: String, renderSeq: Int) async -> Bool {
     load()
     let at = Int64((now().timeIntervalSince1970 * 1000).rounded())
+    if let doneAt, at >= doneAt, at - doneAt < Self.settleMs {
+      await draw()
+      return false
+    }
     guard let action = makeAction(kind: kind, sessionId: sessionId, renderSeq: renderSeq, at: at), let shown = snapshot else {
       await draw()
       return false
@@ -128,6 +138,7 @@ public actor ActivityStore {
       return false
     }
     snapshot = SnapshotPatch.apply(action, to: shown)
+    if kind == RemoteAction.setDone { doneAt = at }
     saveSnapshot()
     await draw()
     return true
@@ -139,7 +150,7 @@ public actor ActivityStore {
     guard at <= shown.started_at + Self.eightHoursMs else { return nil }
     var action = RemoteAction(
       id: SnapshotPatch.actionId(sessionId: sessionId, renderSeq: renderSeq, kind: kind), seq: renderSeq, kind: kind,
-      session_id: sessionId, set_uid: nil, rest_id: nil, delta_sec: nil, base_rev: shown.rev, at: at)
+      session_id: sessionId, set_uid: nil, rest_id: nil, delta_sec: nil, log_id: nil, base_rev: shown.rev, at: at)
     switch kind {
     case RemoteAction.setDone:
       guard let target = shown.current, target.can_log else { return nil }
@@ -148,6 +159,9 @@ public actor ActivityStore {
       guard let rest = shown.rest, rest.ends_at != nil, !SnapshotPatch.restIsOver(rest, at: at) else { return nil }
       action.rest_id = rest.rest_id
       if kind == RemoteAction.restAdd { action.delta_sec = shown.rest_step_sec }
+    case RemoteAction.undo:
+      guard let last = shown.last_done else { return nil }
+      action.log_id = last.log_id
     default:
       return nil
     }

@@ -14,6 +14,8 @@ export type RemoteAction =
   | { id: string; seq: number; kind: 'set_done'; session_id: string; set_uid: string; base_rev: number; at: number }
   | { id: string; seq: number; kind: 'rest_add'; session_id: string; rest_id: string; delta_sec: number; base_rev: number; at: number }
   | { id: string; seq: number; kind: 'rest_skip'; session_id: string; rest_id: string; base_rev: number; at: number }
+  /** Takes back the tick that carries `log_id`: a wrong press, undone where it was made. */
+  | { id: string; seq: number; kind: 'undo'; session_id: string; log_id: string; base_rev: number; at: number }
 
 /** The rest that is on. `ends_at` is an instant (epoch ms), null while paused. */
 export interface RunningRest {
@@ -86,7 +88,29 @@ export function tickSet(session: types.ActiveSession, exIdx: number, setIdx: num
     }),
   }))
   const logged = [...(Array.isArray(session.logged) ? session.logged : []).filter((id) => id !== logId), logId]
-  return { ...session, exercises, logged }
+  const { front_uid: _was, ...rest } = session
+  return { ...rest, exercises, logged }
+}
+
+// Takes one tick back, found by its log id wherever the set now is. Null when no done set carries it.
+export function untickSet(session: types.ActiveSession, logId: string): { session: types.ActiveSession; uid: string | undefined } | null {
+  let uid: string | undefined
+  let found = false
+  const exercises = session.exercises.map((ex) => {
+    if (!ex.sets.some((s) => s.completed && s.log_id === logId)) return ex
+    return {
+      ...ex,
+      sets: ex.sets.map((s) => {
+        if (!s.completed || s.log_id !== logId) return s
+        found = true
+        uid = s.uid
+        const { log_id: _old, done_at: _at, ...plain } = s
+        return { ...plain, completed: false }
+      }),
+    }
+  })
+  if (!found) return null
+  return { session: { ...session, exercises, logged: (Array.isArray(session.logged) ? session.logged : []).filter((id) => id !== logId) }, uid }
 }
 
 export interface RestPrefs { rest_enabled?: boolean; rest_seconds_default?: number }
@@ -139,6 +163,17 @@ export function applyRemoteActions(
         rest = null
         const seconds = nextOpenExercise(session.exercises) < 0 ? 0 : deps.restAfter(session, action.set_uid)
         if (seconds > 0) rest = { rest_id: restIdAfter(action.id), ends_at: action.at + seconds * 1000, duration_sec: seconds, after_set_uid: action.set_uid }
+      }
+    } else if (action.kind === 'undo') {
+      // Only the latest tick can be taken back, as on the screen that offered it: after another
+      // tick the press is void, on both sides.
+      const latest = session.logged?.[session.logged.length - 1]
+      const back = latest === action.log_id ? untickSet(session, action.log_id) : null
+      if (!back) outcome = 'target_gone'
+      else {
+        session = { ...back.session, ...(back.uid && { front_uid: back.uid }) }
+        // The rest that tick started goes with it; one that follows another set stays.
+        if (rest && rest.after_set_uid === back.uid) rest = null
       }
     } else if (!rest || rest.rest_id !== action.rest_id || (rest.ends_at != null && rest.ends_at <= action.at)) {
       outcome = 'rest_gone'

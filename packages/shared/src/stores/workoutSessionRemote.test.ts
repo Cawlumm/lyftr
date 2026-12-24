@@ -278,6 +278,8 @@ describe('property: taps in the app and outside it, in any order', () => {
       // What must be true at the end, kept apart from the code under test: which sets are done.
       const expected = new Map<string, boolean>(uids(useStore.getState().session).map((u) => [u!, false]))
       const counted = new Set<string>()
+      // The ticks that stand, oldest first, as the model knows them.
+      let ticks: { uid: string; id: string }[] = []
       const pressed: RemoteAction[] = []
       const store = () => useStore.getState()
       const sets = () => store().session!.exercises.flatMap((e, i) => e.sets.map((s, j) => ({ s, i, j })))
@@ -285,7 +287,14 @@ describe('property: taps in the app and outside it, in any order', () => {
       const expectPress = (a: RemoteAction) => {
         if (counted.has(a.id)) return
         counted.add(a.id)
-        if (a.kind === 'set_done' && expected.get(a.set_uid) === false) expected.set(a.set_uid, true)
+        if (a.kind === 'set_done' && expected.get(a.set_uid) === false) {
+          expected.set(a.set_uid, true)
+          ticks.push({ uid: a.set_uid, id: a.id })
+        } else if (a.kind === 'undo') {
+          // Only the latest tick can be taken back.
+          const latest = ticks[ticks.length - 1]
+          if (latest && latest.id === a.log_id) { expected.set(latest.uid, false); ticks.pop() }
+        }
       }
       let now = Date.now()
 
@@ -294,7 +303,7 @@ describe('property: taps in the app and outside it, in any order', () => {
         const what = r.int(12)
         if (what < 4 && native.snapshot) {
           const before = native.log.length
-          native.press(r.pick(['set_done', 'set_done', 'set_done', 'rest_add', 'rest_skip'] as const), sid, native.snapshot.seq, now)
+          native.press(r.pick(['set_done', 'set_done', 'set_done', 'set_done', 'rest_add', 'rest_skip', 'undo'] as const), sid, native.snapshot.seq, now)
           pressed.push(...native.log.slice(before))
         } else if (what < 6) {
           const { s, i, j } = r.pick(sets())
@@ -305,6 +314,9 @@ describe('property: taps in the app and outside it, in any order', () => {
           if (fresh?.uid === s.uid) {
             store().completeSet(i, j)
             expected.set(s.uid!, !fresh.completed)
+            const now = store().session!.exercises[i].sets[j]
+            ticks = ticks.filter((x) => x.uid !== s.uid)
+            if (now.completed) ticks.push({ uid: s.uid!, id: now.log_id! })
             if (!fresh.completed) {
               store().clearRest()
               const seconds = restAfterSet(store().session!.exercises, i, j, prefs)
@@ -319,10 +331,13 @@ describe('property: taps in the app and outside it, in any order', () => {
           expected.set(added.uid!, false)
         } else if (what === 7) {
           await glue.sync()
+          pressed.forEach(expectPress)
           const open = sets().filter((x) => !x.s.completed && store().session!.exercises[x.i].sets.length > 1)
           if (open.length) {
             const { s, i, j } = r.pick(open)
             store().removeSet(i, j)
+            // A removal is the latest thing done now: no tick before it can be taken back from outside.
+            ticks.push({ uid: '', id: 'a removal' })
             expected.delete(s.uid!)
           }
         } else if (what === 8) {
@@ -333,7 +348,8 @@ describe('property: taps in the app and outside it, in any order', () => {
           // The log is read again, whole, in any order: JavaScript had already taken some of it in.
           const read = [...pressed, ...native.log].sort(() => r.next() - 0.5)
           await store().absorbRemote(read, { restAfter })
-          read.forEach(expectPress)
+          // The model takes them in the order they were pressed, as the reducer does.
+          pressed.filter((x) => read.includes(x)).forEach(expectPress)
         } else if (what === 10) {
           // The app is killed and started again; sometimes before it could tell native anything.
           glue.stop()

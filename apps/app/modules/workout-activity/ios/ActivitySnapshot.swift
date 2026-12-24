@@ -15,6 +15,11 @@ public struct ActivityTarget: Codable, Equatable, Sendable {
   public var can_log: Bool
 }
 
+public struct ActivityLastDone: Codable, Equatable, Sendable {
+  public var log_id: String
+  public var target: ActivityTarget
+}
+
 public struct ActivityRest: Codable, Equatable, Sendable {
   public var rest_id: String
   /// Epoch milliseconds; nil while paused.
@@ -25,6 +30,7 @@ public struct ActivityRest: Codable, Equatable, Sendable {
 }
 
 public struct ActivityLabels: Codable, Equatable, Sendable {
+  public var undo: String
   public var done: String
   public var add_rest: String
   public var skip_rest: String
@@ -50,6 +56,8 @@ public struct ActivitySnapshot: Codable, Equatable, Sendable {
   public var upcoming: [ActivityTarget]
   /// Sets still to do after the ones listed here.
   public var open_beyond: Int
+  /// The latest tick and its set as it would stand in front again: what "undo" takes back.
+  public var last_done: ActivityLastDone?
   public var rest: ActivityRest?
   public var rest_step_sec: Int
   public var labels: ActivityLabels
@@ -65,6 +73,7 @@ public struct RemoteAction: Codable, Equatable, Sendable {
   public var set_uid: String?
   public var rest_id: String?
   public var delta_sec: Int?
+  public var log_id: String?
   public var base_rev: Int
   /// Epoch milliseconds.
   public var at: Int64
@@ -72,4 +81,8 @@ public struct RemoteAction: Codable, Equatable, Sendable {
   public static let setDone = "set_done"
   public static let restAdd = "rest_add"
   public static let restSkip = "rest_skip"
+  public static let undo = "undo"
+
+  /// How many sets native keeps behind the one in front (SNAPSHOT_UPCOMING in the TypeScript).
+  public static let upcomingKept = 8
 }

@@ -226,7 +226,7 @@ describe('applyRemoteActions: a press outside the app counts once', () => {
 describe('what native is given to draw', () => {
   it('names the next sets in the order the app walks them, with what a tick of each would start', () => {
     const snapshot = projectSnapshot(start(), 3, format)!
-    expect(snapshot).toMatchObject({ schema: 1, session_id: SID, rev: 3, finished: false, started_at: T0, rest: null, rest_step_sec: 30 })
+    expect(snapshot).toMatchObject({ schema: 1, session_id: SID, rev: 3, finished: false, started_at: T0, rest: null, rest_step_sec: 15 })
     expect([snapshot.current!, ...snapshot.upcoming].map((x) => x.set_uid)).toEqual(['a1', 'a2', 'a3', 'b1', 'b2', 'b3'])
     expect(snapshot.current).toMatchObject({ title: 'Lift 1', detail: '45.4 kg × 8', rest_after_sec: 120, can_log: true })
     expect(snapshot.current!.position).toBe('workouts.activity.setOf {"n":"1","total":"3"}')
@@ -281,6 +281,37 @@ describe('what native is given to draw', () => {
     }
   })
 
+  it('undo takes back the tick it names, once: the set is open and in front again, its rest gone, and a replay changes nothing', () => {
+    const tickAt = (n: number, uid = 'a1'): RemoteAction => ({ id: remoteActionId(SID, n, 'set_done'), seq: n, kind: 'set_done', session_id: SID, set_uid: uid, base_rev: 1, at: T0 + n * 1000 })
+    const ticked = run(start(), [tickAt(1)])
+    const tick = remoteActionId(SID, 1, 'set_done')
+    const undo: RemoteAction = { id: remoteActionId(SID, 2, 'undo'), seq: 2, kind: 'undo', session_id: SID, log_id: tick, base_rev: 1, at: T0 + 5000 }
+    const back = run(ticked.state, [undo])
+    expect(back.outcomes).toEqual([{ id: undo.id, outcome: 'applied' }])
+    const set = setOf(back.state, 'a1')
+    expect({ completed: set.completed, log_id: set.log_id, done_at: set.done_at }).toEqual({ completed: false, log_id: undefined, done_at: undefined })
+    expect(back.state.session!.logged).toEqual([])
+    expect(back.state.rest).toBeNull()
+    expect(back.state.session!.front_uid).toBe('a1')
+    expect(projectSnapshot(back.state, 1, format)).toMatchObject({ current: { set_uid: 'a1' }, last_done: null })
+    // The same line again, and the tick it took back again: nothing moves.
+    const again = run(back.state, [undo, tickAt(1)])
+    expect(again.outcomes.map((o) => o.outcome)).toEqual(['duplicate', 'duplicate'])
+    expect(again.state.session).toEqual(back.state.session)
+    // A tick that is not there any more.
+    const gone: RemoteAction = { ...undo, id: remoteActionId(SID, 3, 'undo'), seq: 3 }
+    expect(run(back.state, [gone]).outcomes).toEqual([{ id: gone.id, outcome: 'target_gone' }])
+    // Only the latest tick: after another one the press is void.
+    const two = run(ticked.state, [tickAt(5, 'a2')])
+    const late: RemoteAction = { ...undo, id: remoteActionId(SID, 6, 'undo'), seq: 6 }
+    expect(run(two.state, [late]).outcomes).toEqual([{ id: late.id, outcome: 'target_gone' }])
+    expect(setOf(run(two.state, [late]).state, 'a1').completed).toBe(true)
+    // The next tick, here or outside, lets the order be the usual one again.
+    const next = run(back.state, [tickAt(4)])
+    expect(next.state.session!.front_uid).toBeUndefined()
+    expect(projectSnapshot(next.state, 1, format)).toMatchObject({ current: { set_uid: 'a2' }, last_done: { log_id: remoteActionId(SID, 4, 'set_done'), target: { set_uid: 'a1' } } })
+  })
+
   it('15. can_log is false for a timed set with no duration, a set with a running stopwatch, and while the unit question is pending', () => {
     const timed = anExercise(1, [aSet('t1', { target_reps: 0, target_weight: 0 })], { exercise: { id: 1, name: 'Plank', tracking_type: 'time' } as ActiveSessionExercise['exercise'] })
     expect(canLogBlind(aSession([timed]), timed, timed.sets[0], true)).toBe(false)
@@ -313,6 +344,9 @@ describe('the native log, as a model', () => {
     const native = nativeModel(published())
     expect(native.press('set_done', SID, 1, T0 + 1000)).toBe(true)
     expect(native.press('set_done', SID, 1, T0 + 1001)).toBe(false)
+    // The button that came under the finger with the redraw is not meant: nothing within half a second.
+    expect(native.press('rest_skip', SID, native.snapshot!.seq, T0 + 1400)).toBe(false)
+    expect(native.log).toHaveLength(1)
     expect(native.log).toHaveLength(1)
     expect(native.snapshot!.current!.set_uid).toBe('a2')
   })
@@ -386,10 +420,13 @@ describe('13. property: any interleaving of local ticks and remote actions, with
         const what = r.int(10)
         if (what < 4) {
           const seen = native.log.length
-          native.press(r.pick(['set_done', 'set_done', 'rest_add', 'rest_skip'] as const), SID, native.snapshot!.seq - (r.int(6) === 0 ? 1 : 0), now)
+          native.press(r.pick(['set_done', 'set_done', 'set_done', 'rest_add', 'rest_skip', 'undo'] as const), SID, native.snapshot!.seq - (r.int(6) === 0 ? 1 : 0), now)
           everPressed.push(...native.log.slice(seen))
         } else if (what < 6) {
-          // A tick in the app: any open set.
+          // A tick in the app: any open set. The app takes the log in before anyone can touch a set
+          // (createActivitySync never publishes without it), so native never has an older line to
+          // lay over a newer picture.
+          state = run(state, native.log).state
           const open = state.session!.exercises.flatMap((e, i) => e.sets.map((s, j) => ({ s, i, j }))).filter((x) => !x.s.completed)
           if (open.length) {
             const { s, i, j } = r.pick(open)
@@ -422,7 +459,8 @@ describe('13. property: any interleaving of local ticks and remote actions, with
       native.publishNow(projectSnapshot(state, 1, format)!, last.ackedSeq)
       check()
       // None lost: every press that was written down names a set that is now done.
-      for (const a of everPressed) if (a.kind === 'set_done') expect({ seed, uid: a.set_uid, done: setOf(state, a.set_uid).completed }).toEqual({ seed, uid: a.set_uid, done: true })
+      const undone = new Set(everPressed.map((a) => (a.kind === 'undo' ? a.log_id : '')))
+      for (const a of everPressed) if (a.kind === 'set_done' && !undone.has(a.id)) expect({ seed, uid: a.set_uid, done: setOf(state, a.set_uid).completed }).toEqual({ seed, uid: a.set_uid, done: true })
       // Both agree: with the log empty, native shows exactly what the session gives.
       expect(native.log).toEqual([])
       const drawn = projectSnapshot(state, 1, format)!

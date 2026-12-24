@@ -26,14 +26,14 @@ func check(_ ok: Bool, _ what: String) {
 }
 
 let t0: Int64 = 1_800_000_000_000
-let labels = ActivityLabels(done: "Done", add_rest: "+30 s", skip_rest: "Skip", rest: "Rest", rest_over: "Rest over", paused: "Paused", next: "Next", open_to_continue: "Open", all_done: "All done")
+let labels = ActivityLabels(undo: "Undo", done: "Done", add_rest: "+30 s", skip_rest: "Skip", rest: "Rest", rest_over: "Rest over", paused: "Paused", next: "Next", open_to_continue: "Open", all_done: "All done")
 func target(_ uid: String, rest: Int = 120, canLog: Bool = true) -> ActivityTarget {
   ActivityTarget(set_uid: uid, title: "Bench press", detail: "80 kg × 8", position: "Set 1 of 3", position_short: "1/3", rest_after_sec: rest, can_log: canLog)
 }
 func published(session: String = "s1", finished: Bool = false, canLog: Bool = true) -> ActivitySnapshot {
   ActivitySnapshot(
     schema: 1, session_id: session, rev: 1, seq: nil, finished: finished, started_at: t0, name: "Push",
-    current: target("a1", canLog: canLog), upcoming: [target("a2"), target("a3", rest: 0)], open_beyond: 0, rest: nil, rest_step_sec: 30, labels: labels)
+    current: target("a1", canLog: canLog), upcoming: [target("a2"), target("a3", rest: 0)], open_beyond: 0, last_done: nil, rest: nil, rest_step_sec: 30, labels: labels)
 }
 
 final class Clock: @unchecked Sendable { var ms: Int64 = t0 + 1000 }
@@ -89,6 +89,29 @@ struct ActivityStoreTests {
       check(now.current?.set_uid == "a2" && now.rest?.after_set_uid == "a1" && now.rest?.ends_at == clock.ms + 120_000, "16. the snapshot moved on once, with the rest of the set done")
       check(now.rest?.rest_id == "s1:\(seq):set_done:rest", "16. the rest is named after the press")
       check(drawn.last == now, "16. what was drawn is what is kept")
+    }
+
+    // A wrong press is taken back where it was made, once.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      let first = await s.current()!.drawnSeq
+      let early = await s.press(kind: "undo", sessionId: "s1", renderSeq: first)
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: first)
+      let second = await s.current()!.drawnSeq
+      // The button that came under the finger with the redraw: not meant, not taken.
+      clock.ms += 300
+      let slipped = await s.press(kind: "undo", sessionId: "s1", renderSeq: second)
+      check(!slipped && lines(dir) == 1, "a press within half a second after a done is dropped")
+      clock.ms += 300
+      let undone = await s.press(kind: "undo", sessionId: "s1", renderSeq: second)
+      let now = await s.current()!
+      let again = await s.press(kind: "undo", sessionId: "s1", renderSeq: now.drawnSeq)
+      let log = await s.actions()
+      check(!early && undone && !again && lines(dir) == 2, "undo: nothing to take back before a tick, one line after it, none for a second undo")
+      check(log.last?.kind == "undo" && log.last?.log_id == "s1:\(first):set_done", "undo: the line names the tick it takes back")
+      check(now.current?.set_uid == "a1" && now.upcoming.first?.set_uid == "a2" && now.rest == nil && now.last_done == nil, "undo: the set is in front again and its rest is gone")
     }
 
     // 17. A stale render_seq, a finished snapshot, another session_id, past 8 h: no line.
