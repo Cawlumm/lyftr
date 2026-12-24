@@ -121,6 +121,50 @@ struct ActivityStoreTests {
       check(now.current?.set_uid == "a1" && now.upcoming.first?.set_uid == "a2" && now.rest == nil && now.last_done == nil, "undo: the set is in front again and its rest is gone")
     }
 
+    // 21. The rest has run out and nothing redrew the card: its buttons are still there and still
+    // mean something. No set is logged by any of it.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: await s.current()!.drawnSeq)
+      let ends = clock.ms + 120_000
+      // Five seconds after the end: more rest starts a rest of that length from the press.
+      clock.ms = ends + 5000
+      let more = await s.press(kind: "rest_add", sessionId: "s1", renderSeq: await s.current()!.drawnSeq)
+      var now = await s.current()!
+      let log = await s.actions()
+      check(more && lines(dir) == 2, "21. more rest five seconds after the end is written down")
+      check(now.rest?.ends_at == ends + 5000 + 30_000 && now.rest?.duration_sec == 30 && now.rest?.after_set_uid == "a1", "21. and starts a rest of that length from the press")
+      check(log.last?.kind == "rest_add" && log.last?.set_uid == "a1" && log.last?.delta_sec == 30, "21. the line names the set the rest follows")
+      check(log.last?.rest_ends_at == ends && log.last?.rest_duration_sec == 120, "21. and the rest as it was at the press")
+      // The old button again, before the redraw: refused, never counted twice.
+      let old = await s.press(kind: "rest_add", sessionId: "s1", renderSeq: now.drawnSeq - 1)
+      check(!old && lines(dir) == 2, "21. more rest on the button of the card before is refused")
+      // More rest again on the new card, at once: the buttons did not move, so it counts.
+      clock.ms += 200
+      let again = await s.press(kind: "rest_add", sessionId: "s1", renderSeq: now.drawnSeq)
+      now = await s.current()!
+      check(again && now.rest?.ends_at == ends + 5000 + 60_000 && now.rest?.duration_sec == 60, "21. more rest twice in a row adds twice")
+      // That rest runs out too. Skip ends it; the tap that follows lands where "done" came up.
+      clock.ms = ends + 5000 + 60_000 + 5000
+      let skipped = await s.press(kind: "rest_skip", sessionId: "s1", renderSeq: now.drawnSeq)
+      now = await s.current()!
+      check(skipped && now.rest == nil && now.current?.set_uid == "a2", "21. skip five seconds after the end ends the rest")
+      clock.ms += 150
+      let slipped = await s.press(kind: "set_done", sessionId: "s1", renderSeq: now.drawnSeq)
+      clock.ms += 150
+      let second = await s.press(kind: "rest_skip", sessionId: "s1", renderSeq: now.drawnSeq)
+      let after = await s.current()!
+      let kinds = await s.actions().map { $0.kind }
+      check(!slipped && !second && after.current?.set_uid == "a2", "21. a second tap right after a skip is dropped: no set is logged")
+      check(kinds == ["set_done", "rest_add", "rest_add", "rest_skip"] && lines(dir) == 4, "21. one tick in the log, the one that was meant")
+      // Half a second on, "done" is meant again.
+      clock.ms += 400
+      let meant = await s.press(kind: "set_done", sessionId: "s1", renderSeq: after.drawnSeq)
+      check(meant, "21. after the half second the button counts again")
+    }
+
     // 17. A stale render_seq, a finished snapshot, another session_id, past 8 h: no line.
     do {
       let dir = scratch(), clock = Clock(), drawn = Drawn()

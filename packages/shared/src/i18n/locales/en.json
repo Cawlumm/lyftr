@@ -1496,6 +1496,8 @@
       "nextLine": "Next: {{what}}",
       "restUntil": "Rest until {{time}}",
       "hold": "hold",
+      "holdSeconds": "{{n}} s",
+      "holdMinutes": "{{m}}m{{s}}",
       "reps": "reps",
       "sets": "sets",
       "noSetSince": "No set since {{time}}",

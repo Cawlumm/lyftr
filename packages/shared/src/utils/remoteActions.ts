@@ -12,7 +12,11 @@ import { nextOpenExercise } from './workoutSets'
 
 export type RemoteAction =
   | { id: string; seq: number; kind: 'set_done'; session_id: string; set_uid: string; base_rev: number; at: number }
-  | { id: string; seq: number; kind: 'rest_add'; session_id: string; rest_id: string; delta_sec: number; base_rev: number; at: number }
+  /**
+   * `set_uid` is the set the rest follows, `rest_ends_at` and `rest_duration_sec` the rest as it
+   * was at the press: the app drops a rest that has run out, so it may be gone when this is read.
+   */
+  | { id: string; seq: number; kind: 'rest_add'; session_id: string; rest_id: string; delta_sec: number; set_uid?: string; rest_ends_at?: number; rest_duration_sec?: number; base_rev: number; at: number }
   | { id: string; seq: number; kind: 'rest_skip'; session_id: string; rest_id: string; base_rev: number; at: number }
   /** Takes back the tick that carries `log_id`: a wrong press, undone where it was made. */
   | { id: string; seq: number; kind: 'undo'; session_id: string; log_id: string; base_rev: number; at: number }
@@ -175,17 +179,53 @@ export function applyRemoteActions(
         // The rest that tick started goes with it; one that follows another set stays.
         if (rest && rest.after_set_uid === back.uid) rest = null
       }
-    } else if (!rest || rest.rest_id !== action.rest_id || (rest.ends_at != null && rest.ends_at <= action.at)) {
-      outcome = 'rest_gone'
-    } else if (action.kind === 'rest_skip') {
-      rest = null
     } else {
-      rest = adjustedRest(rest, action.delta_sec, action.at)
+      const pressed = restAfterPress(rest, action, latestTickUid(session))
+      if (pressed.applied) rest = pressed.rest
+      else outcome = 'rest_gone'
     }
     session = { ...session, applied_actions: [...applied, action.id], remote_seq: Math.max(session.remote_seq ?? 0, action.seq) }
     outcomes.push({ id: action.id, outcome })
   }
   return { state: { session, rest }, outcomes, ackedSeq }
+}
+
+// The set of the latest tick, as "undo" would take it back: none while a set an undo put back
+// stands in front. projectSnapshot's `last_done` names the same set.
+export function latestTickUid(session: types.ActiveSession): string | undefined {
+  const front = findSetByUid(session.exercises, session.front_uid)
+  if (front && !session.exercises[front.exIdx].sets[front.setIdx].completed) return undefined
+  const lastId = session.logged?.[session.logged.length - 1]
+  if (!lastId) return undefined
+  for (const ex of session.exercises) {
+    const set = (ex.sets ?? []).find((s) => s.completed && s.log_id === lastId)
+    if (set) return set.uid
+  }
+  return undefined
+}
+
+// What "more rest" and "skip" do to the rest, the one rule for the reducer here and for the
+// snapshot native patches (SnapshotPatch.swift is the same). The buttons stay on the card after
+// the rest has run out, until something redraws it, so they mean something on both sides of the
+// end: "skip" ends the rest, "more rest" after the end starts one of that length from the press.
+// A press for another rest than the one that is on changes nothing. With no rest on (the app drops
+// one that ran out), "more rest" counts only after the set of the latest tick, and from the rest
+// the press wrote down: pressed while that rest still ran, it gives the end the card showed.
+export function restAfterPress(
+  rest: RunningRest | null,
+  action: Extract<RemoteAction, { kind: 'rest_add' | 'rest_skip' }>,
+  latestUid: string | undefined,
+): { rest: RunningRest | null; applied: boolean } {
+  if (rest && rest.rest_id !== action.rest_id) return { rest, applied: false }
+  if (action.kind === 'rest_skip') return { rest: null, applied: rest != null }
+  const follows = rest ? rest.after_set_uid : action.set_uid != null && action.set_uid === latestUid ? action.set_uid : undefined
+  if (!follows) return { rest, applied: false }
+  const was: RunningRest | null = rest ?? (action.rest_ends_at != null && action.rest_duration_sec != null
+    ? { rest_id: action.rest_id, ends_at: action.rest_ends_at, duration_sec: action.rest_duration_sec, after_set_uid: follows }
+    : null)
+  if (was && !(was.ends_at != null && was.ends_at <= action.at)) return { rest: adjustedRest(was, action.delta_sec, action.at), applied: true }
+  if (!(action.delta_sec > 0)) return { rest, applied: false }
+  return { rest: { rest_id: action.rest_id, ends_at: action.at + action.delta_sec * 1000, duration_sec: action.delta_sec, after_set_uid: follows }, applied: true }
 }
 
 // More or less rest, as the app's own buttons give it: the end never moves before `now`, and a

@@ -112,6 +112,10 @@ public struct RemoteAction: Codable, Equatable, Sendable {
   public var base_rev: Int
   /// Epoch milliseconds.
   public var at: Int64
+  /// "More rest" only: the rest as it was at the press (its end in epoch milliseconds, its
+  /// length), so the app can count from it even when it has dropped that rest since.
+  public var rest_ends_at: Int64? = nil
+  public var rest_duration_sec: Int? = nil
 
   public static let setDone = "set_done"
   public static let restAdd = "rest_add"

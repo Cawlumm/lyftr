@@ -8,8 +8,10 @@ public actor ActivityStore {
 
   static let eightHoursMs: Int64 = 8 * 3600 * 1000
 
-  /// After a "done" the buttons change under the finger; a press this soon after it is dropped.
-
+  /// After a "done", a "skip" or an "undo" the buttons change under the finger; a press this soon
+  /// after one is dropped. "More rest" leaves the buttons where they are, so it does not start
+  /// the half second; a second press counts once the card has been redrawn (the old button's
+  /// render_seq is refused, never counted twice).
   static let settleMs: Int64 = 500
 
   private let directory: URL
@@ -20,8 +22,8 @@ public actor ActivityStore {
   // Never goes back, also not when a workout ends: an action id is made from it and must not come twice.
   private var seq: Int = 0
   private var loaded = false
-  /// When the last "done" was taken: the button that lands under the same finger right after it is not meant.
-  private var doneAt: Int64?
+  /// When the last press that changes the buttons was taken: the button that lands under the same finger right after it is not meant.
+  private var settledAt: Int64?
   private var drawing: Task<Void, Never>?
 
   public init(directory: URL, now: @escaping @Sendable () -> Date = { Date() }, redraw: @escaping Redraw) {
@@ -125,7 +127,7 @@ public actor ActivityStore {
   public func press(kind: String, sessionId: String, renderSeq: Int) async -> Bool {
     load()
     let at = Int64((now().timeIntervalSince1970 * 1000).rounded())
-    if let doneAt, at >= doneAt, at - doneAt < Self.settleMs {
+    if let settledAt, at >= settledAt, at - settledAt < Self.settleMs {
       await draw()
       return false
     }
@@ -138,9 +140,14 @@ public actor ActivityStore {
       return false
     }
     snapshot = SnapshotPatch.apply(action, to: shown)
-    if kind == RemoteAction.setDone { doneAt = at }
+    let moves = kind != RemoteAction.restAdd
+    if moves { settledAt = at }
     saveSnapshot()
     await draw()
+    // The half second counts from when the new buttons were handed to the system, not from the
+    // press: a slow redraw must not let the next tap through. (That the card is on screen by
+    // then is not known; this narrows the gap, it does not close it.)
+    if moves { settledAt = max(at, Int64((now().timeIntervalSince1970 * 1000).rounded())) }
     return true
   }
 
@@ -156,9 +163,16 @@ public actor ActivityStore {
       guard let target = shown.current, target.can_log else { return nil }
       action.set_uid = target.set_uid
     case RemoteAction.restAdd, RemoteAction.restSkip:
-      guard let rest = shown.rest, rest.ends_at != nil, !SnapshotPatch.restIsOver(rest, at: at) else { return nil }
+      // Also after the rest has run out: the buttons are still on the card until it is redrawn.
+      guard let rest = shown.rest, rest.ends_at != nil else { return nil }
       action.rest_id = rest.rest_id
-      if kind == RemoteAction.restAdd { action.delta_sec = shown.rest_step_sec }
+      if kind == RemoteAction.restAdd {
+        action.delta_sec = shown.rest_step_sec
+        // The set the rest follows: the app may have dropped the rest by the time it reads this.
+        action.set_uid = rest.after_set_uid
+        action.rest_ends_at = rest.ends_at
+        action.rest_duration_sec = rest.duration_sec
+      }
     case RemoteAction.undo:
       guard let last = shown.last_done else { return nil }
       action.log_id = last.log_id

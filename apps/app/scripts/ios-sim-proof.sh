@@ -108,6 +108,11 @@ OPEN='- runFlow:
 fail() { echo "FAIL: $*" | tee -a "$OUT/failures.txt" >&2; }
 # The state file $1 must hold the text $2.
 expect() { grep -q -- "$2" "$OUT/state-$1/summary.txt" 2>/dev/null || fail "state $1: expected '$2' ($3)"; }
+# The state file $1 must be there and must not hold the text $2.
+refuse() {
+  [ -s "$OUT/state-$1/summary.txt" ] || { fail "state $1: no summary ($3)"; return; }
+  if grep -q -- "$2" "$OUT/state-$1/summary.txt"; then fail "state $1: must not hold '$2' ($3)"; fi
+}
 
 # Where the activity's buttons are now. A tap by text misses: inside the activity the system
 # reports positions in the activity's own coordinates (ios-sim-locate.py).
@@ -229,6 +234,72 @@ state 08-app-restarted-again
 expect 08-app-restarted-again 'sets done 2,' 'nothing counted twice after a second restart'
 
 xcrun simctl ui "$UDID" appearance dark || true
+
+# 6b. On a later card the system asks again ("Do you want to continue to allow Live Activities?")
+# and offers "Always Allow". Answered here, so the pictures after it show the card alone.
+flow h-continue '- pressKey: home' '- pressKey: home' \
+  '- openLink: "lyftr://workouts/active?activity-sample=lifting"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" "$(pic 17-lock-second-card)"
+locate second-card
+allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-second-card.json" --text 'Always Allow')"
+if [ -n "$allow" ]; then
+  echo "Always Allow at $allow (second card)" | tee -a "$OUT/allow.txt"
+  flow h-always-allow "$LOCKED" '- tapOn:' "    point: \"$allow\"" "$PAUSE" "$(pic 18-lock-after-always-allow)"
+else
+  echo "no 'Always Allow' on the second card either" | tee -a "$OUT/allow.txt"
+fi
+
+# 6c. The rest has run out, the app is stopped, nothing has redrawn the card: "+15 s" and "Skip"
+# are still on it and must mean something. A 60 s rest, because the system does not redraw that
+# one for about a minute after its end. No set may be logged by any of it.
+late_press() {
+  local what="$1" name="rest-60" snapshot ends now
+  flow "late-$what-open" '- pressKey: home' '- pressKey: home' \
+    "- openLink: \"lyftr://workouts/active?activity-sample=$name\"" "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
+  xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
+  state "45-late-$what-app-stopped"
+  expect "45-late-$what-app-stopped" 'sets done 3,' 'the fixture has three sets done'
+  snapshot="$OUT/state-45-late-$what-app-stopped/native/activity-snapshot.json"
+  ends="$(python3 -c 'import json,sys; print(int(((json.load(open(sys.argv[1])).get("rest") or {}).get("ends_at") or 0) // 1000))' "$snapshot" 2>/dev/null || echo 0)"
+  now="$(date +%s)"
+  if [ "${ends:-0}" -le "$now" ]; then
+    fail "late $what: no running rest when the app was stopped (ends $ends, now $now)"
+  else
+    locate "late-$what"
+    now="$(date +%s)"
+    [ "$now" -lt $((ends + 5)) ] && sleep $((ends + 5 - now))
+    shot "45-late-$what-before"
+    echo "late $what: flow started $(( $(date +%s) - ends )) s after the end of the rest" | tee -a "$OUT/rest-end-timing.txt"
+    if [ "$what" = add ]; then
+      flow "late-add" "$LOCKED" "$(press "late-add" la-add "$ADD")" "$(pic 46-late-add-after)"
+    else
+      # A fast double tap: the second lands where "Set 4 done" comes up.
+      at="$(point "late-skip" la-skip "$SKIP")"
+      if [ -z "$at" ]; then
+        fail "no button la-skip for the late double tap"
+      else
+        flow "late-skip" "$LOCKED" '- doubleTapOn:' "    point: \"$at\"" "$PAUSE" "$(pic 46-late-skip-after)"
+      fi
+    fi
+    echo "late $what: flow over $(( $(date +%s) - ends )) s after the end of the rest" | tee -a "$OUT/rest-end-timing.txt"
+    state "46-late-$what-pressed"
+    expect "46-late-$what-pressed" 'sets done 3,' "late $what logs no set"
+    # The app is stopped: a set logged from the card would be a line in native's log.
+    refuse "46-late-$what-pressed" '"kind":"set_done"' "late $what writes no tick into the log"
+    if [ "$what" = add ]; then
+      expect "46-late-$what-pressed" 'rest_add' 'the late +15 s was written down'
+    else
+      expect "46-late-$what-pressed" 'rest_skip' 'the late skip was written down'
+    fi
+  fi
+  xcrun simctl launch "$UDID" "$BUNDLE_ID"
+  sleep 15
+  state "47-late-$what-app-back"
+  expect "47-late-$what-app-back" 'sets done 3,' "late $what: still no set after the app is back"
+  expect "47-late-$what-app-back" 'native: 0 line(s) in the log' "late $what: the app took the press in"
+  expect "47-late-$what-app-back" "actions taken in:.*rest_$what" "late $what: the app has the press among those it took in"
+}
+late_press add
+late_press skip
 
 # 7. The end of a rest with nobody there: the screen locked, the app stopped, so nothing clears
 # the rest and nothing redraws the card but the system. Pictured 5 s and 60 s after the end: the

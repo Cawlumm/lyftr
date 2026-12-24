@@ -989,7 +989,7 @@
    }
   },
   {
-   "name": "more rest for a rest that is over changes nothing",
+   "name": "more rest after the end starts a rest of that length from the press",
    "snapshot": {
     "schema": 1,
     "session_id": "session-1",
@@ -1046,9 +1046,126 @@
     "kind": "rest_add",
     "session_id": "session-1",
     "base_rev": 2,
-    "at": 1800000060000,
+    "at": 1800000065000,
     "rest_id": "r1",
-    "delta_sec": 30
+    "delta_sec": 30,
+    "set_uid": "a1",
+    "rest_ends_at": 1800000060000,
+    "rest_duration_sec": 60
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": {
+     "rest_id": "r1",
+     "ends_at": 1800000095000,
+     "duration_sec": 30,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "less rest after the end changes nothing",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 5,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": {
+     "rest_id": "r1",
+     "ends_at": 1800000060000,
+     "duration_sec": 60,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:5:rest_add",
+    "seq": 5,
+    "kind": "rest_add",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000065000,
+    "rest_id": "r1",
+    "delta_sec": -30,
+    "set_uid": "a1"
    },
    "expected": {
     "schema": 1,
@@ -1086,6 +1203,632 @@
      "duration_sec": 60,
      "after_set_uid": "a1"
     },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "skip after the end ends the rest",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 5,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": {
+     "rest_id": "r1",
+     "ends_at": 1800000060000,
+     "duration_sec": 60,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:5:rest_skip",
+    "seq": 5,
+    "kind": "rest_skip",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000065000,
+    "rest_id": "r1"
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": null,
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "more rest after the end, the rest already dropped by the app, starts it after the latest tick",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 5,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:5:rest_add",
+    "seq": 5,
+    "kind": "rest_add",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000065000,
+    "rest_id": "r1",
+    "delta_sec": 30,
+    "set_uid": "a1",
+    "rest_ends_at": 1800000060000,
+    "rest_duration_sec": 60
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": {
+     "rest_id": "r1",
+     "ends_at": 1800000095000,
+     "duration_sec": 30,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "more rest pressed while the rest ran, the rest dropped by the app since, gives the end the card showed",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 5,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:5:rest_add",
+    "seq": 5,
+    "kind": "rest_add",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000040000,
+    "rest_id": "r1",
+    "delta_sec": 30,
+    "set_uid": "a1",
+    "rest_ends_at": 1800000060000,
+    "rest_duration_sec": 60
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": {
+     "rest_id": "r1",
+     "ends_at": 1800000090000,
+     "duration_sec": 90,
+     "after_set_uid": "a1"
+    },
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "more rest with no rest on and another set ticked since changes nothing",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 5,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:5:rest_add",
+    "seq": 5,
+    "kind": "rest_add",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000065000,
+    "rest_id": "r1",
+    "delta_sec": 30,
+    "set_uid": "a0",
+    "rest_ends_at": 1800000060000,
+    "rest_duration_sec": 60
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   }
+  },
+  {
+   "name": "more rest with no rest on from a press that names no set changes nothing",
+   "snapshot": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 5,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": null,
+    "rest_step_sec": 30,
+    "labels": {
+     "undo": "Undo",
+     "done": "Done",
+     "add_rest": "+30 s",
+     "skip_rest": "Skip",
+     "rest": "Rest",
+     "rest_over": "Rest over",
+     "paused": "Paused",
+     "next": "Next",
+     "open_to_continue": "Open Lyftr to continue",
+     "all_done": "All sets done"
+    }
+   },
+   "action": {
+    "id": "session-1:5:rest_add",
+    "seq": 5,
+    "kind": "rest_add",
+    "session_id": "session-1",
+    "base_rev": 2,
+    "at": 1800000065000,
+    "rest_id": "r1",
+    "delta_sec": 30
+   },
+   "expected": {
+    "schema": 1,
+    "session_id": "session-1",
+    "rev": 2,
+    "seq": 6,
+    "finished": false,
+    "started_at": 1800000000000,
+    "name": "Push",
+    "current": {
+     "set_uid": "a2",
+     "title": "Bench press",
+     "detail": "80 kg × 8",
+     "position": "Set 2 of 3",
+     "position_short": "2/3",
+     "rest_after_sec": 120,
+     "can_log": true
+    },
+    "upcoming": [
+     {
+      "set_uid": "a3",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 3 of 3",
+      "position_short": "3/3",
+      "rest_after_sec": 0,
+      "can_log": true
+     }
+    ],
+    "open_beyond": 0,
+    "last_done": {
+     "log_id": "session-1:4:set_done",
+     "target": {
+      "set_uid": "a1",
+      "title": "Bench press",
+      "detail": "80 kg × 8",
+      "position": "Set 1 of 3",
+      "position_short": "1/3",
+      "rest_after_sec": 120,
+      "can_log": true
+     }
+    },
+    "rest": null,
     "rest_step_sec": 30,
     "labels": {
      "undo": "Undo",

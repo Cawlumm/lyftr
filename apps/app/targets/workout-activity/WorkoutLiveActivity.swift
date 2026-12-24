@@ -100,15 +100,33 @@ private struct Card {
     return ends.timeIntervalSinceNow >= 3600
   }
 
+  /// Under ten minutes the clock has four figures, not five.
+  var underTenMinutes: Bool {
+    guard let ends = restEnds else { return false }
+    return ends.timeIntervalSinceNow < 600
+  }
+
+  /// The running rest from its start to its end, for the bar that drains; nil when the two are
+  /// not in that order.
+  var restSpan: ClosedRange<Date>? {
+    guard let ends = restEnds, let starts = state.restStartsAt, starts < ends else { return nil }
+    return starts...ends
+  }
+
   var doneLabel: String { state.face?.done ?? state.doneLabel }
-  var marks: String { state.face?.marks ?? "" }
+  /// The bar's sets. With every set done there is no set in front to carry them: one plate a set done.
+  var marks: String {
+    if let marks = state.face?.marks, state.hasCurrent { return marks }
+    guard phase == .allDone, let done = state.setsDone, let count = Int(done) else { return "" }
+    return String(repeating: "b", count: min(max(count, 0), 16))
+  }
   var picture: String { state.hasCurrent ? (state.face?.picture ?? "") : "" }
   var showsDone: Bool { state.hasCurrent && state.canLog && restEnds == nil && state.restPausedSeconds == nil }
 
   /// The whole card in one sentence, for VoiceOver.
   var speech: String {
     switch phase {
-    case .resting, .paused: return "\(restLine). \(side)"
+    case .resting, .paused: return "\(state.title). \(restLine). \(side)"
     case .restOver: return "\(state.restOverLabel). \(state.face?.speech ?? state.title)"
     case .leftOpen: return "\(state.face?.speech ?? state.title) \(leftOpenLine)"
     case .lifting: return state.face?.speech ?? "\(state.title), \(state.position), \(state.detail)"
@@ -125,6 +143,8 @@ private enum Size {
   static let countdown: CGFloat = 60
   static let countdownHours: CGFloat = 44
   static let countdownWidth: CGFloat = 142
+  /// "9:59" and under: four figures. A press on "more rest" redraws the card, so 9:55 + 15 s gets the wide frame.
+  static let countdownNarrowWidth: CGFloat = 112
   static let countdownHoursWidth: CGFloat = 178
   static let picture: CGFloat = 44
   static let topRow: CGFloat = 56
@@ -218,6 +238,21 @@ private struct Countdown: View {
       .minimumScaleFactor(0.7)
       .frame(width: width, alignment: .trailing)
       .contentTransition(reduceMotion ? .identity : .numericText())
+  }
+}
+
+/// The rest as a line that drains by itself: the system moves it, with no redraw, and at the end
+/// of the rest it is empty.
+private struct RestLine: View {
+  let span: ClosedRange<Date>
+  let ink: Ink
+
+  var body: some View {
+    ProgressView(timerInterval: span, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+      .progressViewStyle(.linear)
+      .tint(ink.countdown)
+      .frame(height: 4)
+      .accessibilityHidden(true)
   }
 }
 
@@ -356,7 +391,7 @@ private struct BigNumber: View {
         font: Lettering.number(card.overAnHour ? (tight ? Size.islandHours : Size.countdownHours) : clock),
         width: card.overAnHour
           ? (tight ? Size.islandHoursWidth : Size.countdownHoursWidth)
-          : (tight ? Size.islandCountdownWidth : Size.countdownWidth))
+          : (tight ? Size.islandCountdownWidth : card.underTenMinutes ? Size.countdownNarrowWidth : Size.countdownWidth))
         .foregroundStyle(dimmed ? ink.primary : ink.countdown)
     } else if let seconds = state.restPausedSeconds {
       Text(Card.clock(seconds)).font(Lettering.number(clock)).monospacedDigit().foregroundStyle(ink.quiet).lineLimit(1)
@@ -447,17 +482,35 @@ private struct LockScreenView: View {
         // At the largest sizes there is no bar row, so what comes next stands under the name.
         Words(card: card, ink: ink, line: large && card.restEnds != nil ? card.side : card.under, picture: !plain && !large, large: large)
         Spacer(minLength: 4)
+        // At the largest sizes the line under the name says what comes next, so the word for
+        // what the number is stands before it.
+        if large, card.restEnds != nil {
+          Text(state.restLabel).font(Lettering.text(15)).foregroundStyle(ink.quiet).lineLimit(1)
+        }
         BigNumber(card: card, ink: ink, dimmed: dimmed)
       }
       .frame(height: Size.topRow)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(card.speech)
+      // In the gap under the clock, as wide as it: no height of its own.
+      .overlay(alignment: .bottomTrailing) {
+        if let span = card.restSpan, !large {
+          RestLine(span: span, ink: ink)
+            .frame(width: card.overAnHour ? Size.countdownHoursWidth : card.underTenMinutes ? Size.countdownNarrowWidth : Size.countdownWidth)
+            .offset(y: 4)
+        }
+      }
       // The bar gives its room to the words there: its meaning is in "Set 3 of 4".
       if !large {
         HStack(alignment: .center, spacing: 8) {
           Bar(marks: card.marks, ink: ink, flat: plain, scale: 0.8)
           Spacer(minLength: 4)
-          Text(card.side).font(Lettering.text(Size.line)).foregroundStyle(ink.quiet).lineLimit(1).minimumScaleFactor(0.75)
+          // While resting this is what the person does next: it reads before the small print.
+          if card.restEnds != nil {
+            Text(card.side).font(Lettering.strong(17)).foregroundStyle(ink.primary).lineLimit(1).minimumScaleFactor(0.7)
+          } else {
+            Text(card.side).font(Lettering.text(Size.line)).foregroundStyle(ink.quiet).lineLimit(1).minimumScaleFactor(0.75)
+          }
         }
         .frame(height: Size.barRow)
         .padding(.top, 4)
@@ -494,15 +547,14 @@ struct WorkoutLiveActivity: Widget {
           Bar(marks: card.marks, ink: ink, flat: false, scale: 0.8).padding(.leading, 6)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          Group {
-            if card.restEnds != nil {
-              // The word alone: the length of the rest has no room beside the camera.
-              Text(context.state.restLabel)
-            } else {
-              Text(context.attributes.startedAt, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 64, alignment: .trailing)
+          // The word alone, and the rest draining under it: the length has no room beside the camera.
+          if card.restEnds != nil {
+            VStack(alignment: .trailing, spacing: 3) {
+              Text(context.state.restLabel).font(Lettering.name(15)).foregroundStyle(ink.quiet).lineLimit(1)
+              if let span = card.restSpan { RestLine(span: span, ink: ink).frame(width: 44) }
             }
+            .padding(.trailing, 6)
           }
-          .font(Lettering.name(15)).foregroundStyle(ink.quiet).lineLimit(1).padding(.trailing, 6)
         }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(spacing: Size.islandGap) {
@@ -539,7 +591,7 @@ struct WorkoutLiveActivity: Widget {
             Text(context.state.face?.big ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
           }
           .foregroundStyle(ink.primary)
-          .frame(maxWidth: 52, alignment: .trailing)
+          .frame(maxWidth: 66, alignment: .trailing)
         }
       } minimal: {
         if let ends = card.restEnds {

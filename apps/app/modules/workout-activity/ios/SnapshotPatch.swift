@@ -60,12 +60,36 @@ public enum SnapshotPatch {
       if let rest = snapshot.rest, rest.after_set_uid == last.target.set_uid { next.rest = nil }
       return next
     }
-    guard let rest = snapshot.rest, rest.rest_id == action.rest_id, !restIsOver(rest, at: action.at) else { return next }
+    // "More rest" and "skip": restAfterPress in packages/shared/src/utils/remoteActions.ts is the
+    // same rule. The buttons stay on the card after the rest has run out, until something redraws
+    // it, so they mean something on both sides of the end.
+    guard action.kind == RemoteAction.restAdd || action.kind == RemoteAction.restSkip else { return next }
+    // A press for another rest than the one that is on changes nothing.
+    if let rest = snapshot.rest, rest.rest_id != action.rest_id { return next }
     if action.kind == RemoteAction.restSkip {
       next.rest = nil
-    } else if action.kind == RemoteAction.restAdd {
-      next.rest = adjusted(rest, by: action.delta_sec ?? 0, now: action.at)
+      return next
     }
+    guard let restId = action.rest_id else { return next }
+    let delta = action.delta_sec ?? 0
+    // The set the rest follows. With no rest on (the app drops one that has run out) the press
+    // names it, and it counts only if that set is the latest tick.
+    var follows = snapshot.rest?.after_set_uid
+    if snapshot.rest == nil, let named = action.set_uid, named == snapshot.last_done?.target.set_uid { follows = named }
+    guard let after = follows else { return next }
+    // The rest as it was at the press: the one that is on, else the one the press wrote down.
+    var was = snapshot.rest
+    if was == nil, let ends = action.rest_ends_at, let length = action.rest_duration_sec {
+      was = ActivityRest(rest_id: restId, ends_at: ends, duration_sec: length, after_set_uid: after, paused_remaining_ms: nil)
+    }
+    if let rest = was, !restIsOver(rest, at: action.at) {
+      next.rest = adjusted(rest, by: delta, now: action.at)
+      return next
+    }
+    // Run out: more rest starts one of that length from the press.
+    guard delta > 0 else { return next }
+    next.rest = ActivityRest(
+      rest_id: restId, ends_at: action.at + Int64(delta) * 1000, duration_sec: delta, after_set_uid: after, paused_remaining_ms: nil)
     return next
   }
 }

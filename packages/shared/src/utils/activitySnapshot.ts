@@ -6,7 +6,7 @@ import { distanceUnitLabel, metersToDisplay } from './distance'
 import { formatDuration } from './duration'
 import { formatNumber } from './number'
 import {
-  adjustedRest, findSetByUid, restAfterSet, restIdAfter,
+  findSetByUid, restAfterPress, restAfterSet, restIdAfter,
   type RemoteAction, type RemoteState, type RestPrefs, type RunningRest,
 } from './remoteActions'
 import { groupOf, nextSupersetTarget } from './supersets'
@@ -272,6 +272,14 @@ export function pictureOf(exercise: types.Exercise | undefined): string {
 /** Seconds one press on "more rest" outside the app adds. */
 export const REMOTE_REST_STEP_SEC = 15
 
+// A time to hold, where there is room for a few letters only and a clock form would read as a
+// countdown: "45 s", from a minute on "1m30".
+function holdShort(seconds: number, t: Translate): string {
+  const s = Math.max(0, Math.round(seconds))
+  if (s < 60) return t('workouts.activity.holdSeconds', { n: formatNumber(s, { decimals: 0 }) }) as string
+  return t('workouts.activity.holdMinutes', { m: formatNumber(Math.floor(s / 60), { decimals: 0 }), s: String(s % 60).padStart(2, '0') }) as string
+}
+
 // The app's own formatting for a snapshot. `unit` is the unit to show ('' while unknown).
 export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs }): SnapshotFormat {
   const { t, unit } = opts
@@ -312,7 +320,7 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
       } else if (duration > 0) {
         parts = load
           ? { big: load, unit, small: formatDuration(duration), short: load }
-          : { big: formatDuration(duration), unit: t('workouts.activity.hold') as string, small: '', short: formatDuration(duration) }
+          : { big: formatDuration(duration), unit: t('workouts.activity.hold') as string, small: '', short: holdShort(duration, t) }
       } else if (reps >= 1) {
         parts = load
           ? { big: load, unit, small: `× ${formatNumber(reps, { decimals: 0 })}`, short: `${load}×${formatNumber(reps, { decimals: 0 })}` }
@@ -330,9 +338,11 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
       const second = !!group && exIdx > group.start
       const marks = ex.sets.slice(0, 16).map((s, j) => (j === setIdx ? '>' : !s.completed ? 'o' : s.is_warmup ? 'p' : second ? 'u' : 'b')).join('')
       const name = ex.exercise?.name ?? ''
+      // In a superset the place in it comes first, as the app's own list writes it: "B2".
+      const tag = group ? `${group.letter}${formatNumber(exIdx - group.start + 1, { decimals: 0 })} · ` : ''
       return {
         ...parts,
-        under: last ? (t('workouts.activity.lastSet', numbers) as string) : position,
+        under: tag + (last ? (t('workouts.activity.lastSet', numbers) as string) : position),
         side: after?.exercise?.name ? (t('workouts.activity.then', { name: after.exercise.name }) as string) : '',
         next: t('workouts.activity.nextLine', { what: detail }) as string,
         done: (mine.warmup ? t('workouts.activity.warmupDone', numbers) : t('workouts.activity.setDone', numbers)) as string,
@@ -404,7 +414,5 @@ export function patchSnapshot(snapshot: NativeSnapshot, action: RemoteAction): N
       rest: snapshot.rest && snapshot.rest.after_set_uid === last.target.set_uid ? null : snapshot.rest,
     }
   }
-  const rest = snapshot.rest
-  if (!rest || rest.rest_id !== action.rest_id || (rest.ends_at != null && rest.ends_at <= action.at)) return next
-  return { ...next, rest: action.kind === 'rest_skip' ? null : adjustedRest(rest, action.delta_sec, action.at) }
+  return { ...next, rest: restAfterPress(snapshot.rest, action, snapshot.last_done?.target.set_uid).rest }
 }

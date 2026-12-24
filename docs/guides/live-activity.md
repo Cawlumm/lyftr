@@ -42,8 +42,11 @@ set an undo put back stays in front (`front_uid` in the session) until the next 
 is there no earlier tick is offered. The order of the sets behind must not depend on whether a rest
 is on, because native keeps the order it was given through a tick and an undo (`projectSnapshot`).
 
-A press within half a second after an accepted "done" is dropped (`ActivityStore.settleMs`): the
-buttons change under the finger with the redraw, and that second press was not meant.
+A press within half a second after an accepted "done", "skip" or "undo" is dropped
+(`ActivityStore.settleMs`): the buttons change under the finger with the redraw, and that second
+press was not meant. The half second counts from when the new card was handed to the system.
+"+15 s" leaves the buttons where they are and does not start it; a second "+15 s" counts once the
+card has been redrawn (the old button is refused, never counted twice).
 
 "Done" is drawn only where `can_log` is true: where a tick made without looking would be a set the
 finished workout keeps (`canLogBlind`). It logs the planned numbers.
@@ -172,13 +175,24 @@ fails when a button is missing or a press did not change what the app keeps (the
 rest), so a green run means the presses happened; `failures.txt` in the artefact says what did not.
 
 **The end of a rest.** With the app asleep nothing redraws the card at the end of a rest but the
-system (the stale date), and that redraw can come up to about a minute late: for a 90 s rest it
-was seen between 7 s and 62 s after the end, for a 180 s rest within 8 s. The cause is not proven
-(a minimum of about two minutes between an activity's start and its stale date has been
-reported). So the card must be true without the redraw: the clock is `Text(end, style: .timer)`,
+system (the stale date), and that redraw can come late. Measured in the simulator with the app
+stopped: after a 60 s rest the card turned between 64 s and 166 s after the end, after a 90 s
+rest between 5 s and 61 s, after a 180 s rest within 7 s. That fits a floor of about two minutes
+from the activity's start before the system redraws; it is not proven. So the card must be true without the redraw: the clock is `Text(end, style: .timer)`,
 which counts down to the end and then up from it and never stands on 0:00, and the line under the
 name says when the rest ends ("Rest until 2:24"), which is as true after the end as before. When
-the redraw comes the card turns to "Rest over". The job pictures rests of 60, 90 and 180 s at 5 s
+the redraw comes the card turns to "Rest over". A thin line under the clock drains with the rest
+(`ProgressView(timerInterval:)`, moved by the system) and is empty at its end.
+
+Until that redraw "+15 s" and "Skip" are still on the card, so they mean something after the end
+too: "Skip" ends the rest, "+15 s" starts a rest of 15 s from the press (`restAfterPress` in
+`remoteActions.ts`, the same rule in `SnapshotPatch.swift`, both run through the shared
+fixtures). The app drops a rest that has run out; a late "+15 s" names the set its rest follows,
+and the rest as it was, so the app counts from the same rest the card did, after the latest tick
+only. Known gap: a planned set removed in the app during that rest hides the latest tick, and a
+late "+15 s" is then dropped when the app reads it; no set is touched. "Done", "Skip" and
+"Undo" move the buttons, so a press within half a second after one of them is dropped: a second
+tap on "Skip" must not land on "Set 4 done". The job pictures rests of 60, 90 and 180 s at 5 s
 and 60 s after their end, with the app stopped.
 
 Times of day ("Rest until 2:24", "No set since 14:05") are written by the card, not by the app:

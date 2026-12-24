@@ -150,7 +150,7 @@ describe('applyRemoteActions: a press outside the app counts once', () => {
     expect(state.rest).toEqual({ rest_id: restIdAfter(log[2].id), ends_at: T0 + 300_000 + 120_000, duration_sec: 120, after_set_uid: 'a3' })
   })
 
-  it('8. rest_add on the running rest moves ends_at; on a rest_id that is over or replaced: rest_gone', () => {
+  it('8. rest_add on the running rest moves ends_at; for a rest that was replaced or is not there: rest_gone', () => {
     const rest: RunningRest = { rest_id: 'r1', ends_at: T0 + 60_000, duration_sec: 60, after_set_uid: 'a1' }
     const moved = run(start(plain(), rest), [restAdd('r1', T0 + 10_000)])
     expect(moved.outcomes[0].outcome).toBe('applied')
@@ -158,9 +158,6 @@ describe('applyRemoteActions: a press outside the app counts once', () => {
     // Taking time off never moves the end before the press.
     expect(run(start(plain(), rest), [restAdd('r1', T0 + 50_000, -30)]).state.rest!.ends_at).toBe(T0 + 50_000)
 
-    const over = run(start(plain(), rest), [restAdd('r1', T0 + 60_000)])
-    expect(over.outcomes[0].outcome).toBe('rest_gone')
-    expect(over.state.rest).toEqual(rest)
     const replaced = run(start(plain(), { ...rest, rest_id: 'r2' }), [restAdd('r1', T0 + 10_000)])
     expect(replaced.outcomes[0].outcome).toBe('rest_gone')
     expect(run(start(), [restAdd('r1')]).outcomes[0].outcome).toBe('rest_gone')
@@ -169,7 +166,86 @@ describe('applyRemoteActions: a press outside the app counts once', () => {
     expect(run(start(plain(), paused), [restAdd('r1')]).state.rest).toEqual({ ...paused, duration_sec: 90, paused_remaining_ms: 50_000 })
   })
 
-  it('9. rest_skip then a late rest_add for the same rest: second is rest_gone', () => {
+  it('8b. after the end of the rest the buttons still mean something: more rest starts one from the press, skip ends it, and no set is ticked', () => {
+    const rest: RunningRest = { rest_id: 'r1', ends_at: T0 + 60_000, duration_sec: 60, after_set_uid: 'a1' }
+    // At the very end and five seconds after it.
+    for (const at of [T0 + 60_000, T0 + 65_000]) {
+      const more = run(start(plain(), rest), [restAdd('r1', at)])
+      expect(more.outcomes[0].outcome).toBe('applied')
+      expect(more.state.rest).toEqual({ rest_id: 'r1', ends_at: at + 30_000, duration_sec: 30, after_set_uid: 'a1' })
+      expect(ticked(more.state)).toEqual([])
+    }
+    const skipped = run(start(plain(), rest), [restSkip('r1', T0 + 65_000)])
+    expect(skipped.outcomes[0].outcome).toBe('applied')
+    expect(skipped.state.rest).toBeNull()
+    expect(ticked(skipped.state)).toEqual([])
+    // Less rest after the end is nothing.
+    const less = run(start(plain(), rest), [restAdd('r1', T0 + 65_000, -30)])
+    expect(less.outcomes[0].outcome).toBe('rest_gone')
+    expect(less.state.rest).toEqual(rest)
+    // The same line again changes nothing: the rest is not pushed out twice.
+    const once = restAdd('r1', T0 + 65_000)
+    const twice = run(run(start(plain(), rest), [once]).state, [once])
+    expect(twice.outcomes[0].outcome).toBe('duplicate')
+    expect(twice.state.rest!.ends_at).toBe(T0 + 95_000)
+  })
+
+  it('8c. a late "more rest" read when the app comes back, the rest already dropped for having run out: it starts after the latest tick, and only there', () => {
+    // a1 was ticked from outside; its rest ran out; the app dropped it on its way back.
+    const ticked1 = run(start(), [setDone('a1')])
+    const restId = ticked1.state.rest!.rest_id
+    const back: RemoteState = { session: ticked1.state.session, rest: null }
+    const late = (uid: string | undefined): RemoteAction => {
+      seq += 1
+      return { id: remoteActionId(SID, seq, 'rest_add'), seq, kind: 'rest_add', session_id: SID, rest_id: restId, delta_sec: 30, base_rev: 1, at: T0 + 200_000, ...(uid && { set_uid: uid }) }
+    }
+    const more = run(back, [late('a1')])
+    expect(more.outcomes[0].outcome).toBe('applied')
+    expect(more.state.rest).toEqual({ rest_id: restId, ends_at: T0 + 230_000, duration_sec: 30, after_set_uid: 'a1' })
+    expect(ticked(more.state)).toEqual(['a1'])
+    // What native showed for that press is what the session now gives.
+    const shown = patchSnapshot({ ...projectSnapshot(back, 1, format)!, seq: 9 }, late('a1'))
+    expect(shown.rest).toEqual(projectSnapshot(run(back, [late('a1')]).state, 1, format)!.rest)
+    // A press that names another set, or none (an older build), starts nothing.
+    expect(run(back, [late('a2')]).outcomes[0].outcome).toBe('rest_gone')
+    expect(run(back, [late(undefined)]).state.rest).toBeNull()
+    // Skip with the rest already gone is nothing, on both sides.
+    expect(run(back, [restSkip(restId, T0 + 200_000)]).outcomes[0].outcome).toBe('rest_gone')
+  })
+
+  it('8d. "more rest" pressed while the rest still ran, read after the app dropped that rest: the end is the one the card showed', () => {
+    const ticked1 = run(start(), [setDone('a1')])
+    const was = ticked1.state.rest!
+    const back: RemoteState = { session: ticked1.state.session, rest: null }
+    seq += 1
+    const pressed: RemoteAction = {
+      id: remoteActionId(SID, seq, 'rest_add'), seq, kind: 'rest_add', session_id: SID, rest_id: was.rest_id, delta_sec: 15, base_rev: 1,
+      at: was.ends_at! - 20_000, set_uid: 'a1', rest_ends_at: was.ends_at!, rest_duration_sec: was.duration_sec,
+    }
+    // What native showed at the press, with the rest still on its card.
+    const shown = patchSnapshot({ ...projectSnapshot(ticked1.state, 1, format)!, seq: 9 }, pressed).rest
+    expect(shown).toEqual({ ...was, ends_at: was.ends_at! + 15_000, duration_sec: was.duration_sec + 15 })
+    expect(run(back, [pressed]).state.rest).toEqual(shown)
+    expect(patchSnapshot({ ...projectSnapshot(back, 1, format)!, seq: 9 }, pressed).rest).toEqual(shown)
+    expect(ticked(run(back, [pressed]).state)).toEqual(['a1'])
+  })
+
+  it('9b. a skip inside the app while a "more rest" from the card is still unread: the press read last counts, and no set moves', () => {
+    // Native cannot write a "more rest" after its own skip (no rest on its card). This order
+    // needs a skip in the app in the moment before it reads the log.
+    const ticked1 = run(start(), [setDone('a1')])
+    const was = ticked1.state.rest!
+    seq += 1
+    const pressed: RemoteAction = {
+      id: remoteActionId(SID, seq, 'rest_add'), seq, kind: 'rest_add', session_id: SID, rest_id: was.rest_id, delta_sec: 15, base_rev: 1,
+      at: T0 + 30_000, set_uid: 'a1', rest_ends_at: was.ends_at!, rest_duration_sec: was.duration_sec,
+    }
+    const after = run({ session: ticked1.state.session, rest: null }, [pressed])
+    expect(after.state.rest).toEqual({ ...was, ends_at: was.ends_at! + 15_000, duration_sec: was.duration_sec + 15 })
+    expect(ticked(after.state)).toEqual(['a1'])
+  })
+
+  it('9. rest_skip then a rest_add for the same rest: the rest stays gone', () => {
     const rest: RunningRest = { rest_id: 'r1', ends_at: T0 + 60_000, duration_sec: 60, after_set_uid: 'a1' }
     const { state, outcomes } = run(start(plain(), rest), [restSkip('r1', T0 + 5000), restAdd('r1', T0 + 6000)])
     expect(outcomes.map((o) => o.outcome)).toEqual(['applied', 'rest_gone'])
@@ -315,6 +391,26 @@ describe('what native is given to draw', () => {
     expect(projectSnapshot(next.state, 1, format)).toMatchObject({ current: { set_uid: 'a2' }, last_done: { log_id: remoteActionId(SID, 4, 'set_done'), target: { set_uid: 'a1' } } })
   })
 
+  it('the card: a set in a superset says its place in it first, and a time to hold reads as a length, not a clock', () => {
+    const real = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs })
+    const pair = [
+      anExercise(1, [aSet('a1'), aSet('a2')], { superset_group: 1 }),
+      anExercise(2, [aSet('b1'), aSet('b2')], { superset_group: 1 }),
+      anExercise(3, [aSet('c1'), aSet('c2')]),
+    ]
+    const faces = pair.map((_, i) => real.face!(pair, i, 0, pair[i].sets[0]))
+    expect(faces[0].under.startsWith('A1 · ')).toBe(true)
+    expect(faces[1].under.startsWith('A2 · ')).toBe(true)
+    expect(faces[2].under.startsWith('workouts.activity.setOf')).toBe(true)
+    const hold = (seconds: number) => {
+      const rows = [anExercise(4, [aSet('p1', { target_reps: 0, target_weight: 0, target_duration: seconds })], { exercise: { id: 4, name: 'Plank', tracking_type: 'time' } as ActiveSessionExercise['exercise'] })]
+      return real.face!(rows, 0, 0, rows[0].sets[0])
+    }
+    expect(hold(45).short).toBe('workouts.activity.holdSeconds {"n":"45"}')
+    expect(hold(90).short).toBe('workouts.activity.holdMinutes {"m":"1","s":"30"}')
+    expect(hold(45).big).toBe('0:45')
+  })
+
   it('the card: the number in parts, the bar as letters, the gear by name, and a stale sentence that stays true', () => {
     const real = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs })
     const rows = [
@@ -378,6 +474,28 @@ describe('the native log, as a model', () => {
     expect(native.log).toHaveLength(1)
     expect(native.log).toHaveLength(1)
     expect(native.snapshot!.current!.set_uid).toBe('a2')
+  })
+
+  it('16b. the rest has run out and nothing redrew the card: more rest and skip are taken, a second tap right after a skip is not, and no set is logged', () => {
+    const native = nativeModel(published())
+    native.press('set_done', SID, 1, T0 + 1000)
+    const ends = native.snapshot!.rest!.ends_at!
+    // Five seconds after the end: more rest starts a rest from the press.
+    expect(native.press('rest_add', SID, native.snapshot!.seq, ends + 5000)).toBe(true)
+    expect(native.snapshot!.rest).toMatchObject({ ends_at: ends + 5000 + native.snapshot!.rest_step_sec * 1000, duration_sec: native.snapshot!.rest_step_sec, after_set_uid: 'a1' })
+    expect(native.log[1]).toMatchObject({ kind: 'rest_add', set_uid: 'a1' })
+    // That one runs out too; skip ends it, and the tap that follows lands on "done": dropped.
+    const over = native.snapshot!.rest!.ends_at! + 5000
+    expect(native.press('rest_skip', SID, native.snapshot!.seq, over)).toBe(true)
+    expect(native.snapshot!.rest).toBeNull()
+    expect(native.press('set_done', SID, native.snapshot!.seq, over + 150)).toBe(false)
+    expect(native.press('rest_skip', SID, native.snapshot!.seq, over + 300)).toBe(false)
+    expect(native.log.map((a) => a.kind)).toEqual(['set_done', 'rest_add', 'rest_skip'])
+    expect(native.snapshot!.current!.set_uid).toBe('a2')
+    // The app comes back and takes all of it in: one set done, no rest, the same as native shows.
+    const taken = run(start(), native.log)
+    expect(ticked(taken.state)).toEqual(['a1'])
+    expect(projectSnapshot(taken.state, 1, format)!.rest).toBeNull()
   })
 
   it('17. perform() with a stale render_seq, a finished snapshot, another session_id, or past 8 h: no line', () => {
