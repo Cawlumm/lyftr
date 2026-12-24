@@ -92,6 +92,8 @@ export function WelcomeScreen() {
   const { width } = useWindowDimensions()
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
   const login = useAuthStore((s) => s.login)
+  // Someone coming back has no questions ahead.
+  const phoneData = useAuthStore((s) => s.phoneData)
   const demo = demoMode(useServerInfo())
   const [demoError, setDemoError] = useState<UiMessage | null>(null)
   useEffect(() => {
@@ -170,7 +172,7 @@ export function WelcomeScreen() {
             <View className="gap-1 pb-6">
               {/* Already as large as large text; past this its longest word breaks in the middle. */}
               <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: Math.ceil(fontSize * 1.18), letterSpacing: -0.3 }}>{lines}</AppText>
-              <AppText variant="body" color="secondary" className="mt-2 text-base">{t(phoneOffered ? 'auth.welcome.phoneLine' : 'auth.welcome.subline')}</AppText>
+              <AppText variant="body" color="secondary" className="mt-2 text-base">{t(!phoneOffered ? 'auth.welcome.subline' : phoneData ? 'auth.welcome.phoneBackLine' : 'auth.welcome.phoneLine')}</AppText>
             </View>
           </Animated.View>
           {phoneOffered ? <PhoneEntry onServer={open('/login')} /> : (

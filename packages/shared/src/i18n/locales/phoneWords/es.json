@@ -32,6 +32,7 @@
   "auth": {
     "welcome": {
       "phoneTitle": "Tu entreno te espera.",
+      "phoneBackLine": "Lo que anotaste sigue en este teléfono.",
       "phoneLine": "Tres preguntas y a entrenar. Gratis y sin cuenta. Lo que anotas se guarda en este teléfono.",
       "usedBefore": "Ya he usado Lyftr",
       "goOn": "Seguir con los datos de este teléfono",

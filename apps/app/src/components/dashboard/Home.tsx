@@ -240,7 +240,8 @@ export function Home() {
   const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
   const change = displayWeight(weightStats?.change_7d ?? 0, unit)
   // Nor a change in a unit not known yet.
-  const weightNote = !weightStats || !unit ? undefined
+  // On the phone one weigh-in is no week without a change.
+  const weightNote = !weightStats || !unit || (onPhone && weightStats.total_entries < 2) ? undefined
     : change === 0 ? t('home.line.noChange')
       : t(change < 0 ? 'home.line.down' : 'home.line.up', { amount: formatNumber(Math.abs(change)) })
 

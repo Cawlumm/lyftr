@@ -32,6 +32,7 @@
   "auth": {
     "welcome": {
       "phoneTitle": "Your workout is waiting.",
+      "phoneBackLine": "What you logged is still on this phone.",
       "phoneLine": "Three questions, then you lift. Free, no account. What you log is kept on this phone.",
       "usedBefore": "I've used Lyftr before",
       "goOn": "Go on with the data on this phone",

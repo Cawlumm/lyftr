@@ -191,3 +191,12 @@ it('on the phone four zeros and no food offer to track it', async () => {
   expect(screen.getByText('Track food')).toBeTruthy()
   expect(client.foodAPI.history).toHaveBeenCalled()
 })
+
+it.each([[1, 0], [2, 1]])('on the phone, %i weigh-in says "no change" %i times', async (total_entries, times) => {
+  useAuthStore.setState({ place: 'phone' })
+  server()
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([{ id: 1, weight: 182, logged_at: `${todayStr()}T08:00:00Z`, logged_on: todayStr() }] as never)
+  jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries, change_7d: 0 } as never)
+  await home()
+  expect(screen.queryAllByText('No change in 7 days')).toHaveLength(times)
+})
