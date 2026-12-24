@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -274,6 +275,8 @@ func (b *offBrands) UnmarshalJSON(data []byte) error {
 // quantity known" the field being absent means, so it decodes to 0.
 type offFloat float64
 
+var offDecimal = regexp.MustCompile(`^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$`)
+
 func (f *offFloat) UnmarshalJSON(data []byte) error {
 	if len(data) == 0 || string(data) == "null" {
 		return nil
@@ -283,8 +286,10 @@ func (f *offFloat) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(data, &s); err != nil {
 			return err
 		}
-		v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-		if err != nil {
+		s = strings.TrimSpace(s)
+		v, err := strconv.ParseFloat(s, 64)
+		// Plain decimals only: ParseFloat also reads "NaN", "Inf" and hexadecimal.
+		if err != nil || !offDecimal.MatchString(s) {
 			return nil
 		}
 		*f = offFloat(v)
@@ -386,18 +391,34 @@ func servingUnit(label, productQuantityUnit string) string {
 	return "g"
 }
 
+// Figures are offFloat too: one entered as text must not lose the whole answer.
 type offNutrients struct {
-	EnergyKcal100g    float64 `json:"energy-kcal_100g"`
-	Proteins100g      float64 `json:"proteins_100g"`
-	Carbohydrates100g float64 `json:"carbohydrates_100g"`
-	Fat100g           float64 `json:"fat_100g"`
-	Fiber100g         float64 `json:"fiber_100g"`
+	EnergyKcal100g    offFloat `json:"energy-kcal_100g"`
+	EnergyKJ100g      offFloat `json:"energy-kj_100g"`
+	Energy100g        offFloat `json:"energy_100g"` // always kJ
+	Proteins100g      offFloat `json:"proteins_100g"`
+	Carbohydrates100g offFloat `json:"carbohydrates_100g"`
+	Fat100g           offFloat `json:"fat_100g"`
+	Fiber100g         offFloat `json:"fiber_100g"`
 
-	EnergyKcalServing    float64 `json:"energy-kcal_serving"`
-	ProteinsServing      float64 `json:"proteins_serving"`
-	CarbohydratesServing float64 `json:"carbohydrates_serving"`
-	FatServing           float64 `json:"fat_serving"`
-	FiberServing         float64 `json:"fiber_serving"`
+	EnergyKcalServing    offFloat `json:"energy-kcal_serving"`
+	EnergyKJServing      offFloat `json:"energy-kj_serving"`
+	EnergyServing        offFloat `json:"energy_serving"`
+	ProteinsServing      offFloat `json:"proteins_serving"`
+	CarbohydratesServing offFloat `json:"carbohydrates_serving"`
+	FatServing           offFloat `json:"fat_serving"`
+	FiberServing         offFloat `json:"fiber_serving"`
+}
+
+// offKcal is the energy in kcal. Many products carry only kilojoules, which would read as 0 kcal.
+func offKcal(kcal, kj, energy offFloat) float64 {
+	if kj == 0 {
+		kj = energy
+	}
+	if kcal != 0 || kj <= 0 {
+		return float64(kcal)
+	}
+	return math.Round(float64(kj)/4.184*10) / 10
 }
 
 // OpenFoodFacts files some brands under a language prefix: "xx:quaker", "fr:carrefour". The colon
@@ -425,24 +446,26 @@ func offProductToResult(p offProduct, lang string) models.FoodSearchResult {
 
 	// Prefer per-serving values when OFF provides them and a serving size label.
 	// Fall back to per-100g so the label always matches the numbers.
-	useServing := p.Nutriments.EnergyKcalServing > 0 && strings.TrimSpace(p.ServingSize) != ""
+	n := p.Nutriments
+	servingKcal := offKcal(n.EnergyKcalServing, n.EnergyKJServing, n.EnergyServing)
+	useServing := servingKcal > 0 && strings.TrimSpace(p.ServingSize) != ""
 	var cal, pro, carb, fat, fiber float64
 	var servingLabel string
 	unit := servingUnit(p.ServingSize, p.ProductQuantityUnit)
 	servingQuantity := float64(p.ServingQuantity)
 	if useServing {
-		cal = p.Nutriments.EnergyKcalServing
-		pro = p.Nutriments.ProteinsServing
-		carb = p.Nutriments.CarbohydratesServing
-		fat = p.Nutriments.FatServing
-		fiber = p.Nutriments.FiberServing
+		cal = servingKcal
+		pro = float64(n.ProteinsServing)
+		carb = float64(n.CarbohydratesServing)
+		fat = float64(n.FatServing)
+		fiber = float64(n.FiberServing)
 		servingLabel = p.ServingSize
 	} else {
-		cal = p.Nutriments.EnergyKcal100g
-		pro = p.Nutriments.Proteins100g
-		carb = p.Nutriments.Carbohydrates100g
-		fat = p.Nutriments.Fat100g
-		fiber = p.Nutriments.Fiber100g
+		cal = offKcal(n.EnergyKcal100g, n.EnergyKJ100g, n.Energy100g)
+		pro = float64(n.Proteins100g)
+		carb = float64(n.Carbohydrates100g)
+		fat = float64(n.Fat100g)
+		fiber = float64(n.Fiber100g)
 		// "100 g", not "per 100g": the serving branch above passes through
 		// OpenFoodFacts' own label ("30 g", "250 ml"), which carries no preposition, and
 		// the clients supply the "per". Including it here produced "per per 100g".
@@ -475,9 +498,19 @@ func offProductToResult(p offProduct, lang string) models.FoodSearchResult {
 	}
 }
 
+// offProductURL asks for what offProductToResult reads and no more: a whole product is fifty
+// times the size. English and Spanish names always come, so those readers share one answer.
+func offProductURL(code, lang string) string {
+	names := "product_name,product_name_en,product_name_es"
+	if lang != "en" && lang != "es" {
+		names += ",product_name_" + lang
+	}
+	return fmt.Sprintf("https://world.openfoodfacts.org/api/v3/product/%s.json?fields=code,%s,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+		url.PathEscape(code), names)
+}
+
 // No cache sits in front of OFF. A future one must key on rawURL, which already decides
-// the response: a search URL carries the language (langs=, fields=), and a barcode URL
-// fetches every language and the name is picked afterwards.
+// the response: both URLs carry the reader's language (langs=, fields=).
 func doOFFRequest(ctx context.Context, rawURL string) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -595,7 +628,7 @@ func (h *Handler) LookupBarcode(c *gin.Context) {
 
 	lang := requestLanguage(c)
 	start := time.Now()
-	lookupURL := fmt.Sprintf("https://world.openfoodfacts.org/api/v3/product/%s.json", url.PathEscape(code))
+	lookupURL := offProductURL(code, lang)
 	log.Printf("[food/barcode] OFF request: code=%q lang=%q", code, lang)
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
