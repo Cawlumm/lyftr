@@ -312,6 +312,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   const { reduced } = useMotion()
   const known = useUnitKnown()
   const window = useWindowDimensions()
+  const fontScale = window.fontScale
   const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
   const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / SIZE))
   const fields = plateFields(type)
@@ -347,7 +348,8 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     // The middle of the grips in the picture, and the captions clear of the hub.
     const gripY = (one ? 180 : lower ? 226 : 134) - top
     const gripX = one ? 46 : 54
-    const caption = one ? 216 - top : lower ? 272 - top : 58 - top
+    // Over the upper number, larger text grows upwards: downwards it ran into the typed number's pocket.
+    const caption = one ? 216 - top : lower ? 272 - top : 58 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
     const unitText = (
       <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
         {unitName(field)}

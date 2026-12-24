@@ -9,6 +9,8 @@ import { useSettingsStore } from '../../../lib/lyftr'
 import { useUnitAsk } from '../../../lib/useUnitKnown'
 import { haptic } from '../../../lib/haptics'
 
+let mockScreen = { width: 390, height: 844, scale: 3, fontScale: 1 }
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockScreen }))
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
@@ -156,4 +158,17 @@ it('draws the word that asks for a weight small enough to be whole, and the Engl
   await render(plate({ unit: 'lb' }))
   // 158 of the plate's 360 are the word's; a letter of this face takes up to 0.62 of its size.
   expect(size() * 0.62 * i18n.t('gym.plate.add').length).toBeLessThanOrEqual(158)
+})
+
+it('keeps the unit over the upper number clear of it at large text', async () => {
+  const bottom = async (fontScale: number) => {
+    mockScreen = { ...mockScreen, fontScale }
+    const view = await render(plate({ unit: 'lb' }))
+    const top = StyleSheet.flatten(screen.getByText('lb').props.style).top as number
+    await view.unmount()
+    return top + 16 * 1.26 * fontScale
+  }
+  // Larger text ends where ordinary text does, above the pocket.
+  expect(await bottom(1.3)).toBeLessThanOrEqual((await bottom(1)) + 1)
+  mockScreen = { ...mockScreen, fontScale: 1 }
 })
