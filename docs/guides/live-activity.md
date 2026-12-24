@@ -202,6 +202,15 @@ is used.
 **The card is dark in either appearance**, like the island, and draws its own ground: the lock
 screen was seen to draw the card's white words on a light ground.
 
+## A narrow island
+
+From iOS 27 the system can draw the compact island narrower than usual: an iPhone on its side,
+or two activities at once (`isDynamicIslandLimitedInWidth`). Then the leading side alone speaks
+(the countdown while resting, else the plate and the set's place) and the trailing side is
+empty, which the system hides (`WhenIslandIsNarrow`). The value exists only in the iOS 27 SDK,
+so the code is behind `#if compiler(>=6.4)`; no build has compiled that branch yet, and the
+first one with Xcode 27 must be watched.
+
 ## The alert at the end of a rest
 
 One local notification, always under the name `lyftr.rest-end`, set for the end of the rest the

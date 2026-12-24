@@ -654,6 +654,43 @@ private struct CompactTrailing: View {
   }
 }
 
+// The island can be drawn narrower than usual: an iPhone on its side, or two activities at once
+// (`isDynamicIslandLimitedInWidth`, iOS 27). Apple's advice for that: a leading side that stands
+// for the whole activity and an empty trailing side. The value exists only in the iOS 27 SDK, so
+// with an older Xcode the wide form is all there is.
+#if compiler(>=6.4)
+private struct WhenIslandIsNarrow<Narrow: View, Wide: View>: View {
+  @ViewBuilder let narrow: () -> Narrow
+  @ViewBuilder let wide: () -> Wide
+
+  var body: some View {
+    if #available(iOS 27.0, *) {
+      NarrowIslandReader(narrow: narrow, wide: wide)
+    } else {
+      wide()
+    }
+  }
+}
+
+@available(iOS 27.0, *)
+private struct NarrowIslandReader<Narrow: View, Wide: View>: View {
+  @Environment(\.isDynamicIslandLimitedInWidth) private var limited
+  let narrow: () -> Narrow
+  let wide: () -> Wide
+
+  var body: some View {
+    if limited { narrow() } else { wide() }
+  }
+}
+#else
+private struct WhenIslandIsNarrow<Narrow: View, Wide: View>: View {
+  @ViewBuilder let narrow: () -> Narrow
+  @ViewBuilder let wide: () -> Wide
+
+  var body: some View { wide() }
+}
+#endif
+
 // MARK: - The widget
 
 struct WorkoutLiveActivity: Widget {
@@ -695,9 +732,23 @@ struct WorkoutLiveActivity: Widget {
           .padding(.horizontal, 4)
         }
       } compactLeading: {
-        CompactLeading(card: card, ink: ink)
+        // Narrow, the leading side alone has to say it: the countdown while resting.
+        WhenIslandIsNarrow {
+          if let ends = card.restEnds {
+            Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40).foregroundStyle(ink.countdown)
+          } else {
+            CompactLeading(card: card, ink: ink)
+          }
+        } wide: {
+          CompactLeading(card: card, ink: ink)
+        }
       } compactTrailing: {
-        CompactTrailing(card: card, ink: ink)
+        // An empty trailing side is hidden by the system.
+        WhenIslandIsNarrow {
+          EmptyView()
+        } wide: {
+          CompactTrailing(card: card, ink: ink)
+        }
       } minimal: {
         if let ends = card.restEnds {
           Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34).foregroundStyle(ink.countdown)
