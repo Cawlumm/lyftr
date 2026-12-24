@@ -18,7 +18,9 @@
       "connectConfirm": "Conectar",
       "erase": "Borrar todo lo de este teléfono",
       "lastSaved": "Último archivo de copia: {{date}}. Lyftr no puede saber si lo guardaste.",
-      "neverSaved": "Último archivo de copia: nunca."
+      "neverSaved": "Último archivo de copia: nunca.",
+      "saveHere": "Guardar en este teléfono",
+      "saveHereSub": "Elige una carpeta, por ejemplo Documentos. Funciona sin red"
     }
   },
   "errors": {
@@ -41,7 +43,7 @@
     "back": {
       "title": "Qué bien verte de nuevo",
       "backup": "Cargar una copia de seguridad",
-      "backupSub": "Desde tu nube o tu correo",
+      "backupSub": "Un archivo de este teléfono, tu nube o tu correo",
       "server": "Conectar con mi propio servidor",
       "serverSub": "Con su dirección y tu acceso",
       "sample": "Echar un vistazo con datos de ejemplo",
@@ -152,6 +154,8 @@
     "startAgain": "Empezar de nuevo",
     "startAgainTitle": "¿Empezar de nuevo?",
     "startAgainMessage": "Empiezas sin nada. Los datos que no se pudieron abrir se apartan en este teléfono.",
-    "loadFailedAside": "No se pudo cargar el archivo. Los datos que no se pudieron abrir se han apartado en este teléfono, sin cambios."
+    "loadFailedAside": "No se pudo cargar el archivo. Los datos que no se pudieron abrir se han apartado en este teléfono, sin cambios.",
+    "savedHere": "El archivo está en la carpeta que elegiste.",
+    "unread": "No se pudo leer el archivo. Inténtalo de nuevo o elígelo desde otro sitio. No se ha cambiado nada."
   }
 }

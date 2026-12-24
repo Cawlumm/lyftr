@@ -14,7 +14,16 @@ jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-nativ
 jest.mock('../../lib/saveExport', () => ({ saveExport: jest.fn(async () => {}) }))
 let mockPicked: unknown = { canceled: false, assets: [{ uri: 'file:///cache/x.json', size: 10 }] }
 jest.mock('../../lib/documentModules', () => ({ loadDocumentPicker: async () => ({ getDocumentAsync: async () => mockPicked }) }))
-jest.mock('expo-file-system', () => ({ File: class { text = async () => 'the file'; delete() {} } }))
+const mockRead = jest.fn(async (_uri: string) => 'the file')
+const mockDeleted = jest.fn()
+const mockWritten = jest.fn(async (_text: string) => {})
+const mockFolder = jest.fn()
+jest.mock('expo-file-system', () => ({
+  File: class { uri: string; constructor(uri: string) { this.uri = uri } text() { return mockRead(this.uri) } delete() { mockDeleted(this.uri) } },
+  Directory: { pickDirectoryAsync: () => mockFolder() },
+}))
+const mockLegacy = jest.fn(async (_uri: string) => 'the file, the other way')
+jest.mock('expo-file-system/legacy', () => ({ readAsStringAsync: (uri: string) => mockLegacy(uri) }))
 jest.mock('../../phone', () => {
   const phone = {
     find: jest.fn(async () => null), start: jest.fn(), rest: jest.fn(async () => {}), erase: jest.fn(async () => {}), backend: jest.fn(), info: {},
@@ -109,4 +118,54 @@ it('deletes everything only after the question, with what was kept for the phone
   // Another account's notes stay.
   expect(await storage.get('lyftr_onboarding_draft')).not.toBeNull()
   expect(JSON.parse((await storage.get('lyftr_parked_sessions'))!)).toEqual([{ owner: { user_id: 2, server_url: 'http://x' } }])
+})
+
+// Android: its own address for a picked file, and its own way to keep one on the phone.
+describe('on Android', () => {
+  const onAndroid = () => {
+    let files!: NonNullable<typeof backupFiles>
+    let own: any
+    jest.isolateModules(() => {
+      require('react-native').Platform.OS = 'android'
+      files = require('../../lib/backupFiles').backupFiles
+      own = require('../../phone').phone
+    })
+    return { files, phone: own }
+  }
+  const folder = { createFile: jest.fn(() => ({ write: mockWritten, delete: () => mockDeleted('new file') })) }
+  beforeEach(() => {
+    mockFolder.mockResolvedValue(folder)
+    mockPicked = { canceled: false, assets: [{ uri: 'content://downloads/document/7', size: 10 }] }
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  it('reads the file where it lies and leaves it there', async () => {
+    await backupFiles!.pick()
+    expect(mockRead).toHaveBeenCalledWith('content://downloads/document/7')
+    expect(phone.backup.read).toHaveBeenCalledWith('the file')
+  })
+
+  it('reads it the other way when the first fails, and says so when both do', async () => {
+    mockRead.mockRejectedValueOnce(new Error('missing permission'))
+    await backupFiles!.pick()
+    expect(phone.backup.read).toHaveBeenCalledWith('the file, the other way')
+    mockRead.mockRejectedValueOnce(new Error('missing permission'))
+    mockLegacy.mockRejectedValueOnce(new Error('nor this'))
+    await expect(backupFiles!.pick()).rejects.toMatchObject({ backupReason: 'unread' })
+    expect(console.warn).toHaveBeenCalledWith('[backup] read failed:', 'Error: missing permission', '')
+    expect(console.warn).toHaveBeenCalledWith('[backup] load failed:', expect.any(String), 'Error: nor this')
+  })
+
+  it('notes a date only when a file was written into a folder', async () => {
+    const { files, phone: own } = onAndroid()
+    mockFolder.mockRejectedValueOnce(new Error('The file picker was cancelled by the user'))
+    expect(await files.saveHere!()).toBe(false)
+    mockWritten.mockRejectedValueOnce(new Error('no room'))
+    await expect(files.saveHere!()).rejects.toThrow('no room')
+    expect(mockDeleted).toHaveBeenCalledWith('new file')
+    expect(own.backup.markSaved).not.toHaveBeenCalled()
+    expect(await files.saveHere!()).toBe(true)
+    expect(mockWritten).toHaveBeenLastCalledWith('{"all":1}')
+    expect(own.backup.markSaved).toHaveBeenCalledTimes(1)
+  })
 })

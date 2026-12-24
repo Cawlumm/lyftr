@@ -10,6 +10,7 @@ const REFUSED = {
   foreign: 'backup.foreign',
   newer: 'backup.newer',
   damaged: 'backup.damaged',
+  unread: 'backup.unread',
 } as const
 
 export type LoadFailure = (typeof REFUSED)[keyof typeof REFUSED] | 'backup.loadFailed' | 'backup.loadFailedAside'
