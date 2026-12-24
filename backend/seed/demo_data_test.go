@@ -115,7 +115,8 @@ func workoutDays(t *testing.T, d *sql.DB) []string {
 }
 
 // checkFresh holds the data to what a visitor in any zone from Honolulu to Kiribati may see:
-// nothing from their future, something from today or yesterday, food today, a week part done.
+// nothing from their future, a weigh-in from today or yesterday, a workout not long ago with today's
+// still to do, food today, a week part done.
 func checkFresh(t *testing.T, d *sql.DB, now time.Time) {
 	t.Helper()
 	workouts := workoutDays(t, d)
@@ -141,10 +142,16 @@ func checkFresh(t *testing.T, d *sql.DB, now time.Time) {
 		local := now.In(time.FixedZone("v", int(hours*3600)))
 		today := local.Format("2006-01-02")
 		yesterday := local.AddDate(0, 0, -1).Format("2006-01-02")
-		for what, days := range map[string][]string{"workout": workouts, "weigh-in": weighIns} {
-			if last := days[len(days)-1]; last != today && last != yesterday {
-				t.Errorf("UTC%+v: last %s is %s, today is %s", hours, what, last, today)
-			}
+		if last := weighIns[len(weighIns)-1]; last != today && last != yesterday {
+			t.Errorf("UTC%+v: last weigh-in is %s, today is %s", hours, last, today)
+		}
+		last := workouts[len(workouts)-1]
+		if twoAgo := local.AddDate(0, 0, -2).Format("2006-01-02"); last < twoAgo {
+			t.Errorf("UTC%+v: last workout is %s, today is %s", hours, last, today)
+		}
+		// Only on the demo's own Monday is today's workout done already.
+		if last == today && now.In(demoLocation).Weekday() != time.Monday {
+			t.Errorf("UTC%+v: today's workout (%s) is done, nothing waits for a visitor", hours, today)
 		}
 		if n := num(t, d, `SELECT COUNT(*) FROM food_logs WHERE logged_on = ?`, today); n < 3 {
 			t.Errorf("UTC%+v: %d food entries today (%s)", hours, n, today)
