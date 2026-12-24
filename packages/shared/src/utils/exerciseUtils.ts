@@ -294,7 +294,7 @@ export function previewStep(step: string): string {
 }
 
 // The catalog's "and again" sentence: the set's own numbers say how many.
-const REPEAT = /\s*Repeat for the recommended amount of repetitions\.|\s*Repite el número de repeticiones recomendado\./gi
+const REPEAT = / ?Repeat for the recommended amount of repetitions\.| ?Repite el número de repeticiones recomendado\./gi
 const ASIDE_START = /\s\(?(?=(?:Tip|Note|Consejo|Nota): )/
 const TIP = /(?:Tip|Consejo): ([\s\S]*?[.!])(?=\s|\)|$)/
 const TIP_CHARS = 125
@@ -331,4 +331,4 @@ export function howToSteps(steps: readonly string[], custom = false): HowToStep[
  * A catalogue name as a list has room for it: the grip that is the usual one is left unsaid
  * ("Barbell Bench Press - Medium Grip"). Other grips stay: they are another lift.
  */
-export const shortExerciseName = (name: string): string => name.replace(/\s+-\s+Medium Grip$/i, '')
+export const shortExerciseName = (name: string): string => name.replace(/ - Medium Grip$/i, '')
