@@ -27,11 +27,20 @@ export function difference(got: unknown, want: unknown, path = 'answer'): string
   return null
 }
 
+/** A rule that writes into what it is handed throws, where it would only have passed by luck. */
+export function freeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object') {
+    Object.values(value).forEach(freeze)
+    Object.freeze(value)
+  }
+  return value
+}
+
 export function runCases<I, A>(file: CaseFile<I, A>, rule: (input: I) => A): void {
   describe(`shared cases: ${file.rule}`, () => {
     it('has cases', () => expect(file.cases.length).toBeGreaterThan(0))
     it.each(file.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
-      expect(difference(rule(c.input), c.answer)).toBeNull()
+      expect(difference(rule(freeze(c.input)), c.answer)).toBeNull()
     })
   })
 }

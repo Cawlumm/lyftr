@@ -1,6 +1,8 @@
 import file from './cases/limits.json'
 import { runCases, type CaseFile } from './cases/runner'
 import * as limits from './limits'
+import { phoneError } from '../backend'
+import { apiErrorMessage } from '../client'
 
 type Body = Record<string, any>
 type Input = { kind: string; update?: boolean; sets?: number; others?: unknown[]; body: Body }
@@ -25,6 +27,11 @@ const KINDS: Record<string, (body: any, input: Input) => limits.Refusal | null> 
   workoutSet: (body) => limits.workoutSetRefusal(body),
   addedSet: (body, { sets }) => limits.addedSetRefusal(body, sets || 1),
   program: (body) => limits.programRefusal(body, known),
+  dayOrder: (body) => limits.programDayOrderRefusal(body),
+  dayAdd: (body) => limits.addedDayRefusal(body),
+  exercisesAdd: (body) => limits.addedExercisesRefusal(body, known),
+  exerciseUpdate: (body) => limits.programExerciseRefusal(body, known),
+  exerciseOrder: (body) => limits.programExerciseOrderRefusal(body),
   weight: (body, { update }) => limits.weightRefusal(body, update),
   food: (body, { update }) => limits.foodRefusal(body, update),
   savedFood: (body) => limits.savedFoodRefusal(body),
@@ -34,3 +41,14 @@ const KINDS: Record<string, (body: any, input: Input) => limits.Refusal | null> 
 }
 
 runCases(file as unknown as CaseFile<Input, unknown>, (input) => KINDS[input.kind](spread(input.body), input))
+
+it('is worded as the server words it', () => {
+  const { status, code, params } = limits.weightRefusal({ weight: 2001 })!
+  expect(apiErrorMessage(phoneError(status, code, params), 'fallback')).toBe('Weight must be 2000 or less.')
+})
+
+it('hands over what the server would store', () => {
+  expect(limits.trimmedFood({ name: ' Oats ', meal: 'lunch' })).toEqual({ name: 'Oats', brand: '', meal: 'lunch' })
+  expect(limits.normaliseWorkoutInfo({ name: ' Legs ' })).toEqual({ name: 'Legs' })
+  expect(limits.normaliseSettings({ display_name: ' Al ' })).toEqual({ display_name: 'Al' })
+})

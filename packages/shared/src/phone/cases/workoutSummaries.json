@@ -921,6 +921,21 @@
      }
     ]
    ]
+  },
+  {
+   "name":"a distance with no time",
+   "input":{
+    "workouts":[
+     {
+      "id":1,
+      "name":"Run",
+      "started_at":"2026-01-01T12:00:00Z",
+      "exercises":[{"id":1,"exercise_id":4,"order_index":0,"exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},"sets":[{"id":1,"set_number":1,"reps":0,"distance":400}]}]
+     }
+    ],
+    "queries":[{"filter":{}}]
+   },
+   "answer":[[{"id":1,"name":"Run","day":"2026-01-01","duration":0,"exercises":[],"volume_lbs":0,"cardio_meters":400,"bests":[]}]]
   }
  ]
 }

@@ -96,7 +96,7 @@ export function logWeight(
   return { status: 201, log, removed: [], retired: held ? retiredBy([held], req.client_id) : [] }
 }
 
-/** PUT weight/:id. The row keeps its client id, and any other row of its new day goes. */
+/** PATCH weight/:id. The row keeps its client id, and any other row of its new day goes. */
 export function updateWeight(
   logs: readonly WeightLog[], id: number, req: WeighInRequest, day: string, now: string,
 ): SavedWeighIn | WeighInRefusal {
