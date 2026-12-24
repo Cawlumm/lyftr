@@ -107,6 +107,22 @@ async function toPlan() {
 jest.setTimeout(30_000)
 
 describe('OnboardingScreen', () => {
+  it('on the phone the steps counted are the three questions', async () => {
+    useAuthStore.setState({ place: 'phone' })
+    await open()
+    expect(screen.getByRole('progressbar').props.accessibilityLabel).toBe('Step 1 of 3')
+    // Building and the plan are what the answers made: no step is said there.
+    await pickGoal()
+    await skip()
+    await press(screen.getByRole('radio', { name: /^Full gym/ }))
+    jest.useFakeTimers()
+    await press(cta('Build my plan'))
+    await building()
+    expect(heading('Your first workout')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    useAuthStore.setState({ place: null })
+  })
+
   it('goal step: nothing picked, CTA disabled and says Choose a goal, no Back', async () => {
     await open()
     expect(screen.getAllByRole('radio')).toHaveLength(4)

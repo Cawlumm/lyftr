@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets,
+  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
   sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
   rowOfWorkout,
 } from '@lyftr/shared'
@@ -13,7 +13,7 @@ import { LastWorkout } from '../train/LastWorkout'
 import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
-import { useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { phoneOffered, useAuthStore, useSettingsStore, useWorkoutSession, useServerStore } from '../../lib/lyftr'
 import { useFoodNotice } from '../../lib/addFood'
 import { FoodToast } from '../food/FoodToast'
 import { haptic } from '../../lib/haptics'
@@ -33,9 +33,12 @@ import { LitLine } from '../ui/LitLine'
 import { useLineInSight } from '../../hooks/useLineInSight'
 import { Rack, rackSize } from './Rack'
 import { useBuildPlan } from './useBuildPlan'
-import { hasFood, useHomeData } from './useHomeData'
+import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
+import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
+import { BackupReminder } from './BackupReminder'
+import { SampleLine } from './SampleLine'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
 
@@ -134,6 +137,8 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
 // line each for food and body weight.
 export function Home() {
   const { t } = useTranslation()
+  const words = useQueuedWords()
+  const onPhone = useOnPhone()
   const { accent, colors } = useTheme()
   const data = useHomeData()
   const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
@@ -147,6 +152,7 @@ export function Home() {
   const queued = useQueuedWorkouts(workouts, data.load)
   const uploads = useLogUploads()
   const userId = useAuthStore((s) => s.user?.id)
+  const demo = useServerStore((s) => s.demo)
   const pendingFood = uploads.some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
   const yearReview = useYearReviewBanner()
   // An Undo of food added from here: the day's figures are read again.
@@ -215,19 +221,19 @@ export function Home() {
           title={t('home.loadFailed')}
           message={uiMessage(data.error)}
           onRetry={data.retry}
-          secondary={<Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
+          secondary={onPhone ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
         />
       </Screen>
     )
   }
 
   const foodHidden = !!settings.food_hidden
-  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
+  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings, onPhone)
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
   const left = Math.round(settings.calorie_target - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
-  const caloriesNote = hasOwnTargets(settings)
+  const caloriesNote = hasChosenTargets(settings, onPhone) && (!onPhone || settings.calorie_target > 0)
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
   // What waits on this phone counts as weighed, so a second one today is asked about.
@@ -235,7 +241,8 @@ export function Home() {
   const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
   const change = displayWeight(weightStats?.change_7d ?? 0, unit)
   // Nor a change in a unit not known yet.
-  const weightNote = !weightStats || !unit ? undefined
+  // On the phone one weigh-in is no week without a change.
+  const weightNote = !weightStats || !unit || (onPhone && weightStats.total_entries < 2) ? undefined
     : change === 0 ? t('home.line.noChange')
       : t(change < 0 ? 'home.line.down' : 'home.line.up', { amount: formatNumber(Math.abs(change)) })
 
@@ -271,6 +278,7 @@ export function Home() {
   </LitLine>
           </View>
         ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
+      {onPhone ? <BackupReminder /> : null}
     </View>
   )
 
@@ -306,6 +314,7 @@ export function Home() {
             </Pressable>
           )}
         </View>
+        {demo && phoneOffered ? <SampleLine /> : demo ? <AppText variant="caption" color="secondary">{t('home.demo')}</AppText> : null}
         {wide ? (
           <View className="flex-row items-start gap-14">
             <View className="min-w-0 flex-1">{top}</View>
@@ -341,7 +350,7 @@ export function Home() {
       />
       {queuedToast ? null : <FoodToast />}
       {queuedToast ? (
-        <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+        <Toast variant="default" icon={CloudOff} title={words.title} description={words.description} onDismiss={() => setQueuedToast(false)} />
       ) : null}
     </Screen>
   )

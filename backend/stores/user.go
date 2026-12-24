@@ -240,6 +240,13 @@ func (s *UserStore) GetSettings(uid int64) (models.UserSettings, error) {
 // onboarded_at is the exception to "the request carries the value": it is the server's
 // clock, stamped only when onboarding_done is true, and never overwritten once set.
 func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) (models.UserSettings, error) {
+	return upsertSettings(s.db, uid, req)
+}
+
+// upsertSettings is UpsertSettings on a connection or inside a transaction.
+func upsertSettings(q interface {
+	QueryRow(string, ...any) *sql.Row
+}, uid int64, req models.UpdateSettingsRequest) (models.UserSettings, error) {
 	d := models.DefaultUserSettings(uid)
 	var equipment *string
 	if req.Equipment != nil {
@@ -267,7 +274,7 @@ func (s *UserStore) UpsertSettings(uid int64, req models.UpdateSettingsRequest) 
 	if err != nil {
 		return models.UserSettings{}, err
 	}
-	return scanSettings(s.db.QueryRow(
+	return scanSettings(q.QueryRow(
 		`INSERT INTO user_settings (`+settingsColumns+`)
 		 VALUES (?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), ?, COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ?), COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, 0), COALESCE(?, 0))
 		 ON CONFLICT(user_id) DO UPDATE SET

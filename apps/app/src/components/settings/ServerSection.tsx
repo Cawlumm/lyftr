@@ -8,6 +8,8 @@ import { useAuthStore, useServerStore } from '../../lib/lyftr'
 import { serverHost, useUploadCounts } from '../../lib/pendingUploads'
 import { useServerUrlForm } from '../../lib/useServerUrlForm'
 import { useTheme } from '../../theme/useTheme'
+import { useOnPhone } from '../../lib/onPhone'
+import { PhoneData } from './PhoneData'
 
 // The server this app talks to. With a cloud offered it is also where the account lives:
 // crossing between Lyftr Cloud and a server signs out first, so one operator's session is
@@ -21,6 +23,7 @@ export function ServerSection({ page = false }: { page?: boolean }) {
   const chooseCloud = useServerStore((s) => s.chooseCloud)
   const chooseSelfHosted = useServerStore((s) => s.chooseSelfHosted)
   const logout = useAuthStore((s) => s.logout)
+  const demo = useServerStore((s) => s.demo)
   const options = useServerChoiceOptions()
   const { waiting, needsFix } = useUploadCounts()
   const form = useServerUrlForm()
@@ -28,6 +31,8 @@ export function ServerSection({ page = false }: { page?: boolean }) {
   const [failed, setFailed] = useState(false)
   const current: HostChoice = useServerStore((s) => ownServerUrl(s)) ? 'self' : 'cloud'
   const onCloud = cloudOffered && current === 'cloud'
+
+  const onPhone = useOnPhone()
 
   const backend = (
     <>
@@ -77,6 +82,20 @@ export function ServerSection({ page = false }: { page?: boolean }) {
       </View>
     </>
   )
+
+  // There is no server to show or change while the phone answers: only the way to one.
+  if (onPhone) return <PhoneData />
+
+  // The demo's address is not theirs to see or change: signing out is the way back.
+  if (demo) {
+    return (
+      <SettingsGroup title={t('settings.demo.title')}>
+        <View className="py-4">
+          <AppText variant="body">{t('settings.demo.note')}</AppText>
+        </View>
+      </SettingsGroup>
+    )
+  }
 
   if (!cloudOffered) {
     return (

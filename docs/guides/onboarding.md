@@ -22,7 +22,7 @@
 
 - One `client_id` names the plan request for the whole of onboarding, restarts included. The server answers a repeat with the plan it already made (`POST /programs/starter`).
 - If the answers changed after a request that got no clear reply, `buildStarterPlan` removes the plan that request may have made before asking again. Once a plan exists there is no going back to the questions.
-- Plans are rules over the local catalog, not generated text: `backend/stores/starter_templates.go`. Every combination of answers has to build, with only the equipment given; `starter_templates_test.go` walks them all.
+- Plans are rules over the local catalog, not generated text: `backend/stores/starter_templates.go`, the tables they choose from in `starter_plans.json` beside it (the phone holds a copy in `packages/shared/src/phone/starterPlans.json`). Every combination of answers has to build, with only the equipment given; `starter_templates_test.go` walks them all.
 - A plan carries no weights. Nobody has said how strong they are.
 
 ## After it

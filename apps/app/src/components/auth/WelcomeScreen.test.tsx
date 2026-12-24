@@ -51,15 +51,10 @@ describe('WelcomeScreen', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('/login')
   })
 
-  // Jest runs as native, where the button opens the hosted demo; signing in is DemoButton's own test.
-  it('offers the demo only when the server says it is one', async () => {
-    const view = await render(<WelcomeScreen />)
-    expect(screen.queryByRole('button', { name: 'Try demo account' })).toBeNull()
-    await view.unmount()
-    mockDemo = true
+  // Jest runs as native, which brings its own demo server; signing in is DemoButton's own test.
+  it('offers the demo in the phone app, whatever server is set', async () => {
     await render(<WelcomeScreen />)
     expect(screen.getByRole('button', { name: 'Try demo account' })).toBeTruthy()
-    for (const name of ['Get started', 'I already have an account']) expect(screen.getByRole('button', { name })).toBeTruthy()
   })
 
   it('has the one-line subline and keeps the mascot out of the accessibility tree', async () => {
@@ -111,7 +106,7 @@ describe('WelcomeScreen', () => {
     await fireEvent(buddy, 'responderRelease')
     expect(mockTap).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('welcome-buddy')).toBeNull()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
+    expect(screen.getAllByRole('button')).toHaveLength(3)
   })
 
   it('stands still under the tap when motion is reduced', async () => {

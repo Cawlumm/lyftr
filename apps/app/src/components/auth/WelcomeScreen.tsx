@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Image, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { Image, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { demoMode, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { useAuthStore, useServerInfo } from '../../lib/lyftr'
+import { phoneOffered, useAuthStore, useServerInfo } from '../../lib/lyftr'
 import { preloadHome, preloadSignIn } from '../../lib/preloadRoutes'
 import { preloadPictures } from '../onboarding/preloadArt'
 import { useMotion } from '../../lib/useMotion'
@@ -22,6 +22,7 @@ import { AuthFrame } from './AuthFrame'
 import { useMascotHome, useMascotStage } from './MascotStage'
 import { useBuddyJump } from './useBuddyJump'
 import { DemoButton } from './DemoButton'
+import { PhoneEntry } from './PhoneEntry'
 import { useBloomReaction, useHeadlineReaction } from './entrance/reactions'
 import { useEntrance, type Entrance } from './entrance/useEntrance'
 import { SoftEllipse } from '../ui/SoftEllipse'
@@ -91,6 +92,8 @@ export function WelcomeScreen() {
   const { width } = useWindowDimensions()
   const [slot, setSlot] = useState<{ w: number; h: number } | null>(null)
   const login = useAuthStore((s) => s.login)
+  // Someone coming back has no questions ahead.
+  const phoneData = useAuthStore((s) => s.phoneData)
   const demo = demoMode(useServerInfo())
   const [demoError, setDemoError] = useState<UiMessage | null>(null)
   useEffect(() => {
@@ -131,7 +134,7 @@ export function WelcomeScreen() {
   const light = MASCOT_LIGHT[isDark ? 'dark' : 'light']
   const fontSize = width < 340 ? 28 : width < 380 ? 32 : 36
   // One sentence a line. Copy without a full stop and a space just wraps.
-  const lines = t('auth.welcome.value').replace(/\.\s+/, '.\n')
+  const lines = t(phoneOffered ? 'auth.welcome.phoneTitle' : 'auth.welcome.value').replace(/\.\s+/, '.\n')
 
   return (
     <AuthFrame hero>
@@ -169,16 +172,18 @@ export function WelcomeScreen() {
             <View className="gap-1 pb-6">
               {/* Already as large as large text; past this its longest word breaks in the middle. */}
               <AppText variant="title" headingLevel={1} maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE} style={{ fontSize, lineHeight: Math.ceil(fontSize * 1.18), letterSpacing: -0.3 }}>{lines}</AppText>
-              <AppText variant="body" color="secondary" className="mt-2 text-base">{t('auth.welcome.subline')}</AppText>
+              <AppText variant="body" color="secondary" className="mt-2 text-base">{t(!phoneOffered ? 'auth.welcome.subline' : phoneData ? 'auth.welcome.phoneBackLine' : 'auth.welcome.phoneLine')}</AppText>
             </View>
           </Animated.View>
-          <View className="gap-1">
-            <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
-            <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />
-            {/* A demo server offers the way in here too, not only on the sign-in page. */}
-            {demo ? <DemoButton size="pill" demoEnabled signIn={login} onFailed={(cause) => setDemoError({ key: 'auth.login.demoFailed', cause })} /> : null}
-            {demoError ? <AuthError message={uiMessage(demoError)} /> : null}
-          </View>
+          {phoneOffered ? <PhoneEntry onServer={open('/login')} /> : (
+            <View className="gap-1">
+              <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
+              <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />
+              {/* A demo server offers the way in here too, not only on the sign-in page; the phone app always does. */}
+              {demo || Platform.OS !== 'web' ? <DemoButton size="pill" demoEnabled signIn={login} onFailed={setDemoError} /> : null}
+              {demoError ? <AuthError message={uiMessage(demoError)} /> : null}
+            </View>
+          )}
         </View>
       </ScrollView>
     </AuthFrame>

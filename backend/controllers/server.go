@@ -49,6 +49,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"exercise_yours":         true,
 		"workout_summaries":      true,
 		"program_rounds":         true,
+		"account_restore":        true,
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
 	if config.C.InviteCode != "" {

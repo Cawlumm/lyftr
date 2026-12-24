@@ -46,8 +46,10 @@ import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { PRIVACY_URL } from '../../../src/lib/siteLinks'
 import { InlineRow, LookPicker, PlatePictures, RestChips } from '../../../src/components/settings/SettingsParts'
-import appConfig from '../../../app.json'
+import { appVersion } from '../../../src/lib/appVersion'
 import { Trash2 } from '../../../src/components/ui/icons'
+import { useOnPhone } from '../../../src/lib/onPhone'
+import { PhoneData } from '../../../src/components/settings/PhoneData'
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
 // toast on screen follows a live language switch.
@@ -65,6 +67,8 @@ export default function SettingsScreen() {
   const showBack = !wide
   const column = wide ? 'min-w-0 flex-1 gap-6' : 'gap-6'
   const { t } = useTranslation()
+  // No account and no server: no email, password or sign-out, and a group for the data itself.
+  const onPhone = useOnPhone()
   const preference = useLanguageStore((s) => s.preference)
   const setPreference = useLanguageStore((s) => s.setPreference)
   const [languageOpen, setLanguageOpen] = useState(false)
@@ -94,6 +98,7 @@ export default function SettingsScreen() {
   const setLook = useThemeStore((s) => s.setMode)
   const serverUrl = useServerStore((s) => s.serverUrl)
   const cloudOffered = useServerStore((s) => s.cloudOffered)
+  const demo = useServerStore((s) => s.demo)
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
@@ -143,10 +148,11 @@ export default function SettingsScreen() {
     await client.userAPI.deleteAccount(deletePassword)
     // Their queued workouts, weigh-ins and food go with the account; they could never upload again.
     if (user) {
-      await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
-      await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
+      const owner = { user_id: user.id, server_url: serverUrl }
+      await useWorkoutOutbox.getState().removeForUser(owner).catch(() => {})
+      await useLogOutbox.getState().removeForUser(owner).catch(() => {})
       await useSettingsStore.getState().dropOnboarding()
-      await editQueues.removeForUser(user.id)
+      await editQueues.removeForUser(owner)
     }
     // Their workout in progress is theirs alone and can never be finished now.
     useWorkoutSession.getState().cancelSession()
@@ -186,18 +192,25 @@ export default function SettingsScreen() {
           <View className={column}>
           <View>
             <View className="flex-row items-center gap-3.5 pb-2">
-              <NamePlate name={name} size={64} />
+              {/* With no name the stand-in word would give the plate its letter: the app's own stands there. */}
+              <NamePlate name={onPhone && !settings.display_name ? t('auth.welcome.logoLabel') : name} size={64} />
               <View className="min-w-0 flex-1">
                 <AppText variant="title" numberOfLines={2}>{t('settings.title')}</AppText>
-                <Muted>{t('settings.account.since', { when: memberSince(user?.created_at) })}</Muted>
+                <Muted>{t(onPhone ? 'settings.phone.since' : 'settings.account.since', { when: memberSince(user?.created_at) })}</Muted>
               </View>
             </View>
             {/* Shows what the greeting will actually say, so the fallback is visible
                 without opening anything: the email's local part until a name is set. */}
-            <SettingsRow label={t('settings.account.name.label')} value={name} chevron href="/settings/name" onPress={() => router.push('/settings/name')} />
-            <SettingsRow label={t('settings.account.email.label')} value={user?.email ?? '—'} divider chevron href="/settings/email" onPress={() => router.push('/settings/email')} />
-            <SettingsRow label={t('settings.account.password.label')} description={t('settings.account.password.description')} divider chevron href="/settings/password" onPress={() => router.push('/settings/password')} />
+            <SettingsRow label={t('settings.account.name.label')} value={onPhone && !settings.display_name ? t('settings.phone.noName') : name} chevron href="/settings/name" onPress={() => router.push('/settings/name')} />
+            {onPhone ? null : (
+              <>
+                <SettingsRow label={t('settings.account.email.label')} value={user?.email ?? '—'} divider chevron href="/settings/email" onPress={() => router.push('/settings/email')} />
+                <SettingsRow label={t('settings.account.password.label')} description={t('settings.account.password.description')} divider chevron href="/settings/password" onPress={() => router.push('/settings/password')} />
+              </>
+            )}
           </View>
+
+          {onPhone ? <PhoneData title={t('settings.yourData.title')} /> : null}
 
           <SettingsGroup title={t('settings.training.title')}>
             {/* The account's unit, or the answer standing in for it. A read that failed with no
@@ -262,7 +275,8 @@ export default function SettingsScreen() {
             ) : settings.food_hidden ? null : (
               <SettingsRow
                 label={t('settings.food.targets')}
-                value={`${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
+                value={onPhone && !settings.calorie_target ? t('settings.phone.noName')
+                  : `${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
                 divider
                 chevron
                 onPress={() => setTargetsOpen(true)}
@@ -275,19 +289,21 @@ export default function SettingsScreen() {
             <SettingsRow label={t('settings.language.label')} value={languageChoiceLabel(preference)} chevron onPress={() => setLanguageOpen(true)} />
           </SettingsGroup>
 
-          <SettingsGroup title={t('settings.yourData.title')}>
-            {year ? (
-              <SettingsRow label={t('yearReview.settingsRow')} value={String(year)} chevron href="/year-review" onPress={() => router.push('/year-review')} />
-            ) : null}
-            {dataImport(serverInfo) ? (
-              <SettingsRow label={t('settings.data.import.bring.title')} divider={!!year} chevron href="/settings/bring" onPress={() => router.push('/settings/bring')} />
-            ) : null}
-            <SettingsRow label={t('settings.data.export.takeOut')} divider={!!year || dataImport(serverInfo)} chevron href="/settings/data" onPress={() => router.push('/settings/data')} />
-          </SettingsGroup>
+          {onPhone ? null : (
+            <SettingsGroup title={t('settings.yourData.title')}>
+              {year ? (
+                <SettingsRow label={t('yearReview.settingsRow')} value={String(year)} chevron href="/year-review" onPress={() => router.push('/year-review')} />
+              ) : null}
+              {dataImport(serverInfo) ? (
+                <SettingsRow label={t('settings.data.import.bring.title')} divider={!!year} chevron href="/settings/bring" onPress={() => router.push('/settings/bring')} />
+              ) : null}
+              <SettingsRow label={t('settings.data.export.takeOut')} divider={!!year || dataImport(serverInfo)} chevron href="/settings/data" onPress={() => router.push('/settings/data')} />
+            </SettingsGroup>
+          )}
 
           {/* With a cloud offered, moving between it and an own server stays on this page: one tap
               and one confirm. Without it the server is a line that opens its own page. */}
-          {cloudOffered ? <ServerSection /> : (
+          {onPhone ? null : cloudOffered || demo ? <ServerSection /> : (
             <SettingsGroup title={t('settings.server.title')}>
               <SettingsRow
                 label={host}
@@ -311,20 +327,22 @@ export default function SettingsScreen() {
               chevron
             />
             <SettingsRow label={t('settings.credits.title')} divider chevron href="/settings/credits" onPress={() => router.push('/settings/credits')} />
-            <SettingsRow label="Lyftr" value={appConfig.expo.version} divider />
+            <SettingsRow label="Lyftr" value={appVersion(serverInfo?.version) ?? t('settings.about.devVersion')} divider />
           </SettingsGroup>
 
-          <View className="items-center gap-2">
-            <Button title={t('settings.signOut.label')} variant="secondary" onPress={signOut.request} className="self-stretch" />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => { deleteAccount.reset(); setDeletePassword(''); setConfirmDelete(true) }}
-              style={{ minHeight: TOUCH_MIN }}
-              className={`justify-center rounded-full px-4 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
-            >
-              <AppText variant="bodySemibold" color="secondary">{t('settings.deleteAccount.label')}</AppText>
-            </Pressable>
-          </View>
+          {onPhone ? null : (
+            <View className="items-center gap-2">
+              <Button title={t('settings.signOut.label')} variant="secondary" onPress={signOut.request} className="self-stretch" />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => { deleteAccount.reset(); setDeletePassword(''); setConfirmDelete(true) }}
+                style={{ minHeight: TOUCH_MIN }}
+                className={`justify-center rounded-full px-4 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
+              >
+                <AppText variant="bodySemibold" color="secondary">{t('settings.deleteAccount.label')}</AppText>
+              </Pressable>
+            </View>
+          )}
           </View>
           </View>
         </View>

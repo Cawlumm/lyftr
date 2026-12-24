@@ -90,6 +90,8 @@ const pocketed = (size: number, text: string) => (text.length > 3 ? Math.round(s
 
 const numberSize = (text: string, one: boolean, lower: boolean) => {
   const { left, most } = place(one, lower)
+  // A word asking for the number: its letters run wider than digits, and the pocket's edge takes 22.
+  if (!/\d/.test(text)) return Math.min(most, Math.floor((SIZE - left * 2 - 22) / (text.length * 0.62)))
   const ems = [...text].reduce((sum, c) => sum + (/[.,:\s]/.test(c) ? 0.28 : 0.56), 0)
   return Math.min(most, Math.floor((SIZE - left * 2) / Math.max(1, ems)))
 }
@@ -310,6 +312,7 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
   const { reduced } = useMotion()
   const known = useUnitKnown()
   const window = useWindowDimensions()
+  const fontScale = window.fontScale
   const [room, setRoom] = useState(() => lastRoom ?? { width: window.width - 40, height: window.width - 40 })
   const scale = Math.max(0.55, Math.min(1, (room.width + 8) / SIZE, room.height / SIZE))
   const fields = plateFields(type)
@@ -345,7 +348,9 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     // The middle of the grips in the picture, and the captions clear of the hub.
     const gripY = (one ? 180 : lower ? 226 : 134) - top
     const gripX = one ? 46 : 54
-    const caption = one ? 216 - top : lower ? 272 - top : 58 - top
+    // Over the upper number the unit stands 6 clear of its line, for a descender over the typed number's
+    // pocket, and larger text grows upwards, away from it.
+    const caption = one ? 216 - top : lower ? 272 - top : 52 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
     const unitText = (
       <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
         {unitName(field)}

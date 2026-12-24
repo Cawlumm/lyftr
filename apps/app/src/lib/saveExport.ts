@@ -15,7 +15,7 @@ export async function saveExport(file: ExportFile, opts: { dialogTitle: string }
   const target = new File(Paths.cache, file.fileName)
   target.create({ overwrite: true })
   try {
-    target.write(file.text)
+    await target.write(file.text)
     await Sharing.shareAsync(target.uri, {
       mimeType: file.mimeType,
       dialogTitle: opts.dialogTitle,

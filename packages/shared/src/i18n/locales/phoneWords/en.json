@@ -1,0 +1,164 @@
+{
+  "phoneWordsMarker": "lyftr-phone-only",
+  "settings": {
+    "phone": {
+      "replayDetail": "Answer the first questions again. Your saved answers are overwritten when you finish.",
+      "since": "On this phone since {{when}}",
+      "noName": "Not set",
+      "nameHint": "You can leave it empty.",
+      "kept": "Kept on this phone.",
+      "keptSaveCopy": "Kept on your phone. Save a copy to be safe.",
+      "save": "Save a backup",
+      "saveSub": "A file with everything you logged",
+      "load": "Load a backup",
+      "loadSub": "Adds what is missing. Nothing is deleted",
+      "connect": "Connect my own server",
+      "connectSub": "For people who run Lyftr at home.",
+      "connectTitle": "Connect your own server?",
+      "connectMessage": "Your data on this phone stays on this phone.",
+      "connectConfirm": "Connect",
+      "erase": "Delete everything on this phone",
+      "lastSaved": "Last backup file made: {{date}}. Lyftr cannot see whether you kept it.",
+      "lastSavedHere": "Last backup file: {{date}}, in the folder you picked.",
+      "neverSaved": "Last backup file: never.",
+      "saveHere": "Save on this phone",
+      "saveHereSub": "Pick a folder, such as Documents. Works with no network"
+    }
+  },
+  "errors": {
+    "phone": {
+      "failed": "Something went wrong on this phone. Try again.",
+      "noPlan": "No plan fits these answers. Change them, or continue without a plan."
+    }
+  },
+  "auth": {
+    "welcome": {
+      "phoneTitle": "Your workout is waiting.",
+      "phoneBackLine": "What you logged is still on this phone.",
+      "phoneLine": "Three questions, then you lift. Free, no account. What you log is kept on this phone.",
+      "usedBefore": "I've used Lyftr before",
+      "goOn": "Go on with the data on this phone",
+      "noRoom": "There is no room left on this phone. Free some space and try again.",
+      "couldNotOpen": "The data on this phone could not be opened.",
+      "startFailed": "That did not work. Try again.",
+      "openingSample": "Opening the sample data"
+    },
+    "back": {
+      "title": "Welcome back",
+      "backup": "Load a backup file",
+      "backupSub": "A file on this phone, your cloud drive or your mail",
+      "server": "Connect to my own server",
+      "serverSub": "With its address and your sign-in",
+      "sample": "Look around with sample data",
+      "sampleSub": "Nothing you do there is kept"
+    }
+  },
+  "workouts": {
+    "finished": {
+      "savedOnPhone": "Saved on this phone.",
+      "notSaved": "Not saved yet. It will be tried again."
+    }
+  },
+  "food": {
+    "phone": {
+      "searchAll": "Search all foods",
+      "credit": "Food data and photos: Open Food Facts",
+      "noTarget": "Set a number to 0 for no target."
+    }
+  },
+  "home": {
+    "backup": {
+      "title": "Your workouts are only on this phone.",
+      "text": "Save a file of them when you have a moment.",
+      "save": "Save a file",
+      "later": "Not now"
+    },
+    "rack": {
+      "doneUnsaved": "{{day}}, trained, {{sets}}, not saved yet"
+    },
+    "sampleData": "Sample data. Start for real"
+  },
+  "outbox": {
+    "notSaved": "Not saved yet",
+    "notSavedDescription": "It will be tried again.",
+    "saveNow": "Save now",
+    "stillNotSaved": "Still not saved. It will be tried again.",
+    "neverSaved": "{{name}} was never saved. It will be gone for good.",
+    "phoneReason": "Reason: {{reason}}",
+    "phoneRejectedWorkout": "This workout could not be saved.",
+    "phoneRejectedFood": "This food entry could not be saved.",
+    "phoneRejectedWeight": "This weigh-in could not be saved.",
+    "waitsForPhone": "This belongs to the data on this phone. Go back to it to save it.",
+    "onPhone": "On this phone",
+    "editsNotSaved": "Not saved yet. What you changed will be tried again.",
+    "editsAtRisk": "Not saved yet. Leave the app open until it is saved.",
+    "editRefused": "That was not saved. Nothing was changed."
+  },
+  "onboarding": {
+    "training": {
+      "experience": {
+        "some": {
+          "detailPhone": "6 months to 2 years, or back after a long break"
+        }
+      }
+    },
+    "plan": {
+      "howItWorks": "How it works"
+    },
+    "how": {
+      "title": "How Lyftr works things out",
+      "planTitle": "Your plan",
+      "answers": "It is built from your answers: your goal, how many days a week you train, whether you have lifted before, and where you train.",
+      "days": "It has one workout for each day a week you chose, and only uses exercises you can do with your equipment.",
+      "sets": "Your goal and experience set the sets, reps and rest. They follow general strength training guidelines.",
+      "weights": "The plan has no weights. You choose them.",
+      "nextTitle": "Your next weights",
+      "suggest": "After a workout from your plan, sets where you lifted more than planned, or the same weight for more reps, are suggested for next time.",
+      "accept": "Your plan changes only when you accept a suggestion or change it yourself. A suggestion never lowers it.",
+      "lastTime": "When the plan names no weight, a set starts with what you lifted last time.",
+      "goodTitle": "Good to know",
+      "advice": "This is general information, not medical advice. If something hurts, stop and ask a doctor or a coach."
+    }
+  },
+  "backup": {
+    "shareTitle": "Save your backup file",
+    "count": {
+      "workout_one": "{{count}} workout",
+      "workout_other": "{{count}} workouts",
+      "program_one": "{{count}} program",
+      "program_other": "{{count}} programs",
+      "food_one": "{{count}} food entry",
+      "food_other": "{{count}} food entries",
+      "weight_one": "{{count}} weigh-in",
+      "weight_other": "{{count}} weigh-ins",
+      "exercise_one": "{{count}} exercise of your own",
+      "exercise_other": "{{count}} exercises of your own",
+      "nothing": "Nothing logged"
+    },
+    "from": "{{what}}, from {{date}}.",
+    "loadTitle": "Load this file?",
+    "allHere": "Everything in it is already on this phone. Loading it changes nothing.",
+    "loadMessage": "It adds what is missing. Nothing on this phone is deleted.",
+    "load": "Load",
+    "leftOut_one": "{{count}} entry in it cannot be read and is left out.",
+    "leftOut_other": "{{count}} entries in it cannot be read and are left out.",
+    "bringBack_one": "Also bring back {{count}} you deleted here",
+    "bringBack_other": "Also bring back {{count}} you deleted here",
+    "loaded": "The file is loaded.",
+    "foreign": "This is not a Lyftr backup file. Nothing was changed.",
+    "newer": "A newer version of Lyftr made this file. Update the app, then load it. Nothing was changed.",
+    "damaged": "This file is damaged and could not be read. Nothing was changed.",
+    "loadFailed": "The file could not be loaded. Nothing was changed.",
+    "saveFailed": "The file could not be made. Try again.",
+    "eraseTitle": "Delete everything on this phone?",
+    "eraseMessage": "Your workouts, programs, weigh-ins and food on this phone are deleted. This cannot be undone. Save a file first if you may want them again.",
+    "erase": "Delete everything",
+    "eraseFailed": "That did not work. Try again.",
+    "startAgain": "Start again",
+    "startAgainTitle": "Start again?",
+    "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone.",
+    "loadFailedAside": "The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged.",
+    "savedHere": "The file is in the folder you picked.",
+    "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed."
+  }
+}

@@ -3,6 +3,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { router } from 'expo-router'
 import { addDays, daysAgoStr, i18n, todayStr, type Program, type Workout } from '@lyftr/shared'
 import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { BAR, TabBarInsetContext } from '../shell/barLayout'
 import { Home } from './Home'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn() }))
@@ -20,6 +21,11 @@ const day = (id: number, name: string) => ({
 })
 const plan = { id: 5, name: 'Starter plan', created_at: '', current_day_index: 0, days: [day(1, 'Push A'), day(2, 'Pull A')] } as unknown as Program
 const trainedOn = (on: string, id = 1) => ({ id, name: 'W', started_at: `${on}T12:00:00Z`, tz_offset_minutes: 0, duration: 60, exercises: [{ exercise: { id: 3 }, sets: [{ set_number: 1 }] }] }) as unknown as Workout
+// Due whoever asks: only Home keeps it from a server account.
+jest.mock('./BackupReminder', () => {
+  const { Text } = require('react-native')
+  return { BackupReminder: () => <Text>reminder card</Text> }
+})
 const food = { date: '', total_calories: 1640, total_protein: 10, total_carbs: 10, total_fat: 10, total_fiber: 0, workout_count: 0 }
 
 function server({ workouts = [] as Workout[], programs = [plan], stats = food as typeof food | Error } = {}) {
@@ -43,6 +49,7 @@ beforeEach(async () => {
   jest.restoreAllMocks()
   jest.clearAllMocks()
   await i18n.changeLanguage('en')
+  useAuthStore.setState({ place: 'server' })
   settings()
 })
 afterEach(async () => { await act(async () => { useWorkoutSession.setState({ session: null }) }) })
@@ -144,4 +151,78 @@ it('a workout running: the rest of the week is still kept for the finish page', 
   const kept = JSON.parse((await mockAsyncStorage.getItem('lyftr_week'))!) as { days: { day: string; how: string; groups: number[] }[] }
   // Today's saved workout alone: the running one is not in it.
   expect(kept.days.find((d) => d.day === todayStr())).toMatchObject({ how: 'done', groups: [1] })
+})
+
+// A target of 0: an account kept on a server is shown what it always was; on the phone 0 is none.
+const zeros = { calorie_target: 0, protein_target: 0, carb_target: 0, fat_target: 0 }
+const noFood = { ...food, total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0 }
+
+it.each([
+  ['calories only', { ...zeros, protein_target: 150 }],
+  ['all four', zeros],
+])('a server account with 0 (%s) keeps what is over', async (_what, targets) => {
+  useAuthStore.setState({ place: 'server' })
+  settings(targets)
+  server()
+  await home()
+  expect(screen.getByText('1,640 over')).toBeTruthy()
+})
+
+it('a server account with four zeros and no food keeps its line, with no extra request', async () => {
+  useAuthStore.setState({ place: 'server' })
+  settings(zeros)
+  server({ stats: noFood })
+  await home()
+  expect(screen.getByText('0 left')).toBeTruthy()
+  expect(client.foodAPI.history).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['calories only', { ...zeros, protein_target: 150 }],
+  ['all four', zeros],
+])('on the phone nothing is over without a calorie target (%s)', async (_what, targets) => {
+  useAuthStore.setState({ place: 'phone' })
+  settings(targets)
+  server()
+  await home()
+  expect(screen.getByText('1,640')).toBeTruthy()
+  expect(screen.queryByText(/ over$/)).toBeNull()
+})
+
+it('on the phone four zeros and no food offer to track it', async () => {
+  useAuthStore.setState({ place: 'phone' })
+  settings(zeros)
+  server({ stats: noFood })
+  await home()
+  expect(screen.getByText('Track food')).toBeTruthy()
+  expect(client.foodAPI.history).toHaveBeenCalled()
+})
+
+it.each([[1, 0], [2, 1]])('on the phone, %i weigh-in says "no change" %i times', async (total_entries, times) => {
+  useAuthStore.setState({ place: 'phone' })
+  server()
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([{ id: 1, weight: 182, logged_at: `${todayStr()}T08:00:00Z`, logged_on: todayStr() }] as never)
+  jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries, change_7d: 0 } as never)
+  await home()
+  expect(screen.queryAllByText('No change in 7 days')).toHaveLength(times)
+})
+
+it.each([['server', 0], ['phone', 1]] as const)('the reminder to save a file, on %s: %i times', async (place, times) => {
+  useAuthStore.setState({ place })
+  server()
+  await home()
+  expect(screen.queryAllByText('reminder card')).toHaveLength(times)
+})
+
+// The card is the last thing on the page, and the bar floats over it until scrolled clear.
+it('the page scrolls its last line clear of the floating bar, however tall the bar', async () => {
+  useAuthStore.setState({ place: 'phone' })
+  server()
+  const covered = BAR.largeHeight + 30
+  await render(<TabBarInsetContext.Provider value={covered}><Home /></TabBarInsetContext.Provider>)
+  await waitFor(() => expect(screen.getByText('reminder card')).toBeTruthy())
+  const scroll = screen.getByText('reminder card').parent
+  let at: typeof scroll | null = scroll
+  while (at && !at.props.contentContainerStyle) at = at.parent
+  expect(at!.props.contentContainerStyle.paddingBottom).toBeGreaterThanOrEqual(covered)
 })

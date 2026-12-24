@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readOptional } from './readOptional.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -102,8 +103,9 @@ export function sync({ appRoot = root } = {}) {
   if (missing.length) throw new Error(`missing brand art: ${missing.map(([, f]) => f).join(', ')}`)
   writeFileSync(join(appRoot, 'src/components/ui/brand/images.ts'), renderImages(entries))
   const entrance = join(appRoot, 'assets/brand/entrance/entrance.json')
-  if (existsSync(entrance)) {
-    const out = renderEntrance(JSON.parse(readFileSync(entrance, 'utf8')))
+  const json = readOptional(entrance, 'utf8')
+  if (json !== undefined) {
+    const out = renderEntrance(JSON.parse(json))
     writeFileSync(join(appRoot, 'src/components/auth/entrance/entranceEvents.ts'), out.events)
     writeFileSync(join(appRoot, 'src/components/auth/entrance/entranceData.ts'), out.data)
   }

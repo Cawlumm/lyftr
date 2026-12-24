@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native'
-import { exerciseThumbUrl } from '@lyftr/shared'
+import { PHONE_OWNER, exerciseThumbUrl } from '@lyftr/shared'
 import { Dumbbell } from '../ui/icons'
 import type { LucideIcon } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
@@ -32,10 +32,17 @@ export function forgetBrokenThumbs() {
   brokenThumbs.clear()
 }
 
+// The phone is no web address: nothing is asked of it, and a picture's path on a server leads nowhere.
+function sources(url: string | undefined, serverUrl: string): { url: string | undefined; thumb: string | undefined } {
+  if (serverUrl !== PHONE_OWNER.server_url) return { url, thumb: exerciseThumbUrl(url, serverUrl) }
+  return { url: url && /^(https?|file|data|content):/i.test(url) ? url : undefined, thumb: undefined }
+}
+
 /** Asks for pictures ahead of the screen that shows them. One that does not come loads there, or falls back. */
 export function warmExerciseImages(urls: readonly (string | undefined)[], serverUrl: string) {
-  for (const url of urls) {
-    const src = exerciseThumbUrl(url, serverUrl) ?? url
+  for (const one of urls) {
+    const found = sources(one, serverUrl)
+    const src = found.thumb ?? found.url
     if (src) void Promise.resolve(Image.prefetch(src)).catch(() => undefined)
   }
 }
@@ -71,9 +78,9 @@ export function ExerciseImage({ url, size = 'row', fallbackIcon: Fallback = Dumb
   // cyan legible on both themes.
   const { accent } = useTheme()
   const serverUrl = useServerStore((st) => st.serverUrl)
-  const thumb = exerciseThumbUrl(url, serverUrl)
+  const { url: original, thumb } = sources(url, serverUrl)
   const [, setBroken] = useState(0)
-  const src = thumb && !brokenThumbs.has(thumb) ? thumb : url
+  const src = thumb && !brokenThumbs.has(thumb) ? thumb : original
   const { failed, key, onError } = useImageRetry(src)
   // The 192px thumbnail is plenty for the 44/56px box. Until it arrives, or if it never does,
   // the icon chip stands in.

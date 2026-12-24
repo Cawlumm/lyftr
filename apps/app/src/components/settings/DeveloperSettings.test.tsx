@@ -5,6 +5,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 )
 
+let mockOnPhone = false
+jest.mock('../../lib/onPhone', () => ({ ...jest.requireActual('../../lib/onPhone'), useOnPhone: () => mockOnPhone }))
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
 }))
@@ -17,7 +20,9 @@ jest.mock('react-native-safe-area-context', () => {
   }
 })
 
+import { i18n } from '@lyftr/shared'
 import { useSettingsStore } from '../../lib/lyftr'
+import { DeveloperSettingsGroup } from './DeveloperSettingsGroup'
 import SettingsScreen from '../../../app/(tabs)/settings/index'
 
 function loadWith(dev: boolean) {
@@ -49,4 +54,17 @@ describe('developer settings group', () => {
     fireEvent.press(screen.getByText('Replay onboarding'))
     expect(useSettingsStore.getState().debugReplayOnboarding).toBe(true)
   })
+})
+
+it('speaks of no account on the phone, in both languages', async () => {
+  mockOnPhone = true
+  for (const language of ['en', 'es']) {
+    await i18n.changeLanguage(language)
+    const view = await render(<DeveloperSettingsGroup />)
+    expect(screen.getByText(i18n.t('settings.phone.replayDetail'))).toBeTruthy()
+    expect(screen.queryByText(/new-account|cuenta nueva/)).toBeNull()
+    await view.unmount()
+  }
+  mockOnPhone = false
+  await i18n.changeLanguage('en')
 })

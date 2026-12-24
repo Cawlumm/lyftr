@@ -1,0 +1,14 @@
+{
+ "rule":"defaultTrackingType",
+ "cases":[
+  {"name":"strength, barbell-curl","input":{"category":"strength","slug":"barbell-curl"},"answer":"weight_reps"},
+  {"name":"cardio, running","input":{"category":"cardio","slug":"running"},"answer":"distance_time"},
+  {"name":"stretching, calf-stretch","input":{"category":"stretching","slug":"calf-stretch"},"answer":"time"},
+  {"name":"strength, plank","input":{"category":"strength","slug":"plank"},"answer":"time"},
+  {"name":"cardio, plank","input":{"category":"cardio","slug":"plank"},"answer":"distance_time"},
+  {"name":"strength, push-up-to-side-plank","input":{"category":"strength","slug":"push-up-to-side-plank"},"answer":"weight_reps"},
+  {"name":"strength, no slug","input":{"category":"strength","slug":""},"answer":"weight_reps"},
+  {"name":"plyometrics, no slug","input":{"category":"plyometrics","slug":""},"answer":"weight_reps"},
+  {"name":"no category, no slug","input":{"category":"","slug":""},"answer":"weight_reps"}
+ ]
+}

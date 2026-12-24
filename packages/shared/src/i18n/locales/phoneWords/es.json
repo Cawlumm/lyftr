@@ -1,0 +1,171 @@
+{
+  "phoneWordsMarker": "lyftr-phone-only",
+  "settings": {
+    "phone": {
+      "replayDetail": "Responde otra vez las primeras preguntas. Tus respuestas guardadas se sobrescriben al terminar.",
+      "since": "En este teléfono desde {{when}}",
+      "noName": "Sin poner",
+      "nameHint": "Puedes dejarlo vacío.",
+      "kept": "Se guarda en este teléfono.",
+      "keptSaveCopy": "Se guarda en tu teléfono. Guarda una copia para ir sobre seguro.",
+      "save": "Guardar una copia de seguridad",
+      "saveSub": "Un archivo con todo lo que has anotado",
+      "load": "Cargar una copia de seguridad",
+      "loadSub": "Añade lo que falta. No se borra nada",
+      "connect": "Conectar mi propio servidor",
+      "connectSub": "Para quienes tienen Lyftr en su casa.",
+      "connectTitle": "¿Conectar tu propio servidor?",
+      "connectMessage": "Los datos de este teléfono se quedan en este teléfono.",
+      "connectConfirm": "Conectar",
+      "erase": "Borrar todo lo de este teléfono",
+      "lastSaved": "Último archivo de copia: {{date}}. Lyftr no puede saber si lo guardaste.",
+      "lastSavedHere": "Último archivo de copia: {{date}}, en la carpeta que elegiste.",
+      "neverSaved": "Último archivo de copia: nunca.",
+      "saveHere": "Guardar en este teléfono",
+      "saveHereSub": "Elige una carpeta, por ejemplo Documentos. Funciona sin red"
+    }
+  },
+  "errors": {
+    "phone": {
+      "failed": "Algo ha fallado en este teléfono. Inténtalo de nuevo.",
+      "noPlan": "Ningún plan encaja con estas respuestas. Cámbialas o sigue sin plan."
+    }
+  },
+  "auth": {
+    "welcome": {
+      "phoneTitle": "Tu entreno te espera.",
+      "phoneBackLine": "Lo que anotaste sigue en este teléfono.",
+      "phoneLine": "Tres preguntas y a entrenar. Gratis y sin cuenta. Lo que anotas se guarda en este teléfono.",
+      "usedBefore": "Ya he usado Lyftr",
+      "goOn": "Seguir con los datos de este teléfono",
+      "noRoom": "No queda espacio en este teléfono. Libera espacio e inténtalo de nuevo.",
+      "couldNotOpen": "No se pudieron abrir los datos de este teléfono.",
+      "startFailed": "No ha funcionado. Inténtalo de nuevo.",
+      "openingSample": "Abriendo los datos de ejemplo"
+    },
+    "back": {
+      "title": "Qué bien verte de nuevo",
+      "backup": "Cargar una copia de seguridad",
+      "backupSub": "Un archivo de este teléfono, tu nube o tu correo",
+      "server": "Conectar con mi propio servidor",
+      "serverSub": "Con su dirección y tu acceso",
+      "sample": "Echar un vistazo con datos de ejemplo",
+      "sampleSub": "Nada de lo que hagas ahí se guarda"
+    }
+  },
+  "workouts": {
+    "finished": {
+      "savedOnPhone": "Guardado en este teléfono.",
+      "notSaved": "Aún sin guardar. Se volverá a intentar."
+    }
+  },
+  "food": {
+    "phone": {
+      "searchAll": "Buscar en todos los alimentos",
+      "credit": "Datos y fotos de alimentos: Open Food Facts",
+      "noTarget": "Pon 0 para no tener meta."
+    }
+  },
+  "home": {
+    "backup": {
+      "title": "Tus entrenamientos solo están en este teléfono.",
+      "text": "Guarda un archivo con ellos cuando tengas un momento.",
+      "save": "Guardar un archivo",
+      "later": "Ahora no"
+    },
+    "rack": {
+      "doneUnsaved": "{{day}}, entrenado, {{sets}}, aún sin guardar"
+    },
+    "sampleData": "Datos de ejemplo. Empieza de verdad"
+  },
+  "outbox": {
+    "notSaved": "Aún sin guardar",
+    "notSavedDescription": "Se volverá a intentar.",
+    "saveNow": "Guardar ahora",
+    "stillNotSaved": "Sigue sin guardarse. Se volverá a intentar.",
+    "neverSaved": "{{name}} nunca se guardó. Se eliminará para siempre.",
+    "phoneReason": "Motivo: {{reason}}",
+    "phoneRejectedWorkout": "No se pudo guardar este entreno.",
+    "phoneRejectedFood": "No se pudo guardar esta comida.",
+    "phoneRejectedWeight": "No se pudo guardar este peso.",
+    "waitsForPhone": "Pertenece a los datos de este teléfono. Vuelve a ellos para guardarlo.",
+    "onPhone": "En este teléfono",
+    "editsNotSaved": "Aún sin guardar. Se volverá a intentar con lo que cambiaste.",
+    "editsAtRisk": "Aún sin guardar. Deja la app abierta hasta que se guarde.",
+    "editRefused": "No se ha guardado. No se ha cambiado nada."
+  },
+  "onboarding": {
+    "training": {
+      "experience": {
+        "some": {
+          "detailPhone": "De 6 meses a 2 años, o vuelves tras un largo parón"
+        }
+      }
+    },
+    "plan": {
+      "howItWorks": "Cómo funciona"
+    },
+    "how": {
+      "title": "Cómo hace Lyftr los cálculos",
+      "planTitle": "Tu plan",
+      "answers": "Se crea con tus respuestas: tu objetivo, cuántos días a la semana entrenas, si has entrenado antes y dónde entrenas.",
+      "days": "Tiene un entreno por cada día a la semana que elegiste y solo usa ejercicios que puedes hacer con tu equipo.",
+      "sets": "Tu objetivo y tu experiencia fijan las series, las repeticiones y el descanso. Siguen pautas generales de entrenamiento de fuerza.",
+      "weights": "El plan no trae pesos. Los eliges tú.",
+      "nextTitle": "Tus próximos pesos",
+      "suggest": "Después de un entreno de tu plan, las series en las que levantaste más de lo previsto, o el mismo peso con más repeticiones, se proponen para la próxima vez.",
+      "accept": "Tu plan solo cambia cuando aceptas una propuesta o lo cambias tú. Una propuesta nunca lo baja.",
+      "lastTime": "Si el plan no indica peso, la serie empieza con lo que levantaste la última vez.",
+      "goodTitle": "Conviene saber",
+      "advice": "Es información general, no consejo médico. Si algo te duele, para y consulta a un médico o a un entrenador."
+    }
+  },
+  "backup": {
+    "shareTitle": "Guarda tu archivo de copia",
+    "count": {
+      "workout_one": "{{count}} entrenamiento",
+      "workout_many": "{{count}} entrenamientos",
+      "workout_other": "{{count}} entrenamientos",
+      "program_one": "{{count}} programa",
+      "program_many": "{{count}} programas",
+      "program_other": "{{count}} programas",
+      "food_one": "{{count}} comida registrada",
+      "food_many": "{{count}} comidas registradas",
+      "food_other": "{{count}} comidas registradas",
+      "weight_one": "{{count}} pesaje",
+      "weight_many": "{{count}} pesajes",
+      "weight_other": "{{count}} pesajes",
+      "exercise_one": "{{count}} ejercicio propio",
+      "exercise_many": "{{count}} ejercicios propios",
+      "exercise_other": "{{count}} ejercicios propios",
+      "nothing": "Nada registrado"
+    },
+    "from": "{{what}}, del {{date}}.",
+    "loadTitle": "¿Cargar este archivo?",
+    "allHere": "Todo lo que contiene ya está en este teléfono. Cargarlo no cambia nada.",
+    "loadMessage": "Añade lo que falta. No se borra nada de este teléfono.",
+    "load": "Cargar",
+    "leftOut_one": "{{count}} registro del archivo no se puede leer y se omite.",
+    "leftOut_many": "{{count}} registros del archivo no se pueden leer y se omiten.",
+    "leftOut_other": "{{count}} registros del archivo no se pueden leer y se omiten.",
+    "bringBack_one": "Recuperar también {{count}} que borraste aquí",
+    "bringBack_many": "Recuperar también {{count}} que borraste aquí",
+    "bringBack_other": "Recuperar también {{count}} que borraste aquí",
+    "loaded": "El archivo está cargado.",
+    "foreign": "Este no es un archivo de copia de Lyftr. No se ha cambiado nada.",
+    "newer": "Este archivo es de una versión más nueva de Lyftr. Actualiza la app y cárgalo. No se ha cambiado nada.",
+    "damaged": "El archivo está dañado y no se pudo leer. No se ha cambiado nada.",
+    "loadFailed": "No se pudo cargar el archivo. No se ha cambiado nada.",
+    "saveFailed": "No se pudo crear el archivo. Inténtalo de nuevo.",
+    "eraseTitle": "¿Borrar todo lo de este teléfono?",
+    "eraseMessage": "Se borran tus entrenamientos, programas, pesajes y comidas de este teléfono. No se puede deshacer. Guarda antes un archivo si puede que los quieras.",
+    "erase": "Borrar todo",
+    "eraseFailed": "No ha funcionado. Inténtalo de nuevo.",
+    "startAgain": "Empezar de nuevo",
+    "startAgainTitle": "¿Empezar de nuevo?",
+    "startAgainMessage": "Empiezas sin nada. Los datos que no se pudieron abrir se apartan en este teléfono.",
+    "loadFailedAside": "No se pudo cargar el archivo. Los datos que no se pudieron abrir se han apartado en este teléfono, sin cambios.",
+    "savedHere": "El archivo está en la carpeta que elegiste.",
+    "unread": "No se pudo leer el archivo. Inténtalo de nuevo o elígelo desde otro sitio. No se ha cambiado nada."
+  }
+}

@@ -97,7 +97,7 @@ export function RestChips({ value, onChange }: { value: number; onChange: (secon
       {...(Platform.OS === 'web' ? { 'aria-pressed': on } : {})}
       accessibilityLabel={name}
       onPress={() => { Haptics.selectionAsync().catch(() => {}); press() }}
-      className={`min-h-11 min-w-[60px] flex-grow items-center justify-center rounded-full border px-3 active:opacity-70 ${on ? 'border-transparent bg-cta' : 'border-surface-border'} ${interactive(on ? '' : 'hover:bg-surface-muted')}`}
+      className={`min-h-[44px] min-w-[60px] flex-grow items-center justify-center rounded-full border px-3 active:opacity-70 ${on ? 'border-transparent bg-cta' : 'border-surface-border'} ${interactive(on ? '' : 'hover:bg-surface-muted')}`}
     >
       <AppText variant="bodySemibold" style={on ? { color: colors.ctaInk } : undefined}>{label}</AppText>
     </Pressable>

@@ -13,6 +13,7 @@ import { useTheme } from '../../theme/useTheme'
 import { RACK_MOTION } from '../../theme/lyftrMotion'
 import { PLANK, RACK_COLOURS, RACK_PLATE } from './rackArt'
 import type { RackDay } from './week'
+import { useOnPhone } from '../../lib/onPhone'
 
 const SHELF = 48
 // An empty day's pole; how far a pole stands out of its top plate, and how deep it sits in the hole.
@@ -46,6 +47,7 @@ function HollowPile({ sets, pitch, rim, today, from, height }: { sets: number; p
 
 function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pitch: number; drop: boolean }) {
   const { t } = useTranslation()
+  const onPhone = useOnPhone()
   const { colors } = useTheme()
   // The picture keeps its shape until a crowded peg has to squeeze the pile.
   const squash = Math.min(1, pitch / RACK_PLATE.pitch)
@@ -71,7 +73,7 @@ function Day({ entry, today, pitch, drop }: { entry: RackDay; today: boolean; pi
 
   const sets = t('common.count.sets', { count: plates.length })
   const day = today ? t('common.day.today') : formatDay(entry.day, 'weekdayLong')
-  const label = entry.how === 'done' ? t(entry.queued ? 'home.rack.doneQueued' : 'home.rack.done', { day, sets })
+  const label = entry.how === 'done' ? t(!entry.queued ? 'home.rack.done' : onPhone ? 'home.rack.doneUnsaved' : 'home.rack.doneQueued', { day, sets })
     : entry.how === 'none' ? t('home.rack.none', { day }) : t('home.rack.planned', { day, sets })
 
   const body = (

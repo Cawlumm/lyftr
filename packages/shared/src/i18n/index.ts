@@ -2,6 +2,7 @@ import i18n, { type TFunction } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import en from './locales/en.json'
 import es from './locales/es.json'
+import { addPhoneWords } from './phoneWords'
 
 // The registry. SUPPORTED_LANGUAGES is derived from this object, never written out again.
 const resources = {
@@ -49,6 +50,7 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   react: { useSuspense: false },
 })
+addPhoneWords(i18n)
 
 export { i18n }
 
@@ -68,6 +70,6 @@ export { useTranslation, Trans } from 'react-i18next'
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation'
-    resources: { translation: typeof en }
+    resources: { translation: typeof en & typeof import('./locales/phoneWords/en.json') }
   }
 }

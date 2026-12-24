@@ -1,0 +1,356 @@
+{
+ "schema_version": 1,
+ "exported_at": "2026-03-04T05:06:07.000Z",
+ "app_version": "9.9.9",
+ "made_by": "phone",
+ "units": {
+  "weight": "lb",
+  "distance": "m",
+  "duration": "s"
+ },
+ "settings": {
+  "weight_unit": "kg",
+  "calorie_target": 2400,
+  "protein_target": 0,
+  "carb_target": 0,
+  "fat_target": 0,
+  "timezone": "UTC",
+  "display_name": "Sam",
+  "onboarded_at": "2026-03-04T05:06:07.000Z",
+  "goal": "",
+  "days_per_week": 0,
+  "experience": "",
+  "equipment": [],
+  "plates_lbs": {
+   "bar": 45,
+   "sizes": [
+    45,
+    35,
+    25,
+    10,
+    5,
+    2.5
+   ]
+  },
+  "plates_kg": {
+   "bar": 20,
+   "sizes": [
+    25,
+    20,
+    15,
+    10,
+    5,
+    2.5,
+    1.25
+   ]
+  },
+  "food_hidden": false,
+  "less_motion": false,
+  "uid": "00000000-0000-4000-9000-000000000001",
+  "edited_at": "2026-03-04T05:06:07.000Z"
+ },
+ "custom_exercises": [
+  {
+   "name": "Wall Sit",
+   "muscle_group": "quadriceps",
+   "secondary_muscles": [],
+   "equipment": "body-only",
+   "category": "strength",
+   "tracking_type": "time",
+   "instructions": [
+    "Sit on nothing."
+   ],
+   "id": 1772600767001,
+   "uid": "00000000-0000-4000-9000-000000000002",
+   "edited_at": "2026-03-04T05:06:07.000Z",
+   "custom_uuid": "00000000-0000-4000-9000-000000000002",
+   "description": "Sit on nothing.",
+   "archived_at": null
+  }
+ ],
+ "tracking_overrides": [
+  {
+   "exercise": {
+    "id": 1,
+    "oedb_id": "00000000-0000-4000-8000-000000000001",
+    "slug": "barbell-bench-press",
+    "name": "Barbell Bench Press"
+   },
+   "tracking_type": "reps",
+   "id": 1772600767002,
+   "uid": "00000000-0000-4000-9000-000000000003",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "workouts": [
+  {
+   "name": "Monday",
+   "notes": "",
+   "duration": 1800,
+   "started_at": "2026-03-02T16:00:00Z",
+   "tz_offset_minutes": 60,
+   "created_at": "2026-03-04T05:06:07Z",
+   "program_id": 1772600767010,
+   "program_day_id": 1772600767003,
+   "program_uid": "00000000-0000-4000-9000-000000000004",
+   "program_day_uid": "00000000-0000-4000-9000-000000000005",
+   "client_id": "00000000-0000-4000-9000-000000000006",
+   "exercises": [
+    {
+     "id": 1772600767011,
+     "uid": "00000000-0000-4000-9000-000000000007",
+     "exercise": {
+      "id": 2,
+      "oedb_id": "00000000-0000-4000-8000-000000000002",
+      "slug": "dumbbell-shoulder-press",
+      "name": "Dumbbell Shoulder Press"
+     },
+     "order_index": 0,
+     "notes": "",
+     "rest_seconds": 0,
+     "superset_group": 1,
+     "sets": [
+      {
+       "id": 1772600767012,
+       "uid": "00000000-0000-4000-9000-000000000008",
+       "set_number": 1,
+       "reps": 10,
+       "weight": 55,
+       "duration": 0,
+       "distance": 0,
+       "rpe": 8,
+       "is_warmup": false
+      },
+      {
+       "id": 1772600767013,
+       "uid": "00000000-0000-4000-9000-000000000009",
+       "set_number": 2,
+       "reps": 9,
+       "weight": 55,
+       "duration": 0,
+       "distance": 0,
+       "rpe": 0,
+       "is_warmup": true
+      }
+     ]
+    },
+    {
+     "id": 1772600767014,
+     "uid": "00000000-0000-4000-9000-000000000010",
+     "exercise": {
+      "id": 1772600767001,
+      "custom_uuid": "00000000-0000-4000-9000-000000000002",
+      "name": "Wall Sit"
+     },
+     "order_index": 1,
+     "notes": "",
+     "rest_seconds": 0,
+     "superset_group": 1,
+     "sets": [
+      {
+       "id": 1772600767015,
+       "uid": "00000000-0000-4000-9000-000000000011",
+       "set_number": 1,
+       "reps": 0,
+       "weight": 0,
+       "duration": 45,
+       "distance": 0,
+       "rpe": 0,
+       "is_warmup": false
+      }
+     ]
+    }
+   ],
+   "id": 1772600767016,
+   "uid": "00000000-0000-4000-9000-000000000006",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "programs": [
+  {
+   "name": "Push",
+   "notes": "mine",
+   "created_at": "2026-03-04T05:06:07Z",
+   "gone_client_ids": [],
+   "days": [
+    {
+     "id": 1772600767003,
+     "name": "A",
+     "is_rest_day": false,
+     "uid": "00000000-0000-4000-9000-000000000005",
+     "exercises": [
+      {
+       "id": 1772600767004,
+       "notes": "",
+       "rest_seconds": 0,
+       "superset_group": 1,
+       "uid": "00000000-0000-4000-9000-000000000012",
+       "exercise": {
+        "id": 2,
+        "oedb_id": "00000000-0000-4000-8000-000000000002",
+        "slug": "dumbbell-shoulder-press",
+        "name": "Dumbbell Shoulder Press"
+       },
+       "sets": [
+        {
+         "id": 1772600767005,
+         "set_number": 1,
+         "target_reps": 8,
+         "target_weight": 50,
+         "target_duration": 0,
+         "target_distance": 0,
+         "uid": "00000000-0000-4000-9000-000000000013"
+        }
+       ],
+       "order_index": 0
+      },
+      {
+       "id": 1772600767006,
+       "notes": "",
+       "rest_seconds": 0,
+       "superset_group": 1,
+       "uid": "00000000-0000-4000-9000-000000000014",
+       "exercise": {
+        "id": 1772600767001,
+        "custom_uuid": "00000000-0000-4000-9000-000000000002",
+        "name": "Wall Sit"
+       },
+       "sets": [
+        {
+         "id": 1772600767007,
+         "set_number": 1,
+         "target_reps": 0,
+         "target_weight": 0,
+         "target_duration": 30,
+         "target_distance": 0,
+         "uid": "00000000-0000-4000-9000-000000000015"
+        }
+       ],
+       "order_index": 1
+      }
+     ],
+     "removed": [
+      {
+       "id": 1772600767008,
+       "notes": "",
+       "rest_seconds": 0,
+       "superset_group": null,
+       "removed_at": "2026-03-04T05:06:07.000Z",
+       "at": 2,
+       "removed_with": [],
+       "uid": "00000000-0000-4000-9000-000000000016",
+       "exercise": {
+        "id": 4,
+        "oedb_id": "00000000-0000-4000-8000-000000000004",
+        "slug": "romanian-deadlift",
+        "name": "Romanian Deadlift"
+       },
+       "sets": [
+        {
+         "id": 1772600767009,
+         "set_number": 1,
+         "target_reps": 5,
+         "target_weight": 100,
+         "target_duration": 0,
+         "target_distance": 0,
+         "uid": "00000000-0000-4000-9000-000000000017"
+        }
+       ]
+      }
+     ],
+     "order_index": 0
+    }
+   ],
+   "removed_days": [],
+   "id": 1772600767010,
+   "uid": "00000000-0000-4000-9000-000000000004",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "weight_logs": [
+  {
+   "weight": 180.5,
+   "logged_at": "2026-03-02T07:00:00Z",
+   "logged_on": "2026-03-02",
+   "client_id": "00000000-0000-4000-9000-000000000018",
+   "created_at": "2026-03-04T05:06:07Z",
+   "id": 1772600767018,
+   "uid": "00000000-0000-4000-9000-000000000018",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "food_logs": [
+  {
+   "name": "Oats",
+   "meal": "breakfast",
+   "calories": 300,
+   "protein": 10,
+   "carbs": 50,
+   "fat": 5,
+   "servings": 1,
+   "logged_at": "2026-03-02T12:00:00Z",
+   "logged_on": "2026-03-02",
+   "tz_offset_minutes": 0,
+   "id": 1772600767020,
+   "uid": "00000000-0000-4000-9000-000000000019",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "saved_foods": [
+  {
+   "name": "Oats",
+   "brand": "",
+   "calories": 300,
+   "protein": 10,
+   "carbs": 50,
+   "fat": 5,
+   "id": 1772600767021,
+   "uid": "fav-1",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "own_foods": [
+  {
+   "name": "Soup",
+   "brand": "",
+   "calories": 100,
+   "protein": 1,
+   "carbs": 2,
+   "fat": 3,
+   "used_at": "2026-03-02T12:00:00Z",
+   "id": 1772600767022,
+   "uid": "own-1",
+   "edited_at": "2026-03-04T05:06:07.000Z",
+   "phone_at": "2026-03-02T12:00:00Z"
+  },
+  {
+   "name": "soup",
+   "brand": "",
+   "calories": 90,
+   "protein": 1,
+   "carbs": 2,
+   "fat": 3,
+   "used_at": "2026-03-02T13:00:00Z",
+   "id": 1772600767023,
+   "uid": "own-2",
+   "edited_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "other_documents": [],
+ "deleted": [
+  {
+   "kind": "workout",
+   "uid": "00000000-0000-4000-9000-000000000020",
+   "deleted_at": "2026-03-04T05:06:07.000Z"
+  },
+  {
+   "kind": "weight",
+   "uid": "00000000-0000-4000-9000-000000000021",
+   "deleted_at": "2026-03-04T05:06:07.000Z"
+  }
+ ],
+ "gone_client_ids": [
+  "00000000-0000-4000-9000-000000000021"
+ ],
+ "gone_program_rows": []
+}

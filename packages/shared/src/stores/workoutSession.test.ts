@@ -1,4 +1,4 @@
-import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY, PARKED_SESSIONS_KEY } from './workoutSession'
+import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY, PARKED_SESSIONS_KEY, REST_KEY } from './workoutSession'
 import type { SessionOwner } from '../types'
 import { utcOffsetMinutes } from '../utils/dateUtils'
 import { createMemoryStorage } from '../testing/memoryStorage'
@@ -11,7 +11,31 @@ function setup(seed: Record<string, string> = {}) {
   return { storage, useStore, store: () => useStore.getState() }
 }
 
-describe('workoutSession rest timer (ephemeral)', () => {
+describe('a rest that ran out while the app was closed', () => {
+  const session = JSON.stringify({ name: 'Day', client_id: 'c1', exercises: [] })
+  const relaunch = async (endsAt: number) => {
+    const made = setup({ [WORKOUT_SESSION_KEY]: session, [REST_KEY]: JSON.stringify(['c1', endsAt, null, 90, 0, 0]) })
+    await made.store().hydrate()
+    return made
+  }
+
+  it('is unseen until the workout screen says it was seen', async () => {
+    const { store } = await relaunch(Date.now() - 60_000)
+    expect(store().restUnseen).toBe(true)
+    store().seeRest()
+    expect(store().restUnseen).toBe(false)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('a rest still running is not, and a new one forgets the old', async () => {
+    expect((await relaunch(Date.now() + 60_000)).store().restUnseen).toBe(false)
+    const { store } = await relaunch(Date.now() - 60_000)
+    store().startRest(60, 0, 0)
+    expect(store().restUnseen).toBe(false)
+  })
+})
+
+describe('workoutSession rest timer', () => {
   it('startRest sets an absolute end timestamp + context', () => {
     const { store } = setup()
     const before = Date.now()
@@ -135,13 +159,81 @@ describe('workoutSession rest timer (ephemeral)', () => {
     expect(b.store().restEndsAt).toBeNull()
   })
 
-  it('rest state is never written to storage (ephemeral)', async () => {
+  it('rest state is never written into the workout itself', async () => {
     const { store, storage } = setup()
     store().startSession('T', [])
     store().startRest(90, 0, 0)
     const raw = (await storage.get(WORKOUT_SESSION_KEY))!
     expect(raw).not.toContain('restEndsAt')
     expect(raw).not.toContain('restDurationSec')
+  })
+})
+
+describe('workoutSession rest after the app was killed', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+  // A second store on the same storage is the app started again.
+  const relaunch = async (storage: ReturnType<typeof createMemoryStorage>) => {
+    await settle()
+    const next = createWorkoutSession(storage)
+    await next.getState().hydrate()
+    return next.getState()
+  }
+  const running = () => {
+    const r = setup()
+    r.store().startSession('T', [])
+    r.store().startRest(90, 1, 2)
+    return r
+  }
+
+  it('goes on from the same end time', async () => {
+    const { store, storage } = running()
+    const after = await relaunch(storage)
+    expect(after).toMatchObject({ restEndsAt: store().restEndsAt, restDurationSec: 90, restExIdx: 1, restSetIdx: 2 })
+  })
+
+  it('comes back over when its time ran out meanwhile', async () => {
+    const { store, storage } = running()
+    const endsAt = store().restEndsAt!
+    await settle()
+    const now = jest.spyOn(Date, 'now').mockReturnValue(endsAt + 60_000)
+    const after = await relaunch(storage)
+    now.mockRestore()
+    expect(after.restEndsAt).toBe(endsAt)
+  })
+
+  it('never has more left than its length, after a clock set back', async () => {
+    const { storage } = running()
+    await settle()
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() - 3_600_000)
+    const after = await relaunch(storage)
+    expect(after.restEndsAt).toBe(Date.now() + 90_000)
+    now.mockRestore()
+  })
+
+  it('keeps a length changed while it runs', async () => {
+    const { store, storage } = running()
+    store().adjustRest(15)
+    const after = await relaunch(storage)
+    expect(after).toMatchObject({ restEndsAt: store().restEndsAt, restDurationSec: 105 })
+  })
+
+  it('stays paused with the time it had left', async () => {
+    const { store, storage } = running()
+    store().pauseRest()
+    const after = await relaunch(storage)
+    expect(after.restEndsAt).toBeNull()
+    expect(after.restPausedRemainingMs).toBe(store().restPausedRemainingMs)
+  })
+
+  it('is gone once skipped, and never given to another workout', async () => {
+    const skipped = running()
+    skipped.store().clearRest()
+    expect((await relaunch(skipped.storage)).restEndsAt).toBeNull()
+    const other = running()
+    await settle()
+    const session = JSON.parse((await other.storage.get(WORKOUT_SESSION_KEY))!)
+    await other.storage.set(WORKOUT_SESSION_KEY, JSON.stringify({ ...session, client_id: 'another' }))
+    expect((await relaunch(other.storage)).restEndsAt).toBeNull()
   })
 })
 
@@ -930,6 +1022,20 @@ describe('a session belongs to the account that started it', () => {
     expect(t.store().session).toBeNull()
     expect(t.storage.dump()[WORKOUT_SESSION_KEY]).toBeUndefined()
     expect(parked(t.storage).map((s: any) => [s.name, s.owner])).toEqual([['Push', A]])
+  })
+
+  it('the rest does not cross to another account, nor come back to its own', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    t.store().startRest(90, 0, 0)
+    t.as(B)
+    await t.store().syncOwner()
+    expect(t.store().restEndsAt).toBeNull()
+    expect(t.storage.dump()[REST_KEY]).toBeUndefined()
+    t.as(A)
+    await t.store().syncOwner()
+    expect(t.store().restEndsAt).toBeNull()
   })
 
   it('the owner signing back in gets the workout back, sets and start time intact', async () => {

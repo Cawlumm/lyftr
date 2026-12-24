@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'User-facing version (versionName), e.g. 0.1.0-beta.8 — normally the release tag without the v'
+        description: 'User-facing version (versionName): three plain numbers, e.g. 1.0.0'
         required: true
         type: string
 
@@ -68,13 +68,9 @@ jobs:
         env:
           V: ${{ inputs.version }}
         run: |
-          case "$V" in
-            [0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::'$V' isn't a version — expected MAJOR.MINOR.PATCH[-suffix]"; exit 1 ;;
-          esac
-          case "$V" in
-            *[!0-9A-Za-z.+-]*) echo "::error::'$V' has characters a version can't contain"; exit 1 ;;
-          esac
+          if ! echo "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$V' isn't a store version: three plain numbers, e.g. 1.0.0"; exit 1
+          fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4

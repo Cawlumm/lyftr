@@ -7,10 +7,11 @@ import {
 } from '@lyftr/shared'
 import { AppText, Button, ErrorState, interactive, PageHeader, Screen, scrollBleed, SegmentedControl, Skeleton } from '../ui'
 import { useTabBarInset } from '../shell/barLayout'
-import { client, useSettingsStore } from '../../lib/lyftr'
+import { client } from '../../lib/lyftr'
 import { haptic } from '../../lib/haptics'
 import { DayBowl } from './DayBowl'
 import { Jar } from './Jar'
+import { useTargets } from './useTargets'
 import { whole } from './words'
 
 const RANGES: readonly FoodRange[] = ['weeks', 'month', 'quarter']
@@ -24,7 +25,7 @@ export function FoodOverTime() {
   const { t } = useTranslation()
   const barInset = useTabBarInset()
   const { width } = useWindowDimensions()
-  const settings = useSettingsStore((s) => s.settings)
+  const goals = useTargets()
   const [points, setPoints] = useState<FoodHistoryPoint[] | null>(null)
   const [error, setError] = useState<UiMessage | null>(null)
   const [range, setRange] = useState<FoodRange>('weeks')
@@ -42,8 +43,10 @@ export function FoodOverTime() {
   useFocusEffect(useCallback(() => { load() }, [load]))
 
   const today = todayStr()
-  const target = settings.calorie_target || 2000
+  const target = goals.calories
   const { bowls, average } = foodOverTime(points ?? [], today, range)
+  // With no target the fullest bowl shown is the full one, so the days still compare.
+  const full = target ?? Math.max(0, ...bowls.map((b) => b.kcal ?? 0))
   const byWeek = range !== 'weeks'
   const chosen = bowls.find((b) => b.from === picked) ?? bowls[bowls.length - 1]
   const bowlWidth = width < 380 ? 40 : 46
@@ -63,7 +66,7 @@ export function FoodOverTime() {
         <PageHeader
           back={{ onPress: () => (router.canGoBack() ? router.back() : router.replace('/nutrition')), label: t('common.goBack') }}
           title={points ? (average ? t('food.over.title', { kcal: whole(average.kcal) }) : t('food.over.empty')) : undefined}
-          subtitle={points ? t(byWeek ? 'food.over.hintWeek' : 'food.over.hint', { kcal: whole(target) }) : undefined}
+          subtitle={points && target !== undefined ? t(byWeek ? 'food.over.hintWeek' : 'food.over.hint', { kcal: whole(target) }) : undefined}
         />
         {points == null ? (
           error ? <ErrorState size="page" title={t('food.over.failed')} message={uiMessage(error)} onRetry={load} />
@@ -84,7 +87,7 @@ export function FoodOverTime() {
                       className={`min-h-11 items-center justify-end rounded-lg ${interactive('hover:opacity-80', { inset: true })}`}
                       style={{ width: `${100 / 7}%` }}
                     >
-                      <DayBowl eaten={b.kcal ?? 0} target={target} width={bowlWidth} />
+                      <DayBowl eaten={b.kcal ?? 0} target={full} width={bowlWidth} />
                     </Pressable>
                   ))}
                 </View>
@@ -108,7 +111,7 @@ export function FoodOverTime() {
             {average ? (
               <View className="gap-2">
                 <View className="flex-row gap-1">
-                  {JARS.map((j) => <Jar key={j.macro} macro={j.macro} value={average[j.macro]} target={settings[j.target]} />)}
+                  {JARS.map((j) => <Jar key={j.macro} macro={j.macro} value={average[j.macro]} target={goals[j.target]} />)}
                 </View>
                 <AppText variant="caption" className="text-center">
                   {/* Nothing known comes through as 0. */}

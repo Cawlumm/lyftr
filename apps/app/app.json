@@ -12,11 +12,22 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "local.lyftr.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"] },
+          { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPITypeReasons": ["C617.1", "0A2A.1", "3B52.1"] },
+          { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace", "NSPrivacyAccessedAPITypeReasons": ["E174.1", "85F4.1"] },
+          { "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime", "NSPrivacyAccessedAPITypeReasons": ["35F9.1"] }
+        ]
+      },
       "infoPlist": {
         "NSCameraUsageDescription": "Lyftr uses the camera to scan food barcodes and to take a picture for an exercise you created.",
-        "NSPhotoLibraryUsageDescription": "Lyftr uses your photos to add a picture to an exercise you created.",
+        "NSPhotoLibraryAddUsageDescription": "Lyftr saves a picture to your photos when you choose Save Image while sharing your year recap.",
         "NSLocalNetworkUsageDescription": "Lyftr connects to your self-hosted Lyftr server on your local network.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
@@ -45,7 +56,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store",
+      ["expo-secure-store", { "configureAndroidBackup": false }],
+      "./plugins/withPhoneBackup",
       [
         "expo-camera",
         {
@@ -56,7 +68,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Lyftr uses your photos to add a picture to an exercise you created.",
+          "photosPermission": false,
           "cameraPermission": "Lyftr uses the camera to scan food barcodes and to take a picture for an exercise you created.",
           "microphonePermission": false
         }
