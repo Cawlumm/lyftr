@@ -68,16 +68,17 @@ jobs:
         working-directory: apps/app
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/Lyftr.xcworkspace -scheme Lyftr -configuration Release \
+          # The whole log is an artefact; the job's own log gets the lines worth reading.
+          if ! xcodebuild -workspace ios/Lyftr.xcworkspace -scheme Lyftr -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "^(\*\*|error|warning: .*WorkoutActivity|.*: error:|Ld |ProcessProductPackaging)|BUILD" || true
-          if ! test -d "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app"; then
-            grep -E "error[: ]" "$RUNNER_TEMP/xcodebuild.log" | head -n 80
-            tail -n 60 "$RUNNER_TEMP/xcodebuild.log"
+            build > "$RUNNER_TEMP/xcodebuild.log" 2>&1; then
+            grep -E "error[: ]" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -n 80
+            tail -n 40 "$RUNNER_TEMP/xcodebuild.log"
             exit 1
           fi
+          grep -E "BUILD|warning: .*(WorkoutActivity|workout-activity)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -n 60 || true
           ls "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app/PlugIns"
       - name: Install Maestro
         continue-on-error: true

@@ -1,7 +1,8 @@
 import AppIntents
 import Foundation
+// `internal` as Expo's generated provider imports it: two access levels for one module do not compile.
 #if canImport(LyftrWorkoutActivity)
-import LyftrWorkoutActivity
+internal import LyftrWorkoutActivity
 #endif
 
 // The buttons of the Live Activity. This file is in `_shared`, so it is compiled twice: into the
