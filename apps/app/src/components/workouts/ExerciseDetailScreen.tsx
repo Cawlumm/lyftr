@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import {
   apiErrorMessage, useAsyncAction,
+  customExerciseMerge,
   customExercisePhotos,
   customExercises,
   uiMessage,
@@ -170,6 +171,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const serverInfo = useServerInfo()
   const canManage = customExercises(serverInfo)
   const photosOn = customExercisePhotos(serverInfo)
+  const mergeOn = customExerciseMerge(serverInfo)
   const pickPhoto = usePhotoPicker()
   const { width: windowWidth } = useWindowDimensions()
   const scroll = useRef<ScrollViewInstance>(null)
@@ -381,7 +383,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
       ...(exercise.photo_id ? [{ label: t('exercises.custom.photo.remove'), icon: Trash2, destructive: true, onPress: () => { void removePhoto() } }] : []),
     ] : []),
     ...(exercise.tracking_type !== undefined ? [{ label: t('exercises.detail.log', { type: trackingLabel }), icon: Repeat, onPress: openEdit }] : []),
-    { label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) },
+    ...(mergeOn ? [{ label: t('exercises.custom.actions.merge'), icon: Merge, onPress: () => setMerging(true) }] : []),
     exercise.archived
       ? { label: t('exercises.custom.actions.unarchive'), icon: ArchiveRestore, onPress: () => { void setArchived(false) } }
       : { label: t('exercises.custom.actions.archive'), icon: Archive, onPress: () => { void setArchived(true) } },

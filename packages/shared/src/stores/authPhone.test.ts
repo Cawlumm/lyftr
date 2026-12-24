@@ -1,0 +1,140 @@
+import { createAuthStore } from './auth'
+import { createServerStore, ownServerUrl, needsOwnServerUrl, PHONE_OWNER } from './server'
+import { createMemoryStorage } from '../testing/memoryStorage'
+import { STORAGE_KEYS } from '../storage'
+import type { Phone } from '../backend'
+import type { LyftrClient } from '../client'
+
+// The start table (docs/guides/phone.md) and what entering and leaving the phone may touch.
+const person = { id: 1, email: '', created_at: '2026-01-01T00:00:00Z' }
+const account = { id: 7, email: 'a@b.c', created_at: '2026-01-01T00:00:00Z' }
+const server = 'https://lyftr.example.com'
+const cloud = 'https://cloud.example.com'
+
+async function app(opts: { session?: boolean; address?: string; cloudUrl?: string; here?: { inUse: boolean } | null; broken?: boolean } = {}) {
+  const storage = createMemoryStorage()
+  if (opts.session) {
+    await storage.set(STORAGE_KEYS.access, 'tok')
+    await storage.set(STORAGE_KEYS.refresh, 'ref')
+    await storage.set(STORAGE_KEYS.user, JSON.stringify(account))
+  }
+  if (opts.address) await storage.set(STORAGE_KEYS.serverUrl, opts.address)
+  const phone = {
+    find: jest.fn(async () => { if (opts.broken) throw new Error('unreadable'); return opts.here ? { user: person, inUse: opts.here.inUse } : null }),
+    start: jest.fn(async () => person),
+    rest: jest.fn(async () => {}),
+    erase: jest.fn(async () => {}),
+  }
+  const client = { userAPI: { me: jest.fn(async () => account) }, authAPI: { logout: jest.fn(async () => {}), login: jest.fn(async () => ({ token: 't', refresh_token: 'r', user: account })) } }
+  const useServer = createServerStore(storage, { defaultServerUrl: opts.cloudUrl })
+  const useAuth = createAuthStore(client as unknown as LyftrClient, storage, { phone: phone as unknown as Phone, server: () => useServer.getState() })
+  // Both at once, as the root layout does.
+  await Promise.all([useAuth.getState().hydrate(), useServer.getState().hydrate()])
+  return { storage, phone, client, useServer, useAuth, auth: () => useAuth.getState(), srv: () => useServer.getState() }
+}
+
+describe('who answers at the start', () => {
+  it.each([['an own address', { address: server }], ['the hosted one', { cloudUrl: cloud }]])(
+    'a session and %s: the server, and the phone is never opened', async (_name, where) => {
+      const a = await app({ session: true, ...where, here: { inUse: true } })
+      expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'server', user: account })
+      expect(a.phone.find).not.toHaveBeenCalled()
+      expect(a.client.userAPI.me).toHaveBeenCalled()
+    })
+
+  it('a session with no address is a leftover: cleared, and on to the next row', async () => {
+    const a = await app({ session: true })
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, user: null, isHydrated: true })
+    for (const key of [STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user]) expect(await a.storage.get(key)).toBeNull()
+    expect(a.phone.find).toHaveBeenCalled()
+    expect(a.client.authAPI.logout).not.toHaveBeenCalled()
+  })
+
+  it('no session and a person in use: the phone, with no request', async () => {
+    const a = await app({ here: { inUse: true }, address: server })
+    expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'phone', user: person })
+    expect(a.srv()).toMatchObject({ serverUrl: PHONE_OWNER.server_url, homeUrl: server, isHydrated: true })
+    expect(a.client.userAPI.me).not.toHaveBeenCalled()
+  })
+
+  it('no session and a person not in use: signed out, and the data is known', async () => {
+    const a = await app({ here: { inUse: false } })
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, phoneData: true })
+    expect(a.srv().serverUrl).toBe('')
+  })
+
+  it('nothing: signed out', async () => {
+    const a = await app()
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, phoneData: false, isHydrated: true })
+  })
+
+  it('data that cannot be opened still lets the app start', async () => {
+    const a = await app({ broken: true })
+    expect(a.auth()).toMatchObject({ isHydrated: true, isAuthenticated: false, phoneFailed: true })
+  })
+})
+
+describe('entering and leaving the phone', () => {
+  it('keeps the stored server address, before, during and after', async () => {
+    const a = await app({ address: server })
+    await a.auth().enterPhone()
+    expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'phone', user: person })
+    expect(a.srv().serverUrl).toBe('phone')
+    expect(ownServerUrl(a.srv())).toBe(server)
+    expect(await a.storage.get(STORAGE_KEYS.serverUrl)).toBe(server)
+    await a.auth().logout()
+    expect(a.srv()).toMatchObject({ serverUrl: server, homeUrl: '', phone: false })
+    expect(await a.storage.get(STORAGE_KEYS.serverUrl)).toBe(server)
+  })
+
+  it('an address typed meanwhile is stored and waits', async () => {
+    const a = await app()
+    await a.auth().enterPhone()
+    await a.srv().setServerUrl(server)
+    expect(a.srv().serverUrl).toBe('phone')
+    expect(ownServerUrl(a.srv())).toBe(server)
+    await a.auth().logout()
+    expect(a.srv().serverUrl).toBe(server)
+  })
+
+  it('reads the server to go back to for the sign-in sheet', async () => {
+    const a = await app({ cloudUrl: cloud })
+    await a.auth().enterPhone()
+    expect(ownServerUrl(a.srv())).toBe('')
+    a.srv().chooseSelfHosted()
+    expect(needsOwnServerUrl(a.srv())).toBe(true)
+  })
+
+  it('leaving only rests the data and tells no server', async () => {
+    const a = await app({ here: { inUse: true } })
+    await a.auth().logout()
+    expect(a.phone.rest).toHaveBeenCalled()
+    expect(a.phone.erase).not.toHaveBeenCalled()
+    expect(a.client.authAPI.logout).not.toHaveBeenCalled()
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, phoneData: true })
+  })
+
+  it('signing in to and out of a server never touches the phone\'s data', async () => {
+    const a = await app({ address: server, here: { inUse: false } })
+    a.phone.find.mockClear()
+    await a.auth().login('a@b.c', 'password')
+    expect(a.auth().place).toBe('server')
+    await a.auth().logout()
+    expect(a.client.authAPI.logout).toHaveBeenCalledWith('r')
+    for (const call of [a.phone.find, a.phone.start, a.phone.rest, a.phone.erase]) expect(call).not.toHaveBeenCalled()
+  })
+
+  it('a signed-in person is not moved to the phone', async () => {
+    const a = await app({ session: true, address: server })
+    await a.auth().enterPhone()
+    expect(a.auth().place).toBe('server')
+    expect(a.phone.start).not.toHaveBeenCalled()
+  })
+
+  it('without a phone there is nothing to enter', async () => {
+    const storage = createMemoryStorage()
+    const useAuth = createAuthStore({} as LyftrClient, storage)
+    await useAuth.getState().enterPhone()
+    expect(useAuth.getState()).toMatchObject({ isAuthenticated: false, place: null })
+  })
+})

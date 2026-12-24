@@ -9,6 +9,8 @@ export * from './types'
 export * as types from './types'
 export * from './storage'
 export * from './client'
+// The phone folder (./phone) is not exported: the web bundle must not carry it.
+export * from './backend'
 export * from './utils/serverUrl'
 export * from './utils/networkError'
 export * from './utils/weight'

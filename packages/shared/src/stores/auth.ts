@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import * as types from '../types'
 import { StorageAdapter, STORAGE_KEYS } from '../storage'
 import type { LyftrClient, UiMessage } from '../client'
+import type { Phone } from '../backend'
+import type { ServerStore } from './server'
 
 export interface AuthStore {
   user: types.User | null
@@ -10,6 +12,12 @@ export interface AuthStore {
   isLoading: boolean
   /** The account was made in this run of the app, so onboarding is still to come. In memory only. */
   justRegistered: boolean
+  /** Who the signed-in person is with. Null: signed out. */
+  place: 'phone' | 'server' | null
+  /** Signed out with a person's data on the phone that is not in use. */
+  phoneData: boolean
+  /** The phone's data could not be opened. */
+  phoneFailed: boolean
   // The inputs of the message, not its text: the screen runs it through uiMessage() at render, so
   // a failure already on screen follows a language switch.
   error: UiMessage | null
@@ -17,6 +25,8 @@ export interface AuthStore {
   login:     (email: string, password: string) => Promise<void>
   register:  (email: string, password: string, extra?: RegisterExtra) => Promise<void>
   logout:    () => Promise<void>
+  /** Starts, or takes up again, the person on the phone. No account and no server. */
+  enterPhone: () => Promise<void>
   changeEmail: (email: string, currentPassword: string) => Promise<types.User>
   clearError: () => void
 }
@@ -27,32 +37,73 @@ export interface RegisterExtra {
   consent?: boolean
 }
 
+/** The phone's own data and the server store that names it. */
+export interface OnPhone {
+  phone: Phone
+  server: () => Pick<ServerStore, 'enterPhone' | 'leavePhone' | 'hasAddress'>
+}
+
 // Factory — bind the store to a platform client + storage adapter. Unlike the web
 // store (synchronous localStorage read at module init), initial auth state is loaded
 // asynchronously via `hydrate()`, called once at app startup.
-export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
-  const useStore = create<AuthStore>((set) => ({
+export function createAuthStore(client: LyftrClient, storage: StorageAdapter, onPhone: OnPhone | null = null) {
+  const clearSession = () => Promise.all([
+    storage.remove(STORAGE_KEYS.access),
+    storage.remove(STORAGE_KEYS.refresh),
+    storage.remove(STORAGE_KEYS.user),
+  ])
+
+  const useStore = create<AuthStore>((set, get) => ({
     user: null,
     isAuthenticated: false,
     isHydrated: false,
     isLoading: false,
     justRegistered: false,
+    place: null,
+    phoneData: false,
+    phoneFailed: false,
     error: null,
 
+    // Who answers is decided here (the start table in docs/guides/phone.md). Without a phone
+    // there is only the stored session.
     hydrate: async () => {
       const [token, userStr] = await Promise.all([
         storage.get(STORAGE_KEYS.access),
         storage.get(STORAGE_KEYS.user),
       ])
-      const user = userStr ? (JSON.parse(userStr) as types.User) : null
-      set({ user, isAuthenticated: !!token && !!user, isHydrated: true })
+      let user = userStr ? (JSON.parse(userStr) as types.User) : null
+      let session = !!token && !!user
+      // A session with no address can reach nobody: an iPhone's key store outlives the app.
+      if (session && onPhone && !(await onPhone.server().hasAddress())) {
+        await clearSession()
+        user = null
+        session = false
+      }
+      if (!session && onPhone) {
+        try {
+          const found = await onPhone.phone.find()
+          if (found?.inUse) {
+            // Before anyone is signed in, so the phone's person is never paired with a server.
+            onPhone.server().enterPhone()
+            set({ user: found.user, isAuthenticated: true, isHydrated: true, place: 'phone', phoneData: false, phoneFailed: false })
+          } else {
+            set({ user: null, isAuthenticated: false, isHydrated: true, place: null, phoneData: !!found, phoneFailed: false })
+          }
+        } catch {
+          // The app must still start.
+          set({ user: null, isAuthenticated: false, isHydrated: true, place: null, phoneFailed: true })
+        }
+        return
+      }
+      set({ user, isAuthenticated: session, isHydrated: true, place: session ? 'server' : null })
       // The cached user predates fields the server has since added (is_admin), so a device
       // signed in before an upgrade would keep showing the old shape until the next login.
       // Not awaited and never fatal: offline, the cached copy is what there is.
-      if (token && user) {
+      if (session) {
         try {
           void Promise.resolve(client.userAPI.me()).then(async (fresh) => {
-            if (!fresh || !useStore.getState().isAuthenticated) return
+            // The answer may come back after a sign-out, with the phone's person in this one's place.
+            if (!fresh || !useStore.getState().isAuthenticated || useStore.getState().place === 'phone') return
             await storage.set(STORAGE_KEYS.user, JSON.stringify(fresh))
             useStore.setState({ user: fresh })
           }).catch(() => {})
@@ -69,7 +120,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
         await storage.set(STORAGE_KEYS.access, data.token)
         await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
         await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
-        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: false })
+        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: false, place: 'server' })
       } catch (err: any) {
         // Same message logic as the web login page: server-provided error if present,
         // else a status-aware hint (network/CORS, 5xx, misconfigured URL) via apiErrorMessage.
@@ -90,7 +141,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
         await storage.set(STORAGE_KEYS.access, data.token)
         await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
         await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
-        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: true })
+        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: true, place: 'server' })
       } catch (err: any) {
         set({ error: { key: 'auth.register.failed', cause: err, detail: 'full' }, isLoading: false })
         throw err
@@ -98,15 +149,21 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
     },
 
     logout: async () => {
+      // Leaving the phone keeps its data and tells no server anything.
+      if (onPhone && get().place === 'phone') {
+        await onPhone.phone.rest()
+        set({ user: null, isAuthenticated: false, justRegistered: false, error: null, place: null, phoneData: true })
+        // After the sign-out, so the server's address never stands beside the phone's person.
+        onPhone.server().leavePhone()
+        return
+      }
       // Read before the storage is cleared, sent after, and never awaited: signing out has to
       // work with no network, and what the server learns is a courtesy (it stops a copied
       // refresh token living out its 30 days), not a precondition. Any failure, including a
       // client without the method, is swallowed for the same reason.
       const refreshToken = await storage.get(STORAGE_KEYS.refresh)
-      await storage.remove(STORAGE_KEYS.access)
-      await storage.remove(STORAGE_KEYS.refresh)
-      await storage.remove(STORAGE_KEYS.user)
-      set({ user: null, isAuthenticated: false, justRegistered: false, error: null })
+      await clearSession()
+      set({ user: null, isAuthenticated: false, justRegistered: false, error: null, place: null })
       if (refreshToken) {
         try {
           void Promise.resolve(client.authAPI.logout(refreshToken)).catch(() => {})
@@ -114,6 +171,13 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter) {
           // best-effort
         }
       }
+    },
+
+    enterPhone: async () => {
+      if (!onPhone || get().isAuthenticated) return
+      const user = await onPhone.phone.start()
+      onPhone.server().enterPhone()
+      set({ user, isAuthenticated: true, justRegistered: false, error: null, place: 'phone', phoneData: false, phoneFailed: false })
     },
 
     // No try/catch and no store.error: the screen's useAsyncAction reports the failure

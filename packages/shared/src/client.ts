@@ -35,6 +35,8 @@ export interface ServerInfo {
   custom_exercises?: boolean
   // Optional: read through customExercisePhotos(); only an explicit true offers photo upload.
   custom_exercise_photos?: boolean
+  // Optional: read through customExerciseMerge(); only an explicit false takes merging away.
+  custom_exercise_merge?: boolean
   // Optional: a backend older than exercise history v2 omits it and has no summary/progress
   // endpoints. Read it through exerciseHistory().
   exercise_history?: boolean

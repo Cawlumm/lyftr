@@ -4,6 +4,9 @@ import * as Localization from 'expo-localization'
 import { Keyboard, Platform, AppState } from 'react-native'
 import {
   createClient,
+  switchBackend,
+  PHONE_OWNER,
+  type Backend,
   createUseRestTimer,
   createUseDisplayName,
   createAuthStore,
@@ -34,12 +37,23 @@ import {
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
+import { phone } from '../phone'
 
 // Web's own origin is its server, so it never offers the cloud. Unset on every build until the
 // hosted service exists; then the app is exactly as before.
 const defaultServerUrl = Platform.OS === 'web' ? '' : cloudServerUrl(process.env.EXPO_PUBLIC_CLOUD_SERVER_URL)
 
-export const client = createClient(storage, {
+// Working on the phone with no server is being built behind this. Unset on every build: then the
+// phone's data is never opened and the server answers everything.
+const onPhone = process.env.EXPO_PUBLIC_PHONE === '1' ? phone : null
+
+// The account's own writes to workouts, wherever they were made.
+const historyChanged = (workoutId?: number) => {
+  useLastSets.getState().changed(workoutId)
+  useBests.getState().changed()
+}
+
+const serverClient = createClient(storage, {
   defaultServerUrl,
   // A failed refresh means the session is dead. Say that ONCE, in the one place that
   // owns it - the store - and let app/_layout.tsx's gate move the user. This used to
@@ -52,18 +66,23 @@ export const client = createClient(storage, {
   // logout() clears the same storage keys the interceptor already cleared, which is
   // harmless, and flips isAuthenticated - the part that was missing.
   onAuthFailure: () => {
-    void useAuthStore.getState().logout()
+    // A late answer from a server says nothing about the person on the phone.
+    if (useAuthStore.getState().place !== 'phone') void useAuthStore.getState().logout()
   },
   getLocale: () => i18n.resolvedLanguage,
   // Any answer from the server is the cue that queued workouts can try again.
   onReachable: () => { void flushOutbox() },
-  onHistoryChanged: (workoutId) => {
-    useLastSets.getState().changed(workoutId)
-    useBests.getState().changed()
-  },
+  onHistoryChanged: historyChanged,
 })
 
-export const useAuthStore = createAuthStore(client, storage)
+// The one place that picks who answers, asked at every call.
+let phoneBackend: Backend | null = null
+export const client = switchBackend(serverClient, () => {
+  if (!onPhone || useServerStore.getState().serverUrl !== PHONE_OWNER.server_url) return null
+  return (phoneBackend ??= onPhone.backend({ onHistoryChanged: historyChanged }))
+})
+
+export const useAuthStore = createAuthStore(client, storage, onPhone && { phone: onPhone, server: () => useServerStore.getState() })
 export const useServerStore = createServerStore(storage, { defaultServerUrl })
 // Ask the OS, not Intl: Hermes doesn't expose the device zone to JavaScript, so a
 // polyfilled Intl.DateTimeFormat().resolvedOptions().timeZone reports "UTC" on
@@ -191,14 +210,18 @@ export const useRestTimer = createUseRestTimer(useWorkoutSession, inSight)
 
 export const useDisplayName = createUseDisplayName(useSettingsStore, useAuthStore)
 
+// /info of whoever answers. The phone answers for itself, with no request.
+const probe: typeof testServerConnection = (url) =>
+  onPhone && url === PHONE_OWNER.server_url ? Promise.resolve({ ok: true, info: onPhone.info }) : testServerConnection(url)
+
 // The selected server's /info — version and whether it is taking new accounts. Same
 // hook and same cache the web uses; only the store binding differs.
 export const useServerInfo = () =>
-  useServerInfoFor(useServerStore((s) => s.serverUrl), testServerConnection)
+  useServerInfoFor(useServerStore((s) => s.serverUrl), probe)
 
 // Asks the selected server for /info again; mounted useServerInfo hooks pick the answer up.
 export const refreshServerInfo = () =>
-  refreshServerInfoFor(useServerStore.getState().serverUrl, testServerConnection)
+  refreshServerInfoFor(useServerStore.getState().serverUrl, probe)
 
 // Finished workouts that have not reached the server yet. The store never signs anyone out
 // and sends through `client` only; this binding names who is signed in and which server the
@@ -213,7 +236,7 @@ export const useWorkoutOutbox = createWorkoutOutbox(storage, {
     useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, clientId: String(payload.client_id ?? ''), progression: created.progression })
     return created
   },
-  probe: (serverUrl) => testServerConnection(serverUrl),
+  probe,
   identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
 })
 
@@ -222,7 +245,7 @@ export const useWorkoutOutbox = createWorkoutOutbox(storage, {
 // This binding is the only caller of weightAPI.log / foodAPI.log (logSave.guard.test.ts).
 export const useLogOutbox = createLogOutbox(storage, {
   send: (entry) => (entry.kind === 'weight.log' ? client.weightAPI.log(entry.payload) : client.foodAPI.log(entry.payload)),
-  probe: (serverUrl) => testServerConnection(serverUrl),
+  probe,
   identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
 })
 
