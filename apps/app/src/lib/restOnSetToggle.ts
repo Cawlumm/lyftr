@@ -1,4 +1,4 @@
-import { groupOf, nextOpenExercise, roundRest, savesUnseenFigure, unitKnown } from '@lyftr/shared'
+import { groupOf, restAfterSet, savesUnseenFigure, unitKnown } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from './lyftr'
 import { useUnitAsk } from './useUnitKnown'
 
@@ -34,13 +34,8 @@ export function applyRestOnToggle(exIdx: number, setIdx: number): boolean {
     return wasCompleted
   }
   state.clearRest()
-  // After the very last set there is nothing to rest for: the button says Finish.
-  if (nextOpenExercise(exercises) < 0) return wasCompleted
-  const { settings } = useSettingsStore.getState()
-  if (settings.rest_enabled === false) return wasCompleted
-  const round = roundRest(exercises, exIdx, setIdx)
-  if (!round.rest) return wasCompleted
-  const seconds = exercises[round.sourceExIdx]?.rest_seconds ?? settings.rest_seconds_default ?? 90
+  // restAfterSet is the rule; the lock screen's button follows the same one.
+  const seconds = restAfterSet(exercises, exIdx, setIdx, useSettingsStore.getState().settings)
   if (seconds > 0) state.startRest(seconds, exIdx, setIdx)
   return wasCompleted
 }

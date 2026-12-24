@@ -1527,6 +1527,16 @@
       "extend": "Alargar el descanso 15 segundos",
       "skip": "Saltar"
     },
+    "activity": {
+      "setOf": "Serie {{n}} de {{total}}",
+      "warmupOf": "Calentamiento {{n}} de {{total}}",
+      "done": "Hecha",
+      "addRest": "+{{seconds}} s",
+      "rest": "Descanso",
+      "next": "Siguiente",
+      "openToContinue": "Abre Lyftr para continuar",
+      "allDone": "Todas las series hechas"
+    },
     "lastTime": {
       "line": "Última vez {{value}}",
       "label": "Última vez, {{date}}: {{value}}"

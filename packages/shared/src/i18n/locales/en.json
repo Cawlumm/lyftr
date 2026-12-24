@@ -1480,6 +1480,16 @@
       "extend": "Extend rest by 15 seconds",
       "skip": "Skip"
     },
+    "activity": {
+      "setOf": "Set {{n}} of {{total}}",
+      "warmupOf": "Warm-up {{n}} of {{total}}",
+      "done": "Done",
+      "addRest": "+{{seconds}} s",
+      "rest": "Rest",
+      "next": "Next",
+      "openToContinue": "Open Lyftr to continue",
+      "allDone": "All sets done"
+    },
     "lastTime": {
       "line": "Last time {{value}}",
       "label": "Last time, {{date}}: {{value}}"

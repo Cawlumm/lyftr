@@ -1,0 +1,57 @@
+import { patchSnapshot, remoteActionId, type ActivitySnapshot, type NativeSnapshot, type RemoteAction } from '../utils/remoteActions'
+import type { ActivityNative } from '../utils/activitySync'
+
+const HOURS_8 = 8 * 3600 * 1000
+
+// The native half of the Live Activity, written out in TypeScript: a log, a snapshot and the rule
+// for a press. apps/app/modules/workout-activity/ios/ActivityStore.swift is the same rule, and the
+// macOS runner puts it through the same cases. Here it stands in for native in the tests.
+export function createNativeActivityModel(published: NativeSnapshot | null = null) {
+  let snapshot = published
+  let log: RemoteAction[] = []
+  // Never goes back, also not when a workout ends: an action id must not come twice.
+  let seq = published?.seq ?? 0
+  const events: string[] = []
+  const model = {
+    get snapshot() { return snapshot },
+    get log() { return log },
+    events,
+    // A button is pressed. True when the press was written down.
+    press(kind: RemoteAction['kind'], sessionId: string, renderSeq: number, at: number): boolean {
+      if (!snapshot || snapshot.finished || snapshot.session_id !== sessionId || snapshot.seq !== renderSeq) return false
+      if (at > snapshot.started_at + HOURS_8) return false
+      const base = { id: remoteActionId(sessionId, renderSeq, kind), seq: renderSeq, session_id: sessionId, base_rev: snapshot.rev, at }
+      let action: RemoteAction
+      if (kind === 'set_done') {
+        if (!snapshot.current?.can_log) return false
+        action = { ...base, kind, set_uid: snapshot.current.set_uid }
+      } else {
+        const rest = snapshot.rest
+        if (!rest || rest.ends_at == null || rest.ends_at <= at) return false
+        action = kind === 'rest_add' ? { ...base, kind, rest_id: rest.rest_id, delta_sec: snapshot.rest_step_sec } : { ...base, kind, rest_id: rest.rest_id }
+      }
+      log = [...log, action]
+      events.push('append')
+      snapshot = patchSnapshot(snapshot, action)
+      seq = snapshot.seq
+      events.push('update')
+      return true
+    },
+    publishNow(next: ActivitySnapshot, ackedSeq: number): void {
+      log = log.filter((a) => a.seq > ackedSeq)
+      seq += 1
+      snapshot = { ...next, seq }
+      // What was pressed after JavaScript read the log is neither lost nor undone on screen.
+      for (const late of log) snapshot = patchSnapshot(snapshot, late)
+      seq = snapshot.seq
+    },
+    endNow(): void {
+      snapshot = null
+      log = []
+    },
+    readActions: async () => [...log],
+    publish: async (next: ActivitySnapshot, ackedSeq: number) => model.publishNow(next, ackedSeq),
+    end: async () => model.endNow(),
+  }
+  return model satisfies ActivityNative
+}

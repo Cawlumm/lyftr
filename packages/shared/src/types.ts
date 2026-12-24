@@ -426,6 +426,8 @@ export interface LastSetsAnswer {
 }
 
 export interface ActiveSessionSet {
+  /** A lasting id, given when the set joins a running workout and kept wherever the set moves: what a button outside the app names the set by. Never sent to the server. A session saved by an older build gets them when read back. */
+  uid?: string
   set_number: number
   target_reps: number
   target_weight: number
@@ -499,6 +501,10 @@ export interface ActiveSession {
   owner?: SessionOwner
   /** When the person last said to go on with a workout left open (epoch ms); never sent. */
   resumed_at?: number
+  /** Ids of the actions from outside the app (the lock screen's buttons) this session has taken in, so one that is delivered again counts once; never sent. */
+  applied_actions?: string[]
+  /** The highest `seq` among them: what native is told it may forget, with every snapshot. */
+  remote_seq?: number
 }
 
 export interface SessionOwner {

@@ -10,6 +10,7 @@ import { uuidV4 } from '../utils/uuid'
 import { addedSet, type LastTimes } from '../utils/lastSets'
 import { swapInSession } from '../utils/swapExercise'
 import { utcOffsetMinutes } from '../utils/dateUtils'
+import { applyRemoteActions, ensureSetUids, findSetByUid, tickSet, type RemoteAction, type RemoteOutcome, type RunningRest } from '../utils/remoteActions'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
 // is a drop-in. Exported so tests (and hydration seeding) can reference them.
@@ -17,6 +18,8 @@ export const WORKOUT_SESSION_KEY = 'lyftr_active_session'
 export const GYM_UI_KEY = 'lyftr_gym_ui'
 // Sessions of accounts other than the one signed in: kept for their owner, never shown to anyone else.
 export const PARKED_SESSIONS_KEY = 'lyftr_parked_sessions'
+// The rest that is on, so that it is still on after the app was closed and opened again.
+export const REST_KEY = 'lyftr_rest'
 
 // A fresh, unlogged set: the one place that spells the fields out.
 export const blankSessionSet = (setNumber: number): types.ActiveSessionSet => ({
@@ -41,7 +44,7 @@ export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'dis
 
 // A stopwatch resumes: the time already on the set is the base, so start, stop, start counts
 // both runs and never discards the first.
-const elapsedSeconds = (startedAt: number, base = 0, now = Date.now()) =>
+export const elapsedSeconds = (startedAt: number, base = 0, now = Date.now()) =>
   Math.min(MAX_DURATION_SECONDS, Math.max(0, base) + Math.max(0, Math.round((now - startedAt) / 1000)))
 
 // Weights closer than this are the same weight: half the finest step either unit shows.
@@ -110,7 +113,27 @@ function readableSession(val: unknown): types.ActiveSession | null {
   if ('owner' in val && !isSessionOwner(val.owner)) delete val.owner
   // A session saved before ids existed gets one now, so finishing it is as retry-safe as any other.
   if (typeof val.client_id !== 'string' || !val.client_id) val.client_id = uuidV4()
+  // Likewise its sets: each gets the lasting id a button outside the app names it by.
+  val.exercises = ensureSetUids(val.exercises)
+  if ('applied_actions' in val && !Array.isArray(val.applied_actions)) delete val.applied_actions
   return val
+}
+
+// The rest as it is kept: by the set it follows, never by a position, and by the instant it ends.
+function parseRest(raw: string | null): RunningRest | null {
+  if (!raw) return null
+  let val: unknown
+  try {
+    val = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!isRecord(val)) return null
+  const { rest_id, ends_at, duration_sec, after_set_uid, paused_remaining_ms } = val
+  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+  if (typeof rest_id !== 'string' || !rest_id || typeof after_set_uid !== 'string' || !finite(duration_sec)) return null
+  if (finite(paused_remaining_ms) && paused_remaining_ms > 0) return { rest_id, ends_at: null, duration_sec, after_set_uid, paused_remaining_ms }
+  return finite(ends_at) ? { rest_id, ends_at, duration_sec, after_set_uid } : null
 }
 
 function parseParked(raw: string | null): types.ActiveSession[] {
@@ -142,9 +165,10 @@ function parseSession(raw: string | null): { session: types.ActiveSession; minte
     return null
   }
   const hadId = isRecord(val) && typeof val.client_id === 'string' && !!val.client_id
+  const sets = isActiveSession(val) ? val.exercises : null
   const session = readableSession(val)
   if (!session) return null
-  return { session, minted: !hadId }
+  return { session, minted: !hadId || session.exercises !== sets }
 }
 
 function parseGymUi(raw: string | null): GymUiState | null {
@@ -176,8 +200,8 @@ export interface WorkoutSessionStore {
   gymSetIdx: number
   // Async-storage adaptation (web reads localStorage synchronously at module load;
   // the mobile StorageAdapter can't) — state starts empty and hydrate() restores the
-  // persisted session + gym UI once at app startup. Rest-timer fields are never
-  // hydrated: they are ephemeral by design.
+  // persisted session + gym UI once at app startup, and the rest that was on if it
+  // has not ended meanwhile.
   isHydrated: boolean
   hydrate: () => Promise<void>
   startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan) => void
@@ -227,9 +251,10 @@ export interface WorkoutSessionStore {
   minimizeGym: () => void
   setGymState: (phase: GymPhase, exIdx: number, setIdx: number) => void
   setExerciseRest: (exIdx: number, secs: number) => void
-  // Rest timer — ephemeral (never persisted). Survives minimize/restore via the
-  // store singleton; evaporates on app relaunch by design (an absolute timestamp
-  // must not outlive the session moment).
+  // Rest timer. Kept under REST_KEY as the instant it ends and the set it follows, so a
+  // relaunch finds it still counting; one that ended while the app was away is not brought back.
+  /** Names this rest for a button outside the app; null exactly when no rest is on. */
+  restId: string | null
   restEndsAt: number | null
   restDurationSec: number | null
   restExIdx: number | null
@@ -242,13 +267,43 @@ export interface WorkoutSessionStore {
   pauseRest: () => void
   resumeRest: () => void
   clearRest: () => void
+  // Takes in what was pressed outside the app (applyRemoteActions). Resolves once the session and
+  // the rest are written to storage: only then may the caller tell native to forget those actions.
+  absorbRemote: (
+    actions: readonly RemoteAction[],
+    deps: { restAfter: (session: types.ActiveSession, setUid: string) => number },
+  ) => Promise<{ outcomes: { id: string; outcome: RemoteOutcome }[]; ackedSeq: number }>
+}
+
+type RestFields = Pick<WorkoutSessionStore, 'session' | 'restId' | 'restEndsAt' | 'restDurationSec' | 'restExIdx' | 'restSetIdx' | 'restPausedRemainingMs'>
+
+// The rest that is on, named by the set it follows; null when none is.
+export function runningRestOf(s: RestFields): RunningRest | null {
+  if (!s.session || s.restId == null || s.restDurationSec == null || s.restExIdx == null || s.restSetIdx == null) return null
+  if (s.restEndsAt == null && s.restPausedRemainingMs == null) return null
+  const uid = s.session.exercises[s.restExIdx]?.sets[s.restSetIdx]?.uid
+  if (!uid) return null
+  return {
+    rest_id: s.restId, ends_at: s.restEndsAt, duration_sec: s.restDurationSec, after_set_uid: uid,
+    ...(s.restPausedRemainingMs != null && { paused_remaining_ms: s.restPausedRemainingMs }),
+  }
+}
+
+// The store's fields for a rest, or the cleared ones when its set is gone.
+function restFields(session: types.ActiveSession | null, rest: RunningRest | null) {
+  const at = session && rest ? findSetByUid(session.exercises, rest.after_set_uid) : null
+  if (!rest || !at) return CLEARED_REST
+  return {
+    restId: rest.rest_id, restEndsAt: rest.ends_at, restDurationSec: rest.duration_sec,
+    restExIdx: at.exIdx, restSetIdx: at.setIdx, restPausedRemainingMs: rest.paused_remaining_ms ?? null,
+  }
 }
 
 // All rest-timer fields nulled — the single "no active rest" state, reused wherever
 // rest is cleared (clearRest, cancelSession, and structural edits that invalidate the
 // positional restExIdx/restSetIdx).
 const CLEARED_REST = {
-  restEndsAt: null, restDurationSec: null, restExIdx: null, restSetIdx: null, restPausedRemainingMs: null,
+  restId: null, restEndsAt: null, restDurationSec: null, restExIdx: null, restSetIdx: null, restPausedRemainingMs: null,
 } as const
 
 // Factory — bind the store to a platform storage adapter (no API client: the store
@@ -271,12 +326,25 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
   let holding = false
   let wroteAt = 0
   let unwritten = false
-  const saveLocal = (session: types.ActiveSession | null) => {
+  // The returned promise is for the one caller that must know the write landed (absorbRemote).
+  const saveLocal = (session: types.ActiveSession | null): Promise<void> => {
     wroteAt = Date.now()
     unwritten = false
-    if (session) void storage.set(WORKOUT_SESSION_KEY, JSON.stringify(session))
-    else void storage.remove(WORKOUT_SESSION_KEY)
+    const write = session ? storage.set(WORKOUT_SESSION_KEY, JSON.stringify(session)) : storage.remove(WORKOUT_SESSION_KEY)
+    return write.catch(() => {})
   }
+  let restWritten: string | null = null
+  let restWrite: Promise<void> = Promise.resolve()
+  // Resolves when what was last asked for is in storage, also when this call had nothing new to write.
+  const saveRest = (rest: RunningRest | null): Promise<void> => {
+    const raw = rest ? JSON.stringify(rest) : null
+    if (raw !== restWritten) {
+      restWritten = raw
+      restWrite = (raw ? storage.set(REST_KEY, raw) : storage.remove(REST_KEY)).catch(() => {})
+    }
+    return restWrite
+  }
+
   const saveGymUi = (s: GymUiState) => {
     void storage.set(GYM_UI_KEY, JSON.stringify(s))
   }
@@ -291,7 +359,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
   // Memory only, like the rest timer itself. Keyed by the log_id of the tick that ended the rest.
   const endedRests = new Map<string, EndedRest>()
 
-  return create<WorkoutSessionStore>((set, get) => ({
+  const store = create<WorkoutSessionStore>((set, get) => ({
     session: null,
     gymOpen: false,
     gymPhase: DEFAULT_GYM_UI.phase,
@@ -301,9 +369,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     ...CLEARED_REST,
 
     hydrate: async () => {
-      const [sessionRaw, gymRaw] = await Promise.all([
+      const [sessionRaw, gymRaw, restRaw] = await Promise.all([
         storage.get(WORKOUT_SESSION_KEY),
         storage.get(GYM_UI_KEY),
+        storage.get(REST_KEY),
       ])
       const parsed = parseSession(sessionRaw)
       const session = parsed?.session ?? null
@@ -313,11 +382,17 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       if (sessionRaw && !session) void storage.remove(WORKOUT_SESSION_KEY)
       // Persist the id parseSession just made, or the next boot would make another.
       else if (session && parsed?.minted) saveLocal(session)
-      // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
-      // user decides per-launch whether the gym sheet is expanded).
+      // A rest comes back only while it still has time left (or was paused), its set is still there
+      // and no stopwatch runs. The end is an instant, so the time the app was away has passed.
+      const kept = parseRest(restRaw)
+      restWritten = restRaw
+      const timing = !!session?.exercises.some((ex) => ex.sets.some((s) => s.timer_started_at != null))
+      const rest = kept && !timing && (kept.paused_remaining_ms != null || (kept.ends_at ?? 0) > Date.now()) ? kept : null
+      // Deliberately does NOT touch gymOpen (the user decides per-launch whether the gym sheet is
+      // expanded).
       // How to was for reading then: the app comes back on the plate. Minimising keeps it, as nothing
       // is read again.
-      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
+      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true, ...restFields(session, rest) })
       await get().syncOwner()
     },
 
@@ -368,7 +443,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     // No rest while a set stopwatch runs: the person is mid-set.
     startRest: (durationSec, exIdx, setIdx) => {
       if (get().session?.exercises.some(ex => ex.sets.some(s => s.timer_started_at != null))) return
-      set({ restEndsAt: Date.now() + durationSec * 1000, restDurationSec: durationSec, restExIdx: exIdx, restSetIdx: setIdx, restPausedRemainingMs: null })
+      set({ restId: uuidV4(), restEndsAt: Date.now() + durationSec * 1000, restDurationSec: durationSec, restExIdx: exIdx, restSetIdx: setIdx, restPausedRemainingMs: null })
     },
     adjustRest: (deltaSec) => set(state => {
       const nextDuration = Math.max(1, (state.restDurationSec ?? 0) + deltaSec)
@@ -414,7 +489,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         started_at: new Date().toISOString(),
         tz_offset_minutes: utcOffsetMinutes(),
         client_id: uuidV4(),
-        exercises,
+        exercises: ensureSetUids(exercises),
         program_id: programId,
         program_day_id: programDayId,
         ...(plan && { plan }),
@@ -435,7 +510,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     restoreSession: (snapshot) => {
       const owner = deps.owner?.()
       if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
-      const session = owner ? { ...snapshot, owner } : snapshot
+      const session = { ...snapshot, ...(owner && { owner }), exercises: ensureSetUids(snapshot.exercises) }
       saveLocal(session)
       // Brought back from nothing, it opens where there is still something to do.
       const gym = get().session ? null : openingAt(session)
@@ -507,36 +582,29 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       const now = Date.now()
       const toggled = session.exercises[exIdx]?.sets[setIdx]
       if (!toggled) return
-      const ticking = !toggled.completed
-      const logId = ticking ? uuidV4() : toggled.log_id
-      let logged = loggedIds(session).filter((id) => id !== logId)
-      if (ticking) {
-        logged = [...logged, logId!]
+      if (!toggled.completed) {
+        const logId = uuidV4()
         const { restExIdx, restSetIdx, restDurationSec, restEndsAt, restPausedRemainingMs } = get()
         const restingLogId = restExIdx == null || restSetIdx == null ? undefined : session.exercises[restExIdx]?.sets[restSetIdx]?.log_id
         if (restingLogId && restDurationSec != null) {
-          endedRests.set(logId!, { restingLogId, durationSec: restDurationSec, endsAt: restEndsAt, pausedMs: restPausedRemainingMs })
+          endedRests.set(logId, { restingLogId, durationSec: restDurationSec, endsAt: restEndsAt, pausedMs: restPausedRemainingMs })
         }
-      } else if (logId) endedRests.delete(logId)
-      const exercises = session.exercises.map((ex, i) => ({
+        const updated = tickSet(session, exIdx, setIdx, now, logId)
+        saveLocal(updated)
+        set({ session: updated })
+        return
+      }
+      const logId = toggled.log_id
+      if (logId) endedRests.delete(logId)
+      const exercises = session.exercises.map((ex, i) => (i !== exIdx ? ex : {
         ...ex,
         sets: ex.sets.map((s, j) => {
-          const target = i === exIdx && j === setIdx
-          if (target) {
-            const { log_id: _old, ...unlogged } = s
-            const { done_at: _was, ...plain } = unlogged
-            s = ticking ? { ...plain, log_id: logId, done_at: now } : plain
-          }
-          // Ticking a set stops every running stopwatch, each writing its own elapsed time: a stale
-          // one on another set must not leave rest disabled. The ticked set is also completed.
-          if (ticking && s.timer_started_at != null) {
-            const { timer_started_at, ...rest } = s
-            return { ...rest, duration: elapsedSeconds(timer_started_at, s.duration, now), ...(target && { completed: true }) }
-          }
-          return target ? { ...s, completed: !s.completed } : s
+          if (j !== setIdx) return s
+          const { log_id: _old, done_at: _was, ...plain } = s
+          return { ...plain, completed: false }
         }),
       }))
-      const updated = { ...session, exercises, logged }
+      const updated = { ...session, exercises, logged: loggedIds(session).filter((id) => id !== logId) }
       saveLocal(updated)
       set({ session: updated })
     },
@@ -600,7 +668,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         session: updated,
         ...CLEARED_REST,
         ...(from && left && !timing && {
-          restEndsAt: ended.endsAt, restPausedRemainingMs: ended.pausedMs, restDurationSec: ended.durationSec,
+          restId: uuidV4(), restEndsAt: ended.endsAt, restPausedRemainingMs: ended.pausedMs, restDurationSec: ended.durationSec,
           restExIdx: from.exIdx, restSetIdx: from.setIdx,
         }),
       })
@@ -726,7 +794,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         const added = last && !last.is_warmup ? addedSet(session.exercises, i, last, copy, deps.lastTimes?.() ?? {}) : copy
         return { ...ex, sets: [...ex.sets, added] }
       })
-      const updated = { ...session, exercises }
+      const updated = { ...session, exercises: ensureSetUids(exercises) }
       saveLocal(updated)
       set({ session: updated })
     },
@@ -762,7 +830,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     addExercise: (ex) => {
       const session = get().session
       if (!session) return
-      const updated = { ...session, exercises: normaliseSupersets([...session.exercises, ex]) }
+      const updated = { ...session, exercises: ensureSetUids(normaliseSupersets([...session.exercises, ex])) }
       saveLocal(updated)
       set({ session: updated })
     },
@@ -797,11 +865,11 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       const { session, restExIdx, restSetIdx } = get()
       const swapped = session && swapInSession(session.exercises, exIdx, exercise, deps.lastTimes?.() ?? {})
       if (!session || !swapped) return null
-      const updated = { ...session, exercises: swapped.exercises }
+      const updated = { ...session, exercises: ensureSetUids(swapped.exercises) }
       saveLocal(updated)
       // A running rest follows its set, which may now stand in another row.
       const resting = restExIdx == null || restSetIdx == null ? undefined : session.exercises[restExIdx]?.sets[restSetIdx]?.log_id
-      const to = resting ? findLogged(swapped.exercises, resting) : null
+      const to = resting ? findLogged(updated.exercises, resting) : null
       const gym: GymUiState = { phase: 'exercise', exIdx: swapped.at, setIdx: 0 }
       saveGymUi(gym)
       set({
@@ -904,5 +972,29 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         ...CLEARED_REST,
       })
     },
+
+    absorbRemote: async (actions, remoteDeps) => {
+      const before = get()
+      const result = applyRemoteActions({ session: before.session, rest: runningRestOf(before) }, actions, remoteDeps)
+      const { session, rest } = result.state
+      const answer = { outcomes: result.outcomes, ackedSeq: result.ackedSeq }
+      if (session === before.session) return answer
+      const written = saveLocal(session)
+      // A set ticked from outside moves the app's cursor no more than one ticked in the list does.
+      set({ session, ...restFields(session, rest) })
+      // The subscription below has started the rest's write by now; both have to land.
+      await Promise.all([written, saveRest(runningRestOf(get()))])
+      return answer
+    },
   }))
+
+  // One writer for the rest, whatever changed it: a tick, a button, a set that moved or went.
+  store.subscribe((state, prev) => {
+    const same = state.session === prev.session && state.restId === prev.restId && state.restEndsAt === prev.restEndsAt
+      && state.restDurationSec === prev.restDurationSec && state.restExIdx === prev.restExIdx
+      && state.restSetIdx === prev.restSetIdx && state.restPausedRemainingMs === prev.restPausedRemainingMs
+    if (!same) void saveRest(runningRestOf(state))
+  })
+
+  return store
 }

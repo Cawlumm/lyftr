@@ -1,0 +1,381 @@
+import { createWorkoutSession, REST_KEY, WORKOUT_SESSION_KEY, runningRestOf } from './workoutSession'
+import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet } from '../types'
+import { createMemoryStorage } from '../testing/memoryStorage'
+import { createNativeActivityModel } from '../testing/nativeActivityModel'
+import { createActivitySync } from '../utils/activitySync'
+import { projectSnapshot, remoteActionId, restAfterSet, snapshotFormat, type RemoteAction } from '../utils/remoteActions'
+
+const aSet = (over: Partial<ActiveSessionSet> = {}): ActiveSessionSet => ({
+  set_number: 1, target_reps: 8, target_weight: 100, actual_reps: 0, actual_weight: 0, completed: false, ...over,
+})
+const anExercise = (id: number, sets = 3, over: Partial<ActiveSessionExercise> = {}): ActiveSessionExercise => ({
+  exercise_id: id, exercise: { id, name: `Lift ${id}` } as ActiveSessionExercise['exercise'], notes: '',
+  sets: Array.from({ length: sets }, (_, i) => aSet({ set_number: i + 1 })), ...over,
+})
+const prefs = { rest_enabled: true, rest_seconds_default: 90 }
+const t = ((key: string, o?: Record<string, unknown>) => `${key}${o ? ` ${JSON.stringify(o)}` : ''}`) as unknown as Parameters<typeof snapshotFormat>[0]['t']
+const format = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs })
+const restAfter = (session: ActiveSession, uid: string) => {
+  for (let i = 0; i < session.exercises.length; i++) {
+    const j = session.exercises[i].sets.findIndex((s) => s.uid === uid)
+    if (j >= 0) return restAfterSet(session.exercises, i, j, prefs)
+  }
+  return 0
+}
+
+function setup(seed: Record<string, string> = {}) {
+  const storage = createMemoryStorage(seed)
+  const useStore = createWorkoutSession(storage)
+  return { storage, useStore, store: () => useStore.getState() }
+}
+const uids = (session: ActiveSession | null) => (session?.exercises ?? []).flatMap((e) => e.sets.map((s) => s.uid))
+const settled = () => new Promise((r) => setTimeout(r, 0))
+
+describe('every set of a running workout has a lasting id', () => {
+  it('from the moment the workout starts, and through every way a set comes in', () => {
+    const { store } = setup()
+    store().startSession('Push', [anExercise(1), anExercise(2, 2)])
+    const first = uids(store().session)
+    expect(first).toHaveLength(5)
+    expect(first.every((u) => typeof u === 'string' && u!.length > 0)).toBe(true)
+    expect(new Set(first).size).toBe(5)
+
+    store().addSet(0)
+    store().addExercise(anExercise(3, 1))
+    store().swapExercise(1, { id: 9, name: 'Other' } as ActiveSessionExercise['exercise'])
+    const all = uids(store().session)
+    expect(all.every((u) => typeof u === 'string' && u!.length > 0)).toBe(true)
+    expect(new Set(all).size).toBe(all.length)
+    // The sets that were there keep theirs.
+    expect(all.slice(0, 3)).toEqual(first.slice(0, 3))
+  })
+
+  it('keeps the id when the set is ticked, un-ticked, moved or renumbered', () => {
+    const { store } = setup()
+    store().startSession('Push', [anExercise(1), anExercise(2)])
+    const [a1, a2, a3, b1] = uids(store().session)
+    store().completeSet(0, 1)
+    store().completeSet(0, 1)
+    store().removeSet(0, 0)
+    store().moveExercise(0, 1)
+    expect(uids(store().session)).toEqual([b1, expect.any(String), expect.any(String), a2, a3])
+    store().undoLast()
+    expect(uids(store().session).slice(3)).toEqual([a1, a2, a3])
+  })
+
+  it('a session saved before ids existed gets them when read, and keeps them across starts', async () => {
+    const old = { name: 'Old', started_at: '2026-07-01T10:00:00Z', client_id: 'c-1', exercises: [anExercise(1, 2)] }
+    const first = setup({ [WORKOUT_SESSION_KEY]: JSON.stringify(old) })
+    await first.store().hydrate()
+    const given = uids(first.store().session)
+    expect(given.every((u) => typeof u === 'string' && u!.length > 0)).toBe(true)
+    expect(first.store().session!.exercises[0].sets[0]).toMatchObject({ target_reps: 8, completed: false })
+    await settled()
+    const again = createWorkoutSession(first.storage)
+    await again.getState().hydrate()
+    expect(uids(again.getState().session)).toEqual(given)
+  })
+
+  it('two sets that came out of storage with one id are told apart', async () => {
+    const twin = { name: 'T', started_at: '2026-07-01T10:00:00Z', client_id: 'c-1', exercises: [{ ...anExercise(1, 2), sets: [aSet({ uid: 'x' }), aSet({ uid: 'x' })] }] }
+    const { store } = setup({ [WORKOUT_SESSION_KEY]: JSON.stringify(twin) })
+    await store().hydrate()
+    const [one, two] = uids(store().session)
+    expect(one).toBe('x')
+    expect(two).not.toBe('x')
+  })
+
+  it('the id is not part of what is sent when the workout is finished', () => {
+    const { store } = setup()
+    store().startSession('Push', [anExercise(1, 1)])
+    store().completeSet(0, 0)
+    expect(JSON.stringify(store().buildPayload())).not.toContain('uid')
+  })
+})
+
+describe('the rest timer survives a restart of the app', () => {
+  const relaunch = async (storage: ReturnType<typeof createMemoryStorage>) => {
+    const next = createWorkoutSession(storage)
+    await next.getState().hydrate()
+    return next.getState()
+  }
+
+  it('is kept as the instant it ends and the set it follows, and comes back still counting', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1), anExercise(2)])
+    store().completeSet(1, 0)
+    store().startRest(90, 1, 0)
+    const { restEndsAt, restId } = store()
+    await settled()
+    const kept = JSON.parse((await storage.get(REST_KEY))!)
+    expect(kept).toEqual({ rest_id: restId, ends_at: restEndsAt, duration_sec: 90, after_set_uid: store().session!.exercises[1].sets[0].uid })
+
+    const back = await relaunch(storage)
+    expect(back).toMatchObject({ restId, restEndsAt, restDurationSec: 90, restExIdx: 1, restSetIdx: 0, restPausedRemainingMs: null })
+  })
+
+  it('a rest that ended while the app was away is not brought back, and is cleared from storage', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1)])
+    store().completeSet(0, 0)
+    await settled()
+    const uid = store().session!.exercises[0].sets[0].uid
+    await storage.set(REST_KEY, JSON.stringify({ rest_id: 'r', ends_at: Date.now() - 1000, duration_sec: 90, after_set_uid: uid }))
+    const back = await relaunch(storage)
+    expect(back.restEndsAt).toBeNull()
+    expect(back.restId).toBeNull()
+    await settled()
+    expect(await storage.get(REST_KEY)).toBeNull()
+  })
+
+  it('a paused rest comes back paused; adjusting, pausing and clearing are all kept', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1)])
+    store().completeSet(0, 0)
+    store().startRest(60, 0, 0)
+    store().adjustRest(30)
+    store().pauseRest()
+    await settled()
+    const back = await relaunch(storage)
+    expect(back.restEndsAt).toBeNull()
+    expect(back.restPausedRemainingMs!).toBeGreaterThan(89_000)
+    expect(back.restDurationSec).toBe(90)
+    store().clearRest()
+    await settled()
+    expect(await storage.get(REST_KEY)).toBeNull()
+    expect((await relaunch(storage)).restId).toBeNull()
+  })
+
+  it('follows its set when exercises move, and goes with it when the set is removed or the workout ends', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1), anExercise(2)])
+    store().completeSet(0, 1)
+    store().startRest(90, 0, 1)
+    store().moveExercise(0, 1)
+    await settled()
+    expect(await relaunch(storage)).toMatchObject({ restExIdx: 1, restSetIdx: 1 })
+    store().cancelSession()
+    await settled()
+    expect(await storage.get(REST_KEY)).toBeNull()
+  })
+
+  it.each([
+    ['not json', '{{{'],
+    ['the wrong shape', '[1,2]'],
+    ['without an end', JSON.stringify({ rest_id: 'r', duration_sec: 60, after_set_uid: 'u' })],
+    ['for a set that is gone', JSON.stringify({ rest_id: 'r', ends_at: Date.now() + 60_000, duration_sec: 60, after_set_uid: 'nowhere' })],
+  ])('a kept rest that is %s reads as no rest', async (_label, raw) => {
+    const { store } = setup({
+      [WORKOUT_SESSION_KEY]: JSON.stringify({ name: 'T', started_at: '2026-07-01T10:00:00Z', client_id: 'c', exercises: [anExercise(1)] }),
+      [REST_KEY]: raw,
+    })
+    await store().hydrate()
+    expect(store().restId).toBeNull()
+    expect(store().restEndsAt).toBeNull()
+  })
+
+  it('no rest comes back onto a set whose stopwatch is running', async () => {
+    const session = { name: 'T', started_at: '2026-07-01T10:00:00Z', client_id: 'c', exercises: [{ ...anExercise(1), sets: [aSet({ uid: 'u1', completed: true }), aSet({ uid: 'u2', timer_started_at: Date.now() })] }] }
+    const { store } = setup({
+      [WORKOUT_SESSION_KEY]: JSON.stringify(session),
+      [REST_KEY]: JSON.stringify({ rest_id: 'r', ends_at: Date.now() + 60_000, duration_sec: 60, after_set_uid: 'u1' }),
+    })
+    await store().hydrate()
+    expect(store().restId).toBeNull()
+  })
+})
+
+describe('absorbRemote: what was pressed outside the app', () => {
+  const press = (sessionId: string, seq: number, uid: string, at = Date.now()): RemoteAction =>
+    ({ id: remoteActionId(sessionId, seq, 'set_done'), seq, kind: 'set_done', session_id: sessionId, set_uid: uid, base_rev: 1, at })
+
+  it('ticks the set, starts its rest, and resolves only once both are in storage', async () => {
+    const storage = createMemoryStorage()
+    const order: string[] = []
+    let release: (() => void) | null = null
+    const slow = {
+      ...storage,
+      set: async (key: string, value: string) => {
+        if (key === WORKOUT_SESSION_KEY && value.includes('applied_actions')) await new Promise<void>((r) => { release = r })
+        await storage.set(key, value)
+        order.push(`written ${key}`)
+      },
+    }
+    const useStore = createWorkoutSession(slow)
+    useStore.getState().startSession('Push', [anExercise(1)])
+    const session = useStore.getState().session!
+    const uid = session.exercises[0].sets[0].uid!
+    const done = useStore.getState().absorbRemote([press(session.client_id!, 4, uid, Date.now())], { restAfter }).then((r) => {
+      order.push('acknowledged')
+      return r
+    })
+    await settled()
+    // The app already shows it, but the caller has not been told: the write is still out.
+    expect(useStore.getState().session!.exercises[0].sets[0].completed).toBe(true)
+    expect(order).not.toContain('acknowledged')
+    release!()
+    const result = await done
+    expect(result).toEqual({ outcomes: [{ id: `${session.client_id}:4:set_done`, outcome: 'applied' }], ackedSeq: 4 })
+    expect(order.indexOf('acknowledged')).toBeGreaterThan(order.lastIndexOf(`written ${WORKOUT_SESSION_KEY}`))
+    expect(order.indexOf('acknowledged')).toBeGreaterThan(order.indexOf(`written ${REST_KEY}`))
+    expect(JSON.parse((await storage.get(WORKOUT_SESSION_KEY))!).applied_actions).toEqual([`${session.client_id}:4:set_done`])
+    expect(useStore.getState()).toMatchObject({ restDurationSec: 90, restExIdx: 0, restSetIdx: 0, restId: `${session.client_id}:4:set_done:rest` })
+  })
+
+  it('the same press after a restart is counted once; one for another workout changes nothing', async () => {
+    const { store, storage } = setup()
+    store().startSession('Push', [anExercise(1)])
+    const session = store().session!
+    const action = press(session.client_id!, 2, session.exercises[0].sets[1].uid!)
+    await store().absorbRemote([action], { restAfter })
+    const next = createWorkoutSession(storage)
+    await next.getState().hydrate()
+    const again = await next.getState().absorbRemote([action, press('someone-else', 3, 'x')], { restAfter })
+    expect(again.outcomes.map((o) => o.outcome)).toEqual(['duplicate', 'other_session'])
+    expect(again.ackedSeq).toBe(3)
+    expect(next.getState().session!.logged).toHaveLength(1)
+    expect(next.getState().session!.exercises[0].sets.map((s) => s.completed)).toEqual([false, true, false])
+  })
+
+  it('undo in the app takes a tick from outside back like any other', async () => {
+    const { store } = setup()
+    store().startSession('Push', [anExercise(1)])
+    const session = store().session!
+    await store().absorbRemote([press(session.client_id!, 1, session.exercises[0].sets[0].uid!)], { restAfter })
+    expect(store().undoLast()).toEqual({ exIdx: 0, setIdx: 0 })
+    expect(store().session!.exercises[0].sets[0].completed).toBe(false)
+    expect(store().restId).toBeNull()
+  })
+})
+
+function rng(seed: number) {
+  let s = seed >>> 0
+  const next = () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let x = Math.imul(s ^ (s >>> 15), 1 | s)
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+  }
+  return { next, int: (n: number) => Math.floor(next() * n), pick: <T,>(xs: T[]): T => xs[Math.floor(next() * xs.length)] }
+}
+
+// The whole path with the real store, the real glue and the model of native: presses in the app and
+// outside it in any order, the log read twice or out of order, the app killed at any point.
+describe('property: taps in the app and outside it, in any order', () => {
+  it('every set is counted at most once, none is lost, and native shows what the app shows', async () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = rng(seed)
+      const storage = createMemoryStorage()
+      const native = createNativeActivityModel()
+      let useStore = createWorkoutSession(storage)
+      let glue = createActivitySync({ store: useStore, native, format: () => format })
+      await useStore.getState().hydrate()
+      const rows = [anExercise(1, 3, { rest_seconds: 120 }), anExercise(2, 2, r.int(2) ? { superset_group: 1 } : {}), anExercise(3, 3, r.int(2) ? { superset_group: 1 } : {}), anExercise(4, 2)]
+      useStore.getState().startSession('Push', rows)
+      await glue.sync()
+      const sid = useStore.getState().session!.client_id!
+      // What must be true at the end, kept apart from the code under test: which sets are done.
+      const expected = new Map<string, boolean>(uids(useStore.getState().session).map((u) => [u!, false]))
+      const counted = new Set<string>()
+      const pressed: RemoteAction[] = []
+      const store = () => useStore.getState()
+      const sets = () => store().session!.exercises.flatMap((e, i) => e.sets.map((s, j) => ({ s, i, j })))
+      // The model takes a press the way the reducer must: once per id, only on an open set that exists.
+      const expectPress = (a: RemoteAction) => {
+        if (counted.has(a.id)) return
+        counted.add(a.id)
+        if (a.kind === 'set_done' && expected.get(a.set_uid) === false) expected.set(a.set_uid, true)
+      }
+      let now = Date.now()
+
+      for (let step = 0; step < 30; step++) {
+        now += 500
+        const what = r.int(12)
+        if (what < 4 && native.snapshot) {
+          const before = native.log.length
+          native.press(r.pick(['set_done', 'set_done', 'set_done', 'rest_add', 'rest_skip'] as const), sid, native.snapshot.seq, now)
+          pressed.push(...native.log.slice(before))
+        } else if (what < 6) {
+          const { s, i, j } = r.pick(sets())
+          // The app takes the log in when it comes to the front, before anyone can touch a set.
+          await glue.sync()
+          pressed.forEach(expectPress)
+          const fresh = store().session!.exercises[i]?.sets[j]
+          if (fresh?.uid === s.uid) {
+            store().completeSet(i, j)
+            expected.set(s.uid!, !fresh.completed)
+            if (!fresh.completed) {
+              store().clearRest()
+              const seconds = restAfterSet(store().session!.exercises, i, j, prefs)
+              if (seconds > 0) store().startRest(seconds, i, j)
+            }
+          }
+        } else if (what === 6) {
+          await glue.sync()
+          const at = r.int(store().session!.exercises.length)
+          store().addSet(at)
+          const added = store().session!.exercises[at].sets.slice(-1)[0]
+          expected.set(added.uid!, false)
+        } else if (what === 7) {
+          await glue.sync()
+          const open = sets().filter((x) => !x.s.completed && store().session!.exercises[x.i].sets.length > 1)
+          if (open.length) {
+            const { s, i, j } = r.pick(open)
+            store().removeSet(i, j)
+            expected.delete(s.uid!)
+          }
+        } else if (what === 8) {
+          await glue.sync()
+          const n = store().session!.exercises.length
+          store().moveExercise(r.int(n), r.int(n))
+        } else if (what === 9) {
+          // The log is read again, whole, in any order: JavaScript had already taken some of it in.
+          const read = [...pressed, ...native.log].sort(() => r.next() - 0.5)
+          await store().absorbRemote(read, { restAfter })
+          read.forEach(expectPress)
+        } else if (what === 10) {
+          // The app is killed and started again; sometimes before it could tell native anything.
+          glue.stop()
+          await settled()
+          useStore = createWorkoutSession(storage)
+          glue = createActivitySync({ store: useStore, native, format: () => format })
+          await useStore.getState().hydrate()
+          if (r.int(3)) await glue.sync()
+        } else {
+          await glue.sync()
+        }
+        pressed.forEach((a) => { if (!native.log.includes(a)) expectPress(a) })
+        const all = sets().map((x) => x.s)
+        // Every set has an id of its own, and a done set one tick: never two.
+        expect({ seed, step, n: new Set(all.map((s) => s.uid)).size }).toEqual({ seed, step, n: all.length })
+        const logIds = all.filter((s) => s.completed).map((s) => s.log_id)
+        expect({ seed, step, n: new Set(logIds).size }).toEqual({ seed, step, n: logIds.length })
+        const logged = store().session!.logged ?? []
+        expect({ seed, step, twice: logged.length - new Set(logged).size }).toEqual({ seed, step, twice: 0 })
+        for (const id of logIds) expect(logged).toContain(id)
+      }
+
+      await glue.sync()
+      await glue.sync()
+      pressed.forEach(expectPress)
+      const end = store().session!
+      // None lost, none twice: the sets that are done are exactly the ones that were pressed done.
+      const got = new Map(end.exercises.flatMap((e) => e.sets.map((s) => [s.uid!, s.completed] as const)))
+      expect({ seed, done: [...got].sort() }).toEqual({ seed, done: [...expected].sort() })
+      // Native shows what the app shows, and has nothing left to say.
+      expect(native.log).toEqual([])
+      const drawn = projectSnapshot({ session: end, rest: runningRestOf(store()) }, 0, format)!
+      expect({ seed, current: native.snapshot!.current, upcoming: native.snapshot!.upcoming, rest: native.snapshot!.rest })
+        .toEqual({ seed, current: drawn.current, upcoming: drawn.upcoming, rest: drawn.rest })
+      // And a restart changes none of it.
+      glue.stop()
+      await settled()
+      const after = createWorkoutSession(storage)
+      await after.getState().hydrate()
+      expect(after.getState().session).toEqual(end)
+      const keptRest = runningRestOf(after.getState())
+      const liveRest = runningRestOf(store())
+      expect(keptRest).toEqual(liveRest && (liveRest.ends_at ?? Infinity) > Date.now() ? liveRest : null)
+    }
+  })
+})
