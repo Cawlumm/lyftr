@@ -25,9 +25,10 @@ jobs:
   simulator:
     name: Simulator build and Live Activity pictures
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
-      # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only.
+      # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only: the app starts a
+      # made-up workout, so there is something to photograph without a server or an account.
       EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE: '1'
       MAESTRO_VERSION: '2.12.1'
       MAESTRO_CLI_NO_ANALYTICS: '1'
@@ -35,6 +36,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # Seconds, not the quarter of an hour the app's build takes: the rule a press follows, compiled
+      # alone for the Mac and run through the same cases jest runs against the TypeScript.
+      - name: Native rule tests
+        working-directory: apps/app/modules/workout-activity
+        run: |
+          swiftc -parse-as-library -o "$RUNNER_TEMP/activity-store-tests" \
+            ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift tests/ActivityStoreTests.swift
+          "$RUNNER_TEMP/activity-store-tests" "$GITHUB_WORKSPACE/packages/shared/src/utils/remoteActions.fixtures.json"
+      - name: Type-check the extension's Swift
+        working-directory: apps/app/targets/workout-activity
+        run: |
+          xcrun -sdk iphonesimulator swiftc -typecheck -parse-as-library \
+            -target arm64-apple-ios17.0-simulator *.swift _shared/*.swift
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22

@@ -1,0 +1,54 @@
+import { AppState } from 'react-native'
+import { createActivitySync, i18n, snapshotFormat, unitKnown, type ActivityNative, type RemoteAction } from '@lyftr/shared'
+import { WorkoutActivity } from '../../modules/workout-activity'
+import { useSettingsStore, useWorkoutSession } from './lyftr'
+
+// Shows the running workout on the lock screen and in the Dynamic Island, and takes in what was
+// pressed there. All of the rule is in @lyftr/shared (createActivitySync); this file only says
+// when to run it. docs/guides/live-activity.md.
+//
+// Returns the way to stop, or null where there is no native half (Expo Go, Android, iOS 16).
+export function startWorkoutActivity(): (() => void) | null {
+  const module = WorkoutActivity
+  if (!module?.isSupported()) return null
+
+  const native: ActivityNative = {
+    readActions: async () => {
+      const parsed: unknown = JSON.parse(await module.readActions())
+      return Array.isArray(parsed) ? (parsed as RemoteAction[]) : []
+    },
+    publish: async (snapshot, ackedSeq) => {
+      // A press landed while this was on its way: take it in too.
+      if (await module.publish(JSON.stringify(snapshot), ackedSeq)) void glue.sync()
+    },
+    end: () => module.end(),
+  }
+  const glue = createActivitySync({
+    store: useWorkoutSession,
+    native,
+    format: () => {
+      const settings = useSettingsStore.getState()
+      const known = unitKnown(settings)
+      return snapshotFormat({ t: i18n.t.bind(i18n), unit: known ? settings.settings.weight_unit : '', unitKnown: known, prefs: settings.settings })
+    },
+    // Numbers being typed are shown together, a second later: nobody sees the lock screen meanwhile.
+    settleMs: 1000,
+  })
+
+  const sync = () => void glue.sync()
+  // Coming to the front takes in what was pressed while away; leaving shows the latest at once.
+  const appState = AppState.addEventListener('change', sync)
+  const pressed = module.addListener('onRemoteAction', sync)
+  // The words and the unit are part of the picture.
+  const settings = useSettingsStore.subscribe(sync)
+  i18n.on('languageChanged', sync)
+  sync()
+
+  return () => {
+    appState.remove()
+    pressed.remove()
+    settings()
+    i18n.off('languageChanged', sync)
+    glue.stop()
+  }
+}

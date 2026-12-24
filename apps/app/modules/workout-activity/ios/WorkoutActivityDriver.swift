@@ -1,0 +1,53 @@
+import ActivityKit
+import Foundation
+
+// The only code that talks to ActivityKit. It draws whatever snapshot the store hands it: one
+// activity for the running workout, none when there is none, and never a second one.
+@available(iOS 17.0, *)
+enum WorkoutActivityDriver {
+  static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
+
+  static func content(_ s: ActivitySnapshot) -> ActivityContent<WorkoutActivityAttributes.ContentState> {
+    let target = s.current
+    let ends = s.rest?.ends_at.map(date)
+    let state = WorkoutActivityAttributes.ContentState(
+      seq: s.drawnSeq, hasCurrent: target != nil, title: target?.title ?? s.name, detail: target?.detail ?? "",
+      position: target?.position ?? "", positionShort: target?.position_short ?? "",
+      canLog: target?.can_log ?? false, moreToDo: s.open_beyond > 0,
+      restId: s.rest?.rest_id, restEndsAt: ends,
+      restStartsAt: ends.map { $0.addingTimeInterval(-Double(s.rest?.duration_sec ?? 0)) },
+      restPausedSeconds: s.rest?.paused_remaining_ms.map { Int(($0 + 999) / 1000) },
+      doneLabel: s.labels.done, addRestLabel: s.labels.add_rest, skipRestLabel: s.labels.skip_rest,
+      restLabel: s.labels.rest, restOverLabel: s.labels.rest_over, pausedLabel: s.labels.paused,
+      nextLabel: s.labels.next, openToContinueLabel: s.labels.open_to_continue, allDoneLabel: s.labels.all_done)
+    // Stale at the end of the rest: the picture turns to "rest over" by itself, with the app asleep.
+    // Otherwise at the eight hours after which the system ends an activity anyway.
+    let stale = ends ?? date(s.started_at + 8 * 3600 * 1000)
+    return ActivityContent(state: state, staleDate: stale)
+  }
+
+  static func draw(_ snapshot: ActivitySnapshot?) async {
+    let running = Activity<WorkoutActivityAttributes>.activities
+    guard let snapshot, !snapshot.finished else {
+      for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
+      return
+    }
+    var mine: Activity<WorkoutActivityAttributes>?
+    for activity in running {
+      if mine == nil, activity.attributes.sessionId == snapshot.session_id, activity.activityState == .active || activity.activityState == .stale {
+        mine = activity
+      } else {
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
+    }
+    if let mine {
+      await mine.update(content(snapshot))
+      return
+    }
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    // Starting needs the app in front; from the background this throws and the next publish tries again.
+    _ = try? Activity.request(
+      attributes: WorkoutActivityAttributes(sessionId: snapshot.session_id, name: snapshot.name, startedAt: date(snapshot.started_at)),
+      content: content(snapshot), pushType: nil)
+  }
+}

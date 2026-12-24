@@ -1,8 +1,13 @@
 // The native half lives in ./ios and exists only in an iOS build of our own: Expo Go, Android
 // and the web have none, so every caller must take `null`.
 export interface WorkoutActivityNative {
+  /** iOS 17 or later: the version buttons in a Live Activity need. */
   isSupported(): boolean
-  start(sessionId: string, title: string, detail: string, position: string, restEndsAtMs: number | null): Promise<boolean>
-  update(title: string, detail: string, position: string, restEndsAtMs: number | null): Promise<void>
+  /** The presses not yet taken in, as a JSON array of RemoteAction (@lyftr/shared). */
+  readActions(): Promise<string>
+  /** Draw this ActivitySnapshot (JSON). Resolves true when a press came in meanwhile. */
+  publish(snapshotJson: string, ackedSeq: number): Promise<boolean>
   end(): Promise<void>
+  /** 'onRemoteAction': a button was pressed while JavaScript was running. */
+  addListener(event: 'onRemoteAction', listener: () => void): { remove(): void }
 }

@@ -1,0 +1,75 @@
+import Foundation
+
+// The snapshot and the action as JavaScript and native pass them: JSON with these keys. The
+// TypeScript side is packages/shared/src/utils/remoteActions.ts. Nothing in this file, in
+// SnapshotPatch.swift or in ActivityStore.swift may import ActivityKit or Expo: the three are also
+// compiled alone, for macOS, by the tests in ../tests.
+
+public struct ActivityTarget: Codable, Equatable, Sendable {
+  public var set_uid: String
+  public var title: String
+  public var detail: String
+  public var position: String
+  public var position_short: String
+  public var rest_after_sec: Int
+  public var can_log: Bool
+}
+
+public struct ActivityRest: Codable, Equatable, Sendable {
+  public var rest_id: String
+  /// Epoch milliseconds; nil while paused.
+  public var ends_at: Int64?
+  public var duration_sec: Int
+  public var after_set_uid: String
+  public var paused_remaining_ms: Int64?
+}
+
+public struct ActivityLabels: Codable, Equatable, Sendable {
+  public var done: String
+  public var add_rest: String
+  public var skip_rest: String
+  public var rest: String
+  public var rest_over: String
+  public var paused: String
+  public var next: String
+  public var open_to_continue: String
+  public var all_done: String
+}
+
+public struct ActivitySnapshot: Codable, Equatable, Sendable {
+  public var schema: Int
+  public var session_id: String
+  public var rev: Int
+  /// Goes up with every redraw. JavaScript does not send it: native counts.
+  public var seq: Int?
+  public var finished: Bool
+  /// Epoch milliseconds.
+  public var started_at: Int64
+  public var name: String
+  public var current: ActivityTarget?
+  public var upcoming: [ActivityTarget]
+  /// Sets still to do after the ones listed here.
+  public var open_beyond: Int
+  public var rest: ActivityRest?
+  public var rest_step_sec: Int
+  public var labels: ActivityLabels
+
+  public var drawnSeq: Int { seq ?? 0 }
+}
+
+public struct RemoteAction: Codable, Equatable, Sendable {
+  public var id: String
+  public var seq: Int
+  public var kind: String
+  public var session_id: String
+  public var set_uid: String?
+  public var rest_id: String?
+  public var delta_sec: Int?
+  public var base_rev: Int
+  /// Epoch milliseconds.
+  public var at: Int64
+
+  public static let setDone = "set_done"
+  public static let restAdd = "rest_add"
+  public static let restSkip = "rest_skip"
+}

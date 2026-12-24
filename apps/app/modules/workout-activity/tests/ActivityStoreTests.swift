@@ -1,0 +1,170 @@
+import Foundation
+
+// The native half's own tests: no Xcode project, no simulator. The macOS runner compiles the three
+// pure files with this one and runs the result (.github/workflows/ios-sim.yml):
+//   swiftc -parse-as-library ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift tests/ActivityStoreTests.swift
+//   ./ActivityStoreTests packages/shared/src/utils/remoteActions.fixtures.json
+// The numbers are the cases of the plan; jest runs the same ones against the TypeScript.
+
+struct FixtureCase: Decodable {
+  let name: String
+  let snapshot: ActivitySnapshot
+  let action: RemoteAction
+  let expected: ActivitySnapshot
+}
+struct Fixtures: Decodable { let cases: [FixtureCase] }
+
+final class Tally: @unchecked Sendable { var failures = 0 }
+let tally = Tally()
+func check(_ ok: Bool, _ what: String) {
+  if ok {
+    print("ok    \(what)")
+  } else {
+    tally.failures += 1
+    print("FAIL  \(what)")
+  }
+}
+
+let t0: Int64 = 1_800_000_000_000
+let labels = ActivityLabels(done: "Done", add_rest: "+30 s", skip_rest: "Skip", rest: "Rest", rest_over: "Rest over", paused: "Paused", next: "Next", open_to_continue: "Open", all_done: "All done")
+func target(_ uid: String, rest: Int = 120, canLog: Bool = true) -> ActivityTarget {
+  ActivityTarget(set_uid: uid, title: "Bench press", detail: "80 kg × 8", position: "Set 1 of 3", position_short: "1/3", rest_after_sec: rest, can_log: canLog)
+}
+func published(session: String = "s1", finished: Bool = false, canLog: Bool = true) -> ActivitySnapshot {
+  ActivitySnapshot(
+    schema: 1, session_id: session, rev: 1, seq: nil, finished: finished, started_at: t0, name: "Push",
+    current: target("a1", canLog: canLog), upcoming: [target("a2"), target("a3", rest: 0)], open_beyond: 0, rest: nil, rest_step_sec: 30, labels: labels)
+}
+
+final class Clock: @unchecked Sendable { var ms: Int64 = t0 + 1000 }
+final class Drawn: @unchecked Sendable {
+  var count = 0
+  var last: ActivitySnapshot?
+  var linesWhenDrawn: [Int] = []
+}
+
+func scratch() -> URL {
+  let url = FileManager.default.temporaryDirectory.appendingPathComponent("activity-tests-\(UUID().uuidString)", isDirectory: true)
+  try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+  return url
+}
+func lines(_ dir: URL) -> Int {
+  let text = (try? String(contentsOf: dir.appendingPathComponent("activity-actions.jsonl"), encoding: .utf8)) ?? ""
+  return text.split(separator: "\n").count
+}
+func store(_ dir: URL, _ clock: Clock, _ drawn: Drawn) -> ActivityStore {
+  ActivityStore(directory: dir, now: { Date(timeIntervalSince1970: Double(clock.ms) / 1000) }) { snapshot in
+    drawn.count += 1
+    drawn.last = snapshot
+    drawn.linesWhenDrawn.append(lines(dir))
+  }
+}
+
+@main
+struct ActivityStoreTests {
+  static func main() async {
+    // 14. The fixtures both sides run.
+    let path = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "remoteActions.fixtures.json"
+    do {
+      let fixtures = try JSONDecoder().decode(Fixtures.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+      check(fixtures.cases.count >= 8, "14. the fixtures file has its cases (\(fixtures.cases.count))")
+      for c in fixtures.cases {
+        check(SnapshotPatch.apply(c.action, to: c.snapshot) == c.expected, "14. \(c.name)")
+      }
+    } catch {
+      check(false, "14. the fixtures file reads: \(error)")
+    }
+
+    // 16. Two perform() calls with the same render_seq: one line in the log.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      let seq = await s.current()!.drawnSeq
+      let first = await s.press(kind: "set_done", sessionId: "s1", renderSeq: seq)
+      let second = await s.press(kind: "set_done", sessionId: "s1", renderSeq: seq)
+      check(first && !second, "16. the first press is written, the second with the same render_seq is not")
+      check(lines(dir) == 1, "16. one line in the log")
+      let now = await s.current()!
+      check(now.current?.set_uid == "a2" && now.rest?.after_set_uid == "a1" && now.rest?.ends_at == clock.ms + 120_000, "16. the snapshot moved on once, with the rest of the set done")
+      check(now.rest?.rest_id == "s1:\(seq):set_done:rest", "16. the rest is named after the press")
+      check(drawn.last == now, "16. what was drawn is what is kept")
+    }
+
+    // 17. A stale render_seq, a finished snapshot, another session_id, past 8 h: no line.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      let none = await s.press(kind: "set_done", sessionId: "s1", renderSeq: 1)
+      check(!none && lines(dir) == 0, "17. no snapshot: no line")
+      await s.publish(published(), ackedSeq: 0)
+      let seq = await s.current()!.drawnSeq
+      let stale = await s.press(kind: "set_done", sessionId: "s1", renderSeq: seq + 3)
+      let other = await s.press(kind: "set_done", sessionId: "someone-else", renderSeq: seq)
+      let noRest = await s.press(kind: "rest_skip", sessionId: "s1", renderSeq: seq)
+      let unknown = await s.press(kind: "finish", sessionId: "s1", renderSeq: seq)
+      clock.ms = t0 + 8 * 3600 * 1000 + 1
+      let late = await s.press(kind: "set_done", sessionId: "s1", renderSeq: seq)
+      check(!stale && !other && !noRest && !unknown && !late && lines(dir) == 0, "17. stale render_seq, another session, no rest, unknown kind, past 8 h: no line")
+      clock.ms = t0 + 1000
+      await s.publish(published(finished: true), ackedSeq: 0)
+      let finished = await s.press(kind: "set_done", sessionId: "s1", renderSeq: await s.current()!.drawnSeq)
+      check(!finished && lines(dir) == 0, "17. a finished snapshot: no line")
+      await s.publish(published(canLog: false), ackedSeq: 0)
+      let blind = await s.press(kind: "set_done", sessionId: "s1", renderSeq: await s.current()!.drawnSeq)
+      check(!blind && lines(dir) == 0, "17. a set that must not be logged blind: no line")
+    }
+
+    // 18. publish(acked_seq) while a later action is in the log: it stays, and the snapshot shows it.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      let first = await s.current()!.drawnSeq
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: first)
+      clock.ms += 5000
+      let second = await s.current()!.drawnSeq
+      await s.press(kind: "rest_add", sessionId: "s1", renderSeq: second)
+      // JavaScript had read only the first press when it published: a1 done, resting, a2 in front.
+      var fromJs = published()
+      fromJs.rev = 2
+      fromJs.current = target("a2")
+      fromJs.upcoming = [target("a3", rest: 0)]
+      fromJs.rest = ActivityRest(rest_id: "s1:\(first):set_done:rest", ends_at: t0 + 1000 + 120_000, duration_sec: 120, after_set_uid: "a1", paused_remaining_ms: nil)
+      let waiting = await s.publish(fromJs, ackedSeq: first)
+      let kept = await s.actions()
+      let now = await s.current()!
+      check(waiting && kept.count == 1 && kept.first?.kind == "rest_add" && lines(dir) == 1, "18. the later press stays in the log")
+      check(now.rest?.ends_at == t0 + 1000 + 150_000 && now.rest?.duration_sec == 150, "18. and the stored snapshot shows it")
+      check(now.drawnSeq > second, "18. the count never goes back")
+      let again = await s.publish(fromJs, ackedSeq: second)
+      check(!again && lines(dir) == 0, "18. once taken in, it is forgotten")
+    }
+
+    // 19. The append is on disk before the activity is redrawn; a restart finds the line.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      await s.publish(published(), ackedSeq: 0)
+      let seq = await s.current()!.drawnSeq
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: seq)
+      check(drawn.linesWhenDrawn.last == 1, "19. the line was on disk when the redraw was asked for")
+      let restarted = store(dir, clock, Drawn())
+      let found = await restarted.actions()
+      let shown = await restarted.current()
+      check(found.count == 1 && found.first?.id == "s1:\(seq):set_done" && found.first?.set_uid == "a1", "19. after a restart the line is there")
+      check(shown?.current?.set_uid == "a2", "19. and so is the snapshot it led to")
+      let twice = await restarted.press(kind: "set_done", sessionId: "s1", renderSeq: seq)
+      check(!twice && lines(dir) == 1, "19. the old button still counts once after a restart")
+      await restarted.end()
+      let after = await restarted.actions()
+      check(after.isEmpty && lines(dir) == 0, "an ended workout leaves no log")
+      await restarted.publish(published(), ackedSeq: 0)
+      let next = await restarted.current()!.drawnSeq
+      check(next > seq + 1, "a workout brought back never reuses a count (\(next) after \(seq))")
+    }
+
+    print(tally.failures == 0 ? "all passed" : "\(tally.failures) failed")
+    exit(tally.failures == 0 ? 0 : 1)
+  }
+}

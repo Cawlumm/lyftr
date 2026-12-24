@@ -250,6 +250,8 @@ describe('what native is given to draw', () => {
     const long = aSession([anExercise(1, Array.from({ length: 14 }, (_, i) => aSet(`s${i}`)))])
     const snapshot = projectSnapshot(start(long), 1, format)!
     expect(snapshot.upcoming).toHaveLength(8)
+    expect(snapshot.open_beyond).toBe(5)
+    expect(snapshot.current!.position_short).toBe('1/14')
     expect(JSON.stringify(snapshot).length).toBeLessThan(3000)
     const done = aSession([anExercise(1, [aSet('a1', { completed: true })])])
     expect(projectSnapshot(start(done), 1, format)).toMatchObject({ current: null, upcoming: [] })

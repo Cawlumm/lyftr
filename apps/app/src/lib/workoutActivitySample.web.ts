@@ -1,1 +1,3 @@
-export function startActivitySample(): void {}
+export function startActivitySample(): (() => void) | null {
+  return null
+}

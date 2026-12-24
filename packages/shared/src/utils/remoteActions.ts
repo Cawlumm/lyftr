@@ -178,6 +178,8 @@ export interface SnapshotTarget {
   title: string
   detail: string
   position: string
+  /** The same in a few characters, for the Dynamic Island: "2/4". */
+  position_short: string
   /** The rest a tick of this set starts, in seconds; 0 for none. */
   rest_after_sec: number
   /** Whether a blind "done" from outside the app would be a set the finished workout keeps. */
@@ -206,6 +208,8 @@ export interface ActivitySnapshot {
   name: string
   current: SnapshotTarget | null
   upcoming: SnapshotTarget[]
+  /** Sets still to do after the ones listed: with none in front, whether the app has to be opened to go on. */
+  open_beyond: number
   rest: RunningRest | null
   /** Seconds a press on "more rest" adds. */
   rest_step_sec: number
@@ -216,6 +220,7 @@ export interface SnapshotFormat {
   title: (ex: types.ActiveSessionExercise) => string
   detail: (ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => string
   position: (ex: types.ActiveSessionExercise, setIdx: number) => string
+  positionShort: (ex: types.ActiveSessionExercise, setIdx: number) => string
   canLog: (session: types.ActiveSession, ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => boolean
   /** As restAfterSet: `exercises` has the set already done. */
   restAfter: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number) => number
@@ -260,7 +265,16 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
   const targets: SnapshotTarget[] = []
   // While resting, the next set is the one after the set the rest follows.
   let at = nextTarget(rows, rest ? findSetByUid(rows, rest.after_set_uid) : null)
-  while (at && targets.length <= SNAPSHOT_UPCOMING) {
+  let beyond = 0
+  while (at) {
+    // Past what native is given, the sets are only counted.
+    if (targets.length > SNAPSHOT_UPCOMING) {
+      const here = at
+      beyond += 1
+      rows = rows.map((r, i) => (i !== here.exIdx ? r : { ...r, sets: r.sets.map((s, j) => (j === here.setIdx ? { ...s, completed: true } : s)) }))
+      at = beyond < 500 ? nextTarget(rows, at) : null
+      continue
+    }
     const ex = rows[at.exIdx]
     const set = ex.sets[at.setIdx]
     const here = at
@@ -270,8 +284,9 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
       title: format.title(ex),
       detail: format.detail(ex, set),
       position: format.position(ex, at.setIdx),
-      rest_after_sec: format.restAfter(done, at.exIdx, at.setIdx),
-      // Only the set in front can be judged: the ones behind it depend on what is typed until then.
+      position_short: format.positionShort(ex, at.setIdx),
+      rest_after_sec: Math.round(format.restAfter(done, at.exIdx, at.setIdx)),
+      // Judged as the set stands now; JavaScript draws again whenever anything about it changes.
       can_log: !!set.uid && format.canLog(session, ex, set),
     })
     rows = done
@@ -286,7 +301,14 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
     name: session.name,
     current: targets[0] ?? null,
     upcoming: targets.slice(1),
-    rest,
+    open_beyond: beyond,
+    // Native reads whole numbers.
+    rest: rest && {
+      ...rest,
+      ends_at: rest.ends_at == null ? null : Math.round(rest.ends_at),
+      duration_sec: Math.round(rest.duration_sec),
+      ...(rest.paused_remaining_ms != null && { paused_remaining_ms: Math.round(rest.paused_remaining_ms) }),
+    },
     rest_step_sec: format.restStepSec,
     labels: format.labels,
   }
@@ -322,6 +344,12 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
       const total = ordinals.filter((o) => o.warmup === mine.warmup).length
       const numbers = { n: formatNumber(mine.ordinal, { decimals: 0 }), total: formatNumber(total, { decimals: 0 }) }
       return (mine.warmup ? t('workouts.activity.warmupOf', numbers) : t('workouts.activity.setOf', numbers)) as string
+    },
+    positionShort: (ex, setIdx) => {
+      const ordinals = setOrdinals(ex.sets)
+      const mine = ordinals[setIdx]
+      const total = ordinals.filter((o) => o.warmup === mine.warmup).length
+      return `${formatNumber(mine.ordinal, { decimals: 0 })}/${formatNumber(total, { decimals: 0 })}`
     },
     canLog: (session, ex, set) => canLogBlind(session, ex, set, opts.unitKnown),
     restAfter: (exercises, exIdx, setIdx) => restAfterSet(exercises, exIdx, setIdx, opts.prefs),

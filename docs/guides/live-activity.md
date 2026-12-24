@@ -1,47 +1,119 @@
 # Live Activity (iOS)
 
-**The rule: native only writes a tap down and redraws; JavaScript alone changes the workout.**
+**The rule: native only writes a press down and redraws; JavaScript alone changes the workout.**
 
-The running workout shows on the iPhone's lock screen and in the Dynamic Island. This guide is the
-home of everything about it.
+The running workout shows on the iPhone's lock screen and in the Dynamic Island, with buttons: set
+done, more rest, skip rest. A button may be pressed while the app's JavaScript is not running (the
+phone is locked, the app was closed), so the button's own code cannot be allowed to change the
+workout, and the workout cannot be allowed to miss the press.
+
+## The protocol
+
+1. **JavaScript publishes a snapshot** whenever the workout changes: the set in front, the next
+   eight, the rest that is on, and every word already in the person's language, unit and notation
+   (`projectSnapshot`, `snapshotFormat` in `packages/shared/src/utils/remoteActions.ts`). Native
+   formats nothing and knows nothing about supersets, units or settings.
+2. **A press appends one line to a log**, then patches the snapshot (next set in front, rest
+   started, moved or cleared) and redraws the activity. All natively, in the app's process, which
+   the system starts for the purpose if it has to. `ActivityStore.swift` is the whole of it.
+3. **The id of an action is made from what was drawn**: `<session>:<seq>:<kind>`, where `seq` goes
+   up with every redraw and is carried by the button. One drawn button gives one action, however
+   often it is pressed or delivered. The rest a press starts is named `<action id>:rest`, so both
+   sides give it the same name without talking.
+4. **JavaScript takes the log in** when the app starts, comes to the front, or hears native's event:
+   `applyRemoteActions`, a pure reducer that finds a set by its lasting `uid` (never by position),
+   skips an id it has seen (`applied_actions` in the session) and never un-ticks. The store's
+   `absorbRemote` resolves only when the session and the rest are written to storage.
+5. **Only then does it publish again**, with the highest `seq` it has taken in (`remote_seq`).
+   Native forgets the lines up to there and applies any later line on top of the new snapshot, so a
+   press that raced the publish is neither lost nor undone on screen.
+
+`createActivitySync` (`packages/shared/src/utils/activitySync.ts`) is the one path for steps 1, 4
+and 5; `apps/app/src/lib/workoutActivity.ts` only says when to run it. Do not publish from anywhere
+else, and never publish without taking the log in first.
+
+"Done" is drawn only where `can_log` is true: where a tick made without looking would be a set the
+finished workout keeps (`canLogBlind`). It logs the planned numbers.
+
+What the session store had to learn for this, and must keep: every set has a `uid` from the moment
+the workout starts (`ensureSetUids`; old saved sessions get them on read); the rest is kept under
+`lyftr_rest` as the instant it ends and the set it follows, so it survives a restart; the rest
+after a set is one rule, `restAfterSet`, for a tick in the app and a press outside it.
 
 ## Where the pieces are
 
 | Piece | Where | Compiled into |
 |---|---|---|
 | The pictures (SwiftUI) | `apps/app/targets/workout-activity/` | the widget extension |
-| Start, update, end | `apps/app/modules/workout-activity/ios/` (a local Expo module, autolinked from `modules/`) | the app |
-| The type both sides share | `WorkoutActivityAttributes.swift`, one copy in each folder above | both |
+| The buttons' intents | `apps/app/targets/workout-activity/_shared/` | the extension and the app |
+| Log, snapshot, press rule | `apps/app/modules/workout-activity/ios/ActivityStore.swift`, `SnapshotPatch.swift`, `ActivitySnapshot.swift` | the app |
+| ActivityKit calls | `WorkoutActivityDriver.swift`, same folder | the app |
+| The Expo module | `WorkoutActivityModule.swift`, autolinked from `modules/` | the app |
+| The type both sides share | `WorkoutActivityAttributes.swift`, one copy in each folder | both |
 | The JavaScript binding | `apps/app/modules/workout-activity/index.ts` (`index.web.ts` is a stub) | the bundle |
 
-The app and the extension are two programs. ActivityKit pairs them by the name and coded shape of
-`WorkoutActivityAttributes`, so each compiles its own copy of that one file;
-`apps/app/src/lib/workoutActivity.guard.test.ts` fails when the copies differ. A field added to one
-side only makes the extension draw nothing, with no error anywhere.
-
-The native module is absent in Expo Go, on Android and on the web: `WorkoutActivity` is `null` there
-and every caller must take that.
+- The app and the extension are two programs. ActivityKit pairs them by the name and coded shape
+  of `WorkoutActivityAttributes`, so each compiles its own copy of that one file;
+  `apps/app/src/lib/workoutActivity.guard.test.ts` fails when the copies differ. A field added to
+  one side only makes the extension draw nothing, with no error anywhere.
+- A `LiveActivityIntent` runs in the app's process, so the intents must be in the app target; the
+  extension needs their types to draw a button. `_shared` is how one file gets into both. Only the
+  app has the module, hence `#if canImport(LyftrWorkoutActivity)` there.
+- Because the intent runs in the app, the log and the snapshot live in the app's own container
+  (`Application Support/WorkoutActivity`). No App Group, no entitlement.
+- The native module is absent in Expo Go, on Android, on iOS 16 and on the web: `WorkoutActivity`
+  is `null` or `isSupported()` is false there, and nothing is started.
+- **Words.** The extension has no strings of its own. Every label travels in the snapshot, made by
+  `snapshotFormat` from the catalogue (`workouts.activity.*`, `workouts.rest.*`), so a new language
+  needs nothing here. The intents' titles are English and never shown (`isDiscoverable = false`).
+- The three pure Swift files import neither ActivityKit nor Expo, so they compile alone for the
+  Mac. Keep it so: that is how they are tested.
 
 ## The dependency: `@bacons/apple-targets` 5.0.0, pinned exactly
 
 Expo's prebuild makes the `ios/` folder from config (the repo has none), and a Live Activity needs
 a second Xcode target, a widget extension. This config plugin adds that target at prebuild from
 `apps/app/targets/<name>/expo-target.config.js`. It was chosen over Expo's own `expo-widgets`
-because there a button in the activity only sends an event to JavaScript, so a tap does nothing
+because there a button in the activity only sends an event to JavaScript, so a press does nothing
 when the app's JavaScript is not running. With hand-written Swift the button's own code can record
-the tap and redraw.
+the press and redraw.
 
 It is not released for Expo SDK 58 (its `main` follows SDK 55). The simulator job below is what
 says it still works; rerun it before any Expo upgrade. Never add `expo-widgets` beside it: both
 make a widget target and prebuild breaks.
 
+## Tests
+
+- `packages/shared/src/utils/remoteActions.test.ts`: the reducer and the snapshot, case by case
+  (numbered as in the plan), and a seeded property test.
+- `packages/shared/src/stores/workoutSessionRemote.test.ts`: set ids, the kept rest, the awaited
+  save, and a property test over the real store, the real glue and a model of native
+  (`testing/nativeActivityModel.ts`) with restarts at any point.
+- `packages/shared/src/utils/remoteActions.fixtures.json`: one press on one snapshot and what
+  native must show next. Jest runs it through `patchSnapshot`, the macOS job through
+  `SnapshotPatch.swift`. Change the rule on one side and the other goes red.
+- `apps/app/modules/workout-activity/tests/ActivityStoreTests.swift`: the native log itself (same
+  press twice, stale button, publish racing a press, the line on disk before the redraw). Runs on
+  the macOS job only; nothing on Linux compiles Swift.
+
 ## Building and seeing it
 
 Nobody builds the native app on a laptop (Dev Setup). `.github/workflows/ios-sim.yml` runs on a
-free macOS runner, on pushes to `feat/live-activity` and on demand: prebuild, an unsigned
-simulator build, then `apps/app/scripts/ios-sim-proof.sh` boots an iPhone simulator, starts the
-app, locks it and saves screenshots as the job's artefact `ios-sim-proof`. No signing, no Apple
-account, no secret is involved.
+free macOS runner, on pushes to `feat/live-activity` and on demand: the Swift tests, prebuild, an
+unsigned simulator build, then `apps/app/scripts/ios-sim-proof.sh` boots an iPhone simulator,
+starts the app, locks it (Maestro's `pressKey: lock`), presses the buttons and saves screenshots
+and the kept state as the artefact `ios-sim-proof`. No signing, no Apple account, no secret.
 
-The proof build sets `EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1`, which makes the app start a sample
-activity at launch (`src/lib/workoutActivitySample.ts`). No other build sets it.
+The proof build sets `EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1`, which makes the app start a made-up
+workout at launch and tick a set when `lyftr://activity-sample/tick` is opened
+(`src/lib/workoutActivitySample.ts`). No other build sets it.
+
+## What a simulator cannot say
+
+Whether a press works on a phone that Face ID has not unlocked (the intents ask for
+`authenticationPolicy = .alwaysAllowed`; Apple's pages disagree on whether that is honoured), how
+long the system lets the press run, what happens after hours in a pocket, and how promptly the
+picture turns to "rest over" when the rest ends with the app asleep. Those need a real iPhone.
+
+Not built: a sound or vibration when the rest ends on a locked phone. That needs a notification
+(and its permission prompt) and is a decision of its own.
