@@ -7,6 +7,10 @@ const sqlite = () => require('expo-sqlite') as typeof import('expo-sqlite')
 
 const NAME = 'lyftr.db'
 const COPY = 'lyftr-before-upgrade.db'
+// Databases nothing could open, kept in case someone can: a folder each, outside SQLite's own, so
+// that Android's backup does not carry them.
+const ASIDE = 'lyftr-aside'
+const files = () => require('expo-file-system') as typeof import('expo-file-system')
 
 const open = (name: string) => sqlite().openDatabaseAsync(name, { useNewConnection: true })
 
@@ -53,9 +57,25 @@ export const expoSource: SqlSource = {
       close: () => db.closeAsync(),
     }
   },
+  // Moved, not opened, and never over another. What goes with the database goes along.
+  setAside: async () => {
+    const { Directory, File, Paths } = files()
+    const dir = sqlite().defaultDatabaseDirectory as string
+    let n = 1
+    while (new Directory(Paths.document, ASIDE, String(n)).exists) n++
+    const aside = new Directory(Paths.document, ASIDE, String(n))
+    aside.create({ intermediates: true })
+    for (const suffix of ['', '-journal', '-wal', '-shm']) {
+      const file = new File(dir.startsWith('file:') ? dir : `file://${dir}`, NAME + suffix)
+      if (file.exists) await file.move(new File(aside, NAME + suffix))
+    }
+  },
   // The copy first: killed between the two, the person is still there, never a full copy beside nobody.
   remove: async () => {
     await discard(COPY)
+    const { Directory, Paths } = files()
+    const aside = new Directory(Paths.document, ASIDE)
+    if (aside.exists) aside.delete()
     await discard(NAME)
   },
 }

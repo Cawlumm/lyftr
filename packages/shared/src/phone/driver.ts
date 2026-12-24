@@ -22,6 +22,8 @@ export interface SqlDriver extends Sql {
 
 export interface SqlSource {
   open(): Promise<SqlDriver>
-  /** Removes the database and its copy. The database must be closed. */
+  /** Moves a database nothing can open out of the way, over one put aside before. Closed. */
+  setAside(): Promise<void>
+  /** Removes the database, its copy and one put aside. The database must be closed. */
   remove(): Promise<void>
 }
