@@ -47,7 +47,7 @@ export interface RegisterExtra {
 /** The phone's own data and the server store that names it. */
 export interface OnPhone {
   phone: Phone
-  server: () => Pick<ServerStore, 'enterPhone' | 'leavePhone' | 'hasAddress'>
+  server: () => Pick<ServerStore, 'enterPhone' | 'leavePhone' | 'hasAddress' | 'demo'>
 }
 
 // Factory — bind the store to a platform client + storage adapter. Unlike the web
@@ -198,9 +198,13 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
 
     enterPhone: async () => {
       if (!onPhone || get().isAuthenticated) return
+      // The token on its way is the demo's: entering the phone would move the address back under it.
+      const demoSigningIn = () => onPhone.server().demo && get().isLoading
+      if (demoSigningIn()) return
       const user = await inTime(onPhone.phone.start())
-      // A sign-in that landed meanwhile keeps the app, and the phone's data goes back to rest.
-      if (get().place === 'server') {
+      // A sign-in that landed meanwhile keeps the app, and so does a demo one still on its way:
+      // the phone's data goes back to rest.
+      if (get().place === 'server' || demoSigningIn()) {
         await inTime(onPhone.phone.rest())
         set({ phoneData: true })
         return

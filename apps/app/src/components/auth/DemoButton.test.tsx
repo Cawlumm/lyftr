@@ -90,6 +90,23 @@ describe('DemoButton in the phone app', () => {
     expect(useAuthStore.getState().error).toBeNull()
   })
 
+  it('does not send the demo sign-in if the phone was chosen while the demo was being entered', async () => {
+    const login = jest.spyOn(client.authAPI, 'login')
+    // The next write is the demo's mark: the phone is chosen while it is being stored.
+    const setItem = jest.mocked(AsyncStorage.setItem)
+    const write = setItem.getMockImplementation()!
+    setItem.mockImplementationOnce((key, value) => {
+      useServerStore.getState().enterPhone()
+      return write(key, value)
+    })
+    await render(<DemoButton demoEnabled={false} signIn={signIn} onFailed={jest.fn()} />)
+    await press()
+    await act(async () => {})
+    expect(login).not.toHaveBeenCalled()
+    expect(useServerStore.getState()).toMatchObject({ demo: false, phone: true, homeUrl: OWN })
+    useServerStore.getState().leavePhone()
+  })
+
   it('leaves alone a sign-in that started while the demo was being reached', async () => {
     mockProbe.mockImplementation(async () => { useAuthStore.setState({ isLoading: true }); return demoAnswers })
     const login = jest.spyOn(client.authAPI, 'login')

@@ -217,6 +217,56 @@ describe('a sign-in and the phone never both win', () => {
   })
 })
 
+describe('a demo sign-in in flight and the phone', () => {
+  // The token on its way is the demo's: the address must stay the demo's, or the next call takes it elsewhere.
+  const onDemo = async () => {
+    const a = await app({ address: server })
+    await a.srv().enterDemo()
+    const sent = later<typeof answer>()
+    a.client.authAPI.login = jest.fn(() => sent.promise)
+    return { a, sent }
+  }
+  const demoWon = async (a: Awaited<ReturnType<typeof app>>) => {
+    expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'server', user: account })
+    expect(a.srv()).toMatchObject({ serverUrl: demo, demo: true, phone: false, homeUrl: server })
+    expect(await a.storage.get(STORAGE_KEYS.demo)).toBe('1')
+  }
+
+  it('the phone entered while the answer is on its way gives way', async () => {
+    const { a, sent } = await onDemo()
+    const signing = a.auth().login('a@b.c', 'password')
+    await a.auth().enterPhone()
+    sent.resolve(answer)
+    await signing
+    await demoWon(a)
+    expect(a.phone.start).not.toHaveBeenCalled()
+  })
+
+  it('a phone already starting when the sign-in begins gives way, and rests its data', async () => {
+    const { a, sent } = await onDemo()
+    const started = later<typeof person>()
+    a.phone.start.mockImplementationOnce(() => started.promise)
+    const entering = a.auth().enterPhone()
+    const signing = a.auth().login('a@b.c', 'password')
+    started.resolve(person)
+    await entering
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, phoneData: true })
+    expect(a.srv()).toMatchObject({ serverUrl: demo, demo: true, phone: false })
+    expect(a.phone.rest).toHaveBeenCalledTimes(1)
+    sent.resolve(answer)
+    await signing
+    await demoWon(a)
+  })
+
+  it('a demo sign-in that failed does not keep the phone out', async () => {
+    const { a } = await onDemo()
+    a.client.authAPI.login = jest.fn(async () => { throw new Error('refused') })
+    await expect(a.auth().login('a@b.c', 'password')).rejects.toThrow('refused')
+    await a.auth().enterPhone()
+    expect(a.auth().place).toBe('phone')
+  })
+})
+
 describe('a phone that never answers', () => {
   beforeEach(() => jest.useFakeTimers())
   afterEach(() => jest.useRealTimers())

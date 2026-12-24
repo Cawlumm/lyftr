@@ -22,7 +22,7 @@ Working on the phone with no server and no account is behind a build switch, `EX
 | No session, a person that is not in use | signed out, `phoneData` |
 | Nothing | signed out |
 
-The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone backup leaves AsyncStorage out. Signing out on the phone only marks the data as not in use. Signing out of a server never touches it. A sign-in and the phone never both win: an account that lands while on the phone rests the data and leaves first. The phone's data gets `PHONE_WAIT_MS` to answer.
+The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone backup leaves AsyncStorage out. Signing out on the phone only marks the data as not in use. Signing out of a server never touches it. A sign-in and the phone never both win: an account that lands while on the phone rests the data and leaves first, except that while a demo sign-in is on its way the phone is not entered at all, so the demo's token never meets another address. The phone's data gets `PHONE_WAIT_MS` to answer.
 
 ## Where the code goes
 

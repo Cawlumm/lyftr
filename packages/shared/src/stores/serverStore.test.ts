@@ -151,3 +151,46 @@ describe('server store on the demo', () => {
     expect(store.getState()).toMatchObject({ demo: false, serverUrl: '' })
   })
 })
+
+// Each waits on storage, so one can be called before another is through.
+describe('server store: the demo and the phone called over one another', () => {
+  const DEMO = 'https://demo.example.com'
+  const calls = ['enterDemo', 'leaveDemo', 'enterPhone', 'chooseSelfHosted'] as const
+  const starts = ['server', 'demo', 'phone'] as const
+  const cases = starts.flatMap((start) => [OWN, ''].flatMap((own) => calls.flatMap((first) => calls.map((second) => ({ start, own, first, second })))))
+
+  it.each(cases)('from the $start (own "$own"): $first, then $second', async ({ start, own, first, second }) => {
+    const storage = createMemoryStorage(own ? { [STORAGE_KEYS.serverUrl]: own } : {})
+    const store = createServerStore(storage, { demoUrl: DEMO })
+    await store.getState().hydrate()
+    if (start === 'demo') await store.getState().enterDemo()
+    if (start === 'phone') store.getState().enterPhone()
+    const before = store.getState().serverUrl
+    const seen: { serverUrl: string; homeUrl: string }[] = []
+    store.subscribe((s) => seen.push(s))
+
+    await Promise.all([store.getState()[first](), store.getState()[second]()])
+    await new Promise((r) => setTimeout(r, 0))
+
+    const s = store.getState()
+    expect(!!storage.dump()[STORAGE_KEYS.demo]).toBe(s.demo)
+    expect(s.demo && s.phone).toBe(false)
+    expect(storage.dump()[STORAGE_KEYS.serverUrl] ?? '').toBe(own)
+    expect(s.serverUrl).toBe(s.demo ? DEMO : s.phone ? 'phone' : own)
+    expect(s.homeUrl).toBe(s.demo || s.phone ? own : '')
+    for (const at of seen) {
+      expect(at.homeUrl).not.toBe(DEMO)
+      if (before !== '' && own !== '') expect(at.serverUrl).not.toBe('')
+    }
+  })
+
+  it('leaving or choosing a server while the demo is being entered wins', async () => {
+    for (const away of [(s: ReturnType<ReturnType<typeof createServerStore>['getState']>) => s.leaveDemo(), (s: ReturnType<ReturnType<typeof createServerStore>['getState']>) => s.setServerUrl(OWN)]) {
+      const storage = createMemoryStorage()
+      const store = createServerStore(storage, { demoUrl: DEMO })
+      await Promise.all([store.getState().enterDemo(), away(store.getState())])
+      expect(store.getState().demo).toBe(false)
+      expect(storage.dump()[STORAGE_KEYS.demo]).toBeUndefined()
+    }
+  })
+})

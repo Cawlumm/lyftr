@@ -181,7 +181,7 @@ running for the whole review and closed test.
 >
 > YOUR DATA, YOUR SERVER
 > • Everything is stored on the server you connect to, not with us
-> • No ads, no tracking. Everything in Lyftr today is free and stays free
+> • No ads. Everything in Lyftr today is free and stays free
 > • Delete your account and everything in it from Settings at any time
 > • Same account in the browser: your server also serves the web app
 >

@@ -20,6 +20,8 @@ async function signInToDemo(signIn: Props['signIn'], onFailed: Props['onFailed']
   if (!probe.ok || !demoMode(probe.info)) { onFailed({ key: 'auth.login.demoUnreachable' }); return }
   if (signingIn()) return
   await useServerStore.getState().enterDemo()
+  // The phone or a server was chosen during that wait: the demo's account must not be sent there.
+  if (!useServerStore.getState().demo) return
   try {
     await signIn(DEMO_EMAIL, DEMO_PASSWORD)
   } catch (cause) {

@@ -4,6 +4,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import axios from 'axios'
 import { i18n } from '@lyftr/shared'
 import { storage } from './storage'
+import { DEMO_URL } from './demo'
 import { client, editQueues, flushOutbox, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox } from './lyftr'
 import Home from '../../app/(tabs)/index'
 import Train from '../../app/(tabs)/programs/index'
@@ -116,6 +117,31 @@ it('deleting through the replaced functions reaches the phone', async () => {
   expect(removed).toHaveBeenCalledWith('program', 3)
   expect(removed).toHaveBeenCalledWith('workout', 4)
   expect(requests).toEqual([])
+})
+
+it('signing in to the demo from the phone stays on the demo', async () => {
+  const bases: string[] = []
+  const answer = async (config: { baseURL?: string }) => {
+    bases.push(String(config.baseURL))
+    const data = { token: 't', refresh_token: 'r', user: { id: 5, email: 'demo@lyftr.local' } }
+    return { data: { data }, status: 200, statusText: 'OK', headers: {}, config }
+  }
+  await onThePhone()
+  client.api.defaults.adapter = answer as never
+  await act(async () => { await useServerStore.getState().enterDemo() })
+  await act(async () => { await useAuthStore.getState().login('demo@lyftr.local', 'password') })
+  await settle()
+
+  expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, place: 'server' })
+  expect(useServerStore.getState()).toMatchObject({ demo: true, serverUrl: DEMO_URL })
+  expect(await storage.get('demo')).toBe('1')
+  expect(bases.length).toBeGreaterThan(0)
+  expect(bases.filter((base) => !base.startsWith(DEMO_URL))).toEqual([])
+
+  await act(async () => { await useAuthStore.getState().logout() })
+  await settle()
+  expect(useServerStore.getState().demo).toBe(false)
+  client.api.defaults.adapter = refuse as never
 })
 
 it('a workout waiting for a server stays on the phone, and goes out once back there', async () => {

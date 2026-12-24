@@ -60,6 +60,9 @@ export function createServerStore(storage: StorageAdapter, opts: { defaultServer
   // The server's address. On the phone or the demo it waits in `homeUrl`, and `serverUrl` stays put.
   const at = (s: Pick<ServerStore, 'phone' | 'demo'>, url: string) => (s.phone || s.demo ? { homeUrl: url } : { serverUrl: url })
 
+  // Entering the demo waits on storage. Whatever is chosen during that wait comes after it and wins.
+  let demoWanted = false
+
   return create<ServerStore>((set, get) => ({
     serverUrl: defaultServerUrl,
     isHydrated: false,
@@ -73,6 +76,7 @@ export function createServerStore(storage: StorageAdapter, opts: { defaultServer
 
     // The phone and the demo never hold at once, and `homeUrl` stays the address from before both.
     enterPhone: () => {
+      demoWanted = false
       // The next start must not find the demo's mark: it may not even be read yet.
       if (demoUrl) void storage.remove(STORAGE_KEYS.demo)
       set((s) => (s.phone ? s : { phone: true, demo: false, homeUrl: s.demo ? s.homeUrl : s.serverUrl, serverUrl: PHONE_OWNER.server_url }))
@@ -82,14 +86,22 @@ export function createServerStore(storage: StorageAdapter, opts: { defaultServer
 
     enterDemo: async () => {
       if (!demoUrl || get().demo) return
+      demoWanted = true
       await storage.set(STORAGE_KEYS.demo, '1')
-      set((s) => ({ demo: true, phone: false, homeUrl: s.phone ? s.homeUrl : s.serverUrl, serverUrl: demoUrl }))
+      if (!demoWanted) {
+        await storage.remove(STORAGE_KEYS.demo)
+        return
+      }
+      // Already there when called twice: `homeUrl` must not become the demo's address.
+      set((s) => (s.demo ? s : { demo: true, phone: false, homeUrl: s.phone ? s.homeUrl : s.serverUrl, serverUrl: demoUrl }))
     },
 
     leaveDemo: async () => {
+      demoWanted = false
       if (!get().demo) return
       await storage.remove(STORAGE_KEYS.demo)
-      set((s) => ({ demo: false, serverUrl: s.homeUrl, homeUrl: '' }))
+      // Someone else may have left during the wait, and `homeUrl` is empty by then.
+      set((s) => (s.demo ? { demo: false, serverUrl: s.homeUrl, homeUrl: '' } : s))
     },
 
     // As the client resolves it (client.ts).
