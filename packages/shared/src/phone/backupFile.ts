@@ -240,7 +240,7 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
       muscle_group: known(taxonomy.muscles, input.muscle_group, 'chest'),
       equipment: known(taxonomy.equipment, input.equipment, 'other'),
       category: known(taxonomy.categories, input.category, 'strength'),
-      secondary_muscles: Array.isArray(input.secondary_muscles) ? input.secondary_muscles.filter((m) => taxonomy.muscles.includes(m)) : input.secondary_muscles,
+      secondary_muscles: Array.isArray(input.secondary_muscles) ? input.secondary_muscles.filter((m) => typeof m !== 'string' || taxonomy.muscles.includes(m)) : input.secondary_muscles,
     }
     if (!input.name || customExerciseRefusal(checked, { update: true })) return null
     ownIds.add(uid)

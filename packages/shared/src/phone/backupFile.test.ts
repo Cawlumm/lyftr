@@ -485,6 +485,14 @@ describe('what the preview says and what comes back', () => {
     expect(await p.api.exerciseAPI.list({ mine: true })).toMatchObject([{ name: 'Yoke Walk', muscle_group: 'legs', equipment: 'yoke' }])
   })
 
+  it('refuses secondary muscles that are not text', async () => {
+    const file = JSON.stringify({
+      schema_version: 1, units: { weight: 'lb', distance: 'm', duration: 's' },
+      custom_exercises: [{ uid: 'e-1', name: 'Odd', muscle_group: 'chest', secondary_muscles: [{ a: 1 }, null, 7], equipment: 'other', category: 'strength', tracking_type: 'weight_reps', instructions: [] }],
+    })
+    expect((await phoneAt(temp('a.db')).phone.backup.read(file)).leftOut).toBe(1)
+  })
+
   it('gives the workouts of a program brought back their day again', async () => {
     const p = await filled()
     const text = await p.phone.backup.write()
