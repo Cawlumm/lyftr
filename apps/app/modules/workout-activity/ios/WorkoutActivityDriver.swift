@@ -33,8 +33,8 @@ enum WorkoutActivityDriver {
     // Stale at the end of the rest: the picture turns to "rest over" by itself, with the app asleep.
     // Otherwise half an hour after the last thing that happened (the app says when), and at the
     // latest at the eight hours after which the system ends an activity anyway.
-    let stale = ends ?? s.stale_at.map(date) ?? date(s.started_at + 8 * 3600 * 1000)
-    return ActivityContent(state: state, staleDate: stale)
+    let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+    return ActivityContent(state: state, staleDate: date(staleMoment(s, nowMs: now)))
   }
 
   static func draw(_ snapshot: ActivitySnapshot?) async {

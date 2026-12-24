@@ -123,6 +123,7 @@ flow a-between-sets \
   '- pressKey: home' \
   "$LOCKED" \
   "$(pic 04-lock-first-time)" \
+  '- tapOn:' '    text: "Always Allow"' '    optional: true' "$PAUSE" \
   '- tapOn:' '    text: "Allow"' '    optional: true' \
   "$PAUSE" \
   "$(pic 05-lock-between-sets)"
@@ -192,10 +193,26 @@ sheet() {
   for name in "$@"; do lines="$lines$(card "$tag" "$name")"$'\n'; done
   flow "sheet-$tag" '- pressKey: home' '- pressKey: home' "$lines"
 }
+# "Rest is over" comes by itself, with nobody there to clear it: the rest runs out on the locked
+# screen while the app is not running. Then the app is started again for the cards that follow.
+rest_over() {
+  flow "rest-over-$1" '- pressKey: home' '- pressKey: home' \
+    '- openLink: "lyftr://workouts/active?activity-sample=rest-over"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" \
+    '- killApp' \
+    '- extendedWaitUntil:' '    visible: ".*Rest is over.*"' '    timeout: 60000' '    optional: true' \
+    "$PAUSE" "$(pic "$1-rest-over-lock")" \
+    '- pressKey: home' '- pressKey: home' "$(pic "$1-rest-over-compact")" \
+    '- longPressOn:' '    point: "50%,3%"' "$(pic "$1-rest-over-expanded")" '- pressKey: home'
+  xcrun simctl launch "$UDID" "$BUNDLE_ID"
+  sleep 15
+}
 xcrun simctl ui "$UDID" appearance dark || true
-sheet 20-dark lifting resting rest-over last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
+sheet 20-dark lifting resting last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
+rest_over 20-dark
 xcrun simctl ui "$UDID" appearance light || true
-sheet 30-light lb resting rest-over all-done
+sleep 5
+sheet 30-light lb resting all-done
+rest_over 30-light
 xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
 sheet 40-largest-text lifting resting
 xcrun simctl ui "$UDID" content_size large || true

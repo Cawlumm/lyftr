@@ -63,6 +63,13 @@ func store(_ dir: URL, _ clock: Clock, _ drawn: Drawn) -> ActivityStore {
 @main
 struct ActivityStoreTests {
   static func main() async {
+    // 20. The moment a card goes stale is never in the past.
+    var old = published()
+    check(staleMoment(old, nowMs: t0 + 60_000) == t0 + 8 * 3600 * 1000, "20. no rest, nothing named: eight hours after the start")
+    old.stale_at = t0 + 30 * 60_000
+    check(staleMoment(old, nowMs: t0 + 60_000) == t0 + 30 * 60_000, "20. the moment the app named, while it is ahead")
+    check(staleMoment(old, nowMs: t0 + 135 * 60_000) == t0 + 135 * 60_000 + 1000, "20. a workout left for hours: a second from now, not a past date")
+    check(staleMoment(old, nowMs: t0 + 9 * 3600 * 1000) > t0 + 9 * 3600 * 1000, "20. after the eight hours too")
     // 14. The fixtures both sides run.
     let path = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "remoteActions.fixtures.json"
     do {

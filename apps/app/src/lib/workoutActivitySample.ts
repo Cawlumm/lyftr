@@ -39,7 +39,8 @@ interface Fixture {
 export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
   'lifting': { exercises: () => [squat(), legPress()], done: 2, rest: false },
   'resting': { exercises: () => [squat(), legPress()], done: 3 },
-  'rest-over': { exercises: () => [squat(3), legPress()], done: 3 },
+  // A rest of 25 s: the job locks the screen, stops the app and waits for it to run out.
+  'rest-over': { exercises: () => [squat(25), legPress()], done: 3 },
   'last-set': { exercises: () => [squat(), legPress()], done: 3, rest: false },
   'rest-off': { exercises: () => [squat(0), legPress()], done: 3 },
   'all-done': { exercises: () => [squat(0)], done: 4 },

@@ -122,6 +122,15 @@ private enum Size {
   static let name: CGFloat = 17
   static let nameSmall: CGFloat = 15
   static let line: CGFloat = 13
+  // The expanded island is 160 pt at most, and the camera's row takes the top of it: beside
+  // 44 pt buttons there are 40 pt left for the name and the number.
+  static let islandRow: CGFloat = 40
+  static let islandGap: CGFloat = 4
+  static let islandNumber: CGFloat = 38
+  static let islandHours: CGFloat = 30
+  static let islandCountdownWidth: CGFloat = 94
+  static let islandHoursWidth: CGFloat = 124
+  static let islandPicture: CGFloat = 34
 }
 
 /// The colours of packages/shared/src/theme (tokens.ts, ROLES, STEEL), written once for Swift.
@@ -212,6 +221,8 @@ private struct Bar: View {
     let list = Array(marks)
     // Many sets move together, as plates do on a real bar.
     let step: CGFloat = (list.count > 9 ? 9 : 19.2) * scale
+    // No sets to show (all done, or the app must be opened): no bar either.
+    if !list.isEmpty {
     ZStack(alignment: .leading) {
       Capsule().fill(ink.steel).frame(width: CGFloat(max(list.count, 1)) * step + 16 * scale, height: 3 * scale)
       RoundedRectangle(cornerRadius: 1.5).fill(ink.steel).frame(width: 4 * scale, height: 12 * scale)
@@ -224,6 +235,7 @@ private struct Bar: View {
     }
     .frame(height: Size.barRow * scale)
     .accessibilityHidden(true)
+    }
   }
 
   @ViewBuilder private func place(_ mark: Character) -> some View {
@@ -315,28 +327,34 @@ private struct BigNumber: View {
   let card: Card
   let ink: Ink
   let dimmed: Bool
+  var tight = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let state = card.state
+    let number = tight ? Size.islandNumber : Size.weight
+    let clock = tight ? Size.islandNumber : Size.countdown
     if let ends = card.restEnds {
       Countdown(
-        endsAt: ends, font: Lettering.number(card.overAnHour ? Size.countdownHours : Size.countdown),
-        width: card.overAnHour ? Size.countdownHoursWidth : Size.countdownWidth)
+        endsAt: ends,
+        font: Lettering.number(card.overAnHour ? (tight ? Size.islandHours : Size.countdownHours) : clock),
+        width: card.overAnHour
+          ? (tight ? Size.islandHoursWidth : Size.countdownHoursWidth)
+          : (tight ? Size.islandCountdownWidth : Size.countdownWidth))
         .foregroundStyle(dimmed ? ink.primary : ink.countdown)
     } else if let seconds = state.restPausedSeconds {
-      Text(Card.clock(seconds)).font(Lettering.number(Size.countdown)).monospacedDigit().foregroundStyle(ink.quiet).lineLimit(1)
+      Text(Card.clock(seconds)).font(Lettering.number(clock)).monospacedDigit().foregroundStyle(ink.quiet).lineLimit(1)
     } else if !state.hasCurrent {
       if let count = state.setsDone, card.phase == .allDone {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Text(count).font(Lettering.number(Size.weight)).monospacedDigit().foregroundStyle(ink.primary)
+          Text(count).font(Lettering.number(number)).monospacedDigit().foregroundStyle(ink.primary)
           Text(state.setsUnit ?? "").font(Lettering.textBold(15)).foregroundStyle(ink.quiet)
         }
       }
     } else if let face = state.face {
       let tone = card.phase == .leftOpen ? ink.quiet : ink.primary
       HStack(alignment: .lastTextBaseline, spacing: 4) {
-        Text(face.big).font(Lettering.number(Size.weight)).monospacedDigit().foregroundStyle(tone)
+        Text(face.big).font(Lettering.number(number)).monospacedDigit().foregroundStyle(tone)
           .lineLimit(1).minimumScaleFactor(0.6)
           .contentTransition(reduceMotion ? .identity : .numericText())
         if face.small.isEmpty {
@@ -344,7 +362,7 @@ private struct BigNumber: View {
         } else {
           VStack(alignment: .leading, spacing: 0) {
             Text(face.unit).font(Lettering.textBold(14)).foregroundStyle(ink.quiet).lineLimit(1)
-            Text(face.small).font(Lettering.strong(26)).monospacedDigit().foregroundStyle(tone).lineLimit(1)
+            Text(face.small).font(Lettering.strong(tight ? 19 : 26)).monospacedDigit().foregroundStyle(tone).lineLimit(1)
           }
         }
       }
@@ -362,15 +380,18 @@ private struct Words: View {
   let line: String
   let picture: Bool
   let large: Bool
+  var tight = false
 
   var body: some View {
+    let side = tight ? Size.islandPicture : Size.picture
     HStack(alignment: .center, spacing: 8) {
-      if picture, !card.picture.isEmpty { Art(name: "gear-\(card.picture)", width: Size.picture, height: Size.picture) }
+      if picture, !card.picture.isEmpty { Art(name: "gear-\(card.picture)", width: side, height: side) }
       VStack(alignment: .leading, spacing: 1) {
         // One line at the full size where it fits, else two smaller ones.
         ViewThatFits(in: .horizontal) {
           Text(card.title).font(Lettering.name(large ? 21 : Size.name)).lineLimit(1)
-          Text(card.title).font(Lettering.name(large ? 18 : Size.nameSmall)).lineLimit(2)
+          // In the island there is one line's room: the smaller size, and cut at the end if it must be.
+          Text(card.title).font(Lettering.name(large ? 18 : Size.nameSmall)).lineLimit(tight ? 1 : 2)
         }
         .foregroundStyle(card.phase == .leftOpen ? ink.quiet : ink.primary)
         if !line.isEmpty {
@@ -457,7 +478,8 @@ struct WorkoutLiveActivity: Widget {
         DynamicIslandExpandedRegion(.trailing) {
           Group {
             if card.restEnds != nil {
-              Text(card.restOf)
+              // The word alone: the length of the rest has no room beside the camera.
+              Text(context.state.restLabel)
             } else {
               Text(context.attributes.startedAt, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 64, alignment: .trailing)
             }
@@ -465,14 +487,14 @@ struct WorkoutLiveActivity: Widget {
           .font(Lettering.name(15)).foregroundStyle(ink.quiet).lineLimit(1).padding(.trailing, 6)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(spacing: 6) {
+          VStack(spacing: Size.islandGap) {
             HStack(alignment: .center, spacing: 8) {
               // The bar is beside the camera here, so while resting the line says what comes next.
-              Words(card: card, ink: ink, line: card.restEnds != nil ? card.side : card.under, picture: true, large: false)
+              Words(card: card, ink: ink, line: card.restEnds != nil ? card.side : card.under, picture: true, large: false, tight: true)
               Spacer(minLength: 4)
-              BigNumber(card: card, ink: ink, dimmed: false)
+              BigNumber(card: card, ink: ink, dimmed: false, tight: true)
             }
-            .frame(height: Size.topRow)
+            .frame(height: Size.islandRow)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(card.speech)
             Buttons(card: card, sessionId: context.attributes.sessionId, ink: ink, dimmed: false, wordsOnly: false)
@@ -483,7 +505,7 @@ struct WorkoutLiveActivity: Widget {
         HStack(spacing: 4) {
           Art(name: "plate-disc", width: 17, height: 17)
           Text(context.state.hasCurrent ? context.state.positionShort : "✓")
-            .font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.primary).lineLimit(1)
+            .font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.primary).lineLimit(1).fixedSize()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.speech)

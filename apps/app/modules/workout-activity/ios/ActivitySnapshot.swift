@@ -89,6 +89,15 @@ public struct ActivitySnapshot: Codable, Equatable, Sendable {
   public var drawnSeq: Int { seq ?? 0 }
 }
 
+/// When the card stops being current, in epoch ms: the end of the rest, else the moment the app
+/// named, else the eight hours after which the system ends an activity anyway. Never in the past:
+/// a workout found again after hours is drawn first and goes stale a second later, so the system
+/// is never handed a date that is already over.
+public func staleMoment(_ s: ActivitySnapshot, nowMs: Int64) -> Int64 {
+  let wanted = s.rest?.ends_at ?? s.stale_at ?? (s.started_at + 8 * 3600 * 1000)
+  return max(wanted, nowMs + 1000)
+}
+
 public struct RemoteAction: Codable, Equatable, Sendable {
   public var id: String
   public var seq: Int
