@@ -1,9 +1,11 @@
 // The food pages for a person whose data is on the phone.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { hasOwnTargets, i18n, todayStr } from '@lyftr/shared'
+import { i18n, todayStr } from '@lyftr/shared'
 import { client, useAuthStore, useLogOutbox, useSettingsStore, useUsualFood } from '../../lib/lyftr'
 import { AddFood } from './AddFood'
+import { FoodOverTime } from './FoodOverTime'
+import { TargetsSheet } from './TargetsSheet'
 import { FoodDay } from './FoodDay'
 
 jest.mock('expo-router', () => ({
@@ -16,6 +18,12 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native')
   return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: View }
+})
+
+// The bowls say what they were given.
+jest.mock('./DayBowl', () => {
+  const { Text } = require('react-native')
+  return { DayBowl: (p: { eaten: number; target: number }) => <Text>{`bowl ${p.eaten} of ${p.target}`}</Text> }
 })
 
 const oats = { name: 'Oats', meal: 'breakfast' as const, calories: 420, protein: 1, carbs: 2, fat: 3, fiber: 0, servings: 1, serving_size: '1 cup' }
@@ -88,10 +96,68 @@ it('with no target nothing is left or over, and one can be set', async () => {
   expect(screen.getByRole('button', { name: 'Set your targets' })).toBeTruthy()
   await fireEvent.press(screen.getByTestId('day-figure'))
   expect(screen.getByLabelText('Protein, 1 g')).toBeTruthy()
-  expect(screen.queryByText(/of 0/)).toBeNull()
+  expect(screen.queryByText(/of 0 g/)).toBeNull()
 })
 
-it('four zeros are no targets of one’s own', () => {
-  expect(hasOwnTargets(useSettingsStore.getState().settings)).toBe(false)
-  expect(hasOwnTargets({ ...useSettingsStore.getState().settings, protein_target: 120 })).toBe(true)
+
+it('after a failed search the button to try again is back', async () => {
+  const search = jest.spyOn(client.foodAPI, 'search').mockRejectedValue({ response: { status: 503, data: {}, phone: true } })
+  await render(<AddFood />)
+  await fireEvent.changeText(field(), 'bread')
+  await fireEvent.press(screen.getByRole('button', { name: 'Search all foods' }))
+  await waitFor(() => expect(screen.getByText('Search needs the internet')).toBeTruthy())
+  await fireEvent.press(screen.getByRole('button', { name: 'Search all foods' }))
+  await waitFor(() => expect(search).toHaveBeenCalledTimes(2))
+})
+
+it('targets that could not be read are none, not the usual figures', async () => {
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2000, protein_target: 150 }, loadFailed: true }))
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([{ ...oats, id: 3, logged_at: new Date().toISOString(), logged_on: todayStr() }])
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('kcal eaten')).toBeTruthy())
+  expect(screen.queryByText(/to go|kcal left/)).toBeNull()
+  useSettingsStore.setState({ loadFailed: false })
+})
+
+const takeAway = async () => {
+  const update = jest.fn().mockResolvedValue(undefined)
+  useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 50 }, update, loadFailed: false }))
+  await render(<TargetsSheet open onClose={() => {}} />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Decrease Calories' }))
+  await fireEvent(screen.getByTestId('sheet-grabber', { includeHiddenElements: true }), 'requestClose')
+  return update
+}
+
+it('a target can be taken away on the phone', async () => {
+  const update = await takeAway()
+  await waitFor(() => expect(update).toHaveBeenCalledWith({ calorie_target: 0 }))
+})
+
+it('and not on a server, whose account keeps it', async () => {
+  useAuthStore.setState({ place: 'server' })
+  const update = await takeAway()
+  expect(update).not.toHaveBeenCalled()
+})
+
+it('a server account with 0 is read against 2,000, as before', async () => {
+  useAuthStore.setState({ place: 'server' })
+  jest.spyOn(client.foodAPI, 'list').mockResolvedValue([{ ...oats, id: 3, logged_at: new Date().toISOString(), logged_on: todayStr() }])
+  await render(<FoodDay />)
+  await waitFor(() => expect(screen.getByText('1,580')).toBeTruthy())
+})
+
+it('on a server a packet eaten before is still looked up', async () => {
+  useAuthStore.setState({ place: 'server' })
+  keep({ usual: [{ ...oats, barcode: '40000001' }] })
+  const barcode = jest.spyOn(client.foodAPI, 'barcode').mockResolvedValue({ ...oats, barcode: '40000001', source: 'off' })
+  await render(<AddFood />)
+  await fireEvent.changeText(field(), '40000001')
+  await fireEvent.press(screen.getByRole('button', { name: /^Look up barcode/ }))
+  expect(barcode).toHaveBeenCalledWith('40000001')
+})
+
+it('over time with no target, the fullest day is the full bowl', async () => {
+  jest.spyOn(client.foodAPI, 'history').mockResolvedValue([{ date: todayStr(), calories: 700, protein: 1, carbs: 1, fat: 1, fiber: 0 }])
+  await render(<FoodOverTime />)
+  await waitFor(() => expect(screen.getByText('bowl 700 of 700')).toBeTruthy())
 })

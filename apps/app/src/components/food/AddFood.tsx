@@ -415,7 +415,7 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                 {searching ? <AppText variant="body" color="secondary" className="py-4 text-center">{t('food.log.search.searching')}</AppText> : null}
                 {failed === 'busy' ? failedSearch(Clock, t('food.add.busy'), t('food.add.busyHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
                 {failed === 'offline' ? failedSearch(CloudOff, t('food.add.noSearch'), t('food.add.noSearchHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
-                {waiting ? action(Search, t('food.phone.searchAll'), null, ask) : null}
+                {waiting || (onPhone && failed) ? action(Search, t('food.phone.searchAll'), null, ask) : null}
                 {!searching && !failed ? (shown.length || waiting ? action(Pencil, t('food.add.notHere'), null, () => write(term), true) : (
                   <>
                     {action(Pencil, t('food.add.writeDown', { name: term }), t('food.add.nothingFound'), () => write(term), true)}

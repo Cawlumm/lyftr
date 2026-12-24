@@ -6,9 +6,11 @@ import { useSettingsStore } from '../../lib/lyftr'
 export function useTargets() {
   const onPhone = useOnPhone()
   const s = useSettingsStore((x) => x.settings)
-  const shown = (n: number) => (onPhone && !n ? undefined : n)
+  // Over a failed read the figures are defaults, which on the phone nobody chose.
+  const unread = useSettingsStore((x) => x.loadFailed)
+  const shown = (n: number) => (onPhone && (unread || !n) ? undefined : n)
   return {
-    calories: onPhone ? shown(s.calorie_target) : s.calorie_target || 2000,
+    calories: shown(onPhone ? s.calorie_target : s.calorie_target || 2000),
     protein_target: shown(s.protein_target),
     carb_target: shown(s.carb_target),
     fat_target: shown(s.fat_target),
