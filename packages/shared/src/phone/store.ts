@@ -1,8 +1,8 @@
 import './marker'
 import { uuidV4 } from '../utils/uuid'
 import type { Sql, SqlDriver, SqlSource, SqlValue } from './driver'
-import { PhoneDataError } from './errors'
-import { STEPS, upgrade, type Step } from './upgrades'
+import { asPhoneFailure, PhoneDataError } from './errors'
+import { FIRST_NUMBER, STEPS, upgrade, type Step } from './upgrades'
 
 // The documents on the phone. One place reads and writes the database, one job at a time, so that no
 // read sees half a write and a write that fails, or is killed, leaves nothing behind.
@@ -36,6 +36,8 @@ export interface ListQuery {
 
 export interface Reader {
   meta(key: string): Promise<string | null>
+  /** Whether there is any document, deleted ones too. */
+  holdsDocuments(): Promise<boolean>
   get<B>(uid: string, opts?: { deleted?: boolean }): Promise<Doc<B> | null>
   byNumber<B>(kind: Kind, n: number): Promise<Doc<B> | null>
   /** Oldest first: by day, then instant, then number. */
@@ -74,6 +76,7 @@ function reader(db: Sql): Reader {
   }
   return {
     meta: async (key) => (await db.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', [key]))?.value ?? null,
+    holdsDocuments: async () => !!(await db.get('SELECT 1 AS one FROM docs LIMIT 1')),
     get: (uid, opts) => one(`uid = ?${opts?.deleted ? '' : ' AND deleted_at IS NULL'}`, [uid]),
     byNumber: (kind, n) => one('n = ? AND kind = ? AND deleted_at IS NULL', [n, kind]),
     list: async <B>(kind: Kind, q: ListQuery = {}) => {
@@ -89,9 +92,61 @@ function reader(db: Sql): Reader {
   }
 }
 
+// The database as one task sees it. A native database answers later than it is asked, so statements
+// can still be on their way when the task ends; they have to be over before the commit or the
+// rollback, or they would be kept on their own. Nothing can be asked once the task has ended.
+function scope(db: SqlDriver) {
+  const running = new Set<Promise<unknown>>()
+  let over = false
+  let failed: { error: unknown } | null = null
+  const check = () => {
+    if (over) throw new Error('the task this belongs to has ended')
+  }
+  const track = <T>(statement: () => Promise<T>): Promise<T> => {
+    if (over) return Promise.reject(new Error('the task this belongs to has ended'))
+    const run = statement()
+    running.add(run)
+    run.then(() => running.delete(run), (error) => { failed ??= { error }; running.delete(run) })
+    return run
+  }
+  const sql: Sql = {
+    run: (text, params) => track(() => db.run(text, params)),
+    all: <T>(text: string, params?: SqlValue[]) => track(() => db.all<T>(text, params)),
+    get: <T>(text: string, params?: SqlValue[]) => track(() => db.get<T>(text, params)),
+  }
+  // Until nothing is on its way, what a finished statement asks next included.
+  const settled = async () => {
+    while (running.size) await Promise.allSettled([...running])
+  }
+  const run = async <T>(task: () => Promise<T>): Promise<T> => {
+    try {
+      const result = await task()
+      await settled()
+      if (failed) throw failed.error
+      return result
+    } finally {
+      // After a failure nothing more is started; what already is, is waited for.
+      over = true
+      await settled()
+    }
+  }
+  return { sql, check, run }
+}
+
 export interface StoreOptions {
   now?: () => Date
   steps?: readonly Step[]
+}
+
+// Without the next number the phone would give numbers already in use, the bundled list's too.
+async function checkNumbers(db: SqlDriver) {
+  let next: number
+  try {
+    next = Number((await db.get<{ value: string }>("SELECT value FROM meta WHERE key = 'next_n'"))?.value)
+  } catch (err) {
+    throw new PhoneDataError('unreadable', err)
+  }
+  if (!Number.isSafeInteger(next) || next < FIRST_NUMBER) throw new PhoneDataError('unreadable')
 }
 
 export class Store {
@@ -105,7 +160,7 @@ export class Store {
   private queued<T>(job: () => Promise<T>): Promise<T> {
     const run = this.last.then(job, job)
     this.last = run.then(() => {}, () => {})
-    return run
+    return run.catch((err) => { throw asPhoneFailure(err) })
   }
 
   private async opened(): Promise<SqlDriver> {
@@ -118,6 +173,7 @@ export class Store {
     }
     try {
       await upgrade(db, this.options.steps ?? STEPS)
+      await checkNumbers(db)
     } catch (err) {
       // Closed again, so that "try again" starts from the file.
       await db.close().catch(() => {})
@@ -127,7 +183,10 @@ export class Store {
   }
 
   read<T>(task: (tx: Reader) => Promise<T>): Promise<T> {
-    return this.queued(async () => task(reader(await this.opened())))
+    return this.queued(async () => {
+      const { sql, run } = scope(await this.opened())
+      return run(() => task(reader(sql)))
+    })
   }
 
   /** Everything `task` writes is kept together, or none of it. */
@@ -135,17 +194,18 @@ export class Store {
     return this.queued(async () => {
       const db = await this.opened()
       return db.transaction(async () => {
-        const read = reader(db)
+        const { sql, check, run } = scope(db)
+        const read = reader(sql)
         const first = Number(await read.meta('next_n'))
         let next = first
         const now = (this.options.now?.() ?? new Date()).toISOString()
         const tx: Writer = {
           ...read,
-          setMeta: (key, value) => db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, value]),
-          nextNumber: () => next++,
+          setMeta: (key, value) => sql.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, value]),
+          nextNumber: () => { check(); return next++ },
           put: async <B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B }) => {
             const uid = doc.uid ?? uuidV4()
-            const held = await db.get<{ n: number; kind: Kind }>('SELECT n, kind FROM docs WHERE uid = ?', [uid])
+            const held = await sql.get<{ n: number; kind: Kind }>('SELECT n, kind FROM docs WHERE uid = ?', [uid])
             if (held && held.kind !== doc.kind) throw new Error(`document ${uid} is a ${held.kind}, not a ${doc.kind}`)
             const out: Doc<B> = {
               uid,
@@ -157,7 +217,7 @@ export class Store {
               edited_at: now,
               deleted_at: null,
             }
-            await db.run(
+            await sql.run(
               `INSERT INTO docs (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
                ON CONFLICT (uid) DO UPDATE SET day = excluded.day, at = excluded.at, body = excluded.body,
                  edited_at = excluded.edited_at, deleted_at = NULL`,
@@ -167,12 +227,12 @@ export class Store {
           },
           delete: async (uid) => {
             if (!(await read.get(uid))) return false
-            await db.run("UPDATE docs SET body = '', edited_at = ?, deleted_at = ? WHERE uid = ?", [now, now, uid])
+            await sql.run("UPDATE docs SET body = '', edited_at = ?, deleted_at = ? WHERE uid = ?", [now, now, uid])
             return true
           },
         }
-        const result = await task(tx)
-        if (next !== first) await tx.setMeta('next_n', String(next))
+        const result = await run(() => task(tx))
+        if (next !== first) await db.run("UPDATE meta SET value = ? WHERE key = 'next_n'", [String(next)])
         return result
       })
     })

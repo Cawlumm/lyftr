@@ -11,6 +11,7 @@ const STATUS = {
   CUSTOM_EXERCISE_LIMIT: 409,
   INVALID_EXERCISE_ID: 400,
   INVALID_TAXONOMY: 422,
+  NOT_A_NUMBER: 400,
   INVALID_CLIENT_ID: 422,
   VALIDATION_FAILED: 422,
   INSTRUCTIONS_TOO_MANY: 422,
@@ -37,6 +38,14 @@ export const length = (s: string) => Array.from(s).length
 
 /** Control characters (Go's unicode.IsControl). */
 export const hasControl = (s: string) => /[\u0000-\u001f\u007f-\u009f]/.test(s)
+
+/** The database's own errors (a full disk, a damaged page) carry no answer, and the app would read one
+ *  without as a server out of reach. */
+export function asPhoneFailure(err: unknown): Error {
+  const error = (err instanceof Error || (typeof err === 'object' && err) ? err : new Error(String(err))) as Error & { response?: unknown }
+  if (!error.response) error.response = phoneError(500, 'INTERNAL_ERROR').response
+  return error
+}
 
 export type PhoneDataReason = 'newer' | 'upgrade' | 'unreadable'
 

@@ -95,7 +95,7 @@ it('refuses a database newer than the app, and touches nothing', async () => {
   const path = version1()
   await new Store(nodeSource(path), { steps: [...STEPS, column] }).read(async () => null)
   const newer = readFileSync(path)
-  const phone = createPhone({ source: nodeSource(path), catalogue, version: '1' })
+  const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1' })
   expect((await failure(phone.find())).reason).toBe('newer')
   expect((await failure(phone.start())).reason).toBe('newer')
   expect((await failure(phone.rest())).reason).toBe('newer')
@@ -109,6 +109,38 @@ it('refuses a database newer than the app, and touches nothing', async () => {
 it('a file that is no database is the same kind of failure', async () => {
   const path = temp('noise.db')
   writeFileSync(path, 'this is not a database, not even nearly one'.repeat(100))
-  const phone = createPhone({ source: nodeSource(path), catalogue, version: '1' })
+  const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1' })
   expect((await failure(phone.find())).reason).toBe('unreadable')
+})
+
+const shapeOf = async (path: string) => {
+  const db = await nodeSource(path).open()
+  try { return await db.all('SELECT type, name, sql FROM sqlite_master ORDER BY type, name') } finally { await db.close() }
+}
+
+// A released step is never changed: a phone that has run it will not run it again. A new phone and one
+// that came from version 1 must therefore end with the same database.
+it('a new file has the shape of the version 1 file brought up to date', async () => {
+  const fresh = temp('fresh.db')
+  const old = version1()
+  for (const path of [fresh, old]) await new Store(nodeSource(path)).read(async () => null)
+  expect(await shapeOf(fresh)).toEqual(await shapeOf(old))
+})
+
+it.each([
+  ['the next number is gone', "DELETE FROM meta WHERE key = 'next_n'"],
+  ['the next number is nonsense', "UPDATE meta SET value = 'x' WHERE key = 'next_n'"],
+  ['the person is gone and documents are not', "DELETE FROM meta WHERE key = 'created_at'"],
+])('refuses a database where %s', async (_name, damage) => {
+  const path = version1()
+  const db = await nodeSource(path).open()
+  await db.run(damage)
+  await db.close()
+  const before = readFileSync(path)
+  const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1' })
+  expect((await failure(phone.find())).reason).toBe('unreadable')
+  expect((await failure(phone.start())).reason).toBe('unreadable')
+  expect(readFileSync(path).equals(before)).toBe(true)
+  await phone.erase()
+  expect(await phone.find()).toBeNull()
 })

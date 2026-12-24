@@ -10,9 +10,24 @@ const COPY = 'lyftr-before-upgrade.db'
 
 const open = (name: string) => sqlite().openDatabaseAsync(name, { useNewConnection: true })
 
+// Removes a database, or what stands in its place.
+const discard = async (name: string) => {
+  // Opened first: deleting a file that is not there is an error, and a read finishes off the journal of
+  // a save the app was killed in, which holds what is to be removed too. A damaged file may fail here.
+  await open(name)
+    .then(async (db) => {
+      await db.getFirstAsync('PRAGMA user_version').catch(() => {})
+      await db.closeAsync()
+    })
+    .catch(() => {})
+  await sqlite().deleteDatabaseAsync(name)
+}
+
 export const expoSource: SqlSource = {
   open: async () => {
     const db = await open(NAME)
+    // iOS alone flushes no further than the disk's own cache without it; SQLite elsewhere ignores it.
+    await db.execAsync('PRAGMA fullfsync = ON')
     return {
       run: async (sql: string, params: SqlValue[] = []) => { await db.runAsync(sql, params) },
       all: <T>(sql: string, params: SqlValue[] = []) => db.getAllAsync<T>(sql, params),
@@ -26,6 +41,8 @@ export const expoSource: SqlSource = {
       },
       userVersion: async () => (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))!.user_version,
       backup: async () => {
+        // A damaged older copy would take no backup, and with that stop every upgrade from now on.
+        await discard(COPY)
         const copy = await open(COPY)
         try {
           await sqlite().backupDatabaseAsync({ sourceDatabase: db, destDatabase: copy })
@@ -36,14 +53,9 @@ export const expoSource: SqlSource = {
       close: () => db.closeAsync(),
     }
   },
+  // The copy first: killed between the two, the person is still there, never a full copy beside nobody.
   remove: async () => {
-    for (const name of [NAME, COPY]) {
-      // Opened first: deleting a file that is not there is an error, and a read finishes off the
-      // journal of a save the app was killed in, which holds what is to be removed too.
-      const db = await open(name)
-      await db.getFirstAsync('PRAGMA user_version').catch(() => {})
-      await db.closeAsync()
-      await sqlite().deleteDatabaseAsync(name)
-    }
+    await discard(COPY)
+    await discard(NAME)
   },
 }

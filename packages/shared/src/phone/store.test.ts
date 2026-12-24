@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, readFileSync } from 'fs'
-import type { SqlDriver, SqlSource } from './driver'
-import { Store, type ListQuery } from './store'
+import type { SqlDriver, SqlSource, SqlValue } from './driver'
+import { Store, type ListQuery, type Reader, type Writer } from './store'
 import { nodeSource } from './testing/nodeDriver'
 import { tempDir } from './testing/temp'
 import { FIRST_NUMBER } from './upgrades'
@@ -152,3 +152,97 @@ it('lists 5,000 documents by day range in reasonable time', async () => {
   expect(month).toHaveLength(155)
   expect(listed).toBeLessThan(2000)
 }, 60_000)
+
+// A native database answers later than it is asked, so statements of one write overlap.
+const delayed = (path: string): SqlSource => {
+  const inner = nodeSource(path)
+  const later = () => new Promise((r) => setTimeout(r, 2))
+  return {
+    ...inner,
+    open: async () => {
+      const db = await inner.open()
+      return {
+        ...db,
+        run: async (sql, params = []) => {
+          // The statement that fails does so at once, with the others still on their way.
+          if (params.includes('"boom"')) throw new Error('boom')
+          await later()
+          await db.run(sql, params)
+        },
+        get: async <T>(sql: string, params: SqlValue[] = []) => { await later(); return db.get<T>(sql, params) },
+      }
+    },
+  }
+}
+
+describe('statements that overlap', () => {
+  it('a write that fails keeps none of them, and the next save works', async () => {
+    const path = temp('a.db')
+    const store = new Store(delayed(path))
+    await expect(store.write((tx) => Promise.all(['a', 'boom', 'b', 'c'].map((body) => tx.put({ kind: 'food', body }))))).rejects.toThrow('boom')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(await store.read((tx) => tx.list('food'))).toEqual([])
+    await store.write((tx) => tx.put({ kind: 'food', body: 'next' }))
+    await store.write((tx) => tx.put({ kind: 'food', body: 'and next' }))
+    expect(await store.read((tx) => tx.list('food'))).toHaveLength(2)
+  })
+
+  it('a write nobody waited for inside its task is finished before the commit', async () => {
+    const store = new Store(delayed(temp('a.db')))
+    await store.write(async (tx) => { void tx.put({ kind: 'food', body: 'left behind' }) })
+    expect(await store.read((tx) => tx.list('food'))).toHaveLength(1)
+  })
+
+  it('tx is of no use once its task has ended', async () => {
+    const store = fresh()
+    let kept!: Writer
+    await store.write(async (tx) => { kept = tx })
+    let read!: Reader
+    await store.read(async (tx) => { read = tx })
+    await expect(kept.put({ kind: 'food', body: 1 })).rejects.toThrow('has ended')
+    await expect(kept.delete('x')).rejects.toThrow('has ended')
+    expect(() => kept.nextNumber()).toThrow('has ended')
+    await expect(read.list('food')).rejects.toThrow('has ended')
+    expect(await store.read((tx) => tx.list('food'))).toEqual([])
+  })
+})
+
+describe('failures of the database itself', () => {
+  const failing = (statement: 'run' | 'all', broken: () => boolean): SqlSource => {
+    const inner = nodeSource(temp('a.db'))
+    return {
+      ...inner,
+      open: async () => {
+        const db = await inner.open()
+        const full = async (): Promise<never> => { throw new Error('database or disk is full') }
+        return {
+          ...db,
+          run: (sql, params) => (broken() && statement === 'run' && /docs/.test(sql) ? full() : db.run(sql, params)),
+          all: <T>(sql: string, params?: SqlValue[]) => (broken() && statement === 'all' ? full() : db.all<T>(sql, params)),
+        }
+      },
+    }
+  }
+
+  // Without a `response` the app would say the server cannot be reached.
+  it.each(['run', 'all'] as const)('reads as the phone failing, not as no network (%s)', async (statement) => {
+    let broken = false
+    const store = new Store(failing(statement, () => broken))
+    // Open and upgraded first: this is about a database that fails in use.
+    await store.read(async () => null)
+    broken = true
+    const job = statement === 'run'
+      ? store.write((tx) => tx.put({ kind: 'food', body: 1 }))
+      : store.read((tx) => tx.list('food'))
+    await expect(job).rejects.toMatchObject({ message: 'database or disk is full', response: { status: 500, data: { code: 'INTERNAL_ERROR' } } })
+  })
+
+  it('the first error is the one told, when the rollback fails too', async () => {
+    const db = await nodeSource(temp('a.db')).open()
+    await expect(db.transaction(async () => {
+      await db.run('COMMIT')
+      throw new Error('the real reason')
+    })).rejects.toThrow('the real reason')
+    await db.close()
+  })
+})

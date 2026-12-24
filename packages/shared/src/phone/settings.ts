@@ -57,7 +57,7 @@ const knownZone = (zone: string) => {
 }
 
 const plateViolations = (set: PlateSet): Violation[] => {
-  const sizes = set.sizes ?? []
+  const { sizes } = set
   const out: Violation[] = []
   if (!(set.bar >= 0)) out.push({ code: 'BELOW_MINIMUM', params: { field: 'bar', min: 0 } })
   if (set.bar > 200) out.push({ code: 'ABOVE_MAXIMUM', params: { field: 'bar', max: 200 } })
@@ -68,8 +68,18 @@ const plateViolations = (set: PlateSet): Violation[] => {
 }
 
 function checked(patch: UserSettingsPatch): Partial<UserSettings> {
-  // Absent and null both mean "leave it", as a nil pointer does on the server.
-  const sent = Object.fromEntries(KEPT.filter((k) => patch[k] !== undefined && patch[k] !== null).map((k) => [k, patch[k]])) as Partial<UserSettings>
+  // Read as it would arrive at a server: a number that is none (NaN) is null on the way there, and
+  // absent and null both mean "leave it".
+  const body = JSON.parse(JSON.stringify(patch)) as UserSettingsPatch
+  const sent = Object.fromEntries(KEPT.filter((k) => body[k] !== undefined && body[k] !== null).map((k) => [k, body[k]])) as Partial<UserSettings>
+  // Whole numbers on the server, where a fraction is refused before any other rule is asked.
+  for (const field of [...TARGETS, 'days_per_week'] as const) {
+    if (sent[field] !== undefined && !Number.isInteger(sent[field])) throw refusal('NOT_A_NUMBER', { field })
+  }
+  for (const key of ['plates_lbs', 'plates_kg'] as const) {
+    const set = sent[key]
+    if (set) sent[key] = { bar: set.bar ?? 0, sizes: (set.sizes ?? []).map((size) => size ?? 0) }
+  }
   if (sent.display_name !== undefined) {
     sent.display_name = sent.display_name.trim()
     if (hasControl(sent.display_name)) throw refusal('DISPLAY_NAME_CONTROL_CHARS')
@@ -99,6 +109,11 @@ function checked(patch: UserSettingsPatch): Partial<UserSettings> {
   if (sent.timezone !== undefined) {
     if (sent.timezone === '') throw refusal('TIMEZONE_EMPTY')
     if (!knownZone(sent.timezone)) throw refusal('UNKNOWN_TIMEZONE', { timezone: sent.timezone })
+  }
+  // Kept as the server keeps them: largest first, each size once.
+  for (const key of ['plates_lbs', 'plates_kg'] as const) {
+    const set = sent[key]
+    if (set) sent[key] = { bar: set.bar, sizes: [...new Set(set.sizes)].sort((a, b) => b - a) }
   }
   return sent
 }

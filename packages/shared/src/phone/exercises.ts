@@ -132,6 +132,12 @@ async function ownDoc(ctx: PhoneContext, tx: Reader, id: number): Promise<Doc<Ow
   return doc
 }
 
+// Room for one more active own exercise.
+const room = async (tx: Reader) => {
+  const active = (await tx.list<OwnExercise>('exercise')).filter((d) => !d.body.archived)
+  if (active.length >= MAX_OWN) throw refusal('CUSTOM_EXERCISE_LIMIT', { limit: MAX_OWN })
+}
+
 const nameTaken = async (tx: Reader, name: string, except?: string) => {
   const own = await tx.list<OwnExercise>('exercise')
   return own.some((d) => d.uid !== except && !d.body.archived && d.body.name.toLowerCase() === name.toLowerCase())
@@ -209,7 +215,10 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
   const setArchived = (id: number, archived: boolean) => ctx.write(async (tx) => {
     const doc = await ownDoc(ctx, tx, id)
     if (doc.body.archived === archived) return fromOwn(doc)
-    if (!archived && (await nameTaken(tx, doc.body.name, doc.uid))) throw refusal('EXERCISE_NAME_TAKEN', { name: doc.body.name })
+    if (!archived) {
+      await room(tx)
+      if (await nameTaken(tx, doc.body.name, doc.uid)) throw refusal('EXERCISE_NAME_TAKEN', { name: doc.body.name })
+    }
     return save(tx, doc.uid, { ...doc.body, archived })
   })
 
@@ -276,8 +285,7 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
           if (held?.kind === 'exercise' && !held.deleted_at) return fromOwn(held)
           if (held) uid = ''
         }
-        const own = await tx.list<OwnExercise>('exercise')
-        if (own.filter((d) => !d.body.archived).length >= MAX_OWN) throw refusal('CUSTOM_EXERCISE_LIMIT', { limit: MAX_OWN })
+        await room(tx)
         if (await nameTaken(tx, made.name)) throw refusal('EXERCISE_NAME_TAKEN', { name: made.name })
         return save(tx, uid || uuidV4(), { ...made, tracking_type: made.tracking_type || defaultTracking(made.category), archived: false })
       })

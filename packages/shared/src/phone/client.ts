@@ -4,10 +4,10 @@ import type { ServerInfo } from '../client'
 import { i18n } from '../i18n'
 import type { CatalogExercise, PhoneContext } from './context'
 import type { SqlSource } from './driver'
-import { refusal } from './errors'
+import { PhoneDataError, refusal } from './errors'
 import { exerciseApi } from './exercises'
 import { userApi, userOf } from './settings'
-import { Store, type Reader, type StoreOptions } from './store'
+import { Store, type Reader, type StoreOptions, type Writer } from './store'
 
 // The phone as the app is given it (backend.ts): the person, and an answer for every call of the
 // client. Each area answers in a file of its own; what none answers yet, or ever, is in NOT_ANSWERED.
@@ -78,23 +78,53 @@ const flags: Required<Omit<ServerInfo, 'name' | 'version' | 'terms_url' | 'priva
 
 export interface PhoneOptions extends StoreOptions {
   source: SqlSource
-  catalogue: readonly CatalogExercise[]
+  /** The bundled list, read when something first asks about an exercise. */
+  catalogue: () => readonly CatalogExercise[]
+  /** How long a call waits for its answer. */
+  waitMs?: number
   /** The app's version, shown where a server's is. */
   version: string
 }
 
-export function createPhone({ source, catalogue, version, ...options }: PhoneOptions): Phone {
+/** As long as a server is waited for when the phone is asked at the start (PHONE_WAIT_MS). */
+const CALL_WAIT_MS = 10_000
+
+/** The store with a limit on the caller's wait, so that no screen waits for ever on a database that
+ *  does not answer, or on a job that waits for itself. The job stays in line and may still land. */
+export const bounded = (store: Store, waitMs: number) => {
+  const inTime = <T>(answer: Promise<T>) => new Promise<T>((resolve, reject) => {
+    const late = setTimeout(() => reject(phoneError(500, 'INTERNAL_ERROR')), waitMs)
+    answer.then(resolve, reject).finally(() => clearTimeout(late))
+  })
+  return {
+    read: <T>(task: (tx: Reader) => Promise<T>) => inTime(store.read(task)),
+    write: <T>(task: (tx: Writer) => Promise<T>) => inTime(store.write(task)),
+  }
+}
+
+export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS, ...options }: PhoneOptions): Phone {
+  let list: readonly CatalogExercise[] | undefined
   const store = new Store(source, options)
   const now = options.now ?? (() => new Date())
 
-  const present = async (tx: Reader) => {
-    if (!(await tx.meta('created_at'))) throw refusal('ACCOUNT_NOT_FOUND')
+  // When the person was made; null when nobody was. Documents with nobody are a damaged database,
+  // not an empty one.
+  const createdAt = async (tx: Reader) => {
+    const created = await tx.meta('created_at')
+    if (!created && (await tx.holdsDocuments())) throw new PhoneDataError('unreadable')
+    return created
   }
 
+  const present = async (tx: Reader) => {
+    if (!(await createdAt(tx))) throw refusal('ACCOUNT_NOT_FOUND')
+  }
+
+  const held = bounded(store, waitMs)
+
   const context = (hooks: Parameters<Phone['backend']>[0]): PhoneContext => ({
-    read: (task) => store.read(async (tx) => { await present(tx); return task(tx) }),
-    write: (task) => store.write(async (tx) => { await present(tx); return task(tx) }),
-    catalogue,
+    read: (task) => held.read(async (tx) => { await present(tx); return task(tx) }),
+    write: (task) => held.write(async (tx) => { await present(tx); return task(tx) }),
+    get catalogue() { return (list ??= catalogue()) },
     now,
     locale: () => i18n.resolvedLanguage ?? 'en',
     logged: async () => new Map(),
@@ -105,7 +135,7 @@ export function createPhone({ source, catalogue, version, ...options }: PhoneOpt
     info: { name: 'Lyftr', version, ...flags },
 
     find: () => store.read(async (tx) => {
-      const created = await tx.meta('created_at')
+      const created = await createdAt(tx)
       // "In use" is kept in the database: an iPhone backup brings it back, and leaves AsyncStorage out.
       return created ? { user: userOf(created), inUse: (await tx.meta('in_use')) === '1' } : null
     }),
@@ -113,8 +143,14 @@ export function createPhone({ source, catalogue, version, ...options }: PhoneOpt
     // Safe twice, and safe to land after whoever asked stopped waiting: the store does jobs in the
     // order asked, so what was asked for last holds.
     start: () => store.write(async (tx) => {
-      let created = await tx.meta('created_at')
-      if (!created) await tx.setMeta('created_at', (created = now().toISOString()))
+      let created = await createdAt(tx)
+      if (!created) {
+        const at = now()
+        await tx.setMeta('created_at', (created = at.toISOString()))
+        // A new person's numbers begin at the clock, so that they are not those of a person removed
+        // before: what the app keeps under its own owner is kept by number.
+        await tx.setMeta('next_n', String(Math.max(at.getTime(), Number(await tx.meta('next_n')))))
+      }
       await tx.setMeta('in_use', '1')
       return userOf(created)
     }),

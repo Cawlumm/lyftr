@@ -24,7 +24,8 @@ export function nodeSource(path: string): SqlSource {
             await run('COMMIT')
             return result
           } catch (err) {
-            await run('ROLLBACK')
+            // SQLite may have rolled back by itself; the first error is the one to tell.
+            await run('ROLLBACK').catch(() => {})
             throw err
           }
         },

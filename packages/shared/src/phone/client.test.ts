@@ -4,15 +4,19 @@ import { createClient } from '../client'
 import { i18n } from '../i18n'
 import type { StorageAdapter } from '../storage'
 import type { Exercise } from '../types'
-import { createPhone } from './client'
+import { bounded, createPhone, type PhoneOptions } from './client'
 import type { PhoneExercise } from './exercises'
+import { Store } from './store'
 import { catalogue } from './testing/catalogue'
 import { nodeSource } from './testing/nodeDriver'
 import { tempDir } from './testing/temp'
 
 const temp = tempDir()
 const NOW = '2026-03-04T05:06:07.000Z'
-const phoneAt = (path: string) => createPhone({ source: nodeSource(path), catalogue, version: '9.9.9', now: () => new Date(NOW) })
+const phoneAt = (path: string, more: Partial<PhoneOptions> = {}) =>
+  createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '9.9.9', now: () => new Date(NOW), ...more })
+// A new person's numbers begin at the clock.
+const FIRST = Date.parse(NOW)
 const user = { id: 1, email: '', is_admin: false, created_at: NOW }
 
 const started = async () => {
@@ -70,6 +74,64 @@ describe('the person', () => {
     expect((await api.userAPI.getSettings()).display_name).toBe('')
   })
 
+  it('does not give the numbers of the person before again', async () => {
+    let now = Date.parse(NOW)
+    const phone = phoneAt(temp('a.db'), { now: () => new Date(now) })
+    const make = async () => {
+      await phone.start()
+      return (await phone.backend({ onHistoryChanged: () => {} }).exerciseAPI.create({ name: 'Wall Sit', muscle_group: 'quadriceps' })).id
+    }
+    const before = await make()
+    // Starting again the same person keeps counting from where it was.
+    now += 60_000
+    await phone.start()
+    const other = (await phone.backend({ onHistoryChanged: () => {} }).exerciseAPI.create({ name: 'Plank', muscle_group: 'abdominals' })).id
+    expect(other).toBe(before + 1)
+    await phone.erase()
+    expect(await make()).toBeGreaterThan(other)
+  })
+
+  it('a call that gets no answer is let go, and the calls after it are answered', async () => {
+    const inner = nodeSource(temp('a.db'))
+    let hang = false
+    const source = {
+      ...inner,
+      open: async () => {
+        const db = await inner.open()
+        return { ...db, all: <T>(sql: string, params?: (string | number | null)[]) => (hang ? new Promise<T[]>(() => {}) : db.all<T>(sql, params)) }
+      },
+    }
+    const phone = createPhone({ source, catalogue: () => catalogue, version: '1', waitMs: 50 })
+    await phone.start()
+    const api = phone.backend({ onHistoryChanged: () => {} })
+    hang = true
+    expect(await refused(api.userAPI.getSettings())).toMatchObject({ status: 500, code: 'INTERNAL_ERROR' })
+  })
+
+  it('a read asked for inside a write is refused in time, and does not stop the calls after it', async () => {
+    const phone = phoneAt(temp('a.db'), { waitMs: 50 })
+    await phone.start()
+    // The bug this guards against: an area's write that asks for a read of its own, which waits for
+    // the write to end.
+    const api = phone.backend({ onHistoryChanged: () => {} })
+    const ctx = bounded(new Store(nodeSource(temp('c.db'))), 50)
+    await expect(ctx.write(async () => ctx.read(async () => null))).rejects.toMatchObject({ response: { status: 500 } })
+    expect(await ctx.read(async () => 'answered')).toBe('answered')
+    expect(await api.userAPI.me()).toMatchObject({ id: 1 })
+  })
+
+  it('reads the list only when something asks about an exercise', async () => {
+    const load = jest.fn(() => catalogue)
+    const phone = phoneAt(temp('a.db'), { catalogue: load })
+    await phone.start()
+    const api = phone.backend({ onHistoryChanged: () => {} })
+    await api.userAPI.getSettings()
+    expect(load).not.toHaveBeenCalled()
+    await api.exerciseAPI.list()
+    await api.exerciseAPI.list()
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
   it('says what it can do', () => {
     const info = phoneAt(temp('a.db')).info
     const off = Object.entries(info).filter(([, v]) => v === false).map(([k]) => k)
@@ -125,6 +187,23 @@ describe('settings', () => {
     expect(after).not.toHaveProperty('rest_enabled')
     expect(await api.userAPI.getSettings()).toEqual(after)
     expect((await api.userAPI.updateSettings({ onboarding_done: false, display_name: '' }))).toMatchObject({ onboarded_at: NOW, display_name: '' })
+  })
+
+  it('keeps plates as the server does: largest first, each size once', async () => {
+    const { api } = await started()
+    const after = await api.userAPI.updateSettings({ plates_kg: { bar: 20, sizes: [5, 20, 20, 10] } })
+    expect(after.plates_kg).toEqual({ bar: 20, sizes: [20, 10, 5] })
+  })
+
+  it('takes whole targets only, and reads no number as nothing sent', async () => {
+    const { api } = await started()
+    await api.userAPI.updateSettings({ calorie_target: 2000 })
+    for (const field of ['calorie_target', 'protein_target', 'carb_target', 'fat_target', 'days_per_week']) {
+      expect(await refused(api.userAPI.updateSettings({ [field]: 2.5 }))).toEqual({ status: 400, code: 'NOT_A_NUMBER', params: { field } })
+    }
+    // Sent to a server, NaN is null on the way: left as it is.
+    expect((await api.userAPI.updateSettings({ calorie_target: NaN })).calorie_target).toBe(2000)
+    expect(await refused(api.userAPI.updateSettings({ plates_kg: { bar: 20, sizes: [NaN] } }))).toMatchObject({ code: 'VALIDATION_FAILED' })
   })
 
   it('refuses as the server does, and keeps nothing of a refused change', async () => {
@@ -202,7 +281,7 @@ describe('exercises', () => {
     const input = { name: '  Wall\tSit ', muscle_group: 'Quadriceps', secondary_muscles: ['quadriceps', 'glutes', 'glutes'], description: 'Lean back\n\n Hold ', client_id: '33333333-3333-4333-8333-333333333333' }
     const made = await api.exerciseAPI.create(input)
     expect(made).toMatchObject({
-      id: 100000, name: 'Wall Sit', muscle_group: 'quadriceps', secondary_muscles: ['glutes'], equipment: 'body-only',
+      id: FIRST, name: 'Wall Sit', muscle_group: 'quadriceps', secondary_muscles: ['glutes'], equipment: 'body-only',
       category: 'strength', tracking_type: 'weight_reps', instructions: ['Lean back', 'Hold'], description: 'Lean back\nHold',
       is_custom: true, archived: false,
     })
@@ -262,6 +341,14 @@ describe('exercises', () => {
     expect((await api.exerciseAPI.update(made.id, { ...lunge, category: 'cardio' })).tracking_type).toBe('time')
     expect((await api.exerciseAPI.update(made.id, { ...lunge, tracking_type: 'reps' })).tracking_type).toBe('reps')
   })
+
+  it('will not bring back a 501st', async () => {
+    const { api } = await started()
+    const first = await api.exerciseAPI.create(lunge)
+    await api.exerciseAPI.archive(first.id)
+    for (let i = 0; i < 500; i++) await api.exerciseAPI.create({ ...lunge, name: `Lift ${i}` })
+    expect(await refused(api.exerciseAPI.unarchive(first.id))).toEqual({ status: 409, code: 'CUSTOM_EXERCISE_LIMIT', params: { limit: 500 } })
+  }, 60_000)
 
   it('stops at 500 active own exercises', async () => {
     const { api } = await started()
