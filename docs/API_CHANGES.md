@@ -14,6 +14,21 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Restore an account from its export; lasting ids everywhere (additive)
+
+`POST /api/v1/restore` takes a JSON export (`GET /export`, `schema_version` 1) as its body, up to 20 MB, and adds to the caller's account what it does not hold. Nothing is overwritten or removed, it is one transaction, and no suggestion or record is made. Rows are matched by id (an export from before ids is matched by the ids its rows would have had), else by name and time when they also say the same. What was deleted on this server stays deleted unless the request says `?bring_back_deleted=true`, which adds it and forgets the deletion. It answers `{"counts": {"workouts": {"added", "unchanged", "deleted", "refused", "zeroed"}, ...}, "refusals": [{"kind", "uid"?, "name"?, "reason"}], "created_exercises", "settings"}`, with a count for each of `custom_exercises`, `tracking_overrides`, `programs`, `workouts`, `weight_logs`, `food_logs`, `saved_foods` and `own_foods`. `zeroed` is how many of the added rows held a negative number, which is stored as 0 (a weigh-in of 0 or less is still refused). `reason` is `invalid`, `too_large`, `unknown_exercise`, `day_taken` (the account's weigh-in for that day stays), `name_taken`, `custom_exercise_limit` or `RESTORE_DUPLICATE_ID` (an error code: the row carries the id of another row of the file that says something else); the first 1000 refusals are named. `settings` is `applied` (the account held no data), `kept` or `absent`. A body that is not an export is `400 RESTORE_NOT_EXPORT` (or `BODY_NOT_JSON`), over 20 MB or too many rows `413 RESTORE_TOO_LARGE`, a file naming catalogue exercises (by id, or by a name its own exercise list does not hold) before the server has loaded its catalogue `503 RESTORE_CATALOG_NOT_READY`, a second restore on the server while one runs `429`, the demo account `403`. The file has one minute to arrive. A reverse proxy of your own has to allow a 21 MB body on this path. `GET /info`: `"account_restore": true`.
+
+### Known limits
+
+- `POST /workouts` accepts negative numbers; a restore stores them as 0.
+- Deletions made before the upgrade left no mark unless the row had a `client_id`, so an older file brings those rows back.
+- A server that has not loaded a catalogue accepts no file that names catalogue exercises.
+- One restore runs at a time and may take 60 s to arrive, with no per-account limit. The database has one connection, so a very large file (100,000 food rows) holds it for over 10 s. A hosted service needs a per-account limit first.
+- Saving a whole workout (`PUT`) replaces its exercises and sets, so their `uid`s change; the workout's stays. Anything that syncs must expect that.
+- The id an older file would give a row is kept where the file was restored, not exported. An export of that server, restored into a third one, does not carry it there.
+
+The JSON export gains `made_by`, a `uid` on every workout, program, weigh-in, food and their parts, `program_uid`, `program_day_uid` and `program_day_dropped` on workouts, and `merged_into` on a custom exercise merged into a catalogue one. Its `schema_version` stays 1. Every exercise the API sends gains `uid`: the catalogue's id, or a custom exercise's `custom_uuid`.
+
 ## Exercises: the English name beside a translated one (additive)
 
 Where an exercise's `name` is sent in another language, `catalog_name` holds the English one: on exercises, also inside workouts and programs, in `GET /stats/bests` and in the year review's records, the last two with `is_custom` as well. It is left out when `name` is the English name.

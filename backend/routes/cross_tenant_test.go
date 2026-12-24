@@ -170,13 +170,17 @@ func allowlist() map[string]allowlisted {
 		"POST /api/v1/exercises":          {reason: forCaller, body: func(int64) any { return customExerciseBody("B extra exercise") }},
 		"POST /api/v1/import/preview":     {reason: "stateless: reads the uploaded file and writes nothing", skip: true},
 		"POST /api/v1/import":             {reason: "writes only into the caller's account from the uploaded file", skip: true},
-		"GET /api/v1/active-session":      {reason: "one snapshot per caller; no id"},
-		"PUT /api/v1/active-session":      {reason: "one snapshot per caller; no id", body: func(int64) any { return map[string]any{"data": "B snapshot"} }},
-		"DELETE /api/v1/active-session":   {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
-		"GET /api/v1/programs":            {reason: forCaller},
-		"POST /api/v1/programs":           {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
-		"POST /api/v1/programs/starter":   {reason: "builds from catalog rows and the caller's own answers; a replayed client_id is looked up per user (programs_starter_test.go)", skip: true},
-		"GET /api/v1/export":              {reason: "streams the caller's whole account; scanned for A's data"},
+		"POST /api/v1/restore": {reason: "writes only into the caller's account from the file it is sent", body: func(int64) any {
+			return map[string]any{"schema_version": 1, "weight_logs": []any{map[string]any{"uid": "b-restore", "weight": 70,
+				"logged_on": "2026-03-01", "logged_at": "2026-03-01T12:00:00Z"}}}
+		}},
+		"GET /api/v1/active-session":    {reason: "one snapshot per caller; no id"},
+		"PUT /api/v1/active-session":    {reason: "one snapshot per caller; no id", body: func(int64) any { return map[string]any{"data": "B snapshot"} }},
+		"DELETE /api/v1/active-session": {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
+		"GET /api/v1/programs":          {reason: forCaller},
+		"POST /api/v1/programs":         {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
+		"POST /api/v1/programs/starter": {reason: "builds from catalog rows and the caller's own answers; a replayed client_id is looked up per user (programs_starter_test.go)", skip: true},
+		"GET /api/v1/export":            {reason: "streams the caller's whole account; scanned for A's data"},
 	}
 }
 

@@ -207,7 +207,7 @@ func (h *Handler) CreateStarterProgram(c *gin.Context) {
 		utils.Fail(c, utils.CodeInvalidClientID, nil)
 		return
 	}
-	if !validEquipmentList(req.Equipment) {
+	if !stores.ValidEquipmentList(req.Equipment) {
 		utils.Fail(c, utils.CodeInvalidTaxonomy, map[string]any{"field": "equipment"})
 		return
 	}

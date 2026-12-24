@@ -33,16 +33,17 @@ func TestExportCoversEveryColumnOfTheStructTables(t *testing.T) {
 	}{
 		{"user_settings", ExportSettings{}, map[string]string{"user_id": "the caller's own id"}},
 		{"workouts", ExportWorkout{}, map[string]string{
-			"user_id":             "the caller's own id",
-			"program_day_dropped": "bookkeeping for a program day that was deleted",
-			"import_key":          "server-side duplicate detection for the importer",
-			"client_id":           "server-side duplicate detection for a retried save",
+			"user_id":    "the caller's own id",
+			"import_key": "server-side duplicate detection for the importer",
+			"client_id":  "server-side duplicate detection for a retried save",
+			"old_uid":    "bookkeeping for a restore",
 		}},
 		{"workout_exercises", ExportWorkoutExercise{}, map[string]string{"id": "server row id", "workout_id": parentKey, "exercise_id": "written as the exercise ref"}},
 		{"sets", ExportSet{}, map[string]string{"id": "server row id", "workout_exercise_id": parentKey, "client_id": "server-side duplicate detection for a retried add"}},
 		{"programs", ExportProgram{}, map[string]string{
 			"user_id":   "the caller's own id",
 			"client_id": "server-side duplicate detection for a retried starter plan",
+			"old_uid":   "bookkeeping for a restore",
 		}},
 		{"program_days", ExportProgramDay{}, map[string]string{"program_id": parentKey, "client_id": "server-side duplicate detection for a retried add",
 			"removed_at": "removed rows are left out of the file"}},

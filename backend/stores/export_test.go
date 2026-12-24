@@ -221,13 +221,16 @@ func TestExportFlatTablesCarryEveryColumn(t *testing.T) {
 			if err := rows.Scan(&c); err != nil {
 				t.Fatal(err)
 			}
-			if _, ok := row[c]; !ok && c != "user_id" {
+			if _, ok := row[c]; !ok && c != "user_id" && c != "old_uid" {
 				t.Errorf("%s.%s is missing from the export", table, c)
 			}
 		}
 		rows.Close()
 		if _, ok := row["user_id"]; ok {
 			t.Errorf("%s exports user_id", table)
+		}
+		if _, ok := row["old_uid"]; ok {
+			t.Errorf("%s exports old_uid, which is bookkeeping of a restore", table)
 		}
 	}
 }
