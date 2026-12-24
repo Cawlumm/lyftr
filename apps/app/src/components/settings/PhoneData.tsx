@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
+import { router } from 'expo-router'
 import { formatDay, instantToDay, useTranslation } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { takeConnectWish, wishToConnect } from '../../lib/connectWish'
@@ -101,6 +102,7 @@ export function PhoneData({ title }: { title?: string }) {
         </>
       ) : null}
       <SettingsRow label={t('settings.phone.connect')} description={t('settings.phone.connectSub')} divider={!!backupFiles} chevron onPress={() => { setFailed(false); setAsking(true) }} />
+      {title ? <SettingsRow label={t('onboarding.plan.howItWorks')} divider chevron href="/how-it-works" onPress={() => router.push('/how-it-works')} /> : null}
       {backupFiles ? (
         <>
           <View testID="backup-erase" collapsable={false}>

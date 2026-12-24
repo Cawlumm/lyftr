@@ -11,6 +11,8 @@ import { PhoneData } from './PhoneData'
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useReducedMotion: () => true }))
+const mockPush = jest.fn()
+jest.mock('expo-router', () => ({ router: { push: (to: string) => mockPush(to) } }))
 jest.mock('../../lib/saveExport', () => ({ saveExport: jest.fn(async () => {}) }))
 let mockPicked: unknown = { canceled: false, assets: [{ uri: 'file:///cache/x.json', size: 10 }] }
 jest.mock('../../lib/documentModules', () => ({ loadDocumentPicker: async () => ({ getDocumentAsync: async () => mockPicked }) }))
@@ -49,6 +51,12 @@ beforeEach(() => {
   useAuthStore.setState({ isAuthenticated: true, place: 'phone' })
 })
 afterEach(() => { jest.useRealTimers() })
+
+it('has the way to How it works, on Settings', async () => {
+  await render(<PhoneData title="Your data" />)
+  await tap('How it works')
+  expect(mockPush).toHaveBeenCalledWith('/how-it-works')
+})
 
 it('saves a file through the share sheet and notes that one was made', async () => {
   phone.backup.lastSaved.mockResolvedValueOnce(null).mockResolvedValue('2026-03-05T12:00:00Z')
