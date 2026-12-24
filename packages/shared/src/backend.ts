@@ -17,8 +17,41 @@ export interface Phone {
   rest(): Promise<void>
   /** Removes everything. */
   erase(): Promise<void>
+  backup: PhoneBackup
   backend(hooks: { onHistoryChanged: (workoutId?: number) => void }): Backend
   info: ServerInfo
+}
+
+/** A backup file as read, before anything is written. */
+export interface BackupPreview {
+  /** When the file was made, if it says. */
+  exportedAt: string | null
+  /** Rows of each kind the file holds. */
+  counts: Record<string, number>
+  /** How many of them were deleted on this phone. */
+  deletedHere: number
+  /** Rows that break a limit and will not be loaded. */
+  leftOut: number
+  /** For `load`. */
+  contents: unknown
+}
+
+/** The phone's data as a file (phone/backupFile.ts). */
+export interface PhoneBackup {
+  /** The whole of it, as the file's text. */
+  write(): Promise<string>
+  markSaved(): Promise<void>
+  /** When a file was last made here. */
+  lastSaved(): Promise<string | null>
+  /** Rejects with `backupReason` for a file that is not loaded; changes nothing. */
+  read(text: string): Promise<BackupPreview>
+  /** All or nothing. Makes the person when there is none. */
+  load(preview: BackupPreview, opts?: { bringBackDeleted?: boolean }): Promise<void>
+  /** Why the database does not open now; null when it does. */
+  trouble(): Promise<'unreadable' | 'full' | 'newer' | 'upgrade' | 'other' | null>
+  /** Puts away a database nothing can read, over none put away before. False when it opens and
+   *  stays; rejects when it does not open for a reason that moving would not answer. */
+  setAside(): Promise<boolean>
 }
 
 type Groups = Record<string, Record<string, (...args: unknown[]) => unknown>>

@@ -14,6 +14,7 @@ interface Props {
   /** Optional leading icon (e.g. the action's glyph). */
   icon?: LucideIcon
   disabled?: boolean
+  testID?: string
 }
 
 // The button at the foot of a sheet: a pill that fills its parent's width. Variants:
@@ -31,7 +32,7 @@ const FILL: Record<Variant, string> = {
 }
 
 export function SheetButton({
-  label, onPress, variant = 'muted', icon: Icon, disabled = false,
+  label, onPress, variant = 'muted', icon: Icon, disabled = false, testID,
 }: Props) {
   const { colors, isDark } = useTheme()
   const ink =
@@ -50,6 +51,7 @@ export function SheetButton({
   return (
     <Pressable
       accessibilityRole="button"
+      testID={testID}
       onPress={press}
       disabled={disabled}
       style={soft ? { backgroundColor: SHEET_SOFT[isDark ? 'dark' : 'light'] } : undefined}

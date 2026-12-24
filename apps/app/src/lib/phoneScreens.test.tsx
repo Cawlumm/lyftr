@@ -44,7 +44,7 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native')
   return { useSafeAreaInsets: () => ({ top: 0, bottom: mockBottom, left: 0, right: 0 }), SafeAreaView: View }
 })
-jest.mock('../phone', () => ({ phone: { find: jest.fn(async () => null), start: jest.fn(), rest: jest.fn(async () => {}), erase: jest.fn(), backend: jest.fn(), info: {} } }))
+jest.mock('../phone', () => ({ phone: { find: jest.fn(async () => null), start: jest.fn(), rest: jest.fn(async () => {}), erase: jest.fn(), backend: jest.fn(), info: {}, backup: { lastSaved: jest.fn(async () => null) } } }))
 
 const phone = () => jest.requireMock('../phone').phone as { find: jest.Mock; rest: jest.Mock }
 const base = useSettingsStore.getState().settings
@@ -77,7 +77,7 @@ it('a stored session and address start on the server, and the phone is never ope
 
   await render(<Settings />)
   for (const words of ['sam@example.com', 'Password', 'Sign out', 'With Lyftr since January 2026']) expect(screen.getByText(words)).toBeTruthy()
-  expect(screen.queryByText('Kept on this phone.')).toBeNull()
+  expect(screen.queryByText('Kept on your phone. Save a copy to be safe.')).toBeNull()
   expect(screen.queryByText('Connect my own server')).toBeNull()
   expect(phone().find).not.toHaveBeenCalled()
 })
@@ -91,10 +91,11 @@ describe('Settings on the phone', () => {
     // The plate beside it is the app's letter, not the first of a stand-in word.
     expect(screen.getByText('L', { includeHiddenElements: true })).toBeTruthy()
     expect(screen.queryByText('T', { includeHiddenElements: true })).toBeNull()
-    expect(screen.getByText('Kept on this phone.')).toBeTruthy()
+    expect(screen.getByText('Kept on your phone. Save a copy to be safe.')).toBeTruthy()
+    for (const words of ['Last backup file: never.', 'Save a backup', 'Load a backup', 'Delete everything on this phone']) expect(screen.getByText(words)).toBeTruthy()
     expect(screen.getByText('Connect my own server')).toBeTruthy()
     expect(screen.getByText('For people who run Lyftr at home.')).toBeTruthy()
-    for (const words of ['Email', 'Password', 'Sign out', 'Delete account', 'Server', 'Save a backup', 'Load a backup', 'Delete everything on this phone']) {
+    for (const words of ['Email', 'Password', 'Sign out', 'Delete account', 'Server']) {
       expect(screen.queryByText(words)).toBeNull()
     }
     expect(JSON.stringify(screen.toJSON())).not.toContain('"phone"')

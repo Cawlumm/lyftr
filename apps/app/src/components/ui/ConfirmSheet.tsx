@@ -16,6 +16,7 @@ export interface ConfirmSheetProps {
   summary?: string
   /** Confirm button label; shows `busyLabel` while `busy`. */
   confirmLabel: string
+  confirmTestID?: string
   busyLabel?: string
   cancelLabel?: string
   /** Destructive styling (red fill). */
@@ -39,7 +40,7 @@ export interface ConfirmSheetProps {
 // A question in a sheet: what it asks at the head, what follows from it, then the one button
 // that does it with the way out under it. A failure is said here and the sheet stays.
 export function ConfirmSheet({
-  open, title, message, summary, confirmLabel, busyLabel, cancelLabel,
+  open, title, message, summary, confirmLabel, confirmTestID, busyLabel, cancelLabel,
   destructive = false, icon, busy = false, confirmDisabled = false, children, error, onConfirm, onCancel, onClosed,
 }: ConfirmSheetProps) {
   const { t } = useTranslation()
@@ -75,6 +76,7 @@ export function ConfirmSheet({
 
         <View className="gap-1">
           <SheetButton
+            testID={confirmTestID}
             label={busy ? (busyLabel ?? confirmLabel) : confirmLabel}
             icon={icon}
             variant={destructive ? 'destructive' : 'primary'}

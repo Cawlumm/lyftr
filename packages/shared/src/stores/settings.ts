@@ -63,7 +63,7 @@ const readCopies = (raw: string | null): Record<string, unknown> => {
   }
 }
 // Onboarding finished on this phone and not yet saved: one record per account, kept through sign-out.
-const pendingKey = (o: types.SessionOwner) => `lyftr_onboarding_pending:${slot(o)}`
+export const onboardingPendingKey = (o: types.SessionOwner) => `lyftr_onboarding_pending:${slot(o)}`
 
 type Unit = types.UserSettings['weight_unit']
 type Fields = Partial<types.UserSettings>
@@ -263,7 +263,7 @@ export function createSettingsStore(
   }
   const savePending = () => {
     const record = pending
-    return record ? write(() => storage.set(pendingKey(record.owner), JSON.stringify(record))) : Promise.resolve(false)
+    return record ? write(() => storage.set(onboardingPendingKey(record.owner), JSON.stringify(record))) : Promise.resolve(false)
   }
 
   return create<SettingsStore>((set, get) => {
@@ -286,7 +286,7 @@ export function createSettingsStore(
       const mine = account
       const run = async () => {
         await writing
-        const [prefs, copy, record] = await Promise.all([clientPrefs(storage), storage.get(COPY_KEY), storage.get(pendingKey(owner))])
+        const [prefs, copy, record] = await Promise.all([clientPrefs(storage), storage.get(COPY_KEY), storage.get(onboardingPendingKey(owner))])
         if (mine !== account) return
         const waiting = owned(parsed(record), owner)
         if (waiting) pending ??= { owner, answers: readFields(waiting.answers, ANSWERS) }
@@ -492,7 +492,7 @@ export function createSettingsStore(
           continue
         }
         // The copy saying "done" is on the phone before the record that said so is gone.
-        await write(() => storage.remove(pendingKey(owner)))
+        await write(() => storage.remove(onboardingPendingKey(owner)))
         if (mine !== account) return
         pending = null
         set({ onboardingPending: false })
@@ -624,7 +624,7 @@ export function createSettingsStore(
       const owner = ownerOf?.()
       pending = null
       set({ onboardingPending: false })
-      if (owner) await write(() => storage.remove(pendingKey(owner)))
+      if (owner) await write(() => storage.remove(onboardingPendingKey(owner)))
     },
 
     // Optimistic, then reconciled — but the optimism has to be undone when the write

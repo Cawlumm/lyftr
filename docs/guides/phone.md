@@ -31,7 +31,8 @@ The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone bac
 - What can only show on the phone has an empty `.web.tsx` twin, to keep it out of that bundle (`phoneWeb.guard.test.ts`). Its strings are in `packages/shared/src/i18n/locales/phoneWords/`, one file per language, which `i18n/phoneWords.ts` merges into the catalogue on native; `phoneWords.web.ts` merges nothing. A key that a server or web screen also says stays in the main catalogue.
 - "Connect my own server" leaves the phone, keeping its data, once its question has closed, and Welcome opens "Welcome back"; only the person's own press goes to the sign-in.
 - The phone's own errors carry `response.phone`, so that nothing speaks of a server (`apiErrorMessage`, `starterPlanFailure`).
-- Saving, loading and deleting the data is `lib/backupFiles.ts`: null until that slice, and every row that would offer one is absent.
+- Saving, loading and deleting the data is `lib/backupFiles.ts`, null with the switch unset, and every row that would offer one is then absent. A sheet closes before what it confirmed runs, and before a file picker opens.
+- A database that cannot be opened gets "Load a backup file" and "Start again" on Welcome; both move the file first, unread, into a folder of its own under `lyftr-aside/`. Nothing overwrites or removes it but "delete everything". A database that opens, a newer one and a full disk are never moved.
 - A sign-in's answer is dropped when the server's address changed while it was on its way (`stores/auth.ts`).
 
 ## Where the code goes
@@ -52,10 +53,22 @@ The client adds the offset, the diary day and the default lengths to a call befo
 - An area of the backend is a file (`workouts.ts`, `programs.ts`, `weight.ts`, `history.ts`, `food.ts`, `exercises.ts`, `settings.ts`). It reads, asks the rule files, and writes what they answer in one `write`.
 - `documents.ts` is how a workout and a program lie in the database: they name an exercise by its lasting id and are read back with it as it is now, so renaming or archiving rewrites nothing. Answers have the server's shape, its left-out zeros included.
 - Every workout is kept in memory (`workoutCache.ts`) until one is written. A write that does not go through the backend's context (loading a file) has to empty it.
+- What the app keeps beside the database for `PHONE_OWNER` (outboxes, copies, the workout in progress) has the same owner for the next person, so delete everything and a new database clear it (`forgetKept`).
 - Ids that must not make a row again after a removal are kept beside the documents (`retired.ts`); a backup has to carry them or say that it does not.
 - Food: `foodFetch.ts`, made once in `createPhone`, is the only way to the outside food database, so its limits hold. What it read is kept in the `kept` table (no documents, may be thrown away). The pages ask it on the search key or the button, never while typing, and look in the food already eaten before asking for a barcode.
 - No target is given on the phone: 0 means none. The food pages read them through `components/food/useTargets.ts`.
 - A call with no answer yet is in `NOT_ANSWERED` (`client.ts`) and refuses with 501, which an outbox keeps and tries again.
+
+## The backup file
+
+`phone/backupFile.ts` (pure) and `phone/backupLoad.ts` (the write).
+
+- **One format:** the server's JSON export, `schema_version` 1, `made_by: "phone"`, so `POST /restore` takes it unchanged. A row is its document as it lies on the phone, exercise written as the export writes it, plus `uid`, `id`, `edited_at`. What a server has no place for (removed rows, deletion marks, retired client ids, kinds of a later version in `other_documents`) is in fields it passes over. `kept` stays out.
+- `fixtures/backup-v1.json` is what the writer makes; Go restores it (`backend/stores/restore_phone_test.go`). Rewrite it with `WRITE_FIXTURE=1` only when the format is meant to change, and add fields, never rename them.
+- **A new document kind** is carried as it is; give it a list in `FLAT` when the export has one, and a limit check.
+- **Loading** adds what is missing and deletes nothing: of two of a thing the later edit holds, a row without `edited_at` (a server's) never beats one held, and what was deleted here stays deleted unless asked. Settings come from a file only when nothing is logged here. A kind with its own list is not read from `other_documents`. A row that breaks a limit of `limits.ts` is left out and counted before the person agrees; a foreign, newer or damaged file changes nothing.
+- A server takes a file up to 20 MB, which is about 5,000 workouts.
+- `plugins/withPhoneBackup.js` puts the database into Android's own backup. Only a real APK shows that it works.
 
 ## Rules that exist twice
 

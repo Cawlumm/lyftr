@@ -12,7 +12,10 @@ const PHONE_ONLY = [
   'src/lib/phoneQueuedWords.ts',
 ]
 // Loaded only by the files above, so they need no twin of their own.
-const PHONE_HELPERS = ['src/components/auth/WelcomeBackSheet.tsx', 'src/components/auth/startFailure.ts']
+const PHONE_HELPERS = [
+  'src/components/auth/WelcomeBackSheet.tsx', 'src/components/auth/startFailure.ts',
+  'src/components/backup/useLoadBackup.tsx', 'src/lib/backupFiles.ts',
+]
 
 const exported = (path: string) => [...codeOf(path).matchAll(/^export (?:function|const) (\w+)/gm)].map((m) => m[1])
 

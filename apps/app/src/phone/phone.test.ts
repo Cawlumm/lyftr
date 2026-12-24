@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { expoSource } from './expoDriver'
@@ -9,12 +9,34 @@ const dir = mkdtempSync(join(tmpdir(), 'lyftr-expo-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 const mockLog: string[] = []
+// expo-file-system as far as the driver uses it, on the same folder.
+jest.mock('expo-file-system', () => {
+  const fs = jest.requireActual('fs')
+  const path = jest.requireActual('path')
+  const home = () => (globalThis as { phoneDir?: string }).phoneDir!
+  const at = (parts: (string | { path: string })[]) => path.join(...parts.map((p) => (typeof p === 'string' ? p.replace('file://', '') : p.path)))
+  class Entry {
+    path: string
+    constructor(...parts: (string | { path: string })[]) { this.path = at(parts) }
+    get exists() { return fs.existsSync(this.path) }
+    delete() { mockLog.push(`delete ${path.basename(this.path)}`); fs.rmSync(this.path, { recursive: true }) }
+  }
+  class File extends Entry {
+    async move(to: Entry) { fs.renameSync(this.path, to.path) }
+  }
+  class Directory extends Entry {
+    create() { fs.mkdirSync(this.path, { recursive: true }) }
+  }
+  return { File, Directory, Paths: { get document() { return home() } } }
+})
+
 jest.mock('expo-sqlite', () => {
   const log = { push: (line: string) => mockLog.push(line) }
   const sqlite = process.getBuiltinModule('node:sqlite')
   const fs = jest.requireActual('fs')
   const file = (name: string) => `${(globalThis as { phoneDir?: string }).phoneDir}/${name}`
   return {
+    get defaultDatabaseDirectory() { return (globalThis as { phoneDir?: string }).phoneDir },
     openDatabaseAsync: async (name: string) => {
       const db = new sqlite.DatabaseSync(file(name))
       const self = {
@@ -70,11 +92,27 @@ it('makes its copy over a damaged old one', async () => {
   expect(existsSync(join(dir, 'lyftr-before-upgrade.db'))).toBe(false)
 })
 
+it('puts a file nothing reads aside, never over one put there before, until everything is deleted', async () => {
+  const mine = phone!
+  for (const history of ['the first history', 'the second one']) {
+    writeFileSync(join(dir, 'lyftr.db'), history.repeat(200))
+    expect(await mine.backup.setAside()).toBe(true)
+  }
+  expect(readFileSync(join(dir, 'lyftr-aside/1/lyftr.db'), 'utf8')).toContain('the first history')
+  expect(readFileSync(join(dir, 'lyftr-aside/2/lyftr.db'), 'utf8')).toContain('the second one')
+  await mine.start()
+  expect(await mine.backup.setAside()).toBe(false)
+  await mine.erase()
+  expect(existsSync(join(dir, 'lyftr-aside'))).toBe(false)
+})
+
 // Killed between the two, the app must not find nobody beside a full copy.
-it('removes the copy before the database', async () => {
+it('removes the copy, then what was put aside, then the database', async () => {
+  await (await expoSource.open()).close()
+  mkdirSync(join(dir, 'lyftr-aside/1'), { recursive: true })
   mockLog.length = 0
   await expoSource.remove()
-  expect(mockLog.filter((l) => l.startsWith('delete'))).toEqual(['delete lyftr-before-upgrade.db', 'delete lyftr.db'])
+  expect(mockLog.filter((l) => l.startsWith('delete'))).toEqual(['delete lyftr-before-upgrade.db', 'delete lyftr-aside', 'delete lyftr.db'])
 })
 
 it('asks for a full flush to the disk, which iOS alone needs', async () => {

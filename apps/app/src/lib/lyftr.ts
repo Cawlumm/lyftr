@@ -51,6 +51,8 @@ const demoUrl = Platform.OS === 'web' ? '' : DEMO_URL
 const onPhone = process.env.EXPO_PUBLIC_PHONE === '1' ? phone : null
 /** Whether the screens offer the phone way. False with the switch unset, and always on the web. */
 export const phoneOffered = !!onPhone
+/** The phone's own data, for what only the phone does with it (backupFiles.ts). */
+export const phoneData = onPhone
 
 // The account's own writes to workouts, wherever they were made.
 const historyChanged = (workoutId?: number) => {

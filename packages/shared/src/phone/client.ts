@@ -1,6 +1,8 @@
 import './marker'
 import { phoneError, type Backend, type Phone } from '../backend'
 import type { ServerInfo } from '../client'
+import { fromFile, toFile, type BackupContents } from './backupFile'
+import { deletedHere, loadBackup } from './backupLoad'
 import { i18n } from '../i18n'
 import type { CatalogExercise, PhoneContext } from './context'
 import type { SqlSource } from './driver'
@@ -10,6 +12,7 @@ import { historyApi } from './history'
 import { foodApi } from './food'
 import type { FetchLike } from './foodFetch'
 import { programApi } from './programs'
+import { goneProgramRows } from './retired'
 import { userApi, userOf } from './settings'
 import { weightApi } from './weight'
 import { workoutCache } from './workoutCache'
@@ -19,9 +22,9 @@ import { Store, type Reader, type StoreOptions, type Writer } from './store'
 // The phone as the app is given it (backend.ts): the person, and an answer for every call of the
 // client. Each area answers in a file of its own; what none answers yet, or ever, is in NOT_ANSWERED.
 
-/** Why a call has no answer on the phone: whose work it still is (`7` the backup file),
- *  `later` (hidden until then), or `never` (the phone has no use for it). */
-type When = '7' | 'later' | 'never'
+/** Why a call has no answer on the phone: `later` (hidden until then), or `never` (the phone has no
+ *  use for it). */
+type When = 'later' | 'never'
 
 export const NOT_ANSWERED = {
   userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never' },
@@ -30,7 +33,6 @@ export const NOT_ANSWERED = {
     getPRs: 'never', getHistory: 'never', cacheStatus: 'never', refreshCache: 'never',
   },
   statsAPI: { year: 'later', progress: 'never' },
-  exportAPI: { download: '7' },
   importAPI: { preview: 'later', run: 'later' },
 } as const satisfies Record<string, Record<string, When>>
 
@@ -82,6 +84,9 @@ export interface PhoneOptions extends StoreOptions {
 /** As long as a server is waited for when the phone is asked at the start (PHONE_WAIT_MS). */
 const CALL_WAIT_MS = 10_000
 
+/** A whole history is read or written in one job. */
+const FILE_WAIT_MS = 120_000
+
 /** The store with a limit on the caller's wait, so that no screen waits for ever on a database that
  *  does not answer, or on a job that waits for itself. The job stays in line and may still land. */
 export const bounded = (store: Store, waitMs: number) => {
@@ -115,12 +120,14 @@ export function createPhone({
   }
 
   const held = bounded(store, waitMs)
+  const slow = bounded(store, FILE_WAIT_MS)
+  const theList = () => (list ??= catalogue())
   const workouts = workoutCache()
 
   const context = (hooks: Parameters<Phone['backend']>[0]): PhoneContext => ({
     read: (task) => held.read(async (tx) => { await present(tx); return task(tx) }),
     write: (task) => held.write(async (tx) => { await present(tx); return workouts.watching(tx, task) }),
-    get catalogue() { return (list ??= catalogue()) },
+    get catalogue() { return theList() },
     now,
     locale: () => i18n.resolvedLanguage ?? 'en',
     workouts: workouts.all,
@@ -141,8 +148,83 @@ export function createPhone({
   // Made once: the limits on the outside food database hold for the whole app.
   const food = foodApi(context({ onHistoryChanged: () => {} }), ask, version)
 
+  // Inside a write: the person who is here, or a new one.
+  const person = async (tx: Writer) => {
+    let created = await createdAt(tx)
+    if (created) return created
+    // In this job's turn: a read that was in line before an erase may have filled it again.
+    workouts.drop()
+    const at = now()
+    await tx.setMeta('created_at', (created = at.toISOString()))
+    // A new person's numbers begin at the clock, so that they are not those of a person removed
+    // before: what the app keeps under its own owner is kept by number.
+    await tx.setMeta('next_n', String(Math.max(at.getTime(), Number(await tx.meta('next_n')))))
+    return created
+  }
+
+  const write = () => slow.read(async (tx) => {
+    await present(tx)
+    return toFile(await tx.every(), {
+      exportedAt: now().toISOString(),
+      appVersion: version,
+      goneLogs: (await tx.metaKeys('gone:log:')).map((key) => key.slice('gone:log:'.length)),
+      goneProgramRows: await goneProgramRows(tx),
+    }, theList())
+  })
+
+  /** Why the database does not open now; null when it does. */
+  const trouble = async (keep: (error: unknown) => void = () => {}) => {
+    try {
+      await store.read(createdAt)
+      return null
+    } catch (error) {
+      keep(error)
+      const cause = (error as PhoneDataError).cause
+      if (/disk is full|SQLITE_FULL|no space left/i.test(`${error} ${cause}`)) return 'full' as const
+      return error instanceof PhoneDataError ? error.reason : 'other' as const
+    }
+  }
+
+  const backup: Phone['backup'] = {
+    write,
+    markSaved: () => held.write(async (tx) => { await present(tx); await tx.setMeta('last_backup_at', now().toISOString()) }),
+    lastSaved: () => held.read((tx) => tx.meta('last_backup_at')),
+    read: async (text) => {
+      const contents = fromFile(text, theList())
+      const counts: Record<string, number> = {}
+      for (const { kind } of contents.docs) counts[kind] = (counts[kind] ?? 0) + 1
+      // A database that cannot be opened has nothing to compare with, and the file is still read.
+      const gone = await slow.read((tx) => deletedHere(tx, contents)).catch(() => 0)
+      return { exportedAt: contents.exportedAt, counts, deletedHere: gone, leftOut: contents.leftOut, contents }
+    },
+    load: async (preview, opts) => {
+      workouts.drop()
+      try {
+        await slow.write(async (tx) => {
+          await person(tx)
+          await loadBackup(tx, preview.contents as BackupContents, { ...opts, now: now().toISOString() })
+        })
+      } finally {
+        workouts.drop()
+      }
+    },
+    trouble,
+    // Only a file nothing can read is moved. One that opens (after a wait that ran out, or a load
+    // that failed) stays; a newer app's, or one the disk had no room to upgrade, is refused.
+    setAside: async () => {
+      let found: unknown
+      const why = await trouble((error) => { found = error })
+      if (!why) return false
+      if (why !== 'unreadable') throw found
+      workouts.drop()
+      await store.setAside()
+      return true
+    },
+  }
+
   return {
     info: { name: 'Lyftr', version, ...flags },
+    backup,
 
     find: () => store.read(async (tx) => {
       const created = await createdAt(tx)
@@ -153,16 +235,7 @@ export function createPhone({
     // Safe twice, and safe to land after whoever asked stopped waiting: the store does jobs in the
     // order asked, so what was asked for last holds.
     start: () => store.write(async (tx) => {
-      let created = await createdAt(tx)
-      if (!created) {
-        // In this job's turn: a read that was in line before an erase may have filled it again.
-        workouts.drop()
-        const at = now()
-        await tx.setMeta('created_at', (created = at.toISOString()))
-        // A new person's numbers begin at the clock, so that they are not those of a person removed
-        // before: what the app keeps under its own owner is kept by number.
-        await tx.setMeta('next_n', String(Math.max(at.getTime(), Number(await tx.meta('next_n')))))
-      }
+      const created = await person(tx)
       await tx.setMeta('in_use', '1')
       return userOf(created)
     }),
@@ -184,7 +257,8 @@ export function createPhone({
         weightAPI: weightApi(ctx),
         statsAPI: { ...refused(NOT_ANSWERED.statsAPI), ...history.statsAPI },
         ...food,
-        exportAPI: refused(NOT_ANSWERED.exportAPI),
+        // The phone writes the one format a backup has; CSV is a server's.
+        exportAPI: { download: ((format) => (format === 'csv' ? notAnswered() : write())) as Backend['exportAPI']['download'] },
         importAPI: refused(NOT_ANSWERED.importAPI),
       }
     },

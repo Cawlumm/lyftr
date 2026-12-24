@@ -161,6 +161,7 @@ describe('every call of the client', () => {
     ...['list', 'get', 'log', 'update', 'delete', 'stats', 'history', 'usual', 'deleteOwn', 'search', 'barcode']
       .map((n) => `foodAPI.${n}`),
     ...['list', 'create', 'delete'].map((n) => `savedFoodsAPI.${n}`),
+    'exportAPI.download',
   ]
 
   it('has a function, and what none answers yet refuses so that an outbox keeps its entry', async () => {

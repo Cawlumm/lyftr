@@ -16,7 +16,9 @@
       "connectTitle": "¿Conectar tu propio servidor?",
       "connectMessage": "Los datos de este teléfono se quedan en este teléfono.",
       "connectConfirm": "Conectar",
-      "erase": "Borrar todo lo de este teléfono"
+      "erase": "Borrar todo lo de este teléfono",
+      "lastSaved": "Último archivo de copia: {{date}}. Lyftr no puede saber si lo guardaste.",
+      "neverSaved": "Último archivo de copia: nunca."
     }
   },
   "errors": {
@@ -106,5 +108,50 @@
       "goodTitle": "Conviene saber",
       "advice": "Es información general, no consejo médico. Si algo te duele, para y consulta a un médico o a un entrenador."
     }
+  },
+  "backup": {
+    "shareTitle": "Guarda tu archivo de copia",
+    "count": {
+      "workout_one": "{{count}} entrenamiento",
+      "workout_many": "{{count}} entrenamientos",
+      "workout_other": "{{count}} entrenamientos",
+      "program_one": "{{count}} programa",
+      "program_many": "{{count}} programas",
+      "program_other": "{{count}} programas",
+      "food_one": "{{count}} comida registrada",
+      "food_many": "{{count}} comidas registradas",
+      "food_other": "{{count}} comidas registradas",
+      "weight_one": "{{count}} pesaje",
+      "weight_many": "{{count}} pesajes",
+      "weight_other": "{{count}} pesajes",
+      "exercise_one": "{{count}} ejercicio propio",
+      "exercise_many": "{{count}} ejercicios propios",
+      "exercise_other": "{{count}} ejercicios propios",
+      "nothing": "Nada registrado"
+    },
+    "from": "{{what}}, del {{date}}.",
+    "loadTitle": "¿Cargar este archivo?",
+    "loadMessage": "Añade lo que falta. No se borra nada de este teléfono.",
+    "load": "Cargar",
+    "leftOut_one": "{{count}} registro del archivo no se puede leer y se omite.",
+    "leftOut_many": "{{count}} registros del archivo no se pueden leer y se omiten.",
+    "leftOut_other": "{{count}} registros del archivo no se pueden leer y se omiten.",
+    "bringBack_one": "Recuperar también {{count}} que borraste aquí",
+    "bringBack_many": "Recuperar también {{count}} que borraste aquí",
+    "bringBack_other": "Recuperar también {{count}} que borraste aquí",
+    "loaded": "El archivo está cargado.",
+    "foreign": "Este no es un archivo de copia de Lyftr. No se ha cambiado nada.",
+    "newer": "Este archivo es de una versión más nueva de Lyftr. Actualiza la app y cárgalo. No se ha cambiado nada.",
+    "damaged": "El archivo está dañado y no se pudo leer. No se ha cambiado nada.",
+    "loadFailed": "No se pudo cargar el archivo. No se ha cambiado nada.",
+    "saveFailed": "No se pudo crear el archivo. Inténtalo de nuevo.",
+    "eraseTitle": "¿Borrar todo lo de este teléfono?",
+    "eraseMessage": "Se borran tus entrenamientos, programas, pesajes y comidas de este teléfono. No se puede deshacer. Guarda antes un archivo si puede que los quieras.",
+    "erase": "Borrar todo",
+    "eraseFailed": "No ha funcionado. Inténtalo de nuevo.",
+    "startAgain": "Empezar de nuevo",
+    "startAgainTitle": "¿Empezar de nuevo?",
+    "startAgainMessage": "Empiezas sin nada. Los datos que no se pudieron abrir se apartan en este teléfono.",
+    "loadFailedAside": "No se pudo cargar el archivo. Los datos que no se pudieron abrir se han apartado en este teléfono, sin cambios."
   }
 }
