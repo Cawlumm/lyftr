@@ -1,0 +1,617 @@
+{
+  "rule": "suggestedTargets",
+  "cases": [
+    {
+      "name": "a best is judged against the workouts before",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\",\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":100}]}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":200,\"reps\":5}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":150,\"reps\":5,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[1]}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T03:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":200,\"reps\":6,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"resolve\",\"program\":1,\"dismiss\":[1]}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T04:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":250,\"reps\":1,\"is_warmup\":true},{\"weight\":200,\"reps\":6,\"program_set_id\":1}]}]}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:5x100",
+        "=",
+        "staged 1 p1 P pr=false || p1; 1:5x100~5x150",
+        "p1; 1:5x150",
+        "staged 1 p1 P pr=true || p1; 1:5x150~6x200*",
+        "p1; 1:5x150",
+        "staged 1 p1 P pr=false || p1; 1:5x150~6x200"
+      ]
+    },
+    {
+      "name": "a removed day is answered for",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\",\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":100}]}]},{\"name\":\"A\",\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":100}]}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":110,\"reps\":5,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":1}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[1]}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":1}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:5x100; 2:5x100",
+        "staged 1 p1 P pr=true || p1; 1:5x100~5x110*; 2:5x100",
+        "p1; 2:5x100",
+        "=",
+        "p1; 1:5x110; 2:5x100"
+      ]
+    },
+    {
+      "name": "a suggestion only goes up",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\",\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":100}]}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":110,\"reps\":5,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":105,\"reps\":9,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T03:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":110,\"reps\":6,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":1,\"rowId\":1,\"data\":{\"sets\":[{\"id\":1,\"target_weight\":100.004}]}}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":1,\"rowId\":1,\"data\":{\"sets\":[{\"id\":1,\"target_reps\":8}]}}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:5x100",
+        "staged 1 p1 P pr=true || p1; 1:5x100~5x110*",
+        "p1; 1:5x100~5x110*",
+        "staged 1 p1 P pr=true || p1; 1:5x100~6x110*",
+        "p1; 1:5x100.004~6x110*",
+        "p1; 1:8x100.004"
+      ]
+    },
+    {
+      "name": "sets out of sight",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"name\":\"P\",\"days\":[{\"name\":\"A\",\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":100}]},{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":100}]}]}]}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T01:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":110,\"reps\":5,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":1,\"rowId\":1}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T02:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":120,\"reps\":5,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[1]}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreExercise\",\"dayId\":1,\"rowId\":1}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateDay\",\"dayId\":1,\"is_rest_day\":true}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-04-01T03:00:00Z\",\"tz_offset_minutes\":0,\"program_id\":1,\"program_day_id\":1,\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"weight\":120,\"reps\":5,\"program_set_id\":1}]}]}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateDay\",\"dayId\":1,\"is_rest_day\":false}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:5x100 2:5x100",
+        "staged 1 p1 P pr=true || p1; 1:5x100~5x110* 2:5x100",
+        "p1; 2:5x100",
+        "=",
+        "=",
+        "p1; 1:5x110 2:5x100",
+        "p1;",
+        "=",
+        "p1; 1:5x110 2:5x100"
+      ]
+    },
+    {
+      "name": "series 1",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":90,\"sets\":[{\"target_reps\":8,\"target_weight\":52.5}]},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[{\"target_reps\":8},{\"target_reps\":8}]},{\"exercise_id\":4,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"A\"},{\"is_rest_day\":true,\"name\":\"B\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreExercise\",\"dayId\":2,\"rowId\":999}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":1,\"data\":{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":4,\"sets\":[{\"target_reps\":6,\"target_weight\":50},{\"target_reps\":5,\"target_weight\":52.5}]}]}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":2}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":4,\"sets\":[{\"program_set_id\":1,\"reps\":10,\"weight\":52.5}]},{\"exercise_id\":5,\"sets\":[{\"program_set_id\":2,\"reps\":7,\"weight\":45},{\"program_set_id\":3,\"reps\":10,\"weight\":45}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":4,\"reps\":8,\"weight\":52.5},{\"program_set_id\":5,\"reps\":5,\"weight\":52.5}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[{\"target_duration\":30},{\"target_duration\":30}]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[{\"target_reps\":8,\"target_weight\":55}],\"superset_group\":7},{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[],\"superset_group\":7},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[],\"superset_group\":7},{\"exercise_id\":6,\"rest_seconds\":60,\"sets\":[{\"target_duration\":30},{\"target_duration\":30}],\"superset_group\":7}],\"name\":\"C\"},{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"D\"}],\"name\":\"Plan 2\"}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addDay\",\"data\":{\"client_id\":\"00000000-0000-4000-8000-000000000002\",\"copy_of\":3,\"position\":0}}}",
+          "{\"op\":\"resolve\",\"program\":2}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"resolve\",\"program\":2}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":4,\"sets\":[{\"program_set_id\":1,\"reps\":7,\"weight\":55}]},{\"exercise_id\":5,\"sets\":[{\"program_set_id\":2,\"reps\":8,\"weight\":45},{\"program_set_id\":3,\"reps\":7,\"weight\":0}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":4,\"reps\":5,\"weight\":50},{\"program_set_id\":5,\"reps\":7,\"weight\":50},{\"reps\":5,\"weight\":50}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[2,999],\"dismiss\":[1,3]}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":7}}",
+          "{\"op\":\"resolve\",\"program\":2}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderDays\",\"ids\":[999]}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:8x52.5 2:8x0 3:8x0;",
+        "!ENTRY_NOT_FOUND",
+        "p1; 1:8x52.5 2:8x0 3:8x0 4:6x50 5:5x52.5;",
+        "=",
+        "p1; 1:8x52.5 2:8x0 3:8x0 4:6x50 5:5x52.5",
+        "staged 4 p1 Plan 1 pr=true || p1; 1:8x52.5~10x52.5* 2:8x0~7x45* 3:8x0~10x45* 4:6x50~8x52.5* 5:5x52.5",
+        "p1; 1:8x52.5~10x52.5* 2:8x0~7x45* 3:8x0~10x45* 4:6x50~8x52.5* 5:5x52.5 ; p2; 6:0x0+30s 7:0x0+30s; 8:8x55; 9:0x0+30s 10:0x0+30s;",
+        "p1; 11:0x0+30s 12:0x0+30s; 1:8x52.5~10x52.5* 2:8x0~7x45* 3:8x0~10x45* 4:6x50~8x52.5* 5:5x52.5 ; p2; 6:0x0+30s 7:0x0+30s; 8:8x55; 9:0x0+30s 10:0x0+30s;",
+        "=",
+        "=",
+        "=",
+        "staged 2 p1 Plan 1 pr=true || p1; 11:0x0+30s 12:0x0+30s; 1:8x52.5~7x55* 2:8x0~8x45 3:8x0~10x45* 4:6x50~8x52.5* 5:5x52.5 ; p2; 6:0x0+30s 7:0x0+30s; 8:8x55; 9:0x0+30s 10:0x0+30s;",
+        "p1; 11:0x0+30s 12:0x0+30s; 1:8x52.5 2:8x45 3:8x0 4:6x50~8x52.5* 5:5x52.5 ; p2; 6:0x0+30s 7:0x0+30s; 8:8x55; 9:0x0+30s 10:0x0+30s;",
+        "p1; 1:8x52.5 2:8x45 3:8x0 4:6x50~8x52.5* 5:5x52.5 ; p2; 6:0x0+30s 7:0x0+30s; 8:8x55; 9:0x0+30s 10:0x0+30s;",
+        "=",
+        "="
+      ]
+    },
+    {
+      "name": "series 2",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addDay\",\"data\":{\"client_id\":\"00000000-0000-4000-8000-000000000001\",\"copy_of\":1,\"name\":\"Added\"}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":1,\"data\":{\"exercises\":[{\"client_id\":\"00000000-0000-4000-8000-000000000005\",\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[{\"target_reps\":6,\"target_weight\":52.5},{\"target_reps\":5,\"target_weight\":52.5}]}],\"position\":2}}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[999]}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"program_set_id\":1,\"reps\":6,\"weight\":52.5},{\"program_set_id\":2,\"reps\":4,\"weight\":50},{\"reps\":5,\"weight\":60}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":999,\"started_at\":\"2026-03-05T23:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"program_set_id\":1,\"reps\":7,\"weight\":50},{\"program_set_id\":2,\"reps\":6,\"weight\":57.5}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"resolve\",\"program\":1,\"dismiss\":[2]}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"program_set_id\":1,\"reps\":8,\"weight\":52.5},{\"program_set_id\":2,\"reps\":4,\"weight\":52.5}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00Z\",\"tz_offset_minutes\":0}}"
+        ]
+      },
+      "answer": [
+        "p1;",
+        "=",
+        "=",
+        "=",
+        "p1;;",
+        "=",
+        "p1; 1:6x52.5 2:5x52.5;",
+        "=",
+        "=",
+        "=",
+        "staged 1 p1 Plan 1 pr=false || p1; 1:6x52.5 2:5x52.5~6x57.5;",
+        "p1; 1:6x52.5 2:5x52.5;",
+        "=",
+        "staged 1 p1 Plan 1 pr=false || p1; 1:6x52.5~8x52.5 2:5x52.5;",
+        "p1; 1:6x52.5~8x52.5 2:5x52.5;",
+        "="
+      ]
+    },
+    {
+      "name": "series 3",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_reps\":6,\"target_weight\":55}],\"superset_group\":7},{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7},{\"exercise_id\":6,\"rest_seconds\":60,\"sets\":[]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[]},{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_reps\":9}]}],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_reps\":8,\"target_weight\":57.5}]}],\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":4,\"sets\":[{\"program_set_id\":3,\"reps\":8,\"weight\":62.5}]}],\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"program_set_id\":1,\"reps\":8,\"weight\":55}]},{\"exercise_id\":6,\"sets\":[{\"reps\":5,\"weight\":65}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":3,\"reps\":7,\"weight\":60}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":3,\"data\":{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[{\"target_reps\":8,\"target_weight\":52.5}]}],\"position\":0}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":5,\"sets\":[{\"is_warmup\":true,\"program_set_id\":2,\"reps\":8,\"weight\":45}]}],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":999}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":3}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[3],\"dismiss\":[1]}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":999,\"rowId\":999,\"data\":{\"rest_seconds\":120,\"sets\":[]}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"program_set_id\":1,\"reps\":7,\"weight\":52.5}]},{\"exercise_id\":6,\"sets\":[{\"reps\":5,\"weight\":50}]},{\"exercise_id\":2,\"sets\":[{\"program_set_id\":4,\"reps\":10,\"weight\":55},{\"reps\":5,\"weight\":55}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":3,\"reps\":10,\"weight\":67.5},{\"reps\":5,\"weight\":50}]}],\"name\":\"W\",\"program_day_id\":3,\"program_id\":999,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":1,\"sets\":[{\"program_set_id\":1,\"reps\":6,\"weight\":55}]},{\"exercise_id\":1,\"sets\":[{\"reps\":5,\"weight\":65}]}],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":1}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"reps\":5,\"weight\":45}]},{\"exercise_id\":5,\"sets\":[{\"program_set_id\":2,\"reps\":11,\"weight\":0}]},{\"exercise_id\":2,\"sets\":[{\"program_set_id\":4,\"reps\":7,\"weight\":52.5}]},{\"exercise_id\":4,\"sets\":[{\"is_warmup\":true,\"program_set_id\":3,\"reps\":8,\"weight\":62.5},{\"reps\":5,\"weight\":65}]}],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":1}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:6x55; 2:9x0; 3:8x57.5",
+        "staged 1 p1 Plan 1 pr=true || p1; 1:6x55; 2:9x0; 3:8x57.5~8x62.5*",
+        "p1; 1:6x55; 2:9x0; 3:8x57.5~8x62.5*",
+        "staged 1 p1 Plan 1 pr=true || p1; 1:6x55~8x55*; 2:9x0; 3:8x57.5~8x62.5*",
+        "p1; 1:6x55~8x55*; 2:9x0; 4:8x52.5 3:8x57.5~8x62.5*",
+        "=",
+        "=",
+        "=",
+        "p1; 1:6x55; 2:9x0; 4:8x52.5 3:8x62.5",
+        "!ENTRY_NOT_FOUND",
+        "=",
+        "=",
+        "=",
+        "=",
+        "staged 1 p1 Plan 1 pr=true || p1; 1:6x55; 2:9x0~11x0*; 4:8x52.5 3:8x62.5",
+        "p1; 1:6x55; 2:9x0~11x0*; 4:8x52.5 3:8x62.5"
+      ]
+    },
+    {
+      "name": "series 4",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":999,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":999,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":1,\"rowId\":999}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeDay\",\"dayId\":999}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":999,\"rowId\":999}}"
+        ]
+      },
+      "answer": [
+        "p1;",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "!ENTRY_NOT_FOUND"
+      ]
+    },
+    {
+      "name": "series 5",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[{\"target_reps\":8}]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":90,\"sets\":[{\"target_reps\":6,\"target_weight\":55}],\"superset_group\":7},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[{\"target_reps\":8}],\"superset_group\":7},{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_reps\":10},{\"target_reps\":8}]}],\"name\":\"B\"},{\"exercises\":[],\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-01T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":5,\"sets\":[{\"is_warmup\":true,\"program_set_id\":1,\"reps\":10,\"weight\":0},{\"reps\":5,\"weight\":65}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"},{\"is_rest_day\":true,\"name\":\"B\"}],\"name\":\"Plan 2\"}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":2,\"rowId\":2,\"data\":{\"exercise_id\":1,\"notes\":\"slow\",\"sets\":[{\"id\":2}]}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"resolve\",\"program\":2}",
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[{\"target_reps\":6,\"target_weight\":52.5}],\"superset_group\":7},{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[],\"superset_group\":7}],\"name\":\"A\"},{\"exercises\":[],\"name\":\"B\"}],\"name\":\"Plan 3\"}}",
+          "{\"op\":\"edit\",\"program\":2,\"edit\":{\"type\":\"updateDay\",\"dayId\":4,\"is_rest_day\":true}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":5,\"sets\":[{\"program_set_id\":1,\"reps\":8,\"weight\":0},{\"reps\":5,\"weight\":55}]},{\"exercise_id\":1,\"sets\":[{\"program_set_id\":6,\"reps\":0,\"weight\":0},{\"reps\":5,\"weight\":65}]},{\"exercise_id\":5,\"sets\":[{\"program_set_id\":3,\"reps\":8,\"weight\":0},{\"reps\":5,\"weight\":55}]},{\"exercise_id\":5,\"sets\":[{\"program_set_id\":4,\"reps\":11,\"weight\":0},{\"program_set_id\":5,\"reps\":10,\"weight\":0},{\"reps\":5,\"weight\":45}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"edit\",\"program\":2,\"edit\":{\"type\":\"updateInfo\",\"notes\":\"note\"}}",
+          "{\"op\":\"edit\",\"program\":2,\"edit\":{\"type\":\"removeExercise\",\"dayId\":4,\"rowId\":999}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":5,\"sets\":[{\"program_set_id\":1,\"reps\":9,\"weight\":0},{\"reps\":5,\"weight\":50}]}],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-01T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":4,\"program_id\":2,\"started_at\":\"2026-03-04T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[],\"name\":\"A\"}],\"name\":\"Plan 4\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"program_set_id\":7,\"reps\":6,\"weight\":52.5},{\"reps\":5,\"weight\":55}]}],\"name\":\"W\",\"program_day_id\":6,\"program_id\":3,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":840}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:8x0; 2:6x55 3:8x0 4:10x0 5:8x0;",
+        "=",
+        "=",
+        "p1; 1:8x0; 2:6x55 3:8x0 4:10x0 5:8x0; ; p2;;",
+        "p1; 1:8x0; 6:0x0 3:8x0 4:10x0 5:8x0; ; p2;;",
+        "=",
+        "=",
+        "p1; 1:8x0; 6:0x0 3:8x0 4:10x0 5:8x0; ; p2;; ; p3; 7:6x52.5;",
+        "=",
+        "staged 2 p1 Plan 1 pr=false || p1; 1:8x0; 6:0x0 3:8x0 4:10x0~11x0 5:8x0~10x0; ; p2;; ; p3; 7:6x52.5;",
+        "p1; 1:8x0; 6:0x0 3:8x0 4:10x0~11x0 5:8x0~10x0; ; p2;; ; p3; 7:6x52.5;",
+        "=",
+        "staged 1 p1 Plan 1 pr=false || p1; 1:8x0~9x0; 6:0x0 3:8x0 4:10x0~11x0 5:8x0~10x0; ; p2;; ; p3; 7:6x52.5;",
+        "p1; 1:8x0~9x0; 6:0x0 3:8x0 4:10x0~11x0 5:8x0~10x0; ; p2;; ; p3; 7:6x52.5;",
+        "p1; 1:8x0~9x0; 6:0x0 3:8x0 4:10x0~11x0 5:8x0~10x0; ; p2;; ; p3; 7:6x52.5; ; p4;",
+        "="
+      ]
+    },
+    {
+      "name": "series 6",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[{\"target_reps\":8,\"target_weight\":50},{\"target_reps\":7,\"target_weight\":52.5}]}],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_reps\":10}]},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[{\"target_reps\":5,\"target_weight\":52.5},{\"target_reps\":5,\"target_weight\":57.5}]}],\"name\":\"C\"},{\"is_rest_day\":true,\"name\":\"D\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":2}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[999]}",
+          "{\"op\":\"replace\",\"program\":1,\"request\":{\"day_ids_known\":true,\"days\":[{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[],\"superset_group\":null}],\"id\":1,\"is_rest_day\":false,\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[],\"superset_group\":null},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[],\"superset_group\":null},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[{\"target_duration\":0,\"target_reps\":8,\"target_weight\":50},{\"target_duration\":0,\"target_reps\":7,\"target_weight\":52.5}],\"superset_group\":null}],\"id\":2,\"is_rest_day\":true,\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":10,\"target_weight\":0}],\"superset_group\":null},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[{\"target_duration\":0,\"target_reps\":5,\"target_weight\":52.5},{\"target_duration\":0,\"target_reps\":5,\"target_weight\":57.5}],\"superset_group\":null}],\"id\":3,\"is_rest_day\":true,\"name\":\"C\"},{\"exercises\":[],\"id\":4,\"is_rest_day\":false,\"name\":\"D\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
+          "{\"op\":\"wait\",\"days\":31}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addDay\",\"data\":{\"client_id\":\"00000000-0000-4000-8000-000000000005\",\"is_rest_day\":true,\"name\":\"Added\",\"position\":2}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateDay\",\"dayId\":5,\"is_rest_day\":false}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"wait\",\"days\":10}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-05T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"name\":\"W\",\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00Z\",\"tz_offset_minutes\":0}}"
+        ]
+      },
+      "answer": [
+        "p1;; 1:8x50 2:7x52.5; 3:10x0 4:5x52.5 5:5x57.5;",
+        "=",
+        "=",
+        "=",
+        "p1;;;;",
+        "=",
+        "p1;;;;;",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "="
+      ]
+    },
+    {
+      "name": "series 7",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[{\"target_duration\":30},{\"target_duration\":30}],\"superset_group\":7},{\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":57.5}],\"superset_group\":7}],\"name\":\"A\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":0,\"weight\":45},{\"program_set_id\":2,\"reps\":2,\"weight\":0}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":3,\"reps\":8,\"weight\":55},{\"reps\":5,\"weight\":55}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":2,\"weight\":45},{\"program_set_id\":2,\"reps\":0,\"weight\":0},{\"reps\":5,\"weight\":55}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":3,\"reps\":6,\"weight\":60},{\"reps\":5,\"weight\":45}]}],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":1,\"weight\":0},{\"program_set_id\":2,\"reps\":0,\"weight\":0}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":3,\"reps\":7,\"weight\":57.5},{\"reps\":5,\"weight\":60}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"removeExercise\",\"dayId\":1,\"rowId\":2}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":1,\"weight\":0},{\"program_set_id\":2,\"reps\":0,\"weight\":0}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":0,\"weight\":45},{\"program_set_id\":2,\"reps\":2,\"weight\":0}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":0,\"weight\":45},{\"program_set_id\":2,\"reps\":2,\"weight\":0}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-05T23:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[1,3],\"dismiss\":[2]}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":4,\"weight\":50},{\"program_set_id\":2,\"reps\":0,\"weight\":0}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":999,\"started_at\":\"2026-03-06T00:30:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":1,\"weight\":45},{\"program_set_id\":2,\"reps\":0,\"weight\":45},{\"reps\":5,\"weight\":45}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderDays\",\"ids\":[999]}}",
+          "{\"op\":\"resolve\",\"program\":1,\"dismiss\":[2]}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":1,\"weight\":50},{\"program_set_id\":2,\"reps\":1,\"weight\":0}]}],\"name\":\"W\",\"program_id\":999,\"started_at\":\"2026-03-02T00:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":6,\"sets\":[{\"program_set_id\":1,\"reps\":3,\"weight\":47.5},{\"program_set_id\":2,\"reps\":1,\"weight\":0}]}],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreExercise\",\"dayId\":1,\"rowId\":2}}"
+        ]
+      },
+      "answer": [
+        "p1; 1:0x0+30s 2:0x0+30s 3:7x57.5",
+        "staged 2 p1 Plan 1 pr=true || p1; 1:0x0+30s~0x45* 2:0x0+30s~2x0* 3:7x57.5",
+        "staged 2 p1 Plan 1 pr=true || p1; 1:0x0+30s~2x45* 2:0x0+30s~2x0* 3:7x57.5~6x60*",
+        "p1; 1:0x0+30s~2x45* 2:0x0+30s~2x0* 3:7x57.5~6x60*",
+        "p1; 1:0x0+30s~2x45* 2:0x0+30s~2x0*",
+        "=",
+        "=",
+        "=",
+        "p1; 1:2x45+30s 2:0x0+30s",
+        "=",
+        "staged 1 p1 Plan 1 pr=false || p1; 1:2x45+30s 2:0x0+30s~0x45",
+        "p1; 1:2x45+30s 2:0x0+30s~0x45",
+        "p1; 1:2x45+30s 2:0x0+30s",
+        "=",
+        "staged 2 p1 Plan 1 pr=false || p1; 1:2x45+30s~3x47.5 2:0x0+30s~1x0",
+        "p1; 1:2x45+30s~3x47.5 2:0x0+30s~1x0 3:6x60"
+      ]
+    },
+    {
+      "name": "series 8",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"is_rest_day\":true,\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":3,\"rest_seconds\":60,\"sets\":[]}],\"name\":\"B\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":1,\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00.001Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-01T12:00:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateInfo\",\"notes\":\"note\"}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreExercise\",\"dayId\":2,\"rowId\":2}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T23:30:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"reps\":5,\"weight\":50}]}],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"reps\":5,\"weight\":45}]}],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-01T23:30:00Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":3,\"sets\":[{\"reps\":5,\"weight\":50}]}],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-04T00:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"resolve\",\"program\":1}"
+        ]
+      },
+      "answer": [
+        "p1;;",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "="
+      ]
+    },
+    {
+      "name": "series 9",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[{\"target_reps\":5,\"target_weight\":50},{\"target_reps\":5,\"target_weight\":55}]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":55},{\"target_reps\":8,\"target_weight\":57.5}]},{\"exercise_id\":5,\"rest_seconds\":90,\"sets\":[]},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[]}],\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-04T12:00:00Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":2,\"rowId\":3,\"data\":{\"exercise_id\":1}}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderExercises\",\"dayId\":1,\"exercises\":[]}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"restoreDay\",\"dayId\":3}}",
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":90,\"sets\":[{\"target_reps\":7,\"target_weight\":55},{\"target_reps\":5,\"target_weight\":50}]},{\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":57.5}]}],\"name\":\"A\"},{\"exercises\":[],\"name\":\"B\"}],\"name\":\"Plan 2\"}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"orderDays\",\"ids\":[3,1,2,999]}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"resolve\",\"program\":1,\"accept\":[999]}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":4,\"sets\":[{\"program_set_id\":5,\"reps\":7,\"weight\":55},{\"program_set_id\":6,\"reps\":4,\"weight\":52.5},{\"reps\":5,\"weight\":50}]},{\"exercise_id\":4,\"sets\":[{\"program_set_id\":7,\"reps\":9,\"weight\":60}]}],\"name\":\"W\",\"program_day_id\":4,\"program_id\":2,\"started_at\":\"2026-03-06T23:30:00Z\",\"tz_offset_minutes\":60}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"updateExercise\",\"dayId\":999,\"rowId\":999,\"data\":{\"exercise_id\":5,\"rest_seconds\":120,\"sets\":[]}}}",
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"is_rest_day\":true,\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":4,\"rest_seconds\":60,\"sets\":[{\"target_reps\":5,\"target_weight\":52.5}]}],\"name\":\"B\"},{\"exercises\":[],\"name\":\"C\"},{\"exercises\":[{\"exercise_id\":6,\"rest_seconds\":90,\"sets\":[{\"target_duration\":30},{\"target_duration\":30}]},{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":52.5}]}],\"name\":\"D\"}],\"name\":\"Plan 3\"}}",
+          "{\"op\":\"resolve\",\"program\":3}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"resolve\",\"program\":2,\"dismiss\":[6]}",
+          "{\"op\":\"resolve\",\"program\":1}"
+        ]
+      },
+      "answer": [
+        "p1; 1:5x50 2:5x55; 3:7x55 4:8x57.5;",
+        "=",
+        "!REQUIRED",
+        "=",
+        "=",
+        "p1; 1:5x50 2:5x55; 3:7x55 4:8x57.5; ; p2; 5:7x55 6:5x50 7:7x57.5;",
+        "p1;; 1:5x50 2:5x55; 3:7x55 4:8x57.5 ; p2; 5:7x55 6:5x50 7:7x57.5;",
+        "=",
+        "=",
+        "staged 2 p2 Plan 2 pr=true || p1;; 1:5x50 2:5x55; 3:7x55 4:8x57.5 ; p2; 5:7x55 6:5x50~4x52.5* 7:7x57.5~9x60*;",
+        "!ENTRY_NOT_FOUND",
+        "p1;; 1:5x50 2:5x55; 3:7x55 4:8x57.5 ; p2; 5:7x55 6:5x50~4x52.5* 7:7x57.5~9x60*; ; p3;; 8:5x52.5;; 9:0x0+30s 10:0x0+30s 11:7x52.5",
+        "=",
+        "=",
+        "p1;; 1:5x50 2:5x55; 3:7x55 4:8x57.5 ; p2; 5:7x55 6:5x50 7:7x57.5~9x60*; ; p3;; 8:5x52.5;; 9:0x0+30s 10:0x0+30s 11:7x52.5",
+        "="
+      ]
+    },
+    {
+      "name": "series 10",
+      "input": {
+        "exercises": [
+          "1|weight_reps",
+          "2|weight_reps",
+          "3|weight_reps",
+          "4|weight_reps",
+          "5|reps",
+          "6|time"
+        ],
+        "steps": [
+          "{\"op\":\"create\",\"request\":{\"days\":[{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":60,\"sets\":[{\"target_reps\":8,\"target_weight\":50}]},{\"exercise_id\":3,\"rest_seconds\":90,\"sets\":[{\"target_reps\":7,\"target_weight\":57.5},{\"target_reps\":6,\"target_weight\":57.5}]}],\"name\":\"A\"},{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_reps\":7,\"target_weight\":50},{\"target_reps\":6,\"target_weight\":52.5}],\"superset_group\":7},{\"exercise_id\":6,\"rest_seconds\":60,\"sets\":[{\"target_duration\":30}],\"superset_group\":7},{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[]}],\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[{\"target_reps\":7,\"target_weight\":50},{\"target_reps\":5,\"target_weight\":57.5}]}],\"name\":\"C\"}],\"name\":\"Plan 1\"}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":1,\"data\":{\"exercises\":[{\"client_id\":\"00000000-0000-4000-8000-000000000004\",\"exercise_id\":2,\"sets\":[]},{\"exercise_id\":1,\"rest_seconds\":90,\"sets\":[{\"target_reps\":7,\"target_weight\":57.5}]}],\"position\":1}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":2,\"sets\":[{\"program_set_id\":7,\"reps\":8,\"weight\":52.5},{\"program_set_id\":8,\"reps\":5,\"weight\":60}]}],\"name\":\"W\",\"program_id\":1,\"started_at\":\"2026-03-06T12:00:00.001Z\",\"tz_offset_minutes\":-720}}",
+          "{\"op\":\"replace\",\"program\":1,\"request\":{\"day_ids_known\":true,\"days\":[{\"exercises\":[{\"exercise_id\":1,\"rest_seconds\":60,\"sets\":[{\"target_duration\":0,\"target_reps\":7,\"target_weight\":50},{\"target_duration\":0,\"target_reps\":6,\"target_weight\":52.5}],\"superset_group\":1},{\"exercise_id\":6,\"rest_seconds\":60,\"sets\":[{\"target_duration\":30,\"target_reps\":0,\"target_weight\":0}],\"superset_group\":1},{\"exercise_id\":5,\"rest_seconds\":60,\"sets\":[],\"superset_group\":null}],\"id\":2,\"is_rest_day\":true,\"name\":\"B\"},{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[{\"target_duration\":0,\"target_reps\":7,\"target_weight\":50},{\"target_duration\":0,\"target_reps\":5,\"target_weight\":57.5}],\"superset_group\":null}],\"id\":3,\"is_rest_day\":false,\"name\":\"C\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addExercises\",\"dayId\":3,\"data\":{\"exercises\":[{\"client_id\":\"00000000-0000-4000-8000-000000000004\",\"exercise_id\":4,\"rest_seconds\":90,\"sets\":[]}]}}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":2,\"sets\":[{\"program_set_id\":10,\"reps\":7,\"weight\":50},{\"program_set_id\":11,\"reps\":5,\"weight\":57.5}]}],\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"resolve\",\"program\":1}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":2,\"program_id\":1,\"started_at\":\"2026-03-05T23:30:00Z\",\"tz_offset_minutes\":-300}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[{\"exercise_id\":2,\"sets\":[{\"program_set_id\":10,\"reps\":6,\"weight\":47.5},{\"program_set_id\":11,\"reps\":7,\"weight\":57.5}]}],\"name\":\"W\",\"program_day_id\":3,\"program_id\":1,\"started_at\":\"2026-03-03T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"edit\",\"program\":1,\"edit\":{\"type\":\"addDay\",\"data\":{\"name\":\"Added\"}}}",
+          "{\"op\":\"replace\",\"program\":1,\"request\":{\"day_ids_known\":true,\"days\":[{\"exercises\":[{\"exercise_id\":2,\"rest_seconds\":90,\"sets\":[{\"target_duration\":0,\"target_reps\":7,\"target_weight\":50},{\"target_duration\":0,\"target_reps\":5,\"target_weight\":57.5}],\"superset_group\":null}],\"id\":3,\"is_rest_day\":false,\"name\":\"C\"},{\"exercises\":[],\"id\":2,\"is_rest_day\":true,\"name\":\"B\"},{\"exercises\":[],\"id\":4,\"is_rest_day\":false,\"name\":\"Added\"}],\"name\":\"Plan 1\",\"notes\":\"saved\"}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":4,\"program_id\":1,\"started_at\":\"2026-03-02T12:00:00.001Z\",\"tz_offset_minutes\":0}}",
+          "{\"op\":\"workout\",\"request\":{\"exercises\":[],\"name\":\"W\",\"program_day_id\":4,\"program_id\":999,\"started_at\":\"2026-03-04T12:00:00.001Z\",\"tz_offset_minutes\":840}}",
+          "{\"op\":\"resolve\",\"program\":1}"
+        ]
+      },
+      "answer": [
+        "p1; 1:8x50 2:7x57.5 3:6x57.5; 4:7x50 5:6x52.5 6:0x0+30s; 7:7x50 8:5x57.5",
+        "p1; 1:8x50 9:7x57.5 2:7x57.5 3:6x57.5; 4:7x50 5:6x52.5 6:0x0+30s; 7:7x50 8:5x57.5",
+        "staged 2 p1 Plan 1 pr=true || p1; 1:8x50 9:7x57.5 2:7x57.5 3:6x57.5; 4:7x50 5:6x52.5 6:0x0+30s; 7:7x50~8x52.5* 8:5x57.5~5x60*",
+        "p1;; 10:7x50 11:5x57.5",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "=",
+        "staged 1 p1 Plan 1 pr=false || p1;; 10:7x50 11:5x57.5~7x57.5",
+        "p1;; 10:7x50 11:5x57.5~7x57.5;",
+        "p1; 12:7x50 13:5x57.5;;",
+        "=",
+        "=",
+        "="
+      ]
+    }
+  ]
+}
