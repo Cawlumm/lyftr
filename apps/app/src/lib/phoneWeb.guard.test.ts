@@ -26,7 +26,7 @@ it.each(PHONE_ONLY)('%s has an empty web twin with the same names', (path) => {
 // A name with its extension would take the phone's file on the web as well.
 it('nobody names one of them with an extension', () => {
   const names = [...PHONE_ONLY.map((p) => p.split('/').pop()!.replace(/\.tsx?$/, '')), 'phoneWords'].join('|')
-  expect(offenders([new RegExp(`(from|import|require)\\s*\\(?\\s*['"][^'"]*\\b(${names})\\.(tsx?|jsx?)['"]`)])).toEqual([])
+  expect(offenders([new RegExp(`(from|import|require)\\s*\\(?\\s*['"][^'"]*\\b(${names})\\.(tsx?|jsx?)['"]`)], new Set(), ['src', 'app', '../../packages/shared/src'])).toEqual([])
 })
 
 // The phone's words are a catalogue of their own (locales/phoneWords), which the web never loads. CI
@@ -63,4 +63,30 @@ it('the phone-only files put no words of their own into the main catalogue', () 
   const misplaced = phoneFiles.flatMap((p) => [...codeOf(p).matchAll(/['"]([a-zA-Z]+(?:\.\w+)+)['"]/g)].map((m) => m[1]))
     .filter((key) => main.has(key) && !others.includes(`'${key}'`))
   expect(misplaced).toEqual([])
+})
+
+// The web has none of these words, so a screen it loads would show the raw key there. Each entry
+// must sit behind a phone condition; a new one is added here by hand.
+const PHONE_WORDS_IN_SHARED_FILES = {
+  '../../packages/shared/src/client.ts': ['errors.phone.failed'],
+  'app/(tabs)/settings/index.tsx': ['settings.phone.noName', 'settings.phone.since'],
+  'app/(tabs)/settings/name.tsx': ['settings.phone.nameHint'],
+  'app/(tabs)/settings/server.tsx': ['settings.phone.connect'],
+  'src/components/auth/WelcomeScreen.tsx': ['auth.welcome.phoneLine', 'auth.welcome.phoneTitle'],
+  'src/components/dashboard/Rack.tsx': ['home.rack.doneUnsaved'],
+  'src/components/onboarding/FirstWorkoutStep.tsx': ['onboarding.plan.howItWorks'],
+  'src/components/onboarding/TrainingStep.tsx': ['onboarding.training.experience.some.detailPhone'],
+  'src/components/workouts/FinishScreen.tsx': ['workouts.finished.savedOnPhone'],
+  'src/lib/pendingUploads.ts': ['outbox.phoneReason', 'outbox.phoneRejectedFood', 'outbox.phoneRejectedWeight', 'outbox.phoneRejectedWorkout'],
+  'src/lib/starterPlanFailure.ts': ['errors.phone.noPlan'],
+}
+
+it('files the web loads ask for no phone word but these', () => {
+  const phone = new Set(keysOf(catalogue('phoneWords/en.json')).map((k) => k.replace(/_(zero|one|two|few|many|other)$/, '')))
+  const skipped = [...PHONE_ONLY, ...PHONE_HELPERS]
+  const used = Object.fromEntries([...sourcesIn('src'), ...sourcesIn('app'), ...sourcesIn('../../packages/shared/src')]
+    .filter((p) => !skipped.includes(p))
+    .map((p) => [p, [...new Set([...codeOf(p).matchAll(/['"`]([a-zA-Z]+(?:\.\w+)+)['"`]/g)].map((m) => m[1]).filter((k) => phone.has(k)))].sort()] as const)
+    .filter(([, keys]) => keys.length))
+  expect(used).toEqual(PHONE_WORDS_IN_SHARED_FILES)
 })
