@@ -145,6 +145,8 @@ export function FormPage({
           </ScrollView>
 
           {pad ? <PadKeys pad={pad} /> : null}
+          {/* The last row of keys stood on the footer's line and read as cut off by it. */}
+          {foot.keys ? <View testID="form-keys-gap" className="h-[7px]" /> : null}
           <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : barInset }}>
             {error ? (
               <Alert variant="error" size="compact">{error}</Alert>
