@@ -98,7 +98,7 @@ function Page({ finish }: { finish: Finished }) {
                 {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
               </AppText>
             ) : null}
-            {onPhone && first && !queued ? (
+            {onPhone && !queued ? (
               <AppText variant="body" color="secondary" className="text-center leading-[22px]">{t('workouts.finished.savedOnPhone')}</AppText>
             ) : null}
             {/* A first workout says the next one on its own card, and that it waits, under it. */}

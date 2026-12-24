@@ -134,18 +134,11 @@ describe('the finish page on the phone', () => {
   }
   const queue = () => useWorkoutOutbox.setState({ entries: [{ client_id: 'cid', server_url: 'phone', user_id: 1, state: 'pending', payload: {}, session: { exercises: [] }, queued_at: '2026-12-21T17:10:00Z' } as never] })
 
-  it('says once, after the first workout, that it is saved on this phone', async () => {
+  it.each([['the first', true], ['a later', false]])('says after %s workout that it is saved on this phone', async (_which, first) => {
     await onThePhone()
-    finish(true)
+    finish(first)
     await render(<FinishScreen />)
     expect(screen.getByText('Saved on this phone.')).toBeTruthy()
-  })
-
-  it('says nothing of it after a later one', async () => {
-    await onThePhone()
-    finish(false)
-    await render(<FinishScreen />)
-    expect(screen.queryByText('Saved on this phone.')).toBeNull()
   })
 
   it('never says it uploads: what the database did not take is not saved yet', async () => {
