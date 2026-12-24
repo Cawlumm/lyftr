@@ -72,7 +72,7 @@ export interface SnapshotLabels {
   open_to_continue: string
   all_done: string
   /** "Rest · of {t}": native puts the length in, as m:ss. */
-  rest_of?: string
+  rest_until?: string
   /** "Open Lyftr", the link on the card when every set is done. */
   open_app?: string
   /** VoiceOver: "Rest until {t}" is not possible without a clock format, so: "Rest". */
@@ -102,6 +102,8 @@ export interface ActivitySnapshot {
   stale_at?: number
   /** What the card says then: "No set since 14:05". True for as long as it stands. */
   stale_label?: string
+  /** Epoch ms that sentence speaks of; the card writes it as a time of day where the label says "{t}". */
+  stale_since?: number
   /** Sets done so far, as text. */
   sets_done?: string
 }
@@ -112,7 +114,7 @@ export interface SnapshotFormat {
   position: (ex: types.ActiveSessionExercise, setIdx: number) => string
   positionShort: (ex: types.ActiveSessionExercise, setIdx: number) => string
   face?: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number, set: types.ActiveSessionSet) => SnapshotFace
-  staleLabel?: (since: number) => string
+  staleLabel?: () => string
   canLog: (session: types.ActiveSession, ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => boolean
   /** As restAfterSet: `exercises` has the set already done. */
   restAfter: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number) => number
@@ -249,11 +251,11 @@ export const STALE_AFTER_MS = 30 * 60 * 1000
 
 // When the card goes stale, and the sentence it shows then. Counted from the last set done (or
 // the start), so a workout left open says since when, in words that stay true for hours.
-function staleness(session: types.ActiveSession, rest: RunningRest | null, label: (since: number) => string) {
+function staleness(session: types.ActiveSession, rest: RunningRest | null, label: () => string) {
   const done = session.exercises.flatMap((ex) => ex.sets).filter((s) => s.completed)
   const since = Math.max(new Date(session.started_at).getTime(), ...done.map((s) => s.done_at ?? 0))
   const from = Math.max(since, rest?.ends_at ?? 0)
-  return { stale_at: Math.round(from + STALE_AFTER_MS), stale_label: label(since), sets_done: formatNumber(done.length, { decimals: 0 }) }
+  return { stale_at: Math.round(from + STALE_AFTER_MS), stale_label: label(), stale_since: Math.round(since), sets_done: formatNumber(done.length, { decimals: 0 }) }
 }
 
 const PICTURES: Record<string, string> = {
@@ -339,12 +341,9 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
         speech: `${name}, ${position}, ${detail}.`,
       }
     },
-    // A clock time, not a count: it stays true while nobody looks.
-    staleLabel: (since) => {
-      const at = new Date(since)
-      const clock = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`
-      return t('workouts.activity.noSetSince', { time: clock }) as string
-    },
+    // A clock time, not a count: it stays true while nobody looks. The card writes the time in
+    // ("{t}"): only the phone knows whether its owner reads 14:05 or 2:05 PM.
+    staleLabel: () => t('workouts.activity.noSetSince', { time: '{t}' }) as string,
     canLog: (session, ex, set) => canLogBlind(session, ex, set, opts.unitKnown),
     restAfter: (exercises, exIdx, setIdx) => restAfterSet(exercises, exIdx, setIdx, opts.prefs),
     labels: {
@@ -358,7 +357,7 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
       next: t('workouts.activity.next') as string,
       open_to_continue: t('workouts.activity.openToContinue') as string,
       all_done: t('workouts.activity.allDone') as string,
-      rest_of: t('workouts.activity.restOf', { time: '{t}' }) as string,
+      rest_until: t('workouts.activity.restUntil', { time: '{t}' }) as string,
       open_app: t('workouts.activity.openApp') as string,
       finish_in_app: t('workouts.activity.finishInApp') as string,
       sets_unit: t('workouts.activity.sets') as string,

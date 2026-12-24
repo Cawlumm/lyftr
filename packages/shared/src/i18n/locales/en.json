@@ -1494,7 +1494,7 @@
       "lastSet": "Last set · {{n}} of {{total}}",
       "then": "Then: {{name}}",
       "nextLine": "Next: {{what}}",
-      "restOf": "Rest · of {{time}}",
+      "restUntil": "Rest until {{time}}",
       "hold": "hold",
       "reps": "reps",
       "sets": "sets",

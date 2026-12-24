@@ -334,6 +334,7 @@ describe('what native is given to draw', () => {
     // Half an hour after the last set done, with the minute it was done at.
     expect(snapshot.stale_at).toBe(T0 + 60_000 + 30 * 60_000)
     expect(snapshot.stale_label).toContain('workouts.activity.noSetSince')
+    expect(typeof snapshot.stale_since).toBe('number')
     expect(snapshot.sets_done).toBe('1')
     // No weight: the reps are the number.
     const body = anExercise(3, [aSet('c1', { target_weight: 0, target_reps: 8 })])

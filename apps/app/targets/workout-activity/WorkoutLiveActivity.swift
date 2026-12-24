@@ -52,9 +52,9 @@ private struct Card {
   /// The line under the name.
   var under: String {
     switch phase {
-    case .resting, .paused: return restOf
+    case .resting, .paused: return restLine
     case .restOver: return state.restOverLabel
-    case .leftOpen: return state.staleLabel ?? ""
+    case .leftOpen: return leftOpenLine
     case .allDone: return state.finishLabel ?? ""
     case .openApp: return ""
     case .lifting: return state.face?.under ?? "\(state.position) · \(state.detail)"
@@ -71,12 +71,24 @@ private struct Card {
     }
   }
 
-  /// "Rest · of 2:00". The length is the one thing put together here: minutes and seconds, as a clock.
-  var restOf: String {
+  /// "Rest until 2:24": when the rest ends, not how much is left, so the line is as true a minute
+  /// after the end as before it.
+  var restLine: String {
     let word = phase == .paused ? state.pausedLabel : state.restLabel
-    guard phase == .resting, let seconds = state.restSeconds, let template = state.restOfLabel else { return word }
-    return template.replacingOccurrences(of: "{t}", with: Card.clock(seconds))
+    guard phase == .resting, let ends = state.restEndsAt, let template = state.restUntilLabel else { return word }
+    return template.replacingOccurrences(of: "{t}", with: Card.time(ends))
   }
+
+  /// "No set since 14:05".
+  var leftOpenLine: String {
+    guard let label = state.staleLabel else { return "" }
+    guard let since = state.staleSince else { return label }
+    return label.replacingOccurrences(of: "{t}", with: Card.time(since))
+  }
+
+  /// A time of day, the one thing put into words here: only the phone knows whether its owner
+  /// reads 14:05 or 2:05 PM.
+  static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
 
   static func clock(_ seconds: Int) -> String {
     let h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60
@@ -96,9 +108,9 @@ private struct Card {
   /// The whole card in one sentence, for VoiceOver.
   var speech: String {
     switch phase {
-    case .resting, .paused: return "\(restOf). \(side)"
+    case .resting, .paused: return "\(restLine). \(side)"
     case .restOver: return "\(state.restOverLabel). \(state.face?.speech ?? state.title)"
-    case .leftOpen: return "\(state.face?.speech ?? state.title) \(state.staleLabel ?? "")"
+    case .leftOpen: return "\(state.face?.speech ?? state.title) \(leftOpenLine)"
     case .lifting: return state.face?.speech ?? "\(state.title), \(state.position), \(state.detail)"
     case .allDone: return "\(state.allDoneLabel). \(state.finishLabel ?? "")"
     case .openApp: return state.openToContinueLabel
@@ -133,21 +145,18 @@ private enum Size {
   static let islandPicture: CGFloat = 34
 }
 
-/// The colours of packages/shared/src/theme (tokens.ts, ROLES, STEEL), written once for Swift.
+/// The dark colours of packages/shared/src/theme (tokens.ts, ROLES, STEEL), written once for
+/// Swift. The card is dark in either appearance, as the island is: the lock screen has been seen
+/// to hand the card one appearance and draw its ground in the other.
 private struct Ink {
-  let dark: Bool
-  var primary: Color { dark ? Color(hex: 0xF1F5F9) : Color(hex: 0x0F172A) }
-  var quiet: Color { dark ? Color(hex: 0xA6B4C9) : Color(hex: 0x475569) }
-  var countdown: Color { dark ? Color(hex: 0x38D8FB) : Color(hex: 0x005C72) }
-  var background: Color { dark ? Color(hex: 0x0D1629) : Color.white }
-  var mainFill: Color { dark ? Color(hex: 0x38D8FB) : Color(hex: 0x0F172A) }
-  var mainInk: Color { dark ? Color(hex: 0x0F172A) : Color.white }
-  var quietFill: Color {
-    dark
-      ? Color(red: 148 / 255, green: 190 / 255, blue: 235 / 255).opacity(0.18)
-      : Color(red: 14 / 255, green: 60 / 255, blue: 110 / 255).opacity(0.09)
-  }
-  var steel: Color { dark ? Color(hex: 0x8AA6D6) : Color(hex: 0x4A62B4) }
+  let primary = Color(hex: 0xF1F5F9)
+  let quiet = Color(hex: 0xA6B4C9)
+  let countdown = Color(hex: 0x38D8FB)
+  let background = Color(hex: 0x0D1629)
+  let mainFill = Color(hex: 0x38D8FB)
+  let mainInk = Color(hex: 0x0F172A)
+  let quietFill = Color(red: 148 / 255, green: 190 / 255, blue: 235 / 255).opacity(0.18)
+  let steel = Color(hex: 0x8AA6D6)
   func plate(_ mark: Character) -> Color {
     switch mark {
     case "u": return Color(hex: 0x3B82F6)
@@ -191,59 +200,24 @@ private struct Art: View {
   }
 }
 
-/// How the clock behaves at the end of the rest, when nothing redraws the card. The system is
-/// asked to redraw then (the stale date), but it may come late or not at all, so the clock itself
-/// must not stand on 0:00. Which of these is kept is decided from the simulator's pictures
-/// (docs/guides/live-activity.md); `stops` is the behaviour that was found standing still.
-private enum Ticking {
-  /// Counts down to the end and stays on 0:00.
-  case stops
-  /// Counts down to the end, then up from it: never still.
-  case passes
-  /// iOS 18's timer format over the rest's span.
-  case spanTimer
-  /// iOS 18's offset to the end: minutes and seconds before it, and after it.
-  case offset
-}
-
 /// The running clock. It counts by itself, and its frame is fixed so the digits do not push the row.
 private struct Countdown: View {
   let endsAt: Date
   let font: Font
   let width: CGFloat
-  var ticking = Ticking.passes
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  @ViewBuilder private var clock: some View {
-    switch ticking {
-    case .stops:
-      Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
-    case .passes:
-      Text(endsAt, style: .timer)
-    case .spanTimer:
-      if #available(iOS 18.0, *) {
-        Text(.currentDate, format: .timer(countingDownIn: Date.now..<max(endsAt, Date.now.addingTimeInterval(1))))
-      } else {
-        Text(endsAt, style: .timer)
-      }
-    case .offset:
-      if #available(iOS 18.0, *) {
-        Text(.currentDate, format: .offset(to: endsAt, allowedFields: [.minute, .second], maxFieldCount: 2))
-      } else {
-        Text(endsAt, style: .timer)
-      }
-    }
-  }
-
   var body: some View {
-    clock
+    // Counts down to the end and then up from it. With the app asleep nothing redraws the card at
+    // the end but the system, and that can come late: a clock that stops would stand on 0:00.
+    Text(endsAt, style: .timer)
       .font(font)
       .monospacedDigit()
       .multilineTextAlignment(.trailing)
       .lineLimit(1)
       .minimumScaleFactor(0.7)
       .frame(width: width, alignment: .trailing)
-      .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+      .contentTransition(reduceMotion ? .identity : .numericText())
   }
 }
 
@@ -370,7 +344,6 @@ private struct BigNumber: View {
   let ink: Ink
   let dimmed: Bool
   var tight = false
-  var ticking = Ticking.passes
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -383,8 +356,7 @@ private struct BigNumber: View {
         font: Lettering.number(card.overAnHour ? (tight ? Size.islandHours : Size.countdownHours) : clock),
         width: card.overAnHour
           ? (tight ? Size.islandHoursWidth : Size.countdownHoursWidth)
-          : (tight ? Size.islandCountdownWidth : Size.countdownWidth),
-        ticking: ticking)
+          : (tight ? Size.islandCountdownWidth : Size.countdownWidth))
         .foregroundStyle(dimmed ? ink.primary : ink.countdown)
     } else if let seconds = state.restPausedSeconds {
       Text(Card.clock(seconds)).font(Lettering.number(clock)).monospacedDigit().foregroundStyle(ink.quiet).lineLimit(1)
@@ -461,15 +433,13 @@ private struct LockScreenView: View {
   let state: CardState
   let sessionId: String
   let stale: Bool
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.isLuminanceReduced) private var dimmed
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.widgetRenderingMode) private var rendering
 
   var body: some View {
     let card = Card(state: state, stale: stale)
-    // Dimmed (Always-On) the system draws the card as in the dark.
-    let ink = Ink(dark: scheme == .dark || dimmed)
+    let ink = Ink()
     let large = typeSize >= .accessibility1
     let plain = dimmed || rendering != .fullColor
     VStack(alignment: .leading, spacing: 0) {
@@ -499,6 +469,10 @@ private struct LockScreenView: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 12)
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    // The ground is drawn here, under the words, so the two cannot disagree; the tint asks the
+    // system for the same colour around it. Dimmed or tinted, the system's own ground stays.
+    .frame(maxWidth: .infinity)
+    .background { if !plain { ink.background } }
     .activityBackgroundTint(plain ? nil : ink.background)
     .activitySystemActionForegroundColor(ink.primary)
   }
@@ -514,7 +488,7 @@ struct WorkoutLiveActivity: Widget {
     } dynamicIsland: { context in
       let card = Card(state: context.state, stale: context.isStale)
       // The island is black whatever the appearance.
-      let ink = Ink(dark: true)
+      let ink = Ink()
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           Bar(marks: card.marks, ink: ink, flat: false, scale: 0.8).padding(.leading, 6)
@@ -536,7 +510,7 @@ struct WorkoutLiveActivity: Widget {
               // The bar is beside the camera here, so while resting the line says what comes next.
               Words(card: card, ink: ink, line: card.restEnds != nil ? card.side : card.under, picture: true, large: false, tight: true)
               Spacer(minLength: 4)
-              BigNumber(card: card, ink: ink, dimmed: false, tight: true, ticking: .spanTimer)
+              BigNumber(card: card, ink: ink, dimmed: false, tight: true)
             }
             .frame(height: Size.islandRow)
             .accessibilityElement(children: .ignore)
@@ -555,7 +529,7 @@ struct WorkoutLiveActivity: Widget {
         .accessibilityLabel(card.speech)
       } compactTrailing: {
         if let ends = card.restEnds {
-          Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40, ticking: .offset).foregroundStyle(ink.countdown)
+          Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40).foregroundStyle(ink.countdown)
         } else if let seconds = context.state.restPausedSeconds {
           Text(Card.clock(seconds)).font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.quiet)
         } else {
@@ -569,7 +543,7 @@ struct WorkoutLiveActivity: Widget {
         }
       } minimal: {
         if let ends = card.restEnds {
-          Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34, ticking: .stops).foregroundStyle(ink.countdown)
+          Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34).foregroundStyle(ink.countdown)
         } else {
           // The number of the set in front, in a ring: a shape of its own, not a colour.
           Text(context.state.positionShort.split(separator: "/").first.map(String.init) ?? "✓")

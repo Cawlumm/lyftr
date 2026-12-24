@@ -42,7 +42,7 @@ export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
   // Rests the job lets run out on the locked screen with the app stopped: what does the card
   // show 5 s and 60 s after the end? Three lengths, because the system is said to be late with
   // short ones.
-  'rest-30': { exercises: () => [squat(30), legPress()], done: 3 },
+  'rest-60': { exercises: () => [squat(60), legPress()], done: 3 },
   'rest-90': { exercises: () => [squat(90), legPress()], done: 3 },
   'rest-180': { exercises: () => [squat(180), legPress()], done: 3 },
   'last-set': { exercises: () => [squat(), legPress()], done: 3, rest: false },

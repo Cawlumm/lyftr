@@ -37,15 +37,16 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
     public var allDoneLabel: String
     /// The card's finished parts for the set in front. Absent from an app older than the design.
     public var face: Face?
-    /// Length of the running rest, for "of 2:00".
-    public var restSeconds: Int?
-    public var restOfLabel: String?
+    /// "Rest until {t}": the view puts the end of the rest in, as a time of day.
+    public var restUntilLabel: String?
     public var openAppLabel: String?
     public var finishLabel: String?
     public var setsUnit: String?
     public var setsDone: String?
     /// "No set since 14:05": shown when the card has gone stale with no rest on it.
     public var staleLabel: String?
+    /// The moment that sentence names, for its "{t}".
+    public var staleSince: Date?
 
     public struct Face: Codable, Hashable {
       public var big: String

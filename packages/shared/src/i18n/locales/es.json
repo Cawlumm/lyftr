@@ -1541,7 +1541,7 @@
       "lastSet": "Última serie · {{n}} de {{total}}",
       "then": "Luego: {{name}}",
       "nextLine": "Sigue: {{what}}",
-      "restOf": "Descanso · de {{time}}",
+      "restUntil": "Fin del descanso: {{time}}",
       "hold": "aguanta",
       "reps": "reps",
       "sets": "series",

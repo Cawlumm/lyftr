@@ -63,8 +63,9 @@ values of `packages/shared/src/theme`), `Lettering` the fonts.
 
 - Every target carries a `face`: the number in parts (`big`, `unit`, `small`), the lines, the
   button's words, the bar as one letter a set (`marks`), and the name of a drawing (`picture`).
-  `snapshotFormat` makes it; no rule reads it. Native puts together one thing only: the length of
-  a rest as a clock ("of 2:00"), because +15 s changes it without JavaScript.
+  `snapshotFormat` makes it; no rule reads it. Native puts together one thing only: a time
+  of day where a label says `{t}` (the end of the rest, which +15 s moves without JavaScript, and
+  the moment of the last set).
 - **Never a clock standing at 0:00.** The update that starts a rest sets the activity's stale date
   to the rest's end; a rest in the state with its end behind, or a stale card, is drawn as "Rest
   over" with no clock. Otherwise the stale date is `stale_at`: half an hour after the last set
@@ -170,11 +171,22 @@ The job finds each button by its identifier (`la-done`, `la-undo`, `la-add`, `la
 fails when a button is missing or a press did not change what the app keeps (the set count, the
 rest), so a green run means the presses happened; `failures.txt` in the artefact says what did not.
 
-**The end of a rest is not settled yet.** With the app stopped nothing redraws the card at the end
-but the system (the stale date), and that has been seen not to come: the card stood on 0:00. Until
-the pictures decide, the lock screen, the expanded island and the compact island each carry
-another clock (`Ticking`), and the job pictures rests of 30, 90 and 180 s at 5 s and 60 s after
-their end. Keep one, and remove the others, when that is decided.
+**The end of a rest.** With the app asleep nothing redraws the card at the end of a rest but the
+system (the stale date), and that redraw can come up to about a minute late: for a 90 s rest it
+was seen between 7 s and 62 s after the end, for a 180 s rest within 8 s. The cause is not proven
+(a minimum of about two minutes between an activity's start and its stale date has been
+reported). So the card must be true without the redraw: the clock is `Text(end, style: .timer)`,
+which counts down to the end and then up from it and never stands on 0:00, and the line under the
+name says when the rest ends ("Rest until 2:24"), which is as true after the end as before. When
+the redraw comes the card turns to "Rest over". The job pictures rests of 60, 90 and 180 s at 5 s
+and 60 s after their end, with the app stopped.
+
+Times of day ("Rest until 2:24", "No set since 14:05") are written by the card, not by the app:
+the label carries `{t}` and the moment travels beside it, so the phone's own 12 or 24 hour form
+is used.
+
+**The card is dark in either appearance**, like the island, and draws its own ground: the lock
+screen was seen to draw the card's white words on a light ground.
 
 ## What a simulator cannot say
 

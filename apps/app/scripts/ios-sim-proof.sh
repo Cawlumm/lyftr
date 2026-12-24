@@ -89,6 +89,12 @@ LOCKED='- pressKey: lock
 - pressKey: home'
 PAUSE='- waitForAnimationToEnd:
     timeout: 1500'
+# Three seconds, whatever the screen does: Maestro has no plain wait, so it looks for a thing
+# that never comes.
+WAIT3='- extendedWaitUntil:
+    visible: "nothing-with-this-name"
+    timeout: 3000
+    optional: true'
 # A link opened from outside makes the system ask "Open in ...?" first (run 51543398616 pictured
 # the question, not the screen behind it).
 OPEN='- runFlow:
@@ -144,15 +150,24 @@ flow a-between-sets \
 # The system asks once whether Live Activities may stay. Answered here, by position, so the
 # pictures after it show the card alone; the card may move when the question goes, so the
 # buttons are located afterwards.
+# First "Allow"; if the system then offers "Always Allow", that too.
 locate first
-allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-first.json" --text 'Always Allow')"
+allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-first.json" --text 'Allow')"
 if [ -n "$allow" ]; then
-  echo "Always Allow at $allow"
-  flow a-allow "$LOCKED" '- tapOn:' "    point: \"$allow\"" "$PAUSE" "$(pic 05-lock-between-sets)"
+  echo "Allow at $allow" | tee "$OUT/allow.txt"
+  flow a-allow "$LOCKED" '- tapOn:' "    point: \"$allow\"" "$PAUSE" "$(pic 05-lock-after-allow)"
 else
-  echo "no 'Always Allow' in the hierarchy: the system's question stays in the pictures" | tee "$OUT/always-allow-not-found.txt"
+  echo "no 'Allow' in the hierarchy: the system's question stays in the pictures" | tee "$OUT/allow.txt"
 fi
 locate lifting
+allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-lifting.json" --text 'Always Allow')"
+if [ -n "$allow" ]; then
+  echo "Always Allow at $allow" | tee -a "$OUT/allow.txt"
+  flow a-always-allow "$LOCKED" "$(pic 05-lock-always-allow-offered)" '- tapOn:' "    point: \"$allow\"" "$PAUSE" "$(pic 05-lock-after-always-allow)"
+  locate lifting
+else
+  echo "no 'Always Allow' offered after it" | tee -a "$OUT/allow.txt"
+fi
 
 # 2. "Done" on the locked screen, the app alive behind it.
 flow b-done "$LOCKED" "$(press lifting la-done "$DONE")" "$(pic 06-lock-after-done)"
@@ -239,6 +254,7 @@ rest_end() {
     shot "50-$name-lock-60s-after"
     echo "$name: lock pictured $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
     flow "$name-island" '- pressKey: home' '- pressKey: home' "$PAUSE" "$(pic "51-$name-compact-after")" \
+      "$WAIT3" "$(pic "51-$name-compact-after-3s")" \
       '- longPressOn:' '    point: "50%,3%"' "$(pic "51-$name-expanded-after")" '- pressKey: home' \
       "$LOCKED" "$(pic "51-$name-lock-later")"
     echo "$name: islands pictured by $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
@@ -246,7 +262,7 @@ rest_end() {
   xcrun simctl launch "$UDID" "$BUNDLE_ID"
   sleep 15
 }
-rest_end 30
+rest_end 60
 rest_end 90
 rest_end 180
 
@@ -259,6 +275,9 @@ card() {
   # the island to take its width.
   printf -- '- pressKey: home\n- pressKey: home\n%s\n' "$PAUSE"
   pic "$1-$2-compact"
+  # And once more three seconds on: a cut seen only in the first is the island still changing.
+  printf -- '%s\n' "$WAIT3"
+  pic "$1-$2-compact-3s"
   printf -- '- longPressOn:\n    point: "50%%,3%%"\n'
   pic "$1-$2-expanded"
   printf -- '- pressKey: home\n'

@@ -23,13 +23,13 @@ enum WorkoutActivityDriver {
     if let f = target?.face {
       state.face = .init(big: f.big, unit: f.unit, small: f.small, short: f.short, under: f.under, side: f.side, next: f.next, done: f.done, marks: f.marks, picture: f.picture, speech: f.speech)
     }
-    state.restSeconds = s.rest?.duration_sec
-    state.restOfLabel = s.labels.rest_of
+    state.restUntilLabel = s.labels.rest_until
     state.openAppLabel = s.labels.open_app
     state.finishLabel = s.labels.finish_in_app
     state.setsUnit = s.labels.sets_unit
     state.setsDone = s.sets_done
     state.staleLabel = s.stale_label
+    state.staleSince = s.stale_since.map(date)
     // Stale at the end of the rest: the picture turns to "rest over" by itself, with the app asleep.
     // Otherwise half an hour after the last thing that happened (the app says when), and at the
     // latest at the eight hours after which the system ends an activity anyway.

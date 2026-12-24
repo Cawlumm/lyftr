@@ -56,7 +56,7 @@ public struct ActivityLabels: Codable, Equatable, Sendable {
   public var next: String
   public var open_to_continue: String
   public var all_done: String
-  public var rest_of: String?
+  public var rest_until: String?
   public var open_app: String?
   public var finish_in_app: String?
   public var sets_unit: String?
@@ -84,6 +84,8 @@ public struct ActivitySnapshot: Codable, Equatable, Sendable {
   /// Epoch ms after which the card no longer claims to be now, and what it says then.
   public var stale_at: Int64?
   public var stale_label: String?
+  /// Epoch ms the label speaks of; the card writes it as a time of day where the label says "{t}".
+  public var stale_since: Int64?
   public var sets_done: String?
 
   public var drawnSeq: Int { seq ?? 0 }
