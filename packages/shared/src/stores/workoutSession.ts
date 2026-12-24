@@ -260,6 +260,10 @@ export interface WorkoutSessionStore {
   // When paused, restEndsAt is nulled and the frozen remaining time is parked here
   // (ms). This is the single "paused" flag: paused iff restPausedRemainingMs != null.
   restPausedRemainingMs: number | null
+  // The rest ran out while the app was closed and the workout screen has not shown it yet: its
+  // "rest over" is not counted down until it has (useRestTimer).
+  restUnseen: boolean
+  seeRest: () => void
   startRest: (durationSec: number, exIdx: number, setIdx: number) => void
   adjustRest: (deltaSec: number) => void
   pauseRest: () => void
@@ -272,6 +276,7 @@ export interface WorkoutSessionStore {
 // positional restExIdx/restSetIdx).
 const CLEARED_REST = {
   restEndsAt: null, restDurationSec: null, restExIdx: null, restSetIdx: null, restPausedRemainingMs: null,
+  restUnseen: false,
 } as const
 
 // Factory — bind the store to a platform storage adapter (no API client: the store
@@ -341,7 +346,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       // user decides per-launch whether the gym sheet is expanded).
       // How to was for reading then: the app comes back on the plate. Minimising keeps it, as nothing
       // is read again.
-      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true, ...parseRest(restRaw, session) })
+      const rest = parseRest(restRaw, session)
+      const restUnseen = rest?.restEndsAt != null && rest.restEndsAt <= Date.now()
+      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true, ...rest, restUnseen })
       await get().syncOwner()
     },
 
@@ -392,7 +399,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     // No rest while a set stopwatch runs: the person is mid-set.
     startRest: (durationSec, exIdx, setIdx) => {
       if (get().session?.exercises.some(ex => ex.sets.some(s => s.timer_started_at != null))) return
-      set({ restEndsAt: Date.now() + durationSec * 1000, restDurationSec: durationSec, restExIdx: exIdx, restSetIdx: setIdx, restPausedRemainingMs: null })
+      set({ restEndsAt: Date.now() + durationSec * 1000, restDurationSec: durationSec, restExIdx: exIdx, restSetIdx: setIdx, restPausedRemainingMs: null, restUnseen: false })
     },
     adjustRest: (deltaSec) => set(state => {
       const nextDuration = Math.max(1, (state.restDurationSec ?? 0) + deltaSec)
@@ -422,6 +429,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       return { restEndsAt: Date.now() + state.restPausedRemainingMs, restPausedRemainingMs: null }
     }),
     clearRest: () => set({ ...CLEARED_REST }),
+    seeRest: () => { if (get().restUnseen) set({ restUnseen: false }) },
 
     openGym: () => set({ gymOpen: true }),
     minimizeGym: () => set({ gymOpen: false }),

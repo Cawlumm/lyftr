@@ -44,11 +44,15 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
   const clearRest = useWorkoutSession((s) => s.clearRest)
   const pauseRest = useWorkoutSession((s) => s.pauseRest)
   const resumeRest = useWorkoutSession((s) => s.resumeRest)
+  const unseen = useWorkoutSession((s) => s.restUnseen)
+  const seeRest = useWorkoutSession((s) => s.seeRest)
   const narrow = useWindowDimensions().width < 360
   // Mid-round in a superset no rest follows: the line says who does.
   const straight = !!then && !next
   const idle = straight ? then.text : next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : off ? t('workouts.howTo.restOff') : ''
   const lengthable = !!onLength && !!idle && !straight
+  // This is the workout screen: a rest that ran out while the app was closed is on it now.
+  useEffect(() => { if (unseen) seeRest() }, [unseen, seeRest])
   useEffect(() => {
     const endsAt = useWorkoutSession.getState().restEndsAt
     if (!done || saidFor === endsAt) return

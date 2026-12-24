@@ -11,6 +11,30 @@ function setup(seed: Record<string, string> = {}) {
   return { storage, useStore, store: () => useStore.getState() }
 }
 
+describe('a rest that ran out while the app was closed', () => {
+  const session = JSON.stringify({ name: 'Day', client_id: 'c1', exercises: [] })
+  const relaunch = async (endsAt: number) => {
+    const made = setup({ [WORKOUT_SESSION_KEY]: session, [REST_KEY]: JSON.stringify(['c1', endsAt, null, 90, 0, 0]) })
+    await made.store().hydrate()
+    return made
+  }
+
+  it('is unseen until the workout screen says it was seen', async () => {
+    const { store } = await relaunch(Date.now() - 60_000)
+    expect(store().restUnseen).toBe(true)
+    store().seeRest()
+    expect(store().restUnseen).toBe(false)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('a rest still running is not, and a new one forgets the old', async () => {
+    expect((await relaunch(Date.now() + 60_000)).store().restUnseen).toBe(false)
+    const { store } = await relaunch(Date.now() - 60_000)
+    store().startRest(60, 0, 0)
+    expect(store().restUnseen).toBe(false)
+  })
+})
+
 describe('workoutSession rest timer', () => {
   it('startRest sets an absolute end timestamp + context', () => {
     const { store } = setup()
