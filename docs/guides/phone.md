@@ -70,6 +70,12 @@ The client adds the offset, the diary day and the default lengths to a call befo
 - A server takes a file up to 20 MB, which is about 5,000 workouts.
 - `plugins/withPhoneBackup.js` puts the database into Android's own backup. Only a real APK shows that it works.
 
+## The file on the device
+
+- `lib/backupFiles.ts` logs every failure with `[backup]`; the screen says a few words only.
+- Android reads a picked file at its `content://` address, never the picker's cache copy, which Expo Go does not let the app open.
+- Android's share sheet cannot keep a file on the phone, so Android also has "Save on this phone" (the folder picker).
+
 ## Rules that exist twice
 
 A training rule the server has in Go and the phone in TypeScript **changes in the cases first**: `packages/shared/src/phone/cases/<rule>.json`, `{ rule, cases: [{ name, input, answer }] }`. Go runs it with `sharedcases.Run` (`backend/sharedcases`; `runSharedCases` in `backend/stores`), from a test named `TestSharedCases_<rule>` in `backend/stores` or `backend/controllers`, Jest with `runCases` (`cases/runner.ts`). Numbers may differ by 1e-9, no more. Inputs are made up, never from a real database. A case file only one side reads fails. Run the Go side with `go test ./stores ./controllers -run TestSharedCases -count=1`: the JSON lies outside the Go module, so a cached pass hides a changed answer.

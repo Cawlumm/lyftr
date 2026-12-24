@@ -30,12 +30,16 @@ export function PhoneData({ title }: { title?: string }) {
     return () => { gone = true }
   }, [files.loaded])
 
-  const save = async () => {
+  const [savedHere, setSavedHere] = useState(false)
+
+  const save = async (here = false) => {
     if (saving.current) return
     saving.current = true
     setSaveFailed(false)
+    setSavedHere(false)
     try {
-      await backupFiles!.save(t('backup.shareTitle'))
+      if (here) setSavedHere(await backupFiles!.saveHere!())
+      else await backupFiles!.save(t('backup.shareTitle'))
       setLastSaved(await backupFiles!.lastSaved())
     } catch {
       setSaveFailed(true)
@@ -78,8 +82,13 @@ export function PhoneData({ title }: { title?: string }) {
           <AppText variant="caption" color="muted" className="mb-1">
             {lastSaved ? t('settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved), 'monthDayYear') }) : t('settings.phone.neverSaved')}
           </AppText>
+          {backupFiles.saveHere ? (
+            <View testID="backup-save-here" collapsable={false}>
+              <SettingsRow label={t('settings.phone.saveHere')} description={t('settings.phone.saveHereSub')} chevron onPress={() => { void save(true) }} />
+            </View>
+          ) : null}
           <View testID="backup-save" collapsable={false}>
-            <SettingsRow label={t('settings.phone.save')} description={t('settings.phone.saveSub')} chevron onPress={() => { void save() }} />
+            <SettingsRow label={t('settings.phone.save')} description={t('settings.phone.saveSub')} divider={!!backupFiles.saveHere} chevron onPress={() => { void save() }} />
           </View>
           <View testID="backup-load" collapsable={false}>
             <SettingsRow label={t('settings.phone.load')} description={t('settings.phone.loadSub')} divider chevron onPress={() => { void files.start() }} />
@@ -87,6 +96,7 @@ export function PhoneData({ title }: { title?: string }) {
           {files.busy ? <AppText variant="caption" color="secondary" accessibilityLiveRegion="polite">{t('common.loading')}</AppText> : null}
           {files.loaded ? <Alert variant="success" size="compact">{t('backup.loaded')}</Alert> : null}
           {files.failure ? <Alert variant="error" size="compact">{t(files.failure)}</Alert> : null}
+          {savedHere ? <Alert variant="success" size="compact">{t('backup.savedHere')}</Alert> : null}
           {saveFailed ? <Alert variant="error" size="compact">{t('backup.saveFailed')}</Alert> : null}
         </>
       ) : null}
@@ -111,7 +121,7 @@ export function PhoneData({ title }: { title?: string }) {
             onClosed={erase}
           >
             <View testID="backup-erase-save" collapsable={false}>
-              <Button variant="secondary" title={t('settings.phone.save')} onPress={() => { void save() }} />
+              <Button variant="secondary" title={t(backupFiles.saveHere ? 'settings.phone.saveHere' : 'settings.phone.save')} onPress={() => { void save(!!backupFiles!.saveHere) }} />
             </View>
           </ConfirmSheet>
         </>

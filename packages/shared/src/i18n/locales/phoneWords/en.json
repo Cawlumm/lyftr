@@ -18,7 +18,9 @@
       "connectConfirm": "Connect",
       "erase": "Delete everything on this phone",
       "lastSaved": "Last backup file made: {{date}}. Lyftr cannot see whether you kept it.",
-      "neverSaved": "Last backup file: never."
+      "neverSaved": "Last backup file: never.",
+      "saveHere": "Save on this phone",
+      "saveHereSub": "Pick a folder, such as Documents. Works with no network"
     }
   },
   "errors": {
@@ -41,7 +43,7 @@
     "back": {
       "title": "Welcome back",
       "backup": "Load a backup file",
-      "backupSub": "From your cloud drive or your mail",
+      "backupSub": "A file on this phone, your cloud drive or your mail",
       "server": "Connect to my own server",
       "serverSub": "With its address and your sign-in",
       "sample": "Look around with sample data",
@@ -145,6 +147,8 @@
     "startAgain": "Start again",
     "startAgainTitle": "Start again?",
     "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone.",
-    "loadFailedAside": "The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged."
+    "loadFailedAside": "The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged.",
+    "savedHere": "The file is in the folder you picked.",
+    "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed."
   }
 }
