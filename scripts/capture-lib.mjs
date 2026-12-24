@@ -1,10 +1,23 @@
-// Shared by capture-screenshots.mjs and capture-video.mjs: the viewports both record at,
-// the API calls both make, and the sign-in and top-up both depend on.
+// Shared by capture-screenshots.mjs and capture-video.mjs: the viewports both record at, the
+// demo sign-in, and the small preparation that gives the demo account a week worth showing.
+//
+// Both scripts write to the account they sign in to, so they only run against a server that
+// says it is a demo (`demo_mode`). Point them at a throwaway one: an empty database started
+// with DEMO_MODE=true.
+//
+// No picture of the exercise catalogue may appear in what they record (their rights are not
+// settled): every request that leaves the stack under test is blocked, and the database should
+// hold no picture addresses either. After the first start:
+//   sqlite3 <db> "UPDATE exercises SET image_url='', image_url_end=''"
+// then restart the server with OEDB_CATALOG_URLS=off so a sync does not put them back.
 
 export const VIEWPORTS = {
-  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
-  mobile: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.25 },
 }
+
+// The demo account keeps Honolulu time (backend/seed/demo_data.go).
+const ZONE = 'Pacific/Honolulu'
 
 export function createApi(base) {
   return async function api(path, { token, method = 'GET', body } = {}) {
@@ -14,70 +27,56 @@ export function createApi(base) {
       body: body && JSON.stringify(body),
     })
     if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`)
-    return (await res.json()).data
+    return res.status === 204 ? undefined : (await res.json()).data
   }
 }
 
-export async function connect(api, { email, password }) {
-  const token = (await api('auth/login', { method: 'POST', body: { email, password } })).token
+/** Signs in to the demo, names the account and leaves today's workout still to do. */
+export async function prepareDemo(api, { email, password }) {
+  const info = await api('info')
+  if (!info.demo_mode) throw new Error('This server is not a demo (DEMO_MODE is off): these scripts write to the account')
+  const { token } = await api('auth/login', { method: 'POST', body: { email, password } })
+  await api('settings', { token, method: 'PUT', body: { display_name: 'Alex', days_per_week: 5 } })
+  // The seed puts a finished workout on today. Moved back a day, today's is still to do.
+  const hst = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(date)
+  const [latest] = await api('workouts?limit=1', { token })
+  if (latest && hst(new Date(latest.started_at)) === hst(new Date())) {
+    const started = new Date(new Date(latest.started_at).getTime() - 24 * 3600 * 1000)
+    await api(`workouts/${latest.id}`, { token, method: 'PATCH', body: { started_at: started.toISOString(), tz_offset_minutes: -600 } })
+  }
   const [program] = await api('programs', { token })
-  if (!program) throw new Error('No program on this account: is the backend running with DEMO_MODE=true?')
   return { token, program }
 }
 
-export const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
-// The demo seed stops three days before the account was created, so on most days "This
-// week" reads 0 sessions. This logs program sessions for the days of the current week
-// before today, from the routine's own targets, and skips any day that already has one.
-// It writes to the account: never point it at one whose data you care about.
-export async function topUp(api, { token, program }) {
-  const now = new Date()
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
-  const recent = await api('workouts?limit=20', { token })
-  const logged = new Set(recent.map((w) => isoDay(new Date(w.started_at))))
-  const days = program.days.filter((d) => !d.is_rest_day)
-  let i = 0
-  for (let d = new Date(monday); isoDay(d) < isoDay(now); d.setDate(d.getDate() + 1)) {
-    if (logged.has(isoDay(d))) continue
-    const day = days[i++ % days.length]
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 18, 0)
-    await api('workouts', {
-      token,
-      method: 'POST',
-      body: {
-        name: day.name,
-        duration: 60 * 60 + i * 240,
-        started_at: start.toISOString(),
-        tz_offset_minutes: -start.getTimezoneOffset(),
-        program_id: program.id,
-        program_day_id: day.id,
-        exercises: day.exercises.map((e, order) => ({
-          exercise_id: e.exercise_id,
-          order_index: order,
-          rest_seconds: e.rest_seconds,
-          sets: e.sets.map((s) => ({ set_number: s.set_number, reps: s.target_reps, weight: s.target_weight, program_set_id: s.id })),
-        })),
-      },
-    })
-    console.log(`top-up: logged ${day.name} on ${isoDay(d)}`)
-  }
-}
-
-// A fresh context per take, seeded with theme and workout layout before the app boots.
-export async function newSignedInPage(browser, { base, form, theme = 'light', layout = 'list', email, password, contextOptions = {} }) {
-  const ctx = await browser.newContext({ ...VIEWPORTS[form], locale: 'en-US', ...contextOptions })
-  await ctx.addInitScript(([t, l]) => {
-    localStorage.setItem('theme', t)
-    localStorage.setItem('lyftr_workout_layout', l)
-  }, [theme, layout])
+/** A signed-in page in a fresh context. Nothing outside `base` can load. */
+export async function newSignedInPage(browser, { base, form, theme = 'light' }) {
+  const ctx = await browser.newContext({ ...VIEWPORTS[form], locale: 'en-US', timezoneId: ZONE, colorScheme: theme })
+  await ctx.route((url) => url.protocol.startsWith('http') && url.origin !== new URL(base).origin, (route) => route.abort())
+  // The app's own setting, which starts dark and does not follow the system until asked.
+  await ctx.addInitScript((t) => localStorage.setItem('theme', t), theme)
   const page = await ctx.newPage()
   const problems = []
   page.on('pageerror', (e) => problems.push(String(e)))
   await page.goto(`${base}/login`, { waitUntil: 'networkidle' })
-  await page.getByPlaceholder('you@example.com').fill(email)
-  await page.getByPlaceholder('••••••••').fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: /Try demo account/ }).click()
   await page.waitForURL((u) => !u.pathname.startsWith('/login'))
+  await page.waitForLoadState('networkidle')
   return { ctx, page, problems }
 }
+
+/** The year-review banner is Home's, and would push the week off a phone screen. */
+export async function hideBanner(page) {
+  // It arrives with the year's numbers, after the rest of the page; there is none below the
+  // minimum of workouts.
+  const hide = page.getByRole('button', { name: 'Hide', exact: true })
+  if (await hide.waitFor({ timeout: 5000 }).then(() => true, () => false)) await hide.click()
+}
+
+/** The button that moves a running workout on: a set, the next exercise, or the end. */
+export const workoutStep = (page) => page.getByRole('button', { name: /^(Set \d+ done|Run done|Start set \d+|Finish workout)/ }).last()
+
+/** The workout's length is read from the clock. Recording one takes seconds, so move the clock on. */
+export const ageWorkout = (page, minutes = 48) => page.evaluate((ms) => {
+  const now = Date.now.bind(Date)
+  Date.now = () => now() + ms
+}, minutes * 60_000)

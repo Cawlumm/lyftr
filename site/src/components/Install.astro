@@ -1,0 +1,30 @@
+---
+// The install commands are read from README.md when the page is built, so the two cannot disagree.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const readme = readFileSync(resolve(process.cwd(), '../README.md'), 'utf8').replace(/\r\n/g, '\n');
+const block = [...readme.matchAll(/```bash\n([\s\S]*?)```/g)]
+  .map((m) => m[1].trim())
+  .find((code) => code.includes('curl -o docker-compose.yml') && code.includes('docker compose'));
+if (!block) throw new Error('README.md has no bash block that downloads docker-compose.yml and starts it');
+const lines = block.split('\n');
+---
+<div class="code">
+  <div class="hd"><span>Needs Docker. A Raspberry Pi 4 will do.</span><button type="button" id="copy">Copy</button></div>
+  <pre tabindex="0" aria-label="Install commands"><code>{lines.map((line, i) => (<><span class={line.startsWith('#') ? 'c' : undefined}>{line}</span>{i < lines.length - 1 ? '\n' : ''}</>))}</code></pre>
+</div>
+<script>
+  const button = document.getElementById('copy')!;
+  button.addEventListener('click', async () => {
+    const code = button.closest('.code')!.querySelector('code')!;
+    try {
+      await navigator.clipboard.writeText(code.textContent ?? '');
+      button.textContent = 'Copied';
+    } catch {
+      getSelection()?.selectAllChildren(code);
+      button.textContent = 'Selected';
+    }
+    setTimeout(() => (button.textContent = 'Copy'), 1600);
+  });
+</script>

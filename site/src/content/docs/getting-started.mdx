@@ -1,0 +1,73 @@
+---
+title: Getting Started
+description: Try Lyftr, run it on your own server, or start using the app.
+---
+
+import StartCards from '../../components/StartCards.astro';
+import Shot from '../../components/Shot.astro';
+
+**Lyftr** is a clean, free app for your workouts, food and body weight. Pick where to start.
+
+<StartCards />
+
+<div class="beside">
+<div>
+
+## Try the demo
+
+- **URL:** [lyftr-demo.fly.dev](https://lyftr-demo.fly.dev/login)
+- **Sign in:** tap **Try demo account** on the first screen, or use `demo@lyftr.local` /
+  `password123`.
+
+It comes with a four-day upper/lower program, 10 weeks of workouts, 90 days of weigh-ins and four
+weeks of meals, all sample data dated up to today. It is a shared account that **resets every
+hour**, so change anything you like, or register your own throwaway account.
+
+Those credentials are for the hosted demo only. Your own install does **not** come with that
+account. See [`DEMO_MODE`](../configuration/#the-demo-account) if you want the sample data locally,
+and [`REGISTRATION`](../configuration/#locking-down-registration) to control who may sign up.
+
+</div>
+<Shot class="docshot" name="home-phone" width={780} height={1688} alt="Home on a phone: today’s workout, the week and food" />
+</div>
+
+## Your first workout
+
+A new account on your server answers three questions (your goal, your training days and where you
+train) and gets a first plan. You can skip them. Then open **Home** and start the workout.
+
+You see one set at a time on a big weight plate, with last time's numbers beside it. One tap logs
+the set and a plate slides onto your bar. **Undo** takes it back, and a rest timer runs between
+sets. You can switch to a list of every set in **Settings**.
+
+## What's in it
+
+The app has four places: **Home**, **Train**, **Food** and **Progress**. **Settings** is behind the
+gear on Home, or in the menu under your name on a computer.
+
+- **Train**: your program, your past workouts and the exercise library (800+ exercises with
+  pictures and steps, plus your own). Add a workout you did earlier, or change a finished one.
+- **Sets your way**: warm-ups, effort (RPE), supersets, cardio and timed sets. A workout finished
+  without signal waits on the phone and is sent later.
+- **Food**: calories and macros against your own targets, food search and barcode scanning through
+  [Open Food Facts](https://world.openfoodfacts.org). You can turn food tracking off.
+- **Progress**: your lifts, new bests and the muscles you worked, and body weight with a 7-day
+  average. Each exercise has its own page with its history and records.
+- **Year in review**: your year, card by card, once you have logged enough workouts in it.
+- **Plates I own**: the buttons step by what you can really put on the bar.
+- **Your data**: bring workouts in from a CSV file, and take everything out again.
+- **lb or kg**, light, dark or the same as your phone, in **English and Spanish**.
+
+## Get the app
+
+- **Web**: your own server serves it to any browser. See [Self-Hosting](../self-hosting/).
+- **Android**: download the signed APK from the
+  [Releases](https://github.com/Cawlumm/lyftr/releases) page, install it and point it at your
+  server. See [Mobile App](../mobile/).
+- **iPhone**: there is no iPhone app yet. Use the web app in the browser. A store app is planned.
+
+## Next steps
+
+- [HTTPS and reverse proxy](../https/): reach it safely from anywhere.
+- [Configuration](../configuration/): the settings in `.env`.
+- [FAQ](../faq/): common questions.

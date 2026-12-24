@@ -1,7 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import tailwind from '@astrojs/tailwind';
 
 // Deploys to Cloudflare Pages (served at the domain root). The workflow sets SITE_URL/SITE_BASE;
 // these defaults keep local builds root-based too. Custom domain later = set SITE_URL=https://lyftr.dev.
@@ -12,17 +11,22 @@ const ogImage = new URL('og-image.png', site).href;
 export default defineConfig({
   site,
   base,
+  // Astro 7 drops the space between inline elements unless told to keep HTML's own rule.
+  compressHTML: true,
   integrations: [
     starlight({
+      description: 'A free workout tracker you run on your own server. Workouts, food and body weight in one app.',
+      // The mark only: the word beside it is set in Outfit by the theme.
+      logo: { src: './src/assets/logo.svg', alt: '' },
       title: 'Lyftr',
-      description:
-        'Self-hosted, open-source workout & nutrition tracker — a free, self-hosted alternative to subscription workout apps.',
-      logo: { dark: './src/assets/logo.svg', light: './src/assets/logo-light.svg', replacesTitle: true },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Cawlumm/lyftr' },
         { icon: 'discord', label: 'Discord', href: 'https://discord.gg/hfFWsrebQA' },
       ],
-      customCss: ['./src/styles/starlight-brand.css'],
+      customCss: ['@fontsource-variable/outfit', '@fontsource-variable/plus-jakarta-sans', './src/styles/starlight-brand.css'],
+      components: { Footer: './src/components/Footer.astro' },
+      // No empty window bar over a command: the block and its copy button are enough.
+      expressiveCode: { defaultProps: { frame: 'code' }, styleOverrides: { borderRadius: '1rem' } },
       // Starlight sets canonical + og:title/description itself; add a default social image
       // + Twitter card so docs pages share nicely (per-page can override via frontmatter).
       head: [
@@ -38,24 +42,24 @@ export default defineConfig({
       // their own slugs and linked from here.
       sidebar: [
         {
-          label: 'Start Here',
-          items: [{ label: 'Getting Started', slug: 'getting-started' }],
+          label: 'Start here',
+          items: [{ label: 'Getting started', slug: 'getting-started' }],
         },
         {
-          label: 'Self-Hosting',
+          label: 'Run it',
           items: [
             { label: 'Install', slug: 'self-hosting' },
             { label: 'Configuration', slug: 'configuration' },
-            { label: 'HTTPS & Reverse Proxy', slug: 'https' },
-            { label: 'Backups & Updates', slug: 'backups' },
+            { label: 'HTTPS and reverse proxy', slug: 'https' },
+            { label: 'Backups and updates', slug: 'backups' },
             { label: 'Troubleshooting', slug: 'troubleshooting' },
           ],
         },
         {
-          label: 'Apps & Data',
+          label: 'The app',
           items: [
-            { label: 'Mobile App', slug: 'mobile' },
-            { label: 'Exercise Library', slug: 'exercise-library' },
+            { label: 'Mobile app', slug: 'mobile' },
+            { label: 'Exercise library', slug: 'exercise-library' },
           ],
         },
         {
@@ -69,8 +73,5 @@ export default defineConfig({
         },
       ],
     }),
-    // applyBaseStyles:false → don't inject Tailwind's base globally (it would fight
-    // Starlight's own theme). The landing page imports the base layer itself.
-    tailwind({ applyBaseStyles: false }),
   ],
 });

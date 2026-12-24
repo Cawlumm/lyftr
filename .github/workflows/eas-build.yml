@@ -285,8 +285,10 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: ${{ steps.ver.outputs.name }}
-          make_latest: false # everything currently ships as a prerelease; revisit once a stable tag lands
-          prerelease: true # Android betas ship as prereleases (like the web betas)
+          # The tag decides: vX.Y.Z is a release and becomes "latest"; a suffix (-beta.N) makes a
+          # prerelease, which never does.
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           # append_body — this release is shared with the web/backend notes (one tag, one
           # release now). Whichever of "gh release create" (manual notes) or this job runs
@@ -297,5 +299,4 @@ jobs:
             Download `${{ steps.ver.outputs.name }}` below. On your phone, open it and
             allow "install from unknown sources" if prompted.
 
-            > iOS is distributed via TestFlight / the App Store (Apple doesn't allow
-            > side-loading), so it isn't attached here.
+            > There is no iPhone app yet: open your server in the iPhone's browser.

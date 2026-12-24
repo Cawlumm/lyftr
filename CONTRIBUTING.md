@@ -9,7 +9,7 @@ Bug reports, feature requests, and pull requests are welcome. Open an issue befo
 ### Prerequisites
 
 - [Go 1.26+](https://go.dev/dl/)
-- [Node.js 20+](https://nodejs.org/)
+- [Node.js 22](https://nodejs.org/) (npm 10; with npm 11 the app type-check fails)
 
 ### Backend
 
@@ -63,6 +63,12 @@ Internet → nginx/Caddy (real TLS cert)
               ├── /       → apps/app/dist/  (expo export --platform web)
               └── /api    → localhost:3000
 ```
+
+### Screenshots and the film
+
+The pictures in the README are made from a running demo, not by hand:
+`scripts/capture-screenshots.mjs` and `scripts/capture-video.mjs`. How to set the demo up, and why
+no catalogue picture may appear in them, is at the top of `scripts/capture-lib.mjs`.
 
 ---
 
@@ -202,7 +208,7 @@ Use the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md). E
 
 ```bash
 # Backend
-cd backend && go test ./controllers/ -timeout 30s
+cd backend && go test ./... -timeout 180s
 
 # Frontend unit tests (fast, no servers needed)
 npm run shared:test

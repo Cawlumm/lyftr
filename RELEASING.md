@@ -5,15 +5,15 @@ release train. Releases are cut manually (low cadence, doesn't need automation).
 
 ## Tag scheme
 
-`vX.Y.Z` (or `vX.Y.Z-beta.N` while in beta). One tag covers every platform in
+`vX.Y.Z` is a release; `vX.Y.Z-beta.N` is a prerelease to try things on. One tag covers every platform in
 that release — don't create a `mobile-v*` tag for a mobile-only change; tag it
 `v*` like everything else.
 
 ## Cutting a release
 
 ```bash
-git tag v0.1.0-beta.4
-git push origin v0.1.0-beta.4
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 Pushing the tag triggers two workflows:
@@ -23,7 +23,9 @@ Pushing the tag triggers two workflows:
   App-store listings install `:stable`, so a pushed tag reaches them on their next update.
 - **`eas-build.yml`** — builds the Android APK on the runner (`eas build --local`,
   so there's no hosted-EAS queue to wait behind) and attaches it to the GitHub
-  Release for this tag. Budget ~30-45 min; it's a full Gradle build.
+  Release for this tag. A tag without a suffix is published as a normal release and marked
+  "latest", so `/releases/latest` points at it; a tag with one (`-beta.1`) is a prerelease and
+  "latest" stays where it was. Budget ~30-45 min; it's a full Gradle build.
 
   To rehearse that build without publishing anything — after touching the mobile
   native config, say — run the workflow manually with **dry_run_release** checked.
@@ -77,9 +79,9 @@ the images and cut the GitHub Release.
 Once the tag is pushed, write (or edit) the GitHub Release for it:
 
 ```bash
-gh release create v0.1.0-beta.4 --target main --prerelease --notes-file notes.md
+gh release create v1.0.0 --verify-tag --notes-file notes.md   # a -beta tag: add --prerelease
 # or, if eas-build.yml's job already created the release (APK build can finish first):
-gh release edit v0.1.0-beta.4 --notes-file notes.md
+gh release edit v1.0.0 --notes-file notes.md
 ```
 
 Check `docs/API_CHANGES.md` first — it holds any breaking HTTP API change that landed

@@ -1,0 +1,19 @@
+---
+// The bar that comes along down the page. It says nothing the text does not, so it is hidden
+// from screen readers.
+import { FULL, stack } from '../scripts/plates';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const list = stack(1.43, 30);
+const half = Math.round(list[5].x + list[5].w + 12);
+---
+<div class="dock" aria-hidden="true">
+  <div class="in">
+    <div class="rod" style={`left:${-half}px;width:${half * 2}px`}></div>
+    {[-1, 1].map((side) => list.map((p, i) => (
+      <img class="p" data-i={i} src={`${base}landing/p${p.weight}.webp`} alt="" loading="lazy"
+        style={`left:${(side > 0 ? p.x : -p.x - p.w).toFixed(1)}px;top:${(-p.h / 2).toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px`} />
+    )))}
+  </div>
+  <b>{FULL} lb</b>
+</div>

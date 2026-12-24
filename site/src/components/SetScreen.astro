@@ -1,0 +1,77 @@
+---
+// The app's workout screen (apps/app/src/components/workouts/gym), for three sets of one lift.
+// The rest of the page only hears the `lyftr:set` event and asks where the plate is (#face), so a
+// new look for the screen is a change to this file alone. Positions on the plate are SetPlate's
+// own, on its 360 square.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const art = (name: string) => `${base}landing/${name}.webp`;
+
+const EXERCISE = 'Bench Press';
+const LAST = { w: 180, r: 8 };
+const START = { w: 185, r: 8 };
+
+const grips = [
+  { f: 'w', d: -5, x: 54, y: 134, sign: 'minus', label: 'Decrease Weight' },
+  { f: 'w', d: 5, x: 306, y: 134, sign: 'plus', label: 'Increase Weight' },
+  { f: 'r', d: -1, x: 54, y: 226, sign: 'minus', label: 'Decrease reps' },
+  { f: 'r', d: 1, x: 306, y: 226, sign: 'plus', label: 'Increase reps' },
+];
+const marks = Array.from({ length: 60 }, (_, i) => i * 6);
+---
+<section class="set" id="set" aria-label={`Try it: log three sets of ${EXERCISE.toLowerCase()}`}
+  data-exercise={EXERCISE} data-last-w={LAST.w} data-last-r={LAST.r} data-w={START.w} data-r={START.r}>
+  <h3>{EXERCISE}</h3>
+  <div class="bar" aria-hidden="true">
+    <i class="rod"></i><i class="stop"></i>
+    {[0, 1, 2].map((i) => (
+      <span class:list={['place', i === 0 && 'now']} data-place={i}>
+        <img src={art('set')} alt="" width="132" height="210" loading="lazy" /><i class="through"></i>
+      </span>
+    ))}
+    <i class="cap"></i>
+    <p class="done"><b>{EXERCISE} done</b><span id="than"></span></p>
+  </div>
+  <p class="meta"><b id="setof">Set 1 of 3</b><span id="last">Last time {LAST.w} lb × {LAST.r}</span></p>
+
+  <div class="plate" id="face">
+    <div class="in">
+      <img class="shadow" src={art('shadow')} alt="" loading="lazy" />
+      <img class="felt" src={art('plate')} alt="" width="700" height="700" loading="lazy" />
+      <svg class="rim" viewBox="0 0 360 360" aria-hidden="true">
+        {marks.map((deg) => <rect x="178" y="9" width="4" height="10" rx="2" transform={`rotate(${deg} 180 180)`} />)}
+      </svg>
+      <p class="n n1"><small>lb</small><span id="w">{START.w}</span></p>
+      <p class="n n2"><span id="r">{START.r}</span><small>reps</small></p>
+      {grips.map((g) => (
+        <button type="button" class="g" data-f={g.f} data-d={g.d} aria-label={g.label}
+          style={`left:${(g.x / 3.6).toFixed(2)}%;top:${(g.y / 3.6).toFixed(2)}%`}>
+          <img src={art(g.sign)} alt="" width="60" height="60" loading="lazy" />
+        </button>
+      ))}
+    </div>
+    <div class="hollow"><b>All sets done</b><span id="sum"></span></div>
+  </div>
+
+  <div class="rest">
+    <p id="restline">Rest 1:30</p>
+    <div id="resting" hidden>
+      <button type="button" data-rest="-15" aria-label="15 seconds less rest">−15</button>
+      <b id="clock" role="timer">1:30</b>
+      <button type="button" data-rest="15" aria-label="15 seconds more rest">+15</button>
+      <button type="button" data-rest="skip" class="skiprest">Skip</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <button type="button" id="undo" aria-label="Undo" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+    </button>
+    <button type="button" class="pill go" id="go">Set 1 done</button>
+  </div>
+  <p class="sr" aria-live="polite" id="live"></p>
+</section>
+
+<script>
+  import { initSetScreen } from '../scripts/set-screen';
+  initSetScreen(document.getElementById('set')!);
+</script>

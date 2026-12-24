@@ -5,8 +5,8 @@ description: Common questions about self-hosting Lyftr, the open-source, self-ho
 
 ## Is Lyftr really free?
 
-Yes. Lyftr is open source under the **AGPL-3.0 license**. No subscription, no paywalled features, no
-"your export is a Pro feature." You run it yourself.
+Yes. Everything in Lyftr today is free and stays free. It is open source under the **AGPL-3.0
+license**. Running it on your own server costs nothing and needs no subscription.
 
 ## What does the AGPL mean for me?
 
@@ -17,13 +17,9 @@ under the earlier MIT license stay MIT. The name and artwork have their own shor
 
 ## How is it different from other workout trackers?
 
-- **Cloud subscription apps** — often polished, but your data lives on someone else's server and
-  features tend to drift behind a paywall.
-- **Other open-source or self-hosted trackers** — you own your data there too. Lyftr's focus is a
-  modern, mobile-first UI and a deploy that is two files and Docker Compose.
-
-Lyftr is for people who want a modern, mobile-first workout tracker they **fully own** and can run
-on a $5 VPS or a Raspberry Pi.
+Your data stays on a server you run, in one file you can copy. It is one app for workouts, food and
+body weight, and installing it takes two files and Docker Compose. It runs on a $5 VPS or a
+Raspberry Pi.
 
 ## Where is my data stored?
 
@@ -32,8 +28,8 @@ In a single SQLite file on your server. Backing up is copying that one file.
 Your logs never leave it. The server does talk to two outside services, and only for public data:
 it downloads the exercise catalog from open-exercise-db, and when you search for a food or scan a
 barcode it sends that search or barcode to [Open Food Facts](https://world.openfoodfacts.org).
-Your browser or phone loads exercise photos from open-exercise-db and food photos from Open
-Food Facts directly.
+Your browser or phone loads the full exercise photos from open-exercise-db and food photos from
+Open Food Facts directly; the small list pictures come from your own server.
 
 ## Do I need an API key or account for the exercise library?
 
@@ -48,21 +44,22 @@ pull request: see [Translations](https://github.com/Cawlumm/lyftr#translations).
 
 ## Which platforms are supported?
 
-The web app, in any current browser on a desktop or a phone, and Android (side-load APK). Both
-are the same app, so features match. iOS is planned via TestFlight / the App Store. The server
+The web app, in any current browser on a computer or a phone, and Android (side-load APK). Both
+are the same app, so features match. On an iPhone, use the web app: there is no iPhone app yet. Apps
+in the stores are planned. The server
 images are built for amd64, arm64 and armv7, so it runs on a Raspberry Pi, a VPS, a Synology NAS,
 Proxmox, and local Mac/Linux/Windows.
 
 ## Can I export my data? Can I import from another app?
 
-You can export. In the app, **Settings > Import & export** gives you everything as JSON (workouts,
+You can export. In the app, **Settings → Take everything out** gives you everything as JSON (workouts,
 programs, weight, food, settings) or your workouts as a CSV with one row per set. The JSON
 is the exact copy of your data; the CSV is lossy (workouts only, durations rounded to the minute).
 Exercise photos are not included. On the server,
 `lyftr-api export --email you@example.com` writes the same files. Your data is also the SQLite file
 itself, which you can open with any SQLite tool.
 
-You can import workout history. **Settings > Import & export > Import workouts (CSV)** takes a CSV
+You can import workout history. **Settings → Bring workouts in** takes a CSV
 with one row per set, up to 20 MB: Lyftr's own workout export, and files laid out the same way. You
 see what will be added before anything is saved, and workouts already in Lyftr are skipped. It takes
 in workouts only. Putting your own JSON export back in is not there yet, so programs, weight, food
