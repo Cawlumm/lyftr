@@ -143,10 +143,11 @@ export default function SettingsScreen() {
     await client.userAPI.deleteAccount(deletePassword)
     // Their queued workouts, weigh-ins and food go with the account; they could never upload again.
     if (user) {
-      await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
-      await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
+      const owner = { user_id: user.id, server_url: serverUrl }
+      await useWorkoutOutbox.getState().removeForUser(owner).catch(() => {})
+      await useLogOutbox.getState().removeForUser(owner).catch(() => {})
       await useSettingsStore.getState().dropOnboarding()
-      await editQueues.removeForUser(user.id)
+      await editQueues.removeForUser(owner)
     }
     // Their workout in progress is theirs alone and can never be finished now.
     useWorkoutSession.getState().cancelSession()

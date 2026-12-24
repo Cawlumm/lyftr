@@ -50,3 +50,14 @@ it('a refusal by the phone reads as one from the server', () => {
   expect(isNotFound(phoneError(404, 'NOT_FOUND'))).toBe(true)
   expect(outboxVerdict(phoneError(400, 'INVALID_REQUEST'))).toBe('rejected')
 })
+
+// Held by the type-check: what a server's delete answers with is not something the phone has.
+it('a phone may answer a delete with nothing', () => {
+  const nothing = async () => {}
+  const deletes: [
+    Backend['workoutAPI']['delete'], Backend['programAPI']['delete'], Backend['weightAPI']['delete'],
+    Backend['foodAPI']['delete'], Backend['foodAPI']['deleteOwn'], Backend['savedFoodsAPI']['delete'],
+    Backend['userAPI']['deleteAccount'],
+  ] = [nothing, nothing, nothing, nothing, nothing, nothing, nothing]
+  expect(deletes).toHaveLength(7)
+})

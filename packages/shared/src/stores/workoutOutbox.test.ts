@@ -328,8 +328,16 @@ describe('workoutOutbox', () => {
     const { store, stored } = setup()
     await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
     await store().enqueue(entry('b', '2026-12-01T10:00:00Z', { user_id: 2 }))
-    await store().removeForUser(1)
+    await store().removeForUser({ user_id: 1, server_url: entry('x', '').server_url })
     expect(await stored()).toEqual(['b'])
+  })
+
+  it('removeForUser leaves the phone\'s person, who has the same id as a server\'s first account', async () => {
+    const { store, stored } = setup()
+    await store().enqueue(entry('a', '2026-12-01T10:00:00Z'))
+    await store().enqueue(entry('p', '2026-12-01T10:00:00Z', { server_url: 'phone' }))
+    await store().removeForUser({ user_id: 1, server_url: entry('x', '').server_url })
+    expect(await stored()).toEqual(['p'])
   })
 
   it('backoff climbs 15s to a 5 minute cap, spread by jitter', () => {

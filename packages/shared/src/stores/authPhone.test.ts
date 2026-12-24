@@ -138,3 +138,104 @@ describe('entering and leaving the phone', () => {
     expect(useAuth.getState()).toMatchObject({ isAuthenticated: false, place: null })
   })
 })
+
+function later<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((r) => { resolve = r })
+  return { promise, resolve }
+}
+const answer = { token: 't', refresh_token: 'r', user: account }
+
+describe('a sign-in and the phone never both win', () => {
+  // Who is signed in always matches who answers, at every change either store announces.
+  const watch = (a: Awaited<ReturnType<typeof app>>) => {
+    const mixed: string[] = []
+    const look = () => {
+      const { isAuthenticated, user } = a.auth()
+      if (isAuthenticated && (user?.id === person.id) !== (a.srv().serverUrl === 'phone')) mixed.push(`${user?.id}@${a.srv().serverUrl}`)
+    }
+    a.useAuth.subscribe(look)
+    a.useServer.subscribe(look)
+    return mixed
+  }
+
+  it.each(['login', 'register'] as const)('%s answering after the phone was entered leaves the phone first', async (way) => {
+    const a = await app({ address: server })
+    const sent = later<typeof answer>()
+    Object.assign(a.client.authAPI, { [way]: jest.fn(() => sent.promise) })
+    const signing = a.auth()[way]('a@b.c', 'password')
+    await a.auth().enterPhone()
+    const mixed = watch(a)
+    sent.resolve(answer)
+    await signing
+    expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'server', user: account, justRegistered: way === 'register' })
+    expect(a.srv()).toMatchObject({ serverUrl: server, phone: false })
+    expect(a.phone.rest).toHaveBeenCalledTimes(1)
+    expect(mixed).toEqual([])
+    await a.auth().logout()
+    expect(a.client.authAPI.logout).toHaveBeenCalledWith('r')
+  })
+
+  it('signing in while on the phone leaves it', async () => {
+    const a = await app({ address: server, here: { inUse: true } })
+    const mixed = watch(a)
+    await a.auth().login('a@b.c', 'password')
+    expect(a.auth()).toMatchObject({ place: 'server', user: account, phoneData: true })
+    expect(a.srv().serverUrl).toBe(server)
+    expect(a.phone.rest).toHaveBeenCalledTimes(1)
+    expect(mixed).toEqual([])
+  })
+
+  it('a phone that cannot be rested keeps the phone and drops the new session', async () => {
+    const a = await app({ address: server, here: { inUse: true } })
+    a.phone.rest.mockRejectedValueOnce(new Error('full'))
+    await expect(a.auth().login('a@b.c', 'password')).rejects.toThrow('full')
+    expect(a.auth()).toMatchObject({ place: 'phone', isLoading: false })
+    for (const key of [STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user]) expect(await a.storage.get(key)).toBeNull()
+  })
+
+  it('a sign-in landing while the phone starts is kept, and the data put back to rest', async () => {
+    const a = await app({ address: server })
+    const started = later<typeof person>()
+    a.phone.start.mockImplementationOnce(() => started.promise)
+    const entering = a.auth().enterPhone()
+    await a.auth().login('a@b.c', 'password')
+    started.resolve(person)
+    await entering
+    expect(a.auth()).toMatchObject({ place: 'server', user: account, phoneData: true })
+    expect(a.srv().serverUrl).toBe(server)
+    expect(a.phone.rest).toHaveBeenCalledTimes(1)
+  })
+
+  it('entering twice at once stays on the phone', async () => {
+    const a = await app()
+    await Promise.all([a.auth().enterPhone(), a.auth().enterPhone()])
+    expect(a.auth().place).toBe('phone')
+    expect(a.phone.rest).not.toHaveBeenCalled()
+  })
+})
+
+describe('a phone that never answers', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+  const never = () => new Promise<never>(() => {})
+
+  it('does not hold the start up', async () => {
+    const storage = createMemoryStorage()
+    const useServer = createServerStore(storage)
+    const useAuth = createAuthStore({} as LyftrClient, storage, { phone: { find: never } as unknown as Phone, server: () => useServer.getState() })
+    void useAuth.getState().hydrate()
+    await jest.advanceTimersByTimeAsync(10_000)
+    expect(useAuth.getState()).toMatchObject({ isHydrated: true, isAuthenticated: false, phoneFailed: true })
+  })
+
+  it('fails the sign-out rather than leaving it waiting', async () => {
+    const a = await app({ here: { inUse: true } })
+    a.phone.rest.mockImplementationOnce(never)
+    let failed: unknown = null
+    void a.auth().logout().catch((e) => { failed = e })
+    await jest.advanceTimersByTimeAsync(10_000)
+    expect(failed).toBeInstanceOf(Error)
+    expect(a.auth().place).toBe('phone')
+  })
+})

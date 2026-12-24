@@ -516,7 +516,7 @@ export function createClient(
     updateSettings: (data: types.UserSettingsPatch) => api.put<{ data: types.UserSettings }>('/settings', data).then(unwrap),
     // The password rides in the body (axios sends `data` on DELETE) because the server
     // re-checks it before destroying the account, as it does for a password or email change.
-    deleteAccount:  (currentPassword: string) => api.delete('/me', { data: { current_password: currentPassword } }),
+    deleteAccount:  (currentPassword: string): Promise<unknown> => api.delete('/me', { data: { current_password: currentPassword } }),
     // Persisting the returned pair is not optional, for either of these. The change bumps
     // the account's token version, which invalidates every token minted before it, this
     // device's included, so skipping this would sign the user out of the very session that
@@ -585,7 +585,7 @@ export function createClient(
           ? data
           : { ...data, tz_offset_minutes: utcOffsetMinutes(data?.started_at) },
       ).then(unwrap),
-    delete: (id: number) => api.delete(`/workouts/${id}`),
+    delete: (id: number): Promise<unknown> => api.delete(`/workouts/${id}`),
   }
 
   // axios maps `timeout` to xhr.timeout, which bounds the WHOLE request, not just the
@@ -717,7 +717,7 @@ export function createClient(
     get:    (id: number) => api.get<{ data: types.Program }>(`/programs/${id}`).then(unwrap),
     create: (data: any) => api.post<{ data: types.Program }>('/programs', data).then(unwrap),
     update: (id: number, data: any) => api.put<{ data: types.Program }>(`/programs/${id}`, data).then(unwrap),
-    delete: (id: number) => api.delete(`/programs/${id}`),
+    delete: (id: number): Promise<unknown> => api.delete(`/programs/${id}`),
     // Onboarding's starter plan, built server-side from the answers. Idempotent per client_id:
     // 201 the first time, 200 with the same program on a replay; both resolve to the Program.
     createStarter: (data: types.StarterPlanRequest) => api.post<{ data: types.Program }>('/programs/starter', data).then(unwrap),
@@ -759,7 +759,7 @@ export function createClient(
       api.post<{ data: types.WeightLog }>('/weight', withLoggedOn(data)).then(unwrap),
     update: (id: number, data: { weight: number; notes?: string; logged_at?: string }) =>
       api.patch<{ data: types.WeightLog }>(`/weight/${id}`, withLoggedOn(data)).then(unwrap),
-    delete: (id: number) => api.delete(`/weight/${id}`),
+    delete: (id: number): Promise<unknown> => api.delete(`/weight/${id}`),
     stats:  () => api.get<{ data: types.WeightStats }>('/weight/stats').then(unwrap),
   }
 
@@ -779,12 +779,12 @@ export function createClient(
   const foodAPI = {
     // What is usually eaten at this hour, yesterday's entries and own foods, in one answer to keep.
     usual:     (date?: string, hour?: number) => api.get<{ data: types.UsualFoodAnswer }>('/food/usual', { params: { date, hour } }).then(unwrap),
-    deleteOwn: (id: number) => api.delete(`/food/own/${id}`),
+    deleteOwn: (id: number): Promise<unknown> => api.delete(`/food/own/${id}`),
     list:    (date?: string) => api.get<{ data: types.FoodLog[] }>('/food', { params: { date } }).then(unwrap),
     log:     (data: any) => api.post<{ data: types.FoodLog }>('/food', withLocalTime(data)).then(unwrap),
     get:     (id: number) => api.get<{ data: types.FoodLog }>(`/food/${id}`).then(unwrap),
     update:  (id: number, data: any) => api.patch<{ data: types.FoodLog }>(`/food/${id}`, withLocalTime(data)).then(unwrap),
-    delete:  (id: number) => api.delete(`/food/${id}`),
+    delete:  (id: number): Promise<unknown> => api.delete(`/food/${id}`),
     stats:   (date?: string) => api.get<{ data: types.DailyStats }>('/food/stats', { params: { date } }).then(unwrap),
     history: (days = 30) => api.get<{ data: types.FoodHistoryPoint[] }>('/food/history', { params: { days } }).then(unwrap),
     search:  (q: string, limit = 20) => api.get<{ data: types.FoodSearchResult[] }>('/food/search', { params: { q, limit } }).then(unwrap),
@@ -794,7 +794,7 @@ export function createClient(
   const savedFoodsAPI = {
     list:   () => api.get<{ data: types.SavedFood[] }>('/food/saved').then(unwrap),
     create: (data: any) => api.post<{ data: types.SavedFood }>('/food/saved', data).then(unwrap),
-    delete: (id: number) => api.delete(`/food/saved/${id}`),
+    delete: (id: number): Promise<unknown> => api.delete(`/food/saved/${id}`),
   }
 
   return {

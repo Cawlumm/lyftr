@@ -4,7 +4,10 @@ package stores
 // packages/shared/src/phone/cases/runner.ts. One JSON file a rule. When a rule is carried over,
 // its answers can be written once from Go:
 //
-//	go test ./stores -run TestSharedCases -write-cases
+//	go test ./stores -run TestSharedCases -count=1 -write-cases
+//
+// To check them: go test ./stores -run TestSharedCases -count=1. The JSON lies outside the Go
+// module, so without -count=1 a cached pass is reported after an answer changed.
 
 import (
 	"bytes"
@@ -82,12 +85,12 @@ func runSharedCases[I, A any](t *testing.T, rule string, answer func(t *testing.
 	}
 }
 
-// sameAnswer lets numbers differ by 0.001 and nothing else differ.
+// sameAnswer lets numbers differ by the last bits of a float (runner.ts) and nothing else differ.
 func sameAnswer(got, want any) bool {
 	switch w := want.(type) {
 	case float64:
 		g, ok := got.(float64)
-		return ok && math.Abs(g-w) <= 0.001
+		return ok && math.Abs(g-w) <= 1e-9
 	case []any:
 		g, ok := got.([]any)
 		if !ok || len(g) != len(w) {

@@ -381,7 +381,8 @@ export function createEditQueues(deps: {
       const me = deps.owner()
       return me ? forget((k, i, o) => k === kind && i === id && isOwner(me, o)) : Promise.resolve()
     },
-    removeForUser: (userId: number) => forget((_k, _i, o) => o.user_id === userId),
+    /** The account is deleted. Its owner is named whole: ids repeat from server to server. */
+    removeForUser: (owner: SessionOwner) => forget((_k, _i, o) => isOwner(owner, o)),
     /** How many changes of the account signed in are still to be sent. */
     pending: () => mine().reduce((n, e) => n + e.state().pending, 0),
     /** What was refused and has not been seen; the same list until it changes. */

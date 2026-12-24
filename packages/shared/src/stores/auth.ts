@@ -31,6 +31,13 @@ export interface AuthStore {
   clearError: () => void
 }
 
+// Every request settles: the phone's data gets this long to answer before it counts as failed.
+export const PHONE_WAIT_MS = 10_000
+const inTime = <T>(answer: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
+  const late = setTimeout(() => reject(new Error('the phone did not answer')), PHONE_WAIT_MS)
+  answer.then(resolve, reject).finally(() => clearTimeout(late))
+})
+
 /** What a server may ask for at sign-up beyond email and password; each is sent only when set. */
 export interface RegisterExtra {
   inviteCode?: string
@@ -52,6 +59,31 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     storage.remove(STORAGE_KEYS.refresh),
     storage.remove(STORAGE_KEYS.user),
   ])
+
+  // Out of the phone, with its data kept. Call once the data has been rested.
+  const signedOutOfPhone = (server: OnPhone['server']) => {
+    useStore.setState({ user: null, isAuthenticated: false, justRegistered: false, error: null, place: null, phoneData: true })
+    // After the sign-out, so the server's address never stands beside the phone's person.
+    server().leavePhone()
+  }
+
+  // A server's account is never the phone's person: if the phone was entered while the answer was
+  // on its way, it is left first. From the last check to the end nothing waits, so nothing gets in.
+  const signIn = async (data: types.AuthResponse, justRegistered: boolean) => {
+    await storage.set(STORAGE_KEYS.access, data.token)
+    await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
+    await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
+    if (onPhone && useStore.getState().place === 'phone') {
+      try {
+        await inTime(onPhone.phone.rest())
+      } catch (err) {
+        await clearSession()
+        throw err
+      }
+      signedOutOfPhone(onPhone.server)
+    }
+    useStore.setState({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered, place: 'server' })
+  }
 
   const useStore = create<AuthStore>((set, get) => ({
     user: null,
@@ -81,7 +113,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
       }
       if (!session && onPhone) {
         try {
-          const found = await onPhone.phone.find()
+          const found = await inTime(onPhone.phone.find())
           if (found?.inUse) {
             // Before anyone is signed in, so the phone's person is never paired with a server.
             onPhone.server().enterPhone()
@@ -116,11 +148,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     login: async (email, password) => {
       set({ isLoading: true, error: null })
       try {
-        const data = await client.authAPI.login({ email, password })
-        await storage.set(STORAGE_KEYS.access, data.token)
-        await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
-        await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
-        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: false, place: 'server' })
+        await signIn(await client.authAPI.login({ email, password }), false)
       } catch (err: any) {
         // Same message logic as the web login page: server-provided error if present,
         // else a status-aware hint (network/CORS, 5xx, misconfigured URL) via apiErrorMessage.
@@ -138,10 +166,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
           ...(extra?.inviteCode ? { invite_code: extra.inviteCode } : {}),
           ...(extra?.consent ? { consent: true } : {}),
         })
-        await storage.set(STORAGE_KEYS.access, data.token)
-        await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
-        await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
-        set({ user: data.user, isAuthenticated: true, isLoading: false, justRegistered: true, place: 'server' })
+        await signIn(data, true)
       } catch (err: any) {
         set({ error: { key: 'auth.register.failed', cause: err, detail: 'full' }, isLoading: false })
         throw err
@@ -151,10 +176,8 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     logout: async () => {
       // Leaving the phone keeps its data and tells no server anything.
       if (onPhone && get().place === 'phone') {
-        await onPhone.phone.rest()
-        set({ user: null, isAuthenticated: false, justRegistered: false, error: null, place: null, phoneData: true })
-        // After the sign-out, so the server's address never stands beside the phone's person.
-        onPhone.server().leavePhone()
+        await inTime(onPhone.phone.rest())
+        signedOutOfPhone(onPhone.server)
         return
       }
       // Read before the storage is cleared, sent after, and never awaited: signing out has to
@@ -175,7 +198,13 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
 
     enterPhone: async () => {
       if (!onPhone || get().isAuthenticated) return
-      const user = await onPhone.phone.start()
+      const user = await inTime(onPhone.phone.start())
+      // A sign-in that landed meanwhile keeps the app, and the phone's data goes back to rest.
+      if (get().place === 'server') {
+        await inTime(onPhone.phone.rest())
+        set({ phoneData: true })
+        return
+      }
       onPhone.server().enterPhone()
       set({ user, isAuthenticated: true, justRegistered: false, error: null, place: 'phone', phoneData: false, phoneFailed: false })
     },

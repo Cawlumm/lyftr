@@ -21,13 +21,13 @@ Working on the phone with no server and no account is behind a build switch, `EX
 | No session, a person that is not in use | signed out, `phoneData` |
 | Nothing | signed out |
 
-The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone backup leaves AsyncStorage out. Signing out on the phone only marks the data as not in use. Signing out of a server never touches it.
+The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone backup leaves AsyncStorage out. Signing out on the phone only marks the data as not in use. Signing out of a server never touches it. A sign-in and the phone never both win: an account that lands while on the phone rests the data and leaves first. The phone's data gets `PHONE_WAIT_MS` to answer.
 
 ## Where the code goes
 
-- Rules and the phone's backend: `packages/shared/src/phone/`, **not** exported from the package index (the web bundle has no room). The app imports them as `@lyftr/shared/src/phone/...`, only from `apps/app/src/phone/`.
+- Rules and the phone's backend: `packages/shared/src/phone/`, **not** exported from the package index (the web bundle has no room). The app imports them as `@lyftr/shared/src/phone/...`, only from `apps/app/src/phone/`. Every module of both folders starts with `import './marker'` (or `@lyftr/shared/src/phone/marker`); CI greps the web export for that string.
 - Database and bundled list: `apps/app/src/phone/`; `index.web.ts` exports `null` and imports nothing.
 
 ## Rules that exist twice
 
-A training rule the server has in Go and the phone in TypeScript **changes in the cases first**: `packages/shared/src/phone/cases/<rule>.json`, `{ rule, cases: [{ name, input, answer }] }`. Go runs it with `runSharedCases` (`backend/stores/shared_cases_test.go`, test name `TestSharedCases_<rule>`), Jest with `runCases` (`cases/runner.ts`). Numbers may differ by 0.001. Inputs are made up, never from a real database. A case file only one side reads fails.
+A training rule the server has in Go and the phone in TypeScript **changes in the cases first**: `packages/shared/src/phone/cases/<rule>.json`, `{ rule, cases: [{ name, input, answer }] }`. Go runs it with `runSharedCases` (`backend/stores/shared_cases_test.go`, test name `TestSharedCases_<rule>`), Jest with `runCases` (`cases/runner.ts`). Numbers may differ by 1e-9, no more. Inputs are made up, never from a real database. A case file only one side reads fails. Run the Go side with `go test ./stores -run TestSharedCases -count=1`: the JSON lies outside the Go module, so a cached pass hides a changed answer.
