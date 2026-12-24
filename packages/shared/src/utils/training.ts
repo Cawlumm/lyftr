@@ -54,9 +54,11 @@ interface Done { day: string; workoutId: number; sets: LiftSet[] }
 interface History { exercise: WorkoutExercise['exercise']; id: number; done: Done[] }
 
 // Every exercise whose sets are a weight and reps (or reps alone), oldest first.
-const histories = (workouts: Workout[]): History[] => {
+const byDay = (a: Workout, b: Workout) => workoutDay(a).localeCompare(workoutDay(b)) || a.started_at.localeCompare(b.started_at)
+
+const histories = (workouts: Workout[], order = byDay): History[] => {
   const byId = new Map<number, History>()
-  const ordered = [...workouts].sort((a, b) => workoutDay(a).localeCompare(workoutDay(b)) || a.started_at.localeCompare(b.started_at))
+  const ordered = [...workouts].sort(order)
   for (const w of ordered) {
     const day = workoutDay(w)
     for (const we of w.exercises ?? []) {
@@ -90,8 +92,12 @@ const lookWindow = (look: Look, today: string): [string, string] => {
  * What GET /stats/bests answers, worked out from the workouts: for a server without the route, and
  * for the first visit before its answer is here.
  */
-export function bestsFromWorkouts(workouts: Workout[], today: string): ExerciseBests[] {
-  return histories(workouts).map((h) => {
+export function bestsFromWorkouts(
+  workouts: Workout[], today: string,
+  /** Which workout stands first among equal sets; the phone backend asks for the server's order. */
+  order?: (a: Workout, b: Workout) => number,
+): ExerciseBests[] {
+  return histories(workouts, order).map((h) => {
     const equipment = h.exercise?.equipment ?? ''
     const every = h.done.flatMap((d) => d.sets.map((s) => ({ ...s, day: d.day })))
     const bodyweight = isBodyOnly(equipment) || isPureBodyweight(h)
