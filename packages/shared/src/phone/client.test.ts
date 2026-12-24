@@ -145,6 +145,14 @@ describe('every call of the client', () => {
     'userAPI.me', 'userAPI.getSettings', 'userAPI.updateSettings',
     'exerciseAPI.list', 'exerciseAPI.get', 'exerciseAPI.create', 'exerciseAPI.update', 'exerciseAPI.archive',
     'exerciseAPI.unarchive', 'exerciseAPI.setTrackingType', 'exerciseAPI.clearTrackingType',
+    'exerciseAPI.lastSets', 'exerciseAPI.getSummary', 'exerciseAPI.getProgress', 'exerciseAPI.getWorkouts',
+    'statsAPI.bests',
+    ...['summaries', 'summary', 'list', 'get', 'create', 'update', 'delete', 'updateInfo', 'addSet', 'updateSet', 'removeSet']
+      .map((n) => `workoutAPI.${n}`),
+    ...['list', 'get', 'create', 'update', 'delete', 'createStarter', 'resolveSuggestions', 'rounds', 'updateInfo', 'orderDays',
+      'addDay', 'updateDay', 'removeDay', 'restoreDay', 'addExercises', 'updateExercise', 'removeExercise', 'restoreExercise',
+      'orderExercises'].map((n) => `programAPI.${n}`),
+    ...['list', 'get', 'log', 'update', 'delete', 'stats'].map((n) => `weightAPI.${n}`),
   ]
 
   it('has a function, and what none answers yet refuses so that an outbox keeps its entry', async () => {

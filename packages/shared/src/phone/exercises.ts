@@ -109,6 +109,59 @@ const overrides = async (tx: Reader) => new Map((await tx.list<Tracking>('tracki
 
 const notFound = () => refusal('EXERCISE_NOT_FOUND')
 
+/** Every exercise as the reader sees it now, for the documents that name them by lasting id: a
+ *  renamed or archived one reads anew everywhere, and no document is written for it. */
+export interface ExerciseBook {
+  byNumber(n: number): PhoneExercise
+  byId(uid: string): PhoneExercise
+  /** The numbers a write may name. */
+  known: ReadonlySet<number>
+}
+
+interface Listed {
+  byNumber: Map<number, CatalogExercise>
+  byId: Map<string, CatalogExercise>
+}
+
+const lists = new WeakMap<readonly CatalogExercise[], Listed>()
+
+const listed = (list: readonly CatalogExercise[]): Listed => {
+  let held = lists.get(list)
+  if (!held) lists.set(list, (held = { byNumber: new Map(list.map((e) => [e.n, e])), byId: new Map(list.map((e) => [e.id, e])) }))
+  return held
+}
+
+// A document can name an exercise that is not here only if it came from somewhere else.
+const unknown = (n: number, uid: string): PhoneExercise => ({
+  id: n, uid, name: '', muscle_group: '', secondary_muscles: [], category: '', equipment: '', description: '',
+  instructions: [], tracking_type: 'weight_reps',
+})
+
+export async function exerciseBook(ctx: PhoneContext, tx: Reader): Promise<ExerciseBook> {
+  const list = listed(ctx.catalogue)
+  const chosen = await overrides(tx)
+  const own = (await tx.list<OwnExercise>('exercise')).map(fromOwn)
+  const ownByNumber = new Map(own.map((e) => [e.id, e]))
+  const ownById = new Map(own.map((e) => [e.uid, e]))
+  const views = new Map<number, PhoneExercise>()
+  const view = (e: CatalogExercise) => {
+    let held = views.get(e.n)
+    if (!held) views.set(e.n, (held = fromCatalogue(ctx, e, chosen.get(e.id)?.body.tracking_type).exercise))
+    return held
+  }
+  return {
+    byNumber: (n) => {
+      const e = list.byNumber.get(n)
+      return e ? view(e) : ownByNumber.get(n) ?? unknown(n, '')
+    },
+    byId: (uid) => {
+      const e = list.byId.get(uid)
+      return e ? view(e) : ownById.get(uid) ?? unknown(0, uid)
+    },
+    known: new Set([...list.byNumber.keys(), ...ownByNumber.keys()]),
+  }
+}
+
 /** The exercise a number names, as the reader sees it, or null. For every area that shows one. */
 export async function exerciseByNumber(ctx: PhoneContext, tx: Reader, n: number): Promise<PhoneExercise | null> {
   const listed = ctx.catalogue.find((e) => e.n === n)

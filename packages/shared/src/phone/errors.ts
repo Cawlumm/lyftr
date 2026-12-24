@@ -5,11 +5,21 @@ import type { Refusal } from './limits'
 // The phone refuses in the server's words (backend/utils/codes.go): its codes, its statuses.
 const STATUS = {
   ACCOUNT_NOT_FOUND: 401,
+  ENTRY_DELETED: 410,
+  ENTRY_NOT_FOUND: 404,
   EXERCISE_NOT_FOUND: 404,
   EXERCISE_NOT_CUSTOM: 403,
   INVALID_EXERCISE_ID: 400,
   INVALID_TAXONOMY: 422,
+  INVALID_DATE: 400,
+  INVALID_FROM_DATE: 400,
+  INVALID_TO_DATE: 400,
   NOT_A_NUMBER: 400,
+  PROGRAM_NOT_FOUND: 404,
+  STARTER_UNAVAILABLE: 422,
+  VALIDATION_FAILED: 422,
+  WORKOUT_DELETED: 410,
+  WORKOUT_NOT_FOUND: 404,
 } as const
 
 export const refusal = (code: keyof typeof STATUS, params?: Record<string, unknown>) => phoneError(STATUS[code], code, params)
