@@ -28,6 +28,10 @@ The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone bac
 - Rules and the phone's backend: `packages/shared/src/phone/`, **not** exported from the package index (the web bundle has no room). The app imports them as `@lyftr/shared/src/phone/...`, only from `apps/app/src/phone/`. Every module of both folders starts with `import './marker'` (or `@lyftr/shared/src/phone/marker`); CI greps the web export for that string.
 - Database and bundled list: `apps/app/src/phone/`; `index.web.ts` exports `null` and imports nothing.
 
+## What the client fills in
+
+The client adds the offset, the diary day and the default lengths to a call before it sends it. That is `packages/shared/src/utils/stamp.ts`, and it sits below the switch: the phone's backend is given the call as the screen made it, and passes it through the same helpers. A new stamp goes in that file, never into a method of the client.
+
 ## Rules that exist twice
 
 A training rule the server has in Go and the phone in TypeScript **changes in the cases first**: `packages/shared/src/phone/cases/<rule>.json`, `{ rule, cases: [{ name, input, answer }] }`. Go runs it with `runSharedCases` (`backend/stores/shared_cases_test.go`, test name `TestSharedCases_<rule>`), Jest with `runCases` (`cases/runner.ts`). Numbers may differ by 1e-9, no more. Inputs are made up, never from a real database. A case file only one side reads fails. Run the Go side with `go test ./stores -run TestSharedCases -count=1`: the JSON lies outside the Go module, so a cached pass hides a changed answer.
