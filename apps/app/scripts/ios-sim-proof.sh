@@ -89,6 +89,13 @@ LOCKED='- pressKey: lock
 - pressKey: home'
 PAUSE='- waitForAnimationToEnd:
     timeout: 1500'
+# A link opened from outside makes the system ask "Open in ...?" first (run 51543398616 pictured
+# the question, not the screen behind it).
+OPEN='- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"'
 
 # Where the activity's buttons are now. A tap by text misses: inside the activity the system
 # reports positions in the activity's own coordinates (ios-sim-locate.py).
@@ -161,7 +168,7 @@ xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
 state 07-app-back
 flow g-app '- pressKey: home' '- pressKey: home' '- launchApp:' '    stopApp: false' "$PAUSE" "$(pic 15-app-after)" \
-  '- openLink: lyftr://workouts/active' "$PAUSE" "$PAUSE" "$(pic 16-app-workout-screen)"
+  '- openLink: lyftr://workouts/active' "$PAUSE" "$OPEN" "$PAUSE" "$PAUSE" "$(pic 16-app-workout-screen)"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
@@ -170,7 +177,7 @@ state 08-app-restarted-again
 # 7. The sheet: every state and hard case of the design, each a made-up workout the proof build
 # brings up when its link is opened (src/lib/workoutActivitySample.ts). One flow an appearance.
 card() {
-  printf -- '- openLink: "lyftr://workouts/active?activity-sample=%s"\n%s\n%s\n%s\n' "$2" "$PAUSE" "$PAUSE" "$LOCKED"
+  printf -- '- openLink: "lyftr://workouts/active?activity-sample=%s"\n%s\n%s\n%s\n%s\n' "$2" "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
   pic "$1-$2-lock"
   # Home twice: off the lock screen, then out of the app, so the island shows.
   printf -- '- pressKey: home\n- pressKey: home\n'

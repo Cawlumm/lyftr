@@ -150,8 +150,9 @@ unsigned simulator build, then `apps/app/scripts/ios-sim-proof.sh` boots an iPho
 starts the app, locks it (Maestro's `pressKey: lock`), presses the buttons and saves screenshots
 and the kept state as the artefact `ios-sim-proof`. No signing, no Apple account, no secret.
 
-The build is signed "to run locally" (identity `-`): no certificate, no team, no account. With no
-signature at all the app has no entitlements and the simulator's Keychain refuses it.
+The build is signed "to run locally" (identity `-`): no certificate, no team, no account. Builds with
+no signature at all stood on the opening picture. Such a build has no entitlements, so the Keychain
+read of the sign-in is the suspect; no run measured it. In the signed build the Keychain reads.
 
 The proof build sets `EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1`: the app signs in to the demo account of
 a backend the job starts on the runner, starts a made-up workout, and brings up any card of the

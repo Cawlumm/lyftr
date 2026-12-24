@@ -65,9 +65,10 @@ jobs:
         run: |
           printf 'EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1\nEXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER=%s\n' "$EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER" > .env.local
           npx expo prebuild -p ios 2>&1 | tee "$RUNNER_TEMP/prebuild.log"
-      # Signed "to run locally" (identity "-"): no certificate, no team, no account. With no signature
-      # at all the app has no entitlements, the simulator's Keychain refuses it, and the app's first
-      # read of the sign-in never comes back (runs up to 51518387430 stood on the opening picture).
+      # Signed "to run locally" (identity "-"): no certificate, no team, no account. Builds with no
+      # signature at all (runs up to 51518387430) stood on the opening picture; a build with no
+      # signature has no entitlements, so the Keychain read of the sign-in is the suspect, but no
+      # run measured it. In the signed build the proof's boot probe reads the Keychain as "ok".
       - name: Build for the simulator, signed to run locally
         working-directory: apps/app
         run: |
