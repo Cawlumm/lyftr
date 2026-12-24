@@ -1,5 +1,6 @@
 import type { Backend } from '../backend'
 import type { FoodLog } from '../types'
+import { i18n } from '../i18n'
 import { createPhone, type PhoneOptions } from './client'
 import type { SqlSource } from './driver'
 import { KEPT_MAX } from './foodFetch'
@@ -220,4 +221,56 @@ describe('the outside database', () => {
     expect([await there(0), await there(1), await there(2), await there(3), await there(KEPT_MAX + 1)]).toEqual([true, false, false, true, true])
     await store.close()
   })
+})
+
+// NOW is 5 March in UTC and 4 March in New York, the zone of these tests.
+it('a call that names no day or hour is read in the zone of the phone', async () => {
+  const { api, later } = await started()
+  later(Date.parse('2026-03-05T02:00:00Z') - Date.parse(NOW))
+  await api.foodAPI.log(oats({ logged_at: '2026-03-04T21:00:00-05:00', tz_offset_minutes: -300 }))
+  expect(names(await api.foodAPI.list())).toEqual(['Oats'])
+  expect((await api.foodAPI.stats()).total_calories).toBe(150.5)
+  expect(await api.foodAPI.usual()).toMatchObject({ date: '2026-03-04', hour: 21 })
+})
+
+it('history goes back as far as asked, usual food six weeks', async () => {
+  const { api } = await started()
+  await api.foodAPI.log(oats({ logged_on: '2026-01-30', logged_at: '2026-01-30T08:00:00Z' }))
+  expect((await api.foodAPI.history(90)).map((p) => p.date)).toEqual(['2026-01-30'])
+  expect(names((await api.foodAPI.usual('2026-03-04', 8)).usual)).toEqual(['Oats'])
+})
+
+it('an edit marked as own food brings that food up to date, without a second one', async () => {
+  const { api } = await started()
+  const made = await api.foodAPI.log(oats({ own: true }))
+  await api.foodAPI.update(made.id, oats({ own: true, calories: 200 }))
+  expect((await api.foodAPI.usual('2026-03-04', 8)).own.map((f) => f.calories)).toEqual([200])
+})
+
+it('asks in the app’s language, for as many as the call says', async () => {
+  const { api, net } = await started()
+  net.body = () => product('40000005', { 'energy-kcal_100g': 100 }, { product_name_es: 'Avena' })
+  await i18n.changeLanguage('es')
+  try {
+    expect((await api.foodAPI.barcode('40000005')).name).toBe('Avena')
+    net.body = () => JSON.stringify({ hits: [] })
+    await api.foodAPI.search('avena', 5)
+    expect(net.asked[net.asked.length - 1]).toContain('page_size=5&')
+  } finally {
+    await i18n.changeLanguage('en')
+  }
+})
+
+it('a lookup drops the oldest product once there are too many', async () => {
+  const { api, path } = await started()
+  const store = new Store(nodeSource(path))
+  await store.write(async (tx) => {
+    for (let i = 0; i < KEPT_MAX; i++) await tx.keep(`product:${i}`, '{}', new Date(i * 1000).toISOString())
+  })
+  await api.foodAPI.barcode('40000006')
+  // Waits for the writes behind the answer.
+  await new Promise((r) => setTimeout(r, 20))
+  await api.userAPI.me()
+  expect(await store.read(async (tx) => [await tx.kept('product:0'), await tx.kept('product:1')])).toEqual([null, expect.anything()])
+  await store.close()
 })
