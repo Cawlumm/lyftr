@@ -518,6 +518,21 @@ describe('the reminder to save a file', () => {
     expect(await p.phone.backup.due()).toBe(true)
   })
 
+  it('is not silenced by a file or a "Not now" dated in the future', async () => {
+    const other = await filled()
+    other.clock.at = '2030-01-01T00:00:00.000Z'
+    const text = await other.phone.backup.write()
+    const p = phoneAt(temp('b.db'), '2026-03-20T00:00:00.000Z')
+    await load(p, text)
+    await p.phone.start()
+    expect(await p.phone.backup.lastSaved()).toBe('2026-03-20T00:00:00.000Z')
+    await train(p, 21, 3)
+    p.clock.at = '2030-01-01T00:00:00.000Z'
+    await p.phone.backup.later()
+    p.clock.at = '2026-05-01T00:00:00.000Z'
+    expect(await p.phone.backup.due()).toBe(true)
+  })
+
   it('waits for three workouts no file holds, and a month after a file or "Not now"', async () => {
     const p = await started()
     await train(p, 5, 2)

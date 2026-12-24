@@ -205,11 +205,16 @@ export function createPhone({
     }),
     lastSaved: () => held.read((tx) => tx.meta('last_backup_at')),
     due: () => held.read(async (tx) => {
-      const later = await tx.meta('backup_later_at')
-      if (later && now().getTime() - Date.parse(later) < QUIET_MS) return false
-      const last = await tx.meta('last_backup_at')
-      if (last && now().getTime() - Date.parse(last) < QUIET_MS) return false
-      const since = (await tx.every()).filter((d) => d.kind === 'workout' && !d.deleted_at && (!last || d.edited_at > last))
+      // A stamp later than now is a wrong clock, and keeps nothing quiet.
+      const age = (at: string) => now().getTime() - Date.parse(at)
+      const past = async (key: string) => {
+        const at = await tx.meta(key)
+        return at && age(at) >= 0 ? at : null
+      }
+      const later = await past('backup_later_at')
+      const last = await past('last_backup_at')
+      if ((later && age(later) < QUIET_MS) || (last && age(last) < QUIET_MS)) return false
+      const since = (await workouts.all(tx)).filter((d) => !last || d.edited_at > last)
       return since.length >= ENOUGH_WORKOUTS
     }),
     later: () => held.write(async (tx) => { await present(tx); await tx.setMeta('backup_later_at', now().toISOString()) }),
@@ -237,7 +242,7 @@ export function createPhone({
           await loadBackup(tx, preview.contents as BackupContents, { ...opts, now: now().toISOString() })
           // The person holds this file: where it holds all that was here, it counts as their last one
           // unless they made a later one.
-          const made = held && preview.exportedAt && new Date(preview.exportedAt).toISOString()
+          const made = held && preview.exportedAt && new Date(Math.min(Date.parse(preview.exportedAt), now().getTime())).toISOString()
           const last = await tx.meta('last_backup_at')
           if (made && (!last || made > last)) await tx.setMeta('last_backup_at', made)
         })
