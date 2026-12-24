@@ -160,9 +160,17 @@ it('removes the queue of a program that is gone, and says so', async () => {
 it('clears an account’s changes with the account', async () => {
   const { storage, kept } = phone()
   const app = await leftWaiting(storage)
-  await app.queues.removeForUser(1)
+  await app.queues.removeForUser(me)
   expect(app.queues.pending()).toBe(0)
   expect(kept.size).toBe(0)
+})
+
+it('keeps the changes of the same id somewhere else', async () => {
+  const { storage, kept } = phone()
+  const app = await leftWaiting(storage)
+  await app.queues.removeForUser({ user_id: me.user_id, server_url: 'phone' })
+  expect(app.queues.pending()).toBe(2)
+  expect(kept.size).toBe(1)
 })
 
 it.each([['fails', answers(500)], ['is refused', refusal]])('leaves nothing behind a discarded change that then %s', async (_name, err) => {

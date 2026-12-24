@@ -130,13 +130,16 @@ func translationJoin(locale string) (string, []any) {
 		ORDER BY t.locale = ? DESC LIMIT 1)`, []any{l, BaseLanguage(l), l}
 }
 
+// exerciseUID is models.Exercise.UID, over an exercises row aliased e.
+const exerciseUID = `COALESCE(e.oedb_id, e.custom_uuid, '')`
+
 // exerciseSelect reads an exercise as userID sees it: userID's tracking-type override, if any,
 // decides the type (0 sees none).
 func exerciseSelect(locale string, userID int64) (string, []any) {
 	join, args := translationJoin(locale)
 	trackCols, trackJoin := ResolvedTrackingTypeSQL("?")
 	return `SELECT e.id, ` + localizedName + `, ` + catalogName + `, e.muscle_group, e.secondary_muscles, e.category, e.equipment, ` +
-		localizedDescription + `, ` + localizedInstructions + `, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, e.archived_at IS NOT NULL, e.merged_into_id, COALESCE(e.photo_id, ''), ` +
+		localizedDescription + `, ` + localizedInstructions + `, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, e.archived_at IS NOT NULL, e.merged_into_id, COALESCE(e.photo_id, ''), ` + exerciseUID + `, ` +
 		trackCols + ` FROM exercises e` + join + trackJoin, append(args, userID)
 }
 
@@ -146,7 +149,7 @@ func scanExercise(row scanner, e *models.Exercise) error {
 	var secondaryRaw, instructionsRaw string
 	var merged sql.NullInt64
 	if err := row.Scan(&e.ID, &e.Name, &e.CatalogName, &e.MuscleGroup, &secondaryRaw, &e.Category, &e.Equipment, &e.Description, &instructionsRaw, &e.ImageURL, &e.ImageURLEnd,
-		&e.IsCustom, &e.Archived, &merged, &e.PhotoID, &e.TrackingType, &e.TrackingTypeOverridden); err != nil {
+		&e.IsCustom, &e.Archived, &merged, &e.PhotoID, &e.UID, &e.TrackingType, &e.TrackingTypeOverridden); err != nil {
 		return err
 	}
 	if merged.Valid {

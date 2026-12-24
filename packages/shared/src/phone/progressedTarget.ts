@@ -1,6 +1,8 @@
 // The upward-only progression rule for one set, as backend/stores/program.go has it. The answers
 // both must give are in cases/progressedTarget.json: change a rule there first.
 
+import './marker'
+
 export interface Target {
   weight: number
   reps: number

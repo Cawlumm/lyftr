@@ -50,8 +50,11 @@ anywhere: open **Settings → Take everything out** in the app and choose
 Exercise photos are not included; they stay in the `data` folder with the database.
 
 **Settings → Bring workouts in** can **import** workout history from a CSV with one row per set, including Lyftr's own
-CSV export. It brings in workouts only. The JSON export cannot be loaded back in yet, so to restore
-a whole instance, use a backup of the database.
+CSV export. It brings in workouts only.
+
+A server also reads a whole account back from the JSON export (`POST /api/v1/restore`, the file as the
+body, up to 20 MB); there is no button for it yet. It adds what the account does not hold, overwrites
+nothing and carries no photos, so to restore a whole instance, use a backup of the database.
 
 From the server's shell, the same files without signing in:
 

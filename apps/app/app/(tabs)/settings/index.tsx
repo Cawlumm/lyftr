@@ -46,7 +46,7 @@ import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { PRIVACY_URL } from '../../../src/lib/siteLinks'
 import { InlineRow, LookPicker, PlatePictures, RestChips } from '../../../src/components/settings/SettingsParts'
-import appConfig from '../../../app.json'
+import { appVersion } from '../../../src/lib/appVersion'
 import { Trash2 } from '../../../src/components/ui/icons'
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
@@ -94,6 +94,7 @@ export default function SettingsScreen() {
   const setLook = useThemeStore((s) => s.setMode)
   const serverUrl = useServerStore((s) => s.serverUrl)
   const cloudOffered = useServerStore((s) => s.cloudOffered)
+  const demo = useServerStore((s) => s.demo)
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
@@ -143,10 +144,11 @@ export default function SettingsScreen() {
     await client.userAPI.deleteAccount(deletePassword)
     // Their queued workouts, weigh-ins and food go with the account; they could never upload again.
     if (user) {
-      await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
-      await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
+      const owner = { user_id: user.id, server_url: serverUrl }
+      await useWorkoutOutbox.getState().removeForUser(owner).catch(() => {})
+      await useLogOutbox.getState().removeForUser(owner).catch(() => {})
       await useSettingsStore.getState().dropOnboarding()
-      await editQueues.removeForUser(user.id)
+      await editQueues.removeForUser(owner)
     }
     // Their workout in progress is theirs alone and can never be finished now.
     useWorkoutSession.getState().cancelSession()
@@ -287,7 +289,7 @@ export default function SettingsScreen() {
 
           {/* With a cloud offered, moving between it and an own server stays on this page: one tap
               and one confirm. Without it the server is a line that opens its own page. */}
-          {cloudOffered ? <ServerSection /> : (
+          {cloudOffered || demo ? <ServerSection /> : (
             <SettingsGroup title={t('settings.server.title')}>
               <SettingsRow
                 label={host}
@@ -311,7 +313,7 @@ export default function SettingsScreen() {
               chevron
             />
             <SettingsRow label={t('settings.credits.title')} divider chevron href="/settings/credits" onPress={() => router.push('/settings/credits')} />
-            <SettingsRow label="Lyftr" value={appConfig.expo.version} divider />
+            <SettingsRow label="Lyftr" value={appVersion(serverInfo?.version) ?? t('settings.about.devVersion')} divider />
           </SettingsGroup>
 
           <View className="items-center gap-2">

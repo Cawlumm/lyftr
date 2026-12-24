@@ -3,8 +3,9 @@
 
 export type CaseFile<I, A> = { rule: string; cases: { name: string; input: I; answer: A }[] }
 
-// Numbers may differ by 0.001. Order, keys and everything else may not.
-const TOLERANCE = 0.001
+// Numbers may differ by no more than the last bits of a float, so a rule that hands back the wrong
+// one of two nearly equal weights still fails. Order, keys and everything else may not differ.
+const TOLERANCE = 1e-9
 
 /** Where the two differ, or null. */
 export function difference(got: unknown, want: unknown, path = 'answer'): string | null {

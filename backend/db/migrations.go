@@ -272,6 +272,7 @@ func alterMigrations() {
 	setClientIDMigration()
 	devicePreferencesMigration()
 	programRemovalMigration()
+	uidMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync

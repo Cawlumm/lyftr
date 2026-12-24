@@ -53,7 +53,8 @@ export interface OutboxStore<E extends types.OutboxEntryBase> {
   // Resolves only after the entry is in storage; rejects (and changes nothing) if the write fails.
   enqueue: (entry: E) => Promise<void>
   remove: (clientId: string) => Promise<void>
-  removeForUser: (userId: number) => Promise<void>
+  /** Drops what belongs to one account on one server: ids repeat from server to server. */
+  removeForUser: (owner: types.SessionOwner) => Promise<void>
   // One send of one entry. The result is recorded here (sent removes, a refusal marks the
   // entry, silence or 401 leaves it pending); the caller decides what to show. A second call
   // for an entry already in flight shares that request instead of sending twice.
@@ -237,7 +238,7 @@ export function createOutbox<E extends types.OutboxEntryBase>(
 
       remove: (clientId) => mutate(all => all.filter(e => e.client_id !== clientId)),
 
-      removeForUser: (userId) => mutate(all => all.filter(e => e.user_id !== userId)),
+      removeForUser: (owner) => mutate(all => all.filter(e => e.user_id !== owner.user_id || e.server_url !== owner.server_url)),
 
       attempt: (clientId) => {
         const running = inflight.get(clientId)

@@ -14,10 +14,22 @@ export function useSignOut() {
   const { waiting, needsFix } = useUploadCounts()
   const live = useWorkoutSession((s) => !!s.session)
   const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  // A sign-out that fails says so in the sheet, where the retry is under the finger.
+  const leave = () => {
+    setOpen(false)
+    setFailed(false)
+    void logout().catch(() => {
+      setFailed(true)
+      setOpen(true)
+    })
+  }
 
   const request = () => {
+    setFailed(false)
     if (waiting + needsFix > 0 || live) setOpen(true)
-    else void logout()
+    else leave()
   }
 
   const outbox = waiting > 0 ? t('outbox.signOutMessage', { count: waiting }) : needsFix > 0 ? t('outbox.signOutFixMessage', { count: needsFix }) : ''
@@ -31,7 +43,8 @@ export function useSignOut() {
       message={message}
       confirmLabel={t('outbox.signOutConfirm')}
       cancelLabel={t('outbox.signOutCancel')}
-      onConfirm={() => { setOpen(false); void logout() }}
+      error={failed ? t('settings.hosting.failed') : undefined}
+      onConfirm={leave}
       onCancel={() => setOpen(false)}
     />
   )
