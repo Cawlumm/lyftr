@@ -28,7 +28,9 @@ The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone bac
 
 - A screen asks `phoneOffered` (`lib/lyftr.ts`, false with the switch unset) for what the phone way adds before anyone is signed in or to everybody, and `useOnPhone()` (`lib/onPhone.ts`) for what a person on the phone sees instead.
 - An entry still in an outbox is "not saved yet" on the phone, never "uploading": `useQueuedWords` has the words.
-- Welcome's phone way is `auth/PhoneEntry.tsx` (the web's copy is empty, to keep it out of that bundle). "Connect my own server" leaves the phone, keeping its data, and Welcome opens "Welcome back"; only the person's own press goes to the sign-in.
+- What can only show on the phone has an empty `.web.tsx` twin, to keep it out of that bundle (`phoneWeb.guard.test.ts`). Its strings are in the one catalogue, which the web carries whole.
+- "Connect my own server" leaves the phone, keeping its data, once its question has closed, and Welcome opens "Welcome back"; only the person's own press goes to the sign-in.
+- The phone's own errors carry `response.phone`, so that nothing speaks of a server (`apiErrorMessage`, `starterPlanFailure`).
 - Saving, loading and deleting the data is `lib/backupFiles.ts`: null until that slice, and every row that would offer one is absent.
 - A sign-in's answer is dropped when the server's address changed while it was on its way (`stores/auth.ts`).
 

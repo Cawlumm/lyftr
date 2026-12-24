@@ -44,6 +44,7 @@ function NameField({ value, onChange, onSubmit, placeholder }: { value: string; 
 export default function ChangeNameScreen() {
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
+  const onPhone = useOnPhone()
   const settings = useSettingsStore((s) => s.settings)
   const updateSettings = useSettingsStore((s) => s.update)
 
@@ -73,7 +74,7 @@ export default function ChangeNameScreen() {
       <NameField
         value={name}
         onChange={setName}
-        placeholder={displayName('', user?.email)}
+        placeholder={onPhone ? '' : displayName('', user?.email)}
         onSubmit={() => { if (!save.busy && changed) void save.run() }}
       />
     </FormPage>

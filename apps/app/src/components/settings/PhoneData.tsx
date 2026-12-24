@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { takeConnectWish, wishToConnect } from '../../lib/connectWish'
@@ -12,20 +12,20 @@ export function PhoneData({ title }: { title?: string }) {
   const { t } = useTranslation()
   const logout = useAuthStore((s) => s.logout)
   const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const confirmed = useRef(false)
 
-  const connect = async () => {
-    setBusy(true)
-    setFailed(false)
+  // Leaving waits until the question has gone: Welcome opens a sheet of its own on arrival, and one
+  // opened over a sheet still closing is lost on an iPhone.
+  const connect = () => {
+    if (!confirmed.current) return
+    confirmed.current = false
     wishToConnect()
-    try {
-      await logout()
-    } catch {
+    logout().catch(() => {
       takeConnectWish()
       setFailed(true)
-    }
-    setBusy(false)
+      setAsking(true)
+    })
   }
 
   return (
@@ -49,10 +49,10 @@ export function PhoneData({ title }: { title?: string }) {
         message={t('settings.phone.connectMessage')}
         confirmLabel={t('settings.phone.connectConfirm')}
         cancelLabel={t('common.cancel')}
-        busy={busy}
         error={failed ? t('auth.welcome.startFailed') : undefined}
-        onConfirm={() => { void connect() }}
+        onConfirm={() => { confirmed.current = true; setAsking(false) }}
         onCancel={() => setAsking(false)}
+        onClosed={connect}
       />
     </SettingsGroup>
   )

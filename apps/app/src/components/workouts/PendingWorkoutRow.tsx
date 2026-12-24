@@ -7,7 +7,7 @@ import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
 import { WallBar } from '../train/WallBar'
 import { GUTTER } from '../ui/ContentColumn'
 import { useServerInfo, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
-import { outboxReason, pendingAsWorkout, waitsElsewhere, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
+import { outboxReason, pendingAsWorkout, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useQueuedWords } from '../../lib/onPhone'
 
@@ -53,7 +53,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
   const explanation = rejected
     ? outboxReason(entry)
     : elsewhere
-      ? waitsElsewhere(entry.server_url)
+      ? words.elsewhere(entry.server_url).why
       : waitsForUpdate
         ? t('outbox.oldServer')
         : null
@@ -65,7 +65,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
   ]
 
   const row = rowOfWorkout(workout)
-  const statusLabel = rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : words.badge
+  const statusLabel = rejected ? t('outbox.needsFix') : elsewhere ? words.elsewhere(entry.server_url).badge : words.badge
 
   return (
     <View className="gap-2">

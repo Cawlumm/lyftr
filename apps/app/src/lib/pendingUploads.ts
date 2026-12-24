@@ -49,10 +49,6 @@ export function useUploadCounts() {
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)
 
-/** What a waiting entry of another owner says it waits for. */
-export const waitsElsewhere = (url: string): string =>
-  url === PHONE_OWNER.server_url ? i18n.t('outbox.waitsForPhone') : i18n.t('outbox.willUploadTo', { host: serverHost(url) })
-
 export const serverHost = (url: string): string => {
   if (!url) return i18n.t('outbox.defaultServer')
   try { return new URL(url).host || url } catch { return url }

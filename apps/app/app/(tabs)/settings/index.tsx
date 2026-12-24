@@ -192,7 +192,8 @@ export default function SettingsScreen() {
           <View className={column}>
           <View>
             <View className="flex-row items-center gap-3.5 pb-2">
-              <NamePlate name={name} size={64} />
+              {/* With no name the stand-in word would give the plate its letter: the app's own stands there. */}
+              <NamePlate name={onPhone && !settings.display_name ? t('auth.welcome.logoLabel') : name} size={64} />
               <View className="min-w-0 flex-1">
                 <AppText variant="title" numberOfLines={2}>{t('settings.title')}</AppText>
                 <Muted>{t(onPhone ? 'settings.phone.since' : 'settings.account.since', { when: memberSince(user?.created_at) })}</Muted>

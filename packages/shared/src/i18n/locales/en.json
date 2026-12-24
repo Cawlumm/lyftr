@@ -422,9 +422,9 @@
       "load": "Load a backup",
       "loadSub": "Adds what is missing. Nothing is deleted",
       "connect": "Connect my own server",
-      "connectSub": "Your data on this phone stays on this phone. Moving it to your server comes in the next version.",
+      "connectSub": "For people who run Lyftr at home.",
       "connectTitle": "Connect your own server?",
-      "connectMessage": "Your data on this phone stays on this phone. Moving it to your server comes in the next version. You can come back to it from the first screen.",
+      "connectMessage": "Your data on this phone stays on this phone.",
       "connectConfirm": "Connect",
       "erase": "Delete everything on this phone"
     }
@@ -792,7 +792,11 @@
       "loadFailed": "Couldn't load this list.",
       "unreadable": "The server sent something we could not read."
     },
-    "unknown": "The server didn't say what went wrong."
+    "unknown": "The server didn't say what went wrong.",
+    "phone": {
+      "failed": "Something went wrong on this phone. Try again.",
+      "noPlan": "No plan fits these answers. Change them, or continue without a plan."
+    }
   },
   "server": {
     "insecureWarning": "Not encrypted — anyone on this network can read your login and stay signed in as you. Use https:// if you can.",
@@ -2436,7 +2440,11 @@
     "phoneRejectedWorkout": "This workout could not be saved.",
     "phoneRejectedFood": "This food entry could not be saved.",
     "phoneRejectedWeight": "This weigh-in could not be saved.",
-    "waitsForPhone": "This belongs to the data on this phone. Go back to it to save it."
+    "waitsForPhone": "This belongs to the data on this phone. Go back to it to save it.",
+    "onPhone": "On this phone",
+    "editsNotSaved": "Not saved yet. What you changed will be tried again.",
+    "editsAtRisk": "Not saved yet. Leave the app open until it is saved.",
+    "editRefused": "That was not saved. Nothing was changed."
   },
   "unitQuestion": {
     "title": "Do you lift in kg or lb?",
@@ -2601,7 +2609,7 @@
       "weights": "The plan has no weights. You choose them.",
       "nextTitle": "Your next weights",
       "suggest": "After a workout from your plan, sets where you lifted more than planned, or the same weight for more reps, are suggested for next time.",
-      "accept": "Your plan changes only when you accept a suggestion. A suggestion never lowers it.",
+      "accept": "Your plan changes only when you accept a suggestion or change it yourself. A suggestion never lowers it.",
       "lastTime": "When the plan names no weight, a set starts with what you lifted last time.",
       "goodTitle": "Good to know",
       "advice": "This is general information, not medical advice. If something hurts, stop and ask a doctor or a coach."

@@ -447,9 +447,9 @@
       "load": "Cargar una copia de seguridad",
       "loadSub": "Añade lo que falta. No se borra nada",
       "connect": "Conectar mi propio servidor",
-      "connectSub": "Los datos de este teléfono se quedan en este teléfono. Pasarlos a tu servidor llegará en la próxima versión.",
+      "connectSub": "Para quienes tienen Lyftr en su casa.",
       "connectTitle": "¿Conectar tu propio servidor?",
-      "connectMessage": "Los datos de este teléfono se quedan en este teléfono. Pasarlos a tu servidor llegará en la próxima versión. Puedes volver a ellos desde la primera pantalla.",
+      "connectMessage": "Los datos de este teléfono se quedan en este teléfono.",
       "connectConfirm": "Conectar",
       "erase": "Borrar todo lo de este teléfono"
     }
@@ -822,7 +822,11 @@
       "loadFailed": "No se pudo cargar esta lista.",
       "unreadable": "El servidor envió algo que no pudimos leer."
     },
-    "unknown": "El servidor no indicó qué salió mal."
+    "unknown": "El servidor no indicó qué salió mal.",
+    "phone": {
+      "failed": "Algo ha fallado en este teléfono. Inténtalo de nuevo.",
+      "noPlan": "Ningún plan encaja con estas respuestas. Cámbialas o sigue sin plan."
+    }
   },
   "server": {
     "insecureWarning": "Sin cifrar — cualquiera en esta red puede leer tu inicio de sesión y mantener la sesión abierta como si fuera tú. Usa https:// si puedes.",
@@ -2529,7 +2533,11 @@
     "phoneRejectedWorkout": "No se pudo guardar este entreno.",
     "phoneRejectedFood": "No se pudo guardar esta comida.",
     "phoneRejectedWeight": "No se pudo guardar este peso.",
-    "waitsForPhone": "Pertenece a los datos de este teléfono. Vuelve a ellos para guardarlo."
+    "waitsForPhone": "Pertenece a los datos de este teléfono. Vuelve a ellos para guardarlo.",
+    "onPhone": "En este teléfono",
+    "editsNotSaved": "Aún sin guardar. Se volverá a intentar con lo que cambiaste.",
+    "editsAtRisk": "Aún sin guardar. Deja la app abierta hasta que se guarde.",
+    "editRefused": "No se ha guardado. No se ha cambiado nada."
   },
   "unitQuestion": {
     "title": "¿Entrenas en kg o en lb?",
@@ -2693,7 +2701,7 @@
       "ownEquipment": "Tu equipo"
     },
     "how": {
-      "title": "Cómo calcula Lyftr",
+      "title": "Cómo hace Lyftr los cálculos",
       "planTitle": "Tu plan",
       "answers": "Se crea con tus respuestas: tu objetivo, cuántos días a la semana entrenas, si has entrenado antes y dónde entrenas.",
       "days": "Tiene un entreno por cada día a la semana que elegiste y solo usa ejercicios que puedes hacer con tu equipo.",
@@ -2701,7 +2709,7 @@
       "weights": "El plan no trae pesos. Los eliges tú.",
       "nextTitle": "Tus próximos pesos",
       "suggest": "Después de un entreno de tu plan, las series en las que levantaste más de lo previsto, o el mismo peso con más repeticiones, se proponen para la próxima vez.",
-      "accept": "Tu plan solo cambia cuando aceptas una propuesta. Una propuesta nunca lo baja.",
+      "accept": "Tu plan solo cambia cuando aceptas una propuesta o lo cambias tú. Una propuesta nunca lo baja.",
       "lastTime": "Si el plan no indica peso, la serie empieza con lo que levantaste la última vez.",
       "goodTitle": "Conviene saber",
       "advice": "Es información general, no consejo médico. Si algo te duele, para y consulta a un médico o a un entrenador."

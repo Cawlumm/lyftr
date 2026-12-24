@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { router } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from '@lyftr/shared'
 import { SettingsPage } from '../settings/SettingsPage'
 import { AppText, SettingsGroup } from '../ui'
@@ -15,6 +16,7 @@ const PARTS = [
 
 export function HowItWorks() {
   const { t } = useTranslation()
+  const { bottom } = useSafeAreaInsets()
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
   return (
     <SettingsPage title={t('onboarding.how.title')} back={{ onPress: back, label: t('common.goBack') }}>
@@ -25,6 +27,8 @@ export function HowItWorks() {
           </View>
         </SettingsGroup>
       ))}
+      {/* The page stands outside the tabs, so nothing else keeps it off the bottom edge. */}
+      <View testID="how-foot" style={{ height: bottom }} />
     </SettingsPage>
   )
 }

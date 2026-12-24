@@ -298,7 +298,7 @@ export default function Weight() {
   const figures = empty ? top : (
     <View>
       {top}
-      {pending ? <WeightNote icon={CloudOff} title={t('weight.page.waits')} text={t('weight.page.waitsSub')} /> : null}
+      {pending ? <WeightNote icon={CloudOff} title={words.weighIn} text={words.weighInSub} /> : null}
       {failed ? <WeightNote title={t('weight.page.missing')} text={t('weight.page.missingSub')} action={{ label: t('common.tryAgain'), onPress: retryAll }} /> : null}
       {change != null ? (
         <View className="mt-4 items-center">

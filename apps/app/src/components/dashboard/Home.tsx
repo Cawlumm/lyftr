@@ -36,7 +36,7 @@ import { useBuildPlan } from './useBuildPlan'
 import { hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
-import { useQueuedWords } from '../../lib/onPhone'
+import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
 import { SampleLine } from './SampleLine'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
@@ -137,6 +137,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
 export function Home() {
   const { t } = useTranslation()
   const words = useQueuedWords()
+  const onPhone = useOnPhone()
   const { accent, colors } = useTheme()
   const data = useHomeData()
   const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
@@ -219,7 +220,7 @@ export function Home() {
           title={t('home.loadFailed')}
           message={uiMessage(data.error)}
           onRetry={data.retry}
-          secondary={<Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
+          secondary={onPhone ? undefined : <Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
         />
       </Screen>
     )

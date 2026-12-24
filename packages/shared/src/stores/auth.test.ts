@@ -274,6 +274,18 @@ describe('auth store: a sign-in answer after the server was changed', () => {
     expect(await t.storage.get(STORAGE_KEYS.access)).toBeNull()
   })
 
+  it('leaves a newer session alone', async () => {
+    const t = late('login')
+    t.move()
+    // Signed in at the new address while the old answer is still on its way.
+    await t.storage.set(STORAGE_KEYS.access, 'newer')
+    await t.storage.set(STORAGE_KEYS.user, '{"id":2}')
+    t.answer()
+    await t.done
+    expect(await t.storage.get(STORAGE_KEYS.access)).toBe('newer')
+    expect(await t.storage.get(STORAGE_KEYS.user)).toBe('{"id":2}')
+  })
+
   it('lands as ever while the address stays', async () => {
     const t = late('login')
     t.answer()

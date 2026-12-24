@@ -8,7 +8,7 @@ import { PRESS } from '../ui/interaction'
 import { withdraw } from '../../lib/addFood'
 import { WeightEntryRow } from '../weight/WeightEntryRow'
 import { useServerInfo, useLogOutbox, useSettingsStore } from '../../lib/lyftr'
-import { outboxReason, pendingAsFoodLog, pendingAsWeightLog, waitsElsewhere, useCurrentServerUrl } from '../../lib/pendingUploads'
+import { outboxReason, pendingAsFoodLog, pendingAsWeightLog, useCurrentServerUrl } from '../../lib/pendingUploads'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useQueuedWords } from '../../lib/onPhone'
 
@@ -53,7 +53,7 @@ export function PendingLogRow({ entry, onEdit }: Props) {
   const explanation = rejected
     ? outboxReason(entry)
     : elsewhere
-      ? waitsElsewhere(entry.server_url)
+      ? words.elsewhere(entry.server_url).why
       : waitsForUpdate
         ? t('outbox.oldServer')
         : null
@@ -66,7 +66,7 @@ export function PendingLogRow({ entry, onEdit }: Props) {
 
   const status: UploadStatus = {
     kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending',
-    label: rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : words.badge,
+    label: rejected ? t('outbox.needsFix') : elsewhere ? words.elsewhere(entry.server_url).badge : words.badge,
     onPress: () => setMenuOpen(true),
   }
 

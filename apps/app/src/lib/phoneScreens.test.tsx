@@ -1,7 +1,14 @@
 import '../testing/phoneSwitchOn'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { i18n } from '@lyftr/shared'
+import { apiErrorMessage, i18n } from '@lyftr/shared'
+import { phoneError } from '@lyftr/shared/src/backend'
+import { PhoneDataError } from '@lyftr/shared/src/phone/errors'
+import { client } from './lyftr'
+import { starterPlanFailure } from './starterPlanFailure'
+import { EditBanners } from '../components/train/EditNotices'
+import { PendingWorkoutRow } from '../components/workouts/PendingWorkoutRow'
+import NamePage from '../../app/(tabs)/settings/name'
 import { storage } from './storage'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox } from './lyftr'
 import { takeConnectWish } from './connectWish'
@@ -18,9 +25,12 @@ jest.mock('expo-router', () => {
   return {
     router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: () => false },
     Redirect: () => null,
+    usePreventRemove: () => {},
+    useIsFocused: () => true,
     useFocusEffect: (effect: () => void) => useEffect(() => effect(), [effect]),
   }
 })
+let mockBottom = 0
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('expo-secure-store', () => {
   const m = new Map<string, string>()
@@ -32,7 +42,7 @@ jest.mock('expo-secure-store', () => {
 })
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native')
-  return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: View }
+  return { useSafeAreaInsets: () => ({ top: 0, bottom: mockBottom, left: 0, right: 0 }), SafeAreaView: View }
 })
 jest.mock('../phone', () => ({ phone: { find: jest.fn(async () => null), start: jest.fn(), rest: jest.fn(async () => {}), erase: jest.fn(), backend: jest.fn(), info: {} } }))
 
@@ -78,9 +88,12 @@ describe('Settings on the phone', () => {
     await render(<Settings />)
     expect(screen.getByText('On this phone since December 2026')).toBeTruthy()
     expect(screen.getByText('Not set')).toBeTruthy()
+    // The plate beside it is the app's letter, not the first of a stand-in word.
+    expect(screen.getByText('L', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.queryByText('T', { includeHiddenElements: true })).toBeNull()
     expect(screen.getByText('Kept on this phone.')).toBeTruthy()
     expect(screen.getByText('Connect my own server')).toBeTruthy()
-    expect(screen.getByText('Your data on this phone stays on this phone. Moving it to your server comes in the next version.')).toBeTruthy()
+    expect(screen.getByText('For people who run Lyftr at home.')).toBeTruthy()
     for (const words of ['Email', 'Password', 'Sign out', 'Delete account', 'Server', 'Save a backup', 'Load a backup', 'Delete everything on this phone']) {
       expect(screen.queryByText(words)).toBeNull()
     }
@@ -91,8 +104,14 @@ describe('Settings on the phone', () => {
     await onThePhone()
     await render(<Settings />)
     await act(async () => { await fireEvent.press(screen.getByText('Connect my own server')) })
+    phone().rest.mockClear()
+    expect(screen.getByText('Your data on this phone stays on this phone.')).toBeTruthy()
+    expect(screen.queryByText(/next version/i)).toBeNull()
     await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Connect' })) })
-    expect(phone().rest).toHaveBeenCalled()
+    // The question goes first: a second sheet opened over a closing one is lost on an iPhone.
+    expect(phone().rest).not.toHaveBeenCalled()
+    await waitFor(() => expect(phone().rest).toHaveBeenCalled(), { timeout: 3000 })
+    expect(screen.queryByText('Connect your own server?')).toBeNull()
     expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, phoneData: true })
     expect(takeConnectWish()).toBe(true)
   })
@@ -154,4 +173,67 @@ it('no picture is asked of the phone as if it were a server', async () => {
   await onThePhone()
   await render(<ExerciseImage url="/api/v1/media/exercises/1.jpg" />)
   expect(JSON.stringify(screen.toJSON())).not.toContain('media')
+})
+
+it('How it works keeps clear of the bottom edge', async () => {
+  mockBottom = 34
+  await render(<HowItWorks />)
+  expect(screen.getByTestId('how-foot').props.style).toMatchObject({ height: 34 })
+  mockBottom = 0
+})
+
+it('the name field offers no stand-in word on the phone', async () => {
+  await onThePhone()
+  await render(<NamePage />)
+  expect(screen.queryByPlaceholderText('there')).toBeNull()
+})
+
+describe('words for what waits and what fails', () => {
+  const entry = (url: string) => ({ kind: 'workout.create', client_id: 'w', user_id: 1, server_url: url, state: 'pending', attempts: 0, queued_at: '2026-12-21T17:00:00Z', session: { name: 'Legs', exercises: [] }, payload: { name: 'Legs', started_at: '2026-12-21T17:00:00Z', exercises: [] } }) as never
+
+  it('a phone entry seen from a server is the phone\'s, not another server\'s', async () => {
+    await act(async () => { useAuthStore.setState({ user: { id: 1, email: 'a@b.c' } as never, isAuthenticated: true, place: 'server' }) })
+    await render(<PendingWorkoutRow entry={entry('phone')} unit="lb" width={360} />)
+    expect(screen.getByText('On this phone', { includeHiddenElements: true })).toBeTruthy()
+    expect(screen.queryByText('Other server', { includeHiddenElements: true })).toBeNull()
+  })
+
+  it('a change that waits or is refused on the phone names no server and no signal', async () => {
+    await onThePhone()
+    const edits = { failure: { edit: 'signal' }, waiting: true, saving: false, unsaved: false, retry: () => {}, dismiss: () => {}, discard: () => {} }
+    await render(<EditBanners edits={edits as never} waiting="Not sent yet." />)
+    expect(screen.getByText('That was not saved. Nothing was changed.')).toBeTruthy()
+    expect(screen.getByText('Not saved yet. What you changed will be tried again.')).toBeTruthy()
+    expect(screen.queryByText(/sent|signal/i)).toBeNull()
+  })
+
+  it('the phone\'s own failure does not speak of a server', () => {
+    expect(apiErrorMessage(phoneError(500, 'INTERNAL_ERROR'), 'x')).toBe('Something went wrong on this phone. Try again.')
+    expect(apiErrorMessage(new PhoneDataError('unreadable'), 'x')).toBe('Something went wrong on this phone. Try again.')
+    expect(starterPlanFailure(phoneError(422, 'STARTER_UNAVAILABLE'), 'x').message).not.toMatch(/server/i)
+    expect(apiErrorMessage({ response: { status: 500, data: { code: 'INTERNAL_ERROR' } } }, 'x')).toBe('Something went wrong on the server.')
+  })
+})
+
+// The answer of a sign-in is held against the server's address, which on the phone waits aside.
+describe('a sign-in while the address is moved', () => {
+  let answer: () => void
+  const deferred = () => {
+    client.api.defaults.adapter = ((config: unknown) => new Promise((resolve) => {
+      answer = () => resolve({ data: { data: { token: 't', refresh_token: 'r', user: { id: 5, email: 'a@b.c' } } }, status: 200, statusText: 'OK', headers: {}, config } as never)
+    })) as never
+  }
+  it.each([
+    ['another server chosen: dropped', async () => { await useServerStore.getState().setServerUrl('https://two.example.com') }, false],
+    ['the phone\'s address moved in: kept', async () => { useServerStore.getState().enterPhone() }, true],
+  ])('%s', async (_name, move, lands) => {
+    await act(async () => { await useAuthStore.getState().logout() })
+    await useServerStore.getState().setServerUrl('https://one.example.com')
+    deferred()
+    let done!: Promise<void>
+    await act(async () => { done = useAuthStore.getState().login('a@b.c', 'password123'); await new Promise((r) => setTimeout(r, 10)) })
+    await act(async () => { await move(); answer(); await done })
+    expect(useAuthStore.getState().isAuthenticated).toBe(lands)
+    await act(async () => { await useAuthStore.getState().logout() })
+  })
 })

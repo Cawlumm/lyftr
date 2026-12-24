@@ -103,7 +103,7 @@ function Page({ finish }: { finish: Finished }) {
             ) : null}
             {/* A first workout says the next one on its own card, and that it waits, under it. */}
             {!first && queued ? (
-              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{t(onPhone ? 'workouts.finished.notSaved' : 'workouts.finished.onPhone')}</AppText></View>
+              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{words.finished}</AppText></View>
             ) : !first && finish.nextDayName ? (
               <View testID="finish-next"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{nextWhen(next, todayStr(), finish.nextDayName, t)}</AppText></View>
             ) : null}

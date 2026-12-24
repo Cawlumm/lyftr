@@ -69,17 +69,28 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     server().leavePhone()
   }
 
+  // A start with a session never looks at the phone, so leaving the session does: Welcome offers
+  // the data that is there. Not waited for, and a phone that cannot answer offers nothing.
+  const lookForPhoneData = () => {
+    if (!onPhone) return
+    void inTime(onPhone.phone.find()).then((found) => {
+      if (useStore.getState().place === null) useStore.setState({ phoneData: !!found })
+    }).catch(() => {})
+  }
+
   // A server's account is never the phone's person: if the phone was entered while the answer was
   // on its way, it is left first. From the last check to the end nothing waits, so nothing gets in.
   const signIn = async (data: types.AuthResponse, justRegistered: boolean, sentTo: string) => {
     const moved = () => serverAddress() !== sentTo
-    if (!moved()) {
+    const wrote = !moved()
+    if (wrote) {
       await storage.set(STORAGE_KEYS.access, data.token)
       await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
       await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
     }
     if (moved()) {
-      await clearSession()
+      // Only what this call wrote: a sign-in made since keeps its session.
+      if (wrote && (await storage.get(STORAGE_KEYS.access)) === data.token) await clearSession()
       useStore.setState({ isLoading: false })
       return
     }
@@ -199,6 +210,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
       const refreshToken = await storage.get(STORAGE_KEYS.refresh)
       await clearSession()
       set({ user: null, isAuthenticated: false, justRegistered: false, error: null, place: null })
+      lookForPhoneData()
       if (refreshToken) {
         try {
           void Promise.resolve(client.authAPI.logout(refreshToken)).catch(() => {})
