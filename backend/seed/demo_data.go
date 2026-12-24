@@ -259,19 +259,22 @@ func seedProgram(q querier, userID int64) (int64, []heldDay, error) {
 	return programID, days, nil
 }
 
-// sessionDaysAgo lists the days trained, oldest first, counted back from today: four a week with
-// today among them, a few missed, and never all four in the week in progress, so there is one left.
+// sessionDaysAgo lists the days trained, oldest first, counted back from today: four a week, a few
+// missed, and never all four in the week in progress, so there is one left. The last one is
+// yesterday, so today's workout waits for the visitor. On a Monday it is today: yesterday belongs
+// to the week before, and this week's bar would be empty.
 func sessionDaysAgo(today time.Time) []int {
+	sinceMonday := (int(today.Weekday()) + 6) % 7
+	last := min(sinceMonday, 1)
 	missed := map[int]bool{17: true, 40: true, 51: true}
 	var ago []int
 	for week := demoWeeks - 1; week >= 0; week-- {
 		for _, d := range []int{5, 3, 2, 0} {
 			if n := week*7 + d; !missed[n] {
-				ago = append(ago, n)
+				ago = append(ago, n+last)
 			}
 		}
 	}
-	sinceMonday := (int(today.Weekday()) + 6) % 7
 	first := slices.IndexFunc(ago, func(n int) bool { return n <= sinceMonday })
 	if len(ago)-first >= demoDaysPerWeek {
 		ago = slices.Delete(ago, first, first+1)
