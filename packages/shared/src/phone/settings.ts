@@ -2,8 +2,7 @@ import './marker'
 import type { Backend } from '../backend'
 import type { User, UserSettings, UserSettingsPatch } from '../types'
 import { refusal, refuseAs } from './errors'
-import { trimSpace } from './goText'
-import { settingsRefusal } from './limits'
+import { normaliseSettings, settingsRefusal } from './limits'
 import type { PhoneContext } from './context'
 
 // The person and their settings. The rules are the server's (limits.ts); the defaults too, but for the four targets: a new phone has chosen
@@ -48,8 +47,8 @@ function checked(patch: UserSettingsPatch): Partial<UserSettings> {
     if (body[field] != null && !Number.isInteger(body[field])) throw refusal('NOT_A_NUMBER', { field })
   }
   refuseAs(settingsRefusal(body))
-  const sent = Object.fromEntries(KEPT.filter((k) => body[k] != null).map((k) => [k, body[k]])) as Partial<UserSettings>
-  if (sent.display_name !== undefined) sent.display_name = trimSpace(sent.display_name)
+  const stored = normaliseSettings(body)
+  const sent = Object.fromEntries(KEPT.filter((k) => stored[k] != null).map((k) => [k, stored[k]])) as Partial<UserSettings>
   // Kept as the server keeps plates: largest first, each size once.
   for (const key of ['plates_lbs', 'plates_kg'] as const) {
     const set = sent[key]

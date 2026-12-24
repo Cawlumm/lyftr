@@ -131,6 +131,15 @@ describe('a week on a new phone', () => {
     expect(made.name).toBe(plan.name)
   })
 
+  it('builds a new plan for the id of a deleted one, as the server does', async () => {
+    const { api } = await started()
+    const first = await api.programAPI.createStarter({ client_id: id(1), ...answers })
+    await api.programAPI.delete(first.id)
+    const next = await api.programAPI.createStarter({ client_id: id(1), ...answers })
+    expect(next.id).not.toBe(first.id)
+    expect(await api.programAPI.createStarter({ client_id: id(1), ...answers })).toEqual(next)
+  })
+
   it('refuses a starter plan as the server does', async () => {
     const { api } = await started()
     const make = (more: object) => refused(api.programAPI.createStarter({ client_id: id(1), ...answers, ...more }))
@@ -321,6 +330,27 @@ describe('weigh-ins', () => {
     }
     expect(await refused(api.weightAPI.log({ weight: 0 }))).toEqual({ status: 422, code: 'VALIDATION_FAILED' })
     expect(await refused(api.weightAPI.list({ to: 'x' }))).toEqual({ status: 400, code: 'INVALID_TO_DATE' })
+  })
+})
+
+describe('refusals of a part of a program', () => {
+  it('judges the body before the program, and says which rule it broke', async () => {
+    const { api } = await started()
+    const params = async (call: Promise<unknown>) => (await call.then(() => null, (e) => e)).response.data
+    for (const call of [
+      api.programAPI.addDay(1, { position: -1 }),
+      api.programAPI.orderDays(1, Array.from({ length: 501 }, (_, i) => i)),
+      api.programAPI.addExercises(1, 1, { exercises: [{ exercise_id: bench.n, rest_seconds: -1 }] }),
+      api.programAPI.updateExercise(1, 1, 1, { rest_seconds: 86401 }),
+      api.programAPI.orderExercises(1, 1, [{ id: 1, superset_group: 1000 }]),
+      api.workoutAPI.create({ name: '' }),
+    ]) {
+      const data = await params(call)
+      expect(data).toMatchObject({ code: 'VALIDATION_FAILED' })
+      expect(data.params.violations.length).toBeGreaterThan(0)
+    }
+    expect(await params(api.programAPI.addDay(1, { client_id: 'x' }))).toMatchObject({ code: 'INVALID_CLIENT_ID' })
+    expect(await params(api.programAPI.addDay(1, {}))).toMatchObject({ code: 'PROGRAM_NOT_FOUND' })
   })
 })
 
@@ -524,6 +554,10 @@ describe('a thousand workouts', () => {
       api.workoutAPI.list({ limit: 84 }), api.workoutAPI.summaries(), api.statsAPI.bests(), api.programAPI.list(),
     ]))
     expect(home).toHaveLength(84)
+    await time('- list 84', () => api.workoutAPI.list({ limit: 84 }))
+    await time('- summaries', () => api.workoutAPI.summaries())
+    await time('- bests', () => api.statsAPI.bests())
+    await time('- programs', () => api.programAPI.list())
     await time('one create from a program', () => api.workoutAPI.create(workout('new', NOW, [work(200)], {
       program_id: program.id, program_day_id: program.days[0].id,
     })))

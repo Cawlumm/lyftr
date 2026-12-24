@@ -14,8 +14,7 @@ import {
 } from './documents'
 import { refusal, refuseAs } from './errors'
 import { exerciseBook, type ExerciseBook } from './exercises'
-import { trimSpace } from './goText'
-import { addedSetRefusal, workoutInfoRefusal, workoutRefusal, workoutSetRefusal } from './limits'
+import { addedSetRefusal, normaliseWorkoutInfo, workoutInfoRefusal, workoutRefusal, workoutSetRefusal } from './limits'
 import { retire, retired } from './retired'
 import type { Doc, Reader, Writer } from './store'
 import { stageSuggestions } from './suggestions'
@@ -210,9 +209,10 @@ export function workoutApi(ctx: PhoneContext): Backend['workoutAPI'] {
       const answer = await ctx.write(async (tx) => {
         const doc = await found(tx, id)
         const startedAt = sentInstant(body.started_at)
+        const { name } = normaliseWorkoutInfo(body)
         const next = await save(tx, doc.uid, {
           ...doc.body,
-          ...(body.name != null && { name: trimSpace(body.name) }),
+          ...(name != null && { name }),
           ...(body.notes != null && { notes: body.notes }),
           ...(body.duration != null && { duration: body.duration }),
           ...(startedAt && {

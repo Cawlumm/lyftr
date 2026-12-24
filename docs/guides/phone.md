@@ -39,6 +39,10 @@ The client adds the offset, the diary day and the default lengths to a call befo
 - Store code is written against `driver.ts` and tested on real SQLite in Node (`testing/nodeDriver.ts`); the app's side is `apps/app/src/phone/expoDriver.ts`. `Store` does one job at a time, and everything one `write` touches is kept together or not at all.
 - The database's shape is `upgrades.ts`, append only, counted by `PRAGMA user_version`. A file that cannot be upgraded, or is newer than the app, is left as it is (`PhoneDataError`). `fixtures/v1.phonedb` is a version 1 file; never write it again.
 - The exercise list, `apps/app/assets/exercises.json`, is written by `apps/app/scripts/build-exercises.mjs`: no steps, no pictures. A number once given never changes.
+- An area of the backend is a file (`workouts.ts`, `programs.ts`, `weight.ts`, `history.ts`, `exercises.ts`, `settings.ts`). It reads, asks the rule files, and writes what they answer in one `write`.
+- `documents.ts` is how a workout and a program lie in the database: they name an exercise by its lasting id and are read back with it as it is now, so renaming or archiving rewrites nothing. Answers have the server's shape, its left-out zeros included.
+- Every workout is kept in memory (`workoutCache.ts`) until one is written. A write that does not go through the backend's context (loading a file) has to empty it.
+- Ids that must not make a row again after a removal are kept beside the documents (`retired.ts`); a backup has to carry them or say that it does not.
 - A call with no answer yet is in `NOT_ANSWERED` (`client.ts`) and refuses with 501, which an outbox keeps and tries again.
 
 ## Rules that exist twice

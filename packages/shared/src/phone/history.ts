@@ -5,13 +5,12 @@ import type { Backend } from '../backend'
 import { instantToDay } from '../utils/dateUtils'
 import { bestsOn } from './bests'
 import type { PhoneContext } from './context'
-import { isDay, loggedWorkouts, PHONE_USER_ID } from './documents'
+import { isDay, loggedWorkouts, PHONE_USER_ID, type PhoneWorkout } from './documents'
 import { refusal } from './errors'
 import { exerciseBook } from './exercises'
 import { exerciseProgress, exerciseSummary, exerciseWorkouts } from './exerciseHistory'
 import { lastTimes } from './lastTimes'
 import type { Reader } from './store'
-import type { PhoneWorkout } from './documents'
 
 type ExerciseReads = Pick<Backend['exerciseAPI'], 'lastSets' | 'getSummary' | 'getProgress' | 'getWorkouts'>
 

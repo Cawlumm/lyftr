@@ -12,7 +12,10 @@ import {
 } from './documents'
 import { refusal, refuseAs } from './errors'
 import { exerciseBook, type ExerciseBook } from './exercises'
-import { programRefusal, settingsRefusal, weightRefusal, type Refusal } from './limits'
+import {
+  addedDayRefusal, addedExercisesRefusal, programDayOrderRefusal, programExerciseOrderRefusal,
+  programExerciseRefusal, programRefusal, settingsRefusal, type Refusal,
+} from './limits'
 import {
   changeProgram, createProgram, programChangeAnswer, replaceProgram, unlinkDeletedProgram,
   type ChangeContext, type ProgramEdit,
@@ -153,7 +156,7 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
       const answers = sentBody(data)
       if (!answers.client_id) throw refusal('VALIDATION_FAILED')
       // The rules for an id and for gear, asked where they already stand.
-      refuseAs(weightRefusal({ weight: 1, client_id: answers.client_id }))
+      refuseAs(addedDayRefusal({ client_id: answers.client_id }))
       refuseAs(settingsRefusal({ equipment: answers.equipment ?? [] }))
       return ctx.write(async (tx) => {
         const book = await exerciseBook(ctx, tx)
@@ -182,24 +185,30 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
     },
 
     updateInfo: async (id, data) => part(id, { type: 'updateInfo', ...sentBody(data) }),
-    orderDays: async (id, ids) => part(id, { type: 'orderDays', ids: sentBody({ ids }).ids }),
-    addDay: async (id, data) => part(id, { type: 'addDay', data: sentBody(data) }),
+    orderDays: async (id, ids) => {
+      const body = sentBody({ ids })
+      return part(id, { type: 'orderDays', ids: body.ids }, () => programDayOrderRefusal(body))
+    },
+    addDay: async (id, data) => {
+      const body = sentBody(data)
+      return part(id, { type: 'addDay', data: body }, () => addedDayRefusal(body))
+    },
     updateDay: async (id, dayId, data) => part(id, { ...sentBody(data), type: 'updateDay', dayId }),
     removeDay: (id, dayId) => part(id, { type: 'removeDay', dayId }),
     restoreDay: (id, dayId) => part(id, { type: 'restoreDay', dayId }),
     addExercises: async (id, dayId, data) => {
       const body = sentBody(data)
-      return part(id, { type: 'addExercises', dayId, data: body }, (known) =>
-        (body.exercises ?? []).every((x: any) => known.has(x.exercise_id)) ? null : { status: 400, code: 'UNKNOWN_EXERCISES' })
+      return part(id, { type: 'addExercises', dayId, data: body }, (known) => addedExercisesRefusal(body, known))
     },
     updateExercise: async (id, dayId, rowId, data) => {
       const body = sentBody(data)
-      return part(id, { type: 'updateExercise', dayId, rowId, data: body }, (known) =>
-        body.exercise_id == null || known.has(body.exercise_id) ? null : { status: 400, code: 'UNKNOWN_EXERCISES' })
+      return part(id, { type: 'updateExercise', dayId, rowId, data: body }, (known) => programExerciseRefusal(body, known))
     },
     removeExercise: (id, dayId, rowId) => part(id, { type: 'removeExercise', dayId, rowId }),
     restoreExercise: (id, dayId, rowId) => part(id, { type: 'restoreExercise', dayId, rowId }),
-    orderExercises: async (id, dayId, exercises) =>
-      part(id, { type: 'orderExercises', dayId, exercises: sentBody({ exercises }).exercises }),
+    orderExercises: async (id, dayId, exercises) => {
+      const body = sentBody({ exercises })
+      return part(id, { type: 'orderExercises', dayId, exercises: body.exercises }, () => programExerciseOrderRefusal(body))
+    },
   }
 }

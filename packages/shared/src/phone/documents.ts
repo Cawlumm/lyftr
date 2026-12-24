@@ -111,8 +111,8 @@ export function storedWorkout(doc: Doc<WorkoutDoc>, book: ExerciseBook): PhoneWo
 
 /** Every workout as the rules take them. */
 export async function loggedWorkouts(ctx: PhoneContext, tx: Reader, book?: ExerciseBook): Promise<PhoneWorkout[]> {
-  const with_ = book ?? (await exerciseBook(ctx, tx))
-  return (await ctx.workouts(tx)).map((d) => storedWorkout(d, with_))
+  const known = book ?? (await exerciseBook(ctx, tx))
+  return (await ctx.workouts(tx)).map((d) => storedWorkout(d, known))
 }
 
 // The server leaves a zero and an empty text out of an answer.
