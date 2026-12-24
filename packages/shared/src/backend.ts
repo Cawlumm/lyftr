@@ -46,6 +46,10 @@ export interface PhoneBackup {
   markSaved(here?: boolean): Promise<void>
   /** Whether the last file is known to have been written. */
   lastSavedHere(): Promise<boolean>
+  /** Whether to say, quietly, that there is no recent file. */
+  due(): Promise<boolean>
+  /** "Not now": `due` answers no for a while. */
+  later(): Promise<void>
   /** When a file was last made here. */
   lastSaved(): Promise<string | null>
   /** Rejects with `backupReason` for a file that is not loaded; changes nothing. */

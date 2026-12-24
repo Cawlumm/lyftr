@@ -501,6 +501,31 @@ describe('what the preview says and what comes back', () => {
   })
 })
 
+describe('the reminder to save a file', () => {
+  const train = async (p: Phone, day: number, times = 1) => {
+    p.clock.at = `2026-03-${String(day).padStart(2, '0')}T12:00:00.000Z`
+    for (let i = 0; i < times; i++) await p.api.workoutAPI.create({ name: 'W', started_at: p.clock.at } as never)
+  }
+
+  it('waits for three workouts no file holds, and a month after a file or "Not now"', async () => {
+    const p = await started()
+    await train(p, 5, 2)
+    expect(await p.phone.backup.due()).toBe(false)
+    await train(p, 6)
+    expect(await p.phone.backup.due()).toBe(true)
+    await p.phone.backup.later()
+    expect(await p.phone.backup.due()).toBe(false)
+    p.clock.at = '2026-04-06T12:00:00.000Z'
+    expect(await p.phone.backup.due()).toBe(true)
+    await p.phone.backup.markSaved()
+    expect(await p.phone.backup.due()).toBe(false)
+    p.clock.at = '2026-05-10T12:00:00.000Z'
+    expect(await p.phone.backup.due()).toBe(false)
+    for (let i = 0; i < 3; i++) await p.api.workoutAPI.create({ name: 'W', started_at: p.clock.at } as never)
+    expect(await p.phone.backup.due()).toBe(true)
+  })
+})
+
 // An export a server wrote, from before rows had uids, and a row time as its database keeps it.
 const serverExport = JSON.stringify({
   schema_version: 1, exported_at: '2026-03-01T00:00:00Z', made_by: 'server', units: { weight: 'lb', distance: 'm', duration: 's' },

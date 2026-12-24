@@ -66,6 +66,12 @@
     }
   },
   "home": {
+    "backup": {
+      "title": "Your workouts are only on this phone.",
+      "text": "Save a file of them when you have a moment.",
+      "save": "Save a file",
+      "later": "Not now"
+    },
     "rack": {
       "doneUnsaved": "{{day}}, trained, {{sets}}, not saved yet"
     },

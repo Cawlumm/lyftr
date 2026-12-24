@@ -26,6 +26,11 @@ import { Store, type Reader, type StoreOptions, type Writer } from './store'
  *  use for it). */
 type When = 'later' | 'never'
 
+// The reminder to save a file: after this many workouts that no file holds, and not within this long
+// of a file or of "Not now".
+const ENOUGH_WORKOUTS = 3
+const QUIET_MS = 30 * 24 * 60 * 60 * 1000
+
 export const NOT_ANSWERED = {
   userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never' },
   exerciseAPI: {
@@ -199,6 +204,15 @@ export function createPhone({
       return !!at && at === (await tx.meta('last_backup_at'))
     }),
     lastSaved: () => held.read((tx) => tx.meta('last_backup_at')),
+    due: () => held.read(async (tx) => {
+      const later = await tx.meta('backup_later_at')
+      if (later && now().getTime() - Date.parse(later) < QUIET_MS) return false
+      const last = await tx.meta('last_backup_at')
+      if (last && now().getTime() - Date.parse(last) < QUIET_MS) return false
+      const since = (await tx.every()).filter((d) => d.kind === 'workout' && !d.deleted_at && (!last || d.edited_at > last))
+      return since.length >= ENOUGH_WORKOUTS
+    }),
+    later: () => held.write(async (tx) => { await present(tx); await tx.setMeta('backup_later_at', now().toISOString()) }),
     read: async (text) => {
       const contents = fromFile(text, theList())
       const counts: Record<string, number> = {}

@@ -66,6 +66,12 @@
     }
   },
   "home": {
+    "backup": {
+      "title": "Tus entrenamientos solo están en este teléfono.",
+      "text": "Guarda un archivo con ellos cuando tengas un momento.",
+      "save": "Guardar un archivo",
+      "later": "Ahora no"
+    },
     "rack": {
       "doneUnsaved": "{{day}}, entrenado, {{sets}}, aún sin guardar"
     },

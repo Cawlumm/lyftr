@@ -161,6 +161,9 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
     }
   }),
 
+  due: logged('reminder', async (): Promise<boolean> => device.backup.due()),
+  later: logged('reminder', async (): Promise<void> => device.backup.later()),
+
   trouble: () => device.backup.trouble(),
 
   /** All or nothing. `broken` puts a database that cannot be opened aside first; a failure after

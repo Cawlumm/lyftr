@@ -37,6 +37,7 @@ import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
 import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
+import { BackupReminder } from './BackupReminder'
 import { SampleLine } from './SampleLine'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
@@ -277,6 +278,7 @@ export function Home() {
   </LitLine>
           </View>
         ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
+      {onPhone ? <BackupReminder /> : null}
     </View>
   )
 

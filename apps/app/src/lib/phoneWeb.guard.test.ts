@@ -8,6 +8,7 @@ const PHONE_ONLY = [
   'src/components/auth/PhoneEntry.tsx',
   'src/components/dashboard/SampleLine.tsx',
   'src/components/onboarding/HowItWorks.tsx',
+  'src/components/dashboard/BackupReminder.tsx',
   'src/components/settings/PhoneData.tsx',
   'src/lib/phoneQueuedWords.ts',
 ]
