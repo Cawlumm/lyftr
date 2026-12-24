@@ -10,15 +10,16 @@ import type {
   AddProgramDayRequest, AddProgramExercisesRequest, Exercise, PlannedSet, ProgramChange, ProgramSet,
   UpdateProgramExerciseRequest,
 } from '../types'
+import { supersetsContiguous } from '../utils/supersets'
 import type { TrackingType } from '../utils/trackingType'
+import { trimSpace } from './goText'
+import { MAX_PROGRAM_ROWS } from './limits'
 import { programRound, type RoundWorkout } from './nextDay'
 import {
   dayView, lastRemovedFirst, putBack,
   type DayDoc, type ProgramDoc, type ProgramRow, type RemovedDay, type RemovedRow,
 } from './programDoc'
 
-/** Days, exercises and sets together (models.MaxProgramRows). */
-const MAX_PROGRAM_ROWS = 2000
 /** How long a removed row can be restored. It is cleared by the first change to its program after. */
 const REMOVED_ROW_DAYS = 30
 
@@ -102,17 +103,6 @@ function numberGroups(rows: ProgramRow[]): void {
       r.superset_group = numbers.get(g)!
     }
   }
-}
-
-/** Whether every label is one unbroken run of rows. */
-function contiguous(groups: (number | null)[]): boolean {
-  const seen = new Set<number>()
-  return groups.every((g, i) => {
-    if (g === null || (i > 0 && groups[i - 1] === g)) return true
-    if (seen.has(g)) return false
-    seen.add(g)
-    return true
-  })
 }
 
 function newSet(planned: PlannedSet, number: number, ctx: ChangeContext): ProgramSet {
@@ -253,7 +243,7 @@ function rejoin(rows: ProgramRow[], restored: number, mates: number[]): void {
   const back = (r: ProgramRow) => r.id === restored || mates.includes(r.id)
   if (!rows.some((r) => r.id !== restored && mates.includes(r.id))) return
   const groups = rows.map((r) => (back(r) ? label : r.superset_group))
-  if (contiguous(groups)) rows.forEach((r, i) => { r.superset_group = groups[i] })
+  if (supersetsContiguous(groups)) rows.forEach((r, i) => { r.superset_group = groups[i] })
 }
 
 /** Makes the exercise's sets the list given. A waiting suggestion survives only on unchanged targets. */
@@ -303,7 +293,7 @@ function carryOut(
 ): number[] {
   switch (edit.type) {
     case 'updateInfo': {
-      const name = edit.name?.trim()
+      const name = edit.name == null ? undefined : trimSpace(edit.name)
       if (name === '') throw phoneError(422, 'REQUIRED', { field: 'name' })
       program.name = name ?? program.name
       program.notes = edit.notes ?? program.notes
@@ -468,7 +458,7 @@ function carryOut(
         r.superset_group != null && !touched.has(r.superset_group)
           ? { ...r, superset_group: r.superset_group + 10_000 } : r))
       const rows = [...listed, ...rest]
-      if (!contiguous(rows.map((r) => r.superset_group))) throw phoneError(422, 'SUPERSET_NOT_CONTIGUOUS')
+      if (!supersetsContiguous(rows.map((r) => r.superset_group))) throw phoneError(422, 'SUPERSET_NOT_CONTIGUOUS')
       numberGroups(rows)
       day.exercises = rows
       return [day.id]

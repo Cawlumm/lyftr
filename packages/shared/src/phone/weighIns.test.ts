@@ -40,3 +40,16 @@ it('lists 90 unless asked and takes no more than 1000 at once', () => {
   expect(weighIns(rows, { limit: 1001 })).toHaveLength(90)
   expect(weighIns(rows, { limit: 1000 })).toHaveLength(1000)
 })
+
+// What the cases leave out: when a row was made, the clock, and a row from before rows had a day.
+it('keeps when a row was made, stamps a save with no time, and files an old row by its instant', () => {
+  const made: WeightLog = { id: 1, weight: 100, logged_at: '2026-01-01T08:00:00Z', logged_on: '2026-01-01', created_at: '2026-01-01T08:00:00Z' }
+  const over = logWeight([made], new Set(), { weight: 101 }, '2026-01-01', 2, NOW)
+  expect(over).toMatchObject({ log: { id: 1, created_at: '2026-01-01T08:00:00Z', logged_at: NOW } })
+  expect(updateWeight([made], 1, { weight: 101 }, '2026-01-01', NOW))
+    .toMatchObject({ log: { created_at: '2026-01-01T08:00:00Z', logged_at: NOW } })
+  expect(logWeight([], new Set(), { weight: 101 }, '2026-01-01', 2, NOW)).toMatchObject({ log: { id: 2, created_at: NOW } })
+  const old = { id: 3, weight: 90, logged_at: '2025-12-31T23:00:00Z' } as WeightLog
+  expect(weighIns([made, old], { to: '2025-12-31' })).toEqual([old])
+  expect(logWeight([old], new Set(), { weight: 91 }, '2025-12-31', 4, NOW)).toMatchObject({ log: { id: 3 } })
+})

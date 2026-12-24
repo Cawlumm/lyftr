@@ -133,6 +133,7 @@ type caseSeries struct {
 	Count      int            `json:"count"`
 	From       time.Time      `json:"from"`
 	EveryHours int            `json:"every_hours"`
+	Offset     *int           `json:"tz_offset_minutes"`
 	Sets       [][]HistorySet `json:"sets"`
 }
 
@@ -145,7 +146,7 @@ func (c caseSeries) workouts(e models.Exercise) []caseWorkout {
 			sets = append(sets, models.Set{ID: n*10 + int64(j), SetNumber: j + 1, Reps: s.Reps, Weight: s.Weight})
 		}
 		out = append(out, caseWorkout{Workout: models.Workout{
-			ID: n, Name: "Day", StartedAt: c.From.Add(time.Duration(i*c.EveryHours) * time.Hour),
+			ID: n, Name: "Day", StartedAt: c.From.Add(time.Duration(i*c.EveryHours) * time.Hour), TZOffsetMinutes: c.Offset,
 			Exercises: []models.WorkoutExercise{{ID: n, ExerciseID: e.ID, Exercise: e, Sets: sets}},
 		}})
 	}

@@ -66,8 +66,8 @@ func TestSharedCases_limits(t *testing.T) {
 		Code   string         `json:"code"`
 		Params map[string]any `json:"params,omitempty"`
 	}
-	// One database for all of them, and a new person each: no rule here looks at another's rows,
-	// and building the schema a case costs seconds in all.
+	// One database for all of them, and a new person each: building the schema a case costs seconds
+	// in all. Rows of earlier cases stay, so an id that must be unknown is far past them.
 	setupTestDB(t)
 	exec := func(query string, args ...any) int64 {
 		t.Helper()
@@ -128,6 +128,21 @@ func TestSharedCases_limits(t *testing.T) {
 			param("exId", block)
 		case "program":
 			pick(th.CreateProgram, th.UpdateProgram, func() int64 { return exec(`INSERT INTO programs (user_id, name) VALUES (?, 'p')`, uid) })
+		case "dayOrder", "dayAdd", "exercisesAdd", "exerciseUpdate", "exerciseOrder":
+			pid := exec(`INSERT INTO programs (user_id, name) VALUES (?, 'p')`, uid)
+			day := exec(`INSERT INTO program_days (program_id, order_index) VALUES (?, 0)`, pid)
+			row := exec(`INSERT INTO program_exercises (program_id, program_day_id, exercise_id) VALUES (?, ?, 1)`, pid, day)
+			param("id", pid)
+			if in.Kind != "dayOrder" && in.Kind != "dayAdd" {
+				param("dayId", day)
+			}
+			if in.Kind == "exerciseUpdate" {
+				param("exId", row)
+			}
+			handle = map[string]gin.HandlerFunc{
+				"dayOrder": th.OrderProgramDays, "dayAdd": th.AddProgramDay, "exercisesAdd": th.AddProgramExercises,
+				"exerciseUpdate": th.UpdateProgramExercise, "exerciseOrder": th.OrderProgramExercises,
+			}[in.Kind]
 		case "weight":
 			pick(th.LogWeight, th.UpdateWeightLog, func() int64 {
 				return exec(`INSERT INTO weight_logs (user_id, weight, logged_on) VALUES (?, 180, '2026-01-01')`, uid)
@@ -159,7 +174,6 @@ func TestSharedCases_limits(t *testing.T) {
 			t.Fatal(err)
 		}
 		got.Status = w.Code
-		delete(got.Params, "violations")
 		return &got
 	})
 }
