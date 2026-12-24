@@ -5,10 +5,11 @@ import type { WeightLog } from '../types'
 import { instantToDay } from '../utils/dateUtils'
 import { stampWeight } from '../utils/stamp'
 import type { PhoneContext } from './context'
-import { freeUid, isDay, PHONE_USER_ID, sentBody, sentInstant } from './documents'
+import { freeUid, sentBody, sentInstant } from './documents'
 import { refusal, refuseAs } from './errors'
-import { weightRefusal } from './limits'
+import { isDay, weightRefusal } from './limits'
 import { retire, retired } from './retired'
+import { PHONE_USER_ID } from './settings'
 import type { Doc, Reader, Writer } from './store'
 import { deleteWeight, logWeight, updateWeight, weighIns, weightStats, type SavedWeighIn, type WeighInRefusal } from './weighIns'
 
@@ -39,8 +40,10 @@ async function write(tx: Writer, docs: Doc<Body>[], saved: SavedWeighIn, clientI
   return asLog(doc)
 }
 
-const request = (data: unknown) => {
+// The call as it would arrive, refused as the server would; then its moment as it is stored.
+const request = (data: unknown, update = false) => {
   const body = sentBody(data)
+  refuseAs(weightRefusal(body, update))
   return { ...body, logged_at: sentInstant(body.logged_at) }
 }
 
@@ -58,7 +61,6 @@ export function weightApi(ctx: PhoneContext): Backend['weightAPI'] {
     }),
     log: async (data) => {
       const body = request(stampWeight(data))
-      refuseAs(weightRefusal(body))
       return ctx.write(async (tx) => {
         const { docs, logs } = await held(tx)
         const gone = new Set<string>()
@@ -69,8 +71,7 @@ export function weightApi(ctx: PhoneContext): Backend['weightAPI'] {
       })
     },
     update: async (id, data) => {
-      const body = request(stampWeight(data))
-      refuseAs(weightRefusal(body, true))
+      const body = request(stampWeight(data), true)
       return ctx.write(async (tx) => {
         const { docs, logs } = await held(tx)
         return write(tx, docs, accepted(updateWeight(logs, id, body, body.logged_on, ctx.now().toISOString())))

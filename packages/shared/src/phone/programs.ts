@@ -14,7 +14,7 @@ import { refusal, refuseAs } from './errors'
 import { exerciseBook, type ExerciseBook } from './exercises'
 import {
   addedDayRefusal, addedExercisesRefusal, programDayOrderRefusal, programExerciseOrderRefusal,
-  programExerciseRefusal, programRefusal, settingsRefusal, type Refusal,
+  programExerciseRefusal, programRefusal, starterRefusal, type Refusal,
 } from './limits'
 import {
   changeProgram, createProgram, programChangeAnswer, replaceProgram, unlinkDeletedProgram,
@@ -154,10 +154,7 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
 
     createStarter: async (data) => {
       const answers = sentBody(data)
-      if (!answers.client_id) throw refusal('VALIDATION_FAILED')
-      // The rules for an id and for gear, asked where they already stand.
-      refuseAs(addedDayRefusal({ client_id: answers.client_id }))
-      refuseAs(settingsRefusal({ equipment: answers.equipment ?? [] }))
+      refuseAs(starterRefusal(answers))
       return ctx.write(async (tx) => {
         const book = await exerciseBook(ctx, tx)
         const made = (await tx.list<StoredProgram>('program')).find((d) => d.body.client_id === answers.client_id)

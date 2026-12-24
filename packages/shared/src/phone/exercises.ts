@@ -77,7 +77,7 @@ function fromCatalogue(ctx: PhoneContext, e: CatalogExercise, override?: string)
       name,
       ...(name !== e.name ? { catalog_name: e.name } : {}),
       muscle_group: e.muscle_group,
-      secondary_muscles: e.secondary_muscles,
+      secondary_muscles: [...e.secondary_muscles],
       category: e.category,
       equipment: e.equipment,
       description: '',

@@ -3,17 +3,14 @@
 // means the same everywhere.
 import './marker'
 import type { Set as LoggedSet, Workout, WorkoutExercise } from '../types'
-import { addDays } from '../utils/dateUtils'
 import { uuidV4 } from '../utils/uuid'
 import type { PhoneContext } from './context'
-import { refusal } from './errors'
+import { PHONE_USER_ID } from './settings'
 import { exerciseBook, type ExerciseBook } from './exercises'
 import type { DayDoc, ProgramDoc, ProgramRow, RemovedDay, RemovedRow } from './programDoc'
 import type { Doc, Reader, Writer } from './store'
 import { workoutSummaries } from './summaries'
 import { utcInstant } from './workoutDocs'
-
-export const PHONE_USER_ID = 1
 
 /** A request as it would arrive at a server: what JSON leaves out is left out, NaN is null. */
 export const sentBody = <T>(data: T): any => JSON.parse(JSON.stringify(data ?? {}))
@@ -22,18 +19,10 @@ export const sentBody = <T>(data: T): any => JSON.parse(JSON.stringify(data ?? {
 export const nameHas = (name: string, q: string | undefined): boolean =>
   !q || workoutSummaries([{ id: 1, name, duration: 0, started_at: '2000-01-01T00:00:00Z', created_at: '', exercises: [] }], { q }).length > 0
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
-
-/** A calendar day as a query names it. */
-export const isDay = (v: string) => DAY.test(v) && addDays(v, 0) === v
-
-/** A sent moment as it is stored; none when the call sent none, or Go's zero, which is no time. */
-export function sentInstant(iso: string | null | undefined): string | undefined {
-  if (!iso || iso.startsWith('0001-01-01T00:00:00')) return undefined
-  // The server cannot read it either.
-  if (Number.isNaN(Date.parse(iso))) throw refusal('VALIDATION_FAILED')
-  return utcInstant(iso)
-}
+/** A sent moment as it is stored; none when the call sent none, or Go's zero, which is no time.
+ *  limits.ts has refused one that cannot be read. */
+export const sentInstant = (iso: string | null | undefined): string | undefined =>
+  !iso || iso.startsWith('0001-01-01T00:00:00') ? undefined : utcInstant(iso)
 
 /** The server's page sizes (controllers/entrance.go pageQuery). */
 export const pageSize = (limit: number | undefined, usual: number, most: number, over: number) =>
@@ -111,8 +100,9 @@ export function storedWorkout(doc: Doc<WorkoutDoc>, book: ExerciseBook): PhoneWo
 
 /** Every workout as the rules take them. */
 export async function loggedWorkouts(ctx: PhoneContext, tx: Reader, book?: ExerciseBook): Promise<PhoneWorkout[]> {
+  const docs = await ctx.workouts(tx)
   const known = book ?? (await exerciseBook(ctx, tx))
-  return (await ctx.workouts(tx)).map((d) => storedWorkout(d, known))
+  return ctx.kept(docs, () => docs.map((d) => storedWorkout(d, known)))
 }
 
 // The server leaves a zero and an empty text out of an answer.

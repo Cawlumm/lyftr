@@ -4,7 +4,7 @@ import { createClient } from '../client'
 import { i18n } from '../i18n'
 import type { StorageAdapter } from '../storage'
 import type { Exercise } from '../types'
-import { bounded, createPhone, type PhoneOptions } from './client'
+import { bounded, createPhone, NOT_ANSWERED, type PhoneOptions } from './client'
 import type { PhoneExercise } from './exercises'
 import { Store } from './store'
 import { catalogue } from './testing/catalogue'
@@ -166,6 +166,17 @@ describe('every call of the client', () => {
         const call = (api as unknown as Record<string, Record<string, () => Promise<unknown>>>)[group][name]
         expect(await refused(call())).toEqual({ status: 501, code: 'INTERNAL_ERROR', params: undefined })
       }
+    }
+  })
+
+  it('answers every call it says it does, and lists none as both answered and waiting', async () => {
+    const { api } = await started()
+    for (const path of answered) {
+      const [group, name] = path.split('.')
+      expect(Object.keys((NOT_ANSWERED as Record<string, object>)[group] ?? {})).not.toContain(name)
+      const call = (api as unknown as Record<string, Record<string, () => Promise<unknown>>>)[group][name]
+      const status = await call().then(() => 200, (e) => e.response?.status)
+      expect([path, status]).not.toEqual([path, 501])
     }
   })
 

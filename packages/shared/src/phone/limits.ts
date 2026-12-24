@@ -3,8 +3,8 @@
 // document kind, each answering null for accepted. The answers both must give are in
 // cases/limits.json: change a rule there first.
 //
-// Types are not checked here: the caller hands over the types of types.ts, whole numbers where the
-// server has them.
+// Numbers and times are checked as the server's decoder reads them; other types are the caller's, as
+// types.ts has them.
 
 import './marker'
 import type * as types from '../types'
@@ -84,10 +84,59 @@ const MAX_ADDED = 100
 
 const CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const clientId = (v: unknown): Refusal | null => (!v || CLIENT_ID.test(v as string) ? null : refuse(422, 'INVALID_CLIENT_ID'))
-const loggedOn = (v: unknown): Refusal | null =>
-  !v || (/^\d{4}-\d{2}-\d{2}$/.test(v as string) && addDays(v as string, 0) === v) ? null : refuse(400, 'INVALID_LOGGED_ON')
+/** A calendar day, YYYY-MM-DD, that there is. */
+export const isDay = (v: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v
+const loggedOn = (v: unknown): Refusal | null => (!v || isDay(v as string) ? null : refuse(400, 'INVALID_LOGGED_ON'))
 const unknownExercise = (ids: number[], known?: ReadonlySet<number>): Refusal | null =>
   known && ids.some((id) => !known.has(id)) ? refuse(400, 'UNKNOWN_EXERCISES') : null
+
+// The server cannot decode a body whose values are of another type, and says so before any rule is
+// asked: a number that is none (a whole one with a fraction too), a time without a zone.
+type Shape = 'whole' | 'number' | 'instant' | { each: Shape } | { [field: string]: Shape }
+
+const INSTANT = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/
+
+function unread(value: unknown, shape: Shape, field = ''): Refusal | null {
+  if (!given(value)) return null
+  if (shape === 'instant') {
+    const day = typeof value === 'string' ? INSTANT.exec(value)?.[1] : undefined
+    // Go's zero time is a time; a year under 100 is one addDays reads as this century's.
+    return day && (day === '0001-01-01' || isDay(day)) ? null : refuse(400, 'BODY_UNREADABLE')
+  }
+  if (shape === 'whole' || shape === 'number') {
+    const ok = typeof value === 'number' && (shape === 'whole' ? Number.isInteger(value) : Number.isFinite(value))
+    return ok ? null : refuse(400, 'NOT_A_NUMBER', { field })
+  }
+  const inside: [unknown, Shape, string][] = 'each' in shape
+    ? (Array.isArray(value) ? value : []).map((item) => [item, shape.each as Shape, field])
+    : Object.entries(shape).map(([key, s]) => [(value as Body)[key], s as Shape, field ? `${field}.${key}` : key])
+  for (const [item, s, path] of inside) {
+    const found = unread(item, s, path)
+    if (found) return found
+  }
+  return null
+}
+
+const SET_VALUES = { reps: 'whole', weight: 'number', duration: 'whole', distance: 'number', rpe: 'number' } satisfies Shape
+const TARGETS = {
+  target_reps: 'whole', target_weight: 'number', target_duration: 'whole', target_distance: 'number',
+} satisfies Shape
+const WORKOUT: Shape = {
+  duration: 'whole', started_at: 'instant', tz_offset_minutes: 'whole', program_id: 'whole', program_day_id: 'whole',
+  exercises: { each: {
+    exercise_id: 'whole', order_index: 'whole', rest_seconds: 'whole', superset_group: 'whole',
+    sets: { each: { ...SET_VALUES, set_number: 'whole', program_set_id: 'whole' } },
+  } },
+}
+const PROGRAM: Shape = { days: { each: { id: 'whole', exercises: { each: {
+  exercise_id: 'whole', rest_seconds: 'whole', superset_group: 'whole',
+  sets: { each: { ...TARGETS, set_number: 'whole' } },
+} } } } }
+const PATCH_SETS: Shape = { each: { ...TARGETS, id: 'whole' } }
+const FOOD: Shape = {
+  calories: 'number', protein: 'number', carbs: 'number', fat: 'number', fiber: 'number', servings: 'number',
+  serving_quantity: 'number', logged_at: 'instant', tz_offset_minutes: 'whole',
+}
 
 const labels = (items: unknown) => list(items).map((r) => r.superset_group)
 
@@ -109,6 +158,8 @@ const workoutFields = all(
 export function workoutRefusal(
   req: Body, { known, update }: { known?: ReadonlySet<number>; update?: boolean } = {},
 ): Refusal | null {
+  const bad = unread(req, WORKOUT)
+  if (bad) return bad
   const blocks = list(req.exercises)
   const violations = workoutFields(req)
   if (!supersetsContiguous(labels(blocks))) violations.push(broke('SUPERSET_NOT_CONTIGUOUS'))
@@ -131,7 +182,8 @@ const workoutInfo = all(sent('duration', gte(0), lte(604800)), sent('tz_offset_m
 
 /** PATCH workouts/:id. */
 export function workoutInfoRefusal(req: Body): Refusal | null {
-  const broken = invalid(workoutInfo(req))
+  const broken = unread(req, { duration: 'whole', started_at: 'instant', tz_offset_minutes: 'whole' })
+    ?? invalid(workoutInfo(req))
   if (broken) return broken
   if (given(req.name) && !normaliseWorkoutInfo(req).name) return refuse(422, 'REQUIRED', { field: 'name' })
   // A time sent as Go's zero is no time.
@@ -144,11 +196,12 @@ const setValues = [
 ]
 
 /** PATCH workouts/:id/sets/:setId. */
-export const workoutSetRefusal = (req: Body): Refusal | null => invalid(all(...setValues)(req))
+export const workoutSetRefusal = (req: Body): Refusal | null => unread(req, SET_VALUES) ?? invalid(all(...setValues)(req))
 
 /** POST workouts/:id/exercises/:exId/sets. `sets` is how many the workout has already. */
 export function addedSetRefusal(req: Body, sets = 0): Refusal | null {
-  return invalid(all(sent('set_number', gte(0)), ...setValues)(req))
+  return unread(req, { ...SET_VALUES, set_number: 'whole' })
+    ?? invalid(all(sent('set_number', gte(0)), ...setValues)(req))
     ?? clientId(req.client_id)
     ?? (sets >= MAX_WORKOUT_SETS ? refuse(422, 'TOO_MANY_WORKOUT_SETS', { max: MAX_WORKOUT_SETS }) : null)
 }
@@ -161,6 +214,8 @@ const programFields = all(
 
 /** POST and PUT programs. */
 export function programRefusal(req: Body, known?: ReadonlySet<number>): Refusal | null {
+  const bad = unread(req, PROGRAM)
+  if (bad) return bad
   const days = list(req.days)
   const blocks = days.flatMap((d) => list(d.exercises))
   const count = days.length + blocks.length + blocks.reduce((n, b) => n + list(b.sets).length, 0)
@@ -185,33 +240,38 @@ const restSeconds = sent('rest_seconds', gte(0), lte(86400))
 const position = sent('position', gte(0))
 
 /** PUT programs/:id/day-order. */
-export const programDayOrderRefusal = (req: Body): Refusal | null => invalid(all(rows('ids', MAX_LIST, () => []))(req))
+export const programDayOrderRefusal = (req: Body): Refusal | null =>
+  unread(req, { ids: { each: 'whole' } }) ?? invalid(all(rows('ids', MAX_LIST, () => []))(req))
 
 /** POST programs/:id/days. */
-export const addedDayRefusal = (req: Body): Refusal | null => invalid(all(position)(req)) ?? clientId(req.client_id)
+export const addedDayRefusal = (req: Body): Refusal | null =>
+  unread(req, { position: 'whole', copy_of: 'whole' }) ?? invalid(all(position)(req)) ?? clientId(req.client_id)
 
 /** POST programs/:id/days/:dayId/exercises. */
 export function addedExercisesRefusal(req: Body, known?: ReadonlySet<number>): Refusal | null {
   const exercises = rows('exercises', MAX_ADDED, all(number('exercise_id', required), restSeconds, patchSets))
   const items = list(req.exercises)
-  return invalid(all(position, exercises)(req))
+  return unread(req, { position: 'whole', exercises: { each: { exercise_id: 'whole', rest_seconds: 'whole', sets: PATCH_SETS } } })
+    ?? invalid(all(position, exercises)(req))
     ?? items.map((x) => clientId(x.client_id)).find((r) => r !== null)
     ?? unknownExercise(items.map((x) => x.exercise_id), known)
 }
 
 /** PATCH programs/:id/days/:dayId/exercises/:exId. */
 export function programExerciseRefusal(req: Body, known?: ReadonlySet<number>): Refusal | null {
-  return invalid(all(sent('exercise_id', gt(0)), restSeconds, patchSets)(req))
+  return unread(req, { exercise_id: 'whole', rest_seconds: 'whole', sets: PATCH_SETS })
+    ?? invalid(all(sent('exercise_id', gt(0)), restSeconds, patchSets)(req))
     ?? (given(req.exercise_id) ? unknownExercise([req.exercise_id as number], known) : null)
 }
 
 /** PUT programs/:id/days/:dayId/order. */
 export const programExerciseOrderRefusal = (req: Body): Refusal | null =>
-  invalid(all(rows('exercises', MAX_LIST, all(group)))(req))
+  unread(req, { exercises: { each: { id: 'whole', superset_group: 'whole' } } }) ?? invalid(all(rows('exercises', MAX_LIST, all(group)))(req))
 
 /** POST and PATCH weight; `update` for a PATCH, which reads no client id. */
 export function weightRefusal(req: Body, update = false): Refusal | null {
-  return invalid(all(number('weight', required, gt(0), lte(MAX_WEIGHT_LBS)))(req))
+  return unread(req, { weight: 'number', logged_at: 'instant' })
+    ?? invalid(all(number('weight', required, gt(0), lte(MAX_WEIGHT_LBS)))(req))
     ?? (update ? null : clientId(req.client_id))
     ?? loggedOn(req.logged_on)
 }
@@ -255,7 +315,8 @@ const foodFields = all(
 /** POST and PATCH food; `update` for a PATCH, which reads no client id. */
 export function foodRefusal(req: Body, update = false): Refusal | null {
   const food = trimmedFood(req) as Body
-  return invalid(foodFields(food))
+  return unread(food, FOOD)
+    ?? invalid(foodFields(food))
     ?? textRefusal(food, TEXTS)
     ?? (update ? null : clientId(food.client_id))
     ?? loggedOn(food.logged_on)
@@ -266,7 +327,7 @@ const savedFields = all(word('name', required), ...nutrients, ...servingFields)
 /** POST food/saved. It keeps no picture, so its address is not judged. */
 export function savedFoodRefusal(req: Body): Refusal | null {
   const food = trimmedFood(req) as Body
-  return invalid(savedFields(food)) ?? textRefusal(food, TEXTS.slice(0, 4))
+  return unread(food, FOOD) ?? invalid(savedFields(food)) ?? textRefusal(food, TEXTS.slice(0, 4))
 }
 
 const lower = (s: unknown) => trimSpace((s as string | undefined) ?? '').toLowerCase()
@@ -352,6 +413,28 @@ const settingsFields = all(
 /** The body of PUT settings as the server stores it. */
 export const normaliseSettings = <T extends Body>(req: T): T => trimmedName(req, 'display_name')
 
+/** Gear the list knows, each once. */
+const unknownGear = (v: unknown): Refusal | null => {
+  const equipment = list(v) as unknown as string[]
+  const known = equipment.every((e) => taxonomy.equipment.includes(e)) && new Set(equipment).size === equipment.length
+  return known ? null : refuse(422, 'INVALID_TAXONOMY', { field: 'equipment' })
+}
+
+const starterFields = all(
+  word('client_id', required),
+  choice('goal', 'build_muscle', 'get_stronger', 'lose_weight', 'stay_consistent'),
+  number('days_per_week', gte(2), lte(6)),
+  choice('experience', 'new', 'some', 'experienced'),
+  rows('equipment', 12, () => []),
+)
+
+/** POST programs/starter. */
+export const starterRefusal = (req: Body): Refusal | null =>
+  unread(req, { days_per_week: 'whole' })
+    ?? invalid(starterFields(req))
+    ?? clientId(req.client_id)
+    ?? unknownGear(req.equipment)
+
 const zoneExists = (timeZone: string) => {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone })
@@ -367,11 +450,8 @@ export function settingsRefusal(input: Body): Refusal | null {
   if (given(req.display_name) && hasControl(text(req.display_name))) return refuse(400, 'DISPLAY_NAME_CONTROL_CHARS')
   const broken = invalid(settingsFields(req), 400, 'INVALID_FIELDS')
   if (broken) return broken
-  if (given(req.equipment)) {
-    const equipment = list(req.equipment) as unknown as string[]
-    const known = equipment.every((e) => taxonomy.equipment.includes(e)) && new Set(equipment).size === equipment.length
-    if (!known) return refuse(422, 'INVALID_TAXONOMY', { field: 'equipment' })
-  }
+  const gear = given(req.equipment) ? unknownGear(req.equipment) : null
+  if (gear) return gear
   if (given(req.timezone)) {
     if (!req.timezone) return refuse(400, 'TIMEZONE_EMPTY')
     if (!zoneExists(text(req.timezone))) return refuse(400, 'UNKNOWN_TIMEZONE', { timezone: text(req.timezone) })

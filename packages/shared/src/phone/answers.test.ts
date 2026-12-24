@@ -1,6 +1,7 @@
 // The phone's answers for workouts, programs, weigh-ins and history, on real SQLite.
 import bundled from '../../../../apps/app/assets/exercises.json'
 import type { Backend } from '../backend'
+import { i18n } from '../i18n'
 import type { Exercise, Program, ProgramChange, Set as LoggedSet, Workout } from '../types'
 import { instantToDay } from '../utils/dateUtils'
 import bestsCases from './cases/bests.json'
@@ -145,7 +146,9 @@ describe('a week on a new phone', () => {
     const make = (more: object) => refused(api.programAPI.createStarter({ client_id: id(1), ...answers, ...more }))
     expect(await make({ client_id: 'x' })).toEqual({ status: 422, code: 'INVALID_CLIENT_ID' })
     expect(await make({ equipment: ['sofa'] })).toEqual({ status: 422, code: 'INVALID_TAXONOMY' })
-    expect(await make({ days_per_week: 9 })).toEqual({ status: 422, code: 'STARTER_UNAVAILABLE' })
+    for (const bad of [{ days_per_week: 9 }, { days_per_week: 1 }, { goal: 'fly' }, { experience: 'x' }, { client_id: '' }]) {
+      expect(await make(bad)).toEqual({ status: 422, code: 'VALIDATION_FAILED' })
+    }
     const thin = await started([])
     expect(await refused(thin.api.programAPI.createStarter({ client_id: id(1), ...answers })))
       .toEqual({ status: 422, code: 'STARTER_UNAVAILABLE' })
@@ -263,7 +266,13 @@ describe('workouts', () => {
     const block = made.exercises[0].id!
     const before = changes.length
     expect(await refused(api.workoutAPI.create({ name: '' }))).toEqual({ status: 422, code: 'VALIDATION_FAILED' })
-    expect(await refused(api.workoutAPI.create({ name: 'x', started_at: 'soon' }))).toEqual({ status: 422, code: 'VALIDATION_FAILED' })
+    for (const started_at of ['soon', '', '2026-01-02', '2026-01-02T10:00:00', '2026-02-30T10:00:00Z']) {
+      expect(await refused(api.workoutAPI.create({ name: 'x', started_at }))).toEqual({ status: 400, code: 'BODY_UNREADABLE' })
+    }
+    for (const bad of [{ reps: 2.5 }, { weight: '5' }]) {
+      expect(await refused(api.workoutAPI.create(workout('x', NOW, [bad])))).toEqual({ status: 400, code: 'NOT_A_NUMBER' })
+    }
+    expect(await refused(api.weightAPI.log({ weight: 180, logged_at: '2026-01-02' }))).toEqual({ status: 400, code: 'BODY_UNREADABLE' })
     expect(await refused(api.workoutAPI.create({ name: 'x', exercises: [{ exercise_id: 999999 }] }))).toEqual({ status: 400, code: 'UNKNOWN_EXERCISES' })
     expect(await refused(api.workoutAPI.create({ name: 'x', client_id: 'x' }))).toEqual({ status: 422, code: 'INVALID_CLIENT_ID' })
     expect(await refused(api.workoutAPI.update(1, workout('x', NOW, [])))).toEqual({ status: 404, code: 'WORKOUT_NOT_FOUND' })
@@ -290,12 +299,29 @@ describe('workouts', () => {
     expect(await api.workoutAPI.list({ offset: 20 })).toHaveLength(3)
   })
 
+  it('hands out lists of its own, and reads in the language of the moment', async () => {
+    const { api } = await started()
+    const made = await api.workoutAPI.create(workout('a', NOW, [work(100)]))
+    const muscles = made.exercises[0].exercise.secondary_muscles
+    const want = [...muscles]
+    muscles.push('changed by a screen')
+    expect((await api.workoutAPI.get(made.id)).exercises[0].exercise.secondary_muscles).toEqual(want)
+    expect((await api.statsAPI.bests()).exercises[0].name).toBe(bench.name)
+    await i18n.changeLanguage('es')
+    try {
+      expect((await api.statsAPI.bests()).exercises[0].name).toBe(bench.name_es)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+  })
+
   it('reads an own exercise as it is now, however it was renamed or archived', async () => {
     const { api } = await started()
     const own = await api.exerciseAPI.create({ name: 'Wall Sit', muscle_group: 'quadriceps', tracking_type: 'weight_reps' })
     const made = await api.workoutAPI.create({ name: 'a', exercises: [{ exercise_id: own.id, sets: [work(10)] }] })
     const program = await api.programAPI.create({ name: 'p', days: [{ name: 'd', exercises: [{ exercise_id: own.id, sets: [{}] }] }] })
     await api.workoutAPI.list()
+    expect((await api.statsAPI.bests()).exercises[0].name).toBe('Wall Sit')
     await api.exerciseAPI.update(own.id, { name: 'Chair', muscle_group: 'quadriceps' })
     await api.exerciseAPI.archive(own.id)
     const now = { name: 'Chair', archived: true }
@@ -481,6 +507,16 @@ describe('the workouts kept in memory', () => {
     const made = await api.workoutAPI.create(workout('a', NOW, [work(100)]))
     expect((await api.workoutAPI.list()).map((w) => w.id)).toEqual([made.id])
     expect(state.reads).toBe(2)
+  })
+
+  it('a read in line before an erase does not bring the erased workouts back', async () => {
+    const { phone, api } = await started()
+    await api.workoutAPI.create(workout('a', NOW, [work(100)]))
+    // In the same turn: the read is in line when the erase is asked for.
+    await Promise.all([api.workoutAPI.list(), phone.erase(), phone.start()])
+    expect(await api.workoutAPI.list()).toEqual([])
+    expect(await api.workoutAPI.summaries()).toEqual([])
+    expect((await api.statsAPI.bests()).exercises).toEqual([])
   })
 
   it('a write that fails half way leaves nothing behind, in the file or in memory', async () => {

@@ -21,7 +21,7 @@ import { Store, type Reader, type StoreOptions, type Writer } from './store'
  *  `later` (hidden until then), or `never` (the phone has no use for it). */
 type When = '5' | '7' | 'later' | 'never'
 
-const NOT_ANSWERED = {
+export const NOT_ANSWERED = {
   userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never' },
   exerciseAPI: {
     usage: 'later', merge: 'later', uploadPhoto: 'later', deletePhoto: 'later', photo: 'later',
@@ -123,6 +123,7 @@ export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS,
     now,
     locale: () => i18n.resolvedLanguage ?? 'en',
     workouts: workouts.all,
+    kept: (docs, make) => workouts.kept(docs, i18n.resolvedLanguage ?? 'en', make),
     // By the lasting id, as the documents name them.
     logged: async (tx) => {
       const last = new Map<string, string>()
@@ -150,6 +151,8 @@ export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS,
     start: () => store.write(async (tx) => {
       let created = await createdAt(tx)
       if (!created) {
+        // In this job's turn: a read that was in line before an erase may have filled it again.
+        workouts.drop()
         const at = now()
         await tx.setMeta('created_at', (created = at.toISOString()))
         // A new person's numbers begin at the clock, so that they are not those of a person removed
