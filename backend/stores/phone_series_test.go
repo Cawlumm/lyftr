@@ -62,7 +62,8 @@ type world struct {
 	db       *sql.DB
 	uid      int64
 	router   *gin.Engine
-	programs []int64 // the ones that exist
+	programs []int64   // the ones that exist
+	now      time.Time // as cases/series.ts counts it: a second a request, and the waits
 }
 
 func newWorld(t *testing.T, exercises []string) *world {
@@ -73,7 +74,7 @@ func newWorld(t *testing.T, exercises []string) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, db: conn}
+	w := &world{t: t, db: conn, now: time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)}
 	w.uid, _ = res.LastInsertId()
 	for _, e := range exercises {
 		id, tracking, _ := strings.Cut(e, "|")
@@ -109,7 +110,7 @@ func newWorld(t *testing.T, exercises []string) *world {
 	return w
 }
 
-// call makes a request and reads the answer into out; a refusal comes back as "!CODE".
+// call makes a request and reads the answer into out; a refusal comes back as "!CODE status params".
 func (w *world) call(method, path string, body, out any) string {
 	w.t.Helper()
 	var buf bytes.Buffer
@@ -123,8 +124,9 @@ func (w *world) call(method, path string, body, out any) string {
 	rec := httptest.NewRecorder()
 	w.router.ServeHTTP(rec, req)
 	var answer struct {
-		Data json.RawMessage `json:"data"`
-		Code string          `json:"code"`
+		Data   json.RawMessage `json:"data"`
+		Code   string          `json:"code"`
+		Params map[string]any  `json:"params"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
 		w.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
@@ -133,7 +135,11 @@ func (w *world) call(method, path string, body, out any) string {
 		w.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
 	}
 	if rec.Code >= http.StatusBadRequest {
-		return "!" + answer.Code
+		refused := fmt.Sprintf("!%s %d", answer.Code, rec.Code)
+		if answer.Params != nil {
+			refused += " " + text(answer.Params)
+		}
+		return refused
 	}
 	if out != nil {
 		if err := json.Unmarshal(answer.Data, out); err != nil {
@@ -154,11 +160,14 @@ func (w *world) do(s seriesStep) stepResult {
 	w.t.Helper()
 	program := fmt.Sprintf("/programs/%d", s.Program)
 	var r stepResult
+	w.now = w.now.Add(time.Second)
 	switch s.Op {
 	case "create":
 		var p models.Program
 		if r.refused = w.call("POST", "/programs", s.Request, &p); r.refused == "" {
 			w.programs = append(w.programs, p.ID)
+			// The server stamps its own clock, which no case can hold.
+			w.exec(`UPDATE programs SET created_at = ? WHERE id = ?`, w.now, p.ID)
 		}
 	case "replace":
 		r.refused = w.call("PUT", program, s.Request, nil)
@@ -181,17 +190,33 @@ func (w *world) do(s seriesStep) stepResult {
 		r.refused = w.call("DELETE", fmt.Sprintf("/workouts/%d", s.Workout), nil, nil)
 	case "resolve":
 		r.refused = w.call("POST", program+"/suggestions/resolve", map[string]any{"accept": s.Accept, "dismiss": s.Dismiss}, nil)
+	case "no_offset": // as a workout from before the offset was stored
+		w.exec(`UPDATE workouts SET tz_offset_minutes = NULL WHERE id = ?`, s.Workout)
 	case "wait":
+		w.now = w.now.AddDate(0, 0, s.Days)
 		for _, table := range []string{"program_days", "program_exercises"} {
-			if _, err := w.db.Exec(`UPDATE `+table+` SET removed_at = strftime('%Y-%m-%d %H:%M:%f', removed_at, ?) WHERE removed_at IS NOT NULL`,
-				fmt.Sprintf("-%d days", s.Days)); err != nil {
-				w.t.Fatal(err)
-			}
+			w.exec(`UPDATE `+table+` SET removed_at = strftime('%Y-%m-%d %H:%M:%f', removed_at, ?) WHERE removed_at IS NOT NULL`,
+				fmt.Sprintf("-%d days", s.Days))
 		}
 	default:
 		w.t.Fatalf("unknown step %q", s.Op)
 	}
 	return r
+}
+
+func text(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
+}
+
+func (w *world) exec(query string, args ...any) {
+	w.t.Helper()
+	if _, err := w.db.Exec(query, args...); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 func (w *world) edit(program string, e seriesEdit, out *models.ProgramChange) string {
@@ -268,21 +293,30 @@ func setLine(at int, s models.ProgramSet) string {
 }
 
 func programLine(p models.Program) string {
-	line := fmt.Sprintf("p%d %s|%s due=%d done=%s", p.ID, p.Name, p.Notes, p.CurrentDayIndex, ids(p.DoneDayIDs))
-	for _, d := range p.Days {
+	line := fmt.Sprintf("p%d %s|%s %s due=%d done=%s", p.ID, p.Name, p.Notes, p.CreatedAt.UTC().Format("01-02T15:04:05"), p.CurrentDayIndex, ids(p.DoneDayIDs))
+	for i, d := range p.Days {
 		line += fmt.Sprintf(";D%d %s", d.ID, d.Name)
+		if d.OrderIndex != i {
+			line += fmt.Sprintf(" o%d", d.OrderIndex)
+		}
 		if d.IsRestDay {
 			line += " rest"
 		}
 		if d.ClientID != "" {
 			line += " c" + d.ClientID[len(d.ClientID)-4:]
 		}
-		for _, ex := range d.Exercises {
+		for j, ex := range d.Exercises {
 			group := "-"
 			if ex.SupersetGroup != nil {
 				group = strconv.Itoa(*ex.SupersetGroup)
 			}
 			line += fmt.Sprintf(",E%d x%d r%d g%s", ex.ID, ex.ExerciseID, ex.RestSeconds, group)
+			if ex.OrderIndex != j {
+				line += fmt.Sprintf(" o%d", ex.OrderIndex)
+			}
+			if ex.ProgramDayID != d.ID {
+				line += fmt.Sprintf(" d%d", ex.ProgramDayID)
+			}
 			if ex.Notes != "" {
 				line += " " + ex.Notes
 			}
@@ -385,12 +419,12 @@ var probes = map[string]probe{
 	"programChange": func(w *world, s seriesStep, r stepResult) string {
 		var out []string
 		if c := r.change; c != nil {
-			var changed []int64
+			var changed []string
 			for _, d := range c.Days {
-				changed = append(changed, d.ID)
+				changed = append(changed, fmt.Sprintf("%d:%d", d.ID, d.OrderIndex))
 			}
 			out = append(out, fmt.Sprintf("answer %s|%s due=%d done=%s days=%s changed=%s",
-				c.Name, c.Notes, c.CurrentDayIndex, ids(c.DoneDayIDs), ids(c.DayIDs), ids(changed)))
+				c.Name, c.Notes, c.CurrentDayIndex, ids(c.DoneDayIDs), ids(c.DayIDs), strings.Join(changed, ",")))
 		}
 		if slices.Contains(w.programs, s.Program) {
 			out = append(out, programLine(w.program(s.Program)))

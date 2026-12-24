@@ -2,6 +2,7 @@
 // person accepts or dismisses them. The server does the same (backend/stores/workout_progression.go,
 // suggestTargetsTx and ResolveSuggestions), and cases/suggestedTargets.json holds both to it:
 // change a rule there first.
+import './marker'
 import type { ProgressionResult, ProgramSet } from '../types'
 import { progressedTarget } from './progressedTarget'
 import type { ProgramDoc } from './programDoc'

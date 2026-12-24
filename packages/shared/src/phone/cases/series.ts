@@ -1,6 +1,7 @@
 // The Jest half of the series cases: each step is one request, made here with the phone's
 // functions, and the state after it is one line of text. backend/stores/phone_series_test.go makes
 // the same requests through the server's handlers and writes the same lines.
+import { phoneError } from '../../backend'
 import type { Exercise, Program, ProgramSet } from '../../types'
 import type { TrackingType } from '../../utils/trackingType'
 import { programRound } from '../nextDay'
@@ -41,6 +42,12 @@ interface Step {
 
 export type Rule = 'nextDay' | 'programRounds' | 'programChange' | 'suggestedTargets' | 'workoutLink'
 
+function freeze(value: unknown): void {
+  if (value === null || typeof value !== 'object') return
+  Object.values(value).forEach(freeze)
+  Object.freeze(value)
+}
+
 function newWorld(input: SeriesInput) {
   const types = new Map(input.exercises.map((e) => {
     const [id, type] = e.split('|')
@@ -63,15 +70,16 @@ function newWorld(input: SeriesInput) {
     programs = programs.map((p) => (p.id === program.id ? program : p))
   }
 
+  // Every change below makes new lists, so that a rule which changes what it is given throws.
   function run(step: Step) {
     const program = find(step.program)
     const gone = () => {
-      if (!program) throw { response: { data: { code: 'PROGRAM_NOT_FOUND' } } }
+      if (!program) throw phoneError(404, 'PROGRAM_NOT_FOUND')
       return program
     }
     switch (step.op) {
       case 'create':
-        programs.push(createProgram(++counters.program, step.request as ProgramRequest, context()))
+        programs = [...programs, createProgram(++counters.program, step.request as ProgramRequest, context())]
         return {}
       case 'replace': {
         const next = replaceProgram(gone(), workouts, step.request as ProgramRequest, context())
@@ -93,16 +101,20 @@ function newWorld(input: SeriesInput) {
         const { program_id, program_day_id, ...body } = step.request as Workout
         const named = find(program_id)
         const staged = stageSuggestions(named, workouts, { program_id, exercises: body.exercises })
-        workouts.push({ ...body, id: ++counters.workout, ...workoutLink({ program_id, program_day_id }, named) })
+        workouts = [...workouts, { ...body, id: ++counters.workout, ...workoutLink({ program_id, program_day_id }, named) }]
         if (staged.program) keep(staged.program)
         return { progression: staged.progression }
       }
       case 'move':
+      case 'no_offset':
       case 'delete_workout': {
         const found = workouts.find((w) => w.id === step.workout)
-        if (!found) throw { response: { data: { code: 'WORKOUT_NOT_FOUND' } } }
-        if (step.op === 'move') Object.assign(found, step.request)
-        else workouts = workouts.filter((w) => w !== found)
+        if (!found) throw phoneError(404, 'WORKOUT_NOT_FOUND')
+        if (step.op === 'delete_workout') workouts = workouts.filter((w) => w !== found)
+        else {
+          const changes = step.op === 'move' ? (step.request as Partial<Workout>) : { tz_offset_minutes: undefined }
+          workouts = workouts.map((w) => (w === found ? { ...w, ...changes } : w))
+        }
         return {}
       }
       case 'resolve':
@@ -145,7 +157,7 @@ function newWorld(input: SeriesInput) {
       const out: string[] = []
       const c = result.change
       if (c) {
-        out.push(`answer ${c.name}|${c.notes} due=${c.current_day_index} done=${c.done_day_ids} days=${c.day_ids} changed=${c.days.map((d) => d.id)}`)
+        out.push(`answer ${c.name}|${c.notes} due=${c.current_day_index} done=${c.done_day_ids} days=${c.day_ids} changed=${c.days.map((d) => `${d.id}:${d.order_index}`)}`)
       }
       const program = find(step.program) ?? (step.op === 'create' ? programs[programs.length - 1] : undefined)
       if (program) out.push(programLine(view(program)))
@@ -171,6 +183,9 @@ function newWorld(input: SeriesInput) {
   const step = (s: Step) => {
     now += 1000
     const before = { ...counters }
+    freeze(programs)
+    freeze(workouts)
+    freeze(s)
     try {
       return run(s)
     } catch (e) {
@@ -192,19 +207,22 @@ function setLine(at: number, s: ProgramSet): string {
 }
 
 function programLine(p: Program): string {
-  let line = `p${p.id} ${p.name}|${p.notes} due=${p.current_day_index} done=${p.done_day_ids}`
-  for (const d of p.days) {
+  let line = `p${p.id} ${p.name}|${p.notes} ${p.created_at.slice(5, 19)} due=${p.current_day_index} done=${p.done_day_ids}`
+  p.days.forEach((d, i) => {
     line += `;D${d.id} ${d.name}`
+    if (d.order_index !== i) line += ` o${d.order_index}`
     if (d.is_rest_day) line += ' rest'
     if (d.client_id) line += ` c${d.client_id.slice(-4)}`
-    for (const ex of d.exercises) {
+    d.exercises.forEach((ex, j) => {
       line += `,E${ex.id} x${ex.exercise_id} r${ex.rest_seconds} g${ex.superset_group ?? '-'}`
+      if (ex.order_index !== j) line += ` o${ex.order_index}`
+      if (ex.program_day_id !== d.id) line += ` d${ex.program_day_id}`
       if (ex.notes) line += ` ${ex.notes}`
       if (ex.client_id) line += ` c${ex.client_id.slice(-4)}`
       if (ex.sets.length > 20) line += ` ${ex.sets.length} sets`
-      else ex.sets.forEach((s, i) => { line += ` ${setLine(i, s)}` })
-    }
-  }
+      else ex.sets.forEach((s, k) => { line += ` ${setLine(k, s)}` })
+    })
+  })
   return line
 }
 
@@ -218,9 +236,10 @@ export const series = (rule: Rule) => (input: SeriesInput): string[] => {
     try {
       result = world.step(step)
     } catch (e) {
-      const code = (e as { response?: { data?: { code?: string } } }).response?.data?.code
-      if (!code) throw e
-      return `!${code}`
+      const response = (e as Partial<ReturnType<typeof phoneError>>).response
+      if (!response) throw e
+      const { code, params } = response.data
+      return `!${code} ${response.status}${params ? ` ${JSON.stringify(params)}` : ''}`
     }
     const line = world.probes[rule](step, result)
     if (line === last) return '='

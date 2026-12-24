@@ -4,6 +4,7 @@
 //
 // Nothing here changes what it is given. A refusal is thrown in the server's shape, and then
 // nothing has changed.
+import './marker'
 import { phoneError } from '../backend'
 import type {
   AddProgramDayRequest, AddProgramExercisesRequest, Exercise, PlannedSet, ProgramChange, ProgramSet,
@@ -292,6 +293,10 @@ function writeSets(row: ProgramRow, sets: PlannedSet[], ctx: ChangeContext): voi
   })
 }
 
+/** A client_id gone from any of the person's programs: the server keeps one list per person. */
+const isGone = (id: string, program: ProgramDoc, ctx: ChangeContext) =>
+  [program, ...(ctx.others ?? []).filter((p) => p.id !== program.id)].some((p) => p.gone_client_ids.includes(id))
+
 /** Carries out one edit on the copy, and names the days the answer must carry. */
 function carryOut(
   program: ProgramDoc, edit: ProgramEdit, ctx: ChangeContext,
@@ -316,7 +321,7 @@ function carryOut(
         const has = (d: DayDoc) => d.client_id === req.client_id
         const live = program.days.find(has)
         if (live) return [live.id]
-        if (program.removed_days.some(has) || program.gone_client_ids.includes(req.client_id)) return []
+        if (program.removed_days.some(has) || isGone(req.client_id, program, ctx)) return []
       }
       let source: DayDoc | undefined
       if (req.copy_of) {
@@ -379,7 +384,7 @@ function carryOut(
           && rows[at - 1].superset_group === rows[at].superset_group) at++
       }
       for (const ex of edit.data.exercises) {
-        const used = ex.client_id && (program.gone_client_ids.includes(ex.client_id)
+        const used = ex.client_id && (isGone(ex.client_id, program, ctx)
           || [...program.days, ...program.removed_days]
             .some((d) => [...d.exercises, ...d.removed].some((r) => r.client_id === ex.client_id)))
         if (used) continue

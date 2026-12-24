@@ -3,6 +3,7 @@
 // there first. A day removed or made a rest day since keeps its place for the rounds already
 // finished; in the round under way it ends nothing. A workout that names no day ends nothing, and
 // is listed with the round of the next older workout that counts.
+import './marker'
 import type { ProgramRounds } from '../types'
 import { workoutDay } from '../utils/dateUtils'
 import { newestFirst, programRound, RoundWalk, type RoundWorkout } from './nextDay'

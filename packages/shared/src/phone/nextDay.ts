@@ -1,6 +1,8 @@
 // Which day of a program is due, and which are done this round. The server answers the same
 // (backend/stores/program.go currentDayIndex, program_round.go), and cases/nextDay.json holds both
 // to it: change a rule there first.
+import './marker'
+
 
 export interface RoundDay {
   id: number

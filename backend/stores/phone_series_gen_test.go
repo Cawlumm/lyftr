@@ -23,14 +23,6 @@ type gen struct {
 
 type obj = map[string]any
 
-func text(v any) string {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		panic(err)
-	}
-	return string(raw)
-}
-
 func (g *gen) chance(percent int) bool { return g.rng.Intn(100) < percent }
 
 func pickOne[T any](g *gen, list []T) T { return list[g.rng.Intn(len(list))] }
@@ -153,11 +145,21 @@ func (g *gen) edit(pid int64) seriesStep {
 	}
 	gone := g.column(`SELECT id FROM program_days WHERE program_id = ? AND removed_at IS NOT NULL ORDER BY id`, pid)
 	day := g.some(live)
+	kind := pickOne(g, []string{"updateInfo", "orderDays", "addDay", "addDay", "updateDay", "updateDay", "removeDay", "removeDay",
+		"restoreDay", "restoreDay", "addExercises", "addExercises", "addExercises", "updateExercise", "updateExercise", "updateExercise",
+		"removeExercise", "removeExercise", "restoreExercise", "restoreExercise", "orderExercises", "orderExercises"})
+	// A change to an exercise needs a day that has one, or the series is mostly refusals.
+	removed := map[bool]string{true: "NOT NULL", false: "NULL"}[kind == "restoreExercise"]
+	if strings.HasSuffix(kind, "Exercise") || kind == "orderExercises" {
+		held := g.column(`SELECT DISTINCT pe.program_day_id FROM program_exercises pe JOIN program_days pd ON pd.id = pe.program_day_id
+			WHERE pe.program_id = ? AND pd.removed_at IS NULL AND pe.removed_at IS `+removed+` ORDER BY 1`, pid)
+		if len(held) > 0 && g.chance(90) {
+			day = pickOne(g, held)
+		}
+	}
 	rows := g.column(`SELECT id FROM program_exercises WHERE program_day_id = ? AND removed_at IS NULL ORDER BY order_index, id`, day)
 	goneRows := g.column(`SELECT id FROM program_exercises WHERE program_day_id = ? AND removed_at IS NOT NULL ORDER BY id`, day)
-	e := &seriesEdit{Type: pickOne(g, []string{"updateInfo", "orderDays", "addDay", "addDay", "updateDay", "updateDay", "removeDay", "removeDay",
-		"restoreDay", "restoreDay", "addExercises", "addExercises", "addExercises", "updateExercise", "updateExercise", "updateExercise",
-		"removeExercise", "removeExercise", "restoreExercise", "restoreExercise", "orderExercises", "orderExercises"})}
+	e := &seriesEdit{Type: kind}
 	e.DayID = day
 	switch e.Type {
 	case "updateInfo":
@@ -418,7 +420,7 @@ func (g *gen) next(weights map[string]int, loggedSets bool) seriesStep {
 		}
 		return s
 	case "wait":
-		return seriesStep{Op: op, Days: pickOne(g, []int{10, 31})}
+		return seriesStep{Op: op, Days: pickOne(g, []int{11, 32})} // never 30 together
 	}
 	return g.edit(pid)
 }
@@ -518,7 +520,16 @@ func rows(n int) string {
 
 const threeDays = `{"name":"A"},{"name":"B"},{"name":"C"}`
 
+// sets is a list of n sets as JSON.
+func sets(n int) string { return `[` + strings.Repeat(`{},`, n-1) + `{}]` }
+
+func ofSets(n int) string { return `{"exercise_id":1,"sets":` + sets(n) + `}` }
+
 var writtenRounds = map[string][]string{
+	"a workout without an offset is counted as UTC": {createStep(threeDays),
+		`{"op":"workout","request":{"name":"W","started_at":"2026-04-02T00:30:00Z","tz_offset_minutes":840,"program_id":1,"program_day_id":1}}`,
+		`{"op":"workout","request":{"name":"W","started_at":"2026-04-03T23:30:00Z","tz_offset_minutes":840,"program_id":1,"program_day_id":2}}`,
+		`{"op":"no_offset","workout":1}`, `{"op":"no_offset","workout":2}`},
 	"one workout day": {createStep(`{"name":"A"},{"name":"R","is_rest_day":true}`),
 		logStep(1, 1, ""), logStep(1, 2, ""), logStep(1, 3, "")},
 	"a day rests in the round under way and after": {createStep(threeDays),
@@ -539,6 +550,41 @@ var writtenRounds = map[string][]string{
 }
 
 var writtenChanges = map[string][]string{
+	"distances and set numbers": {createStep(`{"name":"A","exercises":[{"exercise_id":1,"sets":[{"set_number":3,"target_reps":5,"target_distance":500},{"set_number":1,"target_reps":8,"target_duration":40}]}]}`),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"exercise_id":2}}`),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"sets":[{"id":3,"target_distance":1000},{"id":4}]}}`),
+		editStep(`{"type":"addDay","data":{"copy_of":1}}`),
+		`{"op":"replace","program":1,"request":{"name":"P","day_ids_known":true,"days":[{"id":1,"name":"A","exercises":[{"exercise_id":1,"sets":[{"set_number":2,"target_distance":250},{"set_number":1,"target_distance":750}]}]}]}}`,
+		editStep(`{"type":"addExercises","dayId":1,"data":{"exercises":[{"exercise_id":3,"sets":[{"target_distance":100}]}]}}`)},
+	"the same id twice": {createStep(rows(3) + `,{"name":"B"},{"name":"C"}`),
+		editStep(`{"type":"orderDays","ids":[2,2,999,1,2]}`),
+		editStep(`{"type":"orderExercises","dayId":1,"exercises":[{"id":2,"superset_group":1},{"id":2,"superset_group":null},{"id":1,"superset_group":1}]}`),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"sets":[{"id":1,"target_reps":9},{"id":1,"target_reps":7},{"id":1}]}}`),
+		`{"op":"replace","program":1,"request":{"name":"P","day_ids_known":true,"days":[{"id":2,"name":"B"},{"id":2,"name":"B again"},{"id":999,"name":"Unknown"},{"id":1,"name":"A"}]}}`},
+	"a copy takes notes and no suggestions": {createStep(`{"name":"A","exercises":[{"exercise_id":1,"notes":"keep","sets":[{"target_reps":5,"target_weight":100}]}]}`),
+		logStep(1, 1, logged(`{"weight":110,"reps":5,"program_set_id":1}`)),
+		editStep(`{"type":"addDay","data":{"copy_of":1}}`)},
+	"rows of a rest day do not count": {
+		createStep(`{"name":"A","exercises":[` + ofSets(499) + `,` + ofSets(499) + `]},{"name":"B","exercises":[` + ofSets(495) + `,` + ofSets(495) + `]}`),
+		editStep(`{"type":"updateDay","dayId":2,"is_rest_day":true}`),
+		editStep(`{"type":"addExercises","dayId":1,"data":{"exercises":[` + ofSets(499) + `]}}`),
+		editStep(`{"type":"addExercises","dayId":1,"data":{"exercises":[` + ofSets(496) + `]}}`),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"sets":` + sets(500) + `}}`),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":2,"data":{"sets":` + sets(500) + `}}`),
+		editStep(`{"type":"updateDay","dayId":2,"is_rest_day":false}`)},
+	"ids gone with a day stay gone, in every program": {createStep(`{"name":"A"},{"name":"B"}`), createStep(`{"name":"Q"}`),
+		editStep(`{"type":"addExercises","dayId":2,"data":{"exercises":[{"client_id":"00000000-0000-4000-8000-000000000001","exercise_id":1}]}}`),
+		editStep(`{"type":"addDay","data":{"client_id":"00000000-0000-4000-8000-000000000002","name":"C"}}`),
+		editStep(`{"type":"addExercises","dayId":4,"data":{"exercises":[{"client_id":"00000000-0000-4000-8000-000000000003","exercise_id":1}]}}`),
+		editStep(`{"type":"addExercises","dayId":1,"data":{"exercises":[{"client_id":"00000000-0000-4000-8000-000000000004","exercise_id":1}]}}`),
+		editStep(`{"type":"removeDay","dayId":4}`), `{"op":"wait","days":32}`, editStep(`{"type":"updateInfo","notes":"purged"}`),
+		`{"op":"replace","program":1,"request":{"name":"P","day_ids_known":true,"days":[{"id":1,"name":"A"}]}}`,
+		editStep(`{"type":"addExercises","dayId":1,"data":{"exercises":[{"client_id":"00000000-0000-4000-8000-000000000001","exercise_id":1},{"client_id":"00000000-0000-4000-8000-000000000003","exercise_id":2}]}}`),
+		editStep(`{"type":"addDay","data":{"client_id":"00000000-0000-4000-8000-000000000002","name":"C"}}`),
+		// Replaced inside a day that was kept.
+		editStep(`{"type":"addExercises","dayId":1,"data":{"exercises":[{"client_id":"00000000-0000-4000-8000-000000000004","exercise_id":1}]}}`),
+		`{"op":"edit","program":2,"edit":{"type":"addExercises","dayId":3,"data":{"exercises":[{"client_id":"00000000-0000-4000-8000-000000000001","exercise_id":1},{"client_id":"00000000-0000-4000-8000-000000000003","exercise_id":2}]}}}`,
+		`{"op":"edit","program":2,"edit":{"type":"addDay","data":{"client_id":"00000000-0000-4000-8000-000000000002"}}}`},
 	"days come back out of turn": {createStep(`{"name":"A"},{"name":"B"},{"name":"C"},{"name":"D"}`),
 		editStep(`{"type":"removeDay","dayId":2}`), editStep(`{"type":"removeDay","dayId":1}`), editStep(`{"type":"removeDay","dayId":3}`),
 		editStep(`{"type":"restoreDay","dayId":1}`), editStep(`{"type":"restoreDay","dayId":3}`), editStep(`{"type":"restoreDay","dayId":2}`)},
@@ -621,6 +667,26 @@ var writtenChanges = map[string][]string{
 func logged(sets string) string { return `{"exercise_id":1,"sets":[` + sets + `]}` }
 
 var writtenSuggestions = map[string][]string{
+	"a warm-up is no best": {createStep(rows(1)),
+		logStep(1, 1, logged(`{"weight":300,"reps":5,"is_warmup":true}`)),
+		logStep(1, 2, logged(`{"weight":150,"reps":5,"program_set_id":1}`))},
+	"a better suggestion that is no best loses the mark": {createStep(rows(1)),
+		logStep(1, 1, logged(`{"weight":110,"reps":5,"program_set_id":1}`)),
+		logStep(1, 2, logged(`{"weight":200,"reps":5}`)),
+		logStep(1, 3, logged(`{"weight":120,"reps":5,"program_set_id":1}`))},
+	"a changed target clears the suggestion": {createStep(`{"name":"A","exercises":[{"exercise_id":1,"sets":[{"target_reps":5,"target_weight":100,"target_duration":30,"target_distance":50}]}]}`),
+		logStep(1, 1, logged(`{"weight":110,"reps":5,"program_set_id":1}`)),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"sets":[{"id":1,"target_duration":45}]}}`),
+		logStep(1, 2, logged(`{"weight":110,"reps":5,"program_set_id":1}`)),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"sets":[{"id":1,"target_distance":60}]}}`),
+		logStep(1, 3, logged(`{"weight":110,"reps":5,"program_set_id":1}`)),
+		editStep(`{"type":"updateExercise","dayId":1,"rowId":1,"data":{"sets":[{"id":1,"target_weight":100.3}]}}`)},
+	"a best without weight": {createStep(`{"name":"A","exercises":[{"exercise_id":5,"sets":[{"target_reps":8}]}]}`),
+		logStep(1, 1, `{"exercise_id":5,"sets":[{"weight":0,"reps":15}]}`),
+		logStep(1, 2, `{"exercise_id":5,"sets":[{"weight":0,"reps":10,"program_set_id":1}]}`),
+		`{"op":"resolve","program":1,"accept":[1],"dismiss":[]}`,
+		logStep(1, 3, `{"exercise_id":5,"sets":[{"weight":0,"reps":10,"program_set_id":1}]}`),
+		logStep(1, 4, `{"exercise_id":5,"sets":[{"weight":0,"reps":11,"program_set_id":1}]}`)},
 	"a suggestion only goes up": {createStep(rows(1)),
 		logStep(1, 1, logged(`{"weight":110,"reps":5,"program_set_id":1}`)),
 		logStep(1, 2, logged(`{"weight":105,"reps":9,"program_set_id":1}`)),

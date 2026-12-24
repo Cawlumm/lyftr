@@ -1,6 +1,7 @@
 // What a saved workout keeps of the program it was started from. The server does the same
 // (backend/stores/workout.go createWorkoutTx), and cases/workoutLink.json holds both to it: change
 // a rule there first.
+import './marker'
 import type { ProgramDoc } from './programDoc'
 
 /**

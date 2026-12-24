@@ -1,6 +1,7 @@
 // A program as the phone stores it: the API's shape, plus what the server keeps out of sight so that
 // Undo can give back exactly what was there (backend/stores/program_removed.go), and the view of it
 // that the API answers.
+import './marker'
 import type { Exercise, Program, ProgramDay, ProgramExercise, ProgramSet } from '../types'
 import { programRound, type RoundWorkout } from './nextDay'
 
@@ -45,7 +46,10 @@ export interface ProgramDoc {
   created_at: string
   days: DayDoc[]
   removed_days: RemovedDay[]
-  /** client_ids of rows gone for good: a retried add must not bring them back. */
+  /**
+   * client_ids of rows gone for good: a retried add must not bring them back, to this program or
+   * another of the person's.
+   */
   gone_client_ids: string[]
 }
 

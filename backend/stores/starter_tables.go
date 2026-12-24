@@ -46,10 +46,6 @@ var (
 	starterNames = starterData.names
 )
 
-func machine(slug, name string) starterPick {
-	return starterPick{Slug: slug, Name: name, Equipment: "machine"}
-}
-
 func mustLoadStarterTables(raw []byte) starterTables {
 	type splitDay struct{ Day, As string }
 	var doc struct {

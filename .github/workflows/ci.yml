@@ -81,6 +81,8 @@ jobs:
               - 'packages/shared/**'
               # phone/cases/cases.test.ts reads the Go tests.
               - 'backend/stores/**_test.go'
+              # starterPlan.test.ts holds the phone's copy of the tables to this one.
+              - 'backend/stores/starter_plans.json'
               - 'package.json'
               - 'package-lock.json'
               - 'patches/**'

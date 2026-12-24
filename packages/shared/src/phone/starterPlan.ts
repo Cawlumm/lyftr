@@ -1,5 +1,6 @@
 // The starter plan on the phone. The server builds the same one (backend/stores/starter_templates.go),
-// and cases/starterPlans.json holds both to the same answers: change a rule there first.
+// and cases/starterPlan.json holds both to the same answers: change a rule there first.
+import './marker'
 import type { TrackingType } from '../utils/trackingType'
 import tables from './starterPlans.json'
 
