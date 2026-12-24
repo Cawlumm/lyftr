@@ -201,7 +201,12 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
       // The token on its way is the demo's: entering the phone would move the address back under it.
       const demoSigningIn = () => onPhone.server().demo && get().isLoading
       if (demoSigningIn()) return
-      const user = await inTime(onPhone.phone.start())
+      const user = await inTime(onPhone.phone.start()).catch((err) => {
+        // Waited for too long, the start still lands: the rest asked for now comes after it, so that
+        // the next launch does not open the phone's person over whatever was chosen since.
+        void onPhone.phone.rest().catch(() => {})
+        throw err
+      })
       // A sign-in that landed meanwhile keeps the app, and so does a demo one still on its way:
       // the phone's data goes back to rest.
       if (get().place === 'server' || demoSigningIn()) {

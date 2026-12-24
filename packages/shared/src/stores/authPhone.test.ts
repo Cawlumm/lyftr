@@ -1,4 +1,4 @@
-import { createAuthStore } from './auth'
+import { createAuthStore, PHONE_WAIT_MS } from './auth'
 import { createServerStore, ownServerUrl, needsOwnServerUrl, PHONE_OWNER } from './server'
 import { createMemoryStorage } from '../testing/memoryStorage'
 import { STORAGE_KEYS } from '../storage'
@@ -327,5 +327,21 @@ describe('the phone and the demo', () => {
     expect(a.auth().place).toBe('phone')
     expect(a.srv()).toMatchObject({ serverUrl: PHONE_OWNER.server_url, demo: false, phone: true, homeUrl: server })
     expect(await a.storage.get(STORAGE_KEYS.demo)).toBeNull()
+  })
+})
+
+describe('a start that comes too late', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  // The phone does its jobs in order, so a rest asked for now lands after the start.
+  it('is followed by a rest, so that the next launch does not open the phone', async () => {
+    const a = await app()
+    a.phone.start.mockImplementation(() => new Promise(() => {}))
+    const entering = a.auth().enterPhone().catch((e) => e)
+    await jest.advanceTimersByTimeAsync(PHONE_WAIT_MS)
+    expect(await entering).toBeInstanceOf(Error)
+    expect(a.phone.rest).toHaveBeenCalledTimes(1)
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null })
   })
 })
