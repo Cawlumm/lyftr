@@ -1488,7 +1488,22 @@
       "rest": "Rest",
       "next": "Next",
       "openToContinue": "Open Lyftr to continue",
-      "allDone": "All sets done"
+      "allDone": "All sets done",
+      "setDone": "Set {{n}} done",
+      "warmupDone": "Warm-up {{n}} done",
+      "lastSet": "Last set · {{n}} of {{total}}",
+      "then": "Then: {{name}}",
+      "nextLine": "Next: {{what}}",
+      "restOf": "Rest · of {{time}}",
+      "hold": "hold",
+      "reps": "reps",
+      "sets": "sets",
+      "noSetSince": "No set since {{time}}",
+      "openApp": "Open Lyftr",
+      "finishInApp": "Finish the workout in Lyftr",
+      "offTitle": "Lock screen timer is off",
+      "offText": "Turn on Live Activities for Lyftr in iPhone Settings to see your rest on the lock screen.",
+      "openSettings": "Open Settings"
     },
     "lastTime": {
       "line": "Last time {{value}}",

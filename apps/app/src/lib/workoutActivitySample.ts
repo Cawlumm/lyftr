@@ -1,23 +1,107 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Linking from 'expo-linking'
 import * as SecureStore from 'expo-secure-store'
-import { blankSessionSet, type ActiveSessionExercise } from '@lyftr/shared'
+import { blankSessionSet, i18n, type ActiveSessionExercise } from '@lyftr/shared'
 import { nextTarget } from '@lyftr/shared/src/activity'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from './lyftr'
 import { applyRestOnToggle } from './restOnSetToggle'
 
 // Proof builds only. .github/workflows/ios-sim.yml sets the flag, and the simulator job needs a
 // running workout to photograph: so this signs in to the demo account of the backend the job
-// starts (when it names one), starts a made-up workout, and
-// ticks its next set when the job opens lyftr://activity-sample/tick (the app's own tick, with its
-// rest). No other build sets the flag, and without it none of this runs.
-const lift = (id: number, name: string, sets: number, lbs: number, reps: number, restSeconds?: number): ActiveSessionExercise => ({
+// starts (when it names one), starts a made-up workout, and shows any card of the design's sheet
+// when the job opens its link. No other build sets the flag, and without it none of this runs.
+const lift = (id: number, name: string, sets: number, lbs: number, reps: number, restSeconds?: number, more: Partial<ActiveSessionExercise> = {}, equipment = 'barbell'): ActiveSessionExercise => ({
   exercise_id: id,
-  exercise: { id, name } as ActiveSessionExercise['exercise'],
+  exercise: { id, name, equipment } as ActiveSessionExercise['exercise'],
   notes: '',
   ...(restSeconds != null && { rest_seconds: restSeconds }),
   sets: Array.from({ length: sets }, (_, i) => ({ ...blankSessionSet(i + 1), target_reps: reps, target_weight: lbs })),
+  ...more,
 })
+
+const KG = 2.2046226218
+const squat = (rest = 120) => lift(11, 'Barbell Squat', 4, 100 * KG, 5, rest)
+const legPress = () => lift(12, 'Leg Press', 3, 180 * KG, 10, 120, {}, 'machine')
+
+/** One card of the sheet the simulator job photographs: a made-up workout brought to a state. */
+interface Fixture {
+  unit?: 'kg' | 'lbs'
+  language?: string
+  exercises: () => ActiveSessionExercise[]
+  /** Sets ticked before the picture, in order; the last tick starts its rest unless `rest` is false. */
+  done?: number
+  rest?: boolean
+  /** The workout started, and its last set was done, this many minutes ago. */
+  agoMin?: number
+}
+
+// The states and hard cases of the design sheet (docs/guides/live-activity.md), by name.
+export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
+  'lifting': { exercises: () => [squat(), legPress()], done: 2, rest: false },
+  'resting': { exercises: () => [squat(), legPress()], done: 3 },
+  'rest-over': { exercises: () => [squat(3), legPress()], done: 3 },
+  'last-set': { exercises: () => [squat(), legPress()], done: 3, rest: false },
+  'rest-off': { exercises: () => [squat(0), legPress()], done: 3 },
+  'all-done': { exercises: () => [squat(0)], done: 4 },
+  'left-open': { exercises: () => [squat(), legPress()], done: 2, rest: false, agoMin: 135 },
+  'lb': { unit: 'lbs', exercises: () => [lift(11, 'Barbell Squat', 4, 235, 5, 120)], done: 2, rest: false },
+  'long-name': { exercises: () => [lift(21, 'Lying Close-Grip Barbell Triceps Extension Behind The Head', 3, 27.5 * KG, 12, 90, {}, 'e-z curl bar')], done: 1, rest: false },
+  'spanish': { language: 'es', exercises: () => [lift(22, 'Elevación frontal de hombros con mancuernas y brazos rectos sobre la cabeza, de pie', 4, 82.5 * KG, 12, 120, {}, 'dumbbell')], done: 2, rest: false },
+  'spanish-resting': { language: 'es', exercises: () => [lift(23, 'Sentadilla con barra', 4, 82.5 * KG, 12, 120)], done: 3 },
+  'bodyweight': { exercises: () => [lift(24, 'Pullups', 3, 0, 8, 90, {}, 'body only')], done: 1, rest: false },
+  'timed': {
+    exercises: () => [{
+      ...lift(25, 'Plank', 3, 0, 0, 60, {}, 'body only'),
+      exercise: { id: 25, name: 'Plank', equipment: 'body only', tracking_type: 'time' } as ActiveSessionExercise['exercise'],
+      sets: [1, 2, 3].map((n) => ({ ...blankSessionSet(n), target_duration: 45 })),
+    }],
+  },
+  'superset': {
+    exercises: () => [
+      lift(26, 'Dumbbell Bench Press', 3, 60 * KG, 10, 90, { superset_group: 1 }, 'dumbbell'),
+      lift(27, 'Bent Over Row', 3, 60 * KG, 10, 90, { superset_group: 1 }),
+    ],
+    done: 3,
+  },
+  'hour': { exercises: () => [squat(3765), legPress()], done: 3 },
+  'no-picture': { exercises: () => [lift(28, 'Sled Push', 4, 80 * KG, 6, 120, {}, 'sled')], done: 1, rest: false },
+}
+
+// Brings the app to one fixture: the unit and language it names, a fresh workout, its sets ticked
+// the way a person ticks them (the last one with the app's own rest rule).
+export async function showActivityFixture(name: string): Promise<boolean> {
+  const fixture = ACTIVITY_FIXTURES[name]
+  if (!fixture) return false
+  const unit = fixture.unit ?? 'kg'
+  useSettingsStore.setState((state) => ({ settings: { ...state.settings, weight_unit: unit, rest_enabled: true } }))
+  await i18n.changeLanguage(fixture.language ?? 'en')
+  const store = useWorkoutSession
+  store.getState().clearRest()
+  store.getState().startSession('Push day', fixture.exercises())
+  const count = fixture.done ?? 0
+  let at: ReturnType<typeof nextTarget> = null
+  for (let n = 0; n < count; n++) {
+    at = nextTarget(store.getState().session?.exercises ?? [], at)
+    if (!at) break
+    if (n === count - 1 && fixture.rest !== false) applyRestOnToggle(at.exIdx, at.setIdx)
+    else store.getState().completeSet(at.exIdx, at.setIdx)
+  }
+  if (fixture.rest === false) store.getState().clearRest()
+  if (fixture.agoMin) {
+    const session = store.getState().session
+    const then = Date.now() - fixture.agoMin * 60_000
+    if (session) {
+      store.setState({
+        session: {
+          ...session,
+          started_at: new Date(then - 45 * 60_000).toISOString(),
+          exercises: session.exercises.map((ex) => ({ ...ex, sets: ex.sets.map((set) => (set.completed ? { ...set, done_at: then } : set)) })),
+        },
+      })
+    }
+  }
+  return true
+}
 
 // What the simulator job reads back when the app does not come up: which of the things the root
 // layout waits for has arrived, and what the Keychain says. Kept under a key of its own.
@@ -76,10 +160,10 @@ export function startActivitySample(): (() => void) | null {
   const unsubscribeServer = useServerStore.subscribe(seed)
   seed()
   const probe = setTimeout(() => void writeProbe(), 8000)
+  // lyftr://workouts/active?activity-sample=<fixture>: the job walks the sheet with these.
   const links = Linking.addEventListener('url', ({ url }) => {
-    if (!url.includes('activity-sample/tick')) return
-    const at = nextTarget(useWorkoutSession.getState().session?.exercises ?? [])
-    if (at) applyRestOnToggle(at.exIdx, at.setIdx)
+    const name = /activity-sample=([a-z-]+)/.exec(url)?.[1]
+    if (name) void showActivityFixture(name)
   })
   return () => {
     clearTimeout(probe)

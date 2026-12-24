@@ -25,6 +25,11 @@ public class WorkoutActivityModule: Module {
       return false
     }
 
+    Function("activitiesEnabled") { () -> Bool in
+      if #available(iOS 17.0, *) { return ActivityAuthorizationInfo().areActivitiesEnabled }
+      return false
+    }
+
     // The log as a JSON array of actions.
     AsyncFunction("readActions") { () -> String in
       let actions = await WorkoutActivityRemote.store.actions()

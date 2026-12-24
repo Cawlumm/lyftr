@@ -253,7 +253,10 @@ describe('what native is given to draw', () => {
     expect(snapshot.upcoming).toHaveLength(8)
     expect(snapshot.open_beyond).toBe(5)
     expect(snapshot.current!.position_short).toBe('1/14')
-    expect(JSON.stringify(snapshot).length).toBeLessThan(3000)
+    // The whole snapshot is a file of native's. Only the set in front and the words travel in the
+    // activity's state, which ActivityKit holds to 4 KB.
+    expect(JSON.stringify(snapshot).length).toBeLessThan(9000)
+    expect(JSON.stringify([snapshot.current, snapshot.labels, snapshot.rest]).length).toBeLessThan(2500)
     const done = aSession([anExercise(1, [aSet('a1', { completed: true })])])
     expect(projectSnapshot(start(done), 1, format)).toMatchObject({ current: null, upcoming: [] })
     expect(projectSnapshot(start(null), 1, format)).toBeNull()
@@ -310,6 +313,31 @@ describe('what native is given to draw', () => {
     const next = run(back.state, [tickAt(4)])
     expect(next.state.session!.front_uid).toBeUndefined()
     expect(projectSnapshot(next.state, 1, format)).toMatchObject({ current: { set_uid: 'a2' }, last_done: { log_id: remoteActionId(SID, 4, 'set_done'), target: { set_uid: 'a1' } } })
+  })
+
+  it('the card: the number in parts, the bar as letters, the gear by name, and a stale sentence that stays true', () => {
+    const real = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs })
+    const rows = [
+      anExercise(1, [aSet('a1', { completed: true, log_id: 'x', done_at: T0 + 60_000 }), aSet('a2'), aSet('a3')], { exercise: { id: 1, name: 'Squat', equipment: 'barbell' } as ActiveSessionExercise['exercise'] }),
+      anExercise(2, [aSet('b1')], { exercise: { id: 2, name: 'Leg Press', equipment: 'machine' } as ActiveSessionExercise['exercise'] }),
+    ]
+    const snapshot = projectSnapshot(start(aSession(rows)), 1, real)!
+    const face = snapshot.current!.face!
+    expect(face).toMatchObject({ unit: 'kg', marks: 'b>o', picture: 'barbell', side: '' })
+    expect(face.small).toMatch(/^× \d+$/)
+    expect(face.short).toBe(`${face.big}×${face.small.slice(2)}`)
+    expect(face.done).toContain('workouts.activity.setDone')
+    // The last set of the exercise says what comes then; an exercise with no drawing names none.
+    expect(snapshot.upcoming[0].face).toMatchObject({ marks: 'bb>' })
+    expect(snapshot.upcoming[0].face!.side).toContain('workouts.activity.then')
+    expect(snapshot.upcoming[1].face).toMatchObject({ picture: '' })
+    // Half an hour after the last set done, with the minute it was done at.
+    expect(snapshot.stale_at).toBe(T0 + 60_000 + 30 * 60_000)
+    expect(snapshot.stale_label).toContain('workouts.activity.noSetSince')
+    expect(snapshot.sets_done).toBe('1')
+    // No weight: the reps are the number.
+    const body = anExercise(3, [aSet('c1', { target_weight: 0, target_reps: 8 })])
+    expect(projectSnapshot(start(aSession([body])), 1, real)!.current!.face).toMatchObject({ big: '8', small: '' })
   })
 
   it('15. can_log is false for a timed set with no duration, a set with a running stopwatch, and while the unit question is pending', () => {

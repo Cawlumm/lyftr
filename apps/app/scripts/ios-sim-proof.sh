@@ -167,11 +167,32 @@ xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
 state 08-app-restarted-again
 
-# 7. Dark.
+# 7. The sheet: every state and hard case of the design, each a made-up workout the proof build
+# brings up when its link is opened (src/lib/workoutActivitySample.ts). One flow an appearance.
+card() {
+  printf -- '- openLink: "lyftr://workouts/active?activity-sample=%s"\n%s\n%s\n%s\n' "$2" "$PAUSE" "$PAUSE" "$LOCKED"
+  pic "$1-$2-lock"
+  # Home twice: off the lock screen, then out of the app, so the island shows.
+  printf -- '- pressKey: home\n- pressKey: home\n'
+  pic "$1-$2-compact"
+  printf -- '- longPressOn:\n    point: "50%%,3%%"\n'
+  pic "$1-$2-expanded"
+  printf -- '- pressKey: home\n'
+}
+sheet() {
+  local tag="$1" lines=""
+  shift
+  for name in "$@"; do lines="$lines$(card "$tag" "$name")"$'\n'; done
+  flow "sheet-$tag" '- pressKey: home' '- pressKey: home' "$lines"
+}
 xcrun simctl ui "$UDID" appearance dark || true
-flow h-dark "$LOCKED" "$(pic 17-lock-dark)" \
-  '- pressKey: home' '- pressKey: home' "$(pic 18-island-compact-dark)" \
-  '- longPressOn:' '    point: "50%,3%"' "$(pic 19-island-expanded-dark)"
+sheet 20-dark lifting resting rest-over last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
+xcrun simctl ui "$UDID" appearance light || true
+sheet 30-light lb resting rest-over all-done
+xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
+sheet 40-largest-text lifting resting
+xcrun simctl ui "$UDID" content_size large || true
+state 09-after-sheet
 
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true

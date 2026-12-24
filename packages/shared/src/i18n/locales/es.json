@@ -1535,7 +1535,22 @@
       "rest": "Descanso",
       "next": "Siguiente",
       "openToContinue": "Abre Lyftr para continuar",
-      "allDone": "Todas las series hechas"
+      "allDone": "Todas las series hechas",
+      "setDone": "Serie {{n}} hecha",
+      "warmupDone": "Calentamiento {{n}} hecho",
+      "lastSet": "Última serie · {{n}} de {{total}}",
+      "then": "Luego: {{name}}",
+      "nextLine": "Sigue: {{what}}",
+      "restOf": "Descanso · de {{time}}",
+      "hold": "aguanta",
+      "reps": "reps",
+      "sets": "series",
+      "noSetSince": "Ninguna serie desde las {{time}}",
+      "openApp": "Abrir Lyftr",
+      "finishInApp": "Termina el entrenamiento en Lyftr",
+      "offTitle": "El temporizador en pantalla bloqueada está apagado",
+      "offText": "Activa las Actividades en Directo de Lyftr en Ajustes del iPhone para ver tu descanso en la pantalla bloqueada.",
+      "openSettings": "Abrir Ajustes"
     },
     "lastTime": {
       "line": "Última vez {{value}}",

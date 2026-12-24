@@ -3,6 +3,8 @@
 export interface WorkoutActivityNative {
   /** iOS 17 or later: the version buttons in a Live Activity need. */
   isSupported(): boolean
+  /** Whether the person lets the app show Live Activities (iPhone Settings, or the first prompt). */
+  activitiesEnabled(): boolean
   /** The presses not yet taken in, as a JSON array of RemoteAction (@lyftr/shared). */
   readActions(): Promise<string>
   /** Draw this ActivitySnapshot (JSON). Resolves true when a press came in meanwhile. */

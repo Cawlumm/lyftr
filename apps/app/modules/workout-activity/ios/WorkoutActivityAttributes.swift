@@ -35,6 +35,45 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
     public var nextLabel: String
     public var openToContinueLabel: String
     public var allDoneLabel: String
+    /// The card's finished parts for the set in front. Absent from an app older than the design.
+    public var face: Face?
+    /// Length of the running rest, for "of 2:00".
+    public var restSeconds: Int?
+    public var restOfLabel: String?
+    public var openAppLabel: String?
+    public var finishLabel: String?
+    public var setsUnit: String?
+    public var setsDone: String?
+    /// "No set since 14:05": shown when the card has gone stale with no rest on it.
+    public var staleLabel: String?
+
+    public struct Face: Codable, Hashable {
+      public var big: String
+      public var unit: String
+      public var small: String
+      public var short: String
+      public var under: String
+      public var side: String
+      public var next: String
+      public var done: String
+      public var marks: String
+      public var picture: String
+      public var speech: String
+
+      public init(big: String, unit: String, small: String, short: String, under: String, side: String, next: String, done: String, marks: String, picture: String, speech: String) {
+        self.big = big
+        self.unit = unit
+        self.small = small
+        self.short = short
+        self.under = under
+        self.side = side
+        self.next = next
+        self.done = done
+        self.marks = marks
+        self.picture = picture
+        self.speech = speech
+      }
+    }
 
     public init(
       seq: Int, hasCurrent: Bool, title: String, detail: String, position: String, positionShort: String,

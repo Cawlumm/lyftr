@@ -2,6 +2,8 @@ import type * as types from '../types'
 import type { Translate } from '../i18n'
 import { isSetSaved, sessionSetEffort } from '../stores/workoutSession'
 import { savesUnseenFigure } from './lastSets'
+import { distanceUnitLabel, metersToDisplay } from './distance'
+import { formatDuration } from './duration'
 import { formatNumber } from './number'
 import {
   adjustedRest, findSetByUid, restAfterSet, restIdAfter,
@@ -9,6 +11,7 @@ import {
 } from './remoteActions'
 import { groupOf, nextSupersetTarget } from './supersets'
 import { formatSet, trackingTypeOf } from './trackingType'
+import { displayWeight } from './weight'
 import { nextOpenExercise, nextOpenSet, setOrdinals } from './workoutSets'
 
 // What native draws, and the rule it follows for a press. Only the phone needs this, so it is not
@@ -27,6 +30,34 @@ export interface SnapshotTarget {
   rest_after_sec: number
   /** Whether a blind "done" from outside the app would be a set the finished workout keeps. */
   can_log: boolean
+  /** How the card draws this set. Only words and names for the eye: no rule reads it. */
+  face?: SnapshotFace
+}
+
+/** The parts of a card, finished: docs/guides/live-activity.md has the design they serve. */
+export interface SnapshotFace {
+  /** The largest thing while lifting: the weight, else the reps, else the time to hold. */
+  big: string
+  /** After it: "kg", "reps", "hold". */
+  unit: string
+  /** Under the unit: "× 5". Empty when the unit says it all. */
+  small: string
+  /** The few characters of the island: "100×5". */
+  short: string
+  /** Under the name: "Set 3 of 4", "Last set · 4 of 4". */
+  under: string
+  /** Beside the bar: "Then: Leg Press". May be empty. */
+  side: string
+  /** Beside the bar while the rest before this set runs: "Next: 100 kg × 5". */
+  next: string
+  /** The button: "Set 3 done". */
+  done: string
+  /** The exercise's bar, one letter a set: b, p (warm-up), u (second of a superset) for done ones, > for this set, o to come. */
+  marks: string
+  /** Which drawing stands beside the name; '' for none. A name, so pictures can be added without a change here. */
+  picture: string
+  /** The whole of it for VoiceOver. */
+  speech: string
 }
 
 export interface SnapshotLabels {
@@ -40,6 +71,13 @@ export interface SnapshotLabels {
   next: string
   open_to_continue: string
   all_done: string
+  /** "Rest · of {t}": native puts the length in, as m:ss. */
+  rest_of?: string
+  /** "Open Lyftr", the link on the card when every set is done. */
+  open_app?: string
+  /** VoiceOver: "Rest until {t}" is not possible without a clock format, so: "Rest". */
+  finish_in_app?: string
+  sets_unit?: string
 }
 
 export interface ActivitySnapshot {
@@ -60,6 +98,12 @@ export interface ActivitySnapshot {
   /** Seconds a press on "more rest" adds. */
   rest_step_sec: number
   labels: SnapshotLabels
+  /** Epoch ms after which nothing has happened for too long to show the card as current. */
+  stale_at?: number
+  /** What the card says then: "No set since 14:05". True for as long as it stands. */
+  stale_label?: string
+  /** Sets done so far, as text. */
+  sets_done?: string
 }
 
 export interface SnapshotFormat {
@@ -67,6 +111,8 @@ export interface SnapshotFormat {
   detail: (ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => string
   position: (ex: types.ActiveSessionExercise, setIdx: number) => string
   positionShort: (ex: types.ActiveSessionExercise, setIdx: number) => string
+  face?: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number, set: types.ActiveSessionSet) => SnapshotFace
+  staleLabel?: (since: number) => string
   canLog: (session: types.ActiveSession, ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => boolean
   /** As restAfterSet: `exercises` has the set already done. */
   restAfter: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number) => number
@@ -121,6 +167,7 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
       rest_after_sec: Math.round(format.restAfter(done, here.exIdx, here.setIdx)),
       // Judged as the set stands now; JavaScript draws again whenever anything about it changes.
       can_log: !!open.uid && format.canLog(session, ex, open),
+      ...(format.face && { face: format.face(exercises, here.exIdx, here.setIdx, open) }),
     }
   }
   // The latest tick, if its set is still there and still done.
@@ -183,6 +230,7 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
     },
     rest_step_sec: format.restStepSec,
     labels: format.labels,
+    ...(format.staleLabel && staleness(session, rest, format.staleLabel)),
   }
 }
 
@@ -194,6 +242,29 @@ export function canLogBlind(session: types.ActiveSession, ex: types.ActiveSessio
   if (session.exercises.some((row) => row.sets.some((s) => s.timer_started_at != null))) return false
   if (!unitIsKnown && savesUnseenFigure(set)) return false
   return isSetSaved({ ...set, completed: true }, trackingTypeOf(ex.exercise))
+}
+
+/** How long after the last thing that happened the card stops claiming to be now. */
+export const STALE_AFTER_MS = 30 * 60 * 1000
+
+// When the card goes stale, and the sentence it shows then. Counted from the last set done (or
+// the start), so a workout left open says since when, in words that stay true for hours.
+function staleness(session: types.ActiveSession, rest: RunningRest | null, label: (since: number) => string) {
+  const done = session.exercises.flatMap((ex) => ex.sets).filter((s) => s.completed)
+  const since = Math.max(new Date(session.started_at).getTime(), ...done.map((s) => s.done_at ?? 0))
+  const from = Math.max(since, rest?.ends_at ?? 0)
+  return { stale_at: Math.round(from + STALE_AFTER_MS), stale_label: label(since), sets_done: formatNumber(done.length, { decimals: 0 }) }
+}
+
+const PICTURES: Record<string, string> = {
+  barbell: 'barbell', dumbbell: 'dumbbell', kettlebell: 'kettlebell', kettlebells: 'kettlebell', cable: 'cable',
+  bands: 'bands', band: 'bands', 'body only': 'bodyweight', bodyweight: 'bodyweight', 'e-z curl bar': 'ez-bar',
+  'ez bar': 'ez-bar', 'exercise ball': 'exercise-ball', 'medicine ball': 'medicine-ball',
+}
+
+/** The drawing for an exercise: its gear, by name. '' where none fits, and then nothing is drawn. */
+export function pictureOf(exercise: types.Exercise | undefined): string {
+  return PICTURES[String(exercise?.equipment ?? '').toLowerCase()] ?? ''
 }
 
 /** Seconds one press on "more rest" outside the app adds. */
@@ -223,6 +294,57 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
       const total = ordinals.filter((o) => o.warmup === mine.warmup).length
       return `${formatNumber(mine.ordinal, { decimals: 0 })}/${formatNumber(total, { decimals: 0 })}`
     },
+    face: (exercises, exIdx, setIdx, set) => {
+      const ex = exercises[exIdx]
+      const type = trackingTypeOf(ex.exercise)
+      const reps = set.actual_reps || set.target_reps || 0
+      const weight = set.actual_weight || set.target_weight || 0
+      const { duration = 0, distance = 0 } = sessionSetEffort(set, type)
+      const load = weight > 0 ? formatNumber(displayWeight(weight, unit)) : ''
+      const detail = formatSet({ reps, weight, duration, distance }, { unit, t })
+      // The number, by the fields the set holds, as formatSet reads them.
+      let parts = { big: '—', unit: '', small: '', short: '—' }
+      if (distance > 0) {
+        const d = formatNumber(metersToDisplay(distance, unit), { decimals: 2 })
+        parts = { big: d, unit: distanceUnitLabel(unit), small: duration > 0 ? formatDuration(duration) : '', short: d }
+      } else if (duration > 0) {
+        parts = load
+          ? { big: load, unit, small: formatDuration(duration), short: load }
+          : { big: formatDuration(duration), unit: t('workouts.activity.hold') as string, small: '', short: formatDuration(duration) }
+      } else if (reps >= 1) {
+        parts = load
+          ? { big: load, unit, small: `× ${formatNumber(reps, { decimals: 0 })}`, short: `${load}×${formatNumber(reps, { decimals: 0 })}` }
+          : { big: formatNumber(reps, { decimals: 0 }), unit: t('workouts.activity.reps') as string, small: '', short: t('common.count.reps', { count: reps }) as string }
+      }
+      const ordinals = setOrdinals(ex.sets)
+      const mine = ordinals[setIdx]
+      const total = ordinals.filter((o) => o.warmup === mine.warmup).length
+      const numbers = { n: formatNumber(mine.ordinal, { decimals: 0 }), total: formatNumber(total, { decimals: 0 }) }
+      const position = (mine.warmup ? t('workouts.activity.warmupOf', numbers) : t('workouts.activity.setOf', numbers)) as string
+      const last = !mine.warmup && mine.ordinal === total && total > 1
+      // What comes when this exercise is through: the next one with a set to do.
+      const after = last ? exercises.find((other, i) => i !== exIdx && other.sets.some((s) => !s.completed)) : undefined
+      const group = groupOf(exercises, exIdx)
+      const second = !!group && exIdx > group.start
+      const marks = ex.sets.slice(0, 16).map((s, j) => (j === setIdx ? '>' : !s.completed ? 'o' : s.is_warmup ? 'p' : second ? 'u' : 'b')).join('')
+      const name = ex.exercise?.name ?? ''
+      return {
+        ...parts,
+        under: last ? (t('workouts.activity.lastSet', numbers) as string) : position,
+        side: after?.exercise?.name ? (t('workouts.activity.then', { name: after.exercise.name }) as string) : '',
+        next: t('workouts.activity.nextLine', { what: detail }) as string,
+        done: (mine.warmup ? t('workouts.activity.warmupDone', numbers) : t('workouts.activity.setDone', numbers)) as string,
+        marks,
+        picture: pictureOf(ex.exercise),
+        speech: `${name}, ${position}, ${detail}.`,
+      }
+    },
+    // A clock time, not a count: it stays true while nobody looks.
+    staleLabel: (since) => {
+      const at = new Date(since)
+      const clock = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`
+      return t('workouts.activity.noSetSince', { time: clock }) as string
+    },
     canLog: (session, ex, set) => canLogBlind(session, ex, set, opts.unitKnown),
     restAfter: (exercises, exIdx, setIdx) => restAfterSet(exercises, exIdx, setIdx, opts.prefs),
     labels: {
@@ -236,6 +358,10 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
       next: t('workouts.activity.next') as string,
       open_to_continue: t('workouts.activity.openToContinue') as string,
       all_done: t('workouts.activity.allDone') as string,
+      rest_of: t('workouts.activity.restOf', { time: '{t}' }) as string,
+      open_app: t('workouts.activity.openApp') as string,
+      finish_in_app: t('workouts.activity.finishInApp') as string,
+      sets_unit: t('workouts.activity.sets') as string,
     },
     restStepSec: REMOTE_REST_STEP_SEC,
   }

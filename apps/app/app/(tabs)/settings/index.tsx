@@ -38,6 +38,7 @@ import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, 
 import { serverHost } from '../../../src/lib/pendingUploads'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
+import { LockScreenTimerRow } from '../../../src/components/settings/LockScreenTimerRow'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { DeveloperSettings } from '../../../src/components/settings/developerSettings'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
@@ -222,6 +223,7 @@ export default function SettingsScreen() {
               right={<Toggle value={restEnabled} onValueChange={setRestEnabled} accessibilityLabel={t('settings.workout.restTimer.label')} />}
             />
             {restEnabled ? <RestChips value={restCur} onChange={setRestSeconds} /> : null}
+            <LockScreenTimerRow />
             <SettingsRow
               label={t('settings.plates.title')}
               right={<PlatePictures unit={unitShown} settings={settings} />}

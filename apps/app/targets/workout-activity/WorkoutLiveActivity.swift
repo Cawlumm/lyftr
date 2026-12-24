@@ -1,168 +1,445 @@
 import ActivityKit
 import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // The pictures of the running workout: lock screen, and the three shapes of the Dynamic Island.
+// Design "plates on the bar" (docs/guides/live-activity.md): the exercise's bar with a plate for
+// each finished set, one large number beside it (the weight while lifting, the countdown while
+// resting), the buttons under it.
+//
 // Every word comes in through the state, already in the person's language and notation
-// (snapshotFormat in @lyftr/shared): nothing here formats a number or knows a unit.
+// (snapshotFormat in @lyftr/shared): nothing here formats a number or knows a unit. What a card
+// shows is decided once, in `Card`; the views below only place it. Sizes are in `Size`, colours
+// in `Ink`, fonts in `Lettering`.
 
-private let accent = Color("accent")
+// MARK: - What the card shows
 
-private extension WorkoutActivityAttributes.ContentState {
+private typealias CardState = WorkoutActivityAttributes.ContentState
+
+private enum Phase {
+  case lifting, resting, paused, restOver, leftOpen, allDone, openApp
+}
+
+private struct Card {
+  let state: CardState
+  let stale: Bool
+
   /// The rest is counting: it has an end that has not come.
-  func resting(stale: Bool) -> Date? {
-    guard let ends = restEndsAt, !stale, ends > Date.now else { return nil }
+  var restEnds: Date? {
+    guard let ends = state.restEndsAt, !stale, ends > Date.now else { return nil }
     return ends
   }
 
-  /// The rest has run out and nothing has been drawn since.
-  func restOver(stale: Bool) -> Bool {
-    guard let ends = restEndsAt else { return false }
-    return stale || ends <= Date.now
+  var phase: Phase {
+    if !state.hasCurrent { return state.moreToDo ? .openApp : .allDone }
+    if restEnds != nil { return .resting }
+    if state.restPausedSeconds != nil { return .paused }
+    if state.restEndsAt != nil { return .restOver }
+    if stale, state.staleLabel != nil { return .leftOpen }
+    return .lifting
   }
 
-  var pausedClock: String? {
-    guard let s = restPausedSeconds else { return nil }
-    return "\(s / 60):" + String(format: "%02d", s % 60)
+  var title: String {
+    switch phase {
+    case .allDone: return state.allDoneLabel
+    case .openApp: return state.openToContinueLabel
+    default: return state.title
+    }
   }
 
-  var idle: String { moreToDo ? openToContinueLabel : allDoneLabel }
+  /// The line under the name.
+  var under: String {
+    switch phase {
+    case .resting, .paused: return restOf
+    case .restOver: return state.restOverLabel
+    case .leftOpen: return state.staleLabel ?? ""
+    case .allDone: return state.finishLabel ?? ""
+    case .openApp: return ""
+    case .lifting: return state.face?.under ?? "\(state.position) · \(state.detail)"
+    }
+  }
+
+  /// The line beside the bar.
+  var side: String {
+    switch phase {
+    case .resting, .paused: return state.face?.next ?? "\(state.nextLabel): \(state.detail)"
+    case .restOver, .leftOpen: return state.face?.under ?? state.position
+    case .lifting: return state.face?.side ?? ""
+    case .allDone, .openApp: return ""
+    }
+  }
+
+  /// "Rest · of 2:00". The length is the one thing put together here: minutes and seconds, as a clock.
+  var restOf: String {
+    let word = phase == .paused ? state.pausedLabel : state.restLabel
+    guard phase == .resting, let seconds = state.restSeconds, let template = state.restOfLabel else { return word }
+    return template.replacingOccurrences(of: "{t}", with: Card.clock(seconds))
+  }
+
+  static func clock(_ seconds: Int) -> String {
+    let h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60
+    return h > 0 ? "\(h):" + String(format: "%02d:%02d", m, s) : "\(m):" + String(format: "%02d", s)
+  }
+
+  var overAnHour: Bool {
+    guard let ends = restEnds else { return false }
+    return ends.timeIntervalSinceNow >= 3600
+  }
+
+  var doneLabel: String { state.face?.done ?? state.doneLabel }
+  var marks: String { state.face?.marks ?? "" }
+  var picture: String { state.hasCurrent ? (state.face?.picture ?? "") : "" }
+  var showsDone: Bool { state.hasCurrent && state.canLog && restEnds == nil && state.restPausedSeconds == nil }
+
+  /// The whole card in one sentence, for VoiceOver.
+  var speech: String {
+    switch phase {
+    case .resting, .paused: return "\(restOf). \(side)"
+    case .restOver: return "\(state.restOverLabel). \(state.face?.speech ?? state.title)"
+    case .leftOpen: return "\(state.face?.speech ?? state.title) \(state.staleLabel ?? "")"
+    case .lifting: return state.face?.speech ?? "\(state.title), \(state.position), \(state.detail)"
+    case .allDone: return "\(state.allDoneLabel). \(state.finishLabel ?? "")"
+    case .openApp: return state.openToContinueLabel
+    }
+  }
 }
 
+// MARK: - Sizes, colours, fonts: each in one place
+
+private enum Size {
+  static let weight: CGFloat = 56
+  static let countdown: CGFloat = 60
+  static let countdownHours: CGFloat = 44
+  static let countdownWidth: CGFloat = 142
+  static let countdownHoursWidth: CGFloat = 178
+  static let picture: CGFloat = 44
+  static let topRow: CGFloat = 56
+  static let barRow: CGFloat = 22
+  static let button: CGFloat = 44
+  static let buttonLarge: CGFloat = 52
+  static let name: CGFloat = 17
+  static let nameSmall: CGFloat = 15
+  static let line: CGFloat = 13
+}
+
+/// The colours of packages/shared/src/theme (tokens.ts, ROLES, STEEL), written once for Swift.
+private struct Ink {
+  let dark: Bool
+  var primary: Color { dark ? Color(hex: 0xF1F5F9) : Color(hex: 0x0F172A) }
+  var quiet: Color { dark ? Color(hex: 0xA6B4C9) : Color(hex: 0x475569) }
+  var countdown: Color { dark ? Color(hex: 0x38D8FB) : Color(hex: 0x005C72) }
+  var background: Color { dark ? Color(hex: 0x0D1629) : Color.white }
+  var mainFill: Color { dark ? Color(hex: 0x38D8FB) : Color(hex: 0x0F172A) }
+  var mainInk: Color { dark ? Color(hex: 0x0F172A) : Color.white }
+  var quietFill: Color {
+    dark
+      ? Color(red: 148 / 255, green: 190 / 255, blue: 235 / 255).opacity(0.18)
+      : Color(red: 14 / 255, green: 60 / 255, blue: 110 / 255).opacity(0.09)
+  }
+  var steel: Color { dark ? Color(hex: 0x8AA6D6) : Color(hex: 0x4A62B4) }
+  func plate(_ mark: Character) -> Color {
+    switch mark {
+    case "u": return Color(hex: 0x3B82F6)
+    case "p": return Color(hex: 0xBFD6E8)
+    default: return Color(hex: 0x22D3EE)
+    }
+  }
+}
+
+private extension Color {
+  init(hex: UInt32) {
+    self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+  }
+}
+
+/// The app's own two families, bundled with the extension; the rounded system face if a file did
+/// not register. Sizes are fixed: the card may not grow past the height the system allows.
+private enum Lettering {
+  static func named(_ name: String, _ size: CGFloat, fallback: Font.Weight) -> Font {
+    UIFont(name: name, size: size) != nil ? Font.custom(name, fixedSize: size) : Font.system(size: size, weight: fallback, design: .rounded)
+  }
+  static func number(_ size: CGFloat) -> Font { named("Outfit-ExtraBold", size, fallback: .heavy) }
+  static func strong(_ size: CGFloat) -> Font { named("Outfit-Bold", size, fallback: .bold) }
+  static func name(_ size: CGFloat) -> Font { named("Outfit-SemiBold", size, fallback: .semibold) }
+  static func text(_ size: CGFloat) -> Font { named("PlusJakartaSans-SemiBold", size, fallback: .semibold) }
+  static func textBold(_ size: CGFloat) -> Font { named("PlusJakartaSans-Bold", size, fallback: .bold) }
+}
+
+// MARK: - Pieces
+
+/// A drawing that ships with the extension, by name; nothing when there is none.
+private struct Art: View {
+  let name: String
+  let width: CGFloat
+  let height: CGFloat
+
+  var body: some View {
+    if let image = UIImage(named: name) {
+      Image(uiImage: image).resizable().scaledToFit().frame(width: width, height: height).accessibilityHidden(true)
+    }
+  }
+}
+
+/// The running clock. It counts by itself, and its frame is fixed so the digits do not push the row.
 private struct Countdown: View {
   let endsAt: Date
+  let font: Font
+  let width: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    // Counts by itself: nothing in the app has to run for it.
     Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
+      .font(font)
       .monospacedDigit()
       .multilineTextAlignment(.trailing)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .frame(width: width, alignment: .trailing)
+      .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
   }
 }
 
-private struct PressButton<I: AppIntent>: View {
+/// The exercise's bar: a plate for each finished set, an oval for the set in front, a ring for each to come.
+private struct Bar: View {
+  let marks: String
+  let ink: Ink
+  let flat: Bool
+  var scale: CGFloat = 1
+
+  var body: some View {
+    let list = Array(marks)
+    // Many sets move together, as plates do on a real bar.
+    let step: CGFloat = (list.count > 9 ? 9 : 19.2) * scale
+    ZStack(alignment: .leading) {
+      Capsule().fill(ink.steel).frame(width: CGFloat(max(list.count, 1)) * step + 16 * scale, height: 3 * scale)
+      RoundedRectangle(cornerRadius: 1.5).fill(ink.steel).frame(width: 4 * scale, height: 12 * scale)
+      HStack(spacing: 0) {
+        ForEach(Array(list.enumerated()), id: \.offset) { item in
+          place(item.element).frame(width: step, height: 22.4 * scale)
+        }
+      }
+      .padding(.leading, 8 * scale)
+    }
+    .frame(height: Size.barRow * scale)
+    .accessibilityHidden(true)
+  }
+
+  @ViewBuilder private func place(_ mark: Character) -> some View {
+    if mark == ">" {
+      Capsule().stroke(ink.primary, lineWidth: 1.75).frame(width: 12 * scale, height: 21 * scale)
+    } else if mark == "o" {
+      Circle().stroke(ink.steel, lineWidth: 1.5).frame(width: 7 * scale, height: 7 * scale)
+    } else if !flat, let image = UIImage(named: mark == "u" ? "plate-blue" : mark == "p" ? "plate-pale" : "plate-bright") {
+      Image(uiImage: image).resizable().scaledToFit().frame(width: 14 * scale, height: 22.4 * scale)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    } else {
+      RoundedRectangle(cornerRadius: 4).fill(flat ? ink.quiet : ink.plate(mark)).frame(width: 8 * scale, height: 21 * scale)
+    }
+  }
+}
+
+/// A button's face: filled (main), quietly filled, or an outline when the screen is dimmed.
+private struct PressLabel: View {
   let label: String
-  let symbol: String
-  let prominent: Bool
-  let intent: I
+  let symbol: String?
+  let main: Bool
+  let ink: Ink
+  let dimmed: Bool
+  let wordsOnly: Bool
 
   var body: some View {
-    Button(intent: intent) {
-      Label(label, systemImage: symbol)
-        .font(.subheadline.weight(.semibold))
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, minHeight: 44)
+    HStack(spacing: 6) {
+      if let symbol, !wordsOnly { Image(systemName: symbol).font(.system(size: 15, weight: .bold)) }
+      Text(label).font(Lettering.strong(16)).lineLimit(1).minimumScaleFactor(0.75)
     }
-    .buttonStyle(.borderedProminent)
-    .buttonBorderShape(.capsule)
-    .tint(prominent ? accent : Color.secondary.opacity(0.35))
-    .foregroundStyle(prominent ? Color.black : Color.primary)
+    .foregroundStyle(dimmed ? ink.quiet : main ? ink.mainInk : ink.primary)
+    .frame(maxWidth: .infinity, minHeight: wordsOnly ? Size.buttonLarge : Size.button)
+    .background {
+      if dimmed {
+        Capsule().stroke(ink.quiet, lineWidth: 1)
+      } else {
+        Capsule().fill(main ? ink.mainFill : ink.quietFill)
+      }
+    }
+    .contentShape(Capsule())
   }
 }
 
-// Takes the latest tick back: small, beside the others, named for VoiceOver by the catalogue's word.
-private struct UndoButton: View {
-  let state: WorkoutActivityAttributes.ContentState
-  let sessionId: String
-
-  var body: some View {
-    Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) {
-      Image(systemName: "arrow.uturn.backward")
-        .font(.subheadline.weight(.semibold))
-        .frame(minWidth: 44, minHeight: 44)
-    }
-    .buttonStyle(.borderedProminent)
-    .buttonBorderShape(.capsule)
-    .tint(Color.secondary.opacity(0.35))
-    .foregroundStyle(Color.primary)
-    .accessibilityLabel(state.undoLabel)
-  }
-}
-
-// The row of buttons: more rest and skip while the rest counts, done for the set in front otherwise.
-// "Done" is only there when a tick without looking would be a set the workout keeps.
+/// The row of buttons. Undo, more rest and skip while the rest counts; done for the set in front
+/// otherwise, with undo beside it while there is a tick to take back. "Done" is only there when
+/// a tick without looking would be a set the workout keeps.
 private struct Buttons: View {
-  let state: WorkoutActivityAttributes.ContentState
+  let card: Card
   let sessionId: String
-  let stale: Bool
+  let ink: Ink
+  let dimmed: Bool
+  let wordsOnly: Bool
+
+  private func face(_ label: String, _ symbol: String?, main: Bool = false) -> PressLabel {
+    PressLabel(label: label, symbol: symbol, main: main, ink: ink, dimmed: dimmed, wordsOnly: wordsOnly)
+  }
 
   var body: some View {
-    if state.resting(stale: stale) != nil {
-      HStack(spacing: 8) {
-        if state.canUndo { UndoButton(state: state, sessionId: sessionId) }
-        PressButton(label: state.addRestLabel, symbol: "plus", prominent: false, intent: WorkoutAddRestIntent(sessionId: sessionId, renderSeq: state.seq))
-        PressButton(label: state.skipRestLabel, symbol: "forward.end.fill", prominent: true, intent: WorkoutSkipRestIntent(sessionId: sessionId, renderSeq: state.seq))
+    let state = card.state
+    HStack(spacing: 8) {
+      if card.restEnds != nil {
+        if state.canUndo {
+          Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.undoLabel, "arrow.uturn.backward") }
+        }
+        Button(intent: WorkoutAddRestIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.addRestLabel, nil) }
+        Button(intent: WorkoutSkipRestIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.skipRestLabel, "forward.end") }
+      } else {
+        let beside = card.showsDone || !state.hasCurrent
+        if state.canUndo, state.restPausedSeconds == nil {
+          Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.undoLabel, "arrow.uturn.backward") }
+            .frame(maxWidth: beside ? 104 : .infinity)
+        }
+        if card.showsDone {
+          // A card left open keeps its button, quietly: it is not a claim about now.
+          Button(intent: WorkoutSetDoneIntent(sessionId: sessionId, renderSeq: state.seq)) {
+            face(card.doneLabel, "checkmark", main: card.phase != .leftOpen)
+          }
+        } else if !state.hasCurrent, let open = state.openAppLabel, let url = URL(string: "lyftr://workouts/active") {
+          Link(destination: url) { face(open, "arrow.up.right", main: true) }
+        }
       }
-    } else if state.hasCurrent && state.canLog && state.restPausedSeconds == nil {
-      HStack(spacing: 8) {
-        if state.canUndo { UndoButton(state: state, sessionId: sessionId) }
-        PressButton(label: state.doneLabel, symbol: "checkmark", prominent: true, intent: WorkoutSetDoneIntent(sessionId: sessionId, renderSeq: state.seq))
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+/// The large thing on the right: the countdown while resting, else the weight (or reps, or the time to hold).
+private struct BigNumber: View {
+  let card: Card
+  let ink: Ink
+  let dimmed: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let state = card.state
+    if let ends = card.restEnds {
+      Countdown(
+        endsAt: ends, font: Lettering.number(card.overAnHour ? Size.countdownHours : Size.countdown),
+        width: card.overAnHour ? Size.countdownHoursWidth : Size.countdownWidth)
+        .foregroundStyle(dimmed ? ink.primary : ink.countdown)
+    } else if let seconds = state.restPausedSeconds {
+      Text(Card.clock(seconds)).font(Lettering.number(Size.countdown)).monospacedDigit().foregroundStyle(ink.quiet).lineLimit(1)
+    } else if !state.hasCurrent {
+      if let count = state.setsDone, card.phase == .allDone {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text(count).font(Lettering.number(Size.weight)).monospacedDigit().foregroundStyle(ink.primary)
+          Text(state.setsUnit ?? "").font(Lettering.textBold(15)).foregroundStyle(ink.quiet)
+        }
       }
-    } else if state.canUndo && state.restPausedSeconds == nil {
-      UndoButton(state: state, sessionId: sessionId)
+    } else if let face = state.face {
+      let tone = card.phase == .leftOpen ? ink.quiet : ink.primary
+      HStack(alignment: .lastTextBaseline, spacing: 4) {
+        Text(face.big).font(Lettering.number(Size.weight)).monospacedDigit().foregroundStyle(tone)
+          .lineLimit(1).minimumScaleFactor(0.6)
+          .contentTransition(reduceMotion ? .identity : .numericText())
+        if face.small.isEmpty {
+          Text(face.unit).font(Lettering.textBold(15)).foregroundStyle(ink.quiet).lineLimit(1)
+        } else {
+          VStack(alignment: .leading, spacing: 0) {
+            Text(face.unit).font(Lettering.textBold(14)).foregroundStyle(ink.quiet).lineLimit(1)
+            Text(face.small).font(Lettering.strong(26)).monospacedDigit().foregroundStyle(tone).lineLimit(1)
+          }
+        }
+      }
+      .layoutPriority(1)
+    } else {
+      Text(state.detail).font(Lettering.strong(22)).foregroundStyle(ink.primary).lineLimit(1)
     }
   }
 }
 
-private struct SetLines: View {
-  let state: WorkoutActivityAttributes.ContentState
-  let caption: String?
+/// Name and one line under it, with the drawing before them where one exists.
+private struct Words: View {
+  let card: Card
+  let ink: Ink
+  let line: String
+  let picture: Bool
+  let large: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      if let caption {
-        Text(caption.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-      }
-      Text(state.hasCurrent ? state.title : state.idle)
-        .font(.headline).lineLimit(1).truncationMode(.tail)
-      if state.hasCurrent {
-        Text("\(state.position) · \(state.detail)")
-          .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+    HStack(alignment: .center, spacing: 8) {
+      if picture, !card.picture.isEmpty { Art(name: "gear-\(card.picture)", width: Size.picture, height: Size.picture) }
+      VStack(alignment: .leading, spacing: 1) {
+        // One line at the full size where it fits, else two smaller ones.
+        ViewThatFits(in: .horizontal) {
+          Text(card.title).font(Lettering.name(large ? 21 : Size.name)).lineLimit(1)
+          Text(card.title).font(Lettering.name(large ? 18 : Size.nameSmall)).lineLimit(2)
+        }
+        .foregroundStyle(card.phase == .leftOpen ? ink.quiet : ink.primary)
+        if !line.isEmpty {
+          if card.phase == .restOver {
+            // Words and a bell: the end of the rest is never told by colour alone.
+            Label(line, systemImage: "bell.fill")
+              .font(Lettering.textBold(12)).foregroundStyle(ink.background)
+              .padding(.horizontal, 8).padding(.vertical, 2)
+              .background(Capsule().fill(ink.primary))
+          } else {
+            Text(line).font(Lettering.text(large ? 17 : Size.line))
+              .foregroundStyle(card.phase == .leftOpen ? ink.primary : ink.quiet).lineLimit(1).minimumScaleFactor(0.8)
+          }
+        }
       }
     }
   }
 }
 
-private struct RestClock: View {
-  let state: WorkoutActivityAttributes.ContentState
-  let stale: Bool
-  let size: CGFloat
-
-  var body: some View {
-    VStack(alignment: .trailing, spacing: 0) {
-      if let ends = state.resting(stale: stale) {
-        Text(state.restLabel.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-        Countdown(endsAt: ends).font(.system(size: size, weight: .semibold, design: .rounded)).foregroundStyle(accent)
-      } else if let clock = state.pausedClock {
-        Text(state.pausedLabel.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-        Text(clock).font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(.secondary)
-      } else if state.restOver(stale: stale) {
-        Text(state.restOverLabel).font(.subheadline.weight(.semibold)).foregroundStyle(accent).lineLimit(1)
-      }
-    }
-  }
-}
+// MARK: - Lock screen
 
 private struct LockScreenView: View {
-  let state: WorkoutActivityAttributes.ContentState
+  let state: CardState
   let sessionId: String
   let stale: Bool
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.isLuminanceReduced) private var dimmed
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.widgetRenderingMode) private var rendering
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .center, spacing: 12) {
-        SetLines(state: state, caption: state.resting(stale: stale) != nil && state.hasCurrent ? state.nextLabel : nil)
-        Spacer(minLength: 8)
-        RestClock(state: state, stale: stale, size: 34).frame(maxWidth: 120, alignment: .trailing)
+    let card = Card(state: state, stale: stale)
+    // Dimmed (Always-On) the system draws the card as in the dark.
+    let ink = Ink(dark: scheme == .dark || dimmed)
+    let large = typeSize >= .accessibility1
+    let plain = dimmed || rendering != .fullColor
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .center, spacing: 8) {
+        // At the largest sizes there is no bar row, so what comes next stands under the name.
+        Words(card: card, ink: ink, line: large && card.restEnds != nil ? card.side : card.under, picture: !plain && !large, large: large)
+        Spacer(minLength: 4)
+        BigNumber(card: card, ink: ink, dimmed: dimmed)
       }
-      Buttons(state: state, sessionId: sessionId, stale: stale)
+      .frame(height: Size.topRow)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(card.speech)
+      // The bar gives its room to the words there: its meaning is in "Set 3 of 4".
+      if !large {
+        HStack(alignment: .center, spacing: 8) {
+          Bar(marks: card.marks, ink: ink, flat: plain, scale: 0.8)
+          Spacer(minLength: 4)
+          Text(card.side).font(Lettering.text(Size.line)).foregroundStyle(ink.quiet).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .frame(height: Size.barRow)
+        .padding(.top, 4)
+        .accessibilityHidden(true)
+      }
+      Buttons(card: card, sessionId: sessionId, ink: ink, dimmed: dimmed, wordsOnly: large)
+        .padding(.top, 6)
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 14)
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .activityBackgroundTint(plain ? nil : ink.background)
+    .activitySystemActionForegroundColor(ink.primary)
   }
 }
+
+// MARK: - The widget
 
 struct WorkoutLiveActivity: Widget {
   var body: some WidgetConfiguration {
@@ -170,38 +447,74 @@ struct WorkoutLiveActivity: Widget {
       LockScreenView(state: context.state, sessionId: context.attributes.sessionId, stale: context.isStale)
         .widgetURL(URL(string: "lyftr://workouts/active"))
     } dynamicIsland: { context in
-      let state = context.state
-      let stale = context.isStale
+      let card = Card(state: context.state, stale: context.isStale)
+      // The island is black whatever the appearance.
+      let ink = Ink(dark: true)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          SetLines(state: state, caption: state.resting(stale: stale) != nil && state.hasCurrent ? state.nextLabel : nil)
-            .padding(.leading, 4)
+          Bar(marks: card.marks, ink: ink, flat: false, scale: 0.8).padding(.leading, 6)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          RestClock(state: state, stale: stale, size: 26).frame(maxWidth: 90, alignment: .trailing).padding(.trailing, 4)
+          Group {
+            if card.restEnds != nil {
+              Text(card.restOf)
+            } else {
+              Text(context.attributes.startedAt, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 64, alignment: .trailing)
+            }
+          }
+          .font(Lettering.name(15)).foregroundStyle(ink.quiet).lineLimit(1).padding(.trailing, 6)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          Buttons(state: state, sessionId: context.attributes.sessionId, stale: stale).padding(.top, 4)
+          VStack(spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+              // The bar is beside the camera here, so while resting the line says what comes next.
+              Words(card: card, ink: ink, line: card.restEnds != nil ? card.side : card.under, picture: true, large: false)
+              Spacer(minLength: 4)
+              BigNumber(card: card, ink: ink, dimmed: false)
+            }
+            .frame(height: Size.topRow)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(card.speech)
+            Buttons(card: card, sessionId: context.attributes.sessionId, ink: ink, dimmed: false, wordsOnly: false)
+          }
+          .padding(.horizontal, 4)
         }
       } compactLeading: {
-        Image(systemName: "dumbbell.fill").foregroundStyle(accent)
+        HStack(spacing: 4) {
+          Art(name: "plate-disc", width: 17, height: 17)
+          Text(context.state.hasCurrent ? context.state.positionShort : "✓")
+            .font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.primary).lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.speech)
       } compactTrailing: {
-        if let ends = state.resting(stale: stale) {
-          Countdown(endsAt: ends).foregroundStyle(accent).frame(maxWidth: 44)
-        } else if let clock = state.pausedClock {
-          Text(clock).monospacedDigit().foregroundStyle(.secondary)
+        if let ends = card.restEnds {
+          Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40).foregroundStyle(ink.countdown)
+        } else if let seconds = context.state.restPausedSeconds {
+          Text(Card.clock(seconds)).font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.quiet)
         } else {
-          Text(state.hasCurrent ? state.positionShort : "✓").monospacedDigit().lineLimit(1)
+          // "100×5" where it fits, else the weight alone.
+          ViewThatFits(in: .horizontal) {
+            Text(context.state.face?.short ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
+            Text(context.state.face?.big ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
+          }
+          .foregroundStyle(ink.primary)
+          .frame(maxWidth: 52, alignment: .trailing)
         }
       } minimal: {
-        if let ends = state.resting(stale: stale) {
-          Countdown(endsAt: ends).foregroundStyle(accent).font(.caption2).frame(maxWidth: 36)
+        if let ends = card.restEnds {
+          Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34).foregroundStyle(ink.countdown)
         } else {
-          Image(systemName: "dumbbell.fill").foregroundStyle(accent)
+          // The number of the set in front, in a ring: a shape of its own, not a colour.
+          Text(context.state.positionShort.split(separator: "/").first.map(String.init) ?? "✓")
+            .font(Lettering.strong(13)).monospacedDigit().foregroundStyle(ink.primary)
+            .frame(width: 26, height: 26)
+            .overlay(Circle().stroke(ink.countdown, lineWidth: 2.5))
+            .accessibilityLabel(card.speech)
         }
       }
       .widgetURL(URL(string: "lyftr://workouts/active"))
-      .keylineTint(accent)
+      .keylineTint(ink.countdown.opacity(0.4))
     }
   }
 }

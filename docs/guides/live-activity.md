@@ -53,6 +53,37 @@ the workout starts (`ensureSetUids`; old saved sessions get them on read); the r
 `lyftr_rest` as the instant it ends and the set it follows, so it survives a restart; the rest
 after a set is one rule, `restAfterSet`, for a tick in the app and a press outside it.
 
+## What the card shows
+
+The design is "plates on the bar": the exercise's bar with a plate for each finished set, one
+large number beside it (the weight while lifting, the countdown while resting), the buttons under
+it. `WorkoutLiveActivity.swift` holds it in four places, so the look can change without the rest:
+`Card` decides what is shown in which state, `Size` holds every size, `Ink` every colour (the
+values of `packages/shared/src/theme`), `Lettering` the fonts.
+
+- Every target carries a `face`: the number in parts (`big`, `unit`, `small`), the lines, the
+  button's words, the bar as one letter a set (`marks`), and the name of a drawing (`picture`).
+  `snapshotFormat` makes it; no rule reads it. Native puts together one thing only: the length of
+  a rest as a clock ("of 2:00"), because +15 s changes it without JavaScript.
+- **Never a clock standing at 0:00.** The update that starts a rest sets the activity's stale date
+  to the rest's end; a rest in the state with its end behind, or a stale card, is drawn as "Rest
+  over" with no clock. Otherwise the stale date is `stale_at`: half an hour after the last set
+  done. A card stale with no rest says `stale_label` ("No set since 14:05"), a clock time that
+  stays true for hours, and its button turns quiet.
+- **Drawings.** `picture` is a name; the extension draws `gear-<name>.png` if it holds that file
+  and nothing otherwise, so drawings can be added without a change to code. Only the gear
+  drawings of `apps/app/assets/objects/` are bundled (loose files in the target folder, exported
+  at 132 px), and the plates of `assets/gym/`. No App Group, nothing loaded from the network.
+- **Fonts.** Outfit and Plus Jakarta Sans are bundled with the extension (`UIAppFonts` in its
+  `Info.plist`); a face that did not register falls back to the rounded system face. Sizes are
+  fixed, and Dynamic Type is answered by layout: at the accessibility sizes the bar row and the
+  drawing give way to larger words. The card may not grow past the 160 pt the system allows.
+- Dimmed (Always-On) and on a tinted lock screen: flat plates, no drawing, no background of ours,
+  buttons as outlines. Reduce Motion: no numeric transitions.
+- VoiceOver reads each card as one sentence (`Card.speech`), then the buttons; the bar is hidden.
+- Settings shows one row, "Lock screen timer is off", only on an iPhone build with the native half
+  where Live Activities are switched off for the app (`LockScreenTimerRow`).
+
 ## Where the pieces are
 
 | Piece | Where | Compiled into |
@@ -119,9 +150,13 @@ unsigned simulator build, then `apps/app/scripts/ios-sim-proof.sh` boots an iPho
 starts the app, locks it (Maestro's `pressKey: lock`), presses the buttons and saves screenshots
 and the kept state as the artefact `ios-sim-proof`. No signing, no Apple account, no secret.
 
-The proof build sets `EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1`, which makes the app start a made-up
-workout at launch and tick a set when `lyftr://activity-sample/tick` is opened
-(`src/lib/workoutActivitySample.ts`). No other build sets it.
+The build is signed "to run locally" (identity `-`): no certificate, no team, no account. With no
+signature at all the app has no entitlements and the simulator's Keychain refuses it.
+
+The proof build sets `EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1`: the app signs in to the demo account of
+a backend the job starts on the runner, starts a made-up workout, and brings up any card of the
+design's sheet when `lyftr://workouts/active?activity-sample=<name>` is opened
+(`ACTIVITY_FIXTURES` in `src/lib/workoutActivitySample.ts`). No other build sets it.
 
 The script reads the bundle id from `app.json` and finds each button's place on the screen from
 `maestro hierarchy` (`ios-sim-locate.py`): inside a Live Activity the system reports positions in

@@ -13,6 +13,22 @@ public struct ActivityTarget: Codable, Equatable, Sendable {
   public var position_short: String
   public var rest_after_sec: Int
   public var can_log: Bool
+  /// How the card draws this set: finished words and names, read by no rule.
+  public var face: ActivityFace?
+}
+
+public struct ActivityFace: Codable, Equatable, Sendable {
+  public var big: String
+  public var unit: String
+  public var small: String
+  public var short: String
+  public var under: String
+  public var side: String
+  public var next: String
+  public var done: String
+  public var marks: String
+  public var picture: String
+  public var speech: String
 }
 
 public struct ActivityLastDone: Codable, Equatable, Sendable {
@@ -40,6 +56,10 @@ public struct ActivityLabels: Codable, Equatable, Sendable {
   public var next: String
   public var open_to_continue: String
   public var all_done: String
+  public var rest_of: String?
+  public var open_app: String?
+  public var finish_in_app: String?
+  public var sets_unit: String?
 }
 
 public struct ActivitySnapshot: Codable, Equatable, Sendable {
@@ -61,6 +81,10 @@ public struct ActivitySnapshot: Codable, Equatable, Sendable {
   public var rest: ActivityRest?
   public var rest_step_sec: Int
   public var labels: ActivityLabels
+  /// Epoch ms after which the card no longer claims to be now, and what it says then.
+  public var stale_at: Int64?
+  public var stale_label: String?
+  public var sets_done: String?
 
   public var drawnSeq: Int { seq ?? 0 }
 }
