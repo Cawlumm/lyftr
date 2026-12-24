@@ -153,6 +153,7 @@ describe('every call of the client', () => {
       'addDay', 'updateDay', 'removeDay', 'restoreDay', 'addExercises', 'updateExercise', 'removeExercise', 'restoreExercise',
       'orderExercises'].map((n) => `programAPI.${n}`),
     ...['list', 'get', 'log', 'update', 'delete', 'stats'].map((n) => `weightAPI.${n}`),
+    'exportAPI.download',
   ]
 
   it('has a function, and what none answers yet refuses so that an outbox keeps its entry', async () => {

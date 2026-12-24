@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { backupFiles } from '../../lib/backupFiles'
 import { useAuthStore } from '../../lib/lyftr'
 import { takeConnectWish } from '../../lib/connectWish'
 import { preloadFirstStepArt } from '../onboarding/preloadSteps'
 import { AuthError } from '../authui'
+import { useLoadBackup } from '../backup/useLoadBackup'
 import { Button } from '../ui/Button'
+import { ConfirmSheet } from '../ui/ConfirmSheet'
 import { ArrowRight } from '../ui/icons'
 import { useDemoSignIn } from './DemoButton'
 import { startFailure } from './startFailure'
@@ -25,6 +28,18 @@ export function PhoneEntry({ onServer }: { /** Opens the sign-in, pressed on the
   const [failure, setFailure] = useState<UiMessage | null>(null)
   const inFlight = useRef(false)
   const demo = useDemoSignIn(login, setFailure)
+
+  // A database that cannot be opened: a file can take its place, or a new start.
+  const broken = !!backupFiles && (phoneFailed || failure?.key === 'auth.welcome.couldNotOpen')
+  const files = useLoadBackup({ broken })
+  const wantsFile = useRef(false)
+  const [startingAgain, setStartingAgain] = useState(false)
+  const restart = useRef(false)
+  const afresh = () => {
+    if (!restart.current) return
+    restart.current = false
+    void once(backupFiles!.startAgain)
+  }
 
   // Settings sends someone here who wants their own server: the ways back are open for them. The
   // sign-in itself takes their own press (authNavigation.guard.test.ts).
@@ -47,8 +62,8 @@ export function PhoneEntry({ onServer }: { /** Opens the sign-in, pressed on the
       setStarting(false)
     }
   }
-  const busy = starting || demo.busy
-  const shown = failure ? uiMessage(failure) : phoneFailed ? t('auth.welcome.couldNotOpen') : null
+  const busy = starting || demo.busy || files.busy
+  const shown = files.failure ? t(files.failure) : failure ? uiMessage(failure) : phoneFailed ? t('auth.welcome.couldNotOpen') : null
 
   return (
     <View className="gap-1">
@@ -61,10 +76,36 @@ export function PhoneEntry({ onServer }: { /** Opens the sign-in, pressed on the
         loadingTitle={demo.busy ? t('auth.welcome.openingSample') : undefined}
         onPress={() => { void once(phoneFailed ? hydrate : enterPhone) }}
       />
+      {broken ? (
+        <>
+          <View testID="broken-load" collapsable={false}>
+            <Button variant="ghost" size="pill" title={t('auth.back.backup')} disabled={busy} onPress={() => { void files.start() }} />
+          </View>
+          <View testID="broken-start-again" collapsable={false}>
+            <Button variant="ghost" size="pill" title={t('backup.startAgain')} disabled={busy} onPress={() => setStartingAgain(true)} />
+          </View>
+        </>
+      ) : null}
       <Button variant="ghost" size="pill" title={t('auth.welcome.usedBefore')} disabled={busy} onPress={() => setOpen(true)} />
+      {files.sheet}
+      <ConfirmSheet
+        open={startingAgain}
+        destructive
+        title={t('backup.startAgainTitle')}
+        message={t('backup.startAgainMessage')}
+        confirmLabel={t('backup.startAgain')}
+        confirmTestID="broken-start-again-confirm"
+        cancelLabel={t('common.cancel')}
+        onConfirm={() => { restart.current = true; setStartingAgain(false) }}
+        onCancel={() => setStartingAgain(false)}
+        onClosed={afresh}
+      />
       <WelcomeBackSheet
         open={open}
         onClose={() => setOpen(false)}
+        // The picker opens once the sheet has gone: one opened over it is lost on an iPhone.
+        onClosed={() => { if (wantsFile.current) { wantsFile.current = false; void files.start() } }}
+        onFile={() => { wantsFile.current = true; setOpen(false) }}
         onServer={() => { setOpen(false); onServer() }}
         onSample={() => { setOpen(false); demo.press() }}
       />

@@ -42,6 +42,10 @@ export interface Reader {
   byNumber<B>(kind: Kind, n: number): Promise<Doc<B> | null>
   /** Oldest first: by day, then instant, then number. */
   list<B>(kind: Kind, query?: ListQuery): Promise<Doc<B>[]>
+  /** Every document of every kind, deleted ones too, by number: what a backup file holds. */
+  every(): Promise<Doc<unknown>[]>
+  /** The meta keys that begin so. */
+  metaKeys(prefix: string): Promise<string[]>
 }
 
 export interface Writer extends Reader {
@@ -49,7 +53,9 @@ export interface Writer extends Reader {
   /** A new number, for a document or for a day, exercise or set inside one. Kept with the write. */
   nextNumber(): number
   /** Writes a whole document. A uid that is there keeps its number; without one, a new uid. */
-  put<B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B }): Promise<Doc<B>>
+  put<B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }): Promise<Doc<B>>
+  /** Keeps the mark of a document deleted elsewhere; nothing when the uid is held. */
+  bury(kind: Kind, uid: string, deletedAt: string): Promise<void>
   /** Marks it deleted and empties it. False when there was nothing to delete. */
   delete(uid: string): Promise<boolean>
 }
@@ -89,6 +95,9 @@ function reader(db: Sql): Reader {
       const rows = await db.all<Row>(`SELECT ${COLUMNS} FROM docs WHERE ${where.join(' AND ')} ORDER BY day, at, n`, params)
       return rows.map((row) => docOf<B>(row))
     },
+    every: async () => (await db.all<Row>(`SELECT ${COLUMNS} FROM docs ORDER BY n`)).map((row) => docOf(row)),
+    metaKeys: async (prefix) =>
+      (await db.all<{ key: string }>('SELECT key FROM meta WHERE substr(key, 1, ?) = ?', [prefix.length, prefix])).map((r) => r.key),
   }
 }
 
@@ -203,7 +212,7 @@ export class Store {
           ...read,
           setMeta: (key, value) => sql.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, value]),
           nextNumber: () => { check(); return next++ },
-          put: async <B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B }) => {
+          put: async <B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }) => {
             const uid = doc.uid ?? uuidV4()
             const held = await sql.get<{ n: number; kind: Kind }>('SELECT n, kind FROM docs WHERE uid = ?', [uid])
             if (held && held.kind !== doc.kind) throw new Error(`document ${uid} is a ${held.kind}, not a ${doc.kind}`)
@@ -214,7 +223,7 @@ export class Store {
               day: doc.day ?? null,
               at: doc.at ?? null,
               body: doc.body,
-              edited_at: now,
+              edited_at: doc.edited_at ?? now,
               deleted_at: null,
             }
             await sql.run(
@@ -224,6 +233,10 @@ export class Store {
               [out.uid, out.n, out.kind, out.day, out.at, JSON.stringify(out.body), out.edited_at],
             )
             return out
+          },
+          bury: async (kind, uid, deletedAt) => {
+            if (await sql.get('SELECT 1 AS one FROM docs WHERE uid = ?', [uid])) return
+            await sql.run(`INSERT INTO docs (${COLUMNS}) VALUES (?, ?, ?, NULL, NULL, '', ?, ?)`, [uid, tx.nextNumber(), kind, deletedAt, deletedAt])
           },
           delete: async (uid) => {
             if (!(await read.get(uid))) return false
@@ -245,6 +258,16 @@ export class Store {
       this.db = null
       await db?.close()
       await this.source.remove()
+    })
+  }
+
+  /** Puts the file away under another name, unread, so that a new one can begin. */
+  setAside(): Promise<void> {
+    return this.queued(async () => {
+      const db = this.db
+      this.db = null
+      await db?.close().catch(() => {})
+      await this.source.setAside()
     })
   }
 

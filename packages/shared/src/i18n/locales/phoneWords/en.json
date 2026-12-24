@@ -16,7 +16,9 @@
       "connectTitle": "Connect your own server?",
       "connectMessage": "Your data on this phone stays on this phone.",
       "connectConfirm": "Connect",
-      "erase": "Delete everything on this phone"
+      "erase": "Delete everything on this phone",
+      "lastSaved": "Last backup file made: {{date}}",
+      "neverSaved": "Last backup file: never."
     }
   },
   "errors": {
@@ -99,5 +101,42 @@
       "goodTitle": "Good to know",
       "advice": "This is general information, not medical advice. If something hurts, stop and ask a doctor or a coach."
     }
+  },
+  "backup": {
+    "shareTitle": "Save your backup file",
+    "count": {
+      "workout_one": "{{count}} workout",
+      "workout_other": "{{count}} workouts",
+      "program_one": "{{count}} program",
+      "program_other": "{{count}} programs",
+      "food_one": "{{count}} food entry",
+      "food_other": "{{count}} food entries",
+      "weight_one": "{{count}} weigh-in",
+      "weight_other": "{{count}} weigh-ins",
+      "exercise_one": "{{count}} exercise of your own",
+      "exercise_other": "{{count}} exercises of your own",
+      "nothing": "Nothing logged"
+    },
+    "from": "{{what}}, from {{date}}.",
+    "loadTitle": "Load this file?",
+    "loadMessage": "It adds what is missing. Nothing on this phone is deleted.",
+    "load": "Load",
+    "leftOut_one": "{{count}} entry in it cannot be read and is left out.",
+    "leftOut_other": "{{count}} entries in it cannot be read and are left out.",
+    "bringBack_one": "Also bring back {{count}} you deleted here",
+    "bringBack_other": "Also bring back {{count}} you deleted here",
+    "loaded": "The file is loaded.",
+    "foreign": "This is not a Lyftr backup file. Nothing was changed.",
+    "newer": "A newer version of Lyftr made this file. Update the app, then load it. Nothing was changed.",
+    "damaged": "This file is damaged and could not be read. Nothing was changed.",
+    "loadFailed": "The file could not be loaded. Nothing was changed.",
+    "saveFailed": "The file could not be made. Try again.",
+    "eraseTitle": "Delete everything on this phone?",
+    "eraseMessage": "Your workouts, programs, weigh-ins and food on this phone are deleted. This cannot be undone. Save a file first if you may want them again.",
+    "erase": "Delete everything",
+    "eraseFailed": "That did not work. Try again.",
+    "startAgain": "Start again",
+    "startAgainTitle": "Start again?",
+    "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone."
   }
 }

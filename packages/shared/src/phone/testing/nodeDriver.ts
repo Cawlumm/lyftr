@@ -1,5 +1,5 @@
 import '../marker'
-import { rmSync } from 'fs'
+import { existsSync, renameSync, rmSync } from 'fs'
 import type { DatabaseSync } from 'node:sqlite'
 import type { SqlSource, SqlValue } from '../driver'
 
@@ -37,8 +37,12 @@ export function nodeSource(path: string): SqlSource {
         close: async () => db.close(),
       }
     },
+    setAside: async () => {
+      if (existsSync(path)) renameSync(path, `${path}.aside`)
+      rmSync(`${path}-journal`, { force: true })
+    },
     remove: async () => {
-      for (const file of [path, `${path}-journal`, copy]) rmSync(file, { force: true })
+      for (const file of [path, `${path}-journal`, copy, `${path}.aside`]) rmSync(file, { force: true })
     },
   }
 }

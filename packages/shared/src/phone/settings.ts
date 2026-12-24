@@ -38,7 +38,7 @@ const KEPT = [
   'equipment', 'plates_lbs', 'plates_kg', 'food_hidden', 'less_motion',
 ] as const
 
-function checked(patch: UserSettingsPatch): Partial<UserSettings> {
+export function checkedSettings(patch: UserSettingsPatch): Partial<UserSettings> {
   // Read as it would arrive at a server: a number that is none (NaN) is null on the way there, and
   // absent and null both mean "leave it".
   const body = JSON.parse(JSON.stringify(patch)) as Record<string, unknown>
@@ -62,7 +62,7 @@ export function userApi(ctx: PhoneContext): Pick<Backend['userAPI'], 'me' | 'get
     me: () => ctx.read(async (tx) => userOf((await tx.meta('created_at'))!)),
     getSettings: () => ctx.read(async (tx) => ({ ...defaults(), ...(await tx.list<Partial<UserSettings>>('settings'))[0]?.body })),
     updateSettings: async (data) => {
-      const sent = checked(data)
+      const sent = checkedSettings(data)
       return ctx.write(async (tx) => {
         const [held] = await tx.list<UserSettings>('settings')
         const next: UserSettings = { ...defaults(), ...held?.body, ...sent }

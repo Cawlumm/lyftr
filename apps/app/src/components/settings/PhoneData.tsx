@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
-import { useTranslation } from '@lyftr/shared'
+import { useEffect, useRef, useState } from 'react'
+import { View } from 'react-native'
+import { formatDay, instantToDay, useTranslation } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { takeConnectWish, wishToConnect } from '../../lib/connectWish'
 import { useAuthStore } from '../../lib/lyftr'
-import { AppText, ConfirmSheet, SettingsGroup, SettingsRow } from '../ui'
+import { useLoadBackup } from '../backup/useLoadBackup'
+import { Alert, AppText, Button, ConfirmSheet, SettingsGroup, SettingsRow } from '../ui'
 import { Server } from '../ui/icons'
 
 // The way to an own server for someone whose data is on the phone: out of the phone, its data kept,
@@ -14,6 +16,43 @@ export function PhoneData({ title }: { title?: string }) {
   const [asking, setAsking] = useState(false)
   const [failed, setFailed] = useState(false)
   const confirmed = useRef(false)
+  const files = useLoadBackup()
+  const [lastSaved, setLastSaved] = useState<string | null>(null)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [erasing, setErasing] = useState(false)
+  const [eraseFailed, setEraseFailed] = useState(false)
+  const eraseConfirmed = useRef(false)
+  const saving = useRef(false)
+
+  useEffect(() => {
+    let gone = false
+    backupFiles?.lastSaved().then((at) => { if (!gone) setLastSaved(at) }).catch(() => {})
+    return () => { gone = true }
+  }, [files.loaded])
+
+  const save = async () => {
+    if (saving.current) return
+    saving.current = true
+    setSaveFailed(false)
+    try {
+      await backupFiles!.save(t('backup.shareTitle'))
+      setLastSaved(await backupFiles!.lastSaved())
+    } catch {
+      setSaveFailed(true)
+    } finally {
+      saving.current = false
+    }
+  }
+
+  // As with connecting: deleting changes the screen, so it waits for the question to have gone.
+  const erase = () => {
+    if (!eraseConfirmed.current) return
+    eraseConfirmed.current = false
+    backupFiles!.erase().catch(() => {
+      setEraseFailed(true)
+      setErasing(true)
+    })
+  }
 
   // Leaving waits until the question has gone: Welcome opens a sheet of its own on arrival, and one
   // opened over a sheet still closing is lost on an iPhone.
@@ -36,12 +75,47 @@ export function PhoneData({ title }: { title?: string }) {
       </AppText>
       {backupFiles ? (
         <>
-          <SettingsRow label={t('settings.phone.save')} description={t('settings.phone.saveSub')} chevron onPress={backupFiles.save} />
-          <SettingsRow label={t('settings.phone.load')} description={t('settings.phone.loadSub')} divider chevron onPress={backupFiles.load} />
+          <AppText variant="caption" color="muted" className="mb-1">
+            {lastSaved ? t('settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved), 'monthDayYear') }) : t('settings.phone.neverSaved')}
+          </AppText>
+          <View testID="backup-save" collapsable={false}>
+            <SettingsRow label={t('settings.phone.save')} description={t('settings.phone.saveSub')} chevron onPress={() => { void save() }} />
+          </View>
+          <View testID="backup-load" collapsable={false}>
+            <SettingsRow label={t('settings.phone.load')} description={t('settings.phone.loadSub')} divider chevron onPress={() => { void files.start() }} />
+          </View>
+          {files.busy ? <AppText variant="caption" color="secondary" accessibilityLiveRegion="polite">{t('common.loading')}</AppText> : null}
+          {files.loaded ? <Alert variant="success" size="compact">{t('backup.loaded')}</Alert> : null}
+          {files.failure ? <Alert variant="error" size="compact">{t(files.failure)}</Alert> : null}
+          {saveFailed ? <Alert variant="error" size="compact">{t('backup.saveFailed')}</Alert> : null}
         </>
       ) : null}
       <SettingsRow label={t('settings.phone.connect')} description={t('settings.phone.connectSub')} divider={!!backupFiles} chevron onPress={() => { setFailed(false); setAsking(true) }} />
-      {backupFiles ? <SettingsRow label={t('settings.phone.erase')} destructive divider onPress={backupFiles.erase} /> : null}
+      {backupFiles ? (
+        <>
+          <View testID="backup-erase" collapsable={false}>
+            <SettingsRow label={t('settings.phone.erase')} destructive divider onPress={() => { setEraseFailed(false); setErasing(true) }} />
+          </View>
+          {files.sheet}
+          <ConfirmSheet
+            open={erasing}
+            destructive
+            title={t('backup.eraseTitle')}
+            message={t('backup.eraseMessage')}
+            confirmLabel={t('backup.erase')}
+            confirmTestID="backup-erase-confirm"
+            cancelLabel={t('common.cancel')}
+            error={eraseFailed ? t('backup.eraseFailed') : saveFailed ? t('backup.saveFailed') : undefined}
+            onConfirm={() => { eraseConfirmed.current = true; setErasing(false) }}
+            onCancel={() => setErasing(false)}
+            onClosed={erase}
+          >
+            <View testID="backup-erase-save" collapsable={false}>
+              <Button variant="secondary" title={t('settings.phone.save')} onPress={() => { void save() }} />
+            </View>
+          </ConfirmSheet>
+        </>
+      ) : null}
       <ConfirmSheet
         open={asking}
         icon={Server}

@@ -7,6 +7,8 @@ const sqlite = () => require('expo-sqlite') as typeof import('expo-sqlite')
 
 const NAME = 'lyftr.db'
 const COPY = 'lyftr-before-upgrade.db'
+// A database nothing could open, kept in case someone can.
+const ASIDE = 'lyftr-broken.db'
 
 const open = (name: string) => sqlite().openDatabaseAsync(name, { useNewConnection: true })
 
@@ -53,9 +55,23 @@ export const expoSource: SqlSource = {
       close: () => db.closeAsync(),
     }
   },
+  // Moved, not opened. What goes with the database goes along, or it would be read into the new one.
+  setAside: async () => {
+    const { File } = require('expo-file-system') as typeof import('expo-file-system')
+    const dir = sqlite().defaultDatabaseDirectory as string
+    const at = (name: string) => new File(dir.startsWith('file:') ? dir : `file://${dir}`, name)
+    for (const suffix of ['', '-journal', '-wal', '-shm']) {
+      const file = at(NAME + suffix)
+      if (!file.exists) continue
+      const aside = at(ASIDE + suffix)
+      if (aside.exists) aside.delete()
+      await file.move(aside)
+    }
+  },
   // The copy first: killed between the two, the person is still there, never a full copy beside nobody.
   remove: async () => {
     await discard(COPY)
+    await discard(ASIDE)
     await discard(NAME)
   },
 }
