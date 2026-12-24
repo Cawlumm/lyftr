@@ -5,6 +5,7 @@ import { apiErrorMessage, useTranslation, type EditFailure } from '@lyftr/shared
 import { Alert, AppText, interactive, linkProps } from '../ui'
 import { ChevronRight } from '../ui/icons'
 import { editQueues } from '../../lib/lyftr'
+import { useQueuedWords } from '../../lib/onPhone'
 import { useTheme } from '../../theme/useTheme'
 import { TextLink } from './TextLink'
 
@@ -13,7 +14,11 @@ import { TextLink } from './TextLink'
 
 function useFailureText() {
   const { t } = useTranslation()
-  return (failure: EditFailure) => (failure.edit ? t(`common.edits.${failure.edit}`) : apiErrorMessage(failure, t('common.saveFailed')))
+  const words = useQueuedWords()
+  return (failure: EditFailure) => {
+    if (!failure.edit) return apiErrorMessage(failure, t('common.saveFailed'))
+    return failure.edit === 'signal' ? words.editRefusedNoAnswer : t(`common.edits.${failure.edit}`)
+  }
 }
 
 /** The page's own lines: what was refused, and what still waits. */
@@ -24,6 +29,7 @@ export function EditBanners({ edits, waiting }: {
 }) {
   const { t } = useTranslation()
   const say = useFailureText()
+  const words = useQueuedWords()
   return (
     <>
       {edits.saving ? <AppText variant="caption" role="status" className="mb-2">{t('common.edits.saving')}</AppText> : null}
@@ -39,7 +45,7 @@ export function EditBanners({ edits, waiting }: {
       ) : null}
       {edits.waiting ? (
         <View className="mb-3">
-          <Alert variant="warning" size="compact">{edits.unsaved ? t('common.edits.unsaved') : waiting}</Alert>
+          <Alert variant="warning" size="compact">{words.editsWaiting(waiting, edits.unsaved)}</Alert>
           <View className="flex-row flex-wrap justify-end gap-x-5">
             <TextLink title={t('common.edits.discard')} onPress={edits.discard} />
             <TextLink title={t('common.tryAgain')} onPress={edits.retry} />

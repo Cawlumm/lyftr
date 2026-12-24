@@ -49,6 +49,8 @@ const demoUrl = Platform.OS === 'web' ? '' : DEMO_URL
 // Working on the phone with no server is being built behind this. Unset on every build: then the
 // phone's data is never opened and the server answers everything.
 const onPhone = process.env.EXPO_PUBLIC_PHONE === '1' ? phone : null
+/** Whether the screens offer the phone way. False with the switch unset, and always on the web. */
+export const phoneOffered = !!onPhone
 
 // The account's own writes to workouts, wherever they were made.
 const historyChanged = (workoutId?: number) => {
@@ -86,7 +88,11 @@ export const client = switchBackend(serverClient, () => {
   return (phoneBackend ??= onPhone.backend({ onHistoryChanged: historyChanged }))
 })
 
-export const useAuthStore = createAuthStore(client, storage, onPhone && { phone: onPhone, server: () => useServerStore.getState() })
+export const useAuthStore = createAuthStore(client, storage, onPhone && { phone: onPhone, server: () => useServerStore.getState() }, () => {
+  // The server's address, which while on the phone waits in `homeUrl`.
+  const server = useServerStore.getState()
+  return server.phone ? server.homeUrl : server.serverUrl
+})
 export const useServerStore = createServerStore(storage, { defaultServerUrl, demoUrl })
 // Ask the OS, not Intl: Hermes doesn't expose the device zone to JavaScript, so a
 // polyfilled Intl.DateTimeFormat().resolvedOptions().timeZone reports "UTC" on

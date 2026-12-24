@@ -66,6 +66,7 @@ const routes = {
   '(tabs)/index': () => <Text>HOME</Text>,
   '(tabs)/workouts/active': () => <Text>ACTIVE</Text>,
   'year-review': () => <Text>YEAR</Text>,
+  'how-it-works': () => <Text>HOW IT WORKS</Text>,
   onboarding: () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { OnboardingScreen } = require('../components/onboarding/OnboardingScreen')
@@ -124,6 +125,18 @@ describe('onboarding route gate', () => {
     await act(async () => { router.navigate('/onboarding') })
     expect(screen.queryByText('ONBOARDING')).toBeNull()
     expect(screen.getByText('HOME')).toBeTruthy()
+  })
+
+  // The phone way's page: with the build switch unset there is no way to it.
+  it.each([
+    ['in the app', '2026-01-01T00:00:00Z', 'HOME'],
+    ['during onboarding', null, 'ONBOARDING'],
+  ])('keeps /how-it-works out of reach %s with the switch off', async (_name, onboarded_at, there) => {
+    seed({ authed: true, settings: { onboarded_at } })
+    await renderRouter(routes, { initialUrl: '/' })
+    await waitFor(() => expect(screen.getByText(there)).toBeTruthy())
+    await act(async () => { router.push('/how-it-works') })
+    expect(screen.queryByText('HOW IT WORKS')).toBeNull()
   })
 
   it('shows neither while settings are unread', async () => {

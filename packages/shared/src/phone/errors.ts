@@ -41,7 +41,7 @@ export type PhoneDataReason = 'newer' | 'upgrade' | 'unreadable'
 
 /** The database is there and this version cannot use it. The file is as it was. */
 export class PhoneDataError extends Error {
-  readonly response = { status: 500, data: { error: 'INTERNAL_ERROR', code: 'INTERNAL_ERROR' } }
+  readonly response = { status: 500, data: { error: 'INTERNAL_ERROR', code: 'INTERNAL_ERROR' }, phone: true }
   constructor(readonly reason: PhoneDataReason, readonly cause?: unknown) {
     super(`the phone's data cannot be opened: ${reason}`)
     this.name = 'PhoneDataError'
