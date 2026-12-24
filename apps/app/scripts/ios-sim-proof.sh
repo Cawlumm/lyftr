@@ -77,10 +77,13 @@ flow() {
   local name="$1"
   shift
   { printf 'appId: %s\n---\n' "$BUNDLE_ID"; printf '%s\n' "$@"; } > "$OUT/flow-$name.yaml"
-  (cd "$OUT" && maestro --device "$UDID" test "flow-$name.yaml" > "maestro-$name.log" 2>&1) && echo "maestro $name ok" || echo "maestro $name FAILED (see maestro-$name.log)"
+  touch "$OUT/.before-flow"
+  (cd "$OUT" && maestro --device "$UDID" test --test-output-dir "$OUT/maestro-out" "flow-$name.yaml" > "maestro-$name.log" 2>&1) && echo "maestro $name ok" || { echo "maestro $name FAILED:"; tail -n 6 "$OUT/maestro-$name.log"; }
+  # Maestro keeps its pictures in a folder of its own choosing and refuses any other path.
+  find "$OUT/maestro-out" "$HOME/.maestro/tests" -name '[0-9][0-9]-*.png' -newer "$OUT/.before-flow" -exec cp {} "$OUT/" \; 2>/dev/null || true
 }
-# A picture from inside a flow, by its full path: Maestro's own folder for them is not the artefact.
-pic() { printf -- '- takeScreenshot:\n    path: "%s/%s"\n' "$OUT" "$1"; }
+# A picture from inside a flow; flow() copies it out afterwards.
+pic() { printf -- '- takeScreenshot: %s\n' "$1"; }
 # The lock screen, awake, whatever was showing: the side button twice would be the same.
 LOCKED='- pressKey: lock
 - pressKey: home'
@@ -159,9 +162,6 @@ xcrun simctl ui "$UDID" appearance dark || true
 flow e-dark "$LOCKED" "$(pic 13-lock-dark)" \
   '- pressKey: home' '- pressKey: home' "$(pic 14-island-compact-dark)" \
   '- longPressOn:' '    point: "50%,3%"' "$(pic 15-island-expanded-dark)"
-
-# Pictures Maestro put somewhere else after all.
-find "$HOME/.maestro" "$PWD" -name '[0-9][0-9]-*.png' -newer "$OUT/devices.txt" -not -path "$OUT/*" -exec cp {} "$OUT/" \; 2>/dev/null || true
 
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true
