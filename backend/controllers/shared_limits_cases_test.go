@@ -159,6 +159,9 @@ func TestSharedCases_limits(t *testing.T) {
 			})
 		case "settings":
 			handle = th.UpdateSettings
+		case "starter":
+			// Refusals only: two made-up lifts fill no plan.
+			handle = th.CreateStarterProgram
 		default:
 			t.Fatalf("kind %q", in.Kind)
 		}

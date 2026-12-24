@@ -104,7 +104,10 @@ export function bestsFromWorkouts(
     // A set with no weight says nothing about a weighted lift.
     const counted = bodyweight ? every : every.filter((s) => s.weight > 0)
     const bestIn = ([a, b]: [string, string]) => best(counted.filter((s) => s.day >= a && s.day <= b), bodyweight)
-    const setsIn = (range: Range) => every.filter((s) => s.day >= addDays(today, 1 - RANGE_DAYS[range]) && s.day <= today).length
+    const setsIn = (range: Range) => {
+      const from = addDays(today, 1 - RANGE_DAYS[range])
+      return every.filter((s) => s.day >= from && s.day <= today).length
+    }
     return {
       exercise_id: h.id,
       name: h.exercise?.name ?? '',

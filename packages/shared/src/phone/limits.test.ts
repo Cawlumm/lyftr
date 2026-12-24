@@ -38,6 +38,7 @@ const KINDS: Record<string, (body: any, input: Input) => limits.Refusal | null> 
   exercise: (body, { others, update }) =>
     limits.customExerciseRefusal(body, { others: spread(others ?? []).map(String), update }),
   settings: (body) => limits.settingsRefusal(body),
+  starter: (body) => limits.starterRefusal(body),
 }
 
 runCases(file as unknown as CaseFile<Input, unknown>, (input) => KINDS[input.kind](spread(input.body), input))

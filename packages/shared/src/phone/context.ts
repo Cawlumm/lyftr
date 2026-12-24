@@ -1,5 +1,6 @@
 import './marker'
-import type { Reader, Writer } from './store'
+import type { PhoneWorkout, WorkoutDoc } from './documents'
+import type { Doc, Reader, Writer } from './store'
 
 /** An entry of the list the app carries (apps/app/assets/exercises.json). */
 export interface CatalogExercise {
@@ -28,8 +29,11 @@ export interface PhoneContext {
   now(): Date
   /** The reader's language, as a tag. */
   locale(): string
-  /** The exercises in the logged workouts, by lasting id, with the latest start. The workouts'
-   *  own area answers it; until it does, none. */
+  /** Every workout, read once and kept until one is written. Never change what it hands out. */
+  workouts(tx: Reader): Promise<readonly Doc<WorkoutDoc>[]>
+  /** What `make` builds out of the workouts, kept while they, the exercises and the language stay. */
+  kept(docs: readonly Doc<WorkoutDoc>[], make: () => PhoneWorkout[]): PhoneWorkout[]
+  /** The exercises in the logged workouts, by lasting id, with the latest start. */
   logged(tx: Reader): Promise<Map<string, string>>
   onHistoryChanged(workoutId?: number): void
 }

@@ -1282,6 +1282,123 @@
    "name":"exercise order: 501",
    "input":{"kind":"exerciseOrder","body":{"exercises":[{"$repeat":501,"of":{"id":1}}]}},
    "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"exercises","max":500}}]}}
+  },
+  {
+   "name":"workout: reps with a fraction",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":2.5}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.sets.reps"}}
+  },
+  {
+   "name":"workout: a weight as text",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"weight":"5"}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.sets.weight"}}
+  },
+  {
+   "name":"workout: a duration with a fraction",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"duration":1.5}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"duration"}}
+  },
+  {
+   "name":"workout: an exercise id as text",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":"1"}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.exercise_id"}}
+  },
+  {
+   "name":"workout: a wrong type before a broken rule",
+   "input":{"kind":"workout","body":{"name":"","exercises":[{"exercise_id":1,"sets":[{"reps":1.5}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"exercises.sets.reps"}}
+  },
+  {
+   "name":"workout: a day for a moment",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-01-02"}},
+   "answer":{"status":400,"code":"BODY_UNREADABLE"}
+  },
+  {
+   "name":"workout: a moment without a zone",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-01-02T10:00:00"}},
+   "answer":{"status":400,"code":"BODY_UNREADABLE"}
+  },
+  {"name":"workout: an empty moment","input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":""}},"answer":{"status":400,"code":"BODY_UNREADABLE"}},
+  {
+   "name":"workout: a day that is not one",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-02-30T10:00:00Z"}},
+   "answer":{"status":400,"code":"BODY_UNREADABLE"}
+  },
+  {
+   "name":"workout: a moment with a fraction and an offset",
+   "input":{"kind":"workout","body":{"name":"w","exercises":[{"exercise_id":1,"sets":[{"reps":5}]}],"started_at":"2026-01-02T10:00:00.123+05:30"}},
+   "answer":null
+  },
+  {"name":"workout info: a moment without a zone","input":{"kind":"workoutInfo","body":{"started_at":"2026-01-02T10:00:00"}},"answer":{"status":400,"code":"BODY_UNREADABLE"}},
+  {"name":"set: reps as text","input":{"kind":"workoutSet","body":{"reps":"5"}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"reps"}}},
+  {"name":"added set: a place with a fraction","input":{"kind":"addedSet","body":{"set_number":1.5}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"set_number"}}},
+  {
+   "name":"program: target reps with a fraction",
+   "input":{"kind":"program","body":{"name":"p","days":[{"exercises":[{"exercise_id":1,"sets":[{"target_reps":2.5}]}]}]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"days.exercises.sets.target_reps"}}
+  },
+  {"name":"day order: an id as text","input":{"kind":"dayOrder","body":{"ids":["1"]}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"ids"}}},
+  {"name":"day add: a position with a fraction","input":{"kind":"dayAdd","body":{"position":0.5}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"position"}}},
+  {"name":"exercise update: rest with a fraction","input":{"kind":"exerciseUpdate","body":{"rest_seconds":1.5}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"rest_seconds"}}},
+  {"name":"weight: as text","input":{"kind":"weight","body":{"weight":"180"}},"answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"weight"}}},
+  {"name":"weight: a day for a moment","input":{"kind":"weight","body":{"weight":180,"logged_at":"2026-01-02"}},"answer":{"status":400,"code":"BODY_UNREADABLE"}},
+  {
+   "name":"starter: no id",
+   "input":{"kind":"starter","body":{"client_id":"","goal":"build_muscle","days_per_week":3,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"REQUIRED","params":{"field":"client_id"}}]}}
+  },
+  {
+   "name":"starter: an id that is none",
+   "input":{"kind":"starter","body":{"client_id":"x","goal":"build_muscle","days_per_week":3,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"INVALID_CLIENT_ID"}
+  },
+  {
+   "name":"starter: one day",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":1,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"BELOW_MINIMUM","params":{"field":"days_per_week","min":2}}]}}
+  },
+  {
+   "name":"starter: seven days",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":7,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"ABOVE_MAXIMUM","params":{"field":"days_per_week","max":6}}]}}
+  },
+  {
+   "name":"starter: days with a fraction",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":2.5,"experience":"some","equipment":["barbell"]}},
+   "answer":{"status":400,"code":"NOT_A_NUMBER","params":{"field":"days_per_week"}}
+  },
+  {
+   "name":"starter: an unknown goal and experience",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"fly","days_per_week":3,"experience":"x","equipment":["barbell"]}},
+   "answer":{
+    "status":422,
+    "code":"VALIDATION_FAILED",
+    "params":{
+     "violations":[
+      {"code":"NOT_AN_OPTION","params":{"field":"goal","options":"build_muscle, get_stronger, lose_weight, stay_consistent"}},
+      {"code":"NOT_AN_OPTION","params":{"field":"experience","options":"new, some, experienced"}}
+     ]
+    }
+   }
+  },
+  {
+   "name":"starter: too much gear",
+   "input":{
+    "kind":"starter",
+    "body":{
+     "client_id":"00000000-0000-4000-8000-000000000001",
+     "goal":"build_muscle",
+     "days_per_week":3,
+     "experience":"some",
+     "equipment":["barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell","barbell"]
+    }
+   },
+   "answer":{"status":422,"code":"VALIDATION_FAILED","params":{"violations":[{"code":"TOO_MANY_ITEMS","params":{"field":"equipment","max":12}}]}}
+  },
+  {
+   "name":"starter: unknown gear",
+   "input":{"kind":"starter","body":{"client_id":"00000000-0000-4000-8000-000000000001","goal":"build_muscle","days_per_week":3,"experience":"some","equipment":["sofa"]}},
+   "answer":{"status":422,"code":"INVALID_TAXONOMY","params":{"field":"equipment"}}
   }
  ]
 }
