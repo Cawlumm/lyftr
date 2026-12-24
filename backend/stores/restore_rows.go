@@ -195,7 +195,7 @@ func (f *restoreFile) add(key string, raw json.RawMessage) {
 		var p ExportProgram
 		if decodeRow(f, key, raw, &p) {
 			row := identify("program", p.UID, "", p.ID, p.CreatedAt, p.Name, "", raw)
-			row.natural = natKey(p.Name, p.CreatedAt.UTC().Format(sqlTime))
+			row.says(p.Name, p.CreatedAt.UTC().Format(sqlTime))
 			row.zeroed = zeroProgram(&p)
 			row.reason = f.judgeProgram(&p)
 			f.programs = append(f.programs, &parsed[ExportProgram]{row, p})
@@ -204,7 +204,7 @@ func (f *restoreFile) add(key string, raw json.RawMessage) {
 		var w ExportWorkout
 		if decodeRow(f, key, raw, &w) {
 			row := identify("workout", w.UID, "", w.ID, w.CreatedAt, w.Name, "", raw)
-			row.natural = natKey(w.Name, w.StartedAt.UTC().Format(sqlTime))
+			row.says(w.Name, w.StartedAt.UTC().Format(sqlTime))
 			row.zeroed = zeroWorkout(&w)
 			row.reason = f.judgeWorkout(&w)
 			f.workouts = append(f.workouts, &parsed[ExportWorkout]{row, w})
@@ -213,7 +213,7 @@ func (f *restoreFile) add(key string, raw json.RawMessage) {
 		var w fileWeight
 		if decodeRow(f, key, raw, &w) {
 			row := identify("weight", w.UID, w.ClientID, w.ID, w.CreatedAt.Time, w.LoggedOn, "", raw)
-			row.natural = natKey(w.LoggedOn, "")
+			row.says(w.LoggedOn, "")
 			if !between(w.Weight, 0, maxRestoreNumber) || w.Weight == 0 || !f.dayOK(w.LoggedOn) || !f.timeOK(w.LoggedAt.Time) {
 				row.reason = ReasonInvalid
 			}
@@ -230,11 +230,11 @@ func (f *restoreFile) add(key string, raw json.RawMessage) {
 		ok := v.valid()
 		switch key {
 		case "food_logs":
-			row.natural = natKey(v.Name+"\x00"+v.Meal, v.LoggedAt.Format(sqlTime))
+			row.says(v.Name+"\x00"+v.Meal, v.LoggedAt.Format(sqlTime))
 			ok = ok && utils.NewValidator().Var(v.Meal, "oneof=breakfast lunch dinner snacks") == nil && tzOK(v.TZOffsetMinutes) &&
 				f.dayOK(v.LoggedOn) && f.timeOK(v.LoggedAt.Time)
 		default:
-			row.natural = natKey(v.Name, v.Brand)
+			row.says(v.Name, v.Brand)
 			ok = ok && (key != "own_foods" || f.timeOK(v.UsedAt.Time))
 		}
 		if !ok {
@@ -409,6 +409,7 @@ func (r *restorer) programs(rows []*parsed[ExportProgram]) error {
 	}
 	return r.merge(merging{
 		kind:      "programs",
+		agree:     func(sameLabel, _, same bool) bool { return sameLabel || same },
 		byNatural: func(i int) bool { return !rows[i].v.CreatedAt.IsZero() },
 		want:      func(i int) (string, error) { return r.fileProgramShape(&rows[i].v) },
 		got:       r.heldProgramShape,
@@ -637,7 +638,9 @@ func (r *restorer) workouts(rows []*parsed[ExportWorkout]) error {
 	}
 	defer insertSet.Close()
 	return r.merge(merging{
-		kind:      "workouts",
+		kind: "workouts",
+		// Renamed is still the same workout, and so is one edited, but not both at once.
+		agree:     func(sameLabel, sameAt, same bool) bool { return sameAt && (sameLabel || same) },
 		byNatural: func(int) bool { return true },
 		want:      func(i int) (string, error) { return r.fileWorkoutShape(&rows[i].v) },
 		got:       r.heldWorkoutShape,
@@ -839,7 +842,8 @@ func (r *restorer) foodRows(m merging, rows []*parsed[fileFood], insert func(f *
 
 func (r *restorer) foods(rows []*parsed[fileFood]) error {
 	return r.foodRows(merging{
-		kind: "food_logs",
+		kind:  "food_logs",
+		agree: func(_, sameAt, _ bool) bool { return sameAt },
 		// Two alike at one second are only taken for one when the file has no uid to tell them
 		// apart by.
 		byNatural: func(i int) bool { return !rows[i].own },
