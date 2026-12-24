@@ -2,7 +2,11 @@ import { useEffect, useId, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { dayLabel, isDayStartable, nextStartableDay, useTranslation, weightShort, type Program, type ProgramDay } from '@lyftr/shared'
 import { STEP_MOTION } from '../../theme/lyftrMotion'
+import { router } from 'expo-router'
+import { phoneOffered } from '../../lib/lyftr'
 import { preloadWorkout } from '../../lib/preloadRoutes'
+import { TextLink } from '../train/TextLink'
+import { linkProps } from '../ui/link'
 import { useTheme } from '../../theme/useTheme'
 import { ChevronRight, Play } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
@@ -57,6 +61,12 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
         others={[{ label: t('onboarding.plan.notNow'), onPress: onNotNow }]}
         titleDelay={STEP_MOTION.card.titleDelay}
       >
+        {phoneOffered ? (
+          // Its own line under the subtitle, so that the link has a box of its own to be tapped in.
+          <View className="-mb-2 -mt-3 flex-row">
+            <TextLink title={t('onboarding.plan.howItWorks')} link={linkProps('/how-it-works', () => router.push('/how-it-works'))} />
+          </View>
+        ) : null}
         <PlanArrival card={<DayCard day={first} />}>
           <View className="mt-3 overflow-hidden rounded-[20px] border bg-surface-raised" style={{ borderColor: CHOICE[isDark ? 'dark' : 'light'].edge }}>
             {rest.length > 0 ? (

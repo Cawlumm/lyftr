@@ -35,6 +35,7 @@ import { replaceWeighIn } from '../../../src/lib/weighIn'
 import { client, useAuthStore, useServerStore, useSettingsStore } from '../../../src/lib/lyftr'
 import { useTheme } from '../../../src/theme/useTheme'
 import { useLogUploads } from '../../../src/lib/pendingUploads'
+import { useQueuedWords } from '../../../src/lib/onPhone'
 
 const RANGES = ['month', 'quarter', 'year', 'all'] as const
 type Range = typeof RANGES[number]
@@ -52,6 +53,7 @@ const FADE = 36
 export default function Weight() {
   const barInset = useTabBarInset()
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const unit = useSettingsStore((s) => s.settings.weight_unit)
   const fetchSettings = useSettingsStore((s) => s.fetch)
   const known = useUnitKnown()
@@ -376,7 +378,7 @@ export default function Weight() {
         />
       ) : null}
       {queuedToast ? (
-        <Toast className={wide ? '' : 'bottom-[84px]'} icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+        <Toast className={wide ? '' : 'bottom-[84px]'} icon={CloudOff} title={words.title} description={words.description} onDismiss={() => setQueuedToast(false)} />
       ) : null}
       <UnitAsk />
     </>

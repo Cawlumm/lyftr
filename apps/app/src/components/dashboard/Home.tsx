@@ -13,7 +13,7 @@ import { LastWorkout } from '../train/LastWorkout'
 import { HomeLifts } from './HomeLifts'
 import { useTabBarInset } from '../shell/barLayout'
 import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
-import { useAuthStore, useSettingsStore, useWorkoutSession, useServerStore } from '../../lib/lyftr'
+import { phoneOffered, useAuthStore, useSettingsStore, useWorkoutSession, useServerStore } from '../../lib/lyftr'
 import { useFoodNotice } from '../../lib/addFood'
 import { FoodToast } from '../food/FoodToast'
 import { haptic } from '../../lib/haptics'
@@ -36,6 +36,8 @@ import { useBuildPlan } from './useBuildPlan'
 import { hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
+import { useQueuedWords } from '../../lib/onPhone'
+import { SampleLine } from './SampleLine'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
 
@@ -134,6 +136,7 @@ function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefi
 // line each for food and body weight.
 export function Home() {
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const { accent, colors } = useTheme()
   const data = useHomeData()
   const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
@@ -307,7 +310,7 @@ export function Home() {
             </Pressable>
           )}
         </View>
-        {demo ? <AppText variant="caption" color="secondary">{t('home.demo')}</AppText> : null}
+        {demo && phoneOffered ? <SampleLine /> : demo ? <AppText variant="caption" color="secondary">{t('home.demo')}</AppText> : null}
         {wide ? (
           <View className="flex-row items-start gap-14">
             <View className="min-w-0 flex-1">{top}</View>
@@ -343,7 +346,7 @@ export function Home() {
       />
       {queuedToast ? null : <FoodToast />}
       {queuedToast ? (
-        <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+        <Toast variant="default" icon={CloudOff} title={words.title} description={words.description} onDismiss={() => setQueuedToast(false)} />
       ) : null}
     </Screen>
   )

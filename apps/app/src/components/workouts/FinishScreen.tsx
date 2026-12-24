@@ -5,6 +5,7 @@ import { countParams, daysBetween, formatNumber, suggestNextDay, todayStr, upcom
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
 import { useFinished, type Finished } from '../../lib/finished'
+import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
 import { useTheme } from '../../theme/useTheme'
 import { AuthFrame } from '../auth/AuthFrame'
 import { AppText, Button } from '../ui'
@@ -38,6 +39,8 @@ const CARD = 'rounded-[20px] border border-surface-border bg-surface-raised'
 function Page({ finish }: { finish: Finished }) {
   const { t } = useTranslation()
   const { accent, colors } = useTheme()
+  const onPhone = useOnPhone()
+  const words = useQueuedWords()
   const daysPerWeek = useSettingsStore((s) => s.settings.days_per_week)
   // Gone from the queue means the server has it (or the entry was deleted): nothing left to say.
   const queued = useWorkoutOutbox((s) => s.entries.some((e) => e.client_id === finish.clientId))
@@ -95,9 +98,12 @@ function Page({ finish }: { finish: Finished }) {
                 {share === 'all' ? t('workouts.finished.all') : t('workouts.finished.partial', { done: formatNumber(sets), ...countParams(planned) })}
               </AppText>
             ) : null}
+            {onPhone && first && !queued ? (
+              <AppText variant="body" color="secondary" className="text-center leading-[22px]">{t('workouts.finished.savedOnPhone')}</AppText>
+            ) : null}
             {/* A first workout says the next one on its own card, and that it waits, under it. */}
             {!first && queued ? (
-              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{t('workouts.finished.onPhone')}</AppText></View>
+              <View role="status" testID="finish-queued"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{t(onPhone ? 'workouts.finished.notSaved' : 'workouts.finished.onPhone')}</AppText></View>
             ) : !first && finish.nextDayName ? (
               <View testID="finish-next"><AppText variant="body" color="secondary" className="mt-1.5 text-center leading-[22px]">{nextWhen(next, todayStr(), finish.nextDayName, t)}</AppText></View>
             ) : null}
@@ -141,7 +147,7 @@ function Page({ finish }: { finish: Finished }) {
             {first && queued ? (
               <View className="mt-3.5 flex-row items-start gap-2.5 px-1" role="status" testID="finish-queued">
                 <Smartphone size={18} color={colors.txMuted} />
-                <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`}</AppText>
+                <AppText variant="caption" color="secondary" className="shrink text-[13px] leading-[19px]">{`${words.title}. ${words.description}`}</AppText>
               </View>
             ) : null}
           </Driven></Arrive>

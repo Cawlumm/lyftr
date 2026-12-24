@@ -42,25 +42,30 @@ type Props = {
   size?: 'pill'
 }
 
-export function DemoButton({ demoEnabled, signIn, onFailed, size }: Props) {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  const isWeb = Platform.OS === 'web'
+/** Signs in to the demo, once at a time: the button's press, and the sample-data row of Welcome back. */
+export function useDemoSignIn(signIn: Props['signIn'], onFailed: Props['onFailed']) {
   const [busy, setBusy] = useState(false)
   // A ref as well as state: two presses in one frame both read the stale state.
   const inFlight = useRef(false)
-  if (isWeb && !demoEnabled) return null
-
   const press = () => {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
     onFailed(null)
-    const run = isWeb
+    const run = Platform.OS === 'web'
       ? signIn(DEMO_EMAIL, DEMO_PASSWORD).catch((cause) => onFailed({ key: 'auth.login.demoFailed', cause }))
       : signInToDemo(signIn, onFailed)
     run.finally(() => { inFlight.current = false; setBusy(false) })
   }
+  return { busy, press }
+}
+
+export function DemoButton({ demoEnabled, signIn, onFailed, size }: Props) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const isWeb = Platform.OS === 'web'
+  const { busy, press } = useDemoSignIn(signIn, onFailed)
+  if (isWeb && !demoEnabled) return null
   return (
     <View style={{ marginTop: 12 }}>
       <Button variant="secondary" size={size} title={t('auth.login.demo')} icon={Play} onPress={press} disabled={busy} />

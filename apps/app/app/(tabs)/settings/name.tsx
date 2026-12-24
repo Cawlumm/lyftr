@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { useAsyncAction, useTranslation, displayName, MAX_DISPLAY_NAME_LEN } from '@lyftr/shared'
 import { AppText, FormField, FormPage, Muted, useDiscardGuard } from '../../../src/components/ui'
 import { useAuthStore, useSettingsStore } from '../../../src/lib/lyftr'
+import { useOnPhone } from '../../../src/lib/onPhone'
 
 // Returns to Settings with no confirmation, and that is the rule rather than an
 // exception: a save is confirmed in proportion to its CONSEQUENCE, not to the shape of
@@ -20,6 +21,7 @@ import { useAuthStore, useSettingsStore } from '../../../src/lib/lyftr'
 // these three screens it most resembles.
 function NameField({ value, onChange, onSubmit, placeholder }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string }) {
   const { t } = useTranslation()
+  const onPhone = useOnPhone()
   return (
     <View className="gap-2">
       <FormField
@@ -34,7 +36,7 @@ function NameField({ value, onChange, onSubmit, placeholder }: { value: string; 
         returnKeyType="done"
         onSubmitEditing={onSubmit}
       />
-      <Muted className="text-xs">{t('settings.account.name.emptyHint')}</Muted>
+      <Muted className="text-xs">{t(onPhone ? 'settings.phone.nameHint' : 'settings.account.name.emptyHint')}</Muted>
     </View>
   )
 }

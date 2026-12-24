@@ -7,8 +7,9 @@ import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
 import { WallBar } from '../train/WallBar'
 import { GUTTER } from '../ui/ContentColumn'
 import { useServerInfo, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
-import { outboxReason, pendingAsWorkout, serverHost, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
+import { outboxReason, pendingAsWorkout, waitsElsewhere, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useQueuedWords } from '../../lib/onPhone'
 
 // A workout finished on this phone that the server does not have yet, drawn by the list's own
 // bar (WallBar) with its status in words. Not counted in stats, history or PRs until it uploads.
@@ -16,6 +17,7 @@ import { useDisplayUnit } from '../../lib/useUnitKnown'
 export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; unit: string; width?: number }) {
   const window = useWindowDimensions()
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const serverUrl = useCurrentServerUrl()
   const info = useServerInfo()
   const liveSession = useWorkoutSession((s) => s.session)
@@ -34,7 +36,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
   const upload = useAsyncAction(async () => {
     const r = await useWorkoutOutbox.getState().attempt(entry.client_id)
     if (r.outcome === 'retry' || r.outcome === 'auth' || r.outcome === 'lapsed') throw r.error
-  }, t('outbox.stillOffline'))
+  }, words.stillWaiting)
 
   const remove = useAsyncAction(async () => {
     await useWorkoutOutbox.getState().remove(entry.client_id)
@@ -51,19 +53,19 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
   const explanation = rejected
     ? outboxReason(entry)
     : elsewhere
-      ? t('outbox.willUploadTo', { host: serverHost(entry.server_url) })
+      ? waitsElsewhere(entry.server_url)
       : waitsForUpdate
         ? t('outbox.oldServer')
         : null
 
   const actions = [
-    ...(!rejected && !elsewhere ? [{ label: t('outbox.uploadNow'), icon: CloudUpload, onPress: () => { void upload.run() } }] : []),
+    ...(!rejected && !elsewhere ? [{ label: words.sendNow, icon: CloudUpload, onPress: () => { void upload.run() } }] : []),
     ...(canFix ? [{ label: t('outbox.openToFix'), icon: RotateCcw, onPress: () => { void fix.run() } }] : []),
     { label: t('outbox.deleteFromPhone'), icon: Trash2, destructive: true, onPress: () => { remove.reset(); setConfirming(true) } },
   ]
 
   const row = rowOfWorkout(workout)
-  const statusLabel = rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : t('outbox.notUploaded')
+  const statusLabel = rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : words.badge
 
   return (
     <View className="gap-2">
@@ -95,7 +97,7 @@ export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; 
         icon={Trash2}
         destructive
         title={t('outbox.deleteTitle')}
-        message={t('outbox.deleteMessage', { name: title })}
+        message={words.deleteMessage(title)}
         confirmLabel={t('outbox.deleteConfirm')}
         busy={remove.busy}
         error={remove.error}

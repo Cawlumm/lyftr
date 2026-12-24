@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { apiErrorMessage, i18n, type AnyOutboxEntry, type FoodLog, type FoodOutboxEntry, type LogOutboxEntry, type OutboxEntry, type Workout, type WeightLog, type WeightOutboxEntry } from '@lyftr/shared'
+import { PHONE_OWNER, apiErrorMessage, i18n, type AnyOutboxEntry, type FoodLog, type FoodOutboxEntry, type LogOutboxEntry, type OutboxEntry, type Workout, type WeightLog, type WeightOutboxEntry } from '@lyftr/shared'
 import { editQueues, useAuthStore, useLogOutbox, useServerStore, useWorkoutOutbox } from './lyftr'
 
 // The signed-in person's queued workouts, newest start first. Another account's entries stay
@@ -49,6 +49,10 @@ export function useUploadCounts() {
 
 export const useCurrentServerUrl = () => useServerStore((s) => s.serverUrl)
 
+/** What a waiting entry of another owner says it waits for. */
+export const waitsElsewhere = (url: string): string =>
+  url === PHONE_OWNER.server_url ? i18n.t('outbox.waitsForPhone') : i18n.t('outbox.willUploadTo', { host: serverHost(url) })
+
 export const serverHost = (url: string): string => {
   if (!url) return i18n.t('outbox.defaultServer')
   try { return new URL(url).host || url } catch { return url }
@@ -60,8 +64,12 @@ export const outboxReason = (e: AnyOutboxEntry): string => {
   const raw = e.last_error ?? ''
   const status = /^HTTP (\d+)$/.exec(raw)
   const err = status ? { response: { status: Number(status[1]) } } : { response: { status: 400, data: raw ? { error: raw } : undefined } }
-  const reason = apiErrorMessage(err, i18n.t(e.kind === 'workout.create' ? 'outbox.rejectedFallback' : e.kind === 'food.log' ? 'outbox.rejectedFallbackFood' : 'outbox.rejectedFallbackWeight'))
-  return i18n.t('outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
+  const phone = e.server_url === PHONE_OWNER.server_url
+  const fallback = e.kind === 'workout.create' ? (phone ? 'outbox.phoneRejectedWorkout' : 'outbox.rejectedFallback')
+    : e.kind === 'food.log' ? (phone ? 'outbox.phoneRejectedFood' : 'outbox.rejectedFallbackFood')
+      : phone ? 'outbox.phoneRejectedWeight' : 'outbox.rejectedFallbackWeight'
+  const reason = apiErrorMessage(err, i18n.t(fallback))
+  return i18n.t(phone ? 'outbox.phoneReason' : 'outbox.rejectedReason', { reason: reason.charAt(0).toUpperCase() + reason.slice(1) })
 }
 
 // The queued workout shaped as a list row: the same lists draw it. Negative id, so it

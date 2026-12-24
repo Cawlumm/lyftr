@@ -241,3 +241,44 @@ describe('auth store register body', () => {
     })
   })
 })
+
+// A token answered by one server must never be kept for, and so sent to, another.
+describe('auth store: a sign-in answer after the server was changed', () => {
+  const late = (kind: 'login' | 'register') => {
+    let address = 'https://one.example.com'
+    let answer!: (data: AuthResponse) => void
+    const asked = () => new Promise<AuthResponse>((resolve) => { answer = resolve })
+    const storage = createMemoryStorage()
+    const client = { authAPI: { login: asked, register: asked } } as unknown as LyftrClient
+    const useAuth = createAuthStore(client, storage, null, () => address)
+    const done = useAuth.getState()[kind]('a@b.co', 'password123')
+    return { useAuth, storage, done, answer: () => answer(fakeAuthResponse), move: () => { address = 'https://two.example.com' } }
+  }
+
+  it.each(['login', 'register'] as const)('%s: is dropped, with nothing stored', async (kind) => {
+    const t = late(kind)
+    t.move()
+    t.answer()
+    await t.done
+    expect(t.useAuth.getState()).toMatchObject({ isAuthenticated: false, isLoading: false, user: null, error: null, justRegistered: false })
+    for (const key of [STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user]) expect(await t.storage.get(key)).toBeNull()
+  })
+
+  it('is dropped when the change comes while the answer is being stored', async () => {
+    const t = late('login')
+    const set = t.storage.set.bind(t.storage)
+    t.storage.set = async (key, value) => { t.move(); await set(key, value) }
+    t.answer()
+    await t.done
+    expect(t.useAuth.getState().isAuthenticated).toBe(false)
+    expect(await t.storage.get(STORAGE_KEYS.access)).toBeNull()
+  })
+
+  it('lands as ever while the address stays', async () => {
+    const t = late('login')
+    t.answer()
+    await t.done
+    expect(t.useAuth.getState().isAuthenticated).toBe(true)
+    expect(await t.storage.get(STORAGE_KEYS.access)).toBe('access-123')
+  })
+})
