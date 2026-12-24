@@ -28,7 +28,7 @@ const RENAMED = {
   'battling-ropes': { en: 'Rope Waves', es: 'Ondas con cuerdas' },
 }
 
-// The server's rule (stores.DefaultTrackingType).
+// The server's rule (shared/src/phone/trackingDefault.ts, which the list is tested against).
 const trackingType = (category, slug) =>
   category === 'cardio' ? 'distance_time' : category === 'stretching' || slug === 'plank' ? 'time' : 'weight_reps'
 

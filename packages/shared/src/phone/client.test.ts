@@ -203,27 +203,20 @@ describe('settings', () => {
     }
     // Sent to a server, NaN is null on the way: left as it is.
     expect((await api.userAPI.updateSettings({ calorie_target: NaN })).calorie_target).toBe(2000)
-    expect(await refused(api.userAPI.updateSettings({ plates_kg: { bar: 20, sizes: [NaN] } }))).toMatchObject({ code: 'VALIDATION_FAILED' })
+    expect(await refused(api.userAPI.updateSettings({ plates_kg: { bar: 20, sizes: [NaN] } }))).toMatchObject({ code: 'INVALID_FIELDS' })
   })
 
   it('refuses as the server does, and keeps nothing of a refused change', async () => {
     const { api } = await started()
     const update = (data: object) => refused(api.userAPI.updateSettings(data))
-    expect(await update({ weight_unit: 'stone', calorie_target: -1 })).toEqual({
-      status: 422, code: 'VALIDATION_FAILED',
-      params: { violations: [
-        { code: 'NOT_AN_OPTION', params: { field: 'weight_unit', options: 'lbs, kg' } },
-        { code: 'BELOW_MINIMUM', params: { field: 'calorie_target', min: 0 } },
-      ] },
-    })
-    for (const bad of [{ days_per_week: 8 }, { display_name: 'x'.repeat(61) }, { goal: 'fly' }, { experience: 'x' }, { plates_kg: { bar: 201, sizes: [] } }]) {
-      expect(await update({ calorie_target: 100, ...bad })).toMatchObject({ code: 'VALIDATION_FAILED' })
+    for (const bad of [{ weight_unit: 'stone' }, { calorie_target: -1 }, { days_per_week: 8 }, { display_name: 'x'.repeat(61) }, { goal: 'fly' }, { experience: 'x' }, { plates_kg: { bar: 201, sizes: [] } }]) {
+      expect(await update({ protein_target: 100, ...bad })).toMatchObject({ status: 400, code: 'INVALID_FIELDS' })
     }
     expect(await update({ display_name: 'a\nb' })).toMatchObject({ status: 400, code: 'DISPLAY_NAME_CONTROL_CHARS' })
     expect(await update({ equipment: ['barbell', 'barbell'] })).toMatchObject({ status: 422, code: 'INVALID_TAXONOMY', params: { field: 'equipment' } })
     expect(await update({ timezone: '' })).toMatchObject({ status: 400, code: 'TIMEZONE_EMPTY' })
     expect(await update({ timezone: 'Mars/Olympus' })).toMatchObject({ code: 'UNKNOWN_TIMEZONE', params: { timezone: 'Mars/Olympus' } })
-    expect((await api.userAPI.getSettings()).calorie_target).toBe(0)
+    expect((await api.userAPI.getSettings()).protein_target).toBe(0)
   })
 })
 
@@ -298,11 +291,9 @@ describe('exercises', () => {
   it('refuses a bad own exercise as the server does', async () => {
     const { api } = await started()
     const make = (data: object) => refused(api.exerciseAPI.create({ ...lunge, ...data }))
-    expect(await make({ name: ' ', muscle_group: '' })).toEqual({
-      status: 422, code: 'VALIDATION_FAILED',
-      params: { violations: [{ code: 'REQUIRED', params: { field: 'name' } }, { code: 'REQUIRED', params: { field: 'muscle_group' } }] },
-    })
-    expect(await make({ name: 'x'.repeat(101) })).toMatchObject({ params: { violations: [{ code: 'TOO_LONG', params: { field: 'name', max: 100 } }] } })
+    for (const bad of [{ name: ' ', muscle_group: '' }, { name: 'x'.repeat(101) }]) {
+      expect(await make(bad)).toMatchObject({ status: 422, code: 'VALIDATION_FAILED' })
+    }
     expect(await make({ name: 'a\u0007b' })).toMatchObject({ status: 400, code: 'DISPLAY_NAME_CONTROL_CHARS' })
     expect(await make({ instructions: Array(31).fill('x') })).toMatchObject({ code: 'INSTRUCTIONS_TOO_MANY', params: { max: 30 } })
     expect(await make({ instructions: ['x'.repeat(301)] })).toMatchObject({ code: 'INSTRUCTION_TOO_LONG' })

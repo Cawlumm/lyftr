@@ -1,13 +1,14 @@
 import './marker'
 import type { Backend } from '../backend'
 import type { CustomExerciseInput, Exercise } from '../types'
-import taxonomy from '../utils/customExerciseTaxonomy.json'
 import { exercisePage } from '../utils/stamp'
 import { TRACKING_TYPES, type TrackingType } from '../utils/trackingType'
 import { uuidV4 } from '../utils/uuid'
 import type { CatalogExercise, PhoneContext } from './context'
-import { checkFields, hasControl, length, refusal, type Violation } from './errors'
+import { refusal, refuseAs } from './errors'
+import { customExerciseRefusal, normaliseCustomExercise } from './limits'
 import type { Doc, Reader, Writer } from './store'
+import { defaultTrackingType } from './trackingDefault'
 
 // Exercises on the phone: the bundled list, the person's own (kind 'exercise', uid = their lasting
 // id) and their choice of how a bundled one is tracked (kind 'tracking'). The rules for own ones are
@@ -32,15 +33,6 @@ interface Tracking {
   exercise: string
   tracking_type: string
 }
-
-const MAX_OWN = 500
-const MAX_NAME = 100
-const MAX_SECONDARY = 10
-const MAX_DESCRIPTION = 2000
-const MAX_STEPS = 30
-const MAX_STEP_CHARS = 300
-const MAX_STEPS_TEXT = 2000
-const CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // Words people use for a lift that the catalogue calls something else.
 const EVERYDAY: Record<string, string[]> = {
@@ -132,60 +124,26 @@ async function ownDoc(ctx: PhoneContext, tx: Reader, id: number): Promise<Doc<Ow
   return doc
 }
 
-// Room for one more active own exercise.
-const room = async (tx: Reader) => {
-  const active = (await tx.list<OwnExercise>('exercise')).filter((d) => !d.body.archived)
-  if (active.length >= MAX_OWN) throw refusal('CUSTOM_EXERCISE_LIMIT', { limit: MAX_OWN })
-}
+/** The person's other own exercises that are not archived, by name: what a new or returning name is
+ *  held against. */
+const otherNames = async (tx: Reader, except?: string) =>
+  (await tx.list<OwnExercise>('exercise')).filter((d) => d.uid !== except && !d.body.archived).map((d) => d.body.name)
 
-const nameTaken = async (tx: Reader, name: string, except?: string) => {
-  const own = await tx.list<OwnExercise>('exercise')
-  return own.some((d) => d.uid !== except && !d.body.archived && d.body.name.toLowerCase() === name.toLowerCase())
-}
-
-const lines = (list: string[]) => list.map((s) => s.replace(/\t/g, ' ').trim()).filter(Boolean)
 const slug = (s: string | undefined) => (s ?? '').trim().toLowerCase()
 
-// What a person typed, as the server takes it: trimmed, defaulted, then checked in its order.
-function checked(input: CustomExerciseInput): Omit<OwnExercise, 'archived'> {
-  const name = (input.name ?? '').replace(/[​‌‍⁠﻿]/g, '').replace(/\t/g, ' ').trim()
-  const muscle = slug(input.muscle_group)
-  const instructions = input.instructions != null ? lines(input.instructions) : lines((input.description ?? '').replace(/\r/g, '\n').split('\n'))
-  const secondary = [...new Set((input.secondary_muscles ?? []).map(slug))].filter((m) => m && m !== muscle)
-  if (instructions.length > MAX_STEPS) throw refusal('INSTRUCTIONS_TOO_MANY', { max: MAX_STEPS })
-  if (instructions.some(hasControl)) throw refusal('INSTRUCTION_CONTROL_CHARS')
-  if (instructions.some((s) => length(s) > MAX_STEP_CHARS)) throw refusal('INSTRUCTION_TOO_LONG', { max: MAX_STEP_CHARS })
-  if (length(instructions.join('\n')) > MAX_STEPS_TEXT) throw refusal('INSTRUCTIONS_TEXT_TOO_LONG', { max: MAX_STEPS_TEXT })
-  const broken: Violation[] = []
-  if (!name) broken.push({ code: 'REQUIRED', params: { field: 'name' } })
-  if (length(name) > MAX_NAME) broken.push({ code: 'TOO_LONG', params: { field: 'name', max: MAX_NAME } })
-  if (!muscle) broken.push({ code: 'REQUIRED', params: { field: 'muscle_group' } })
-  if (secondary.length > MAX_SECONDARY) broken.push({ code: 'TOO_MANY_ITEMS', params: { field: 'secondary_muscles', max: MAX_SECONDARY } })
-  if (length(instructions.join('\n')) > MAX_DESCRIPTION) broken.push({ code: 'TOO_LONG', params: { field: 'description', max: MAX_DESCRIPTION } })
-  checkFields(broken)
-  if (hasControl(name)) throw refusal('DISPLAY_NAME_CONTROL_CHARS')
+// What a person typed, as the server stores it.
+function normalised(input: CustomExerciseInput): Omit<OwnExercise, 'archived'> {
+  const e = normaliseCustomExercise(input)
   return {
-    name,
-    muscle_group: muscle,
-    secondary_muscles: secondary,
-    equipment: slug(input.equipment) || 'body-only',
-    category: slug(input.category) || 'strength',
-    tracking_type: slug(input.tracking_type),
-    instructions,
+    name: e.name,
+    muscle_group: e.muscle_group,
+    secondary_muscles: e.secondary_muscles,
+    equipment: e.equipment,
+    category: e.category,
+    tracking_type: e.tracking_type,
+    instructions: e.instructions,
   }
 }
-
-function checkTaxonomy(e: Omit<OwnExercise, 'archived'>) {
-  const bad = (field: string) => refusal('INVALID_TAXONOMY', { field })
-  if (!taxonomy.muscles.includes(e.muscle_group)) throw bad('muscle_group')
-  if (!taxonomy.equipment.includes(e.equipment)) throw bad('equipment')
-  if (!taxonomy.categories.includes(e.category)) throw bad('category')
-  if (e.secondary_muscles.some((m) => !taxonomy.muscles.includes(m))) throw bad('secondary_muscles')
-  if (e.tracking_type && !TRACKING_TYPES.includes(e.tracking_type as TrackingType)) throw bad('tracking_type')
-}
-
-// The server's default for a new exercise that names none (stores.DefaultTrackingType).
-const defaultTracking = (category: string) => (category === 'cardio' ? 'distance_time' : category === 'stretching' ? 'time' : 'weight_reps')
 
 const save = async (tx: Writer, uid: string, body: OwnExercise) => fromOwn(await tx.put({ kind: 'exercise', uid, body }))
 
@@ -215,10 +173,8 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
   const setArchived = (id: number, archived: boolean) => ctx.write(async (tx) => {
     const doc = await ownDoc(ctx, tx, id)
     if (doc.body.archived === archived) return fromOwn(doc)
-    if (!archived) {
-      await room(tx)
-      if (await nameTaken(tx, doc.body.name, doc.uid)) throw refusal('EXERCISE_NAME_TAKEN', { name: doc.body.name })
-    }
+    // Coming back, it has to fit the cap and the names as a new one does.
+    if (!archived) refuseAs(customExerciseRefusal(doc.body, { others: await otherNames(tx, doc.uid) }))
     return save(tx, doc.uid, { ...doc.body, archived })
   })
 
@@ -272,30 +228,28 @@ export function exerciseApi(ctx: PhoneContext): ExerciseAnswers {
     },
     get: (id) => ctx.read((tx) => get(tx, id)),
     create: async (input) => {
-      const made = checked(input)
-      const clientId = input.client_id ?? ''
-      if (clientId && !CLIENT_ID.test(clientId)) throw refusal('INVALID_CLIENT_ID')
-      checkTaxonomy(made)
+      // The fields first, as the server: a bad one is told even on a retry.
+      refuseAs(customExerciseRefusal(input))
+      const made = normalised(input)
       return ctx.write(async (tx) => {
-        let uid = clientId
+        let uid = input.client_id ?? ''
         if (uid) {
-          // A retry finds the row it already made, deleted or not; an id used for something else
-          // gets a new one.
+          // A retry finds the row it already made, whatever the cap and the names say now; an id used
+          // for something else gets a new one.
           const held = await tx.get<OwnExercise>(uid, { deleted: true })
           if (held?.kind === 'exercise' && !held.deleted_at) return fromOwn(held)
           if (held) uid = ''
         }
-        await room(tx)
-        if (await nameTaken(tx, made.name)) throw refusal('EXERCISE_NAME_TAKEN', { name: made.name })
-        return save(tx, uid || uuidV4(), { ...made, tracking_type: made.tracking_type || defaultTracking(made.category), archived: false })
+        refuseAs(customExerciseRefusal(input, { others: await otherNames(tx) }))
+        return save(tx, uid || uuidV4(), { ...made, tracking_type: made.tracking_type || defaultTrackingType(made.category), archived: false })
       })
     },
     update: async (id, input) => {
-      const made = checked(input)
-      checkTaxonomy(made)
+      refuseAs(customExerciseRefusal(input, { update: true }))
+      const made = normalised(input)
       return ctx.write(async (tx) => {
         const doc = await ownDoc(ctx, tx, id)
-        if (await nameTaken(tx, made.name, doc.uid)) throw refusal('EXERCISE_NAME_TAKEN', { name: made.name })
+        refuseAs(customExerciseRefusal(input, { update: true, others: await otherNames(tx, doc.uid) }))
         // An update that names no type keeps the one stored.
         return save(tx, doc.uid, { ...made, tracking_type: made.tracking_type || doc.body.tracking_type, archived: doc.body.archived })
       })

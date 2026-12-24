@@ -1,3 +1,4 @@
+import { defaultTrackingType } from '@lyftr/shared/src/phone/trackingDefault'
 import { createHash } from 'crypto'
 import list from '../../assets/exercises.json'
 import table from '../../scripts/exercise-numbers.json'
@@ -44,10 +45,9 @@ it('never changes a number that was given', () => {
   expect(createHash('sha256').update(first.map(([id, n]) => `${n} ${id}`).join('\n')).digest('hex')).toBe('5c058b871b0815a070569ef9cf1032dd47b859ae0c45de7d1d481a7fce379227')
 })
 
+// The script cannot import the app's rule, so the list is held to it here (cases/defaultTrackingType.json).
 it('asks for each set what the server would', () => {
-  const want = (e: Record<string, unknown>) =>
-    e.category === 'cardio' ? 'distance_time' : e.category === 'stretching' || e.slug === 'plank' ? 'time' : 'weight_reps'
-  expect(all.filter((e) => e.tracking_type !== want(e))).toEqual([])
+  expect(all.filter((e) => e.tracking_type !== defaultTrackingType(e.category as string, e.slug as string))).toEqual([])
 })
 
 // Not in the web bundle: only the native side of this folder names the file, and the marker in it is
