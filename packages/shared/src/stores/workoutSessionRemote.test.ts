@@ -3,7 +3,8 @@ import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet } from '../
 import { createMemoryStorage } from '../testing/memoryStorage'
 import { createNativeActivityModel } from '../testing/nativeActivityModel'
 import { createActivitySync } from '../utils/activitySync'
-import { projectSnapshot, remoteActionId, restAfterSet, snapshotFormat, type RemoteAction } from '../utils/remoteActions'
+import { projectSnapshot, snapshotFormat } from '../utils/activitySnapshot'
+import { remoteActionId, restAfterSet, type RemoteAction } from '../utils/remoteActions'
 
 const aSet = (over: Partial<ActiveSessionSet> = {}): ActiveSessionSet => ({
   set_number: 1, target_reps: 8, target_weight: 100, actual_reps: 0, actual_weight: 0, completed: false, ...over,

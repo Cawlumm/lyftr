@@ -1,0 +1,241 @@
+import type * as types from '../types'
+import type { Translate } from '../i18n'
+import { isSetSaved, sessionSetEffort } from '../stores/workoutSession'
+import { savesUnseenFigure } from './lastSets'
+import { formatNumber } from './number'
+import {
+  adjustedRest, findSetByUid, restAfterSet, restIdAfter,
+  type RemoteAction, type RemoteState, type RestPrefs, type RunningRest,
+} from './remoteActions'
+import { groupOf, nextSupersetTarget } from './supersets'
+import { formatSet, trackingTypeOf } from './trackingType'
+import { nextOpenExercise, nextOpenSet, setOrdinals } from './workoutSets'
+
+// What native draws, and the rule it follows for a press. Only the phone needs this, so it is not
+// in the package's index (the web export would carry it for nothing): import it from
+// '@lyftr/shared/src/activity'. docs/guides/live-activity.md.
+
+/** One set as native shows it. Every string is already in the person's language, unit and notation: native formats nothing. */
+export interface SnapshotTarget {
+  set_uid: string
+  title: string
+  detail: string
+  position: string
+  /** The same in a few characters, for the Dynamic Island: "2/4". */
+  position_short: string
+  /** The rest a tick of this set starts, in seconds; 0 for none. */
+  rest_after_sec: number
+  /** Whether a blind "done" from outside the app would be a set the finished workout keeps. */
+  can_log: boolean
+}
+
+export interface SnapshotLabels {
+  done: string
+  add_rest: string
+  skip_rest: string
+  rest: string
+  rest_over: string
+  paused: string
+  next: string
+  open_to_continue: string
+  all_done: string
+}
+
+export interface ActivitySnapshot {
+  schema: 1
+  session_id: string
+  rev: number
+  finished: boolean
+  /** Epoch ms. */
+  started_at: number
+  name: string
+  current: SnapshotTarget | null
+  upcoming: SnapshotTarget[]
+  /** Sets still to do after the ones listed: with none in front, whether the app has to be opened to go on. */
+  open_beyond: number
+  rest: RunningRest | null
+  /** Seconds a press on "more rest" adds. */
+  rest_step_sec: number
+  labels: SnapshotLabels
+}
+
+export interface SnapshotFormat {
+  title: (ex: types.ActiveSessionExercise) => string
+  detail: (ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => string
+  position: (ex: types.ActiveSessionExercise, setIdx: number) => string
+  positionShort: (ex: types.ActiveSessionExercise, setIdx: number) => string
+  canLog: (session: types.ActiveSession, ex: types.ActiveSessionExercise, set: types.ActiveSessionSet) => boolean
+  /** As restAfterSet: `exercises` has the set already done. */
+  restAfter: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number) => number
+  labels: SnapshotLabels
+  restStepSec: number
+}
+
+/** How many sets ahead the lock screen can go by itself. With `current` that is nine, well inside ActivityKit's 4 KB. */
+export const SNAPSHOT_UPCOMING = 8
+
+type At = { exIdx: number; setIdx: number }
+
+const firstOfExercise = (rows: types.ActiveSessionExercise[], exIdx: number): At | null => {
+  if (exIdx < 0) return null
+  if (groupOf(rows, exIdx)) {
+    const to = nextSupersetTarget(rows, exIdx, -1)
+    if (to) return to
+  }
+  const setIdx = nextOpenSet(rows[exIdx].sets)
+  return setIdx >= 0 ? { exIdx, setIdx } : null
+}
+
+// The set to do next. After a set: the rest of its round or exercise, then the next exercise with
+// something to do. With nothing before it: the first open exercise.
+export function nextTarget(rows: types.ActiveSessionExercise[], after?: At | null): At | null {
+  if (!after || !rows[after.exIdx]) return firstOfExercise(rows, nextOpenExercise(rows))
+  const group = groupOf(rows, after.exIdx)
+  if (group) {
+    const inRound = nextSupersetTarget(rows, after.exIdx, after.setIdx)
+    if (inRound) return inRound
+  } else {
+    const setIdx = nextOpenSet(rows[after.exIdx].sets)
+    if (setIdx >= 0) return { exIdx: after.exIdx, setIdx }
+  }
+  return firstOfExercise(rows, nextOpenExercise(rows, group?.end ?? after.exIdx))
+}
+
+export function projectSnapshot(state: RemoteState, rev: number, format: SnapshotFormat): ActivitySnapshot | null {
+  const { session, rest } = state
+  if (!session?.client_id) return null
+  let rows = session.exercises
+  const targets: SnapshotTarget[] = []
+  // While resting, the next set is the one after the set the rest follows.
+  let at = nextTarget(rows, rest ? findSetByUid(rows, rest.after_set_uid) : null)
+  let beyond = 0
+  while (at) {
+    // Past what native is given, the sets are only counted.
+    if (targets.length > SNAPSHOT_UPCOMING) {
+      const here = at
+      beyond += 1
+      rows = rows.map((r, i) => (i !== here.exIdx ? r : { ...r, sets: r.sets.map((s, j) => (j === here.setIdx ? { ...s, completed: true } : s)) }))
+      at = beyond < 500 ? nextTarget(rows, at) : null
+      continue
+    }
+    const ex = rows[at.exIdx]
+    const set = ex.sets[at.setIdx]
+    const here = at
+    const done = rows.map((r, i) => (i !== here.exIdx ? r : { ...r, sets: r.sets.map((s, j) => (j === here.setIdx ? { ...s, completed: true } : s)) }))
+    targets.push({
+      set_uid: set.uid ?? '',
+      title: format.title(ex),
+      detail: format.detail(ex, set),
+      position: format.position(ex, at.setIdx),
+      position_short: format.positionShort(ex, at.setIdx),
+      rest_after_sec: Math.round(format.restAfter(done, at.exIdx, at.setIdx)),
+      // Judged as the set stands now; JavaScript draws again whenever anything about it changes.
+      can_log: !!set.uid && format.canLog(session, ex, set),
+    })
+    rows = done
+    at = nextTarget(rows, at)
+  }
+  return {
+    schema: 1,
+    session_id: session.client_id,
+    rev,
+    finished: false,
+    started_at: new Date(session.started_at).getTime(),
+    name: session.name,
+    current: targets[0] ?? null,
+    upcoming: targets.slice(1),
+    open_beyond: beyond,
+    // Native reads whole numbers.
+    rest: rest && {
+      ...rest,
+      ends_at: rest.ends_at == null ? null : Math.round(rest.ends_at),
+      duration_sec: Math.round(rest.duration_sec),
+      ...(rest.paused_remaining_ms != null && { paused_remaining_ms: Math.round(rest.paused_remaining_ms) }),
+    },
+    rest_step_sec: format.restStepSec,
+    labels: format.labels,
+  }
+}
+
+// Whether a "done" pressed without looking at the app would be kept when the workout is finished:
+// not while a stopwatch runs (the person is mid-set), not while the unit question is open for this
+// set, and a set of time or distance only when it says how much.
+export function canLogBlind(session: types.ActiveSession, ex: types.ActiveSessionExercise, set: types.ActiveSessionSet, unitIsKnown: boolean): boolean {
+  if (set.completed) return false
+  if (session.exercises.some((row) => row.sets.some((s) => s.timer_started_at != null))) return false
+  if (!unitIsKnown && savesUnseenFigure(set)) return false
+  return isSetSaved({ ...set, completed: true }, trackingTypeOf(ex.exercise))
+}
+
+/** Seconds one press on "more rest" outside the app adds. */
+export const REMOTE_REST_STEP_SEC = 30
+
+// The app's own formatting for a snapshot. `unit` is the unit to show ('' while unknown).
+export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs }): SnapshotFormat {
+  const { t, unit } = opts
+  return {
+    title: (ex) => ex.exercise?.name ?? '',
+    // What a tick would save: what was typed, else the target.
+    detail: (ex, set) => formatSet({
+      reps: set.actual_reps || set.target_reps,
+      weight: set.actual_weight || set.target_weight,
+      ...sessionSetEffort(set, trackingTypeOf(ex.exercise)),
+    }, { unit, t }),
+    position: (ex, setIdx) => {
+      const ordinals = setOrdinals(ex.sets)
+      const mine = ordinals[setIdx]
+      const total = ordinals.filter((o) => o.warmup === mine.warmup).length
+      const numbers = { n: formatNumber(mine.ordinal, { decimals: 0 }), total: formatNumber(total, { decimals: 0 }) }
+      return (mine.warmup ? t('workouts.activity.warmupOf', numbers) : t('workouts.activity.setOf', numbers)) as string
+    },
+    positionShort: (ex, setIdx) => {
+      const ordinals = setOrdinals(ex.sets)
+      const mine = ordinals[setIdx]
+      const total = ordinals.filter((o) => o.warmup === mine.warmup).length
+      return `${formatNumber(mine.ordinal, { decimals: 0 })}/${formatNumber(total, { decimals: 0 })}`
+    },
+    canLog: (session, ex, set) => canLogBlind(session, ex, set, opts.unitKnown),
+    restAfter: (exercises, exIdx, setIdx) => restAfterSet(exercises, exIdx, setIdx, opts.prefs),
+    labels: {
+      done: t('workouts.activity.done') as string,
+      add_rest: t('workouts.activity.addRest', { seconds: formatNumber(REMOTE_REST_STEP_SEC, { decimals: 0 }) }) as string,
+      skip_rest: t('workouts.rest.skip') as string,
+      rest: t('workouts.activity.rest') as string,
+      rest_over: t('workouts.rest.label.over') as string,
+      paused: t('workouts.rest.label.paused') as string,
+      next: t('workouts.activity.next') as string,
+      open_to_continue: t('workouts.activity.openToContinue') as string,
+      all_done: t('workouts.activity.allDone') as string,
+    },
+    restStepSec: REMOTE_REST_STEP_SEC,
+  }
+}
+
+// ---- The native patch, mirrored ----------------------------------------------------------
+
+/** The snapshot as native keeps it: what JavaScript published, plus native's own counters. */
+export interface NativeSnapshot extends ActivitySnapshot {
+  /** Goes up with every redraw; a button carries the value it was drawn with. */
+  seq: number
+}
+
+// What native does to its snapshot when a button is pressed, before JavaScript has seen the action.
+// The Swift in apps/app/modules/workout-activity/ios/SnapshotPatch.swift is the same rule; the
+// cases in remoteActions.fixtures.json are run through both.
+export function patchSnapshot(snapshot: NativeSnapshot, action: RemoteAction): NativeSnapshot {
+  const next = { ...snapshot, seq: snapshot.seq + 1 }
+  if (action.kind === 'set_done') {
+    const done = snapshot.current
+    if (!done || done.set_uid !== action.set_uid) return next
+    const [current = null, ...upcoming] = snapshot.upcoming
+    return {
+      ...next, current, upcoming,
+      rest: done.rest_after_sec > 0
+        ? { rest_id: restIdAfter(action.id), ends_at: action.at + done.rest_after_sec * 1000, duration_sec: done.rest_after_sec, after_set_uid: done.set_uid }
+        : null,
+    }
+  }
+  const rest = snapshot.rest
+  if (!rest || rest.rest_id !== action.rest_id || (rest.ends_at != null && rest.ends_at <= action.at)) return next
+  return { ...next, rest: action.kind === 'rest_skip' ? null : adjustedRest(rest, action.delta_sec, action.at) }
+}

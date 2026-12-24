@@ -1,7 +1,7 @@
 import Foundation
 
 // The snapshot and the action as JavaScript and native pass them: JSON with these keys. The
-// TypeScript side is packages/shared/src/utils/remoteActions.ts. Nothing in this file, in
+// TypeScript side is packages/shared/src/utils/activitySnapshot.ts. Nothing in this file, in
 // SnapshotPatch.swift or in ActivityStore.swift may import ActivityKit or Expo: the three are also
 // compiled alone, for macOS, by the tests in ../tests.
 

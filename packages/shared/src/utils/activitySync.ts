@@ -1,7 +1,8 @@
 import type { StoreApi } from 'zustand'
 import { runningRestOf, type WorkoutSessionStore } from '../stores/workoutSession'
 import type * as types from '../types'
-import { findSetByUid, projectSnapshot, type ActivitySnapshot, type RemoteAction, type SnapshotFormat } from './remoteActions'
+import { projectSnapshot, type ActivitySnapshot, type SnapshotFormat } from './activitySnapshot'
+import { findSetByUid, type RemoteAction } from './remoteActions'
 
 // What the platform must offer to show the running workout outside the app. On iOS it is the Live
 // Activity module (apps/app/modules/workout-activity); the tests use a model of it.

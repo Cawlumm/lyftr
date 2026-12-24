@@ -1,7 +1,7 @@
 import Foundation
 
 // What a press does to the snapshot before JavaScript has seen it. The same rule as patchSnapshot
-// in packages/shared/src/utils/remoteActions.ts; remoteActions.fixtures.json is run through both.
+// in packages/shared/src/utils/activitySnapshot.ts; remoteActions.fixtures.json is run through both.
 public enum SnapshotPatch {
   public static func actionId(sessionId: String, renderSeq: Int, kind: String) -> String {
     "\(sessionId):\(renderSeq):\(kind)"

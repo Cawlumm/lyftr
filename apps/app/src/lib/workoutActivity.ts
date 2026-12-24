@@ -1,5 +1,6 @@
 import { AppState } from 'react-native'
-import { createActivitySync, i18n, snapshotFormat, unitKnown, type ActivityNative, type RemoteAction } from '@lyftr/shared'
+import { i18n, unitKnown, type RemoteAction } from '@lyftr/shared'
+import { createActivitySync, snapshotFormat, type ActivityNative } from '@lyftr/shared/src/activity'
 import { WorkoutActivity } from '../../modules/workout-activity'
 import { useSettingsStore, useWorkoutSession } from './lyftr'
 

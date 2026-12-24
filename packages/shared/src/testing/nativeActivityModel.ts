@@ -1,4 +1,5 @@
-import { patchSnapshot, remoteActionId, type ActivitySnapshot, type NativeSnapshot, type RemoteAction } from '../utils/remoteActions'
+import { patchSnapshot, type ActivitySnapshot, type NativeSnapshot } from '../utils/activitySnapshot'
+import { remoteActionId, type RemoteAction } from '../utils/remoteActions'
 import type { ActivityNative } from '../utils/activitySync'
 
 const HOURS_8 = 8 * 3600 * 1000

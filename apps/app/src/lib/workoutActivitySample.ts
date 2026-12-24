@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking'
-import { blankSessionSet, nextTarget, type ActiveSessionExercise } from '@lyftr/shared'
+import { blankSessionSet, type ActiveSessionExercise } from '@lyftr/shared'
+import { nextTarget } from '@lyftr/shared/src/activity'
 import { useSettingsStore, useWorkoutSession } from './lyftr'
 import { applyRestOnToggle } from './restOnSetToggle'
 

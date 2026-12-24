@@ -1,8 +1,9 @@
 import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet } from '../types'
 import { moveItem } from './reorder'
+import { canLogBlind, patchSnapshot, projectSnapshot, snapshotFormat, type NativeSnapshot, type SnapshotFormat } from './activitySnapshot'
 import {
-  applyRemoteActions, canLogBlind, patchSnapshot, projectSnapshot, remoteActionId, restAfterSet, restIdAfter, snapshotFormat, tickSet,
-  type NativeSnapshot, type RemoteAction, type RemoteState, type RunningRest, type SnapshotFormat,
+  applyRemoteActions, remoteActionId, restAfterSet, restIdAfter, tickSet,
+  type RemoteAction, type RemoteState, type RunningRest,
 } from './remoteActions'
 import fixtures from './remoteActions.fixtures.json'
 import { createNativeActivityModel } from '../testing/nativeActivityModel'

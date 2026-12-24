@@ -11,7 +11,7 @@ workout, and the workout cannot be allowed to miss the press.
 
 1. **JavaScript publishes a snapshot** whenever the workout changes: the set in front, the next
    eight, the rest that is on, and every word already in the person's language, unit and notation
-   (`projectSnapshot`, `snapshotFormat` in `packages/shared/src/utils/remoteActions.ts`). Native
+   (`projectSnapshot`, `snapshotFormat` in `packages/shared/src/utils/activitySnapshot.ts`). Native
    formats nothing and knows nothing about supersets, units or settings.
 2. **A press appends one line to a log**, then patches the snapshot (next set in front, rest
    started, moved or cleared) and redraws the activity. All natively, in the app's process, which
@@ -31,6 +31,10 @@ workout, and the workout cannot be allowed to miss the press.
 `createActivitySync` (`packages/shared/src/utils/activitySync.ts`) is the one path for steps 1, 4
 and 5; `apps/app/src/lib/workoutActivity.ts` only says when to run it. Do not publish from anywhere
 else, and never publish without taking the log in first.
+
+The snapshot and the sync are for the phone only, so they are not in the package's index: import
+them from `@lyftr/shared/src/activity`, and only from a file that has a `.web.ts` twin. The web
+export carries the reducer (the session store uses it) and nothing else of this.
 
 "Done" is drawn only where `can_log` is true: where a tick made without looking would be a set the
 finished workout keeps (`canLogBlind`). It logs the planned numbers.
