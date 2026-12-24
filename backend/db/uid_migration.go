@@ -14,6 +14,9 @@ import (
 // deleted_uids, so that restoring an older file does not bring it back. Neither fires work for
 // an account being deleted: by then the users row is gone.
 //
+// restore_aliases holds the ids of file rows a restore found already held under another: alias
+// leads to the row with uid, and only if the rows agree where derived is set.
+//
 // A document a restore added also keeps old_uid, the id an export from before uids would have
 // called it where the file was made. Its number here is another, so it cannot be worked out again.
 //
@@ -30,18 +33,21 @@ func uidMigration() {
 	// A random version 4 UUID, evaluated once for each row it is written to.
 	const random = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' ||
 		substr('89ab', (random() & 3) + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`
+	second := func(column string) string { return "replace(substr(" + column + ", 1, 19), 'T', ' ')" }
 	tables := []struct {
 		name     string
 		clientID bool
-		// Set on a document: the kind the restore knows it by, and the row's telling columns.
+		// Set on a document: the kind the restore knows it by, when it was made, and the two
+		// things it says it is (restore's label and at), kept as name and brand.
 		kind, made, label, brand string
 	}{
-		{name: "workouts", clientID: true, kind: "workout", made: "OLD.created_at"}, {name: "workout_exercises"}, {name: "sets", clientID: true},
-		{name: "programs", clientID: true, kind: "program", made: "OLD.created_at"}, {name: "program_days", clientID: true},
-		{name: "program_exercises", clientID: true}, {name: "program_sets"},
-		{name: "weight_logs", clientID: true, kind: "weight", made: "OLD.created_at"},
-		{name: "food_logs", clientID: true, kind: "food", made: "OLD.created_at"},
-		{name: "saved_foods", kind: "saved_food", made: "OLD.created_at"},
+		{name: "workouts", clientID: true, kind: "workout", made: "OLD.created_at", label: "OLD.name", brand: second("OLD.started_at")},
+		{name: "workout_exercises"}, {name: "sets", clientID: true},
+		{name: "programs", clientID: true, kind: "program", made: "OLD.created_at", label: "OLD.name", brand: "''"},
+		{name: "program_days", clientID: true}, {name: "program_exercises", clientID: true}, {name: "program_sets"},
+		{name: "weight_logs", clientID: true, kind: "weight", made: "OLD.created_at", label: "OLD.logged_on", brand: "''"},
+		{name: "food_logs", clientID: true, kind: "food", made: "OLD.created_at", label: "OLD.name", brand: second("OLD.logged_at")},
+		{name: "saved_foods", kind: "saved_food", made: "OLD.created_at", label: "OLD.name", brand: "OLD.brand"},
 		// An own food has no creation time: its name and brand tell it apart.
 		{name: "own_foods", kind: "own_food", made: "''", label: "OLD.name", brand: "OLD.brand"},
 	}
@@ -77,6 +83,13 @@ func uidMigration() {
 		old_uid TEXT    NOT NULL DEFAULT '',
 		PRIMARY KEY (user_id, uid)
 	)`)
+	exec(`CREATE TABLE IF NOT EXISTS restore_aliases (
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		alias   TEXT    NOT NULL,
+		derived INTEGER NOT NULL,
+		uid     TEXT    NOT NULL,
+		PRIMARY KEY (user_id, alias, uid)
+	)`)
 	for _, t := range tables {
 		value, newValue := random, random
 		if t.clientID {
@@ -91,9 +104,6 @@ func uidMigration() {
 		exec(r.Replace(`CREATE TRIGGER IF NOT EXISTS trg_{t}_uid AFTER INSERT ON {t} WHEN NEW.uid IS NULL
 			BEGIN UPDATE {t} SET uid = {new} WHERE id = NEW.id; END`))
 		if t.kind != "" {
-			if t.label == "" {
-				t.label, t.brand = "''", "''"
-			}
 			r := strings.NewReplacer("{t}", t.name, "{kind}", t.kind, "{made}", t.made, "{name}", t.label, "{brand}", t.brand)
 			if !has[t.name+".old_uid"] {
 				exec(r.Replace(`ALTER TABLE {t} ADD COLUMN old_uid TEXT`))

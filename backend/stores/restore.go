@@ -8,11 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
 // A restore reads the JSON export (ExportStore.WriteJSON, or a phone's file of the same shape)
@@ -62,8 +61,8 @@ const (
 )
 
 // ReasonDuplicateID is a row carrying the id of another row of the file that says something
-// else. It is an error code of the registry, so that a client has words for it.
-var ReasonDuplicateID = utils.CodeRestoreDuplicateID.ID
+// else. A client has its words under the error code RESTORE_DUPLICATE_ID.
+const ReasonDuplicateID = "duplicate_id"
 
 // What became of the file's settings.
 const (
@@ -191,12 +190,16 @@ type fileRow struct {
 	uid string
 	// own means the file carried a uid.
 	own bool
-	// ids are every id the account may know this row by: uid, client_id and the derived one.
-	ids     []string
+	// ids name this row and no other: the file's uid and client_id, or for a row without a uid
+	// one made from its derived id and what it says it is. A match on any of them is taken.
+	ids []string
+	// derived is made from the row's number and creation time, so two accounts' rows can share
+	// one: a match on it counts only if the rows agree (merging.agree).
 	derived string
-	// natural is what the row says it is: its name and time, or its day.
-	natural string
-	name    string
+	// label and at are what the row says it is: its name and time, or its day. natural is both.
+	label, at string
+	natural   string
+	name      string
 	// reason is why it cannot be written, which counts only if it would be.
 	reason string
 	// zeroed means a negative number of the row was made 0.
@@ -245,17 +248,24 @@ func identify(kind, uid, clientID string, id int64, made time.Time, name, brand 
 		row.derived = derivedUID(kind, string(raw))
 	}
 	row.uid = uid
-	if !row.own {
+	if row.own {
+		row.ids = []string{uid}
+	} else {
 		row.uid = row.derived
 	}
-	row.ids = []string{row.uid}
-	if validUID(clientID) && clientID != row.uid {
+	if validUID(clientID) && clientID != uid {
 		row.ids = append(row.ids, clientID)
 	}
-	if row.derived != row.uid {
-		row.ids = append(row.ids, row.derived)
-	}
 	return row
+}
+
+// says settles what the row says it is, and from that the second id of a row without a uid:
+// the one it is written under where another row already has its derived id.
+func (row *fileRow) says(label, at string) {
+	row.label, row.at, row.natural = label, at, natKey(label, at)
+	if !row.own {
+		row.ids = append(row.ids, derivedUID("same id", row.derived, row.natural))
+	}
 }
 
 func natKey(parts ...string) string { return strings.Join(parts, "\x00") }
@@ -369,19 +379,27 @@ type restorer struct {
 	res  RestoreResult
 
 	held map[string]*heldRows
-	// gone maps an id the account deleted to the uid it was remembered under; goneDerived does
-	// the same for the id a file from before uids would call that row.
-	gone, goneDerived map[string]string
-	ex                exerciseResolver
-	program           programLinks
+	// gone maps an id the account deleted to the uid it was remembered under; goneDerived holds
+	// the rows a derived id may mean, which also have to agree.
+	gone        map[string]string
+	goneDerived map[string][]goneRow
+	ex          exerciseResolver
+	program     programLinks
 }
+
+// goneRow is what is remembered of a deleted row.
+type goneRow struct{ uid, label, at string }
 
 // heldRows is what the account already has of one kind.
 type heldRows struct {
-	// ids are uid and client_id; derived is what an export from before uids would call the row:
-	// old_uid where a restore added it, otherwise worked out from its number here.
-	ids, derived map[string]int64
-	natural      map[string][]int64
+	// ids are uid, client_id and the ids of file rows once matched to this one by what they say.
+	// derived is what an export from before uids would call the row: old_uid where a restore added
+	// it, otherwise worked out from its number here, and the derived ids of matched file rows.
+	ids     map[string]int64
+	derived map[string][]int64
+	// said is each row's label and at.
+	said    map[int64][2]string
+	natural map[string][]int64
 	// grouped is natural split by what the rows say, made the first time a key is asked for, so
 	// that each held row is read once however many of the file's share its key.
 	grouped map[string]map[string][]int64
@@ -401,7 +419,7 @@ func (r *restorer) load() error {
 		{"saved_foods", "saved_food", `SELECT id, uid, NULL, name, brand, ` + sqlSecond("created_at") + `, old_uid FROM saved_foods`},
 		{"own_foods", "own_food", `SELECT id, uid, NULL, name, brand, '', old_uid FROM own_foods`},
 	} {
-		h := &heldRows{ids: map[string]int64{}, derived: map[string]int64{}, natural: map[string][]int64{}, used: map[int64]bool{}, grouped: map[string]map[string][]int64{}}
+		h := &heldRows{ids: map[string]int64{}, derived: map[string][]int64{}, said: map[int64][2]string{}, natural: map[string][]int64{}, used: map[int64]bool{}, grouped: map[string]map[string][]int64{}}
 		r.held[k.kind] = h
 		err := r.each(k.query+` WHERE user_id = ?`, func(rows *sql.Rows) error {
 			var id int64
@@ -419,7 +437,8 @@ func (r *restorer) load() error {
 				at, _ := time.Parse(sqlTime, made.String)
 				derived = derivedRowUID(k.idKind, id, at, a.String, b.String)
 			}
-			h.derived[derived] = id
+			h.derived[derived] = append(h.derived[derived], id)
+			h.said[id] = [2]string{a.String, b.String}
 			key := natKey(a.String, b.String)
 			h.natural[key] = append(h.natural[key], id)
 			return nil
@@ -427,8 +446,26 @@ func (r *restorer) load() error {
 		if err != nil {
 			return fmt.Errorf("read held %s: %w", k.kind, err)
 		}
+		err = r.each(`SELECT a.alias, a.derived, t.id FROM restore_aliases a
+			JOIN `+k.kind+` t ON t.user_id = a.user_id AND t.uid = a.uid WHERE a.user_id = ?`, func(rows *sql.Rows) error {
+			var alias string
+			var weak bool
+			var id int64
+			if err := rows.Scan(&alias, &weak, &id); err != nil {
+				return err
+			}
+			if weak {
+				h.derived[alias] = append(h.derived[alias], id)
+			} else {
+				h.ids[alias] = id
+			}
+			return nil
+		}, r.uid)
+		if err != nil {
+			return fmt.Errorf("read held %s: %w", k.kind, err)
+		}
 	}
-	r.gone, r.goneDerived = map[string]string{}, map[string]string{}
+	r.gone, r.goneDerived = map[string]string{}, map[string][]goneRow{}
 	if err := r.each(`SELECT client_id FROM deleted_workout_client_ids WHERE user_id = ?
 		UNION SELECT client_id FROM deleted_log_client_ids WHERE user_id = ?`, func(rows *sql.Rows) error {
 		var id string
@@ -440,7 +477,8 @@ func (r *restorer) load() error {
 	}, r.uid, r.uid); err != nil {
 		return err
 	}
-	return r.each(`SELECT uid, kind, row_id, `+sqlSecond("made")+`, name, brand, old_uid FROM deleted_uids WHERE user_id = ?`, func(rows *sql.Rows) error {
+	deleted := map[string]goneRow{}
+	if err := r.each(`SELECT uid, kind, row_id, `+sqlSecond("made")+`, name, brand, old_uid FROM deleted_uids WHERE user_id = ?`, func(rows *sql.Rows) error {
 		var uid, kind, made, name, brand, derived string
 		var id int64
 		if err := rows.Scan(&uid, &kind, &id, &made, &name, &brand, &derived); err != nil {
@@ -450,8 +488,31 @@ func (r *restorer) load() error {
 			at, _ := time.Parse(sqlTime, made)
 			derived = derivedRowUID(kind, id, at, name, brand)
 		}
+		g := goneRow{uid: uid, label: name, at: brand}
+		deleted[uid] = g
 		r.gone[uid] = uid
-		r.goneDerived[derived] = uid
+		r.goneDerived[uid] = append(r.goneDerived[uid], g)
+		if derived != uid {
+			r.goneDerived[derived] = append(r.goneDerived[derived], g)
+		}
+		return nil
+	}, r.uid); err != nil {
+		return err
+	}
+	return r.each(`SELECT alias, derived, uid FROM restore_aliases WHERE user_id = ?`, func(rows *sql.Rows) error {
+		var alias, uid string
+		var weak bool
+		if err := rows.Scan(&alias, &weak, &uid); err != nil {
+			return err
+		}
+		g, ok := deleted[uid]
+		switch {
+		case !ok:
+		case weak:
+			r.goneDerived[alias] = append(r.goneDerived[alias], g)
+		default:
+			r.gone[alias] = uid
+		}
 		return nil
 	}, r.uid)
 }
@@ -482,77 +543,171 @@ type merging struct {
 	// want and got write down what the file's row and a held one say; alike is one and the same.
 	want func(i int) (string, error)
 	got  func(id int64) (string, error)
+	// agree judges a match on a derived id, from whether the two rows have the same label, the
+	// same at and say the same. nil: the same label and at. Of a deleted row only label and at
+	// are known, so same is passed as true.
+	agree func(sameLabel, sameAt, same bool) bool
 	// add writes the row; a reason refuses it.
 	add func(i int, uid string) (int64, string, error)
 	// found hears of each row the account already has.
 	found func(i int, id int64) error
 }
 
-// merge settles each row of one kind: held, deleted, refused or added. Every id is matched
-// before anything is matched by what it says, so no row takes the place another has by id.
-// A row is only ever "unchanged" by id, or because a held row says the same.
+// merge settles each row of one kind: held, deleted, refused or added. Every row is matched by
+// the ids that name it alone before anything is matched by what it says, and by what it says
+// before a derived id, so no row takes the place another has a better claim to. A row is only
+// ever "unchanged" by one of those ids, because a held row says the same, or because the held
+// row under its derived id agrees with it.
 func (r *restorer) merge(m merging, rows []*fileRow) error {
 	h, count := r.held[m.kind], r.res.Counts[m.kind]
+	if m.agree == nil {
+		m.agree = func(sameLabel, sameAt, _ bool) bool { return sameLabel && sameAt }
+	}
 	keepOld, err := r.tx.Prepare(`UPDATE ` + m.kind + ` SET old_uid = ? WHERE id = ?`)
 	if err != nil {
 		return err
 	}
 	defer keepOld.Close()
-	// The first row of the file under each uid, and what it says once a second one needs it.
+	// What a file row was matched by is remembered, so that deleting the held row here and
+	// sending the file again does not bring it back.
+	alias, err := r.tx.Prepare(`INSERT OR IGNORE INTO restore_aliases (user_id, alias, derived, uid)
+		SELECT user_id, ?, ?, uid FROM ` + m.kind + ` WHERE id = ?`)
+	if err != nil {
+		return err
+	}
+	defer alias.Close()
+
+	// The first row of the file under each uid. A later one that says something else is refused;
+	// one that says the same goes where the first went.
 	first, firstSays := map[string]int{}, map[string]string{}
 	says := func(i int) (string, error) {
 		s, err := m.want(i)
 		return natKey(rows[i].natural, s), err
 	}
+	again, differs := make([]int, len(rows)), make([]bool, len(rows))
+	for i, row := range rows {
+		again[i] = i
+		j, ok := first[row.uid]
+		if !ok {
+			first[row.uid] = i
+			continue
+		}
+		a, ok := firstSays[row.uid]
+		if !ok {
+			if a, err = says(j); err != nil {
+				return err
+			}
+			firstSays[row.uid] = a
+		}
+		b, err := says(i)
+		if err != nil {
+			return err
+		}
+		again[i], differs[i] = j, a != b
+	}
+
 	bound := make([]int64, len(rows))
+	bind := func(i int, id int64) { bound[i], h.used[id] = id, true }
 	for i, row := range rows {
 		for _, key := range row.ids {
-			if id, ok := h.ids[key]; ok {
-				bound[i], h.used[id] = id, true
+			if id, ok := h.ids[key]; ok && !differs[i] {
+				bind(i, id)
 				break
 			}
 		}
 	}
-	// Then the account's own rows as an export from before uids named them.
+	// Then by what the row says. Kinds with one row a key are left to the taken rule below.
 	for i, row := range rows {
-		if id, ok := h.derived[row.derived]; ok && bound[i] == 0 && !row.own && !h.used[id] {
-			bound[i], h.used[id] = id, true
+		if bound[i] == 0 && again[i] == i && m.byNatural != nil && m.byNatural(i) && len(h.natural[row.natural]) > 0 {
+			id, err := r.claim(m, h, i, row.natural)
+			if err != nil {
+				return err
+			}
+			if id != 0 {
+				bind(i, id)
+			}
 		}
 	}
+	// Then by the derived id, for a row edited since: the one that says the same, else one
+	// that agrees.
+	for i, row := range rows {
+		if bound[i] != 0 || again[i] != i {
+			continue
+		}
+		var candidates []int64
+		if id, ok := h.ids[row.derived]; ok {
+			candidates = append(candidates, id)
+		}
+		if !row.own {
+			candidates = append(candidates, h.derived[row.derived]...)
+		}
+		var best int64
+		for _, id := range candidates {
+			if h.used[id] {
+				continue
+			}
+			want, err := m.want(i)
+			if err != nil {
+				return err
+			}
+			got, err := m.got(id)
+			if err != nil {
+				return err
+			}
+			said := h.said[id]
+			if !m.agree(said[0] == row.label, said[1] == row.at, got == want) {
+				continue
+			}
+			if best == 0 || got == want {
+				best = id
+			}
+			if got == want {
+				break
+			}
+		}
+		if best != 0 {
+			bind(i, best)
+		}
+	}
+
 	held := func(i int, id int64) error {
 		count.Unchanged++
+		row := rows[i]
+		for _, key := range row.ids {
+			if h.ids[key] != id {
+				if _, err := alias.Exec(key, false, id); err != nil {
+					return err
+				}
+				h.ids[key] = id
+			}
+		}
+		if h.ids[row.derived] != id && !slices.Contains(h.derived[row.derived], id) {
+			if _, err := alias.Exec(row.derived, true, id); err != nil {
+				return err
+			}
+			h.derived[row.derived] = append(h.derived[row.derived], id)
+		}
 		if m.found != nil {
 			return m.found(i, id)
 		}
 		return nil
 	}
 	for i, row := range rows {
-		if j, ok := first[row.uid]; !ok {
-			first[row.uid] = i
-		} else {
-			a, ok := firstSays[row.uid]
-			if !ok {
-				if a, err = says(j); err != nil {
-					return err
-				}
-				firstSays[row.uid] = a
-			}
-			b, err := says(i)
-			if err != nil {
-				return err
-			}
-			if a != b {
-				r.res.refuse(m.kind, row.uid, row.name, ReasonDuplicateID)
-				continue
-			}
+		if differs[i] {
+			r.res.refuse(m.kind, row.uid, row.name, ReasonDuplicateID)
+			continue
 		}
 		id := bound[i]
+		if id == 0 {
+			id = bound[again[i]] // the same row twice in the file
+		}
 		for _, key := range row.ids {
 			if id == 0 {
 				id = h.ids[key] // written earlier in this run
 			}
 		}
 		if id != 0 {
+			bound[i] = id
 			if err := held(i, id); err != nil {
 				return err
 			}
@@ -573,19 +728,7 @@ func (r *restorer) merge(m merging, rows []*fileRow) error {
 			}
 			continue
 		}
-		if m.byNatural != nil && m.byNatural(i) && len(h.natural[row.natural]) > 0 {
-			other, err := r.claim(m, h, i, row.natural)
-			if err != nil {
-				return err
-			}
-			if other != 0 {
-				if err := held(i, other); err != nil {
-					return err
-				}
-				continue
-			}
-		}
-		tombstone := r.deleted(row)
+		tombstone := r.deleted(m, row)
 		if tombstone != "" && !r.opts.BringBackDeleted {
 			count.Deleted++
 			continue
@@ -595,8 +738,14 @@ func (r *restorer) merge(m merging, rows []*fileRow) error {
 			continue
 		}
 		uid := row.uid
-		if tombstone != "" && !row.own {
-			uid = tombstone
+		if !row.own {
+			if tombstone != "" {
+				uid = tombstone
+			}
+			// Another row has, or had, this id: two accounts' rows under one number.
+			if _, taken := h.ids[uid]; taken || tombstone == "" && r.gone[uid] != "" {
+				uid = row.ids[len(row.ids)-1]
+			}
 		}
 		id, reason, err := m.add(i, uid)
 		if err != nil {
@@ -612,7 +761,7 @@ func (r *restorer) merge(m merging, rows []*fileRow) error {
 		for _, key := range append(row.ids, uid) {
 			h.ids[key] = id
 		}
-		h.used[id] = true
+		h.used[id], bound[i] = true, id
 		if m.taken != "" {
 			h.natural[row.natural] = append(h.natural[row.natural], id)
 		}
@@ -621,7 +770,7 @@ func (r *restorer) merge(m merging, rows []*fileRow) error {
 			count.Zeroed++
 		}
 		if tombstone != "" {
-			if err := r.forget(append(row.ids, tombstone)); err != nil {
+			if err := r.forget(append([]string{tombstone}, row.ids...)); err != nil {
 				return err
 			}
 		}
@@ -678,14 +827,17 @@ func (r *restorer) claim(m merging, h *heldRows, i int, key string) (int64, erro
 }
 
 // deleted returns the uid a row's deletion is remembered under, or "".
-func (r *restorer) deleted(row *fileRow) string {
+func (r *restorer) deleted(m merging, row *fileRow) string {
 	for _, key := range row.ids {
 		if uid := r.gone[key]; uid != "" {
 			return uid
 		}
 	}
-	if !row.own {
-		return r.goneDerived[row.derived]
+	for _, g := range r.goneDerived[row.derived] {
+		// A row with a uid of its own is only known by a derived id it was restored under.
+		if (!row.own || g.uid == row.derived) && m.agree(g.label == row.label, g.at == row.at, true) {
+			return g.uid
+		}
 	}
 	return ""
 }

@@ -205,6 +205,7 @@ var ExportOmitted = map[string]string{
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
 	"deleted_log_client_ids":     "server bookkeeping: ids of deleted food and weight entries, so a late retry cannot re-create one",
 	"deleted_uids":               "server bookkeeping: ids of deleted entries, so a restore does not bring them back",
+	"restore_aliases":            "server bookkeeping: ids a restore found already held, so deleting stays deleted",
 	"exercise_translations":      "catalog text, not the account's",
 	"catalog_sync":               "server bookkeeping for the shared catalog",
 	"migration_flags":            "server bookkeeping",

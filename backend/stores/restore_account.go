@@ -148,6 +148,8 @@ func (r *restorer) customExercises(rows []ExportCustomExercise) error {
 
 	const kind = "custom_exercises"
 	byOldID, mergedInto := map[int64]int64{}, map[int64]int64{}
+	// What the file's first exercise under each uuid says.
+	first := map[string]string{}
 	for _, e := range rows {
 		var made time.Time
 		if e.CreatedAt != nil {
@@ -156,6 +158,18 @@ func (r *restorer) customExercises(rows []ExportCustomExercise) error {
 		uuid := e.CustomUUID
 		if !validUID(uuid) {
 			uuid = derivedUID("exercise", strconv.FormatInt(e.ID, 10), made.UTC().Format(time.RFC3339), e.Name)
+		}
+		unnumbered := e
+		unnumbered.ID = 0
+		says, err := json.Marshal(unnumbered)
+		if err != nil {
+			return err
+		}
+		if a, ok := first[uuid]; !ok {
+			first[uuid] = string(says)
+		} else if a != string(says) {
+			r.res.refuse(kind, uuid, e.Name, ReasonDuplicateID)
+			continue
 		}
 		id, held := x.uuids[uuid]
 		if !held {
