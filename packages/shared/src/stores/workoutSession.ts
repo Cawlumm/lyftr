@@ -17,6 +17,8 @@ export const WORKOUT_SESSION_KEY = 'lyftr_active_session'
 export const GYM_UI_KEY = 'lyftr_gym_ui'
 // Sessions of accounts other than the one signed in: kept for their owner, never shown to anyone else.
 export const PARKED_SESSIONS_KEY = 'lyftr_parked_sessions'
+// The rest that is on, so a killed app comes back to it. Apart from the workout, and tied to it by its id.
+export const REST_KEY = 'lyftr_rest'
 
 // A fresh, unlogged set: the one place that spells the fields out.
 export const blankSessionSet = (setNumber: number): types.ActiveSessionSet => ({
@@ -168,6 +170,27 @@ function parseGymUi(raw: string | null): GymUiState | null {
   }
 }
 
+type RestFields = Pick<WorkoutSessionStore, 'restEndsAt' | 'restPausedRemainingMs' | 'restDurationSec' | 'restExIdx' | 'restSetIdx'>
+
+const restToKeep = (s: WorkoutSessionStore) =>
+  s.restDurationSec == null ? '' : JSON.stringify([s.session?.client_id, s.restEndsAt, s.restPausedRemainingMs, s.restDurationSec, s.restExIdx, s.restSetIdx])
+
+// The rest kept for this workout. One that ran out meanwhile comes back with its end in the past: over.
+function parseRest(raw: string | null, session: types.ActiveSession | null): RestFields | null {
+  if (!raw || !session) return null
+  let val: unknown
+  try {
+    val = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(val) || val[0] !== session.client_id) return null
+  const [, restEndsAt, restPausedRemainingMs, restDurationSec, restExIdx, restSetIdx] = val
+  const num = (v: unknown) => typeof v === 'number'
+  if (![restDurationSec, restExIdx, restSetIdx].every(num) || !(num(restEndsAt) || num(restPausedRemainingMs))) return null
+  return { restEndsAt, restPausedRemainingMs, restDurationSec, restExIdx, restSetIdx }
+}
+
 export interface WorkoutSessionStore {
   session: types.ActiveSession | null
   gymOpen: boolean
@@ -176,8 +199,7 @@ export interface WorkoutSessionStore {
   gymSetIdx: number
   // Async-storage adaptation (web reads localStorage synchronously at module load;
   // the mobile StorageAdapter can't) — state starts empty and hydrate() restores the
-  // persisted session + gym UI once at app startup. Rest-timer fields are never
-  // hydrated: they are ephemeral by design.
+  // persisted session, gym UI and running rest once at app startup.
   isHydrated: boolean
   hydrate: () => Promise<void>
   startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan) => void
@@ -227,9 +249,8 @@ export interface WorkoutSessionStore {
   minimizeGym: () => void
   setGymState: (phase: GymPhase, exIdx: number, setIdx: number) => void
   setExerciseRest: (exIdx: number, secs: number) => void
-  // Rest timer — ephemeral (never persisted). Survives minimize/restore via the
-  // store singleton; evaporates on app relaunch by design (an absolute timestamp
-  // must not outlive the session moment).
+  // Rest timer — kept under REST_KEY, never inside the workout. Survives minimize/restore via the
+  // store singleton, and a relaunch: the end is an absolute time.
   restEndsAt: number | null
   restDurationSec: number | null
   restExIdx: number | null
@@ -288,10 +309,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
   // typing 1, 18, 185 does not pick up a set that happens to be 18 on the way.
   let carry: { sets: types.ActiveSessionSet[]; setIdx: number; followers: number[] } | null = null
 
-  // Memory only, like the rest timer itself. Keyed by the log_id of the tick that ended the rest.
+  // Memory only. Keyed by the log_id of the tick that ended the rest.
   const endedRests = new Map<string, EndedRest>()
 
-  return create<WorkoutSessionStore>((set, get) => ({
+  const store = create<WorkoutSessionStore>((set, get) => ({
     session: null,
     gymOpen: false,
     gymPhase: DEFAULT_GYM_UI.phase,
@@ -301,9 +322,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     ...CLEARED_REST,
 
     hydrate: async () => {
-      const [sessionRaw, gymRaw] = await Promise.all([
+      const [sessionRaw, gymRaw, restRaw] = await Promise.all([
         storage.get(WORKOUT_SESSION_KEY),
         storage.get(GYM_UI_KEY),
+        storage.get(REST_KEY),
       ])
       const parsed = parseSession(sessionRaw)
       const session = parsed?.session ?? null
@@ -313,11 +335,11 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       if (sessionRaw && !session) void storage.remove(WORKOUT_SESSION_KEY)
       // Persist the id parseSession just made, or the next boot would make another.
       else if (session && parsed?.minted) saveLocal(session)
-      // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
+      // Deliberately does NOT touch gymOpen (the
       // user decides per-launch whether the gym sheet is expanded).
       // How to was for reading then: the app comes back on the plate. Minimising keeps it, as nothing
       // is read again.
-      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
+      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true, ...parseRest(restRaw, session) })
       await get().syncOwner()
     },
 
@@ -905,4 +927,12 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       })
     },
   }))
+
+  // One place for every way a rest starts, moves or ends.
+  store.subscribe((s, was) => {
+    const rest = restToKeep(s)
+    if (rest === restToKeep(was)) return
+    void (rest ? storage.set(REST_KEY, rest) : storage.remove(REST_KEY))
+  })
+  return store
 }

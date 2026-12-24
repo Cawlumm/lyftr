@@ -11,7 +11,7 @@ function setup(seed: Record<string, string> = {}) {
   return { storage, useStore, store: () => useStore.getState() }
 }
 
-describe('workoutSession rest timer (ephemeral)', () => {
+describe('workoutSession rest timer', () => {
   it('startRest sets an absolute end timestamp + context', () => {
     const { store } = setup()
     const before = Date.now()
@@ -135,13 +135,65 @@ describe('workoutSession rest timer (ephemeral)', () => {
     expect(b.store().restEndsAt).toBeNull()
   })
 
-  it('rest state is never written to storage (ephemeral)', async () => {
+  it('rest state is never written into the workout itself', async () => {
     const { store, storage } = setup()
     store().startSession('T', [])
     store().startRest(90, 0, 0)
     const raw = (await storage.get(WORKOUT_SESSION_KEY))!
     expect(raw).not.toContain('restEndsAt')
     expect(raw).not.toContain('restDurationSec')
+  })
+})
+
+describe('workoutSession rest after the app was killed', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+  // A second store on the same storage is the app started again.
+  const relaunch = async (storage: ReturnType<typeof createMemoryStorage>) => {
+    await settle()
+    const next = createWorkoutSession(storage)
+    await next.getState().hydrate()
+    return next.getState()
+  }
+  const running = () => {
+    const r = setup()
+    r.store().startSession('T', [])
+    r.store().startRest(90, 1, 2)
+    return r
+  }
+
+  it('goes on from the same end time', async () => {
+    const { store, storage } = running()
+    const after = await relaunch(storage)
+    expect(after).toMatchObject({ restEndsAt: store().restEndsAt, restDurationSec: 90, restExIdx: 1, restSetIdx: 2 })
+  })
+
+  it('comes back over when its time ran out meanwhile', async () => {
+    const { store, storage } = running()
+    const endsAt = store().restEndsAt!
+    await settle()
+    const now = jest.spyOn(Date, 'now').mockReturnValue(endsAt + 60_000)
+    const after = await relaunch(storage)
+    now.mockRestore()
+    expect(after.restEndsAt).toBe(endsAt)
+  })
+
+  it('stays paused with the time it had left', async () => {
+    const { store, storage } = running()
+    store().pauseRest()
+    const after = await relaunch(storage)
+    expect(after.restEndsAt).toBeNull()
+    expect(after.restPausedRemainingMs).toBe(store().restPausedRemainingMs)
+  })
+
+  it('is gone once skipped, and never given to another workout', async () => {
+    const skipped = running()
+    skipped.store().clearRest()
+    expect((await relaunch(skipped.storage)).restEndsAt).toBeNull()
+    const other = running()
+    await settle()
+    const session = JSON.parse((await other.storage.get(WORKOUT_SESSION_KEY))!)
+    await other.storage.set(WORKOUT_SESSION_KEY, JSON.stringify({ ...session, client_id: 'another' }))
+    expect((await relaunch(other.storage)).restEndsAt).toBeNull()
   })
 })
 
