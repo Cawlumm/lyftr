@@ -3,14 +3,15 @@ import { join } from 'path'
 import { difference } from './runner'
 
 // A rule without a case in both languages drifts, so a case file that only one reads fails here.
-const stores = join(__dirname, '..', '..', '..', '..', '..', 'backend', 'stores')
+const backend = join(__dirname, '..', '..', '..', '..', '..', 'backend')
 const read = (dir: string, end: string) => readdirSync(dir).filter((f) => f.endsWith(end)).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
+const goTests = () => ['stores', 'controllers'].map((pkg) => read(join(backend, pkg), '_test.go')).join('\n')
 const files = readdirSync(__dirname).filter((f) => f.endsWith('.json'))
 
 it.each(files)('%s names its rule and is run by Go and by Jest', (name) => {
   const rule = name.replace('.json', '')
   expect(JSON.parse(readFileSync(join(__dirname, name), 'utf8')).rule).toBe(rule)
-  expect(read(stores, '_test.go')).toContain(`"${rule}"`)
+  expect(goTests()).toContain(`"${rule}"`)
   expect(read(join(__dirname, '..'), '.test.ts')).toContain(`cases/${name}'`)
 })
 
@@ -27,9 +28,11 @@ const root = join(__dirname, '..', '..', '..', '..', '..')
 const text = (path: string) => readFileSync(join(root, path), 'utf8')
 
 // The case files lie outside the Go module, so Go's test cache does not see a changed answer.
-it.each(['.github/workflows/ci.yml', 'docs/guides/phone.md', 'backend/stores/shared_cases_test.go'])(
+it.each([
+  '.github/workflows/ci.yml', 'docs/guides/phone.md', 'backend/stores/shared_cases_test.go', 'backend/sharedcases/sharedcases.go',
+])(
   '%s runs the Go cases with -count=1', (path) => {
-    const runs = text(path).split('\n').filter((line) => /go test .*(\.\/\.\.\.|TestSharedCases)/.test(line))
+    const runs = text(path).split('\n').filter((line) => /go test .*(\.\/\.\.\.|SharedCases)/.test(line))
     expect(runs.length).toBeGreaterThan(0)
     expect(runs.filter((line) => !line.includes('-count=1'))).toEqual([])
   })
@@ -37,5 +40,5 @@ it.each(['.github/workflows/ci.yml', 'docs/guides/phone.md', 'backend/stores/sha
 // This file reads the Go tests, so a change to them alone has to run it.
 it('the app job runs when the Go side of the cases changes', () => {
   const mobile = /\n {12}mobile:\n((?: {14}.*\n)+)/.exec(text('.github/workflows/ci.yml'))?.[1]
-  expect(mobile).toContain("- 'backend/stores/**_test.go'")
+  for (const pkg of ['stores', 'controllers']) expect(mobile).toContain(`- 'backend/${pkg}/**_test.go'`)
 })

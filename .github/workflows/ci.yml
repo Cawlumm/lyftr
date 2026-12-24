@@ -70,7 +70,7 @@ jobs:
               - 'backend/**'
               # utils/codes_test.go pins the registry to the client catalog.
               - 'packages/shared/src/i18n/locales/en.json'
-              # The answers the server and the phone must both give (stores/shared_cases_test.go).
+              # The answers the server and the phone must both give (backend/sharedcases).
               - 'packages/shared/src/phone/cases/**'
               - 'fly.toml'
               - 'fly/**'
@@ -83,6 +83,7 @@ jobs:
               - 'backend/stores/**_test.go'
               # starterPlan.test.ts holds the phone's copy of the tables to this one.
               - 'backend/stores/starter_plans.json'
+              - 'backend/controllers/**_test.go'
               - 'package.json'
               - 'package-lock.json'
               - 'patches/**'
