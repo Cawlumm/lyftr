@@ -43,6 +43,7 @@ beforeEach(async () => {
   jest.restoreAllMocks()
   jest.clearAllMocks()
   await i18n.changeLanguage('en')
+  useAuthStore.setState({ place: 'server' })
   settings()
 })
 afterEach(async () => { await act(async () => { useWorkoutSession.setState({ session: null }) }) })
@@ -144,4 +145,49 @@ it('a workout running: the rest of the week is still kept for the finish page', 
   const kept = JSON.parse((await mockAsyncStorage.getItem('lyftr_week'))!) as { days: { day: string; how: string; groups: number[] }[] }
   // Today's saved workout alone: the running one is not in it.
   expect(kept.days.find((d) => d.day === todayStr())).toMatchObject({ how: 'done', groups: [1] })
+})
+
+// A target of 0: an account kept on a server is shown what it always was; on the phone 0 is none.
+const zeros = { calorie_target: 0, protein_target: 0, carb_target: 0, fat_target: 0 }
+const noFood = { ...food, total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0 }
+
+it.each([
+  ['calories only', { ...zeros, protein_target: 150 }],
+  ['all four', zeros],
+])('a server account with 0 (%s) keeps what is over', async (_what, targets) => {
+  useAuthStore.setState({ place: 'server' })
+  settings(targets)
+  server()
+  await home()
+  expect(screen.getByText('1,640 over')).toBeTruthy()
+})
+
+it('a server account with four zeros and no food keeps its line, with no extra request', async () => {
+  useAuthStore.setState({ place: 'server' })
+  settings(zeros)
+  server({ stats: noFood })
+  await home()
+  expect(screen.getByText('0 left')).toBeTruthy()
+  expect(client.foodAPI.history).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['calories only', { ...zeros, protein_target: 150 }],
+  ['all four', zeros],
+])('on the phone nothing is over without a calorie target (%s)', async (_what, targets) => {
+  useAuthStore.setState({ place: 'phone' })
+  settings(targets)
+  server()
+  await home()
+  expect(screen.getByText('1,640')).toBeTruthy()
+  expect(screen.queryByText(/ over$/)).toBeNull()
+})
+
+it('on the phone four zeros and no food offer to track it', async () => {
+  useAuthStore.setState({ place: 'phone' })
+  settings(zeros)
+  server({ stats: noFood })
+  await home()
+  expect(screen.getByText('Track food')).toBeTruthy()
+  expect(client.foodAPI.history).toHaveBeenCalled()
 })

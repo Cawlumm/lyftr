@@ -44,11 +44,10 @@ const BASE_DEFAULTS: types.UserSettings = {
 }
 
 // Whether these are targets a person set. A new account is given the defaults, so numbers equal to
-// them are nobody's choice; neither are four zeros, which a phone starts with (0 is none).
+// them are nobody's choice.
 export const hasOwnTargets = (s: types.UserSettings): boolean =>
-  !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target) && (
-    s.calorie_target !== BASE_DEFAULTS.calorie_target || s.protein_target !== BASE_DEFAULTS.protein_target ||
-    s.carb_target !== BASE_DEFAULTS.carb_target || s.fat_target !== BASE_DEFAULTS.fat_target)
+  s.calorie_target !== BASE_DEFAULTS.calorie_target || s.protein_target !== BASE_DEFAULTS.protein_target ||
+  s.carb_target !== BASE_DEFAULTS.carb_target || s.fat_target !== BASE_DEFAULTS.fat_target
 
 // The last settings the server confirmed, kept on the phone so a start on a slow or dead network
 // stands on the person's own values and not on the defaults.
