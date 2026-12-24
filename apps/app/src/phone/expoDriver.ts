@@ -1,0 +1,49 @@
+import '@lyftr/shared/src/phone/marker'
+import type { SqlSource, SqlValue } from '@lyftr/shared/src/phone/driver'
+
+// The phone's database on expo-sqlite (shared/src/phone/driver.ts). The module is asked for when the
+// database is first opened: with the phone switch off, nothing native of it is ever touched.
+const sqlite = () => require('expo-sqlite') as typeof import('expo-sqlite')
+
+const NAME = 'lyftr.db'
+const COPY = 'lyftr-before-upgrade.db'
+
+const open = (name: string) => sqlite().openDatabaseAsync(name, { useNewConnection: true })
+
+export const expoSource: SqlSource = {
+  open: async () => {
+    const db = await open(NAME)
+    return {
+      run: async (sql: string, params: SqlValue[] = []) => { await db.runAsync(sql, params) },
+      all: <T>(sql: string, params: SqlValue[] = []) => db.getAllAsync<T>(sql, params),
+      get: <T>(sql: string, params: SqlValue[] = []) => db.getFirstAsync<T>(sql, params),
+      // Not expo's "exclusive" one, which opens a second connection: the store already does one job
+      // at a time, so nothing can come between.
+      transaction: async <T>(task: () => Promise<T>) => {
+        let result!: T
+        await db.withTransactionAsync(async () => { result = await task() })
+        return result
+      },
+      userVersion: async () => (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))!.user_version,
+      backup: async () => {
+        const copy = await open(COPY)
+        try {
+          await sqlite().backupDatabaseAsync({ sourceDatabase: db, destDatabase: copy })
+        } finally {
+          await copy.closeAsync()
+        }
+      },
+      close: () => db.closeAsync(),
+    }
+  },
+  remove: async () => {
+    for (const name of [NAME, COPY]) {
+      // Opened first: deleting a file that is not there is an error, and a read finishes off the
+      // journal of a save the app was killed in, which holds what is to be removed too.
+      const db = await open(name)
+      await db.getFirstAsync('PRAGMA user_version').catch(() => {})
+      await db.closeAsync()
+      await sqlite().deleteDatabaseAsync(name)
+    }
+  },
+}

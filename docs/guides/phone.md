@@ -32,6 +32,14 @@ The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone bac
 
 The client adds the offset, the diary day and the default lengths to a call before it sends it. That is `packages/shared/src/utils/stamp.ts`, and it sits below the switch: the phone's backend is given the call as the screen made it, and passes it through the same helpers. A new stamp goes in that file, never into a method of the client.
 
+## The phone's store
+
+- The one added dependency is `expo-sqlite`, Expo's own SQLite: the phone keeps its data in one database file, with transactions, and a copy before an upgrade.
+- Store code is written against `driver.ts` and tested on real SQLite in Node (`testing/nodeDriver.ts`); the app's side is `apps/app/src/phone/expoDriver.ts`. `Store` does one job at a time, and everything one `write` touches is kept together or not at all.
+- The database's shape is `upgrades.ts`, append only, counted by `PRAGMA user_version`. A file that cannot be upgraded, or is newer than the app, is left as it is (`PhoneDataError`). `fixtures/v1.phonedb` is a version 1 file; never write it again.
+- The exercise list, `apps/app/assets/exercises.json`, is written by `apps/app/scripts/build-exercises.mjs`: no steps, no pictures. A number once given never changes.
+- A call with no answer yet is in `NOT_ANSWERED` (`client.ts`) and refuses with 501, which an outbox keeps and tries again.
+
 ## Rules that exist twice
 
 A training rule the server has in Go and the phone in TypeScript **changes in the cases first**: `packages/shared/src/phone/cases/<rule>.json`, `{ rule, cases: [{ name, input, answer }] }`. Go runs it with `runSharedCases` (`backend/stores/shared_cases_test.go`, test name `TestSharedCases_<rule>`), Jest with `runCases` (`cases/runner.ts`). Numbers may differ by 1e-9, no more. Inputs are made up, never from a real database. A case file only one side reads fails. Run the Go side with `go test ./stores -run TestSharedCases -count=1`: the JSON lies outside the Go module, so a cached pass hides a changed answer.

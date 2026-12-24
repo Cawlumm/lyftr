@@ -46,6 +46,7 @@
     "expo-secure-store": "~58.0.2",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.12",
+    "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.4",
     "intl-pluralrules": "^2.0.1",
     "lucide-react-native": "^0.460.0",
