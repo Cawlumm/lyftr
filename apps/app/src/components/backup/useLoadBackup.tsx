@@ -80,7 +80,7 @@ export function useLoadBackup({ broken = false } = {}) {
       open={open}
       title={t('backup.loadTitle')}
       summary={preview ? contentsOf(t, preview) : undefined}
-      message={[t('backup.loadMessage'), preview?.leftOut ? t('backup.leftOut', { count: preview.leftOut }) : ''].filter(Boolean).join(' ')}
+      message={[t(preview?.allHere && !preview.deletedHere && !preview.leftOut ? 'backup.allHere' : 'backup.loadMessage'), preview?.leftOut ? t('backup.leftOut', { count: preview.leftOut }) : ''].filter(Boolean).join(' ')}
       confirmLabel={t('backup.load')}
       confirmTestID="backup-load-confirm"
       cancelLabel={t('common.cancel')}

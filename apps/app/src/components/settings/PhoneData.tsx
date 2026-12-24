@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
+import { router } from 'expo-router'
 import { formatDay, instantToDay, useTranslation } from '@lyftr/shared'
 import { backupFiles } from '../../lib/backupFiles'
 import { takeConnectWish, wishToConnect } from '../../lib/connectWish'
@@ -17,7 +18,7 @@ export function PhoneData({ title }: { title?: string }) {
   const [failed, setFailed] = useState(false)
   const confirmed = useRef(false)
   const files = useLoadBackup()
-  const [lastSaved, setLastSaved] = useState<string | null>(null)
+  const [lastSaved, setLastSaved] = useState<{ at: string; here: boolean } | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [eraseFailed, setEraseFailed] = useState(false)
@@ -80,7 +81,7 @@ export function PhoneData({ title }: { title?: string }) {
       {backupFiles ? (
         <>
           <AppText variant="caption" color="muted" className="mb-1">
-            {lastSaved ? t('settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved), 'monthDayYear') }) : t('settings.phone.neverSaved')}
+            {lastSaved ? t(lastSaved.here ? 'settings.phone.lastSavedHere' : 'settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved.at), 'monthDayYear') }) : t('settings.phone.neverSaved')}
           </AppText>
           {backupFiles.saveHere ? (
             <View testID="backup-save-here" collapsable={false}>
@@ -101,6 +102,7 @@ export function PhoneData({ title }: { title?: string }) {
         </>
       ) : null}
       <SettingsRow label={t('settings.phone.connect')} description={t('settings.phone.connectSub')} divider={!!backupFiles} chevron onPress={() => { setFailed(false); setAsking(true) }} />
+      {title ? <SettingsRow label={t('onboarding.plan.howItWorks')} divider chevron href="/how-it-works" onPress={() => router.push('/how-it-works')} /> : null}
       {backupFiles ? (
         <>
           <View testID="backup-erase" collapsable={false}>

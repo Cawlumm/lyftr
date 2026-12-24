@@ -25,6 +25,29 @@ const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'ow
 const wasRetired = async (tx: Reader, uid: string, body: any) =>
   (await retired(tx, uid)) || (!!body.client_id && (await retired(tx, body.client_id)))
 
+/** Whether a load would add and change nothing. Never on a phone with nothing logged. */
+export async function allHere(tx: Reader, file: BackupContents): Promise<boolean> {
+  const live = (await tx.every()).filter((d) => !d.deleted_at)
+  if (!live.some((d) => LOGGED.includes(d.kind))) return false
+  const here = new Map(live.map((d) => [d.uid, d]))
+  const taken = new Map(live.map((d) => [only(d.kind, d.day, d.body), d]))
+  return file.docs.every((doc) => {
+    // With something logged the settings held stay.
+    if (doc.kind === 'settings') return true
+    let there = here.get(doc.uid)
+    if (there && there.kind !== doc.kind) there = here.get(derivedUid(doc.kind, doc.uid))
+    const key = only(doc.kind, doc.day, doc.body)
+    there ??= key ? taken.get(key) : undefined
+    return !!there && !(doc.edited_at && doc.edited_at > there.edited_at)
+  })
+}
+
+/** Whether the file holds everything logged here, as late or later. So a phone with nothing logged. */
+export async function covers(tx: Reader, file: BackupContents): Promise<boolean> {
+  const inFile = new Map(file.docs.map((d) => [d.uid, d.edited_at]))
+  return (await tx.every()).every((d) => !!d.deleted_at || !LOGGED.includes(d.kind) || d.edited_at <= (inFile.get(d.uid) ?? ''))
+}
+
 /** How many rows of the file were deleted on this phone. */
 export async function deletedHere(tx: Reader, file: BackupContents): Promise<number> {
   const all = await tx.every()
@@ -140,6 +163,24 @@ export async function loadBackup(
       const day = [...program.body.days, ...program.body.removed_days].find((d: any) => d.uid === body.program_day_uid)
       if (day) body.program_day_id = day.id
     })
+  }
+
+  // A program brought back takes its days back to the workouts its deletion took them from.
+  const revived = new Set(before.filter((d) => d.kind === 'program' && d.deleted_at).map((d) => d.uid))
+  for (const doc of of('workout')) {
+    const there = held.get(doc.uid)
+    const uid = doc.body.program_uid
+    // A day removed from the program itself (program_day_dropped) stays removed.
+    if (there?.body?.program_day_dropped) continue
+    if (!revived.has(uid) || !there || there.deleted_at || there.kind !== 'workout' || there.body.program_day_uid) continue
+    const program = held.get(uid)
+    if (!program || program.deleted_at) continue
+    const day = [...program.body.days, ...program.body.removed_days].find((d: any) => d.uid === doc.body.program_day_uid)
+    if (!day) continue
+    note(await tx.put({
+      kind: 'workout', uid: there.uid, day: there.day, at: there.at,
+      body: { ...there.body, program_id: program.n, program_uid: uid, program_day_id: day.id, program_day_uid: day.uid },
+    }))
   }
 
   const done = new Set<Kind>(['exercise', 'tracking', 'program', 'workout', 'settings'])

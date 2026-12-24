@@ -18,6 +18,7 @@
       "connectConfirm": "Connect",
       "erase": "Delete everything on this phone",
       "lastSaved": "Last backup file made: {{date}}. Lyftr cannot see whether you kept it.",
+      "lastSavedHere": "Last backup file: {{date}}, in the folder you picked.",
       "neverSaved": "Last backup file: never.",
       "saveHere": "Save on this phone",
       "saveHereSub": "Pick a folder, such as Documents. Works with no network"
@@ -32,6 +33,7 @@
   "auth": {
     "welcome": {
       "phoneTitle": "Your workout is waiting.",
+      "phoneBackLine": "What you logged is still on this phone.",
       "phoneLine": "Three questions, then you lift. Free, no account. What you log is kept on this phone.",
       "usedBefore": "I've used Lyftr before",
       "goOn": "Go on with the data on this phone",
@@ -64,6 +66,12 @@
     }
   },
   "home": {
+    "backup": {
+      "title": "Your workouts are only on this phone.",
+      "text": "Save a file of them when you have a moment.",
+      "save": "Save a file",
+      "later": "Not now"
+    },
     "rack": {
       "doneUnsaved": "{{day}}, trained, {{sets}}, not saved yet"
     },
@@ -128,6 +136,7 @@
     },
     "from": "{{what}}, from {{date}}.",
     "loadTitle": "Load this file?",
+    "allHere": "Everything in it is already on this phone. Loading it changes nothing.",
     "loadMessage": "It adds what is missing. Nothing on this phone is deleted.",
     "load": "Load",
     "leftOut_one": "{{count}} entry in it cannot be read and is left out.",

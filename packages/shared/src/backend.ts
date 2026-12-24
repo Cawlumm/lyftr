@@ -30,6 +30,8 @@ export interface BackupPreview {
   counts: Record<string, number>
   /** How many of them were deleted on this phone. */
   deletedHere: number
+  /** Loading it would add and change nothing: every row is here, as late or later. */
+  allHere?: boolean
   /** Rows that break a limit and will not be loaded. */
   leftOut: number
   /** For `load`. */
@@ -40,7 +42,14 @@ export interface BackupPreview {
 export interface PhoneBackup {
   /** The whole of it, as the file's text. */
   write(): Promise<string>
-  markSaved(): Promise<void>
+  /** `here`: the file was written where the person put it, not only offered to share. */
+  markSaved(here?: boolean): Promise<void>
+  /** Whether the last file is known to have been written. */
+  lastSavedHere(): Promise<boolean>
+  /** Whether to say, quietly, that there is no recent file. */
+  due(): Promise<boolean>
+  /** "Not now": `due` answers no for a while. */
+  later(): Promise<void>
   /** When a file was last made here. */
   lastSaved(): Promise<string | null>
   /** Rejects with `backupReason` for a file that is not loaded; changes nothing. */

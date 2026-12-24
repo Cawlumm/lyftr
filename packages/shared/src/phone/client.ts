@@ -2,7 +2,7 @@ import './marker'
 import { phoneError, type Backend, type Phone } from '../backend'
 import type { ServerInfo } from '../client'
 import { fromFile, toFile, type BackupContents } from './backupFile'
-import { deletedHere, loadBackup } from './backupLoad'
+import { allHere, covers, deletedHere, loadBackup } from './backupLoad'
 import { i18n } from '../i18n'
 import type { CatalogExercise, PhoneContext } from './context'
 import type { SqlSource } from './driver'
@@ -25,6 +25,11 @@ import { Store, type Reader, type StoreOptions, type Writer } from './store'
 /** Why a call has no answer on the phone: `later` (hidden until then), or `never` (the phone has no
  *  use for it). */
 type When = 'later' | 'never'
+
+// The reminder to save a file: after this many workouts that no file holds, and not within this long
+// of a file or of "Not now".
+const ENOUGH_WORKOUTS = 3
+const QUIET_MS = 30 * 24 * 60 * 60 * 1000
 
 export const NOT_ANSWERED = {
   userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never' },
@@ -187,22 +192,59 @@ export function createPhone({
 
   const backup: Phone['backup'] = {
     write,
-    markSaved: () => held.write(async (tx) => { await present(tx); await tx.setMeta('last_backup_at', now().toISOString()) }),
+    markSaved: (here) => held.write(async (tx) => {
+      await present(tx)
+      const at = now().toISOString()
+      await tx.setMeta('last_backup_at', at)
+      // The time again, for a file known to lie where the person put it: a later one is another time.
+      if (here) await tx.setMeta('last_backup_here', at)
+    }),
+    lastSavedHere: () => held.read(async (tx) => {
+      const at = await tx.meta('last_backup_here')
+      return !!at && at === (await tx.meta('last_backup_at'))
+    }),
     lastSaved: () => held.read((tx) => tx.meta('last_backup_at')),
+    due: () => held.read(async (tx) => {
+      // A stamp later than now is a wrong clock, and keeps nothing quiet.
+      const age = (at: string) => now().getTime() - Date.parse(at)
+      const past = async (key: string) => {
+        const at = await tx.meta(key)
+        return at && age(at) >= 0 ? at : null
+      }
+      const later = await past('backup_later_at')
+      const last = await past('last_backup_at')
+      if ((later && age(later) < QUIET_MS) || (last && age(last) < QUIET_MS)) return false
+      const since = (await workouts.all(tx)).filter((d) => !last || d.edited_at > last)
+      return since.length >= ENOUGH_WORKOUTS
+    }),
+    later: () => held.write(async (tx) => { await present(tx); await tx.setMeta('backup_later_at', now().toISOString()) }),
     read: async (text) => {
       const contents = fromFile(text, theList())
       const counts: Record<string, number> = {}
-      for (const { kind } of contents.docs) counts[kind] = (counts[kind] ?? 0) + 1
+      // A row the file holds twice is loaded once.
+      const seen = new Set<string>()
+      for (const { kind, uid } of contents.docs) {
+        if (!seen.has(`${kind} ${uid}`)) counts[kind] = (counts[kind] ?? 0) + 1
+        seen.add(`${kind} ${uid}`)
+      }
       // A database that cannot be opened has nothing to compare with, and the file is still read.
       const gone = await slow.read((tx) => deletedHere(tx, contents)).catch(() => 0)
-      return { exportedAt: contents.exportedAt, counts, deletedHere: gone, leftOut: contents.leftOut, contents }
+      const all = await slow.read((tx) => allHere(tx, contents)).catch(() => false)
+      return { exportedAt: contents.exportedAt, counts, deletedHere: gone, allHere: all, leftOut: contents.leftOut, contents }
     },
     load: async (preview, opts) => {
       workouts.drop()
       try {
         await slow.write(async (tx) => {
           await person(tx)
+          // Asked before the load adds the file's rows.
+          const held = await covers(tx, preview.contents as BackupContents)
           await loadBackup(tx, preview.contents as BackupContents, { ...opts, now: now().toISOString() })
+          // The person holds this file: where it holds all that was here, it counts as their last one
+          // unless they made a later one.
+          const made = held && preview.exportedAt && new Date(Math.min(Date.parse(preview.exportedAt), now().getTime())).toISOString()
+          const last = await tx.meta('last_backup_at')
+          if (made && (!last || made > last)) await tx.setMeta('last_backup_at', made)
         })
       } finally {
         workouts.drop()

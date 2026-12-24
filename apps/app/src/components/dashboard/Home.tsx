@@ -37,6 +37,7 @@ import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
 import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
+import { BackupReminder } from './BackupReminder'
 import { SampleLine } from './SampleLine'
 
 const open = (href: string) => { haptic.select(); router.navigate(href as never) }
@@ -240,7 +241,8 @@ export function Home() {
   const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
   const change = displayWeight(weightStats?.change_7d ?? 0, unit)
   // Nor a change in a unit not known yet.
-  const weightNote = !weightStats || !unit ? undefined
+  // On the phone one weigh-in is no week without a change.
+  const weightNote = !weightStats || !unit || (onPhone && weightStats.total_entries < 2) ? undefined
     : change === 0 ? t('home.line.noChange')
       : t(change < 0 ? 'home.line.down' : 'home.line.up', { amount: formatNumber(Math.abs(change)) })
 
@@ -276,6 +278,7 @@ export function Home() {
   </LitLine>
           </View>
         ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
+      {onPhone ? <BackupReminder /> : null}
     </View>
   )
 

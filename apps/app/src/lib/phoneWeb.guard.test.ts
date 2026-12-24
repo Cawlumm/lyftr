@@ -8,6 +8,7 @@ const PHONE_ONLY = [
   'src/components/auth/PhoneEntry.tsx',
   'src/components/dashboard/SampleLine.tsx',
   'src/components/onboarding/HowItWorks.tsx',
+  'src/components/dashboard/BackupReminder.tsx',
   'src/components/settings/PhoneData.tsx',
   'src/lib/phoneQueuedWords.ts',
 ]
@@ -75,7 +76,7 @@ const PHONE_WORDS_IN_SHARED_FILES = {
   'app/(tabs)/settings/index.tsx': ['settings.phone.noName', 'settings.phone.since'],
   'app/(tabs)/settings/name.tsx': ['settings.phone.nameHint'],
   'app/(tabs)/settings/server.tsx': ['settings.phone.connect'],
-  'src/components/auth/WelcomeScreen.tsx': ['auth.welcome.phoneLine', 'auth.welcome.phoneTitle'],
+  'src/components/auth/WelcomeScreen.tsx': ['auth.welcome.phoneBackLine', 'auth.welcome.phoneLine', 'auth.welcome.phoneTitle'],
   'src/components/dashboard/Rack.tsx': ['home.rack.doneUnsaved'],
   'src/components/food/AddFood.tsx': ['food.phone.searchAll'],
   'src/components/food/PhotoCredit.tsx': ['food.phone.credit'],

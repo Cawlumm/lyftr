@@ -5,6 +5,7 @@ import type { ProgramDay, SessionOwner } from '@lyftr/shared'
 import { haptic } from '../../lib/haptics'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useSettingsReady } from '../../lib/useSettingsReady'
+import { useOnPhone } from '../../lib/onPhone'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { Sky } from '../ui/Sky'
 import { BuildingStep } from './BuildingStep'
@@ -144,7 +145,9 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
   const canGoBack = listOpen || step === 'training' || step === 'where'
   useHardwareBack(canGoBack ? onBack : undefined)
 
-  const frame = { step: state.index + 1, total: STEPS.length, onBack: canGoBack ? onBack : undefined, onSkip, onContinue, error: behindError, onRetry: retry }
+  // On the phone the count is the questions Welcome names: building and the plan are no steps of them.
+  const counted = useOnPhone() ? STEPS.indexOf('building') : STEPS.length
+  const frame = { step: Math.min(state.index + 1, counted), total: counted, onBack: canGoBack ? onBack : undefined, onSkip, onContinue, error: behindError, onRetry: retry }
 
   const reached = STEPS.indexOf(step)
   const place = answers.place === 'custom' ? `equipment:${answers.equipment[0]}` : `place:${answers.place}`
