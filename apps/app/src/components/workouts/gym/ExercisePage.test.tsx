@@ -3,7 +3,7 @@ import * as finishModule from '../../../lib/finishWorkout'
 import { StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { i18n, type ActiveSession, type ActiveSessionExercise, type ActiveSessionSet } from '@lyftr/shared'
-import { useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
+import { useAuthStore, useLastSets, useSettingsStore, useWorkoutSession } from '../../../lib/lyftr'
 import { haptic } from '../../../lib/haptics'
 import { typeOnPad } from '../../../testing/pad'
 import { GymModeWorkout } from '../GymModeWorkout'
@@ -396,6 +396,18 @@ describe('the plate and the bar', () => {
     await wait(1000)
     await press()
     expect(done()).toEqual([true, false])
+  })
+
+  it('in phone mode, asked for a weight and given none, logs on the next press', async () => {
+    useAuthStore.setState({ place: 'phone' })
+    await open(exercise(1, 'Leg Press', sets(2, { actual_weight: 0, target_weight: 0 })))
+    await press()
+    expect(main().props.accessibilityLabel).toContain('Log without weight')
+    await wait(1000)
+    await press()
+    expect(done()).toEqual([true, false])
+    expect(store().session!.exercises[0].sets[0]).toMatchObject({ actual_weight: 0, actual_reps: 8 })
+    useAuthStore.setState({ place: null })
   })
 
   it('steps a held grip from the set as it is now', async () => {

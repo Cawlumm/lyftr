@@ -145,9 +145,10 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
   const canGoBack = listOpen || step === 'training' || step === 'where'
   useHardwareBack(canGoBack ? onBack : undefined)
 
-  // On the phone the count is the questions Welcome names: building and the plan are no steps of them.
+  // On the phone the count is the questions Welcome names: building and the plan are no steps of them,
+  // and say none.
   const counted = useOnPhone() ? STEPS.indexOf('building') : STEPS.length
-  const frame = { step: Math.min(state.index + 1, counted), total: counted, onBack: canGoBack ? onBack : undefined, onSkip, onContinue, error: behindError, onRetry: retry }
+  const frame = { step: state.index < counted ? state.index + 1 : undefined, total: counted, onBack: canGoBack ? onBack : undefined, onSkip, onContinue, error: behindError, onRetry: retry }
 
   const reached = STEPS.indexOf(step)
   const place = answers.place === 'custom' ? `equipment:${answers.equipment[0]}` : `place:${answers.place}`

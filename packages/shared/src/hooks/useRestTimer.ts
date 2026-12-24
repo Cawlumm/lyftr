@@ -26,6 +26,7 @@ export interface RestTimerState {
 //
 // `inSight` runs its argument once the app can be seen (at once when it already can) and returns a
 // cancel: a rest that ran out in the background is still said to be over on coming back.
+// One that ran out while the app was closed waits longer, for the workout screen (`restUnseen`).
 // A little past six, off the countdown's 300ms beat.
 export const REST_OVER_MS = 6100
 export function createUseRestTimer(useWorkoutSession: WorkoutSessionHook, inSight: (run: () => void) => () => void = (run) => { run(); return () => {} }) {
@@ -33,6 +34,7 @@ export function createUseRestTimer(useWorkoutSession: WorkoutSessionHook, inSigh
     const restEndsAt = useWorkoutSession((s) => s.restEndsAt)
     const restPausedRemainingMs = useWorkoutSession((s) => s.restPausedRemainingMs)
     const clearRest = useWorkoutSession((s) => s.clearRest)
+    const unseen = useWorkoutSession((s) => s.restUnseen)
 
     const paused = restPausedRemainingMs != null
 
@@ -54,11 +56,11 @@ export function createUseRestTimer(useWorkoutSession: WorkoutSessionHook, inSigh
     const active = paused || restEndsAt != null
 
     useEffect(() => {
-      if (restEndsAt == null || !done) return
+      if (restEndsAt == null || !done || unseen) return
       let id: ReturnType<typeof setTimeout> | undefined
       const cancel = inSight(() => { id = setTimeout(() => clearRest(), REST_OVER_MS) })
       return () => { cancel(); clearTimeout(id) }
-    }, [restEndsAt, done, clearRest])
+    }, [restEndsAt, done, unseen, clearRest])
 
     return { active, paused, done, left: secondsLeft ?? 0 }
   }

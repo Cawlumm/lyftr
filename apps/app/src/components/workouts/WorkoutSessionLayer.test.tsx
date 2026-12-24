@@ -1,9 +1,11 @@
-import { act, render } from '@testing-library/react-native'
+import { act, render, screen } from '@testing-library/react-native'
 import { AppState } from 'react-native'
 import { haptic } from '../../lib/haptics'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { preloadFinish } from '../../lib/preloadRoutes'
+import { REST_KEY } from '@lyftr/shared'
 import { useTrainingHistory, useWorkoutSession } from '../../lib/lyftr'
+import { RestStrip } from './gym/RestStrip'
 import { WorkoutSessionLayer } from './WorkoutSessionLayer'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -72,6 +74,23 @@ describe('a rest running out', () => {
     expect(state().restEndsAt).not.toBeNull()
     await wait(1600)
     expect(state().restEndsAt).toBeNull()
+  })
+
+  it('that ran out while the app was closed counts its six seconds from the workout screen', async () => {
+    const layer = await render(<WorkoutSessionLayer />)
+    await act(async () => { start(3); state().startRest(10, 0, 0) })
+    const kept = await mockAsyncStorage.getItem(REST_KEY)
+    await layer.unmount()
+    await act(async () => { jest.setSystemTime(Date.now() + 60_000); await mockAsyncStorage.setItem(REST_KEY, kept!); await state().hydrate() })
+    await render(<WorkoutSessionLayer />)
+    await wait(30_000)
+    expect(state().restEndsAt).not.toBeNull()
+    await render(<RestStrip next={90} small={false} overWords="" announce={() => {}} />)
+    await wait(5000)
+    expect(screen.getByTestId('gym-rest-over')).toBeTruthy()
+    await wait(1600)
+    expect(state().restEndsAt).toBeNull()
+    expect(buzz).not.toHaveBeenCalled()
   })
 
   it('that ran out while the app was away stays until it is seen, with no late buzz', async () => {

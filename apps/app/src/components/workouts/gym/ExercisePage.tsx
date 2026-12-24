@@ -12,6 +12,7 @@ import { shortExerciseName,
 import { AppText } from '../../ui'
 import { KeyboardAvoid } from '../../ui/KeyboardAvoid'
 import { PadKeys, PutAway, useFoot, useOwnKeys } from '../../ui/Pad'
+import { useOnPhone } from '../../../lib/onPhone'
 import { writeSetValue, gymFieldId, type GymPad } from './useGymPad'
 import { About, Back, Ellipsis, Flame, Gauge, OnePlate, Sets, Trash2, Undo2 } from '../../ui/icons'
 import { WEB_BUTTON, interactive } from '../../ui/interaction'
@@ -180,6 +181,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const small = height < SHORT_HEIGHT
   const large = fontScale >= 1.3
   const keys = useFoot(pad)
+  const onPhone = useOnPhone()
   // With the keys up, ours or the phone's, the bar and the lines give way to the plate.
   const typing = keys.keys || keys.keyboard
   const drawnKeys = useOwnKeys() && Platform.OS !== 'web'
@@ -495,6 +497,10 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
   const read = rows[readIdx]
   const readTag = memberTag(rows, readIdx)
   const nth = set ? ords[shown.setIdx].ordinal : 0
+  // Asked for a weight, and there is none.
+  const bare = askedHere && !!set && inputs.weight && !(set.actual_weight > 0) && !(set.target_weight > 0)
+  // With the reps already there, the phone's own way does not walk on to them: the button logs.
+  const next = onPhone && bare && action === 'log' && inputs.reps ? undefined : keys.next
   const label = ((): string => {
     switch (action) {
       case 'back': {
@@ -509,7 +515,7 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
       case 'reps': return t('gym.plate.enterReps')
       case 'hold': return t('gym.plate.startHold')
       default:
-        if (askedHere && set && inputs.weight && !(set.actual_weight > 0) && !(set.target_weight > 0)) return t('gym.plate.noWeight')
+        if (bare) return t('gym.plate.noWeight')
         if (set?.is_warmup) return t('gym.plate.warmupDone')
         if (tag) return t('gym.plate.tagDone', { tag: `${tag}${nth}` })
         if (inputs.distance && row.sets.length === 1) return t('gym.plate.runDone')
@@ -849,10 +855,10 @@ export function ExercisePage({ pad, list, wide, requests, notice, header, menu, 
           {keys.away ? <PutAway pad={pad} size={knob} /> : <RoundButton testID="gym-undo" label={t('gym.plate.undo')} icon={Back} size={knob} disabled={!logged} onPress={undo} />}
           <View className="min-w-0 flex-1">
             <MainButton
-              label={keys.next ?? logs}
-              say={keys.next ?? say}
+              label={next ?? logs}
+              say={next ?? say}
               small={small}
-              onPress={keys.next ? () => { pad.next() } : press}
+              onPress={next ? () => { pad.next() } : press}
               hold={action === 'stop' ? { since: set!.timer_started_at!, base: set!.duration } : undefined}
             />
           </View>
