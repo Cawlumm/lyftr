@@ -79,6 +79,41 @@ describe('defaultServerUrl', () => {
   })
 })
 
+describe('demoUrl', () => {
+  const OWN = 'http://192.168.1.10:3000'
+  const make = (store: StorageAdapter) => {
+    const client = createClient(store, { demoUrl: 'https://demo.example.com' })
+    const bases: string[] = []
+    client.api.defaults.adapter = async (config: any) => {
+      bases.push(config.baseURL)
+      return { data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    return { client, bases }
+  }
+
+  it('goes to the demo while the flag is set, and back to the stored server after', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, OWN)
+    const { client, bases } = make(store)
+    await store.set(STORAGE_KEYS.demo, '1')
+    await client.api.get('/x')
+    await store.remove(STORAGE_KEYS.demo)
+    await client.api.get('/x')
+    expect(bases).toEqual(['https://demo.example.com/api/v1', `${OWN}/api/v1`])
+  })
+
+  it('a sign-out made on the demo goes to the demo, though the flag goes right after', async () => {
+    const store = memStorage()
+    await store.set(STORAGE_KEYS.serverUrl, OWN)
+    await store.set(STORAGE_KEYS.demo, '1')
+    const { client, bases } = make(store)
+    const pending = client.authAPI.logout('r')
+    await store.remove(STORAGE_KEYS.demo)
+    await pending
+    expect(bases).toEqual(['https://demo.example.com/api/v1'])
+  })
+})
+
 describe('foodAPI day windowing', () => {
   it('list sends only the day — the server buckets it in the user timezone', async () => {
     const { client, calls } = captureClient()

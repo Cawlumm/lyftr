@@ -10,8 +10,9 @@ const person = { id: 1, email: '', created_at: '2026-01-01T00:00:00Z' }
 const account = { id: 7, email: 'a@b.c', created_at: '2026-01-01T00:00:00Z' }
 const server = 'https://lyftr.example.com'
 const cloud = 'https://cloud.example.com'
+const demo = 'https://demo.example.com'
 
-async function app(opts: { session?: boolean; address?: string; cloudUrl?: string; here?: { inUse: boolean } | null; broken?: boolean } = {}) {
+async function app(opts: { session?: boolean; address?: string; cloudUrl?: string; here?: { inUse: boolean } | null; broken?: boolean; onDemo?: boolean } = {}) {
   const storage = createMemoryStorage()
   if (opts.session) {
     await storage.set(STORAGE_KEYS.access, 'tok')
@@ -19,6 +20,7 @@ async function app(opts: { session?: boolean; address?: string; cloudUrl?: strin
     await storage.set(STORAGE_KEYS.user, JSON.stringify(account))
   }
   if (opts.address) await storage.set(STORAGE_KEYS.serverUrl, opts.address)
+  if (opts.onDemo) await storage.set(STORAGE_KEYS.demo, '1')
   const phone = {
     find: jest.fn(async () => { if (opts.broken) throw new Error('unreadable'); return opts.here ? { user: person, inUse: opts.here.inUse } : null }),
     start: jest.fn(async () => person),
@@ -26,7 +28,7 @@ async function app(opts: { session?: boolean; address?: string; cloudUrl?: strin
     erase: jest.fn(async () => {}),
   }
   const client = { userAPI: { me: jest.fn(async () => account) }, authAPI: { logout: jest.fn(async () => {}), login: jest.fn(async () => ({ token: 't', refresh_token: 'r', user: account })) } }
-  const useServer = createServerStore(storage, { defaultServerUrl: opts.cloudUrl })
+  const useServer = createServerStore(storage, { defaultServerUrl: opts.cloudUrl, demoUrl: demo })
   const useAuth = createAuthStore(client as unknown as LyftrClient, storage, { phone: phone as unknown as Phone, server: () => useServer.getState() })
   // Both at once, as the root layout does.
   await Promise.all([useAuth.getState().hydrate(), useServer.getState().hydrate()])
@@ -215,6 +217,56 @@ describe('a sign-in and the phone never both win', () => {
   })
 })
 
+describe('a demo sign-in in flight and the phone', () => {
+  // The token on its way is the demo's: the address must stay the demo's, or the next call takes it elsewhere.
+  const onDemo = async () => {
+    const a = await app({ address: server })
+    await a.srv().enterDemo()
+    const sent = later<typeof answer>()
+    a.client.authAPI.login = jest.fn(() => sent.promise)
+    return { a, sent }
+  }
+  const demoWon = async (a: Awaited<ReturnType<typeof app>>) => {
+    expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'server', user: account })
+    expect(a.srv()).toMatchObject({ serverUrl: demo, demo: true, phone: false, homeUrl: server })
+    expect(await a.storage.get(STORAGE_KEYS.demo)).toBe('1')
+  }
+
+  it('the phone entered while the answer is on its way gives way', async () => {
+    const { a, sent } = await onDemo()
+    const signing = a.auth().login('a@b.c', 'password')
+    await a.auth().enterPhone()
+    sent.resolve(answer)
+    await signing
+    await demoWon(a)
+    expect(a.phone.start).not.toHaveBeenCalled()
+  })
+
+  it('a phone already starting when the sign-in begins gives way, and rests its data', async () => {
+    const { a, sent } = await onDemo()
+    const started = later<typeof person>()
+    a.phone.start.mockImplementationOnce(() => started.promise)
+    const entering = a.auth().enterPhone()
+    const signing = a.auth().login('a@b.c', 'password')
+    started.resolve(person)
+    await entering
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, phoneData: true })
+    expect(a.srv()).toMatchObject({ serverUrl: demo, demo: true, phone: false })
+    expect(a.phone.rest).toHaveBeenCalledTimes(1)
+    sent.resolve(answer)
+    await signing
+    await demoWon(a)
+  })
+
+  it('a demo sign-in that failed does not keep the phone out', async () => {
+    const { a } = await onDemo()
+    a.client.authAPI.login = jest.fn(async () => { throw new Error('refused') })
+    await expect(a.auth().login('a@b.c', 'password')).rejects.toThrow('refused')
+    await a.auth().enterPhone()
+    expect(a.auth().place).toBe('phone')
+  })
+})
+
 describe('a phone that never answers', () => {
   beforeEach(() => jest.useFakeTimers())
   afterEach(() => jest.useRealTimers())
@@ -237,5 +289,43 @@ describe('a phone that never answers', () => {
     await jest.advanceTimersByTimeAsync(10_000)
     expect(failed).toBeInstanceOf(Error)
     expect(a.auth().place).toBe('phone')
+  })
+})
+
+describe('the phone and the demo', () => {
+  it('a session on the demo is a server one, with no address of its own', async () => {
+    const a = await app({ session: true, onDemo: true, here: { inUse: true } })
+    expect(a.auth()).toMatchObject({ isAuthenticated: true, place: 'server' })
+    expect(a.srv()).toMatchObject({ serverUrl: demo, demo: true, phone: false })
+    expect(a.phone.find).not.toHaveBeenCalled()
+  })
+
+  it('phone, then demo, then leaving: the address from before both', async () => {
+    const a = await app({ address: server })
+    await a.auth().enterPhone()
+    await a.srv().enterDemo()
+    expect(a.srv()).toMatchObject({ serverUrl: demo, demo: true, phone: false, homeUrl: server })
+    expect(ownServerUrl(a.srv())).toBe(server)
+    await a.srv().leaveDemo()
+    expect(a.srv()).toMatchObject({ serverUrl: server, demo: false, phone: false, homeUrl: '' })
+    expect(await a.storage.get(STORAGE_KEYS.serverUrl)).toBe(server)
+  })
+
+  it('demo, then phone, then leaving: the address from before both, and no demo left', async () => {
+    const a = await app({ address: server })
+    await a.srv().enterDemo()
+    await a.auth().enterPhone()
+    expect(a.srv()).toMatchObject({ serverUrl: PHONE_OWNER.server_url, demo: false, phone: true, homeUrl: server })
+    expect(await a.storage.get(STORAGE_KEYS.demo)).toBeNull()
+    await a.auth().logout()
+    expect(a.srv()).toMatchObject({ serverUrl: server, demo: false, phone: false, homeUrl: '' })
+    expect(await a.storage.get(STORAGE_KEYS.serverUrl)).toBe(server)
+  })
+
+  it('a demo mark left behind does not take the phone over at the start', async () => {
+    const a = await app({ address: server, onDemo: true, here: { inUse: true } })
+    expect(a.auth().place).toBe('phone')
+    expect(a.srv()).toMatchObject({ serverUrl: PHONE_OWNER.server_url, demo: false, phone: true, homeUrl: server })
+    expect(await a.storage.get(STORAGE_KEYS.demo)).toBeNull()
   })
 })

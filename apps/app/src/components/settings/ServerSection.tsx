@@ -21,6 +21,7 @@ export function ServerSection({ page = false }: { page?: boolean }) {
   const chooseCloud = useServerStore((s) => s.chooseCloud)
   const chooseSelfHosted = useServerStore((s) => s.chooseSelfHosted)
   const logout = useAuthStore((s) => s.logout)
+  const demo = useServerStore((s) => s.demo)
   const options = useServerChoiceOptions()
   const { waiting, needsFix } = useUploadCounts()
   const form = useServerUrlForm()
@@ -77,6 +78,17 @@ export function ServerSection({ page = false }: { page?: boolean }) {
       </View>
     </>
   )
+
+  // The demo's address is not theirs to see or change: signing out is the way back.
+  if (demo) {
+    return (
+      <SettingsGroup title={t('settings.demo.title')}>
+        <View className="py-4">
+          <AppText variant="body">{t('settings.demo.note')}</AppText>
+        </View>
+      </SettingsGroup>
+    )
+  }
 
   if (!cloudOffered) {
     return (
