@@ -3,6 +3,7 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import { router } from 'expo-router'
 import { addDays, daysAgoStr, i18n, todayStr, type Program, type Workout } from '@lyftr/shared'
 import { client, useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { BAR, TabBarInsetContext } from '../shell/barLayout'
 import { Home } from './Home'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() }, useFocusEffect: jest.fn() }))
@@ -211,4 +212,17 @@ it.each([['server', 0], ['phone', 1]] as const)('the reminder to save a file, on
   server()
   await home()
   expect(screen.queryAllByText('reminder card')).toHaveLength(times)
+})
+
+// The card is the last thing on the page, and the bar floats over it until scrolled clear.
+it('the page scrolls its last line clear of the floating bar, however tall the bar', async () => {
+  useAuthStore.setState({ place: 'phone' })
+  server()
+  const covered = BAR.largeHeight + 30
+  await render(<TabBarInsetContext.Provider value={covered}><Home /></TabBarInsetContext.Provider>)
+  await waitFor(() => expect(screen.getByText('reminder card')).toBeTruthy())
+  const scroll = screen.getByText('reminder card').parent
+  let at: typeof scroll | null = scroll
+  while (at && !at.props.contentContainerStyle) at = at.parent
+  expect(at!.props.contentContainerStyle.paddingBottom).toBeGreaterThanOrEqual(covered)
 })
