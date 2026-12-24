@@ -1,0 +1,88 @@
+# Builds the iOS app unsigned for the simulator and photographs the Live Activity.
+#
+# The laptop rule (docs/guides/dev-setup.md) is that nobody builds the native app locally, and
+# Maestro on Linux cannot drive an iPhone. So the only place the Swift under apps/app/targets and
+# apps/app/modules is ever compiled before an EAS build is here: a free macOS runner, no signing,
+# no Apple account, no secrets. The pictures and the build log are the job's artefacts.
+#
+# Runs only on the branch that carries the work and on demand; a native compile is far too slow
+# for every push. docs/guides/live-activity.md says what the pictures prove and what they cannot.
+name: iOS simulator
+
+on:
+  push:
+    branches: [feat/live-activity]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-sim-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: Simulator build and Live Activity pictures
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only.
+      EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE: '1'
+      MAESTRO_VERSION: '2.12.1'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          pod --version
+          xcrun simctl list runtimes
+      - name: Prebuild
+        working-directory: apps/app
+        run: |
+          echo "EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1" > .env.local
+          npx expo prebuild -p ios 2>&1 | tee "$RUNNER_TEMP/prebuild.log"
+      - name: Build for the simulator, unsigned
+        working-directory: apps/app
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Lyftr.xcworkspace -scheme Lyftr -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "^(\*\*|error|warning: .*WorkoutActivity|.*: error:|Ld |ProcessProductPackaging)|BUILD" || true
+          if ! test -d "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app"; then
+            grep -E "error[: ]" "$RUNNER_TEMP/xcodebuild.log" | head -n 80
+            tail -n 60 "$RUNNER_TEMP/xcodebuild.log"
+            exit 1
+          fi
+          ls "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app/PlugIns"
+      - name: Install Maestro
+        continue-on-error: true
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Simulator pictures
+        run: |
+          apps/app/scripts/ios-sim-proof.sh \
+            "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app" "$RUNNER_TEMP/proof"
+      - name: Collect logs
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/proof"
+          cp "$RUNNER_TEMP"/prebuild.log "$RUNNER_TEMP"/xcodebuild.log "$RUNNER_TEMP/proof/" 2>/dev/null || true
+          gzip -f "$RUNNER_TEMP/proof/xcodebuild.log" 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ios-sim-proof
+          path: ${{ runner.temp }}/proof
+          retention-days: 14

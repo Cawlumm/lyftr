@@ -21,6 +21,7 @@ import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
+import { startActivitySample } from '../src/lib/workoutActivitySample'
 import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { LaunchScreen } from '../src/components/auth/LaunchScreen'
@@ -164,6 +165,7 @@ export default function RootLayout() {
     // gym-mode user can land on the workout screen in the list layout — the same gap
     // web closes in its own hydrate step.
     hydratePrefs()
+    startActivitySample()
   }, [hydrateAuth, hydrateServer, hydrateTheme, hydrateLanguage, hydrateWorkout, hydrateOutbox, hydrateLogOutbox, hydratePrefs])
 
   // Whether to show the app or onboarding is decided by the account's settings, so they are

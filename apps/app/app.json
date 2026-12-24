@@ -18,6 +18,7 @@
         "NSCameraUsageDescription": "Lyftr uses the camera to scan food barcodes and to take a picture for an exercise you created.",
         "NSPhotoLibraryUsageDescription": "Lyftr uses your photos to add a picture to an exercise you created.",
         "NSLocalNetworkUsageDescription": "Lyftr connects to your self-hosted Lyftr server on your local network.",
+        "NSSupportsLiveActivities": true,
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -71,6 +72,7 @@
         }
       ],
       "expo-font",
+      "@bacons/apple-targets",
       "@react-native-community/datetimepicker",
       [
         "expo-localization",

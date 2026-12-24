@@ -1,0 +1,1 @@
+export function startActivitySample(): void {}
