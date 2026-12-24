@@ -46,7 +46,12 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
   const resumeRest = useWorkoutSession((s) => s.resumeRest)
   const unseen = useWorkoutSession((s) => s.restUnseen)
   const seeRest = useWorkoutSession((s) => s.seeRest)
-  const narrow = useWindowDimensions().width < 360
+  const { width, fontScale } = useWindowDimensions()
+  // Each side of the centred clock has what the page leaves beside 220 of clock and ±15. A longer word
+  // for Skip than that (or a narrow phone) and the row is spread instead: the word is never broken.
+  const skip = t('workouts.rest.skip')
+  const narrow = width < 360
+  const spread = narrow || skip.length * 0.58 * 14 * Math.min(fontScale, 1.6) > (width - 40 - 220) / 2
   // Mid-round in a superset no rest follows: the line says who does.
   const straight = !!then && !next
   const idle = straight ? then.text : next > 0 ? t('gym.plate.restNext', { time: fmtClock(next) }) : off ? t('workouts.howTo.restOff') : ''
@@ -63,8 +68,8 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
   }, [done])
 
   const button = (label: string, text: string, onPress: () => void, color: string, wide = false) => (
-    <Pressable onPress={onPress} accessibilityRole={WEB_BUTTON} accessibilityLabel={label} className={`h-11 items-center justify-center rounded-xl active:opacity-60 ${wide ? 'min-w-[44px] items-end' : narrow ? 'min-w-[44px]' : 'min-w-14'}`}>
-      <Text maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color, fontVariant: ['tabular-nums'] }}>{text}</Text>
+    <Pressable onPress={onPress} accessibilityRole={WEB_BUTTON} accessibilityLabel={label} className={`h-[44px] items-center justify-center rounded-xl active:opacity-60 ${wide ? 'min-w-[44px] items-end' : spread ? 'min-w-[44px]' : 'min-w-14'}`}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.6} className="font-sans-bold text-base" style={{ color, fontVariant: ['tabular-nums'] }}>{text}</Text>
     </Pressable>
   )
 
@@ -73,24 +78,24 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
     <View testID="gym-rest-strip" className="h-full justify-center">
       {running ? (
         <>
-          <View className={`flex-row items-center ${narrow ? 'justify-between' : ''}`}>
+          <View className={`flex-row items-center ${spread ? 'justify-between' : ''}`}>
             {/* The clock stands in the middle of the page, over the main button: both ends take the same.
                 The narrowest phones have no room for that: at large text Skip ran into +15. */}
-            {narrow ? null : <View className="flex-1" />}
+            {spread ? null : <View className="flex-1" />}
             {button(t('workouts.rest.shorten'), '−15', () => adjustRest(-15), ink.quiet)}
             <Pressable
               onPress={paused ? resumeRest : pauseRest}
               accessibilityRole={WEB_BUTTON}
               accessibilityLabel={t(paused ? 'workouts.rest.resume' : 'workouts.rest.pause')}
               accessibilityValue={{ text: fmtClock(left) }}
-              className={`min-h-11 items-center justify-center active:opacity-60 ${narrow ? 'min-w-[96px]' : 'min-w-[122px]'}`}
+              className={`min-h-[44px] items-center justify-center active:opacity-60 ${spread ? 'min-w-[96px]' : 'min-w-[122px]'}`}
             >
               <Text testID="gym-rest-clock" maxFontSizeMultiplier={1.1} className="font-display" style={{ fontSize: small || upNext ? 36 : 46, color: !paused && left <= 10 ? semanticInk[isDark ? 'dark' : 'light'].warning : ink.text, opacity: paused ? 0.5 : 1, fontVariant: ['tabular-nums'] }}>
                 {fmtClock(left)}
               </Text>
             </Pressable>
             {button(t('workouts.rest.extend'), '+15', () => adjustRest(15), ink.quiet)}
-            <View className={`flex-row justify-end ${narrow ? '' : 'flex-1'}`}>{button(t('workouts.rest.skip'), t('workouts.rest.skip'), clearRest, accent, true)}</View>
+            <View testID="gym-rest-skip" className={`flex-row justify-end ${spread ? 'shrink-0' : 'flex-1'}`}>{button(skip, skip, clearRest, accent, true)}</View>
           </View>
           {upNext ? <Text testID="gym-rest-next" numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-center font-sans-semibold text-sm" style={{ color: ink.quiet }}>{upNext}</Text> : null}
         </>
@@ -106,7 +111,7 @@ export function RestStrip({ next, small, off, onLength, then, upNext, overWords,
           onPress={onLength}
           accessibilityRole={lengthable ? WEB_BUTTON : undefined}
           accessibilityHint={lengthable ? t('workouts.howTo.restHint') : undefined}
-          className="min-h-11 items-center justify-center active:opacity-60"
+          className="min-h-[44px] items-center justify-center active:opacity-60"
         >
           <Text testID={then ? 'gym-superset-then' : undefined} accessibilityLabel={then?.label} maxFontSizeMultiplier={1.6} numberOfLines={2} className="text-center font-sans-semibold text-[15px]" style={{ color: ink.quiet, fontVariant: ['tabular-nums'] }}>
             {idle}

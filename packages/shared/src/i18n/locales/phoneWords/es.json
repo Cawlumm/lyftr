@@ -2,6 +2,7 @@
   "phoneWordsMarker": "lyftr-phone-only",
   "settings": {
     "phone": {
+      "replayDetail": "Responde otra vez las primeras preguntas. Tus respuestas guardadas se sobrescriben al terminar.",
       "since": "En este teléfono desde {{when}}",
       "noName": "Sin poner",
       "nameHint": "Puedes dejarlo vacío.",

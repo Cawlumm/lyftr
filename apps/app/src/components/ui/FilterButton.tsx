@@ -24,7 +24,7 @@ export function FilterButton({ active, onPress, bare }: Props) {
       accessibilityRole="button"
       accessibilityLabel={on ? t('filters.buttonActive', { active }) : t('filters.button')}
       onPress={onPress}
-      className={`h-11 w-11 items-center justify-center rounded-full border active:scale-95 ${
+      className={`h-[44px] w-[44px] items-center justify-center rounded-full border active:scale-95 ${
         on ? 'border-cta bg-cta' : bare ? 'border-transparent' : 'border-surface-border bg-surface-raised'
       }`}
     >
