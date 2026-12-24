@@ -15,6 +15,8 @@ export const STORAGE_KEYS = {
   refresh: 'refresh_token',
   user: 'user',
   serverUrl: 'server_url',
+  // Set while the app is on the public demo; the address itself is never stored.
+  demo: 'demo',
 } as const
 
 // One flag per recap year, so dismissing 2026's banner doesn't hide 2027's.

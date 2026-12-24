@@ -302,6 +302,8 @@ export function createClient(
     // same value the server store was given, or the store and the client would name
     // different backends.
     defaultServerUrl?: string
+    // The public demo, used while the server store says the app is on it. Same value as the store's.
+    demoUrl?: string
     // Called after a request the server answered with success, at most once per
     // REACHABLE_DEBOUNCE_MS: the cue that the server is there, so queued work can try again.
     onReachable?: () => void
@@ -319,7 +321,12 @@ export function createClient(
   // Resolved per-request so a "Server settings" change takes effect immediately.
   const resolveAPIBase = async (): Promise<string> => {
     if (opts.baseUrlOverride) return opts.baseUrlOverride
-    const stored = await storage.get(STORAGE_KEYS.serverUrl)
+    // Both reads are asked for at once, so a call made just before the demo is left still goes to it.
+    const [demo, stored] = await Promise.all([
+      opts.demoUrl ? storage.get(STORAGE_KEYS.demo) : null,
+      storage.get(STORAGE_KEYS.serverUrl),
+    ])
+    if (demo) return apiUrl(opts.demoUrl)
     const base = (stored ? normalizeServerUrl(stored) : '') || opts.defaultServerUrl || ''
     return apiUrl(base)
   }

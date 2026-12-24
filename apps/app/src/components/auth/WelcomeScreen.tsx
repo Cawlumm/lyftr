@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Image, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { Image, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useRouter, type Href } from 'expo-router'
 import { demoMode, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
@@ -175,8 +175,8 @@ export function WelcomeScreen() {
           <View className="gap-1">
             <Button size="pill" title={t('auth.welcome.getStarted')} trailingIcon={ArrowRight} link={linkProps('/register', open('/register'))} />
             <Button variant="ghost" size="pill" title={t('auth.welcome.haveAccount')} link={linkProps('/login', open('/login'))} />
-            {/* A demo server offers the way in here too, not only on the sign-in page. */}
-            {demo ? <DemoButton size="pill" demoEnabled signIn={login} onFailed={(cause) => setDemoError({ key: 'auth.login.demoFailed', cause })} /> : null}
+            {/* A demo server offers the way in here too, not only on the sign-in page; the phone app always does. */}
+            {demo || Platform.OS !== 'web' ? <DemoButton size="pill" demoEnabled signIn={login} onFailed={setDemoError} /> : null}
             {demoError ? <AuthError message={uiMessage(demoError)} /> : null}
           </View>
         </View>

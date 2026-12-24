@@ -1,0 +1,1777 @@
+{
+  "days": {
+    "fullBodyA": {
+      "core": true,
+      "name": "Full body A",
+      "slots": [
+        "squat",
+        "push",
+        "row",
+        "hinge",
+        "press",
+        "pulldown",
+        "biceps"
+      ]
+    },
+    "fullBodyB": {
+      "core": true,
+      "name": "Full body B",
+      "novice": [
+        "squat",
+        "press",
+        "pulldown",
+        "hinge",
+        "incline",
+        "row",
+        "triceps"
+      ],
+      "slots": [
+        "hinge",
+        "press",
+        "pulldown",
+        "lunge",
+        "incline",
+        "row",
+        "triceps"
+      ]
+    },
+    "fullBodyC": {
+      "core": true,
+      "name": "Full body C",
+      "slots": [
+        "push",
+        "squat",
+        "pulldown",
+        "glute",
+        "row",
+        "lateral",
+        "triceps"
+      ]
+    },
+    "legsA": {
+      "core": true,
+      "name": "Legs A",
+      "slots": [
+        "squat",
+        "hinge",
+        "lunge",
+        "hamstring",
+        "calves",
+        "glute"
+      ]
+    },
+    "legsB": {
+      "core": true,
+      "name": "Legs B",
+      "slots": [
+        "hinge",
+        "squat",
+        "glute",
+        "quad",
+        "calves",
+        "hamstring"
+      ]
+    },
+    "lowerA": {
+      "core": true,
+      "name": "Lower A",
+      "slots": [
+        "squat",
+        "hinge",
+        "lunge",
+        "hamstring",
+        "calves",
+        "glute"
+      ]
+    },
+    "lowerB": {
+      "core": true,
+      "name": "Lower B",
+      "novice": [
+        "squat",
+        "hinge",
+        "glute",
+        "quad",
+        "calves",
+        "hamstring"
+      ],
+      "slots": [
+        "hinge",
+        "squat",
+        "glute",
+        "quad",
+        "calves",
+        "hamstring"
+      ]
+    },
+    "lowerC": {
+      "core": true,
+      "name": "Lower C",
+      "slots": [
+        "squat",
+        "hinge",
+        "hamstring",
+        "lunge",
+        "calves",
+        "glute"
+      ]
+    },
+    "pullA": {
+      "name": "Pull A",
+      "slots": [
+        "row",
+        "pulldown",
+        "reardelt",
+        "biceps",
+        "row",
+        "biceps",
+        "shrug",
+        "core"
+      ]
+    },
+    "pullB": {
+      "name": "Pull B",
+      "slots": [
+        "pulldown",
+        "row",
+        "biceps",
+        "reardelt",
+        "biceps",
+        "row",
+        "shrug",
+        "core"
+      ]
+    },
+    "pushA": {
+      "name": "Push A",
+      "slots": [
+        "push",
+        "press",
+        "incline",
+        "lateral",
+        "triceps",
+        "triceps",
+        "core"
+      ]
+    },
+    "pushB": {
+      "name": "Push B",
+      "slots": [
+        "press",
+        "incline",
+        "push",
+        "triceps",
+        "lateral",
+        "triceps",
+        "core"
+      ]
+    },
+    "upperA": {
+      "name": "Upper A",
+      "slots": [
+        "push",
+        "row",
+        "press",
+        "pulldown",
+        "triceps",
+        "biceps",
+        "core",
+        "core"
+      ]
+    },
+    "upperB": {
+      "name": "Upper B",
+      "slots": [
+        "pulldown",
+        "incline",
+        "row",
+        "lateral",
+        "reardelt",
+        "triceps",
+        "biceps",
+        "core",
+        "core"
+      ]
+    },
+    "upperC": {
+      "name": "Upper C",
+      "slots": [
+        "push",
+        "pulldown",
+        "press",
+        "row",
+        "biceps",
+        "triceps",
+        "core",
+        "core"
+      ]
+    }
+  },
+  "hold": {
+    "experienced": 60,
+    "new": 20,
+    "some": 40
+  },
+  "name": "Starter plan",
+  "names": {
+    "es": {
+      "Full body": "Cuerpo completo",
+      "Full body A": "Cuerpo completo A",
+      "Full body B": "Cuerpo completo B",
+      "Full body C": "Cuerpo completo C",
+      "Legs": "Piernas",
+      "Legs A": "Piernas A",
+      "Legs B": "Piernas B",
+      "Lower": "Tren inferior",
+      "Lower A": "Tren inferior A",
+      "Lower B": "Tren inferior B",
+      "Lower C": "Tren inferior C",
+      "Pull": "Tirón",
+      "Pull A": "Tirón A",
+      "Pull B": "Tirón B",
+      "Push": "Empuje",
+      "Push A": "Empuje A",
+      "Push B": "Empuje B",
+      "Starter plan": "Plan inicial",
+      "Upper": "Tren superior",
+      "Upper A": "Tren superior A",
+      "Upper B": "Tren superior B",
+      "Upper C": "Tren superior C"
+    }
+  },
+  "picks": {
+    "3-4-sit-up": {
+      "equipment": "body-only",
+      "name": "3/4 sit-up"
+    },
+    "ab-crunch-machine": {
+      "equipment": "machine",
+      "name": "ab crunch machine"
+    },
+    "alternate-hammer-curl": {
+      "equipment": "dumbbell",
+      "name": "alternate hammer curl"
+    },
+    "alternating-cable-shoulder-press": {
+      "equipment": "cable",
+      "name": "alternating cable shoulder press"
+    },
+    "alternating-deltoid-raise": {
+      "equipment": "dumbbell",
+      "name": "alternating deltoid raise"
+    },
+    "alternating-floor-press": {
+      "equipment": "kettlebells",
+      "name": "alternating floor press"
+    },
+    "alternating-kettlebell-press": {
+      "equipment": "kettlebells",
+      "name": "alternating kettlebell press"
+    },
+    "alternating-kettlebell-row": {
+      "equipment": "kettlebells",
+      "name": "alternating kettlebell row"
+    },
+    "back-flyes-with-bands": {
+      "equipment": "bands",
+      "name": "back flyes - with bands"
+    },
+    "ball-leg-curl": {
+      "equipment": "exercise-ball",
+      "name": "ball leg curl"
+    },
+    "band-good-morning": {
+      "equipment": "bands",
+      "name": "band good morning"
+    },
+    "band-pull-apart": {
+      "equipment": "bands",
+      "name": "band pull apart"
+    },
+    "barbell-ab-rollout-on-knees": {
+      "equipment": "barbell",
+      "name": "barbell ab rollout - on knees",
+      "seasoned": true
+    },
+    "barbell-bench-press-medium-grip": {
+      "equipment": "barbell",
+      "name": "barbell bench press - medium grip"
+    },
+    "barbell-curl": {
+      "equipment": "barbell",
+      "name": "barbell curl"
+    },
+    "barbell-deadlift": {
+      "equipment": "barbell",
+      "heavy": true,
+      "max": 5,
+      "name": "barbell deadlift"
+    },
+    "barbell-glute-bridge": {
+      "equipment": "barbell",
+      "name": "barbell glute bridge"
+    },
+    "barbell-hip-thrust": {
+      "equipment": "barbell",
+      "name": "barbell hip thrust"
+    },
+    "barbell-incline-bench-press-medium-grip": {
+      "equipment": "barbell",
+      "name": "barbell incline bench press - medium grip",
+      "needs": "gym"
+    },
+    "barbell-lunge": {
+      "equipment": "barbell",
+      "name": "barbell lunge"
+    },
+    "barbell-rear-delt-row": {
+      "equipment": "barbell",
+      "name": "barbell rear delt row"
+    },
+    "barbell-shrug": {
+      "equipment": "barbell",
+      "name": "barbell shrug"
+    },
+    "barbell-squat": {
+      "equipment": "barbell",
+      "name": "barbell squat"
+    },
+    "bent-over-barbell-row": {
+      "equipment": "barbell",
+      "name": "bent over barbell row"
+    },
+    "bent-over-two-dumbbell-row": {
+      "equipment": "dumbbell",
+      "name": "bent over two-dumbbell row"
+    },
+    "bent-over-two-dumbbell-row-with-palms-in": {
+      "equipment": "dumbbell",
+      "name": "bent over two-dumbbell row with palms in"
+    },
+    "bodyweight-squat": {
+      "equipment": "body-only",
+      "name": "bodyweight squat"
+    },
+    "bodyweight-walking-lunge": {
+      "equipment": "body-only",
+      "name": "bodyweight walking lunge"
+    },
+    "butt-lift-bridge": {
+      "equipment": "body-only",
+      "name": "butt lift (bridge)"
+    },
+    "butterfly": {
+      "equipment": "machine",
+      "name": "butterfly"
+    },
+    "cable-chest-press": {
+      "equipment": "cable",
+      "name": "cable chest press"
+    },
+    "cable-crunch": {
+      "equipment": "cable",
+      "name": "cable crunch"
+    },
+    "cable-deadlifts": {
+      "equipment": "cable",
+      "name": "cable deadlifts"
+    },
+    "cable-incline-pushdown": {
+      "equipment": "cable",
+      "name": "cable incline pushdown"
+    },
+    "cable-rear-delt-fly": {
+      "equipment": "cable",
+      "name": "cable rear delt fly"
+    },
+    "cable-seated-lateral-raise": {
+      "equipment": "cable",
+      "name": "cable seated lateral raise"
+    },
+    "cable-shoulder-press": {
+      "equipment": "cable",
+      "name": "cable shoulder press"
+    },
+    "cable-shrugs": {
+      "equipment": "cable",
+      "name": "cable shrugs"
+    },
+    "calf-raises-with-bands": {
+      "equipment": "bands",
+      "name": "calf raises - with bands"
+    },
+    "chin-up": {
+      "equipment": "body-only",
+      "max": 8,
+      "name": "chin-up",
+      "needs": "gym",
+      "seasoned": true
+    },
+    "close-grip-barbell-bench-press": {
+      "equipment": "barbell",
+      "name": "close-grip barbell bench press"
+    },
+    "crunches": {
+      "equipment": "body-only",
+      "name": "crunches"
+    },
+    "dead-bug": {
+      "equipment": "body-only",
+      "name": "dead bug"
+    },
+    "dumbbell-bench-press": {
+      "equipment": "dumbbell",
+      "name": "dumbbell bench press",
+      "needs": "bench"
+    },
+    "dumbbell-bicep-curl": {
+      "equipment": "dumbbell",
+      "name": "dumbbell bicep curl"
+    },
+    "dumbbell-floor-press": {
+      "equipment": "dumbbell",
+      "name": "dumbbell floor press"
+    },
+    "dumbbell-lunges": {
+      "equipment": "dumbbell",
+      "name": "dumbbell lunges"
+    },
+    "dumbbell-rear-lunge": {
+      "equipment": "dumbbell",
+      "name": "dumbbell rear lunge"
+    },
+    "dumbbell-shoulder-press": {
+      "equipment": "dumbbell",
+      "name": "dumbbell shoulder press",
+      "needs": "bench"
+    },
+    "dumbbell-shrug": {
+      "equipment": "dumbbell",
+      "name": "dumbbell shrug"
+    },
+    "dumbbell-squat": {
+      "equipment": "dumbbell",
+      "name": "dumbbell squat"
+    },
+    "exercise-ball-crunch": {
+      "equipment": "exercise-ball",
+      "name": "exercise ball crunch"
+    },
+    "exercise-ball-pull-in": {
+      "equipment": "exercise-ball",
+      "name": "exercise ball pull-in"
+    },
+    "ez-bar-curl": {
+      "equipment": "e-z-curl-bar",
+      "name": "ez-bar curl"
+    },
+    "ez-bar-skullcrusher": {
+      "equipment": "e-z-curl-bar",
+      "name": "ez-bar skullcrusher",
+      "needs": "bench"
+    },
+    "face-pull": {
+      "equipment": "cable",
+      "name": "face pull"
+    },
+    "freehand-jump-squat": {
+      "equipment": "body-only",
+      "name": "freehand jump squat",
+      "seasoned": true
+    },
+    "front-barbell-squat": {
+      "equipment": "barbell",
+      "name": "front barbell squat",
+      "seasoned": true
+    },
+    "front-squats-with-two-kettlebells": {
+      "equipment": "kettlebells",
+      "name": "front squats with two kettlebells"
+    },
+    "glute-kickback": {
+      "equipment": "body-only",
+      "name": "glute kickback"
+    },
+    "goblet-squat": {
+      "equipment": "kettlebells",
+      "name": "goblet squat"
+    },
+    "hack-squat": {
+      "equipment": "machine",
+      "name": "hack squat"
+    },
+    "hammer-curls": {
+      "equipment": "dumbbell",
+      "name": "hammer curls"
+    },
+    "hanging-leg-raise": {
+      "equipment": "body-only",
+      "name": "hanging leg raise",
+      "needs": "gym"
+    },
+    "incline-cable-chest-press": {
+      "equipment": "cable",
+      "name": "incline cable chest press"
+    },
+    "incline-dumbbell-press": {
+      "equipment": "dumbbell",
+      "name": "incline dumbbell press",
+      "needs": "gym"
+    },
+    "incline-push-up": {
+      "equipment": "body-only",
+      "name": "incline push-up"
+    },
+    "incline-push-up-close-grip": {
+      "equipment": "body-only",
+      "name": "incline push-up close-grip"
+    },
+    "incline-push-up-wide": {
+      "equipment": "body-only",
+      "name": "incline push-up wide"
+    },
+    "kettlebell-arnold-press": {
+      "equipment": "kettlebells",
+      "name": "kettlebell arnold press"
+    },
+    "kettlebell-one-legged-deadlift": {
+      "equipment": "kettlebells",
+      "name": "kettlebell one-legged deadlift"
+    },
+    "kettlebell-seated-press": {
+      "equipment": "kettlebells",
+      "name": "kettlebell seated press"
+    },
+    "lateral-raise-with-bands": {
+      "equipment": "bands",
+      "name": "lateral raise - with bands"
+    },
+    "leg-extensions": {
+      "equipment": "machine",
+      "name": "leg extensions"
+    },
+    "leg-over-floor-press": {
+      "equipment": "kettlebells",
+      "name": "leg-over floor press"
+    },
+    "leg-press": {
+      "equipment": "machine",
+      "name": "leg press"
+    },
+    "leverage-chest-press": {
+      "equipment": "machine",
+      "name": "leverage chest press"
+    },
+    "leverage-high-row": {
+      "equipment": "machine",
+      "name": "leverage high row"
+    },
+    "leverage-incline-chest-press": {
+      "equipment": "machine",
+      "name": "leverage incline chest press"
+    },
+    "leverage-iso-row": {
+      "equipment": "machine",
+      "name": "leverage iso row"
+    },
+    "leverage-shoulder-press": {
+      "equipment": "machine",
+      "name": "leverage shoulder press"
+    },
+    "leverage-shrug": {
+      "equipment": "machine",
+      "name": "leverage shrug"
+    },
+    "lunge-pass-through": {
+      "equipment": "kettlebells",
+      "name": "lunge pass through"
+    },
+    "lying-leg-curls": {
+      "equipment": "machine",
+      "name": "lying leg curls"
+    },
+    "machine-bench-press": {
+      "equipment": "machine",
+      "name": "machine bench press"
+    },
+    "machine-bicep-curl": {
+      "equipment": "machine",
+      "name": "machine bicep curl"
+    },
+    "machine-shoulder-military-press": {
+      "equipment": "machine",
+      "name": "machine shoulder (military) press"
+    },
+    "machine-triceps-extension": {
+      "equipment": "machine",
+      "name": "machine triceps extension"
+    },
+    "mountain-climbers": {
+      "equipment": "body-only",
+      "least": 20,
+      "name": "mountain climbers"
+    },
+    "one-arm-dumbbell-row": {
+      "equipment": "dumbbell",
+      "name": "one-arm dumbbell row",
+      "needs": "bench"
+    },
+    "one-arm-kettlebell-floor-press": {
+      "equipment": "kettlebells",
+      "name": "one-arm kettlebell floor press"
+    },
+    "one-arm-kettlebell-row": {
+      "equipment": "kettlebells",
+      "name": "one-arm kettlebell row"
+    },
+    "one-legged-cable-kickback": {
+      "equipment": "cable",
+      "name": "one-legged cable kickback"
+    },
+    "overhead-slam": {
+      "equipment": "medicine-ball",
+      "name": "overhead slam"
+    },
+    "physioball-hip-bridge": {
+      "equipment": "exercise-ball",
+      "name": "physioball hip bridge"
+    },
+    "plank": {
+      "equipment": "body-only",
+      "name": "plank"
+    },
+    "plie-dumbbell-squat": {
+      "equipment": "dumbbell",
+      "name": "plie dumbbell squat"
+    },
+    "pull-through": {
+      "equipment": "cable",
+      "name": "pull through"
+    },
+    "pullups": {
+      "equipment": "body-only",
+      "max": 8,
+      "name": "pullups",
+      "needs": "gym",
+      "seasoned": true
+    },
+    "push-up-to-side-plank": {
+      "equipment": "body-only",
+      "name": "push up to side plank"
+    },
+    "push-up-wide": {
+      "equipment": "body-only",
+      "name": "push-up wide"
+    },
+    "push-ups-close-triceps-position": {
+      "equipment": "body-only",
+      "name": "push-ups - close triceps position"
+    },
+    "push-ups-with-feet-on-an-exercise-ball": {
+      "equipment": "exercise-ball",
+      "name": "push-ups with feet on an exercise ball"
+    },
+    "pushups": {
+      "equipment": "body-only",
+      "name": "pushups"
+    },
+    "reverse-crunch": {
+      "equipment": "body-only",
+      "name": "reverse crunch"
+    },
+    "reverse-grip-bent-over-rows": {
+      "equipment": "barbell",
+      "name": "reverse grip bent-over rows"
+    },
+    "reverse-machine-flyes": {
+      "equipment": "machine",
+      "name": "reverse machine flyes"
+    },
+    "romanian-deadlift": {
+      "equipment": "barbell",
+      "name": "romanian deadlift"
+    },
+    "seated-bent-over-rear-delt-raise": {
+      "equipment": "dumbbell",
+      "name": "seated bent-over rear delt raise",
+      "needs": "bench"
+    },
+    "seated-cable-rows": {
+      "equipment": "cable",
+      "name": "seated cable rows"
+    },
+    "seated-calf-raise": {
+      "equipment": "machine",
+      "name": "seated calf raise"
+    },
+    "seated-leg-curl": {
+      "equipment": "machine",
+      "name": "seated leg curl"
+    },
+    "seated-one-arm-cable-pulley-rows": {
+      "equipment": "cable",
+      "name": "seated one-arm cable pulley rows"
+    },
+    "seated-side-lateral-raise": {
+      "equipment": "dumbbell",
+      "name": "seated side lateral raise",
+      "needs": "bench"
+    },
+    "shoulder-press-with-bands": {
+      "equipment": "bands",
+      "name": "shoulder press - with bands"
+    },
+    "side-lateral-raise": {
+      "equipment": "dumbbell",
+      "name": "side lateral raise"
+    },
+    "single-leg-glute-bridge": {
+      "equipment": "body-only",
+      "name": "single leg glute bridge"
+    },
+    "smith-machine-incline-bench-press": {
+      "equipment": "machine",
+      "name": "smith machine incline bench press"
+    },
+    "smith-machine-stiff-legged-deadlift": {
+      "equipment": "machine",
+      "name": "smith machine stiff-legged deadlift"
+    },
+    "speed-band-overhead-triceps": {
+      "equipment": "bands",
+      "name": "speed band overhead triceps"
+    },
+    "split-squat-with-dumbbells": {
+      "equipment": "dumbbell",
+      "name": "split squat with dumbbells",
+      "needs": "bench"
+    },
+    "squats-with-bands": {
+      "equipment": "bands",
+      "name": "squats - with bands"
+    },
+    "standing-barbell-calf-raise": {
+      "equipment": "barbell",
+      "name": "standing barbell calf raise"
+    },
+    "standing-biceps-cable-curl": {
+      "equipment": "cable",
+      "name": "standing biceps cable curl"
+    },
+    "standing-cable-chest-press": {
+      "equipment": "cable",
+      "name": "standing cable chest press"
+    },
+    "standing-calf-raises": {
+      "equipment": "machine",
+      "name": "standing calf raises"
+    },
+    "standing-dumbbell-calf-raise": {
+      "equipment": "dumbbell",
+      "name": "standing dumbbell calf raise"
+    },
+    "standing-dumbbell-press": {
+      "equipment": "dumbbell",
+      "name": "standing dumbbell press"
+    },
+    "standing-dumbbell-triceps-extension": {
+      "equipment": "dumbbell",
+      "name": "standing dumbbell triceps extension"
+    },
+    "standing-military-press": {
+      "equipment": "barbell",
+      "name": "standing military press"
+    },
+    "standing-overhead-barbell-triceps-extension": {
+      "equipment": "barbell",
+      "name": "standing overhead barbell triceps extension"
+    },
+    "stiff-legged-dumbbell-deadlift": {
+      "equipment": "dumbbell",
+      "name": "stiff-legged dumbbell deadlift"
+    },
+    "superman": {
+      "equipment": "body-only",
+      "max": 30,
+      "name": "superman"
+    },
+    "tricep-dumbbell-kickback": {
+      "equipment": "dumbbell",
+      "name": "tricep dumbbell kickback"
+    },
+    "triceps-overhead-extension-with-rope": {
+      "equipment": "cable",
+      "name": "triceps overhead extension with rope"
+    },
+    "triceps-pushdown": {
+      "equipment": "cable",
+      "name": "triceps pushdown"
+    },
+    "two-arm-kettlebell-military-press": {
+      "equipment": "kettlebells",
+      "name": "two-arm kettlebell military press"
+    },
+    "two-arm-kettlebell-row": {
+      "equipment": "kettlebells",
+      "name": "two-arm kettlebell row"
+    },
+    "underhand-cable-pulldowns": {
+      "equipment": "cable",
+      "name": "underhand cable pulldowns"
+    },
+    "v-bar-pulldown": {
+      "equipment": "cable",
+      "name": "v-bar pulldown"
+    },
+    "weighted-crunches": {
+      "equipment": "medicine-ball",
+      "name": "weighted crunches"
+    },
+    "wide-grip-lat-pulldown": {
+      "equipment": "cable",
+      "name": "wide-grip lat pulldown"
+    }
+  },
+  "prescriptions": {
+    "experienced": {
+      "build_muscle": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 3
+        },
+        "compound": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 4
+        },
+        "main": {
+          "reps": 8,
+          "rest": 120,
+          "sets": 4
+        },
+        "perDay": 6
+      },
+      "get_stronger": {
+        "accessory": {
+          "reps": 8,
+          "rest": 90,
+          "sets": 3
+        },
+        "compound": {
+          "reps": 6,
+          "rest": 150,
+          "sets": 3
+        },
+        "main": {
+          "reps": 5,
+          "rest": 180,
+          "sets": 5
+        },
+        "perDay": 5
+      },
+      "lose_weight": {
+        "accessory": {
+          "reps": 15,
+          "rest": 45,
+          "sets": 3
+        },
+        "compound": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 3
+        },
+        "main": {
+          "reps": 12,
+          "rest": 75,
+          "sets": 4
+        },
+        "perDay": 6
+      },
+      "stay_consistent": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 3
+        },
+        "main": {
+          "reps": 8,
+          "rest": 90,
+          "sets": 3
+        },
+        "perDay": 5
+      }
+    },
+    "new": {
+      "build_muscle": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 3
+        },
+        "main": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 3
+        },
+        "perDay": 5
+      },
+      "get_stronger": {
+        "accessory": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 8,
+          "rest": 120,
+          "sets": 3
+        },
+        "main": {
+          "reps": 8,
+          "rest": 150,
+          "sets": 3
+        },
+        "perDay": 5
+      },
+      "lose_weight": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 2
+        },
+        "main": {
+          "reps": 12,
+          "rest": 75,
+          "sets": 3
+        },
+        "perDay": 5
+      },
+      "stay_consistent": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 2
+        },
+        "main": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 2
+        },
+        "perDay": 5
+      }
+    },
+    "some": {
+      "build_muscle": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 3
+        },
+        "compound": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 3
+        },
+        "main": {
+          "reps": 8,
+          "rest": 120,
+          "sets": 4
+        },
+        "perDay": 6
+      },
+      "get_stronger": {
+        "accessory": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 3
+        },
+        "compound": {
+          "reps": 8,
+          "rest": 120,
+          "sets": 3
+        },
+        "main": {
+          "reps": 5,
+          "rest": 180,
+          "sets": 4
+        },
+        "perDay": 5
+      },
+      "lose_weight": {
+        "accessory": {
+          "reps": 15,
+          "rest": 45,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 3
+        },
+        "main": {
+          "reps": 12,
+          "rest": 75,
+          "sets": 3
+        },
+        "perDay": 6
+      },
+      "stay_consistent": {
+        "accessory": {
+          "reps": 12,
+          "rest": 60,
+          "sets": 2
+        },
+        "compound": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 2
+        },
+        "main": {
+          "reps": 10,
+          "rest": 90,
+          "sets": 3
+        },
+        "perDay": 5
+      }
+    }
+  },
+  "slots": {
+    "biceps": {
+      "novice": [
+        [
+          "dumbbell-bicep-curl",
+          "standing-biceps-cable-curl",
+          "machine-bicep-curl",
+          "hammer-curls",
+          "ez-bar-curl",
+          "alternate-hammer-curl"
+        ],
+        [
+          "barbell-curl"
+        ]
+      ],
+      "trained": [
+        [
+          "barbell-curl",
+          "hammer-curls",
+          "ez-bar-curl",
+          "standing-biceps-cable-curl",
+          "dumbbell-bicep-curl",
+          "machine-bicep-curl",
+          "alternate-hammer-curl"
+        ]
+      ]
+    },
+    "calves": {
+      "novice": [
+        [
+          "seated-calf-raise",
+          "standing-calf-raises",
+          "standing-dumbbell-calf-raise"
+        ],
+        [
+          "calf-raises-with-bands"
+        ]
+      ],
+      "trained": [
+        [
+          "standing-calf-raises",
+          "seated-calf-raise",
+          "standing-dumbbell-calf-raise",
+          "standing-barbell-calf-raise"
+        ],
+        [
+          "calf-raises-with-bands"
+        ]
+      ]
+    },
+    "core": {
+      "mixed": true,
+      "novice": [
+        [
+          "plank",
+          "exercise-ball-crunch",
+          "weighted-crunches",
+          "dead-bug",
+          "ab-crunch-machine",
+          "reverse-crunch",
+          "crunches",
+          "3-4-sit-up"
+        ]
+      ],
+      "trained": [
+        [
+          "plank",
+          "cable-crunch",
+          "exercise-ball-pull-in",
+          "weighted-crunches",
+          "hanging-leg-raise",
+          "barbell-ab-rollout-on-knees",
+          "reverse-crunch",
+          "crunches",
+          "dead-bug",
+          "ab-crunch-machine",
+          "3-4-sit-up"
+        ]
+      ]
+    },
+    "finisher": {
+      "mixed": true,
+      "trained": [
+        [
+          "overhead-slam",
+          "mountain-climbers"
+        ]
+      ]
+    },
+    "glute": {
+      "novice": [
+        [
+          "one-legged-cable-kickback",
+          "pull-through",
+          "physioball-hip-bridge"
+        ],
+        [
+          "butt-lift-bridge",
+          "glute-kickback",
+          "single-leg-glute-bridge"
+        ]
+      ],
+      "trained": [
+        [
+          "barbell-hip-thrust",
+          "one-legged-cable-kickback",
+          "barbell-glute-bridge",
+          "pull-through",
+          "physioball-hip-bridge"
+        ],
+        [
+          "single-leg-glute-bridge",
+          "glute-kickback",
+          "butt-lift-bridge"
+        ]
+      ]
+    },
+    "hamstring": {
+      "novice": [
+        [
+          "seated-leg-curl",
+          "lying-leg-curls",
+          "ball-leg-curl"
+        ],
+        [
+          "pull-through",
+          "stiff-legged-dumbbell-deadlift"
+        ],
+        [
+          "single-leg-glute-bridge",
+          "glute-kickback"
+        ]
+      ],
+      "trained": [
+        [
+          "lying-leg-curls",
+          "seated-leg-curl",
+          "ball-leg-curl"
+        ],
+        [
+          "barbell-glute-bridge",
+          "pull-through",
+          "stiff-legged-dumbbell-deadlift"
+        ],
+        [
+          "single-leg-glute-bridge",
+          "glute-kickback"
+        ]
+      ]
+    },
+    "hinge": {
+      "compound": true,
+      "novice": [
+        [
+          "stiff-legged-dumbbell-deadlift",
+          "pull-through",
+          "smith-machine-stiff-legged-deadlift"
+        ],
+        [
+          "romanian-deadlift"
+        ],
+        [
+          "band-good-morning"
+        ],
+        [
+          "physioball-hip-bridge"
+        ],
+        [
+          "butt-lift-bridge",
+          "single-leg-glute-bridge"
+        ]
+      ],
+      "trained": [
+        [
+          "barbell-deadlift",
+          "romanian-deadlift",
+          "stiff-legged-dumbbell-deadlift",
+          "pull-through",
+          "kettlebell-one-legged-deadlift",
+          "smith-machine-stiff-legged-deadlift"
+        ],
+        [
+          "band-good-morning"
+        ],
+        [
+          "physioball-hip-bridge"
+        ],
+        [
+          "single-leg-glute-bridge",
+          "butt-lift-bridge"
+        ]
+      ]
+    },
+    "incline": {
+      "compound": true,
+      "novice": [
+        [
+          "incline-dumbbell-press",
+          "leverage-incline-chest-press",
+          "butterfly",
+          "standing-cable-chest-press",
+          "dumbbell-floor-press",
+          "one-arm-kettlebell-floor-press",
+          "incline-push-up-wide"
+        ],
+        [
+          "barbell-bench-press-medium-grip"
+        ],
+        [
+          "incline-push-up-wide",
+          "incline-push-up"
+        ]
+      ],
+      "trained": [
+        [
+          "incline-dumbbell-press",
+          "barbell-incline-bench-press-medium-grip",
+          "leverage-incline-chest-press",
+          "incline-cable-chest-press",
+          "smith-machine-incline-bench-press",
+          "dumbbell-floor-press",
+          "close-grip-barbell-bench-press",
+          "leg-over-floor-press",
+          "alternating-floor-press",
+          "push-up-wide"
+        ],
+        [
+          "push-ups-with-feet-on-an-exercise-ball",
+          "push-up-wide"
+        ],
+        [
+          "push-up-wide",
+          "push-up-to-side-plank",
+          "pushups"
+        ]
+      ]
+    },
+    "lateral": {
+      "trained": [
+        [
+          "side-lateral-raise",
+          "cable-seated-lateral-raise",
+          "seated-side-lateral-raise",
+          "alternating-deltoid-raise"
+        ],
+        [
+          "lateral-raise-with-bands"
+        ]
+      ]
+    },
+    "lunge": {
+      "novice": [
+        [
+          "leg-extensions",
+          "dumbbell-rear-lunge",
+          "dumbbell-lunges"
+        ],
+        [
+          "bodyweight-walking-lunge"
+        ]
+      ],
+      "trained": [
+        [
+          "dumbbell-lunges",
+          "barbell-lunge",
+          "dumbbell-rear-lunge",
+          "split-squat-with-dumbbells",
+          "lunge-pass-through",
+          "leg-extensions",
+          "bodyweight-walking-lunge"
+        ],
+        [
+          "bodyweight-walking-lunge"
+        ]
+      ]
+    },
+    "press": {
+      "compound": true,
+      "novice": [
+        [
+          "dumbbell-shoulder-press",
+          "machine-shoulder-military-press",
+          "standing-dumbbell-press",
+          "cable-shoulder-press",
+          "kettlebell-arnold-press",
+          "kettlebell-seated-press",
+          "leverage-shoulder-press",
+          "alternating-cable-shoulder-press",
+          "alternating-kettlebell-press"
+        ],
+        [
+          "standing-military-press"
+        ],
+        [
+          "shoulder-press-with-bands"
+        ]
+      ],
+      "trained": [
+        [
+          "standing-military-press",
+          "dumbbell-shoulder-press",
+          "machine-shoulder-military-press",
+          "standing-dumbbell-press",
+          "cable-shoulder-press",
+          "two-arm-kettlebell-military-press",
+          "kettlebell-arnold-press",
+          "leverage-shoulder-press",
+          "alternating-cable-shoulder-press",
+          "alternating-kettlebell-press"
+        ],
+        [
+          "shoulder-press-with-bands"
+        ]
+      ]
+    },
+    "pulldown": {
+      "compound": true,
+      "novice": [
+        [
+          "wide-grip-lat-pulldown",
+          "v-bar-pulldown",
+          "leverage-high-row",
+          "underhand-cable-pulldowns",
+          "cable-incline-pushdown"
+        ],
+        [
+          "bent-over-two-dumbbell-row-with-palms-in",
+          "two-arm-kettlebell-row",
+          "alternating-kettlebell-row"
+        ],
+        [
+          "reverse-grip-bent-over-rows"
+        ],
+        [
+          "back-flyes-with-bands",
+          "band-pull-apart"
+        ]
+      ],
+      "pull": true,
+      "trained": [
+        [
+          "pullups",
+          "wide-grip-lat-pulldown",
+          "chin-up",
+          "v-bar-pulldown",
+          "underhand-cable-pulldowns",
+          "leverage-high-row",
+          "cable-incline-pushdown"
+        ],
+        [
+          "bent-over-two-dumbbell-row-with-palms-in",
+          "reverse-grip-bent-over-rows",
+          "alternating-kettlebell-row",
+          "one-arm-kettlebell-row"
+        ],
+        [
+          "back-flyes-with-bands",
+          "band-pull-apart"
+        ]
+      ]
+    },
+    "push": {
+      "compound": true,
+      "novice": [
+        [
+          "machine-bench-press",
+          "dumbbell-bench-press",
+          "cable-chest-press",
+          "dumbbell-floor-press",
+          "one-arm-kettlebell-floor-press",
+          "leverage-chest-press",
+          "incline-push-up"
+        ],
+        [
+          "barbell-bench-press-medium-grip"
+        ],
+        [
+          "incline-push-up",
+          "incline-push-up-wide"
+        ]
+      ],
+      "trained": [
+        [
+          "barbell-bench-press-medium-grip",
+          "dumbbell-bench-press",
+          "machine-bench-press",
+          "cable-chest-press",
+          "leverage-chest-press",
+          "dumbbell-floor-press",
+          "one-arm-kettlebell-floor-press",
+          "alternating-floor-press",
+          "close-grip-barbell-bench-press",
+          "standing-cable-chest-press",
+          "pushups"
+        ],
+        [
+          "push-ups-with-feet-on-an-exercise-ball",
+          "pushups"
+        ],
+        [
+          "pushups",
+          "push-up-to-side-plank",
+          "push-up-wide"
+        ]
+      ]
+    },
+    "quad": {
+      "novice": [
+        [
+          "leg-extensions",
+          "dumbbell-rear-lunge",
+          "dumbbell-lunges"
+        ],
+        [
+          "bodyweight-walking-lunge"
+        ]
+      ],
+      "trained": [
+        [
+          "leg-extensions",
+          "dumbbell-rear-lunge",
+          "barbell-lunge",
+          "lunge-pass-through",
+          "bodyweight-walking-lunge"
+        ],
+        [
+          "bodyweight-walking-lunge"
+        ]
+      ]
+    },
+    "reardelt": {
+      "novice": [
+        [
+          "reverse-machine-flyes",
+          "face-pull",
+          "seated-bent-over-rear-delt-raise"
+        ],
+        [
+          "band-pull-apart",
+          "back-flyes-with-bands"
+        ]
+      ],
+      "trained": [
+        [
+          "face-pull",
+          "reverse-machine-flyes",
+          "seated-bent-over-rear-delt-raise",
+          "cable-rear-delt-fly",
+          "barbell-rear-delt-row"
+        ],
+        [
+          "band-pull-apart",
+          "back-flyes-with-bands"
+        ]
+      ]
+    },
+    "row": {
+      "compound": true,
+      "novice": [
+        [
+          "seated-cable-rows",
+          "leverage-iso-row",
+          "one-arm-dumbbell-row",
+          "bent-over-two-dumbbell-row",
+          "bent-over-two-dumbbell-row-with-palms-in",
+          "one-arm-kettlebell-row",
+          "two-arm-kettlebell-row",
+          "alternating-kettlebell-row",
+          "leverage-high-row",
+          "seated-one-arm-cable-pulley-rows"
+        ],
+        [
+          "bent-over-barbell-row",
+          "reverse-grip-bent-over-rows"
+        ],
+        [
+          "band-pull-apart",
+          "back-flyes-with-bands"
+        ],
+        [
+          "superman"
+        ]
+      ],
+      "pull": true,
+      "trained": [
+        [
+          "bent-over-barbell-row",
+          "seated-cable-rows",
+          "one-arm-dumbbell-row",
+          "leverage-iso-row",
+          "bent-over-two-dumbbell-row",
+          "bent-over-two-dumbbell-row-with-palms-in",
+          "two-arm-kettlebell-row",
+          "one-arm-kettlebell-row",
+          "alternating-kettlebell-row",
+          "reverse-grip-bent-over-rows",
+          "leverage-high-row",
+          "seated-one-arm-cable-pulley-rows"
+        ],
+        [
+          "band-pull-apart",
+          "back-flyes-with-bands"
+        ],
+        [
+          "superman"
+        ]
+      ]
+    },
+    "shrug": {
+      "trained": [
+        [
+          "dumbbell-shrug",
+          "barbell-shrug",
+          "cable-shrugs",
+          "leverage-shrug"
+        ]
+      ]
+    },
+    "squat": {
+      "compound": true,
+      "novice": [
+        [
+          "leg-press",
+          "goblet-squat",
+          "dumbbell-squat",
+          "plie-dumbbell-squat",
+          "cable-deadlifts"
+        ],
+        [
+          "barbell-squat"
+        ],
+        [
+          "squats-with-bands"
+        ],
+        [
+          "bodyweight-squat"
+        ]
+      ],
+      "trained": [
+        [
+          "barbell-squat",
+          "front-barbell-squat",
+          "leg-press",
+          "hack-squat",
+          "front-squats-with-two-kettlebells",
+          "dumbbell-squat",
+          "goblet-squat",
+          "plie-dumbbell-squat",
+          "cable-deadlifts"
+        ],
+        [
+          "squats-with-bands"
+        ],
+        [
+          "bodyweight-squat",
+          "freehand-jump-squat"
+        ]
+      ]
+    },
+    "triceps": {
+      "novice": [
+        [
+          "triceps-pushdown",
+          "machine-triceps-extension",
+          "standing-dumbbell-triceps-extension",
+          "tricep-dumbbell-kickback"
+        ],
+        [
+          "speed-band-overhead-triceps"
+        ],
+        [
+          "incline-push-up-close-grip"
+        ]
+      ],
+      "trained": [
+        [
+          "triceps-pushdown",
+          "ez-bar-skullcrusher",
+          "standing-dumbbell-triceps-extension",
+          "triceps-overhead-extension-with-rope",
+          "machine-triceps-extension",
+          "tricep-dumbbell-kickback",
+          "standing-overhead-barbell-triceps-extension"
+        ],
+        [
+          "speed-band-overhead-triceps"
+        ],
+        [
+          "push-ups-close-triceps-position"
+        ]
+      ]
+    }
+  },
+  "splits": {
+    "2": {
+      "simple": [
+        {
+          "day": "fullBodyA"
+        },
+        {
+          "day": "fullBodyB"
+        }
+      ]
+    },
+    "3": {
+      "simple": [
+        {
+          "day": "fullBodyA"
+        },
+        {
+          "day": "fullBodyB"
+        },
+        {
+          "day": "fullBodyC"
+        }
+      ]
+    },
+    "4": {
+      "simple": [
+        {
+          "day": "upperA"
+        },
+        {
+          "day": "lowerA"
+        },
+        {
+          "day": "upperB"
+        },
+        {
+          "day": "lowerB"
+        }
+      ]
+    },
+    "5": {
+      "simple": [
+        {
+          "day": "upperA"
+        },
+        {
+          "day": "lowerA"
+        },
+        {
+          "as": "Full body",
+          "day": "fullBodyC"
+        },
+        {
+          "day": "upperB"
+        },
+        {
+          "day": "lowerB"
+        }
+      ],
+      "trained": [
+        {
+          "as": "Push",
+          "day": "pushA"
+        },
+        {
+          "as": "Pull",
+          "day": "pullA"
+        },
+        {
+          "as": "Legs",
+          "day": "lowerA"
+        },
+        {
+          "as": "Upper",
+          "day": "upperB"
+        },
+        {
+          "as": "Lower",
+          "day": "lowerB"
+        }
+      ]
+    },
+    "6": {
+      "simple": [
+        {
+          "day": "upperA"
+        },
+        {
+          "day": "lowerA"
+        },
+        {
+          "day": "upperB"
+        },
+        {
+          "day": "lowerB"
+        },
+        {
+          "day": "upperC"
+        },
+        {
+          "day": "lowerC"
+        }
+      ],
+      "trained": [
+        {
+          "day": "pushA"
+        },
+        {
+          "day": "pullA"
+        },
+        {
+          "day": "legsA"
+        },
+        {
+          "day": "pushB"
+        },
+        {
+          "day": "pullB"
+        },
+        {
+          "day": "legsB"
+        }
+      ]
+    }
+  }
+}
