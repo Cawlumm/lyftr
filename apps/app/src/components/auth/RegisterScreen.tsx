@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Linking, Platform, Text, View } from 'react-native'
 import { AuthScaffold } from '../AuthScaffold'
 import { Checkbox, PasswordRule, linkProps } from '../ui'
-import { IconInput, AuthError, AuthLink, Footer } from '../authui'
+import { AuthField, AuthError, AuthLink, AuthPill, Footer } from '../authui'
 import { Button } from '../ui/Button'
 import { ArrowRight } from '../ui/icons'
 import {
@@ -141,6 +141,11 @@ export function RegisterScreen() {
   }
 
   const shownError = localError || error
+  // What is wrong with one field is said under it; the rest above the button.
+  const serverCode = !localError && error ? apiErrorCode(error.cause) : undefined
+  const said = shownError ? uiMessage(shownError) : null
+  const emailError = localError?.key === 'auth.validation.emailInvalid' || serverCode === 'EMAIL_TAKEN' ? said : null
+  const inviteError = askInvite && (localError?.key === 'auth.validation.inviteRequired' || serverCode === 'INVITE_CODE_INVALID') ? said : null
 
   // A closed server explains itself instead of letting someone fill in three fields and
   // meet a 403 on submit. The server choice stays: they may just be pointed at the wrong server.
@@ -173,7 +178,7 @@ export function RegisterScreen() {
       subtitle={t(closed ? 'auth.closed.notice' : 'auth.register.subtitleNative')}
     >
       {[
-        serverFirst || closed ? server : null,
+        serverFirst && !closed ? server : null,
         closed ? (
           <Fragment key="closed">
             <Text
@@ -187,30 +192,26 @@ export function RegisterScreen() {
             >
               {t('auth.register.closedBody')}
             </Text>
-            <Footer>
-              <AuthLink href="/login">{t('auth.register.backToSignIn')}</AuthLink>
-            </Footer>
           </Fragment>
         ) : urlStep ? (
           // No credential field while there is no server for it to go to.
           <Footer key="step">{haveAccount}</Footer>
         ) : (
           <Fragment key="form">
-            <IconInput
+            <AuthField
               id="email"
               label={t('auth.field.email')}
-              icon="mail"
               value={email}
               onChangeText={onChange(setEmail)}
+              error={emailError}
               keyboardType="email-address"
               // Browser autofill tokens, as the Vite page had; native keeps its defaults.
               autoComplete={Platform.OS === 'web' ? 'email' : undefined}
               placeholder={t('auth.field.emailPlaceholder')}
             />
-            <IconInput
+            <AuthField
               id="password"
               label={t('auth.field.password')}
-              icon="lock"
               password
               value={password}
               onChangeText={onChange(setPassword)}
@@ -219,10 +220,9 @@ export function RegisterScreen() {
             <View className="gap-1.5 mt-2">
               <PasswordRule state={rules.length}>{lengthRuleLabel(password)}</PasswordRule>
             </View>
-            <IconInput
+            <AuthField
               id="password-confirm"
               label={t('auth.field.confirmPassword')}
-              icon="lock"
               password
               value={passwordConfirm}
               onChangeText={onChange(setPasswordConfirm)}
@@ -233,12 +233,12 @@ export function RegisterScreen() {
               <PasswordRule state={rules.match}>{matchRuleLabel(rules.match)}</PasswordRule>
             </View>
             {askInvite ? (
-              <IconInput
+              <AuthField
                 id="invite-code"
                 label={t('auth.field.inviteCode')}
-                icon="key"
                 value={inviteCode}
                 onChangeText={onChange(setInviteCode)}
+                error={inviteError}
                 autoComplete="off"
                 // With an agreement still to tick, Done only puts the keyboard away, which uncovers it.
                 returnKeyType={terms ? 'done' : 'go'}
@@ -256,14 +256,19 @@ export function RegisterScreen() {
                 </Checkbox>
               </View>
             ) : null}
-            {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
+            {said && !emailError && !inviteError ? <AuthError message={said} /> : null}
             <View style={{ marginTop: 26 }}>
               <Button size="pill" title={t('auth.register.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.register.submit')} disabled={!rules.ready} trailingIcon={ArrowRight} />
             </View>
             {haveAccount}
           </Fragment>
         ),
-        serverFirst || closed ? null : server,
+        serverFirst && !closed ? null : server,
+        closed ? (
+          <View key="back" style={{ paddingTop: 28 }}>
+            <AuthPill href="/login">{t('auth.register.backToSignIn')}</AuthPill>
+          </View>
+        ) : null,
       ]}
     </AuthScaffold>
   )

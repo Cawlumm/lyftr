@@ -78,6 +78,7 @@ func runDeleteAccount(args []string) int {
 	fmt.Printf("  %-16s %d\n", "weight logs", d.WeightLogs)
 	fmt.Printf("  %-16s %d\n", "programs", d.Programs)
 	fmt.Printf("  %-16s %d\n", "saved foods", d.SavedFoods)
+	fmt.Printf("  %-16s %d\n", "own foods", d.OwnFoods)
 	fmt.Printf("  %-16s %d\n", "active sessions", d.ActiveSessions)
 	fmt.Printf("  %-16s %d\n", "custom exercises", d.CustomExercises)
 	fmt.Println("This cannot be undone. Catalog exercises are shared and are not affected.")

@@ -136,18 +136,22 @@ type ExportTrackingOverride struct {
 }
 
 type ExportSettings struct {
-	WeightUnit    string   `json:"weight_unit"`
-	CalorieTarget int      `json:"calorie_target"`
-	ProteinTarget int      `json:"protein_target"`
-	CarbTarget    int      `json:"carb_target"`
-	FatTarget     int      `json:"fat_target"`
-	Timezone      string   `json:"timezone"`
-	DisplayName   string   `json:"display_name"`
-	OnboardedAt   *string  `json:"onboarded_at"`
-	Goal          string   `json:"goal"`
-	DaysPerWeek   int      `json:"days_per_week"`
-	Experience    string   `json:"experience"`
-	Equipment     []string `json:"equipment"`
+	WeightUnit    string          `json:"weight_unit"`
+	CalorieTarget int             `json:"calorie_target"`
+	ProteinTarget int             `json:"protein_target"`
+	CarbTarget    int             `json:"carb_target"`
+	FatTarget     int             `json:"fat_target"`
+	Timezone      string          `json:"timezone"`
+	DisplayName   string          `json:"display_name"`
+	OnboardedAt   *string         `json:"onboarded_at"`
+	Goal          string          `json:"goal"`
+	DaysPerWeek   int             `json:"days_per_week"`
+	Experience    string          `json:"experience"`
+	Equipment     []string        `json:"equipment"`
+	PlatesLbs     models.PlateSet `json:"plates_lbs"`
+	PlatesKg      models.PlateSet `json:"plates_kg"`
+	FoodHidden    bool            `json:"food_hidden"`
+	LessMotion    bool            `json:"less_motion"`
 }
 
 // ExportMeta is what the caller knows that the database does not.
@@ -171,6 +175,7 @@ var ExportTableKeys = map[string]string{
 	"weight_logs":       "weight_logs",
 	"food_logs":         "food_logs",
 	"saved_foods":       "saved_foods",
+	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
 
 	"exercise_tracking_overrides": "tracking_overrides",
@@ -308,6 +313,9 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.array("saved_foods", s.flatRows("saved_foods", uid))
 		},
+		func() error {
+			return d.array("own_foods", s.flatRows("own_foods", uid))
+		},
 		d.close,
 	}
 	for _, step := range steps {
@@ -327,7 +335,8 @@ func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
 		return ExportSettings{}, err
 	}
 	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName,
-		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment}, nil
+		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment,
+		st.PlatesLbs, st.PlatesKg, st.FoodHidden, st.LessMotion}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are
@@ -637,7 +646,7 @@ func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) erro
 }
 
 func (s *ExportStore) loadProgram(p *ExportProgram) error {
-	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index, id`, p.ID)
+	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index, id`, p.ID)
 	if err != nil {
 		return err
 	}
@@ -666,7 +675,7 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 		FROM program_exercises pe
 		JOIN exercises e ON e.id = pe.exercise_id
 		LEFT JOIN program_sets ps ON ps.program_exercise_id = pe.id
-		WHERE pe.program_id = ?
+		WHERE pe.program_id = ? AND `+liveProgramExercise+`
 		ORDER BY pe.program_day_id, pe.order_index, pe.id, ps.set_number, ps.id`, p.ID)
 	if err != nil {
 		return err

@@ -40,6 +40,15 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"data_import":            true,
 		"workout_client_id":      true,
 		"log_client_id":          true,
+		"program_edits":          true,
+		"training_progress":      true,
+		"usual_food":             true,
+		"workout_edits":          true,
+		"synced_preferences":     true,
+		"best_sets":              true,
+		"exercise_yours":         true,
+		"workout_summaries":      true,
+		"program_rounds":         true,
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
 	if config.C.InviteCode != "" {

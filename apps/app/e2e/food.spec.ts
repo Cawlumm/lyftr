@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { API_BASE as API } from './config'
+import { mealRow, openMeal } from './foodHelpers'
 
 // The food flows ported from web/e2e/food.spec.ts (C27). The Vite app lived at /food; the
 // Expo app's routes are /nutrition and /nutrition/log (/food/* redirects, see the last test).
@@ -22,14 +23,13 @@ type Row = { id: number; name: string }
 let authToken: string
 let seedFoodIds: number[] = []
 
-const SEARCH = 'Search food…'
+const SEARCH = 'Food, brand or calories'
 const searchBox = (page: Page) => page.getByPlaceholder(SEARCH).locator('visible=true')
-// The row is a link whose accessible name is the food's name (the text sits beside it, not in it).
-const diaryRow = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).locator('visible=true')
+// A food of an open meal: the name and the amount, the calories at the end.
+const diaryRow = (page: Page, name: string) => page.getByTestId('food-entry').filter({ hasText: name }).locator('visible=true')
 const stubSearch = (page: Page, data: unknown[] = []) =>
   page.route('**/api/v1/food/search**', (route) => route.fulfill({ json: { data } }))
-const manualEntry = (page: Page) => page.getByText(/manually/).locator('visible=true')
-const logButton = (page: Page) => page.getByRole('button', { name: 'Log food', exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).locator('visible=true')
 const isDiary = (u: URL) => u.pathname === '/nutrition'
 
 async function createLog(page: Page, name: string, meal: string, kcal = 100) {
@@ -73,122 +73,96 @@ test.describe('Food', () => {
     await expect(page.getByRole('main')).toBeVisible()
   })
 
-  // --- Diary --------------------------------------------------------------------------
+  // --- The day ------------------------------------------------------------------------
 
-  test('renders the Nutrition heading and a meal tag for each seeded meal', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Nutrition', exact: true })).toBeVisible()
-    // Meals share one list on this screen (a tag per row) rather than four sections.
-    for (const meal of ['breakfast', 'lunch', 'snacks']) {
+  test('each meal stands once, with what was in it, and opens where it stands', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+    for (const meal of ['breakfast', 'lunch', 'snacks'] as const) {
+      await expect(mealRow(page, meal).getByText(new RegExp(`${SEED_PREFIX}-${meal}`))).toBeVisible()
+      await expect(diaryRow(page, `${SEED_PREFIX}-${meal}`)).toHaveCount(0)
+      await openMeal(page, meal)
       await expect(diaryRow(page, `${SEED_PREFIX}-${meal}`)).toBeVisible()
     }
-    for (const label of ['Breakfast', 'Lunch', 'Snacks']) {
-      await expect(page.getByText(label, { exact: true }).locator('visible=true').first()).toBeVisible()
+  })
+
+  test('the day before has none of today, and only it has a way on', async ({ page }) => {
+    await expect(mealRow(page, 'breakfast').getByText(new RegExp(SEED_PREFIX))).toBeVisible()
+    await expect(button(page, 'Next day')).toHaveCount(0)
+    await button(page, 'Previous day').click()
+    await expect(page.getByRole('heading', { name: 'Yesterday' })).toBeVisible()
+    await expect(page.getByText(`${SEED_PREFIX}-breakfast`).locator('visible=true').and(page.getByTestId('food-entry'))).toHaveCount(0)
+    await button(page, 'Next day').click()
+    await expect(mealRow(page, 'breakfast').getByText(new RegExp(SEED_PREFIX))).toBeVisible()
+  })
+
+  test('over time is behind the number: a bowl for each day, and longer ranges', async ({ page }) => {
+    await page.getByTestId('day-figure').click()
+    await page.getByRole('dialog').getByText('Food over time').click()
+    await expect(page.getByRole('heading', { name: /kcal a day/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /nothing written down/ }).first()).toBeVisible()
+    for (const range of ['Month', '3 months', '2 weeks']) {
+      await button(page, range).click()
+      await expect(button(page, range)).toHaveAttribute('aria-pressed', 'true')
     }
   })
 
-  test('shows the Today label and the seeded entries', async ({ page }) => {
-    await expect(page.getByText('Today', { exact: true }).locator('visible=true')).toBeVisible()
-    await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
-    await expect(diaryRow(page, `${SEED_PREFIX}-lunch`)).toBeVisible()
+  test('the targets are changed from the number too', async ({ page }) => {
+    await page.getByTestId('day-figure').click()
+    await page.getByRole('dialog').getByText('Change targets').click()
+    await expect(page.getByRole('dialog').getByText('Targets for a day')).toBeVisible()
   })
 
-  test('the totals card shows the calorie and macro labels', async ({ page }) => {
-    await expect(page.getByText('Calories', { exact: true }).locator('visible=true')).toBeVisible()
-    // Each ring's caption reads "60g Protein / 150g", so match the word, not the whole text.
-    for (const macro of ['Protein', 'Carbs', 'Fat']) {
-      await expect(page.getByText(macro).locator('visible=true').first()).toBeVisible()
-    }
-  })
-
-  test('previous day shows Yesterday, next returns to Today', async ({ page }) => {
-    const label = (text: string) => page.getByText(text, { exact: true }).locator('visible=true')
-    await expect(label('Today')).toBeVisible()
-    await page.getByRole('button', { name: 'Previous day' }).locator('visible=true').click()
-    await expect(label('Yesterday')).toBeVisible()
-    await page.getByRole('button', { name: 'Next day' }).locator('visible=true').click()
-    await expect(label('Today')).toBeVisible()
-  })
-
-  test('Next day is disabled on today', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Next day' }).locator('visible=true')).toBeDisabled()
-  })
-
-  test('seeded entries are absent on a previous date', async ({ page }) => {
-    // Wait for today's rows first so the in-flight fetch cannot land after the click.
-    await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
-    await page.getByRole('button', { name: 'Previous day' }).locator('visible=true').click()
-    await expect(page.getByText('Yesterday', { exact: true }).locator('visible=true')).toBeVisible()
-    await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toHaveCount(0)
-  })
-
-  test('Macro history renders with a period selector and a chart', async ({ page }) => {
-    await page.getByRole('button', { name: 'Trends', exact: true }).locator('visible=true').click()
-    await expect(page.getByText('Macro history', { exact: true }).locator('visible=true')).toBeVisible()
-    for (const period of ['7d', '30d', '90d']) {
-      const btn = page.getByRole('button', { name: period, exact: true }).locator('visible=true')
-      await btn.click()
-      // The segment's pressed state is the deterministic signal the switch registered.
-      await expect(btn).toHaveAttribute('aria-pressed', 'true')
-    }
-  })
-
-  test('the history chart renders for an account with data, not the empty state', async ({ page }) => {
-    // Today's seed is in the window, so the chart (an img role with the card's title) shows.
-    await page.getByRole('button', { name: 'Trends', exact: true }).locator('visible=true').click()
-    await expect(page.getByRole('img', { name: 'Macro history' })).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByText(/No data yet/)).toHaveCount(0)
-  })
-
-  test('the Log food header button opens the log flow', async ({ page }) => {
-    await page.getByRole('button', { name: /log food/i }).locator('visible=true').first().click()
+  test('Add food opens the adding page', async ({ page }) => {
+    await button(page, 'Add food').click()
     await expect(page).toHaveURL(/\/nutrition\/log/)
   })
 
   // --- Log flow -----------------------------------------------------------------------
 
   // @mobile: logging food is a core on-phone action, smoked at phone viewport.
-  test('manual entry: log food and see it on the diary', { tag: '@mobile' }, async ({ page }) => {
+  test('write down a food: it is on the day, and kept under Mine', { tag: '@mobile' }, async ({ page }) => {
     const name = `E2ELog-${Date.now()}`
     await stubSearch(page)
     await page.goto(`/nutrition/log?meal=breakfast&date=${today}`)
-    await expect(searchBox(page)).toBeVisible()
-
-    // Typing switches to the Search tab on its own.
     await searchBox(page).fill(name)
-    await expect(page.getByText(`No results for "${name}"`)).toBeVisible()
-    await manualEntry(page).click()
-
-    await logButton(page).click()
+    await button(page, new RegExp(`Write down .${name}`)).click()
+    await page.getByLabel('Calories').fill('410')
+    await button(page, 'Add 410 kcal').click()
     await page.waitForURL(isDiary)
+    await openMeal(page, 'breakfast')
     await expect(diaryRow(page, name)).toBeVisible()
-  })
 
-  test('quick-add: typing a number offers a quick-add row', async ({ page }) => {
-    await stubSearch(page)
     await page.goto('/nutrition/log')
-    await searchBox(page).fill('500')
-    await page.getByText('Quick add 500 kcal').click()
-    await expect(logButton(page)).toBeVisible()
-    await expect(page.getByText('500').first()).toBeVisible()
+    await button(page, /^All your food/).click()
+    await button(page, 'Mine').click()
+    await expect(page.getByText(name, { exact: true })).toBeVisible()
   })
 
-  // @mobile: the touch stepper (+/- taps) on a phone viewport.
-  test('servings stepper scales macros in the detail phase', { tag: '@mobile' }, async ({ page }) => {
-    await stubSearch(page, [{ name: 'Test Rice', calories: 200, protein: 4, carbs: 45, fat: 1, fiber: 1, serving_size: '1 cup', source: 'off' }])
-    await page.goto('/nutrition/log')
-    await searchBox(page).fill('rice')
-    await page.getByText('Test Rice').click()
-    await expect(page.getByText('200').first()).toBeVisible()
-
-    // The stepper moves by 0.5, so two taps reach 2 servings = 400 kcal.
-    await page.getByRole('button', { name: 'Increase servings' }).click()
-    await page.getByRole('button', { name: 'Increase servings' }).click()
-    await expect(page.getByText('400').first()).toBeVisible()
+  test('a typed number is added in one tap, and Undo takes it away', async ({ page }) => {
+    await page.goto(`/nutrition/log?meal=dinner&date=${today}`)
+    await searchBox(page).fill('437')
+    await button(page, /Add 437 kcal/).click()
+    await page.waitForURL(isDiary)
+    await openMeal(page, 'dinner')
+    await expect(diaryRow(page, '437 kcal')).toBeVisible()
+    await button(page, 'Undo').click()
+    await expect(diaryRow(page, '437 kcal')).toHaveCount(0)
   })
 
-  // #171: OpenFoodFacts has only per-100ml figures for many oils and the amount field used
-  // to floor at 0.5, so the least anyone could log was 50 ml. Drives the whole path: a hit
-  // re-read through the product endpoint, then an amount typed in the pack's own unit.
+  test('several foods in a row, then Done', { tag: '@mobile' }, async ({ page }) => {
+    const names = [`E2ETray-a-${Date.now()}`, `E2ETray-b-${Date.now()}`]
+    await stubSearch(page, names.map((name) => ({ name, calories: 100, protein: 1, carbs: 2, fat: 3, fiber: 0, serving_size: '1 cup', source: 'saved' })))
+    await page.goto(`/nutrition/log?meal=lunch&date=${today}`)
+    await searchBox(page).fill('tray')
+    for (const name of names) await button(page, `Take ${name}`).click()
+    await button(page, 'Done, 200 kcal added').click()
+    await page.waitForURL(isDiary)
+    await openMeal(page, 'lunch')
+    for (const name of names) await expect(diaryRow(page, name)).toBeVisible()
+  })
+
+  // #171: the search index has only per-100ml figures for many oils. A packet is read again in
+  // full before it is taken, then the amount is typed in the pack's own unit.
   test('logs a tablespoon of oil, not half of 100 ml', { tag: '@mobile' }, async ({ page }) => {
     const hit = {
       name: 'Olive Oil', brand: 'Thrive Market', calories: 800, protein: 0, carbs: 0,
@@ -199,171 +173,65 @@ test.describe('Food', () => {
     await page.route('**/api/v1/food/barcode/**', (route) => route.fulfill({
       json: { data: { ...hit, calories: 120, fat: 14, serving_size: '1 Tbsp (15 ml)', serving_quantity: 15 } },
     }))
-
     await page.goto('/nutrition/log')
     await searchBox(page).fill('olive oil')
-    // Exact: the empty state while the search is in flight contains the query too.
     await page.getByText('Olive Oil', { exact: true }).click()
 
-    const amount = page.getByLabel('Amount in ml')
+    await button(page, /Type it$/).click()
+    const amount = page.getByLabel('Amount, ml')
     await expect(amount).toHaveValue('15')
-    await expect(page.getByText('120').first()).toBeVisible()
-
+    await button(page, /^120 kcal/).click()
+    await expect(page.getByText('120', { exact: true })).toBeVisible()
     await amount.fill('5')
-    await expect(page.getByText('40').first()).toBeVisible()
+    await expect(page.getByText('40', { exact: true })).toBeVisible()
     await expect(page.getByText(/0\.33 servings/)).toBeVisible()
   })
 
-  // @mobile: the touch chip selector that sets the entry's meal.
-  test('the meal selector in the detail phase updates the active meal', { tag: '@mobile' }, async ({ page }) => {
-    await stubSearch(page)
-    await page.goto('/nutrition/log?meal=breakfast')
-    await searchBox(page).fill('test')
-    await manualEntry(page).click()
-
-    const breakfast = page.getByRole('button', { name: 'Breakfast', exact: true })
-    const dinner = page.getByRole('button', { name: 'Dinner', exact: true })
-    await expect(breakfast).toHaveAttribute('aria-pressed', 'true')
-    await dinner.click()
-    await expect(dinner).toHaveAttribute('aria-pressed', 'true')
-    await expect(breakfast).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  // --- Search -------------------------------------------------------------------------
-
-  test('search results display from the mocked API', async ({ page }) => {
-    await stubSearch(page, [{ name: 'Mocked Banana', calories: 89, protein: 1, carbs: 23, fat: 0, fiber: 3, serving_size: '1 medium', source: 'off' }])
-    await page.goto('/nutrition/log')
-    await searchBox(page).fill('banana')
-    await expect(page.getByText('Mocked Banana')).toBeVisible()
-  })
-
-  test('selecting a search result goes to the detail phase', async ({ page }) => {
-    await stubSearch(page, [{ name: 'Test Apple', calories: 95, protein: 0, carbs: 25, fat: 0, fiber: 4, serving_size: '1 medium', source: 'off' }])
-    await page.goto('/nutrition/log')
-    await searchBox(page).fill('apple')
-    await page.getByText('Test Apple').click()
-    await expect(logButton(page)).toBeVisible()
-    await expect(page.getByText('95').first()).toBeVisible()
-  })
-
-  test('a 429 from search shows the rate-limit warning', async ({ page }) => {
+  test('too many searches say so, and writing it down still works', async ({ page }) => {
     await page.route('**/api/v1/food/search**', (route) => route.fulfill({ status: 429, body: 'Too Many Requests' }))
     await page.goto('/nutrition/log')
     await searchBox(page).fill('pizza')
-    await expect(page.getByText(/too many requests/i)).toBeVisible()
+    await expect(page.getByText('Too many searches just now')).toBeVisible()
+    await button(page, 'Write').click()
+    await expect(page.getByText('Your own food')).toBeVisible()
   })
 
-  // --- Edit ---------------------------------------------------------------------------
-
-  test('edit mode: ?edit= pre-fills the entry and offers Save changes', async ({ page }) => {
-    await page.goto(`/nutrition/log?edit=${seedFoodIds[0]}`)
-    await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
-    await expect(page.getByText(`${SEED_PREFIX}-breakfast`)).toBeVisible()
-  })
-
-  test('edit mode: saving returns to the diary', async ({ page }) => {
+  test('?edit= opens the entry in its sheet over the day, and Save keeps it', async ({ page }) => {
     const row = await createLog(page, `E2EEdit-${Date.now()}`, 'dinner', 200)
     await page.goto(`/nutrition/log?edit=${row.id}`)
-    await page.getByRole('button', { name: 'Save changes' }).click()
     await page.waitForURL(isDiary)
-    await expect(page.getByRole('heading', { name: 'Nutrition', exact: true })).toBeVisible()
+    await button(page, 'Save').click()
+    await expect(page.getByText('Entry updated')).toBeVisible()
+    await openMeal(page, 'dinner')
+    await expect(diaryRow(page, row.name)).toBeVisible()
   })
 
-  // --- Delete -------------------------------------------------------------------------
-
-  const openDelete = async (page: Page, name: string) => {
-    await page.getByRole('button', { name: `${name} options` }).locator('visible=true').click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
-  }
-
-  test('delete: the confirm dialog can be cancelled and keeps the entry', async ({ page }) => {
-    const name = `${SEED_PREFIX}-snacks`
-    await expect(diaryRow(page, name)).toBeVisible()
-    await openDelete(page, name)
-
-    const confirm = page.getByRole('dialog')
-    await expect(confirm.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
-    await confirm.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(diaryRow(page, name)).toBeVisible()
-  })
-
-  test('delete: confirming removes the entry, and it stays gone after a reload', async ({ page }) => {
+  test('the bin removes an entry at once, and it stays gone after a reload', async ({ page }) => {
     const row = await createLog(page, `E2ELog-del-${Date.now()}`, 'snacks')
     await page.reload()
-    await expect(diaryRow(page, row.name)).toBeVisible()
-
-    await openDelete(page, row.name)
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await openMeal(page, 'snacks')
+    await diaryRow(page, row.name).click()
+    await button(page, 'Delete entry').click()
     await expect(diaryRow(page, row.name)).toHaveCount(0)
-
     await page.reload()
+    await openMeal(page, 'snacks')
+    await openMeal(page, 'breakfast')
     await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
     await expect(diaryRow(page, row.name)).toHaveCount(0)
   })
 
-  // --- Favorites ----------------------------------------------------------------------
-
-  const openFavorites = async (page: Page) => {
+  // Favouriting is not a side effect of logging, and unstarring reaches the server (#115).
+  test('a star in the amount sheet favorites without logging, and unstars', async ({ page }) => {
     await page.goto('/nutrition/log')
-    await page.getByRole('button', { name: 'Favorites', exact: true }).locator('visible=true').click()
-  }
-
-  test('the Favorites tab shows the seeded saved food', async ({ page }) => {
-    await openFavorites(page)
-    await expect(page.getByText(`${SEED_PREFIX}-saved`).first()).toBeVisible()
-  })
-
-  // Favouriting is not a side effect of logging: the star acts on its own, from the detail
-  // view, without the food ever being logged.
-  test('starring from the detail view favourites without logging', async ({ page }) => {
-    const savedName = `E2ESave-${Date.now()}`
-    await stubSearch(page)
-    await page.goto('/nutrition/log')
-    await searchBox(page).fill(savedName)
-    await expect(page.getByText(`No results for "${savedName}"`)).toBeVisible()
-    await manualEntry(page).click()
-
-    await page.getByRole('button', { name: `Add ${savedName} to favorites` }).click()
-    await expect(page.getByRole('button', { name: `Remove ${savedName} from favorites` })).toBeVisible()
-
-    await openFavorites(page)
-    await expect(page.getByText(savedName)).toBeVisible()
-
-    // And it was never logged: the diary has no entry for it.
+    await button(page, /^All your food/).click()
+    await page.getByText(`${SEED_PREFIX}-saved`, { exact: true }).click()
+    await button(page, `Remove ${SEED_PREFIX}-saved from favorites`).click()
+    await expect(button(page, `Add ${SEED_PREFIX}-saved to favorites`)).toBeVisible()
+    await button(page, `Add ${SEED_PREFIX}-saved to favorites`).click()
+    await expect(button(page, `Remove ${SEED_PREFIX}-saved from favorites`)).toBeVisible()
     await page.goto('/nutrition')
-    await expect(diaryRow(page, `${SEED_PREFIX}-breakfast`)).toBeVisible()
-    await expect(page.getByText(savedName)).toHaveCount(0)
-  })
-
-  // #115: the delete endpoint and client method existed but nothing called them. Makes its
-  // own row so the other Favorites tests keep the shared seed.
-  test('unstarring removes it from Favorites, on the server too', async ({ page, request }) => {
-    const name = `E2EDelete-${Date.now()}`
-    const created = await request.post(`${API}/food/saved`, {
-      headers: { Authorization: `Bearer ${authToken}` },
-      data: { name, calories: 120, protein: 10, carbs: 12, fat: 4, serving_size: '1 cup' },
-    })
-    expect(created.ok()).toBeTruthy()
-
-    await openFavorites(page)
-    await expect(page.getByText(name)).toBeVisible()
-    // One click, no confirmation sheet in between.
-    await page.getByRole('button', { name: `Remove ${name} from favorites` }).click()
-    await expect(page.getByText(name)).toHaveCount(0)
-
-    // The row vanishing only proves local state; a reload proves the DELETE reached the server.
-    await page.reload()
-    await page.getByRole('button', { name: 'Favorites', exact: true }).locator('visible=true').click()
-    await expect(page.getByText(`${SEED_PREFIX}-saved`).first()).toBeVisible()
-    await expect(page.getByText(name)).toHaveCount(0)
-  })
-
-  test('selecting from Favorites goes to the detail phase', async ({ page }) => {
-    await openFavorites(page)
-    await page.getByText(`${SEED_PREFIX}-saved`).first().click()
-    await expect(logButton(page)).toBeVisible()
+    await expect(mealRow(page, 'breakfast')).toBeVisible()
+    await expect(page.getByTestId(/^meal-/).getByText(`${SEED_PREFIX}-saved`)).toHaveCount(0)
   })
 
   // --- Barcode scanner ----------------------------------------------------------------
@@ -387,7 +255,7 @@ test.describe('Food', () => {
       await expect(page.getByRole('button', { name: 'Close scanner' })).toBeVisible()
       // The fake-device flags are Chromium's, set on that project only; WebKit (the mobile project) has no camera to
       // grant, so it shows the permission panel instead of the live view.
-      if (browserName === 'chromium') await expect(page.getByText('Point at a barcode')).toBeVisible()
+      if (browserName === 'chromium') await expect(page.getByText('Point at a barcode').or(page.getByText('May Lyftr use the camera?'))).toBeVisible()
     })
 
     test('Close scanner returns to the search phase', { tag: '@mobile' }, async ({ page }) => {

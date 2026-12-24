@@ -210,6 +210,12 @@ func (s *WorkoutStore) Update(uid, id int64, req models.CreateWorkoutRequest, lo
 			}
 		}
 		// Children replaced wholesale; sets cascade-delete with their workout_exercise.
+		// A set added on its own must stay gone to a late retry once this replaces the rows.
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO deleted_log_client_ids (user_id, client_id)
+			SELECT ?, s.client_id FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
+			WHERE we.workout_id = ? AND s.client_id IS NOT NULL`, uid, id); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`DELETE FROM workout_exercises WHERE workout_id = ?`, id); err != nil {
 			return err
 		}
@@ -300,7 +306,7 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string, instruction
 	trackCols, trackJoin := ResolvedTrackingTypeSQL(workoutOwnerSQL)
 	rows, err := s.db.Query(
 		`SELECT we.id, we.workout_id, we.exercise_id, we.order_index, we.notes, we.rest_seconds, we.superset_group,
-		        `+localizedName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
+		        `+localizedName+`, `+catalogName+`, `+localizedInstructions+`, e.muscle_group, e.category, e.equipment, e.image_url, e.image_url_end, e.owner_user_id IS NOT NULL, COALESCE(e.photo_id, ''),
 		        `+trackCols+`
 		 FROM workout_exercises we
 		 JOIN exercises e ON e.id = we.exercise_id`+join+trackJoin+`
@@ -314,11 +320,11 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string, instruction
 	for rows.Next() {
 		var we models.WorkoutExercise
 		var group sql.NullInt64
-		var instructionsRaw string
+		var instructionsRaw, imageEnd string
 		if err := rows.Scan(
 			&we.ID, &we.WorkoutID, &we.ExerciseID, &we.OrderIndex, &we.Notes, &we.RestSeconds, &group,
-			&we.Exercise.Name, &instructionsRaw, &we.Exercise.MuscleGroup, &we.Exercise.Category,
-			&we.Exercise.Equipment, &we.Exercise.ImageURL, &we.Exercise.IsCustom, &we.Exercise.PhotoID,
+			&we.Exercise.Name, &we.Exercise.CatalogName, &instructionsRaw, &we.Exercise.MuscleGroup, &we.Exercise.Category,
+			&we.Exercise.Equipment, &we.Exercise.ImageURL, &imageEnd, &we.Exercise.IsCustom, &we.Exercise.PhotoID,
 			&we.Exercise.TrackingType, &we.Exercise.TrackingTypeOverridden,
 		); err != nil {
 			rows.Close()
@@ -328,6 +334,7 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string, instruction
 		we.Exercise.ID = we.ExerciseID
 		if instructions {
 			json.Unmarshal([]byte(instructionsRaw), &we.Exercise.Instructions)
+			we.Exercise.ImageURLEnd = imageEnd
 		}
 		exercises = append(exercises, we)
 	}
@@ -349,7 +356,7 @@ func (s *WorkoutStore) loadExercises(workoutID int64, locale string, instruction
 
 func (s *WorkoutStore) loadSets(workoutExerciseID int64) ([]models.Set, error) {
 	rows, err := s.db.Query(
-		`SELECT id, workout_exercise_id, set_number, reps, weight, duration, distance, rpe, is_warmup
+		`SELECT id, workout_exercise_id, set_number, reps, weight, duration, distance, rpe, is_warmup, COALESCE(client_id, '')
 		 FROM sets WHERE workout_exercise_id = ? ORDER BY set_number`,
 		workoutExerciseID,
 	)
@@ -360,7 +367,7 @@ func (s *WorkoutStore) loadSets(workoutExerciseID int64) ([]models.Set, error) {
 	var sets []models.Set
 	for rows.Next() {
 		var st models.Set
-		if err := rows.Scan(&st.ID, &st.WorkoutExerciseID, &st.SetNumber, &st.Reps, &st.Weight, &st.Duration, &st.Distance, &st.RPE, &st.IsWarmup); err != nil {
+		if err := rows.Scan(&st.ID, &st.WorkoutExerciseID, &st.SetNumber, &st.Reps, &st.Weight, &st.Duration, &st.Distance, &st.RPE, &st.IsWarmup, &st.ClientID); err != nil {
 			return nil, err
 		}
 		sets = append(sets, st)
@@ -383,9 +390,7 @@ func (s *WorkoutStore) CountOnLocalDay(uid int64, day string) (int, error) {
 	// normalizes to UTC before storing (normalizeLoggedAt, plus the boot-time
 	// normalizeUTCTimestamps for older rows).
 	err := s.db.QueryRow(
-		`SELECT COUNT(*) FROM workouts
-		 WHERE user_id = ?
-		   AND date(substr(started_at, 1, 19), CAST(COALESCE(tz_offset_minutes, 0) AS TEXT) || ' minutes') = ?`,
+		`SELECT COUNT(*) FROM workouts w WHERE w.user_id = ? AND `+ownDay+` = ?`,
 		uid, day,
 	).Scan(&n)
 	return n, err

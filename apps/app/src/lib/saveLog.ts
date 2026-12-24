@@ -1,4 +1,4 @@
-import { dayToInstant, uuidV4, type FoodOutboxEntry, type LogOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
+import { dayToInstant, foodInstant, utcOffsetMinutes, uuidV4, type FoodOutboxEntry, type LogOutboxEntry, type WeightOutboxEntry } from '@lyftr/shared'
 import { useAuthStore, useLogOutbox, useServerStore } from './lyftr'
 import { runQueuedSave, type QueuedSave } from './queuedSave'
 
@@ -33,8 +33,12 @@ async function save(entry: LogOutboxEntry, replaces?: string): Promise<QueuedSav
   return saved
 }
 
-export async function saveWeightLog({ weight, notes, day, replaces }: Common & { weight: number; notes?: string }) {
-  const { client_id, fields } = base(day)
+/** `at` keeps the time of an entry that is being put back. */
+export async function saveWeightLog({ weight, notes, day, replaces, at }: Common & { weight: number; notes?: string; at?: string }) {
+  const made = base(day)
+  const { client_id } = made
+  // Today's weigh-in keeps the real time, which "this morning" and "at 7:10" are read from.
+  const fields = { ...made.fields, logged_at: at ?? foodInstant(day) }
   const entry: WeightOutboxEntry = {
     ...queued(),
     kind: 'weight.log',
@@ -45,14 +49,21 @@ export async function saveWeightLog({ weight, notes, day, replaces }: Common & {
   return save(entry, replaces)
 }
 
-export async function saveFoodLog({ food, meal, day, replaces }: Common & { food: Record<string, any>; meal: string }) {
+export async function saveFoodLog({ food, meal, day, replaces, at: eaten }: Common & {
+  food: Record<string, any>; meal: string
+  /** When it was eaten, for an entry written again (Undo of a removal). */
+  at?: string
+}) {
   const { client_id, fields } = base(day)
+  // The time of day too, and the offset it was taken at, frozen with the rest.
+  const logged_at = eaten ?? foodInstant(day)
+  const at = { ...fields, logged_at, tz_offset_minutes: utcOffsetMinutes(logged_at) }
   const entry: FoodOutboxEntry = {
     ...queued(),
     kind: 'food.log',
     client_id,
     ...identity(),
-    payload: { ...food, meal, ...fields } as FoodOutboxEntry['payload'],
+    payload: { name: food.name, ...food, meal, ...at },
   }
   return save(entry, replaces)
 }

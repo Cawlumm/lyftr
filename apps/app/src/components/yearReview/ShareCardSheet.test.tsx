@@ -12,6 +12,8 @@ jest.mock('./shareImage', () => ({
   canShareImageFiles: jest.fn(),
 }))
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
+// The pictures' addresses on web, which a test has none of.
+jest.mock('expo-asset', () => ({ Asset: { fromModule: () => ({ uri: 'picture.webp' }) } }))
 // The platform Switch has no role in the test renderer; the rest of Toggle (haptic, theme) is not under test.
 jest.mock('../ui/Toggle', () => {
   const { Pressable } = jest.requireActual('react-native')
@@ -38,7 +40,7 @@ const review = {
 } as unknown as YearReview
 
 const sheet = (over: Partial<Parameters<typeof ShareCardSheet>[0]> = {}) => (
-  <ShareCardSheet open onClose={jest.fn()} kind="total" review={review} name="Alex" weightUnit="lbs" {...over} />
+  <ShareCardSheet open onClose={jest.fn()} review={review} name="Alex" weightUnit="lbs" {...over} />
 )
 
 const os = Platform.OS
@@ -58,7 +60,7 @@ describe('ShareCardSheet', () => {
   it('labels the preview for assistive tech', async () => {
     Platform.OS = 'android'
     await render(sheet())
-    expect(screen.getByLabelText('Preview of the Total lifted card')).toBeTruthy()
+    expect(screen.getByLabelText('Preview of the picture of your year')).toBeTruthy()
   })
 
   it('offers only Share on native, and hands the captured image to the OS', async () => {
@@ -66,8 +68,8 @@ describe('ShareCardSheet', () => {
     await render(sheet())
     expect(screen.queryByText('Save image')).toBeNull()
     await fireEvent.press(screen.getByText('Share…'))
-    expect(mocked.prepareCardImage).toHaveBeenCalledWith(expect.anything(), { year: 2026, kind: 'total' })
-    expect(mocked.shareCardImage).toHaveBeenCalledWith(IMAGE, { dialogTitle: 'Share this card' })
+    expect(mocked.prepareCardImage).toHaveBeenCalledWith(expect.anything(), { year: 2026, kind: 'summary', width: 1080, height: 1920 })
+    expect(mocked.shareCardImage).toHaveBeenCalledWith(IMAGE, { dialogTitle: 'Share your year' })
   })
 
   it('on iOS closes the sheet first and presents the OS sheet once it is gone', async () => {
@@ -108,17 +110,11 @@ describe('ShareCardSheet', () => {
 
   it('lets the name be switched off, and hides the switch when there is no name', async () => {
     Platform.OS = 'android'
-    const { rerender } = await render(sheet({ kind: 'summary' }))
+    const { rerender } = await render(sheet())
     expect(screen.getByRole('switch', { name: 'Show my name', checked: true })).toBeTruthy()
     await fireEvent.press(screen.getByRole('switch', { name: 'Show my name' }))
     expect(screen.getByRole('switch', { name: 'Show my name', checked: false })).toBeTruthy()
-    await rerender(sheet({ kind: 'summary', name: null }))
-    expect(screen.queryByRole('switch')).toBeNull()
-  })
-
-  it('offers the name switch only on cards that draw a name', async () => {
-    Platform.OS = 'android'
-    await render(sheet({ kind: 'total' }))
+    await rerender(sheet({ name: null }))
     expect(screen.queryByRole('switch')).toBeNull()
   })
 })

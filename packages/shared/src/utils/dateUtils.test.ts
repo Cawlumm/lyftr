@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, upcomingDayLabel, addDays, weekdayOf, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
+import { dateToDay, todayStr, daysAgoStr, dayToInstant, foodInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, upcomingDayLabel, addDays, weekdayOf, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
 import { i18n } from '../i18n'
 
 
@@ -280,6 +280,7 @@ describe('display format names', () => {
   const day = '2026-10-10'
   const en: Record<DateFormatName, string> = {
     monthDay: 'Oct 10',
+    monthDayLong: 'October 10',
     monthDayYear: 'Oct 10, 2026',
     numericMonthDay: '10/10',
     weekdayDate: 'Saturday, October 10, 2026',
@@ -367,14 +368,14 @@ describe('days ahead', () => {
 })
 
 describe('defaultWorkoutName', () => {
-  it('is "Workout — " and the short date', () => {
-    expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Workout — Oct 10')
+  it('is "Workout " and the short date', () => {
+    expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Workout Oct 10')
   })
 
   it('is Spanish in es', async () => {
     await i18n.changeLanguage('es')
     try {
-      expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Entrenamiento — 10 oct')
+      expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Entrenamiento del 10 oct')
     } finally {
       await i18n.changeLanguage('en')
     }
@@ -455,5 +456,21 @@ describe('formatDayInYear — a past day says its year unless it is this one', (
   it('reads an unknown day as unknown', () => {
     expect(formatDayInYear('')).toBe(UNKNOWN_DAY)
     expect(otherYear('nope')).toBe('')
+  })
+})
+
+describe('foodInstant', () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-06-15T13:37:21.500Z')))
+  afterEach(() => jest.useRealTimers())
+
+  it('is the real time for today and noon for another day', () => {
+    expect(foodInstant(todayStr())).toBe('2026-06-15T13:37:21.500Z')
+    expect(foodInstant('2026-06-10')).toBe(dayToInstant('2026-06-10'))
+  })
+
+  it('leaves an entry where it is until its day changes, then keeps its clock', () => {
+    const was = { logged_at: '2026-06-08T07:15:00.000Z', day: '2026-06-09' }
+    expect(foodInstant('2026-06-09', was)).toBe(was.logged_at)
+    expect(foodInstant('2026-06-10', was)).toBe(dayToInstant('2026-06-10', was.logged_at))
   })
 })

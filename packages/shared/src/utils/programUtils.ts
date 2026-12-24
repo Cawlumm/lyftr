@@ -24,11 +24,17 @@ export const dayLabel = (day: ProgramDay, idx: number): string =>
 export const isDayStartable = (day: ProgramDay | undefined): day is ProgramDay =>
   !!day && !day.is_rest_day && (day.exercises ?? []).length > 0
 
-// Display name for a session started from a specific program day: the plain
-// program name for a single-day program (nothing to disambiguate), or
-// "Program — Day Label" once there's more than one day to distinguish between.
+// The name a session started from a program day is saved under: the day's, or the program's when it
+// has only the one day.
 export const sessionNameForDay = (program: Program, day: ProgramDay): string =>
-  (program.days?.length ?? 0) > 1 ? `${program.name} — ${dayLabel(day, day.order_index)}` : program.name
+  (program.days?.length ?? 0) > 1 ? dayLabel(day, day.order_index) : program.name
+
+// A workout's name as it is shown. Ones saved before had the program in front ("Push Pull Legs —
+// Push A"): they read as the day. What is stored stays as it is.
+export const workoutTitle = (workout: { name: string; program_id?: number | null }): string => {
+  const at = workout.program_id ? workout.name.indexOf(' — ') : -1
+  return at < 0 ? workout.name : workout.name.slice(at + 3)
+}
 
 // The workout day after `day` in the cycle, wrapping, the way the server picks the due day: rest
 // days and days without exercises are passed over. Undefined when there is no other.
@@ -44,8 +50,7 @@ export function sessionPlan(program: Program, day: ProgramDay): SessionPlan {
   return { day_name: dayLabel(day, day.order_index), next_day_name: next ? dayLabel(next, next.order_index) : null }
 }
 
-// What a running workout is called on screen: the plan's own name for the day ("Full body A"). The
-// saved name keeps the program in front, which is what tells two programs' days apart in a history.
+// What a running workout is called on screen: the plan's own name for the day ("Full body A").
 export const sessionTitle = (session: Pick<ActiveSession, 'name' | 'plan'>): string => session.plan?.day_name || session.name
 
 // Flattened, so the auto-progression review banner surfaces a suggestion no matter
@@ -53,13 +58,6 @@ export const sessionTitle = (session: Pick<ActiveSession, 'name' | 'plan'>): str
 // lands).
 export const allExercises = (program: Program): ProgramExercise[] =>
   (program.days ?? []).flatMap((d) => d.exercises ?? [])
-
-// Whether any day in a list has at least one exercise on a workout (non-rest)
-// day — the "is there anything to actually run" check the create/edit-program
-// forms use before letting the user submit. Structural rather than typed to
-// ProgramDay so it also accepts the day/exercise editors' local draft shape.
-export const hasWorkoutExercises = (days: { is_rest_day: boolean; exercises: unknown[] }[]): boolean =>
-  days.some((d) => !d.is_rest_day && d.exercises.length > 0)
 
 export const programExerciseCount = (program: Program): number => allExercises(program).length
 

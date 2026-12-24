@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { Image, Platform, StyleSheet, View } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { usePathname } from 'expo-router'
 import { MASCOT_MOTION as M } from '../../theme/lyftrMotion'
 import { useBreakpoint } from '../../lib/useBreakpoint'
@@ -147,7 +147,11 @@ export function MascotStage({ children }: { children: ReactNode }) {
   )
 }
 
-/** Marks the square his picture fills on a screen. Put `ref` on it and `style` on the picture. */
+/**
+ * Marks the square his picture fills on a screen. Put `ref` on it and `style` on the picture. `landed`
+ * goes from 0 to 1 once he stands there, for a home that then shows him in another pose: it is 0
+ * again as soon as he sets off.
+ */
 export function useMascotHome(id: HomeId, opacity = 1, leaving?: Place['leave']) {
   const { reduced } = useMotion()
   const stage = useMascotStage()
@@ -168,5 +172,12 @@ export function useMascotHome(id: HomeId, opacity = 1, leaving?: Place['leave'])
     }
   }, [register, id, opacity, expected, leaving])
   const style = useAnimatedStyle(() => ({ opacity: bound?.value === id || expected.value ? 0 : opacity }))
-  return { ref, style }
+  const landed = useSharedValue(from !== null && from !== id && !reduced ? 0 : 1)
+  useAnimatedReaction(
+    () => (bound ? bound.value !== '' : false) || expected.value,
+    (away) => {
+      landed.value = away ? 0 : reduced ? 1 : withTiming(1, { duration: M.swapMs })
+    },
+  )
+  return { ref, style, landed }
 }

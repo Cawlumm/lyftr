@@ -5,8 +5,10 @@ import { moveItem, remapIndex } from '../utils/reorder'
 import { linkWithNext, normaliseSupersets, unlinkFromNext } from '../utils/supersets'
 import { isSetLogged, setInputs, trackingTypeOf, type TrackingType } from '../utils/trackingType'
 import { MAX_DURATION_SECONDS } from '../utils/duration'
-import { normaliseRpe } from '../utils/workoutSets'
+import { nextOpenExercise, normaliseRpe } from '../utils/workoutSets'
 import { uuidV4 } from '../utils/uuid'
+import { addedSet, type LastTimes } from '../utils/lastSets'
+import { swapInSession } from '../utils/swapExercise'
 import { utcOffsetMinutes } from '../utils/dateUtils'
 
 // Same keys as the web app's localStorage — a future web migration to @lyftr/shared
@@ -42,11 +44,40 @@ export type SetUpdateField = 'actual_reps' | 'actual_weight' | 'duration' | 'dis
 const elapsedSeconds = (startedAt: number, base = 0, now = Date.now()) =>
   Math.min(MAX_DURATION_SECONDS, Math.max(0, base) + Math.max(0, Math.round((now - startedAt) / 1000)))
 
-export type GymPhase = 'overview' | 'exercise-info' | 'exercise'
+// Weights closer than this are the same weight: half the finest step either unit shows.
+const SAME_LBS = 0.05
+const sameNumber = (a: number, b: number) => Math.abs(a - b) < SAME_LBS
+// An empty weight stands for its target, so two empty sets are alike only if their targets are.
+const sameLoad = (a: types.ActiveSessionSet, b: types.ActiveSessionSet) =>
+  sameNumber(a.actual_weight, b.actual_weight) && (a.actual_weight > 0 || sameNumber(a.target_weight, b.target_weight))
+
+const loggedIds = (session: types.ActiveSession): string[] => (Array.isArray(session.logged) ? session.logged : [])
+
+function findLogged(exercises: types.ActiveSessionExercise[], logId: string): { exIdx: number; setIdx: number } | null {
+  for (let exIdx = 0; exIdx < exercises.length; exIdx++) {
+    const setIdx = exercises[exIdx].sets.findIndex((s) => s.completed && s.log_id === logId)
+    if (setIdx >= 0) return { exIdx, setIdx }
+  }
+  return null
+}
+
+// The rest that was on when a set was ticked, kept in case that tick is taken back.
+interface EndedRest { restingLogId: string; durationSec: number; endsAt: number | null; pausedMs: number | null }
+
+export type GymPhase = 'exercise-info' | 'exercise'
 
 type GymUiState = { phase: GymPhase; exIdx: number; setIdx: number }
 
-const DEFAULT_GYM_UI: GymUiState = { phase: 'overview', exIdx: 0, setIdx: 0 }
+// The longest a held grip's numbers go unwritten.
+const HELD_SAVE_MS = 1000
+
+const DEFAULT_GYM_UI: GymUiState = { phase: 'exercise', exIdx: 0, setIdx: 0 }
+
+// Where the gym screen opens: the first exercise with a set still to do.
+const openingAt = (session: types.ActiveSession | null): GymUiState => {
+  const i = nextOpenExercise(session?.exercises ?? [])
+  return i > 0 ? { ...DEFAULT_GYM_UI, exIdx: i } : DEFAULT_GYM_UI
+}
 
 // Persisted state is not trusted input. The old hydrate wrapped only JSON.parse, which
 // catches `{{{not json` and nothing else -- so any VALID json of the wrong shape parsed
@@ -116,20 +147,21 @@ function parseSession(raw: string | null): { session: types.ActiveSession; minte
   return { session, minted: !hadId }
 }
 
-function parseGymUi(raw: string | null): GymUiState {
-  if (!raw) return DEFAULT_GYM_UI
+function parseGymUi(raw: string | null): GymUiState | null {
+  if (!raw) return null
   let val: unknown
   try {
     val = JSON.parse(raw)
   } catch {
-    return DEFAULT_GYM_UI
+    return null
   }
-  if (!isRecord(val)) return DEFAULT_GYM_UI
+  if (!isRecord(val)) return null
   const phase = val.phase
-  const known = phase === 'overview' || phase === 'exercise-info' || phase === 'exercise'
+  // Saved on the overview this version no longer has: the caller picks the place.
+  if (phase === 'overview') return null
   const idx = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0)
   return {
-    phase: known ? phase : DEFAULT_GYM_UI.phase,
+    phase: phase === 'exercise-info' ? phase : 'exercise',
     // A non-finite index indexes past the array and reads undefined downstream.
     exIdx: idx(val.exIdx),
     setIdx: idx(val.setIdx),
@@ -151,7 +183,12 @@ export interface WorkoutSessionStore {
   startSession: (name: string, exercises: types.ActiveSessionExercise[], programId?: number, programDayId?: number, plan?: types.SessionPlan) => void
   restoreSession: (session: types.ActiveSession) => void
   updateSet: (exIdx: number, setIdx: number, field: SetUpdateField, val: number) => void
+  /** True while a grip is held: its changes are saved at most once a second, and on release. */
+  holdSaves: (on: boolean) => void
   completeSet: (exIdx: number, setIdx: number) => void
+  // Takes back the last ticked set, wherever it now is, with the rest that tick ended. Returns
+  // where that set is, or null when there was nothing to take back (or it has been removed).
+  undoLast: () => { exIdx: number; setIdx: number; restored?: boolean } | null
   // The set options menu. Neither renumbers or reorders: set_number stays positional.
   setWarmup: (exIdx: number, setIdx: number, on: boolean) => void
   // undefined clears; the value is clamped to 0..10 and rounded to a half step.
@@ -161,21 +198,27 @@ export interface WorkoutSessionStore {
   startSetTimer: (exIdx: number, setIdx: number) => void
   stopSetTimer: (exIdx: number, setIdx: number) => void
   updateExerciseNotes: (exIdx: number, notes: string) => void
+  /** The person goes on with a workout that was offered an earlier end (leftOpenEnd). */
+  keepGoing: () => void
   // A tracking type changed on the exercise's page: every row of that exercise in the running
   // session takes it, so the inputs follow. Logged values stay; a stopwatch on a set that no
   // longer has a time field is dropped, since nothing could stop it.
   setExerciseTrackingType: (exerciseId: number, trackingType: string) => void
-  // The how-to a session started without: a listed program carries it for the due day only. Only
-  // exercises that have none take it.
-  fillInstructions: (steps: ReadonlyMap<number, string[]>) => void
+  // The how-to a session started without (steps and the movement's end picture): a listed program
+  // carries it for the due day only. Only what an exercise lacks is taken.
+  fillInstructions: (steps: ReadonlyMap<number, string[]>, endPictures?: ReadonlyMap<number, string>) => void
   addSet: (exIdx: number) => void
   removeSet: (exIdx: number, setIdx: number) => void
   addExercise: (ex: types.ActiveSessionExercise) => void
-  removeExercise: (exIdx: number) => void
+  /** Returns the Undo: the exercise back where it stood, its superset with it. */
+  removeExercise: (exIdx: number) => (() => void) | undefined
+  // Another exercise for the sets still to do (swapInSession). Returns its row, or null.
+  swapExercise: (exIdx: number, exercise: types.Exercise) => number | null
   moveExercise: (from: number, to: number) => void
   linkWithNext: (exIdx: number) => void
   unlinkFromNext: (exIdx: number) => void
-  buildPayload: () => any
+  /** `endedAt` (epoch ms) is when the workout ended, where that is not now. */
+  buildPayload: (endedAt?: number) => any
   cancelSession: () => void
   // The one place that decides whose session is in the slot: the signed-in account's, or none.
   // Another account's goes to the parked list and comes back when its owner signs in again.
@@ -216,12 +259,21 @@ export interface WorkoutSessionDeps {
   // Who is training, as known right now: workouts finished (null when not known) and the experience
   // they gave (undefined when settings have not been read). Kept on the session from its start.
   lifter?: () => { finished: number | null; experience: string | undefined }
+  // "Last time" as held right now, for the row "Add set" appends.
+  lastTimes?: () => LastTimes
 }
 
 export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessionDeps = {}) {
   // Fire-and-forget persistence: actions keep the web's synchronous signatures, and
   // Zustand state is the read model — storage is only the crash/relaunch backup.
+  // While a grip is held the numbers change several times a second: they are written at most once a
+  // second, and when it is let go.
+  let holding = false
+  let wroteAt = 0
+  let unwritten = false
   const saveLocal = (session: types.ActiveSession | null) => {
+    wroteAt = Date.now()
+    unwritten = false
     if (session) void storage.set(WORKOUT_SESSION_KEY, JSON.stringify(session))
     else void storage.remove(WORKOUT_SESSION_KEY)
   }
@@ -230,6 +282,14 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
   }
 
   let ownerChain: Promise<void> = Promise.resolve()
+
+  // Which sets a run of weight changes carries along. Chosen at the first change and kept while
+  // nothing else touches that exercise's sets (`sets` is the array the last change left), so
+  // typing 1, 18, 185 does not pick up a set that happens to be 18 on the way.
+  let carry: { sets: types.ActiveSessionSet[]; setIdx: number; followers: number[] } | null = null
+
+  // Memory only, like the rest timer itself. Keyed by the log_id of the tick that ended the rest.
+  const endedRests = new Map<string, EndedRest>()
 
   return create<WorkoutSessionStore>((set, get) => ({
     session: null,
@@ -247,7 +307,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       ])
       const parsed = parseSession(sessionRaw)
       const session = parsed?.session ?? null
-      const gym = parseGymUi(gymRaw)
+      const gym = parseGymUi(gymRaw) ?? openingAt(session)
       // An unreadable session is dropped from storage too, so the next boot is clean
       // rather than re-parsing the same corrupt value forever.
       if (sessionRaw && !session) void storage.remove(WORKOUT_SESSION_KEY)
@@ -255,7 +315,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       else if (session && parsed?.minted) saveLocal(session)
       // Deliberately does NOT touch rest-timer fields (ephemeral) or gymOpen (the
       // user decides per-launch whether the gym sheet is expanded).
-      set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
+      // How to was for reading then: the app comes back on the plate. Minimising keeps it, as nothing
+      // is read again.
+      set({ session, gymPhase: 'exercise', gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx, isHydrated: true })
       await get().syncOwner()
     },
 
@@ -273,7 +335,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       const outgoing = current && !mineInSlot ? current : null
       // Before any await: no render may show the other account's workout.
       if (outgoing) {
-        set({ session: null, gymOpen: false, gymPhase: 'overview', gymExIdx: 0, gymSetIdx: 0, ...CLEARED_REST })
+        set({ session: null, gymOpen: false, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0, ...CLEARED_REST })
       }
       const writeParked = (list: types.ActiveSession[]) =>
         list.length ? storage.set(PARKED_SESSIONS_KEY, JSON.stringify(list)) : storage.remove(PARKED_SESSIONS_KEY)
@@ -361,7 +423,9 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         ...(owner && { owner }),
       }
       saveLocal(session)
-      set({ session })
+      const gym = openingAt(session)
+      saveGymUi(gym)
+      set({ session, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx })
     },
 
     // Put a previously-captured session back verbatim (preserves started_at + logged
@@ -373,21 +437,38 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       if (owner && snapshot.owner && !sameOwner(snapshot.owner, owner)) return
       const session = owner ? { ...snapshot, owner } : snapshot
       saveLocal(session)
-      set({ session })
+      // Brought back from nothing, it opens where there is still something to do.
+      const gym = get().session ? null : openingAt(session)
+      set({ session, ...(gym && { gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx }) })
     },
 
     updateSet: (exIdx, setIdx, field, val) => {
       const session = get().session
-      if (!session) return
-      const exercises = session.exercises.map((ex, i) =>
-        i !== exIdx ? ex : {
-          ...ex,
-          sets: ex.sets.map((s, j) => j === setIdx ? { ...s, [field]: val } : s),
-        }
-      )
-      const updated = { ...session, exercises }
-      saveLocal(updated)
+      const row = session?.exercises[exIdx]
+      const changed = row?.sets[setIdx]
+      if (!session || !row || !changed) return
+      // A new working weight is also for the sets still to come that had the same one. Reps are
+      // about this set only, and so is a correction to a set already done.
+      const carries = field === 'actual_weight' && setInputs(trackingTypeOf(row.exercise)).weight
+        && !changed.completed && !changed.is_warmup
+      const sameRun = carry?.sets === row.sets
+      const followers = !carries ? []
+        : sameRun && carry!.setIdx === setIdx ? carry!.followers
+          : row.sets.flatMap((s, j) => (j > setIdx && !s.completed && !s.is_warmup && sameLoad(s, changed) ? [j] : []))
+      const sets = row.sets.map((s, j) => (j === setIdx || followers.includes(j) ? { ...s, [field]: val } : s))
+      if (carries) carry = { sets, setIdx, followers }
+      // Reps or time changed in between: the run of weight changes goes on.
+      else if (sameRun && field !== 'actual_weight') carry = { ...carry!, sets }
+      const updated = { ...session, exercises: session.exercises.map((ex, i) => (i === exIdx ? { ...ex, sets } : ex)) }
+      if (holding && Date.now() - wroteAt < HELD_SAVE_MS) unwritten = true
+      else saveLocal(updated)
       set({ session: updated })
+    },
+
+    holdSaves: (on) => {
+      holding = on
+      if (on) wroteAt = Date.now()
+      else if (unwritten) saveLocal(get().session)
     },
 
     setWarmup: (exIdx, setIdx, on) => {
@@ -424,11 +505,28 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       const session = get().session
       if (!session) return
       const now = Date.now()
-      const ticking = !session.exercises[exIdx]?.sets[setIdx]?.completed
+      const toggled = session.exercises[exIdx]?.sets[setIdx]
+      if (!toggled) return
+      const ticking = !toggled.completed
+      const logId = ticking ? uuidV4() : toggled.log_id
+      let logged = loggedIds(session).filter((id) => id !== logId)
+      if (ticking) {
+        logged = [...logged, logId!]
+        const { restExIdx, restSetIdx, restDurationSec, restEndsAt, restPausedRemainingMs } = get()
+        const restingLogId = restExIdx == null || restSetIdx == null ? undefined : session.exercises[restExIdx]?.sets[restSetIdx]?.log_id
+        if (restingLogId && restDurationSec != null) {
+          endedRests.set(logId!, { restingLogId, durationSec: restDurationSec, endsAt: restEndsAt, pausedMs: restPausedRemainingMs })
+        }
+      } else if (logId) endedRests.delete(logId)
       const exercises = session.exercises.map((ex, i) => ({
         ...ex,
         sets: ex.sets.map((s, j) => {
           const target = i === exIdx && j === setIdx
+          if (target) {
+            const { log_id: _old, ...unlogged } = s
+            const { done_at: _was, ...plain } = unlogged
+            s = ticking ? { ...plain, log_id: logId, done_at: now } : plain
+          }
           // Ticking a set stops every running stopwatch, each writing its own elapsed time: a stale
           // one on another set must not leave rest disabled. The ticked set is also completed.
           if (ticking && s.timer_started_at != null) {
@@ -438,9 +536,75 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
           return target ? { ...s, completed: !s.completed } : s
         }),
       }))
-      const updated = { ...session, exercises }
+      const updated = { ...session, exercises, logged }
       saveLocal(updated)
       set({ session: updated })
+    },
+
+    undoLast: () => {
+      const session = get().session
+      const logged = session ? loggedIds(session) : []
+      const logId = logged[logged.length - 1]
+      if (!session || !logId) return null
+      const gone = session.removed?.find((r) => r.id === logId)
+      if (gone) {
+        const rest = { ...session, logged: logged.slice(0, -1), removed: session.removed!.filter((r) => r !== gone) }
+        const exIdx = session.exercises[gone.exIdx]?.exercise_id === gone.exercise_id
+          ? gone.exIdx : session.exercises.findIndex((e) => e.exercise_id === gone.exercise_id)
+        // Its exercise has gone too: there is nowhere to put it, so the one before is what is undone.
+        if (exIdx < 0) {
+          set({ session: rest })
+          return get().undoLast()
+        }
+        const sets = [...session.exercises[exIdx].sets]
+        const setIdx = Math.min(gone.setIdx, sets.length)
+        sets.splice(setIdx, 0, gone.set)
+        const updated = { ...rest, exercises: session.exercises.map((ex, i) => (i !== exIdx ? ex : { ...ex, sets: sets.map((s, j) => ({ ...s, set_number: j + 1 })) })) }
+        saveLocal(updated)
+        const { restExIdx, restSetIdx } = get()
+        set({ session: updated, ...(restExIdx === exIdx && restSetIdx != null && restSetIdx >= setIdx && { restSetIdx: restSetIdx + 1 }) })
+        return { exIdx, setIdx, restored: true }
+      }
+      const at = findLogged(session.exercises, logId)
+      const ended = endedRests.get(logId)
+      endedRests.delete(logId)
+      const exercises = !at ? session.exercises : session.exercises.map((ex, i) =>
+        i !== at.exIdx ? ex : {
+          ...ex,
+          sets: ex.sets.map((s, j) => {
+            if (j !== at.setIdx) return s
+            const { log_id: _drop, done_at: _was, ...rest } = s
+            return { ...rest, completed: false }
+          }),
+        },
+      )
+      const updated = { ...session, exercises, logged: logged.slice(0, -1) }
+      saveLocal(updated)
+      // Its exercise has gone: nothing to take back there, so the one before is what is undone.
+      if (!at) {
+        set({ session: updated })
+        return get().undoLast()
+      }
+      const { restExIdx, restSetIdx, restEndsAt, restPausedRemainingMs } = get()
+      const resting = restEndsAt != null || restPausedRemainingMs != null
+      const ownRest = resting && restExIdx != null && restSetIdx != null && session.exercises[restExIdx]?.sets[restSetIdx]?.log_id === logId
+      // A rest that some other set started is still right: leave it running.
+      if (resting && !ownRest) {
+        set({ session: updated })
+        return at
+      }
+      const from = ended && findLogged(exercises, ended.restingLogId)
+      const left = !!ended && (ended.pausedMs != null || (ended.endsAt ?? 0) > Date.now())
+      const timing = exercises.some((ex) => ex.sets.some((s) => s.timer_started_at != null))
+      set({
+        session: updated,
+        ...CLEARED_REST,
+        ...(from && left && !timing && {
+          restEndsAt: ended.endsAt, restPausedRemainingMs: ended.pausedMs, restDurationSec: ended.durationSec,
+          restExIdx: from.exIdx, restSetIdx: from.setIdx,
+        }),
+      })
+      return at
     },
 
     startSetTimer: (exIdx, setIdx) => {
@@ -498,13 +662,27 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ session: updated })
     },
 
-    fillInstructions: (steps) => {
+    fillInstructions: (steps, endPictures) => {
       const session = get().session
       if (!session) return
-      const lacks = (ex: types.ActiveSessionExercise) => !ex.exercise.instructions?.length && !!steps.get(ex.exercise_id)?.length
-      if (!session.exercises.some(lacks)) return
-      const exercises = session.exercises.map((ex) => (lacks(ex) ? { ...ex, exercise: { ...ex.exercise, instructions: steps.get(ex.exercise_id) } } : ex))
+      let changed = false
+      const exercises = session.exercises.map((ex) => {
+        const instructions = ex.exercise.instructions?.length ? undefined : steps.get(ex.exercise_id)
+        const image_url_end = ex.exercise.image_url_end ? undefined : endPictures?.get(ex.exercise_id)
+        if (!instructions?.length && !image_url_end) return ex
+        changed = true
+        return { ...ex, exercise: { ...ex.exercise, ...(instructions?.length ? { instructions } : {}), ...(image_url_end ? { image_url_end } : {}) } }
+      })
+      if (!changed) return
       const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    keepGoing: () => {
+      const session = get().session
+      if (!session) return
+      const updated = { ...session, resumed_at: Date.now() }
       saveLocal(updated)
       set({ session: updated })
     },
@@ -534,19 +712,19 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         if (i !== exIdx) return ex
         // The next set starts from the last working set: a warm-up's lighter load is not the target.
         const last = [...ex.sets].reverse().find((s) => !s.is_warmup) ?? ex.sets[ex.sets.length - 1]
-        return {
-          ...ex,
-          sets: [...ex.sets, {
-            ...blankSessionSet(ex.sets.length + 1),
-            target_reps: last?.target_reps ?? 0,
-            target_weight: last?.target_weight ?? 0,
-            ...(last?.target_duration ? { target_duration: last.target_duration } : {}),
-            ...(last?.target_distance ? { target_distance: last.target_distance } : {}),
-            actual_reps: last?.actual_reps ?? 0,
-            actual_weight: last?.actual_weight ?? 0,
-            is_warmup: false,
-          }],
+        const copy: types.ActiveSessionSet = {
+          ...blankSessionSet(ex.sets.length + 1),
+          target_reps: last?.target_reps ?? 0,
+          target_weight: last?.target_weight ?? 0,
+          ...(last?.target_duration ? { target_duration: last.target_duration } : {}),
+          ...(last?.target_distance ? { target_distance: last.target_distance } : {}),
+          ...(last?.target_from_last ? { target_from_last: true } : {}),
+          actual_reps: last?.actual_reps ?? 0,
+          actual_weight: last?.actual_weight ?? 0,
+          is_warmup: false,
         }
+        const added = last && !last.is_warmup ? addedSet(session.exercises, i, last, copy, deps.lastTimes?.() ?? {}) : copy
+        return { ...ex, sets: [...ex.sets, added] }
       })
       const updated = { ...session, exercises }
       saveLocal(updated)
@@ -564,10 +742,21 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
         return { ...ex, sets: newSets }
       })
       const updated = { ...session, exercises }
+      const out = session.exercises[exIdx]?.sets[setIdx]
+      // Kept for Undo, done or not: typed numbers come back with it. A running stopwatch is stopped.
+      if (out) {
+        const id = uuidV4()
+        const { timer_started_at, ...stopped } = out
+        const kept = timer_started_at == null ? out : { ...stopped, duration: elapsedSeconds(timer_started_at, out.duration) }
+        updated.logged = [...loggedIds(session).filter((logId) => logId !== out.log_id), id]
+        updated.removed = [...(session.removed ?? []), { id, exercise_id: session.exercises[exIdx].exercise_id, exIdx, setIdx, set: kept }]
+      }
       saveLocal(updated)
-      // Removing a set shifts set indices, invalidating the positional restSetIdx — cancel
-      // the (ephemeral) rest rather than let it point at the wrong set.
-      set({ session: updated, ...CLEARED_REST })
+      // A running rest follows its set. It ends with that set, or with nothing left to rest for.
+      const { restExIdx, restSetIdx } = get()
+      const own = restExIdx === exIdx && restSetIdx != null
+      const over = (own && restSetIdx === setIdx) || nextOpenExercise(exercises) < 0
+      set({ session: updated, ...(over ? CLEARED_REST : own && restSetIdx > setIdx && { restSetIdx: restSetIdx - 1 }) })
     },
 
     addExercise: (ex) => {
@@ -581,11 +770,45 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
     removeExercise: (exIdx) => {
       const session = get().session
       if (!session) return
+      const gone = session.exercises[exIdx]
+      if (!gone) return
       const updated = { ...session, exercises: normaliseSupersets(session.exercises.filter((_, i) => i !== exIdx)) }
       saveLocal(updated)
       // filter() shifts exercise indices, invalidating the positional restExIdx — cancel
       // the (ephemeral) rest so it can't collapse controls on the wrong exercise.
       set({ session: updated, ...CLEARED_REST })
+      const groups = session.exercises.map((ex) => ex.superset_group)
+      const kept = session.exercises.filter((_, i) => i !== exIdx).map((ex) => ex.exercise_id).join()
+      return () => {
+        const now = get().session
+        if (!now || now.started_at !== session.started_at) return
+        const rows = [...now.exercises]
+        const at = Math.min(exIdx, rows.length)
+        // As it is now it keeps what was ticked since; its supersets come back while the others stand as they did.
+        const same = rows.map((ex) => ex.exercise_id).join() === kept
+        rows.splice(at, 0, gone)
+        const back = { ...now, exercises: normaliseSupersets(same ? rows.map((ex, i) => ({ ...ex, superset_group: groups[i] })) : rows) }
+        saveLocal(back)
+        set({ session: back, ...CLEARED_REST })
+      }
+    },
+
+    swapExercise: (exIdx, exercise) => {
+      const { session, restExIdx, restSetIdx } = get()
+      const swapped = session && swapInSession(session.exercises, exIdx, exercise, deps.lastTimes?.() ?? {})
+      if (!session || !swapped) return null
+      const updated = { ...session, exercises: swapped.exercises }
+      saveLocal(updated)
+      // A running rest follows its set, which may now stand in another row.
+      const resting = restExIdx == null || restSetIdx == null ? undefined : session.exercises[restExIdx]?.sets[restSetIdx]?.log_id
+      const to = resting ? findLogged(swapped.exercises, resting) : null
+      const gym: GymUiState = { phase: 'exercise', exIdx: swapped.at, setIdx: 0 }
+      saveGymUi(gym)
+      set({
+        session: updated, gymPhase: gym.phase, gymExIdx: gym.exIdx, gymSetIdx: gym.setIdx,
+        ...(to ? { restExIdx: to.exIdx, restSetIdx: to.setIdx } : CLEARED_REST),
+      })
+      return swapped.at
     },
 
     // Sets are nested in their exercise, so they travel with it. The positional indices
@@ -628,10 +851,10 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       set({ session: updated })
     },
 
-    buildPayload: () => {
+    buildPayload: (endedAt) => {
       const session = get().session
       if (!session) return null
-      const durationSec = Math.round((Date.now() - new Date(session.started_at).getTime()) / 1000)
+      const durationSec = Math.round(((endedAt ?? Date.now()) - new Date(session.started_at).getTime()) / 1000)
       return {
         name: session.name,
         notes: '',
@@ -677,7 +900,7 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       saveLocal(null)
       void storage.remove(GYM_UI_KEY)
       set({
-        session: null, gymOpen: false, gymPhase: 'overview', gymExIdx: 0, gymSetIdx: 0,
+        session: null, gymOpen: false, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0,
         ...CLEARED_REST,
       })
     },

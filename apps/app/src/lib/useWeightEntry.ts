@@ -7,6 +7,8 @@ interface Entry {
   unit: string
   /** The exact stored weight behind a filled box, while its text is left alone. */
   lbs?: number
+  /** A person put it there: nothing that only arrives may replace it. */
+  typed?: boolean
 }
 
 const toLbs = ({ text, unit, lbs }: Entry): number =>
@@ -19,12 +21,18 @@ export function useWeightEntry(unit: string) {
   if (entry.unit !== unit) {
     setEntry((e) => {
       if (e.unit === unit) return e
-      if (!(parseFloat(e.text) > 0)) return { text: e.text, unit }
+      if (!(parseFloat(e.text) > 0)) return { ...e, unit }
       const lbs = toLbs(e)
-      return { text: String(displayWeight(lbs, unit)), unit, lbs }
+      return { text: String(displayWeight(lbs, unit)), unit, lbs, typed: e.typed }
     })
   }
-  const type = useCallback((text: string) => setEntry((e) => ({ text, unit: e.unit })), [])
+  const type = useCallback((text: string) => setEntry((e) => ({ text, unit: e.unit, typed: true })), [])
   const fill = useCallback((lbs: number) => setEntry((e) => ({ text: String(displayWeight(lbs, e.unit)), unit: e.unit, lbs })), [])
-  return { text: entry.text, lbs: entry.lbs, type, fill, toLbs: () => toLbs(entry) }
+  // A last weigh-in that arrives, late or changed: it fills the box unless a person has typed in it.
+  const offer = useCallback((lbs: number) => setEntry((e) => (e.typed ? e : { text: String(displayWeight(lbs, e.unit)), unit: e.unit, lbs })), [])
+  // The box starts over on this text, nobody's typing.
+  const clear = useCallback((text: string) => setEntry((e) => ({ text, unit: e.unit })), [])
+  // What was typed is saved: the box follows the list again.
+  const settle = useCallback(() => setEntry((e) => ({ ...e, typed: false })), [])
+  return { text: entry.text, lbs: entry.lbs, type, fill, offer, clear, settle, toLbs: () => toLbs(entry) }
 }

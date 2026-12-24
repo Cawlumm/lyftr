@@ -8,7 +8,9 @@ import { useTheme } from '../../theme/useTheme'
 import { useMotion } from '../../lib/useMotion'
 import { DURATION } from '../../theme/motion'
 import { AppText } from './Typography'
+import { TOAST } from './objects/hues'
 import { interactive, TOUCH_MIN } from './interaction'
+import { useTabBarInset } from '../shell/barLayout'
 
 export type ToastVariant = 'default' | 'success' | 'brand' | 'warning' | 'error'
 
@@ -29,16 +31,6 @@ interface Props {
   className?: string
 }
 
-// Semantic colour applied only to the icon chip + border, keeping the text in the
-// normal tx-* hierarchy — a fully tinted toast reads as obnoxious over content.
-const VARIANTS: Record<ToastVariant, { border: string; chip: string }> = {
-  default: { border: 'border-surface-border', chip: 'bg-surface-muted border-surface-border' },
-  success: { border: 'border-success-500/20', chip: 'bg-success-500/10 border-success-500/20' },
-  brand:   { border: 'border-brand-500/20',   chip: 'bg-brand-500/10 border-brand-500/20' },
-  warning: { border: 'border-warning-500/20', chip: 'bg-warning-500/10 border-warning-500/20' },
-  error:   { border: 'border-error-500/20',   chip: 'bg-error-500/10 border-error-500/20' },
-}
-
 // A dismissible floating toast — the app's shared transient notification, mirror of
 // web ui/Toast. No portal needed on RN: render it as the LAST child of the screen
 // root and the absolute wrapper docks it just above the tab bar (screen content is
@@ -55,8 +47,9 @@ export function Toast({
   className = '',
 }: Props) {
   const { t } = useTranslation()
-  const { colors, brand, accent, isDark } = useTheme()
+  const { brand, isDark } = useTheme()
   const { duration } = useMotion()
+  const barInset = useTabBarInset()
 
   // Armed once on mount — parent re-renders must not extend the window (0 disables).
   useEffect(() => {
@@ -66,45 +59,42 @@ export function Toast({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Icon `color` is a component prop, so it must come from the theme object (not a
-  // className). Soft shades read on dark but wash out on light — pick via isDark
-  // (same legibility rule as IconButton's danger variant).
+  // The pill is dark in both themes, so the icon takes the soft shades.
   const ICON_COLOR: Record<ToastVariant, string> = {
-    default: colors.txSecondary,
-    success: isDark ? brand.successSoft : brand.success,
-    brand: accent,
-    warning: isDark ? brand.warningSoft : brand.warning,
-    error: isDark ? brand.errorSoft : brand.error,
+    default: TOAST.quiet,
+    success: brand.successSoft,
+    brand: TOAST.act,
+    warning: brand.warningSoft,
+    error: brand.errorSoft,
   }
-  const v = VARIANTS[variant]
 
   const body = (
     <>
       {Icon && (
-        <View className={`w-8 h-8 rounded-full border items-center justify-center ${v.chip}`}>
-          <Icon size={16} color={ICON_COLOR[variant]} />
-        </View>
+        <Icon size={18} color={ICON_COLOR[variant]} />
       )}
       <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={2}>{title}</AppText>
+        <AppText variant="bodySemibold" numberOfLines={2} style={{ color: TOAST.ink }}>{title}</AppText>
         {description ? (
-          <AppText variant="caption" color="muted" numberOfLines={1}>
+          <AppText variant="caption" numberOfLines={1} style={{ color: TOAST.quiet }}>
             {description}
           </AppText>
         ) : null}
       </View>
-      {onPress && <ChevronRight size={16} color={colors.txMuted} />}
+      {onPress && <ChevronRight size={16} color={TOAST.quiet} />}
     </>
   )
 
   return (
+    // The place is a plain View's: on the web an animated one takes no classes, and the toast sat in
+    // the page and pushed it. Above the floating bar, where the page has one under it.
+    <View style={{ marginBottom: barInset, pointerEvents: 'box-none' }} className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}>
     <Animated.View
       entering={FadeInUp.duration(duration(DURATION.base))}
       exiting={FadeOutDown.duration(duration(DURATION.fast))}
       accessibilityRole="alert"
-      className={`absolute bottom-3 left-3 right-3 z-50 ${className}`}
     >
-      <View className={`flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-surface-raised border shadow-lg ${v.border}`}>
+      <View className="min-h-14 flex-row items-center gap-3 rounded-3xl py-2 pl-5 pr-3 shadow-lg" style={{ backgroundColor: isDark ? TOAST.dark : TOAST.light }}>
         {onPress ? (
           <Pressable onPress={onPress} className="flex-row items-center gap-3 flex-1 active:scale-95">
             {body}
@@ -117,9 +107,9 @@ export function Toast({
             onPress={() => { action.onPress(); onDismiss() }}
             accessibilityRole="button"
             style={{ minHeight: TOUCH_MIN }}
-            className={`shrink-0 justify-center rounded-lg px-3 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
+            className={`shrink-0 justify-center rounded-full px-3 active:opacity-60 ${interactive('hover:opacity-80')}`}
           >
-            <AppText variant="bodySemibold" style={{ color: accent }}>{action.label}</AppText>
+            <AppText variant="bodySemibold" className="font-sans-bold" style={{ color: TOAST.act }}>{action.label}</AppText>
           </Pressable>
         ) : null}
         <Pressable
@@ -129,9 +119,10 @@ export function Toast({
           hitSlop={8}
           className="shrink-0 p-1.5 -m-1.5 active:opacity-60"
         >
-          <X size={16} color={colors.txMuted} />
+          <X size={16} color={TOAST.quiet} />
         </Pressable>
       </View>
     </Animated.View>
+    </View>
   )
 }

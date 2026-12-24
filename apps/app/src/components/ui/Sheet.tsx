@@ -1,15 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated as RNAnimated, Modal, PanResponder, Platform, View } from 'react-native'
-import Animated, { Keyframe, SlideInDown } from 'react-native-reanimated'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Animated as RNAnimated, Modal, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderHandlers } from 'react-native'
+import Animated, { Keyframe } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { LinearGradient } from 'expo-linear-gradient'
 import * as Haptics from 'expo-haptics'
-import { DURATION, EASING } from '../../theme/motion'
+import { useTranslation } from '@lyftr/shared'
+import { DURATION, EASING, SHEET } from '../../theme/motion'
 import { useMotion } from '../../lib/useMotion'
+import { useTheme } from '../../theme/useTheme'
+import { AppText } from './Typography'
+import { interactive } from './interaction'
+import { KeyboardAvoid } from './KeyboardAvoid'
+import { SHEET_SKY, SHEET_VEIL } from './sheetColors'
 import { SheetBackdrop, SheetSurface, dialogA11y, useSheetDialog } from './SheetFrame'
 
 // Duration of the slide-up; exported so callers can time a follow-up sheet (e.g. an
 // ActionSheet handing off to a ConfirmSheet) to start after this one dismisses.
-export const SHEET_ANIM_MS = DURATION.slow
+export const SHEET_ANIM_MS = SHEET.open
+
+// The sheet's title row drags it down too, as the grabber does.
+const DragContext = createContext<GestureResponderHandlers | undefined>(undefined)
 
 // How far, or how fast, a downward swipe on the grabber has to go to dismiss the sheet.
 const DISMISS_DISTANCE = 90
@@ -46,6 +56,8 @@ interface Props {
    *  dismissing: anything presented sooner (the photo picker, the camera, another sheet) is
    *  presented on a view controller that is leaving, and is lost or crashes the app. */
   onClosed?: () => void
+  /** The bottom sheet's height on screen, for a page that keeps the line being changed above it. */
+  onHeight?: (height: number) => void
 }
 
 // iOS reports the end of a modal's dismissal (onDismiss); the fallback is for one that never does.
@@ -60,20 +72,35 @@ export const SHEET_CLOSE_MAX_MS = 800
 //  • Motion — animationType="slide" would slide the whole overlay, scrim included, up
 //    from the bottom. Instead the scrim fades in place (animationType="fade") and only
 //    the sheet slides, on an ease-out curve (no spring bounce).
-// Children own their horizontal padding; the shell provides the surface, grabber, and
-// safe bottom. Tap the scrim to dismiss; the sheet body stops propagation.
+// Children own their horizontal padding; the shell provides the sky, grabber, and
+// safe bottom. Tap the scrim or pull the head down to dismiss; the sheet body stops propagation.
+// While it closes it keeps showing what it last held, so a caller may clear its data at once.
 // On a web screen from sm up the same content is a centred dialog instead (SheetFrame.web).
 export function Sheet({
-  open, onClose, children, bottomInset = 20, haptic = 'none', labelledBy, describedBy, width = 'md', onClosed,
+  open, onClose, children, bottomInset = 20, haptic = 'none', labelledBy, describedBy, width = 'md', onClosed, onHeight,
 }: Props) {
   const insets = useSafeAreaInsets()
   const { duration, reduced } = useMotion()
   const dialog = useSheetDialog()
+  const { isDark } = useTheme()
+  const { height: windowHeight } = useWindowDimensions()
+  const sky = SHEET_SKY[isDark ? 'dark' : 'light']
+  const sheetHeight = useRef(windowHeight)
+  const veil = useRef(new RNAnimated.Value(0)).current
+
+  // Up while open, and for the length of the exit after it.
+  const [shown, setShown] = useState(open)
+  if (open && !shown) setShown(true)
+  const leaving = !open && shown
+  const kept = useRef(children)
+  if (open) kept.current = children
 
   // Swipe down on the grabber to dismiss. PanResponder rather than gesture-handler: a Modal is
   // its own native root, and gesture-handler needs a root view inside it to receive touches.
   // Only the grabber zone listens, so a ScrollView inside the sheet keeps its own scrolling.
-  const dragY = useRef(new RNAnimated.Value(0)).current
+  // It carries the way in and out as well: a second animation library on the same view lost the sheet
+  // below the screen on an iPhone when its frame changed on the way in.
+  const dragY = useRef(new RNAnimated.Value(windowHeight)).current
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const durationRef = useRef(duration)
@@ -102,8 +129,25 @@ export function Sheet({
   ).current
 
   useEffect(() => {
-    if (open) dragY.setValue(0)
-  }, [open, dragY])
+    const to = (value: RNAnimated.Value, toValue: number) =>
+      RNAnimated.timing(value, { toValue, duration: durationRef.current(SHEET.close), useNativeDriver: nativeDriver() })
+    if (open) {
+      if (reduced) dragY.setValue(0)
+      else RNAnimated.timing(dragY, { toValue: 0, duration: SHEET.open, easing: EASING.enter, useNativeDriver: nativeDriver() }).start()
+      to(veil, 1).start()
+      return
+    }
+    if (reduced) {
+      veil.setValue(0)
+      dragY.setValue(sheetHeight.current)
+      setShown(false)
+      return
+    }
+    const out = RNAnimated.parallel([to(dragY, sheetHeight.current), to(veil, 0)])
+    out.start()
+    const timer = setTimeout(() => setShown(false), SHEET.close)
+    return () => clearTimeout(timer)
+  }, [open, reduced, dragY, veil])
 
   useEffect(() => {
     if (!open || haptic === 'none') return
@@ -132,60 +176,130 @@ export function Sheet({
     if (!wasOpen.current) return
     wasOpen.current = false
     if (ios) setClosing(true)
-    const timer = setTimeout(finish, ios ? SHEET_CLOSE_MAX_MS : SHEET_ANIM_MS)
+    // Just past the exit, so what opens next is never over a sheet still on screen.
+    const timer = setTimeout(finish, ios ? SHEET_CLOSE_MAX_MS : SHEET.close + 20)
     return () => clearTimeout(timer)
   }, [open, ios])
 
-  if (!open && !closing) return null
+  if (!open && !shown && !closing) return null
 
-  // RN Modal on web holds back its focus trap and Escape until its fade ends, so under reduced
-  // motion the fade goes too. Native keeps its fade either way.
-  const animationType = Platform.OS === 'web' && reduced ? 'none' : 'fade'
+  const surface = (
+    <>
+      <LinearGradient
+        testID="sheet-sky"
+        pointerEvents="none"
+        colors={sky}
+        locations={[0, 0.6, 1]}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 250 }}
+      />
+      <DragContext.Provider value={dialog ? undefined : pan.panHandlers}>
+        {/* A sheet on its way out takes no more taps. */}
+        <View style={{ pointerEvents: leaving ? 'none' : 'auto', flexShrink: 1 }}>{kept.current}</View>
+      </DragContext.Provider>
+    </>
+  )
 
   return (
     <Modal
-      visible={open}
+      visible={open || leaving}
       onDismiss={ios ? finish : undefined}
       transparent
       statusBarTranslucent
-      animationType={animationType}
+      navigationBarTranslucent
+      // The veil and the sheet move themselves: the Modal's own fade would take the sheet with it.
+      animationType="none"
       onRequestClose={onClose}
       {...dialogA11y(labelledBy, describedBy)}
     >
-      <SheetBackdrop onClose={onClose} dialog={dialog}>
-        {dialog ? (
-          // The width sits on a plain View: on the Animated.View carrying `entering` the class
-          // did not apply (measured).
-          // The surface is capped to the viewport and scrolls: a short window (a phone in landscape)
-          // would otherwise clip a sheet that has no ScrollView of its own, past both edges.
-          <View className={`w-full ${DIALOG_WIDTH[width]}`}>
-            <Animated.View entering={reduced ? undefined : dialogEnter.duration(DURATION.base)}>
+      {/* Beside KeyboardAvoid, not in it: the page behind the keyboard is dimmed too. */}
+      <RNAnimated.View testID="sheet-veil" style={[StyleSheet.absoluteFill, { pointerEvents: 'none', backgroundColor: SHEET_VEIL, opacity: veil }]} />
+      {/* Every sheet with a field stands on the keyboard: the Modal is its own window, which nothing
+          else resizes. */}
+      <KeyboardAvoid fullBleed>
+        <SheetBackdrop onClose={onClose} dialog={dialog}>
+          {dialog ? (
+            // The width sits on a plain View: on the Animated.View carrying `entering` the class
+            // did not apply (measured).
+            // The surface is capped to the viewport and scrolls: a short window (a phone in landscape)
+            // would otherwise clip a sheet that has no ScrollView of its own, past both edges.
+            <RNAnimated.View style={{ opacity: veil, width: '100%', alignItems: 'center' }}>
+              <View className={`w-full ${DIALOG_WIDTH[width]}`}>
+                <Animated.View entering={reduced ? undefined : dialogEnter.duration(DURATION.base)}>
+                  <SheetSurface
+                    style={{ paddingBottom: bottomInset, backgroundColor: sky[2] }}
+                    className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-[34px] pt-[22px]"
+                  >
+                    {surface}
+                  </SheetSurface>
+                </Animated.View>
+              </View>
+            </RNAnimated.View>
+          ) : (
+            <RNAnimated.View
+              onLayout={(e) => {
+                sheetHeight.current = e.nativeEvent.layout.height
+                onHeight?.(e.nativeEvent.layout.height)
+              }}
+              style={{ flexShrink: 1, transform: [{ translateY: dragY }] }}
+            >
               <SheetSurface
-                style={{ paddingBottom: bottomInset }}
-                className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-2xl border border-surface-border bg-surface-base pt-6"
+                style={{ paddingBottom: insets.bottom + bottomInset, backgroundColor: sky[2], maxHeight: windowHeight * 0.94, flexShrink: 1 }}
+                className="overflow-hidden rounded-t-[34px] pt-[22px]"
               >
-                {children}
-              </SheetSurface>
-            </Animated.View>
-          </View>
-        ) : (
-          <Animated.View entering={SlideInDown.duration(duration(SHEET_ANIM_MS)).easing(EASING.enter)}>
-            <RNAnimated.View style={{ transform: [{ translateY: dragY }] }}>
-              <SheetSurface
-                style={{ paddingBottom: insets.bottom + bottomInset }}
-                className="rounded-t-3xl border border-surface-border bg-surface-base pt-3"
-              >
-                {/* Grabber — signals a dismissible sheet, and is the handle you swipe down. The
-                    zone is taller than the bar so it is easy to hit; matches the web handle. */}
-                <View testID="sheet-grabber" {...pan.panHandlers} className="-mt-3 items-center pb-3 pt-3">
-                  <View className="h-1 w-10 rounded-full bg-surface-muted" />
+                {/* Grabber — signals a dismissible sheet, and is the handle you swipe down. */}
+                <View testID="sheet-grabber" {...pan.panHandlers} className="absolute left-0 right-0 top-0 z-10 h-[22px] items-center pt-2">
+                  <View className="h-[5px] w-[38px] rounded-full bg-tx-muted/40" />
                 </View>
-                {children}
+                {surface}
               </SheetSurface>
             </RNAnimated.View>
-          </Animated.View>
-        )}
-      </SheetBackdrop>
+          )}
+        </SheetBackdrop>
+      </KeyboardAvoid>
     </Modal>
+  )
+}
+
+/** A sheet's first row: what it is, one line under it, and a quiet way out on the right. */
+export function SheetHead({ title, sub, titleId, onClose, closeLabel, closeName, children, right }: {
+  title?: string
+  sub?: string
+  /** nativeID of what names the dialog (web). */
+  titleId?: string
+  /** Draws the way out; a question has its own at the foot instead. */
+  onClose?: () => void
+  closeLabel?: string
+  /** What a screen reader calls it, where the word alone does not say what it closes. */
+  closeName?: string
+  /** A richer head than a title, such as the row the menu acts on. */
+  children?: ReactNode
+  /** Beside the way out, such as Reset. */
+  right?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const drag = useContext(DragContext)
+  return (
+    <View {...drag} className="min-h-[46px] flex-row items-center gap-2 px-[22px] pb-1">
+      <View nativeID={titleId} className="min-w-0 flex-1">
+        {children ?? (
+          <>
+            {title ? <AppText variant="heading" className="text-[21px] leading-[26px]">{title}</AppText> : null}
+            {sub ? <AppText variant="caption" numberOfLines={2}>{sub}</AppText> : null}
+          </>
+        )}
+      </View>
+      {right}
+      {onClose ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={closeName}
+          onPress={onClose}
+          className={`min-h-11 min-w-11 items-end justify-center rounded-lg active:opacity-60 ${interactive('hover:opacity-70')}`}
+        >
+          <AppText variant="bodySemibold" style={{ color: colors.teal }}>{closeLabel ?? t('common.close')}</AppText>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }

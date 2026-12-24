@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { BODYWEIGHT_STEP, PLATE_STEP, REP_STEP, clampStep, clampValue, formatNumber, sanitizeNumericInput } from './number'
+import { BODYWEIGHT_STEP, REP_STEP, setStep, clampStep, clampValue, formatNumber, insertedInto, sanitizeNumericInput } from './number'
 
 // The stepping math behind every +/- button in the app. It used to be covered only
 // through WeightInput's buttons; those moved to StepperTile (#91), so it's tested
@@ -37,13 +37,13 @@ describe('clampStep', () => {
 
 describe('stepper increments', () => {
   // Locks the three apart. They answer different questions (a body's daily drift, a
-  // barbell's smallest plate pair, whole reps) and collapsing any two would silently
+  // weight grip on unknown equipment, whole reps) and collapsing any two would silently
   // change what a button does on a screen nobody was looking at.
   it('are distinct, and bodyweight is the finest', () => {
     expect(BODYWEIGHT_STEP).toBe(0.1)
-    expect(PLATE_STEP).toBe(2.5)
+    expect(setStep('weight')).toBe(2.5)
     expect(REP_STEP).toBe(1)
-    expect(new Set([BODYWEIGHT_STEP, PLATE_STEP, REP_STEP]).size).toBe(3)
+    expect(new Set([BODYWEIGHT_STEP, setStep('weight'), REP_STEP]).size).toBe(3)
   })
 
   it('bodyweight is as fine as clampStep can express', () => {
@@ -176,5 +176,36 @@ describe('formatNumber', () => {
     await i18n.changeLanguage('en')
     expect(formatNumber(80.26)).toBe('80.3')
     expect(formatNumber(80.26, { decimals: 0 })).toBe('80')
+  })
+})
+
+describe('setStep with the plates owned', () => {
+  const step = (equipment: string, unit: string, sizes: number[]) => setStep('weight', { equipment, unit, plates: { bar: 45, sizes } })
+
+  it('a bar moves by a pair of the smallest plate', () => {
+    expect(step('barbell', 'lbs', [45, 25, 10])).toBe(20)
+    expect(step('barbell', 'lbs', [45, 2.5, 1.25])).toBe(2.5)
+    expect(step('e-z curl bar', 'kg', [20, 5])).toBe(10)
+  })
+
+  it('leaves what is not loaded with plates, and a set with none, as they were', () => {
+    expect(step('dumbbell', 'lbs', [10])).toBe(5)
+    expect(step('cable', 'kg', [10])).toBe(2.5)
+    expect(step('barbell', 'lbs', [])).toBe(5)
+    expect(step('barbell', 'kg', [])).toBe(2.5)
+  })
+})
+
+describe('insertedInto', () => {
+  it('finds what was typed, wherever the caret stood', () => {
+    expect(insertedInto('255', '6255')).toBe('6')
+    expect(insertedInto('255', '2655')).toBe('6')
+    expect(insertedInto('255', '2556')).toBe('6')
+    expect(insertedInto('55', '555')).toBe('5')
+  })
+  it('is null for a deletion, a selection typed over, a paste and an empty field', () => {
+    for (const [before, raw] of [['255', '25'], ['255', '2'], ['255', '1000'], ['255', '260255'], ['', '2']]) {
+      expect(insertedInto(before, raw)).toBeNull()
+    }
   })
 })

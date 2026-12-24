@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { countParams, dayLabel, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
+import { shortExerciseName, countParams, dayLabel, isBodyOnly, trackingTypeOf, useTranslation, type ProgramDay, type ProgramExercise } from '@lyftr/shared'
 import { AppText } from '../ui/Typography'
 import { CHOICE, ON_NAVY, PLAN_TILE } from '../ui/objects/hues'
 import { COLORS } from '../ui/lyftrBar/shape'
@@ -9,6 +9,7 @@ import { useTheme } from '../../theme/useTheme'
 import { ExerciseImage } from '../workouts/ExerciseImage'
 import { OptionObject } from './OptionObject'
 import { objectForEquipment } from './options'
+import { timedObject } from '../ui/objects'
 import { PlanRow } from './PlanArrival'
 import { setTargets } from './setTargets'
 
@@ -35,12 +36,12 @@ function ExerciseRow({ ex }: { ex: ProgramExercise }) {
         fallback={
           <View className="items-center justify-center overflow-hidden rounded-xl" style={{ width: TILE, height: TILE, backgroundColor: tile.edge }}>
             <SoftEllipse width={TILE} height={TILE} color={tile.middle} opacity={1} />
-            <OptionObject objectKey={objectForEquipment(ex.exercise?.equipment)} size={PICTURE} />
+            <OptionObject objectKey={timedObject(trackingTypeOf(ex.exercise), isBodyOnly(ex.exercise?.equipment)) ?? objectForEquipment(ex.exercise?.equipment)} size={PICTURE} />
           </View>
         }
       />
       <View className="flex-1">
-        <AppText variant="bodySemibold" className="text-[15px] leading-[20px]" numberOfLines={2}>{ex.exercise?.name}</AppText>
+        <AppText variant="bodySemibold" className="text-[15px] leading-[20px]" numberOfLines={2}>{shortExerciseName(ex.exercise?.name ?? '')}</AppText>
         <AppText variant="caption" color="secondary" className="text-[13px] leading-[18px]">{line}</AppText>
       </View>
     </View>

@@ -16,16 +16,30 @@ export const preloadOnboarding = () => quietly(() => import('../../app/onboardin
 export const preloadHome = () => {
   quietly(() => import('../../app/(tabs)/_layout'))
   quietly(() => import('../../app/(tabs)/index'))
+  // The walk up the weight hill.
+  quietly(async () => {
+    const [{ WALK_FRAMES }, { preloadPictures }] = await Promise.all([import('../components/ui/brand/walkFrames'), import('../components/onboarding/preloadArt')])
+    await preloadPictures('walk', WALK_FRAMES)
+  })
 }
 
 // The running workout, fetched while the plan that starts it is on screen.
+// The plate's pictures: the face, its signs and its shadow have to be there together.
+export const preloadPlatePage = () => {
+  quietly(async () => {
+    const [{ PLATE_PAGE }, { preloadPictures }] = await Promise.all([import('../components/workouts/gym/art'), import('../components/onboarding/preloadArt')])
+    await preloadPictures('gym', PLATE_PAGE)
+  })
+}
+
 export const preloadWorkout = () => {
+  preloadPlatePage()
   quietly(() => import('../../app/(tabs)/_layout'))
   quietly(() => import('../../app/(tabs)/workouts/_layout'))
   quietly(() => import('../../app/(tabs)/workouts/active'))
 }
 
-export const preloadFirstFinish = () => {
+export const preloadFinish = () => {
   quietly(() => import('../../app/workout-done'))
   quietly(async () => {
     const [{ LIFT_FRAMES }, { preloadPictures }] = await Promise.all([import('../components/ui/brand/liftFrames'), import('../components/onboarding/preloadArt')])

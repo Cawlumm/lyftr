@@ -1,16 +1,16 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
-import { Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
-import { Dumbbell, Repeat, Route, Timer } from '../ui/icons'
-import type { LucideIcon } from '../ui/icons'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Platform, Pressable, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native'
 import {
-  PLATE_STEP, REP_STEP, applyDurationInput, type DurationEdit, clampStep, clampValue, displayToMeters, durationEditOf, formatDuration,
-  metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
-  useTranslation, MAX_DURATION_SECONDS, type TrackingType,
+  distanceUnitLabel, metersToDisplay, parseDistanceInput, sanitizeNumericInput, setInputs,
+  useTranslation, formatDuration, type TrackingType,
 } from '@lyftr/shared'
-import type { TFunction } from 'i18next'
-import { AppText, NumberField, StepperTile } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 import { useUnitKnown } from '../../lib/useUnitKnown'
+import { useDurationText } from '../ui/useDurationText'
+import { NO_KEYBOARD } from '../ui/Pad'
+import { useContextPad, useOwnKeys, usePadState, usePadText, type Pad } from '../ui/Pad'
+import { decimalMark } from '../ui/numberLine'
+import { WEB_BUTTON } from '../ui/interaction'
 import { UnitLock } from '../settings/UnitQuestion'
 import { semanticInk } from '../../theme/theme'
 
@@ -37,18 +37,6 @@ export const setFieldColumns = (type: TrackingType): SetField[] => FIELD_ORDER.f
 export const NARROW_WIDTH = 360
 export const useNarrow = () => useWindowDimensions().width < NARROW_WIDTH
 
-// The column header for a field; `unit` is the weight unit (kg or lb), distance follows it.
-// `short` is for narrow phones, where a full header would wrap over two lines.
-export function setColumnLabel(field: SetField, unit: string, t: TFunction, short = false): string {
-  switch (field) {
-    // No unit, none claimed: just the field's name.
-    case 'weight': return !unit ? t('workouts.form.weightUnknown') : short ? t('workouts.form.weightShort', { unit }) : t('common.weightWithUnit', { unit })
-    case 'reps': return t('workouts.form.reps')
-    case 'distance': return !unit ? t('gym.labels.distance') : t(short ? 'workouts.form.distanceShort' : 'workouts.form.distanceWithUnit', { unit: unit === 'kg' ? 'km' : 'mi' })
-    case 'duration': return t('workouts.form.time')
-  }
-}
-
 // A clock and a distance need more room than a count; the live row's header and cells share this.
 const LIVE_FLEX: Record<SetField, number> = { reps: 1, weight: 1.25, distance: 1.4, duration: 1.4 }
 export const setColumnFlex = (field: SetField) => LIVE_FLEX[field]
@@ -58,7 +46,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100
 const trimNoise = (n: number) => Math.round(n * 1e6) / 1e6
 
 // A field's value as the canonical text its input buffer holds ('' when unset).
-function valueText(field: SetField, v: SetFieldValues, unit: string): string {
+export function valueText(field: SetField, v: SetFieldValues, unit: string): string {
   const n = v[field] ?? 0
   // A number in an unknown unit would be a guess.
   if (!(n > 0) || (!unit && inUnits(field))) return ''
@@ -67,20 +55,24 @@ function valueText(field: SetField, v: SetFieldValues, unit: string): string {
 
 // What state gets for a typed value: reps and weight as today (whole / decimal), the
 // distance converted to meters, a duration already seconds.
-function fromText(field: SetField, text: string, unit: string): number {
+export function parseField(field: SetField, text: string, unit: string): number {
   if (field === 'distance') return trimNoise(parseDistanceInput(text, unit))
   return Number(text) || 0
 }
 
 // A minimum height, never a fixed one: at a large font scale the digits need more than 44 and a
 // fixed box clips their top. Padding, not line height, centres them.
-const CELL_COMFORTABLE = 'min-h-11 w-full rounded-lg border px-2 py-2 text-center font-sans text-base text-tx-primary'
-const CELL_NARROW = 'min-h-11 w-full rounded-lg border px-1 py-2 text-center font-sans text-sm text-tx-primary'
-const CELL_COMPACT = 'min-h-9 w-full rounded-lg border px-2 py-1 text-center font-sans text-sm text-tx-primary'
+const CELL_COMFORTABLE = 'min-h-11 w-full rounded-lg border px-2 py-2 text-center font-sans text-[1rem] text-tx-primary'
+const CELL_NARROW = 'min-h-11 w-full rounded-lg border px-1 py-2 text-center font-sans text-[0.875rem] text-tx-primary'
+const CELL_COMPACT = 'min-h-9 w-full rounded-lg border px-2 py-1 text-center font-sans text-[0.875rem] text-tx-primary'
+// Sizes are written out: a named text size brings a line height, and iOS draws an input's text low in it.
+// The gym list: the number alone, large, with its unit beside it, in the order of the plate.
+const CELL_PLATE = 'min-h-11 min-w-0 flex-1 bg-transparent px-1 py-1 text-right font-display text-[1.25rem] text-tx-primary'
+const PLATE_ORDER: SetField[] = ['weight', 'distance', 'reps', 'duration']
 
 export interface SetFieldsHandle {
-  /** Focus the row's first input (the previous row's "next" key lands here). */
-  focus: () => void
+  /** Focus the row's first input (the previous row's "next" key lands here), or the one named. */
+  focus: (field?: SetField) => void
 }
 
 interface Props {
@@ -89,36 +81,34 @@ interface Props {
   onChange: (field: SetField, value: number) => void
   /** The weight unit (kg or lb); distance is km or mi to match. */
   unit: string
-  variant: 'row' | 'tiles'
-  /** Row only. Forms are compact (a 36 px cell that selects its text on focus); the live list keeps the 44 px cell, where a tap lands where it was aimed. */
+  /** Forms are compact (a 36 px cell that selects its text on focus); the live list keeps the 44 px cell, where a tap lands where it was aimed. */
   compact?: boolean
   disabled?: boolean
   placeholders?: Partial<Record<SetField, string>>
-  /** Row only: fields whose placeholder asks to be tapped ("Add"), drawn in the accent. */
+  /** Fields whose placeholder asks to be tapped ("Add"), drawn in the accent. */
   invites?: Partial<Record<SetField, boolean>>
-  /** Row only: each input's accessibility label (the caller knows the set and exercise). */
+  /** Each input's accessibility label (the caller knows the set and exercise). */
   labels?: Partial<Record<SetField, string>>
-  inputAccessoryViewID?: string
-  /** Row only: the last field's "next" key. Absent means the key reads Done. */
+  /** This set on the page's pad, as "exercise:set"; its numbers are typed there. */
+  padRow?: string
+  /** The last field's "next" key. Absent means the key reads Done. */
   onNext?: () => void
-  /** Tiles only: rendered inside the time tile (the gym-mode timer control). */
-  timer?: ReactNode
-  /** Tiles only: epoch ms a running set stopwatch started; the time tile then shows the live elapsed clock, read-only. */
-  runningSince?: number
-  /** Tiles only: remounts the typed buffers when the set on screen changes. */
-  resetKey?: string
+  /** `plate` is the gym screen's list. */
+  look?: 'plate'
+  /** A field was tapped or clicked. Not focus alone: Tab passes through fields it has nothing to do with. */
+  onPress?: () => void
 }
 
 // A set's inputs for an exercise's tracking type, and nothing else: no set number, no done
 // button. Every screen that logs or edits a set renders this; none branches on the type.
 export const SetFields = forwardRef<SetFieldsHandle, Props>(function SetFields(props, ref) {
-  const { type, variant } = props
-  const fields = setFieldColumns(type)
+  const columns = setFieldColumns(props.type)
+  const fields = props.look === 'plate' ? PLATE_ORDER.filter((f) => columns.includes(f)) : columns
   const refs = useRef<(TextInputInstance | null)[]>([])
-  useImperativeHandle(ref, () => ({ focus: () => refs.current[0]?.focus() }), [])
-  return variant === 'row'
-    ? <RowFields {...props} fields={fields} refs={refs} />
-    : <TileFields {...props} fields={fields} />
+  const order = useRef(fields)
+  order.current = fields
+  useImperativeHandle(ref, () => ({ focus: (field) => refs.current[Math.max(0, field ? order.current.indexOf(field) : 0)]?.focus() }), [])
+  return <RowFields {...props} fields={fields} refs={refs} />
 })
 
 interface RowProps extends Props {
@@ -126,12 +116,15 @@ interface RowProps extends Props {
   refs: { current: (TextInputInstance | null)[] }
 }
 
-function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, inputAccessoryViewID, onNext }: RowProps) {
+function RowFields({ fields, refs, value, onChange, unit, compact = false, disabled, placeholders, invites, labels, padRow, onNext, look, onPress }: RowProps) {
   const { colors, accent } = useTheme()
   const { t } = useTranslation()
   const narrow = useNarrow()
   const single = fields.length === 1
   const known = useUnitKnown()
+  const context = useContextPad()
+  const pad = padRow ? context : null
+  const own = useOwnKeys()
   // A finished set reads at full contrast, still not editable: no fill, no border, no fade.
   const skin = disabled ? 'border-transparent bg-transparent' : 'border-surface-border/60 bg-surface-overlay'
   return (
@@ -147,15 +140,24 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
           accessibilityLabel: labels?.[field],
           accessibilityHint: field === 'duration' ? t('workouts.form.timeHint') : undefined,
           editable: !disabled && !locked,
-          className: `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
-          selectOnFocus: compact,
-          inputAccessoryViewID,
-          onNext: advance,
+          className: look ? CELL_PLATE : `${compact ? CELL_COMPACT : narrow ? CELL_NARROW : CELL_COMFORTABLE} ${skin}${single && !compact ? ' max-w-[8rem]' : ''}`,
+          selectOnFocus: compact || !!look,
+          onPress,
+          // With a pad, Enter is the button.
+          onNext: pad ? () => pad.submit() : advance,
+          returnNext: !!advance,
+          onFocus: pad ? () => pad.open(`${padRow}:${field}`) : undefined,
+          noKeyboard: !!pad && own && Platform.OS === 'web',
+          typedOn: pad && own && Platform.OS === 'web' ? { pad, id: `${padRow}:${field}` } : undefined,
         }
+        const suffix = !look || field === 'duration' ? '' : field === 'reps' ? t('gym.list.reps')
+          : field === 'weight' ? unit : unit ? distanceUnitLabel(unit) : ''
         return (
-          <View key={field} className={`min-w-0 ${single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
-            <UnitLock locked={locked} className="w-full">
-            {field === 'duration'
+          <View key={field} className={`min-w-0 ${look ? 'flex-row items-center' : single && !compact ? 'items-center' : ''}`} style={{ flex: compact ? 1 : setColumnFlex(field) }}>
+            <UnitLock locked={locked} className={look ? 'min-w-0 flex-1' : 'w-full'}>
+            {Platform.OS !== 'web' && pad && own && !locked && !disabled
+              ? <DrawnCell pad={pad} id={`${padRow}:${field}`} text={field === 'duration' ? (value.duration ? formatDuration(value.duration) : '') : valueText(field, value, unit)} held={field === 'duration' ? String(value.duration ?? '') : valueText(field, value, unit)} clock={field === 'duration'} {...common} />
+              : field === 'duration'
               ? <DurationCell {...common} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} />
               : (
                 <NumberCell
@@ -163,10 +165,11 @@ function RowFields({ fields, refs, value, onChange, unit, compact = false, disab
                   mode={field === 'reps' ? 'numeric' : 'decimal'}
                   text={valueText(field, value, unit)}
                   tolerance={field === 'distance' ? DISTANCE_TOLERANCE : 0}
-                  onChange={(text) => onChange(field, fromText(field, text, unit))}
+                  onChange={(text) => onChange(field, parseField(field, text, unit))}
                 />
               )}
             </UnitLock>
+            {suffix ? <Text maxFontSizeMultiplier={1.4} className="font-sans-semibold text-[13px] text-tx-secondary">{suffix}</Text> : null}
           </View>
         )
       })}
@@ -183,19 +186,50 @@ interface CellProps {
   editable: boolean
   className: string
   selectOnFocus: boolean
-  inputAccessoryViewID?: string
   onNext?: () => void
+  /** The return key reads Next. */
+  returnNext: boolean
+  onFocus?: () => void
+  noKeyboard: boolean
+  onPress?: () => void
+  /** A web phone types into this field on our keys. */
+  typedOn?: { pad: Pad; id: string }
+}
+
+// With our keys on a phone the row's number is drawn, in a pocket while it is the one typed.
+function DrawnCell({ pad, id, text, clock, placeholder, placeholderColor, accessibilityLabel, className, held, onPress }: CellProps & { pad: Pad; id: string; text: string; held: string; clock: boolean }) {
+  const { colors, accent } = useTheme()
+  const at = usePadState(pad, (s) => s.at === id)
+  const typed = usePadText(pad, id, held)
+  const words = (typed == null || clock ? text : typed).replace('.', decimalMark())
+  const shown = typed === '' ? '' : words || (at && !/\d/.test(placeholder) ? '' : placeholder)
+  return (
+    <Pressable
+      accessibilityRole={WEB_BUTTON}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ text: shown }}
+      onPress={() => { onPress?.(); pad.open(id) }}
+      className={`${className} flex-row items-center justify-end`}
+      style={{ borderWidth: 2, borderColor: at ? colors.teal : 'transparent' }}
+    >
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} className="shrink font-display text-[1.25rem]" style={{ color: words ? colors.txPrimary : placeholderColor, fontVariant: ['tabular-nums'] }}>{shown}</Text>
+      {at ? <View style={{ width: 2, height: 22, marginLeft: 1, backgroundColor: accent }} /> : null}
+    </Pressable>
+  )
 }
 
 function cellProps(p: CellProps) {
   return {
     ref: p.inputRef,
     editable: p.editable,
-    returnKeyType: p.onNext ? ('next' as const) : ('done' as const),
-    submitBehavior: p.onNext ? ('submit' as const) : ('blurAndSubmit' as const),
+    onPressIn: p.onPress,
+    // The browser's: react-native-web's TextInput has no onPressIn.
+    ...(Platform.OS === 'web' && { onPointerDown: p.onPress }),
+    returnKeyType: p.returnNext ? ('next' as const) : ('done' as const),
+    submitBehavior: p.returnNext ? ('submit' as const) : ('blurAndSubmit' as const),
+    onFocus: p.onFocus,
     onSubmitEditing: p.onNext,
     selectTextOnFocus: p.selectOnFocus,
-    inputAccessoryViewID: p.inputAccessoryViewID,
     placeholder: p.placeholder,
     placeholderTextColor: p.placeholderColor,
     accessibilityLabel: p.accessibilityLabel,
@@ -229,11 +263,13 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
   onChange: (next: string) => void
 }) {
   const [buffer, setBuffer] = useToleratedText(text, tolerance)
+  // A separator just typed is not yet in the stored number.
+  const typed = usePadText(cell.typedOn?.pad, cell.typedOn?.id, text)
   return (
     <TextInput
       {...cellProps(cell)}
-      value={buffer}
-      keyboardType={mode === 'numeric' ? 'number-pad' : 'decimal-pad'}
+      value={cell.typedOn ? (typed ?? buffer).replace('.', decimalMark()) : buffer}
+      {...(cell.noKeyboard ? NO_KEYBOARD : { keyboardType: mode === 'numeric' ? 'number-pad' as const : 'decimal-pad' as const })}
       onChangeText={(raw) => {
         const v = sanitizeNumericInput(raw, mode)
         setBuffer(v)
@@ -243,27 +279,6 @@ function NumberCell({ text, mode, tolerance, onChange, ...cell }: CellProps & {
   )
 }
 
-// Time is a digit mask (digits fill from the right as h mm ss, so "130" reads 1:30) until a
-// colon is typed, after which the text is read left to right as m:ss or h:mm:ss. The text
-// typed is the field's own buffer; it is rewritten only when the seconds change from outside
-// (a stepper, a stopwatch). A refused edit puts the previous text back.
-// Leaving the field shows the stored value in its own notation ("100:00" reads 1:40:00).
-// The latest edit lives in a ref too, so two changes in one render each read the one before.
-function useDurationText(seconds: number, onChange: (s: number) => void): [string, (raw: string) => void, () => void] {
-  const [edit, setEdit] = useState(() => durationEditOf(seconds))
-  const latest = useRef(edit)
-  const put = (next: DurationEdit) => { latest.current = next; setEdit(next) }
-  useEffect(() => {
-    if (latest.current.seconds !== seconds) put(durationEditOf(seconds))
-  }, [seconds])
-  const type = (raw: string) => {
-    const next = applyDurationInput(raw, latest.current)
-    put({ ...next })
-    if (next.seconds !== seconds) onChange(next.seconds)
-  }
-  return [edit.text, type, () => put(durationEditOf(latest.current.seconds))]
-}
-
 function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: number; onChange: (s: number) => void }) {
   const [text, type, settle] = useDurationText(seconds, onChange)
   return (
@@ -271,138 +286,17 @@ function DurationCell({ seconds, onChange, ...cell }: CellProps & { seconds: num
       {...cellProps(cell)}
       onBlur={settle}
       value={text}
-      keyboardType="number-pad"
+      {...(cell.noKeyboard ? NO_KEYBOARD : { keyboardType: 'number-pad' as const })}
       onChangeText={type}
     />
   )
 }
 
-const TILE_ICONS: Record<SetField, LucideIcon> = { weight: Dumbbell, reps: Repeat, distance: Route, duration: Timer }
-
-const TIME_STEP = 5
-const DISTANCE_STEP = 0.1
-
-// The tile's field shows a stored distance to two decimals, but while a typed value is what is stored it keeps the typed text.
-function useDistanceTileText(meters: number, unit: string): [string, (typed: string) => void] {
+// A large field shows a stored distance to two decimals, but while a typed value is what is stored it keeps the typed text.
+export function useDistanceText(meters: number, unit: string): [string, (typed: string) => void] {
   const [typed, setTyped] = useState('')
   const shown = valueText('distance', { distance: meters }, unit)
   return [typed && trimNoise(parseDistanceInput(typed, unit)) === meters ? typed : shown, setTyped]
-}
-
-function TileFields({ fields, value, onChange, unit, disabled = false, placeholders, inputAccessoryViewID, timer, runningSince, resetKey = '' }: Props & { fields: SetField[] }) {
-  const { t } = useTranslation()
-  const [distanceText, setDistanceTyped] = useDistanceTileText(value.distance ?? 0, unit)
-  const known = useUnitKnown()
-
-  const step = (field: SetField, delta: number) => {
-    if (field === 'reps') onChange('reps', Math.round(clampStep(value.reps ?? 0, delta, { min: 0 })))
-    else if (field === 'weight') onChange('weight', clampStep(value.weight ?? 0, delta, { min: 0 }))
-    else if (field === 'duration') onChange('duration', Math.min(MAX_DURATION_SECONDS, Math.max(0, (value.duration ?? 0) + delta)))
-    else onChange('distance', displayToMeters(clampStep(round2(metersToDisplay(value.distance ?? 0, unit)), delta, { min: 0 }), unit))
-  }
-
-  const steps: Record<SetField, number> = { weight: PLATE_STEP, reps: REP_STEP, distance: DISTANCE_STEP, duration: TIME_STEP }
-
-  return (
-    <View className="w-full flex-row items-stretch gap-3">
-      {fields.map((field) => {
-        const label = field === 'reps' ? t('gym.labels.reps') : field === 'duration' ? t('gym.labels.time') : setColumnLabel(field, unit, t)
-        const name = t(({ weight: 'common.weightName', reps: 'gym.labels.repsName', distance: 'gym.labels.distanceName', duration: 'gym.labels.timeName' } as const)[field])
-        const placeholder = !unit && inUnits(field) ? '–' : placeholders?.[field] ?? (field === 'duration' ? '0:00' : '0')
-        const key = `${field}-${resetKey}`
-        const locked = !known && !disabled && inUnits(field)
-        return (
-          <View key={field} className="flex-1">
-            <UnitLock locked={locked} className="grow">
-            <StepperTile icon={TILE_ICONS[field]} label={label} name={name} step={steps[field]} disabled={disabled || locked || (field === DURATION && runningSince != null)} onStep={(d) => step(field, d)}>
-              {field === 'duration' ? (
-                runningSince != null
-                  ? <RunningClock since={runningSince} base={value.duration ?? 0} />
-                  : <TileDuration key={key} seconds={value.duration ?? 0} onChange={(s) => onChange(DURATION, s)} placeholder={placeholder} disabled={disabled} accessibilityLabel={t('gym.labels.time')} accessibilityHint={t('workouts.form.timeHint')} inputAccessoryViewID={inputAccessoryViewID} />
-              ) : (
-                <NumberField
-                  key={key}
-                  inputMode={field === 'reps' ? 'numeric' : 'decimal'}
-                  value={field === 'distance' && unit ? distanceText : valueText(field, value, unit)}
-                  onChange={(text) => {
-                    if (field === 'distance') setDistanceTyped(text)
-                    onChange(field, field === 'reps' ? Math.round(clampValue(text)) : field === 'weight' ? clampValue(text) : fromText(field, text, unit))
-                  }}
-                  placeholder={placeholder}
-                  disabled={disabled || locked}
-                  accessibilityLabel={field === 'distance' ? t('gym.labels.distance') : t(field === 'reps' ? 'gym.labels.reps' : 'gym.labels.weight')}
-                  inputAccessoryViewID={inputAccessoryViewID}
-                  selectOnFocus={false}
-                />
-              )}
-              {field === 'duration' && runningSince == null && !disabled
-                ? <AppText variant="caption" color="muted" className="text-center">{t('gym.labels.timeFormat')}</AppText>
-                : null}
-              {field === 'duration' ? timer : null}
-            </StepperTile>
-            </UnitLock>
-          </View>
-        )
-      })}
-    </View>
-  )
-}
-
-// The live clock of a running stopwatch, in the value's place. Elapsed is re-derived from the
-// stamp each tick; it is a timer role, not a live region, so nothing is announced per second.
-function RunningClock({ since, base }: { since: number; base: number }) {
-  const { accent } = useTheme()
-  const { t } = useTranslation()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    setNow(Date.now())
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [since])
-  const clock = formatDuration(Math.min(MAX_DURATION_SECONDS, base + Math.max(0, Math.round((now - since) / 1000))))
-  return (
-    <Text
-      testID="gym-running-clock"
-      accessibilityRole="timer"
-      accessibilityLabel={`${t('gym.labels.time')} ${clock}`}
-      className="w-full py-1 text-center font-display-heavy text-3xl"
-      style={{ color: accent, fontVariant: ['tabular-nums'] }}
-    >
-      {clock}
-    </Text>
-  )
-}
-
-// NumberField's look for a clock: the same big borderless number, fed by the digit mask.
-function TileDuration({ seconds, onChange, placeholder, disabled, accessibilityLabel, accessibilityHint, inputAccessoryViewID }: {
-  seconds: number
-  onChange: (s: number) => void
-  placeholder: string
-  disabled: boolean
-  accessibilityLabel: string
-  accessibilityHint: string
-  inputAccessoryViewID?: string
-}) {
-  const { colors } = useTheme()
-  const [text, type, settle] = useDurationText(seconds, onChange)
-  return (
-    <TextInput
-      value={text}
-      onBlur={settle}
-      editable={!disabled}
-      placeholder={placeholder}
-      placeholderTextColor={colors.txMuted}
-      keyboardType="number-pad"
-      returnKeyType="done"
-      selectTextOnFocus
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      inputAccessoryViewID={inputAccessoryViewID}
-      onChangeText={type}
-      className={`w-full rounded-lg py-1 text-center font-display-heavy text-3xl text-tx-primary ${disabled ? 'opacity-40' : ''}`}
-      style={{ fontVariant: ['tabular-nums'] }}
-    />
-  )
 }
 
 // Where a warm-up set's number would sit: a "W" read as "Warm-up set". Text, not colour alone.

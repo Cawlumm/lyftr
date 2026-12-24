@@ -144,8 +144,8 @@ describe('ExercisePicker (mobile)', () => {
       await renderPicker()
       expect(await screen.findByText('Your exercises')).toBeTruthy()
       expect(screen.getByText('Soleus Slouch')).toBeTruthy()
-      expect(screen.getByLabelText('Custom exercise')).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Soleus Slouch, Custom, Chest, Barbell' })).toBeTruthy()
+      // The row is Train's: one of your own says so in it.
+      expect(screen.getByRole('button', { name: /^Soleus Slouch, Custom.*, Chest, barbell$/ })).toBeTruthy()
       expect(screen.getByLabelText('Search exercises…')).toBeTruthy()
       expect(screen.getByText('From the catalog')).toBeTruthy()
     })
@@ -202,7 +202,7 @@ describe('ExercisePicker (mobile)', () => {
     describe('Create row placement', () => {
       const rowNames = () => screen.getAllByRole('button')
         .map((b) => String(b.props.accessibilityLabel ?? ''))
-        .filter((l) => l.startsWith('Create a custom exercise') || /Bench|Exercise/.test(l))
+        .filter((l) => !l.startsWith('How to') && (l.startsWith('Create a custom exercise') || /Bench|Exercise/.test(l)))
         .map((l) => (l.startsWith('Create') ? 'Create' : l.split(',')[0]))
       const list = (rows: Exercise[]) => jest.spyOn(client.exerciseAPI, 'list').mockImplementation(((p?: { mine?: boolean }) =>
         Promise.resolve(p?.mine ? [] : rows)) as never)
@@ -310,5 +310,52 @@ describe('ExercisePicker (mobile)', () => {
     }
 
     expect(list.mock.calls.map(([params]) => params?.page)).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe('ExercisePicker: How to from the picture', () => {
+  it('opens over the list, and takes the exercise from its foot', async () => {
+    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([{ ...bench, instructions: ['Lie back. Hold on.'] }] as never)
+    const onSelect = jest.fn()
+    await render(<ExercisePicker selectedIds={[]} onSelect={onSelect} onClose={jest.fn()} howToAction="Swap to this one" />)
+    await fireEvent.press(await screen.findByLabelText('How to, Bench Press'))
+    expect(screen.getByText('Lie back.')).toBeTruthy()
+    expect(onSelect).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByText('Swap to this one'))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }))
+    expect(screen.queryByTestId('how-to-sheet')).toBeNull()
+  })
+})
+
+describe('ExercisePicker: several at once', () => {
+  const rows: Exercise[] = [bench, { ...bench, id: 2, name: 'Squat' }, { ...bench, id: 3, name: 'Row' }]
+  const open = async (many = jest.fn(), one = jest.fn()) => {
+    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue(rows)
+    await render(<ExercisePicker selectedIds={[]} onSelect={one} onSelectMany={many} onClose={jest.fn()} />)
+    await screen.findByText('Squat')
+    return { many, one }
+  }
+
+  it('takes one at a tap on its row, as before', async () => {
+    const { one, many } = await open()
+    await fireEvent.press(screen.getByRole('button', { name: /^Squat/ }))
+    expect(one).toHaveBeenCalledWith(rows[1])
+    expect(many).not.toHaveBeenCalled()
+  })
+
+  it('gathers with the round buttons, then rows too, and adds them in the order ticked', async () => {
+    const { one, many } = await open()
+    await fireEvent.press(screen.getByLabelText('Add Row with others'))
+    await fireEvent.press(screen.getByRole('button', { name: /^Bench Press/ }))
+    expect(one).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByText('Add 2 exercises'))
+    expect(many).toHaveBeenCalledWith([rows[2], rows[0]])
+  })
+
+  it('has no round buttons where one is picked', async () => {
+    jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue(rows)
+    await renderPicker()
+    await screen.findByText('Squat')
+    expect(screen.queryByLabelText('Add Squat with others')).toBeNull()
   })
 })

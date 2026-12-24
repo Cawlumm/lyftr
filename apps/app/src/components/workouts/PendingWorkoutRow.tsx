@@ -1,18 +1,20 @@
-import { useState, type ComponentProps } from 'react'
-import { View } from 'react-native'
+import { useState } from 'react'
+import { useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
-import { idempotentWorkouts, useAsyncAction, useTranslation, weightShort, type OutboxEntry } from '@lyftr/shared'
+import { workoutTitle, idempotentWorkouts, relativeDayLabel, rowOfWorkout, useAsyncAction, useTranslation, weightShort, type OutboxEntry } from '@lyftr/shared'
 import { ActionSheet, Alert, AppText, ConfirmSheet } from '../ui'
 import { CloudUpload, RotateCcw, Trash2 } from '../ui/icons'
-import { WorkoutCard } from './WorkoutCard'
+import { WallBar } from '../train/WallBar'
+import { GUTTER } from '../ui/ContentColumn'
 import { useServerInfo, useSettingsStore, useWorkoutOutbox, useWorkoutSession } from '../../lib/lyftr'
 import { outboxReason, pendingAsWorkout, serverHost, useCurrentServerUrl, usePendingUploads } from '../../lib/pendingUploads'
 import { useDisplayUnit } from '../../lib/useUnitKnown'
 
 // A workout finished on this phone that the server does not have yet, drawn by the list's own
-// row (WorkoutCard) with a status icon. Not counted in stats, history or PRs until it uploads.
+// bar (WallBar) with its status in words. Not counted in stats, history or PRs until it uploads.
 // Tapping it opens what can be done with it.
-export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: string }) {
+export function PendingWorkoutRow({ entry, unit, width }: { entry: OutboxEntry; unit: string; width?: number }) {
+  const window = useWindowDimensions()
   const { t } = useTranslation()
   const serverUrl = useCurrentServerUrl()
   const info = useServerInfo()
@@ -22,6 +24,7 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
   const [confirming, setConfirming] = useState(false)
 
   const workout = pendingAsWorkout(entry)
+  const title = workoutTitle(workout)
   const rejected = entry.state === 'rejected'
   const elsewhere = entry.server_url !== serverUrl
   const waitsForUpdate = !rejected && !elsewhere && entry.attempts > 0 && info != null && !idempotentWorkouts(info)
@@ -59,20 +62,18 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
     { label: t('outbox.deleteFromPhone'), icon: Trash2, destructive: true, onPress: () => { remove.reset(); setConfirming(true) } },
   ]
 
-  const status: ComponentProps<typeof WorkoutCard>['status'] = {
-    kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending',
-    label: rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : t('outbox.notUploaded'),
-    onPress: () => setMenuOpen(true),
-  }
+  const row = rowOfWorkout(workout)
+  const statusLabel = rejected ? t('outbox.needsFix') : elsewhere ? t('outbox.otherServer') : t('outbox.notUploaded')
 
   return (
     <View className="gap-2">
-      <WorkoutCard
-        workout={workout}
+      <WallBar
+        row={row}
+        when={relativeDayLabel(row.day)}
         unit={unit}
+        width={width ?? window.width - GUTTER * 2}
         onPress={() => setMenuOpen(true)}
-        onDeleted={() => {}}
-        status={status}
+        status={{ label: statusLabel, kind: rejected ? 'rejected' : elsewhere ? 'elsewhere' : 'pending', optionsLabel: t('workouts.card.optionsNamed', { name: title }) }}
       />
       {fix.error ? <Alert variant="error" size="compact">{fix.error}</Alert> : null}
       {upload.error ? <Alert variant="warning" size="compact">{upload.error}</Alert> : null}
@@ -81,7 +82,7 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
         open={menuOpen}
         header={
           <View className="gap-1">
-            <AppText variant="subheading" numberOfLines={2}>{workout.name}</AppText>
+            <AppText variant="subheading" numberOfLines={2}>{title}</AppText>
             {explanation ? <AppText variant="caption" color="secondary">{explanation}</AppText> : null}
             {rejected && !canFix ? <AppText variant="caption" color="secondary">{t('outbox.openToFixBlocked')}</AppText> : null}
           </View>
@@ -94,7 +95,7 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
         icon={Trash2}
         destructive
         title={t('outbox.deleteTitle')}
-        message={t('outbox.deleteMessage', { name: workout.name })}
+        message={t('outbox.deleteMessage', { name: title })}
         confirmLabel={t('outbox.deleteConfirm')}
         busy={remove.busy}
         error={remove.error}
@@ -107,13 +108,13 @@ export function PendingWorkoutRow({ entry, unit }: { entry: OutboxEntry; unit: s
 
 // The queued workouts as rows, for the moments the list itself is not on screen (loading, or
 // failed to load): they are local, so they never wait for the server.
-export function PendingWorkouts() {
+export function PendingWorkouts({ width }: { width?: number } = {}) {
   const entries = usePendingUploads()
   const unit = weightShort(useDisplayUnit())
   if (!entries.length) return null
   return (
     <View className="gap-3">
-      {entries.map((e) => <PendingWorkoutRow key={e.client_id} entry={e} unit={unit} />)}
+      {entries.map((e) => <PendingWorkoutRow key={e.client_id} entry={e} unit={unit} width={width} />)}
     </View>
   )
 }

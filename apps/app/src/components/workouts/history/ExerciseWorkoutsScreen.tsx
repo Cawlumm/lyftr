@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Platform, ScrollView, View } from 'react-native'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
-import { apiErrorMessage, useServerList, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
-import { Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
+import { apiErrorMessage, formatDay, useServerList, workoutDay, useTranslation, type Exercise, type ExerciseSummary } from '@lyftr/shared'
+import { AppText, Button, Card, EmptyState, ErrorState, PageHeader, Screen, SkeletonList, scrollBleed } from '../../ui'
 import { History } from '../../ui/icons'
 import { client, useSettingsStore } from '../../../lib/lyftr'
-import { useSessionPillInset } from '../SessionPill'
+import { useTabBarInset } from '../../shell/barLayout'
 import { WorkoutRow } from './WorkoutRow'
 import { useDisplayUnit } from '../../../lib/useUnitKnown'
 
@@ -15,7 +15,7 @@ const PAGE = 20
 // each tab stack (like the exercise page itself), so back stays inside the tab.
 export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href }) {
   const { t } = useTranslation()
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>()
   const id = Number(exerciseId)
   const unit = useDisplayUnit()
@@ -61,8 +61,8 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
-        <View className="gap-4 py-4">
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
+        <View className="gap-4 pb-4">
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('exercises.history.list.title', { name: exercise?.name ?? '' }).trim()} titleLines={2} />
           {initialLoading || (!summary && !summaryError) ? (
             <SkeletonList count={6} avatar={48} lines={2} />
@@ -79,17 +79,25 @@ export function ExerciseWorkoutsScreen({ backFallback }: { backFallback: Href })
               <EmptyState compact icon={History} title={t('exercises.history.empty.title')} subtitle={t('exercises.history.empty.body')} />
             </Card>
           ) : (
-            <Card className="rounded-2xl py-1">
-              {items.map((entry, i) => (
-                <WorkoutRow key={entry.workout_id} ref={(el) => { rowRefs.current[i] = el }} entry={entry} unit={unit} bodyweight={bodyweight} divider={i < items.length - 1 || hasMore || !!error} />
-              ))}
+            <View>
+              {items.map((entry, i) => {
+                const month = workoutDay(entry).slice(0, 7)
+                return (
+                  <Fragment key={entry.workout_id}>
+                    {i === 0 || workoutDay(items[i - 1]).slice(0, 7) !== month ? (
+                      <AppText variant="heading" headingLevel={2} className="pb-1 pt-3">{formatDay(workoutDay(entry), 'monthYearLong')}</AppText>
+                    ) : null}
+                    <WorkoutRow ref={(el) => { rowRefs.current[i] = el }} entry={entry} unit={unit} bodyweight={bodyweight} divider={i < items.length - 1 || hasMore || !!error} />
+                  </Fragment>
+                )
+              })}
               {error ? <ErrorState title={t('exercises.history.loadFailed')} message={error} onRetry={retry} /> : null}
               {hasMore && !error ? (
                 <View className="items-center py-3">
                   <Button title={t('exercises.history.list.loadMore')} variant="secondary" loading={loading} onPress={pressLoadMore} />
                 </View>
               ) : null}
-            </Card>
+            </View>
           )}
         </View>
       </ScrollView>

@@ -16,6 +16,7 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 jest.mock('../components/yearReview/YearReviewBanner', () => ({ useYearReviewBanner: () => ({ pending: false, show: false }), YearReviewBanner: () => null }))
 
@@ -55,27 +56,29 @@ describe('Home', () => {
   it('opens for an account with nothing in it: the workout, the week, and no numbers nobody set', async () => {
     serve()
     await render(<Home />)
-    expect(await screen.findByText('Full body A')).toBeTruthy()
-    expect(screen.getAllByText('Start now')).toHaveLength(1)
-    expect(screen.getByText('0 of 3 workouts')).toBeTruthy()
-    expect(screen.getByText('Track food or body weight')).toBeTruthy()
-    for (const gone of ["Today's nutrition", 'Volume trend', 'Consistency', 'Weight']) expect(screen.queryByText(gone)).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Full body A' })).toBeTruthy()
+    expect(screen.getAllByText('Start Full body A')).toHaveLength(1)
+    expect(screen.getByLabelText('Today, 3 sets planned')).toBeTruthy()
+    expect(screen.getByText('Track food')).toBeTruthy()
+    expect(screen.getByText('Track body weight')).toBeTruthy()
+    expect(screen.queryByText('kcal')).toBeNull()
     expect(useTrainingHistory.getState().finished).toBe(0)
   })
 
-  it('keeps everything for someone who trains and logs food, before breakfast too', async () => {
+  it('keeps the food line for someone who logs food, before breakfast too, with no target of theirs to miss', async () => {
+    settings({ calorie_target: 2000 })
     serve({ workouts: [1, 2, 3].map(done), ate: [{ date: daysAgoStr(1) }] })
     await render(<Home />)
-    for (const card of ["Today's nutrition", 'Volume trend', 'Consistency', 'Muscle balance', 'Last workout', 'Track body weight']) {
-      expect(await screen.findByText(card)).toBeTruthy()
-    }
+    expect(await screen.findByText('kcal')).toBeTruthy()
+    expect(screen.getByText('Today')).toBeTruthy()
+    expect(screen.getByText('Track body weight')).toBeTruthy()
   })
 
-  it('shows nutrition to someone who set a target', async () => {
+  it('shows what is left to someone who set a target', async () => {
     settings({ calorie_target: 2600 })
     serve()
     await render(<Home />)
-    expect(await screen.findByText("Today's nutrition")).toBeTruthy()
+    expect(await screen.findByText('2,600 left')).toBeTruthy()
   })
 })
 
@@ -102,10 +105,13 @@ describe('Home and a workout on its way to the server', () => {
     jest.spyOn(client.weightAPI, 'stats').mockResolvedValue(null as never)
   })
   afterEach(() => queue([]))
+  // Trained once, today: the week has one peg and the plan has moved on to the second day.
+  const counted = () => screen.getByLabelText(/^Today, trained/)
   const oneDone = () => {
-    expect(screen.getByText('1 of 3 workouts')).toBeTruthy()
-    expect(screen.getByText('Full body B')).toBeTruthy()
-    expect(screen.queryByText('Your first workout')).toBeNull()
+    expect(counted()).toBeTruthy()
+    expect(screen.getAllByLabelText(/, trained/)).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Done for today' })).toBeTruthy()
+    expect(screen.getByText(/^Full body B is next/)).toBeTruthy()
   }
 
   it('a first load that fails after a finish says so and offers a retry that works', async () => {
@@ -116,13 +122,13 @@ describe('Home and a workout on its way to the server', () => {
     expect(await screen.findByText("Couldn't load your dashboard")).toBeTruthy()
     lists.workouts.mockResolvedValue([listed])
     await fireEvent.press(screen.getByText('Try again'))
-    expect(await screen.findByText('1 of 3 workouts')).toBeTruthy()
+    expect(await screen.findByLabelText(/^Today, trained/)).toBeTruthy()
   })
 
   it('an upload keeps the workout counted while Home reads the list it is now in', async () => {
     await queue([entry])
     await render(<Home />)
-    await screen.findByText('1 of 3 workouts')
+    await screen.findByLabelText(/^Today, trained/)
     oneDone()
     let answer: (w: Workout[]) => void = () => {}
     lists.workouts.mockReturnValue(new Promise((r) => { answer = r }))
@@ -137,7 +143,7 @@ describe('Home and a workout on its way to the server', () => {
   it('a read that fails after the upload does not take the workout back', async () => {
     await queue([entry])
     await render(<Home />)
-    await screen.findByText('1 of 3 workouts')
+    await screen.findByLabelText(/^Today, trained/)
     lists.workouts.mockRejectedValue(new Error('offline'))
     await queue([])
     oneDone()
@@ -148,7 +154,7 @@ describe('Home and a workout on its way to the server', () => {
     lists.programs.mockResolvedValue([{ ...two, current_day_index: 1 }])
     await queue([entry])
     await render(<Home />)
-    await screen.findByText('1 of 3 workouts')
+    await screen.findByLabelText(/^Today, trained/)
     oneDone()
   })
 })
@@ -167,7 +173,6 @@ describe('the running workout', () => {
   it('a new lifter\'s first: one exercise open with its how-to and the weight tip, the rest one line each', async () => {
     start(0, 'new')
     await render(<ActiveWorkout />)
-    expect(screen.getByText('Full body A')).toBeTruthy()
     expect(screen.getByText('Exercise 1 of 3')).toBeTruthy()
     expect(screen.getAllByText('Do it.')).toHaveLength(1)
     expect(screen.getAllByTestId('weight-tip')).toHaveLength(1)
@@ -177,11 +182,11 @@ describe('the running workout', () => {
     expect(screen.getByLabelText('Next, Row')).toBeTruthy()
   })
 
-  it('an experienced lifter\'s first: the full list, folded how-tos, no tip and no superset buttons', async () => {
+  it('an experienced lifter\'s first: the full list, how-to a tap away, no tip and no superset buttons', async () => {
     start(0, 'experienced')
     await render(<ActiveWorkout />)
     expect(screen.queryByTestId('exercise-queue-row')).toBeNull()
-    expect(screen.getAllByTestId('how-to')).toHaveLength(3)
+    expect(screen.getAllByLabelText(/^How to, /)).toHaveLength(3)
     expect(screen.queryByText('Do it.')).toBeNull()
     expect(screen.queryByTestId('weight-tip')).toBeNull()
     expect(pills()).toHaveLength(0)
@@ -199,11 +204,15 @@ describe('the running workout', () => {
   it('a note is kept when another exercise is opened with the keyboard still up', async () => {
     start(0, 'new')
     await render(<ActiveWorkout />)
-    await fireEvent.changeText(screen.getByLabelText('Notes, Leg Press'), 'seat 4')
+    await fireEvent.press(screen.getByLabelText('More, Leg Press'))
+    await fireEvent.press(screen.getByText('Note'))
+    await fireEvent.changeText(await screen.findByPlaceholderText('Add a note', {}, { timeout: 5000 }), 'seat 4')
+    // The note's own button, under it.
+    await fireEvent.press(screen.getByText('Save'))
     await fireEvent.press(screen.getByLabelText('Next, Bench Press'))
     expect(useWorkoutSession.getState().session!.exercises[0].notes).toBe('seat 4')
     await fireEvent.press(screen.getByLabelText('1 set, Leg Press'))
-    expect(screen.getByLabelText('Notes, Leg Press').props.defaultValue).toBe('seat 4')
+    expect(screen.getByLabelText('Notes, Leg Press: seat 4')).toBeTruthy()
   })
 
   it('a day the list sent without its how-to asks for it, and an unreachable server changes nothing', async () => {
@@ -212,16 +221,21 @@ describe('the running workout', () => {
     const steps = () => useWorkoutSession.getState().session!.exercises.map((e) => e.exercise.instructions)
     await act(async () => startProgramDay(bare, bare.days[0]))
     expect(steps()).toEqual([[], [], []])
+    // Each start is of a new workout: a running one is not written over.
+    await act(async () => useWorkoutSession.getState().cancelSession())
     await act(async () => startProgramDay(bare, bare.days[0]))
     expect(steps()).toEqual([['Do it.'], ['Do it.'], ['Do it.']])
+    await act(async () => useWorkoutSession.getState().cancelSession())
     await act(async () => startProgramDay(plan, plan.days[0]))
     expect(get).toHaveBeenCalledTimes(2)
   })
 
-  it('after the first few the superset buttons are back', async () => {
+  it('after the first few, pairing is in each exercise\'s menu and not between them', async () => {
     start(3, 'experienced')
     await render(<ActiveWorkout />)
-    expect(pills().length).toBeGreaterThan(0)
+    expect(pills()).toHaveLength(0)
+    await fireEvent.press(screen.getByLabelText('More, Leg Press'))
+    expect(screen.getByText('Superset with…')).toBeTruthy()
   })
 
   it('the count is taken at the start: an answer that comes later moves nothing', async () => {

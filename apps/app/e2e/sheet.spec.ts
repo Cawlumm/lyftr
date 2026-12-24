@@ -21,7 +21,7 @@ async function openFromKeyboard(page: Page, opener: Locator) {
 const languageRow = (page: Page) => page.getByRole('button', { name: /^Language/ })
 // The row, not the sheet's confirm button of the same name: aria-modal is what tells assistive
 // tech the page behind is out of reach, so the page's buttons stay in Playwright's role tree.
-const deleteRow = (page: Page) => page.getByRole('button', { name: /^Delete account Permanently/ })
+const deleteRow = (page: Page) => page.getByRole('main').getByRole('button', { name: /^Delete account$/ })
 
 for (const width of WIDTHS) {
   test.describe(`at ${width}px`, () => {
@@ -75,7 +75,9 @@ for (const width of WIDTHS) {
     test('opening locks the page without shifting it', async ({ page }) => {
       const opener = deleteRow(page)
       await opener.scrollIntoViewIfNeeded()
-      const before = await opener.boundingBox()
+      // The element itself: the open sheet has a button of the same name.
+      const row = (await opener.elementHandle())!
+      const before = await row.boundingBox()
       const docWidth = await page.evaluate(() => document.documentElement.clientWidth)
 
       await opener.click()
@@ -85,7 +87,7 @@ for (const width of WIDTHS) {
       await page.mouse.wheel(0, 800)
       await page.waitForTimeout(200)
 
-      expect(await opener.boundingBox()).toEqual(before)
+      expect(await row.boundingBox()).toEqual(before)
       expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(docWidth)
     })
 
@@ -129,6 +131,28 @@ test('below sm it is a bottom sheet, from sm up a centred dialog', async ({ page
   }
 })
 
+// The number stands on the sheet's middle whatever its length: its unit hangs beside it, balanced
+// by an unseen twin.
+test('the weigh-in number stands on the middle of its sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /^(Log weight|Track body weight)$/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Weigh in' })
+  const off = () => dialog.getByTestId('number-ghost').evaluate((ghost) => {
+    const middle = (el: Element) => el.getBoundingClientRect().x + el.getBoundingClientRect().width / 2
+    return Math.abs(middle(ghost.nextElementSibling!) - middle(ghost.closest('[role="dialog"]')!.querySelector('[data-testid="sheet-sky"]')!))
+  })
+  // A mouse and a keyboard get an ordinary field, which stays while the sheet does.
+  // With nothing weighed yet it opens on the field.
+  const type = dialog.getByRole('button', { name: /Type it$/ })
+  await expect(type.or(dialog.getByRole('textbox', { name: /^weight/ })).first()).toBeVisible()
+  if (await type.count()) await type.click()
+  for (const value of ['5', '100.5']) {
+    await dialog.getByRole('textbox', { name: /^weight/ }).fill(value)
+    await expect.poll(off).toBeLessThan(1)
+  }
+})
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
 
@@ -163,6 +187,7 @@ test.describe('a short window', () => {
 
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport()
-    await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeInViewport()
+    // Its foot button, which says how many it will show.
+    await expect(dialog.getByRole('button', { name: /^Show \d+/ })).toBeInViewport()
   })
 })

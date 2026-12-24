@@ -1,10 +1,10 @@
-import { Platform, TextInput } from 'react-native'
+import { Platform } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { i18n } from '@lyftr/shared'
 import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
 import { RpeChips } from './RpeChips'
-import { SetOptionsButton, SetOptionsSheet } from './SetOptionsSheet'
+import { SetOptionsSheet } from './SetOptionsSheet'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native/Libraries/Modal/Modal', () => ({
@@ -74,64 +74,6 @@ describe('SetOptionsSheet', () => {
     await render(<SetOptionsSheet open onClose={() => {}} {...base} onWarmupChange={() => {}} onRpeChange={() => {}} />)
     expect(screen.queryByText('Remove set')).toBeNull()
     expect(screen.getByText('Done')).toBeTruthy()
-  })
-})
-
-describe('SetOptionsButton', () => {
-  beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
-  const props = { ...base, onWarmupChange: () => {}, onRpeChange: () => {} }
-
-  it('is a labelled button that opens the sheet', async () => {
-    await render(<SetOptionsButton variant="icon" {...props} />)
-    const button = screen.getByRole('button', { name: 'Set 2 options, Bench Press' })
-    expect(screen.queryByText('Done')).toBeNull()
-    await fireEvent.press(button)
-    expect(screen.getByText('Done')).toBeTruthy()
-  })
-
-  describe('the focused field', () => {
-    const original = Platform.OS
-    afterEach(() => { Platform.OS = original; jest.restoreAllMocks() })
-
-    it('is blurred on open on Android, so closing the modal has nothing to hand focus back to', async () => {
-      Platform.OS = 'android'
-      const blur = jest.fn()
-      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ blur } as never)
-      await render(<SetOptionsButton variant="icon" {...props} />)
-      await fireEvent.press(screen.getByRole('button', { name: 'Set 2 options, Bench Press' }))
-      expect(blur).toHaveBeenCalledTimes(1)
-    })
-
-    it('is left alone on web, where the sheet returns focus to the opener', async () => {
-      Platform.OS = 'web'
-      const blur = jest.fn()
-      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ blur } as never)
-      await render(<SetOptionsButton variant="icon" {...props} />)
-      await fireEvent.press(screen.getByRole('button', { name: 'Set 2 options, Bench Press' }))
-      expect(blur).not.toHaveBeenCalled()
-    })
-  })
-
-  it('removes only after the sheet has closed', async () => {
-    const onRemove = jest.fn()
-    await render(<SetOptionsButton variant="icon" {...props} onRemove={onRemove} />)
-    await fireEvent.press(screen.getByRole('button', { name: 'Set 2 options, Bench Press' }))
-    await fireEvent.press(screen.getByText('Remove set'))
-    expect(onRemove).not.toHaveBeenCalled()
-    await act(() => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS + 50) })
-    expect(onRemove).toHaveBeenCalledTimes(1)
-  })
-
-  it('the text variant echoes the set state', async () => {
-    await render(<SetOptionsButton variant="text" {...props} isWarmup rpe={8} />)
-    expect(screen.getByText('Warm-up set · RPE 8')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Set 2 options, Bench Press, Warm-up set · RPE 8' })).toBeTruthy()
-  })
-
-  it('the text variant says "Set options" for a plain set', async () => {
-    await render(<SetOptionsButton variant="text" {...props} />)
-    expect(screen.getByText('Set options')).toBeTruthy()
   })
 })
 

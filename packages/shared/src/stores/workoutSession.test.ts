@@ -106,15 +106,33 @@ describe('workoutSession rest timer (ephemeral)', () => {
     expect(store().restExIdx).toBeNull()
   })
 
-  it('removeSet clears the rest (set indices shift)', () => {
+  const rows = () => [
+    { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [{ set_number: 1, completed: true }, { set_number: 2, completed: true }, { set_number: 3 }, { set_number: 4 }] },
+  ] as any
+
+  it('removeSet keeps the rest with its set, which moves up with the ones before it gone', () => {
     const { store } = setup()
-    store().startSession('T', [
-      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [{ set_number: 1 }, { set_number: 2 }] },
-    ] as any)
+    store().startSession('T', rows())
     store().startRest(60, 0, 1)
+    store().removeSet(0, 3)
+    expect(store().restSetIdx).toBe(1)
     store().removeSet(0, 0)
-    expect(store().restEndsAt).toBeNull()
-    expect(store().restSetIdx).toBeNull()
+    expect(store().restSetIdx).toBe(0)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('removeSet ends the rest with its own set, or with nothing left to do', () => {
+    const a = setup()
+    a.store().startSession('T', rows())
+    a.store().startRest(60, 0, 1)
+    a.store().removeSet(0, 1)
+    expect(a.store().restEndsAt).toBeNull()
+    const b = setup()
+    b.store().startSession('T', rows())
+    b.store().startRest(60, 0, 1)
+    b.store().removeSet(0, 3)
+    b.store().removeSet(0, 2)
+    expect(b.store().restEndsAt).toBeNull()
   })
 
   it('rest state is never written to storage (ephemeral)', async () => {
@@ -396,7 +414,7 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
     const s = store()
     expect(s.isHydrated).toBe(true)
     expect(s.session).toBeNull()
-    expect(s.gymPhase).toBe('overview')
+    expect(s.gymPhase).toBe('exercise')
   })
 
   // Valid JSON of the WRONG SHAPE used to sail past the JSON.parse try/catch and kill
@@ -449,8 +467,8 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
   // Each bad field falls back on its own — an unreadable phase does not discard indices
   // that were perfectly good, which is what makes this a fallback and not a reset.
   it.each([
-    ['a bare string', '"hello"', 'overview', 0, 0],
-    ['an unknown phase', '{"phase":"nope","exIdx":2,"setIdx":1}', 'overview', 2, 1],
+    ['a bare string', '"hello"', 'exercise', 0, 0],
+    ['an unknown phase', '{"phase":"nope","exIdx":2,"setIdx":1}', 'exercise', 2, 1],
     ['a non-integer index', '{"phase":"exercise","exIdx":1.5,"setIdx":-3}', 'exercise', 0, 0],
   ])('hydrate() falls back on gym UI that is %s', async (_l, raw, phase, exIdx, setIdx) => {
     const { store } = setup({ [GYM_UI_KEY]: raw })
@@ -730,6 +748,14 @@ describe('workoutSession start', () => {
     useStore.getState().startSession('T', [ex(1, []), ex(2, ['Own.']), ex(3)] as any)
     useStore.getState().fillInstructions(new Map([[1, ['A.']], [2, ['B.']], [3, []]]))
     expect(useStore.getState().session!.exercises.map((e) => e.exercise.instructions)).toEqual([['A.'], ['Own.'], undefined])
+  })
+
+  it('fillInstructions also gives the end picture to an exercise that lacks it', () => {
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const ex = (id: number, image_url_end?: string) => ({ exercise_id: id, exercise: { id, name: `E${id}`, instructions: ['Own.'], image_url_end }, notes: '', sets: [] })
+    useStore.getState().startSession('T', [ex(1), ex(2, 'kept.jpg'), ex(3)] as any)
+    useStore.getState().fillInstructions(new Map(), new Map([[1, 'end.jpg'], [2, 'other.jpg']]))
+    expect(useStore.getState().session!.exercises.map((e) => e.exercise.image_url_end)).toEqual(['end.jpg', 'kept.jpg', undefined])
   })
 })
 

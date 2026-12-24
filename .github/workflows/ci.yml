@@ -111,9 +111,10 @@ jobs:
       # stores/, config/ and oedb/ were invisible here. utils/ owns every error
       # sentence the API emits, and this PR adds 223 lines of tests to it that
       # would otherwise never gate a merge. Measured hermetic (httptest only, no
-      # outbound hosts) and ~23s total; -timeout is per package, and the slowest
-      # is 15s.
-      - run: cd backend && go test ./... -timeout 30s
+      # outbound hosts); -timeout is per package. The slowest takes 16 to 23s on a
+      # runner and once passed 30s on a slow one, so the limit is the guide's 180s:
+      # it is there to end a hang, not to time a runner.
+      - run: cd backend && go test ./... -timeout 180s
 
   mobile:
     name: Mobile + shared checks

@@ -6,34 +6,44 @@ import { StorageAdapter } from '../storage'
 // (light-first, per product) can share this logic while choosing their own default.
 export type ThemeMode = 'light' | 'dark'
 const THEME_KEY = 'theme'
+export type ThemeChoice = ThemeMode | 'system'
 
 export interface ThemeStore {
+  /** What is drawn. */
   mode: ThemeMode
+  /** What was picked: 'system' draws what the device is set to. */
+  choice: ThemeChoice
+  /** What the device is set to, told by the app. */
+  device: ThemeMode
+  setDevice: (m: ThemeMode) => void
   isHydrated: boolean
   hydrate: () => Promise<void>
-  setMode: (m: ThemeMode) => Promise<void>
+  setMode: (m: ThemeChoice) => Promise<void>
   toggle: () => Promise<void>
 }
 
 export function createThemeStore(storage: StorageAdapter, defaultMode: ThemeMode = 'light') {
-  const persist = async (m: ThemeMode) => {
+  const persist = async (m: ThemeChoice) => {
     await storage.set(THEME_KEY, m)
   }
+  const drawn = (choice: ThemeChoice, device: ThemeMode): ThemeMode => (choice === 'system' ? device : choice)
   return create<ThemeStore>((set, get) => ({
     mode: defaultMode,
+    choice: defaultMode,
+    device: defaultMode,
     isHydrated: false,
     hydrate: async () => {
       const stored = await storage.get(THEME_KEY)
-      set({ mode: stored === 'light' || stored === 'dark' ? stored : defaultMode, isHydrated: true })
+      const choice: ThemeChoice = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : defaultMode
+      set({ choice, mode: drawn(choice, get().device), isHydrated: true })
     },
-    setMode: async (m) => {
-      await persist(m)
-      set({ mode: m })
+    setDevice: (device) => set({ device, mode: drawn(get().choice, device) }),
+    setMode: async (choice) => {
+      await persist(choice)
+      set({ choice, mode: drawn(choice, get().device) })
     },
     toggle: async () => {
-      const next: ThemeMode = get().mode === 'dark' ? 'light' : 'dark'
-      await persist(next)
-      set({ mode: next })
+      await get().setMode(get().mode === 'dark' ? 'light' : 'dark')
     },
   }))
 }

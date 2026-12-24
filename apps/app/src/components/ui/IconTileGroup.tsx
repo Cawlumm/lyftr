@@ -26,6 +26,8 @@ type Props<T extends string> = {
   layout?: 'tile' | 'chip'
   /** Tile columns. */
   columns?: number
+  /** False where the filled pill says enough by itself. */
+  check?: boolean
 } & (
   | { multiple?: false; value: T | null; onChange: (value: T) => void }
   | { multiple: true; value: readonly T[]; onChange: (value: T[]) => void; /** At most this many; the rest are disabled once reached. */ max?: number }
@@ -38,7 +40,7 @@ const NO_WORD_BREAK = { maxWidth: '100%', fontSize: 12, ...(Platform.OS === 'web
 // A choice among labelled options: one of them (radio) or any of them (checkbox). A long list
 // folds by OPTION_FOLD (fold.tsx), always showing what is chosen.
 export function IconTileGroup<T extends string>(props: Props<T>) {
-  const { options, label, layout = 'chip', columns = 3 } = props
+  const { options, label, layout = 'chip', columns = 3, check } = props
   const { accent, colors } = useTheme()
   const isOn = (v: T) => (props.multiple ? props.value.includes(v) : props.value === v)
   const press = (v: T) => {
@@ -85,7 +87,7 @@ export function IconTileGroup<T extends string>(props: Props<T>) {
             </Pressable>
           )
         }
-        return <OptionChip key={o.value} {...common} on={on} dim={off && !locked} lead={lead} icon={Icon} label={o.label} locked={locked} />
+        return <OptionChip key={o.value} {...common} on={on} dim={off && !locked} lead={lead} icon={Icon} label={o.label} locked={locked} check={check} />
       })}
       {fold.folds ? (
         <FoldToggle open={fold.open} hidden={fold.hidden} onPress={fold.toggle} variant={layout === 'tile' ? 'tile' : 'chip'} tileStyle={tileStyle} />
@@ -104,22 +106,24 @@ type OptionChipProps = Omit<PressableProps, 'children'> & {
   icon?: LucideIcon
   /** Drawn in place of the icon (a swatch). */
   lead?: ReactNode
+  /** False where the filled pill says enough by itself. */
+  check?: boolean
 }
 
 // One option pill: the chip look of IconTileGroup, also used where the semantics differ (the
 // filter sheet's toggle buttons), so every option chip has one size, ink and 44px target.
-export function OptionChip({ label, on, dim, locked, icon: Icon, lead, ...pressable }: OptionChipProps) {
-  const { accent, colors } = useTheme()
+export function OptionChip({ label, on, dim, locked, icon: Icon, lead, check = true, ...pressable }: OptionChipProps) {
+  const { colors } = useTheme()
   return (
     <Pressable
       {...pressable}
       style={{ minHeight: TOUCH_MIN }}
-      className={`flex-row items-center justify-center gap-1.5 rounded-full border px-3.5 active:opacity-70 ${
-        on ? 'border-accent bg-brand-500/15' : 'border-surface-border bg-surface-muted'
-      } ${locked ? 'border-dashed' : interactive('hover:bg-surface-border')} ${dim ? 'opacity-40' : ''}`}
+      className={`flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-70 ${
+        on ? 'border-cta bg-cta' : 'border-surface-border bg-surface-raised/70'
+      } ${locked ? 'border-dashed' : interactive(on ? 'hover:bg-cta-hover' : 'hover:bg-surface-muted')} ${dim ? 'opacity-40' : ''}`}
     >
-      {lead ?? (Icon ? <Icon size={14} color={on ? accent : colors.txMuted} strokeWidth={2.2} /> : on ? <Check size={14} color={accent} strokeWidth={3} /> : null)}
-      <AppText variant="bodySemibold" color={on ? 'primary' : 'secondary'} className="text-[13px]">{label}</AppText>
+      {lead ?? (Icon ? <Icon size={14} color={on ? colors.ctaInk : colors.txSecondary} strokeWidth={2.2} /> : on && check ? <Check size={14} color={colors.ctaInk} strokeWidth={3} /> : null)}
+      <AppText variant="bodySemibold" color={on ? 'inverse' : 'primary'}>{label}</AppText>
     </Pressable>
   )
 }

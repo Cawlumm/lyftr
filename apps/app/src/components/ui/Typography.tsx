@@ -18,7 +18,7 @@ export type TextVariant =
   | 'body' // default copy (Jakarta 500)
   | 'bodySemibold' // emphasized copy, button-ish text (Jakarta 600)
   | 'caption' // secondary small print (Jakarta 500, xs)
-  | 'label' // uppercase micro-labels above fields/sections (Jakarta 700)
+  | 'label' // labels above fields and figures (Jakarta 600)
   | 'numeric' // big metric values (Outfit 800, tabular)
 
 export type TextColor =
@@ -32,17 +32,23 @@ export type TextColor =
   | 'error'
   | 'white'
 
-const VARIANT: Record<TextVariant, string> = {
-  display: 'font-display-heavy text-[28px] tracking-tight',
-  title: 'font-display text-2xl tracking-tight',
-  heading: 'font-display text-lg',
-  subheading: 'font-sans-bold text-sm',
-  body: 'font-sans text-[15px]',
-  bodySemibold: 'font-sans-semibold text-[15px]',
-  caption: 'font-sans text-xs',
-  label: 'font-sans-bold text-[11px] uppercase tracking-widest',
-  numeric: 'font-display-heavy text-3xl',
+// Sizes in px: the design's numbers, and the phone's rem is 14. A line of large letters is at least 1.18
+// of their size: Android cuts off what hangs below a lower one, the g of Progress (tallTitles.test.ts).
+const VARIANT: Record<TextVariant, [face: string, size: string]> = {
+  display: ['font-display-heavy tracking-tight', 'text-[30px] leading-[36px]'],
+  title: ['font-display tracking-tight', 'text-[29px] leading-[35px]'],
+  heading: ['font-display', 'text-[20px] leading-[25px]'],
+  subheading: ['font-sans-bold', 'text-[16px] leading-[21px]'],
+  body: ['font-sans', 'text-[16px] leading-[23px]'],
+  bodySemibold: ['font-sans-semibold', 'text-[15px] leading-[21px]'],
+  caption: ['font-sans', 'text-[14px] leading-[19px]'],
+  label: ['font-sans-semibold', 'text-[14px] leading-[19px]'],
+  numeric: ['font-display-heavy', 'text-3xl'],
 }
+
+// A caller's own size replaces the variant's. Both in one class list would be settled by stylesheet
+// order, not by who asked.
+const OWN_SIZE = /(?:^|\s)text-(?:\[\d|xs\b|sm\b|base\b|lg\b|\d?xl\b)/
 
 // Headings are real headings on both platforms: react-native-web renders role=heading +
 // aria-level as <h1>/<h2>, native maps role=heading to the header accessibility trait.
@@ -117,12 +123,15 @@ export function AppText({
     ? { color: semanticInk[isDark ? 'dark' : 'light'][tone] }
     : undefined
   const styles = [variant === 'numeric' ? TABULAR : undefined, inkStyle, style].filter(Boolean)
-  const level = headingLevel ?? HEADING_LEVEL[variant]
+  // A caller that names a role of its own (none, for a figure inside a button) gets no level either:
+  // aria-level is only allowed on a heading.
+  const level = 'role' in rest && rest.role !== 'heading' ? undefined : headingLevel ?? HEADING_LEVEL[variant]
+  const [face, size] = VARIANT[variant]
   return (
     <RNText
       role={level ? 'heading' : undefined}
       aria-level={level}
-      className={`${VARIANT[variant]} ${COLOR[key]} ${className}`}
+      className={`${face} ${OWN_SIZE.test(className) ? '' : size} ${COLOR[key]} ${className}`}
       style={styles}
       {...rest}
     />

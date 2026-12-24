@@ -1,5 +1,5 @@
 import { StackRouter, TabRouter } from 'expo-router/build/react-navigation/routers/index'
-import { expectRedirectedStack, markRedirectedStack, markTabLinked, resetTabToRoot, tabPressListener, tabRouterOverride } from './tabStacks'
+import { expectRedirectedStack, markRedirectedStack, markTabLinked, resetTabToRoot, showPart, tabPressListener, tabRouterOverride } from './tabStacks'
 
 const NAMES = ['index', 'workouts', 'programs', 'settings']
 const OPTS = { routeNames: NAMES, routeParamList: {}, routeGetIdList: {} } as never
@@ -31,11 +31,9 @@ const setup = (backBehavior: 'firstRoute' | 'fullHistory') => {
   const router = { ...(original as object), ...tabRouterOverride(original) } as never as {
     getStateForAction: (s: unknown, a: unknown, o: unknown) => { state: any } | string | null
   }
-  const run = (s: unknown, a: unknown) => {
-    const r = router.getStateForAction(s, a, OPTS) as { state: any }
-    return r.state
-  }
-  return { run }
+  const result = (s: unknown, a: unknown) => router.getStateForAction(s, a, OPTS) as { state: any; browserHistory?: { type: string } }
+  const run = (s: unknown, a: unknown) => result(s, a).state
+  return { run, result }
 }
 const link = (name: string, state?: unknown, type = 'NAVIGATE') => ({ type, payload: { name, params: {}, ...(state ? { state } : null) } })
 const nestedOf = (state: any, name: string) => state.routes.find((r: any) => r.name === name)?.state
@@ -207,5 +205,41 @@ describe('tabPressListener', () => {
     const { dispatch, e } = press(tabs, `${name}-tab`, name)
     expect(e.preventDefault).not.toHaveBeenCalled()
     expect(dispatch).not.toHaveBeenCalled()
+  })
+})
+
+// The Plan, History and Exercises switch: a move between folders (and one page in them), not a link.
+describe.each(['firstRoute', 'fullHistory'] as const)('showPart (%s)', (bb) => {
+  const { run, result } = setup(bb)
+  const shown = (s: any) => s.routes[s.index].name
+
+  it('switches to a folder not opened yet, on the page asked for', () => {
+    const next = run(tabsState('programs', {}, ['index', 'programs']), showPart('workouts', 'exercises'))
+    expect(shown(next)).toBe('workouts')
+    expect(names(nestedOf(next, 'workouts'))).toEqual(['index', 'exercises'])
+    expect(nestedOf(next, 'workouts')).toMatchObject({ index: 1, stale: true })
+  })
+
+  it('puts a stack that holds only parts on the one asked for, keeping the pages they share', () => {
+    const open = stack(['index', 'exercises'])
+    const next = run(tabsState('programs', { workouts: open }, ['index', 'programs', 'workouts']), showPart('workouts'))
+    expect(names(nestedOf(next, 'workouts'))).toEqual(['index'])
+    expect(nestedOf(next, 'workouts').routes[0].key).toBe(open.routes[0].key)
+  })
+
+  it('adds a browser history entry for a part above the root of the folder on screen', () => {
+    const open = tabsState('workouts', { workouts: stack(['index']) }, ['index', 'workouts'])
+    expect(result(open, showPart('workouts', 'exercises')).browserHistory).toEqual({ type: 'push' })
+  })
+
+  it('leaves a task under way as it is', () => {
+    const next = run(tabsState('programs', { workouts: stack(['index', 'x']) }, ['index', 'programs', 'workouts']), showPart('workouts'))
+    expect(shown(next)).toBe('workouts')
+    expect(names(nestedOf(next, 'workouts'))).toEqual(['index', 'x'])
+  })
+
+  it('drops the stack a link left', () => {
+    const next = run(tabsState('programs', { workouts: linked(stack(['x'])) }, ['index', 'programs', 'workouts']), showPart('workouts'))
+    expect(names(nestedOf(next, 'workouts'))).toEqual(['index'])
   })
 })

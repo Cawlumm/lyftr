@@ -11,7 +11,7 @@ export const dialogA11y = (_labelledBy?: string, _describedBy?: string) => ({})
 
 export function SheetBackdrop({ onClose, children }: { onClose: () => void; dialog: boolean; children: ReactNode }) {
   return (
-    <Pressable className="flex-1 justify-end bg-black/60" onPress={onClose}>
+    <Pressable className="flex-1 justify-end" onPress={onClose}>
       {children}
     </Pressable>
   )

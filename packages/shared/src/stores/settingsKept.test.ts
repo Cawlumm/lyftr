@@ -634,3 +634,61 @@ describe('onboarding finished on the phone', () => {
     expect(await storage.get(PENDING)).toBeNull()
   })
 })
+
+describe('preferences that follow the account', () => {
+  it('are kept on the phone, so a start with no answer keeps food hidden and the plates', async () => {
+    const plates = { bar: 15, sizes: [20, 5] }
+    const storage = await used({ food_hidden: true, less_motion: true, plates_kg: plates })
+    const next = setup(storage)
+    void next.store.getState().fetch()
+    await flush()
+    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, less_motion: true, plates_kg: plates })
+  })
+
+  it('one is saved by itself, and a refusal puts only it back', async () => {
+    const { store, reads, saves } = setup()
+    void store.getState().fetch()
+    await flush()
+    await reads[0].ok(row({ food_hidden: false, less_motion: false }))
+    const done = store.getState().update({ food_hidden: true }).catch(() => 'refused')
+    const other = store.getState().update({ less_motion: true })
+    await flush()
+    expect(saves.map((s) => s.patch)).toEqual([{ food_hidden: true }, { less_motion: true }])
+    await saves[0].fail(refusal(400, 'INVALID_FIELDS'))
+    expect(await done).toBe('refused')
+    // The other one is still on its way, and stays as chosen.
+    expect(store.getState().settings).toMatchObject({ food_hidden: false, less_motion: true })
+    await saves[1].ok()
+    await other
+    expect(store.getState().settings).toMatchObject({ food_hidden: false, less_motion: true })
+  })
+
+  it('a server that does not know them leaves them as the phone has them', async () => {
+    const plates = { bar: 15, sizes: [20, 5] }
+    const storage = await used({ food_hidden: true, plates_kg: plates })
+    const next = setup(storage)
+    void next.store.getState().fetch()
+    await flush()
+    // An older server's row: none of the four.
+    await next.reads[0].ok(row())
+    expect(next.store.getState().settings).toMatchObject({ food_hidden: true, plates_kg: plates, less_motion: false })
+    expect((await copy(next.storage)).settings).toMatchObject({ food_hidden: true, plates_kg: plates })
+  })
+
+  it('on such a server a change is still there after the next read and the next start', async () => {
+    const first = setup()
+    void first.store.getState().fetch()
+    await flush()
+    await first.reads[0].ok(row())
+    const done = first.store.getState().update({ less_motion: true })
+    await flush()
+    await first.saves[0].ok(row())
+    await done
+    await flush()
+    const next = setup(first.storage)
+    void next.store.getState().fetch()
+    await flush()
+    await next.reads[0].ok(row())
+    expect(next.store.getState().settings.less_motion).toBe(true)
+  })
+})

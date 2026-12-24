@@ -16,11 +16,3 @@ export const metricText = (m: Pick<ExerciseMetric, 'kind'>, raw: number, unit: s
   m.kind === 'reps'
     ? repsText(raw)
     : `${formatNumber(metricNumber(m, raw, unit), { decimals: m.kind === 'volume' ? 0 : 1, grouped: true })} ${weightShort(unit)}`.trim()
-
-export const signOf = (n: number): string => (n < 0 ? '−' : '+')
-
-// A signed change: "+16 lb", "−3 reps".
-export const deltaText = (m: Pick<ExerciseMetric, 'kind'>, rawDelta: number, unit: string): string =>
-  m.kind === 'reps'
-    ? i18n.t('exercises.history.trendReps', { count: Math.abs(rawDelta), sign: signOf(rawDelta), amount: formatNumber(Math.abs(rawDelta), { decimals: 0 }) })
-    : `${signOf(rawDelta)}${metricText(m, Math.abs(rawDelta), unit)}`

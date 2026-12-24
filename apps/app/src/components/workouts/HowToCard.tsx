@@ -68,14 +68,14 @@ export function HowToCard({ exercise, initiallyOpen, started }: { exercise: Exer
 }
 
 // How to pick a weight, for a new lifter's exercise with no weight to go by.
-export function WeightTip() {
+export function WeightTip({ tight }: { /** In the workout's slot, which has one height. */ tight?: boolean }) {
   const { t } = useTranslation()
   const { accent } = useTheme()
   return (
-    <View testID="weight-tip" className="w-full flex-row gap-3 rounded-[14px] bg-brand-500/15 px-3.5 py-3">
+    <View testID="weight-tip" className={`w-full flex-row gap-3 rounded-[14px] bg-brand-500/15 px-3.5 ${tight ? 'py-1' : 'py-3'}`}>
       <Lightbulb size={20} color={accent} />
-      <AppText variant="body" className="flex-1 text-sm leading-5">
-        <AppText variant="subheading" className="text-sm">{t('workouts.active.weightTip.title')}</AppText> {t('workouts.active.weightTip.body')}
+      <AppText variant="body" numberOfLines={tight ? 4 : undefined} maxFontSizeMultiplier={tight ? 1.2 : undefined} className={`flex-1 ${tight ? 'text-[13px] leading-[17px]' : 'text-sm leading-5'}`}>
+        <AppText variant="subheading" className={tight ? 'text-[13px] leading-[17px]' : 'text-sm'}>{t('workouts.active.weightTip.title')}</AppText> {t('workouts.active.weightTip.body')}
       </AppText>
     </View>
   )

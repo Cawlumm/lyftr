@@ -43,10 +43,16 @@ const seedSession = (page: Page) =>
     }))
   }, { key: SESSION_KEY, name: NAME, exercise: exerciseId })
 
-const finish = async (page: Page) => {
+// `queued`: no answer will come, and the finish page says so.
+const finish = async (page: Page, queued = false) => {
   await page.goto('/workouts/active')
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+  // Every set is done, so it saves at the tap. Done leaves the finish page; the list is one tab on.
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible({ timeout: 20000 })
+  if (queued) await expect(page.getByTestId('finish-queued')).toContainText('Saved on this phone')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/')
+  await page.goto('/workouts')
 }
 
 test.describe('Finish without signal', () => {
@@ -70,11 +76,10 @@ test.describe('Finish without signal', () => {
   test('a black hole lands on the list with the workout queued, it survives a reload and uploads once', async ({ page, request }) => {
     const signal = await blackholeUntilSignal(page, '**/api/v1/**')
     await seedSession(page)
-    await finish(page)
+    await finish(page, true)
 
     await page.waitForURL('**/workouts', { timeout: 15000 })
     await expect(page.getByTestId('workout-status-pending')).toBeVisible()
-    await expect(page.getByText('Saved on this phone')).toBeVisible()
 
     // Still silent after a reload: the card is there while the list itself cannot load.
     await page.reload()

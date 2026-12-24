@@ -1,42 +1,27 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import {
-  CalendarDays,
-  Clock,
-  Database,
-  Dumbbell,
-  KeyRound,
-  Languages,
-  LogOut,
-  Mail,
-  Minus,
-  Moon,
-  Plus,
-  Scale,
-  ShieldCheck,
-  Star,
-  Timer,
-  Trash2,
-  User,
-} from '../../../src/components/ui/icons'
 import { useAsyncAction,
   useTranslation,
   languageChoiceLabel,
   memberSince,
   yearReview,
-  sanitizeNumericInput,
+  dataImport,
+  uiMessage,
+  formatNumber,
+  platesFor,
+  recapYearFor,
+  todayStr,
+  type UiMessage,
 } from '@lyftr/shared'
 import {
   AppText,
+  NamePlate,
   Button,
   ConfirmSheet,
   ErrorState,
-  Field,
-  IconButton,
   Muted,
   PasswordField,
-  NumberField,
   PageHeader,
   Screen, scrollBleed,
   SegmentedControl,
@@ -44,32 +29,41 @@ import {
   SettingsRow,
   Toast,
   Toggle,
+  TOUCH_MIN,
+  interactive,
   type ToastVariant,
 } from '../../../src/components/ui'
-import { useEditedFields } from '../../../src/lib/useEditedFields'
-import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../../../src/lib/lyftr'
+import { TargetsSheet } from '../../../src/components/food/TargetsSheet'
+import { client, useAuthStore, useDisplayName, useLanguageStore, useServerInfo, useServerStore, useThemeStore, useSettingsStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession, editQueues } from '../../../src/lib/lyftr'
+import { serverHost } from '../../../src/lib/pendingUploads'
 import { useSignOut } from '../../../src/components/shell/useSignOut'
 import { ServerSection } from '../../../src/components/settings/ServerSection'
 import { LanguageSheet } from '../../../src/components/settings/LanguageSheet'
 import { DeveloperSettings } from '../../../src/components/settings/developerSettings'
 import { ExerciseCacheAdmin } from '../../../src/components/settings/ExerciseCacheAdmin'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { PRIVACY_URL } from '../../../src/lib/siteLinks'
-
-const REST_PRESETS = [60, 90, 120, 180]
+import { InlineRow, LookPicker, PlatePictures, RestChips } from '../../../src/components/settings/SettingsParts'
+import appConfig from '../../../app.json'
+import { Trash2 } from '../../../src/components/ui/icons'
 
 // Which toast is up, not its words: the title and the failure sentence are made at render, so a
 // toast on screen follows a live language switch.
-type ToastState = 'saved' | 'saveTargets' | 'changeUnit'
+type ToastState =
+  | { kind: 'changeUnit' }
+  | { kind: 'unit'; was: 'lbs' | 'kg'; now: 'lbs' | 'kg' }
+  | { kind: 'refused'; cause: unknown }
 
 export default function SettingsScreen() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   // Beside the web sidebar Settings is opened from any page, so a back link labelled Home
   // was wrong as often as not, and no other top-level page carries one.
   const { lg } = useBreakpoint()
-  const showBack = !(Platform.OS === 'web' && lg)
+  const wide = Platform.OS === 'web' && lg
+  const showBack = !wide
+  const column = wide ? 'min-w-0 flex-1 gap-6' : 'gap-6'
   const { t } = useTranslation()
   const preference = useLanguageStore((s) => s.preference)
   const setPreference = useLanguageStore((s) => s.setPreference)
@@ -95,20 +89,15 @@ export default function SettingsScreen() {
   const setRestEnabled = useSettingsStore((s) => s.setRestEnabled)
   const setRestSeconds = useSettingsStore((s) => s.setRestSeconds)
 
-  const { mode, setMode, colors, accent } = useTheme()
+  const { colors, accent } = useTheme()
+  const look = useThemeStore((s) => s.choice)
+  const setLook = useThemeStore((s) => s.setMode)
+  const serverUrl = useServerStore((s) => s.serverUrl)
+  const cloudOffered = useServerStore((s) => s.cloudOffered)
 
   const [toast, setToast] = useState<ToastState | null>(null)
 
-  // Macro/calorie targets are the one batch-saved (server-side) block: edit locally as text, PUT on
-  // "Save", and only what was changed. Everything else writes on change.
-  const targets = useEditedFields({
-    calorie_target: settings.calorie_target,
-    protein_target: settings.protein_target,
-    carb_target: settings.carb_target,
-    fat_target: settings.fat_target,
-  })
-
-  const [showCustomRest, setShowCustomRest] = useState(false)
+  const [targetsOpen, setTargetsOpen] = useState(false)
 
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
@@ -117,54 +106,37 @@ export default function SettingsScreen() {
     fetchSettings()
   }, [fetchSettings])
 
+  // One field, one request. The store has already put a refused one back; this says why.
+  const save = (patch: Parameters<typeof updateSettings>[0]) => {
+    setToast(null)
+    updateSettings(patch).catch((cause) => setToast({ kind: 'refused', cause }))
+  }
+
   // The account's unit, or, while no read has given it, the answer standing in for it.
   const unitRow = (value: 'lbs' | 'kg', onChange: (unit: 'lbs' | 'kg') => void) => (
-            <SettingsRow
-              icon={Scale}
-              label={t('settings.targets.weightUnit.label')}
-              below={
-                <SegmentedControl
-                  value={value}
-                  onChange={onChange}
-                  options={[
-                    { value: 'lbs', label: 'lbs' },
-                    { value: 'kg', label: 'kg' },
-                  ]}
-                />
-              }
-            />
+    <InlineRow label={t('settings.training.weightsIn')}>
+      <SegmentedControl
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: 'lbs', label: 'lb' },
+          { value: 'kg', label: 'kg' },
+        ]}
+      />
+    </InlineRow>
   )
 
   const restEnabled = settings.rest_enabled ?? true
   const restCur = settings.rest_seconds_default ?? 90
-  const restIsCustom = !REST_PRESETS.includes(restCur)
-  const restCustomActive = restIsCustom || showCustomRest
-
-  const onDigits = (key: keyof typeof targets.text) => (t: string) =>
-    targets.set(key, sanitizeNumericInput(t, 'numeric'))
-
-  const saveTargets = useAsyncAction(async () => {
-    const changed = targets.changes()
-    const restore = targets.hold()
-    if (Object.keys(changed).length > 0) {
-      try {
-        await updateSettings(changed)
-      } catch (err) {
-        restore()
-        throw err
-      }
-    }
-    setToast('saved')
-  }, t('settings.targets.saveFailed'))
-
-  const handleSaveTargets = () => { void saveTargets.run() }
 
   // The unit toggle used to call updateSettings() bare, so a failed PUT was a floating
   // rejection: nothing told the user, and the app kept showing the unit the server had
   // refused until the next launch quietly flipped it back. The store rolls the value
   // back now; this is what says why.
   const changeUnit = useAsyncAction(async (unit: 'lbs' | 'kg') => {
+    const was = settings.weight_unit
     await updateSettings({ weight_unit: unit })
+    setToast({ kind: 'unit', was, now: unit })
   }, t('settings.targets.weightUnit.changeFailedShort'))
 
   const deleteAccount = useAsyncAction(async () => {
@@ -174,6 +146,7 @@ export default function SettingsScreen() {
       await useWorkoutOutbox.getState().removeForUser(user.id).catch(() => {})
       await useLogOutbox.getState().removeForUser(user.id).catch(() => {})
       await useSettingsStore.getState().dropOnboarding()
+      await editQueues.removeForUser(user.id)
     }
     // Their workout in progress is theirs alone and can never be finished now.
     useWorkoutSession.getState().cancelSession()
@@ -186,297 +159,190 @@ export default function SettingsScreen() {
   // read off the hook when it changes. It used to be `err?.message`, which for an axios
   // error is the string "Request failed with status code 400" - true, and useless.
   useEffect(() => {
-    if (saveTargets.failureKey) setToast('saveTargets')
-  }, [saveTargets.failureKey])
-
-  useEffect(() => {
-    if (changeUnit.failureKey) setToast('changeUnit')
+    if (changeUnit.failureKey) setToast({ kind: 'changeUnit' })
   }, [changeUnit.failureKey])
 
-  const toastView: { variant: ToastVariant; title: string; description?: string } | null =
-    toast === 'saved' ? { variant: 'success', title: t('settings.targets.saved') }
-    : toast === 'saveTargets' ? { variant: 'error', title: t('settings.targets.saveFailed'), description: saveTargets.error }
-    : toast === 'changeUnit' ? { variant: 'error', title: t('settings.targets.weightUnit.changeFailedTitle'), description: changeUnit.error }
-    : null
+  const toastView: { variant: ToastVariant; title: string; description?: string; action?: { label: string; onPress: () => void } } | null =
+    !toast ? null
+    : toast.kind === 'changeUnit' ? { variant: 'error', title: t('settings.targets.weightUnit.changeFailedTitle'), description: changeUnit.error }
+    : toast.kind === 'refused' ? { variant: 'error', title: t('settings.saveFailed'), description: uiMessage({ key: 'settings.saveFailedHint', cause: toast.cause } as UiMessage) }
+    : { variant: 'success', title: t('settings.training.unitChanged', { unit: toast.now }), action: { label: t('common.undo'), onPress: () => { void changeUnit.run(toast.was) } } }
+
+  const unitShown = assumedUnit && (!loaded || settingsLoadFailed) ? assumedUnit : settings.weight_unit
+  const ready = loaded && !settingsLoadFailed
+  const host = serverUrl ? serverHost(serverUrl) : t('settings.server.backend.default')
+  const year = yearReview(serverInfo) ? recapYearFor(todayStr()).year : null
+  const plates = platesFor(unitShown, settings).sizes
 
   return (
-    <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: pillInset }}>
-        <View className="gap-6 py-4">
-          {/* Back — Settings is reached from the Home avatar (no longer a footer tab). */}
-          <PageHeader
-            back={showBack ? { onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') } : undefined}
-            title={t('settings.title')}
-            subtitle={t('settings.subtitle')}
-          />
+    <Screen maxWidth={wide ? 'wide' : 'medium'}>
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: barInset }}>
+        <View className={`gap-6 pb-4 ${showBack ? '' : 'pt-4'}`}>
+          {/* Back — Settings is reached from the gear on Home (no footer tab). */}
+          {showBack ? <PageHeader back={{ onPress: () => (router.canGoBack() ? router.back() : router.navigate('/')), label: t('common.goBack') }} /> : null}
 
-          {/* Account */}
-          <SettingsGroup title={t('settings.account.title')}>
+          {/* Two columns on a wide window: who you are and how you train; then everything else. */}
+          <View className={wide ? 'flex-row items-start gap-14' : 'gap-6'}>
+          <View className={column}>
+          <View>
+            <View className="flex-row items-center gap-3.5 pb-2">
+              <NamePlate name={name} size={64} />
+              <View className="min-w-0 flex-1">
+                <AppText variant="title" numberOfLines={2}>{t('settings.title')}</AppText>
+                <Muted>{t('settings.account.since', { when: memberSince(user?.created_at) })}</Muted>
+              </View>
+            </View>
             {/* Shows what the greeting will actually say, so the fallback is visible
-                without opening anything: the email's local part until a name is set.
-                SettingsRow truncates its value to one line, which the dashboard heading
-                deliberately does not — a row is a fixed-height nav affordance and the
-                full name is one tap away, where the heading IS the content. */}
-            <SettingsRow
-              icon={User}
-              label={t('settings.account.name.label')}
-              value={name}
-              chevron
-              href="/settings/name"
-              onPress={() => router.push('/settings/name')}
-            />
-            <SettingsRow
-              icon={Mail}
-              label={t('settings.account.email.label')}
-              value={user?.email ?? '—'}
-              divider
-              chevron
-              href="/settings/email"
-              onPress={() => router.push('/settings/email')}
-            />
-            <SettingsRow icon={CalendarDays} label={t('settings.account.memberSince.label')} value={memberSince(user?.created_at)} divider />
-            <SettingsRow
-              icon={KeyRound}
-              label={t('settings.account.password.label')}
-              description={t('settings.account.password.description')}
-              divider
-              chevron
-              href="/settings/password"
-              onPress={() => router.push('/settings/password')}
-            />
-            {yearReview(serverInfo) ? (
-              <SettingsRow
-                icon={Star}
-                label={t('yearReview.settingsRow')}
-                divider
-                chevron
-                href="/year-review"
-                onPress={() => router.push('/year-review')}
+                without opening anything: the email's local part until a name is set. */}
+            <SettingsRow label={t('settings.account.name.label')} value={name} chevron href="/settings/name" onPress={() => router.push('/settings/name')} />
+            <SettingsRow label={t('settings.account.email.label')} value={user?.email ?? '—'} divider chevron href="/settings/email" onPress={() => router.push('/settings/email')} />
+            <SettingsRow label={t('settings.account.password.label')} description={t('settings.account.password.description')} divider chevron href="/settings/password" onPress={() => router.push('/settings/password')} />
+          </View>
+
+          <SettingsGroup title={t('settings.training.title')}>
+            {/* The account's unit, or the answer standing in for it. A read that failed with no
+                answer offers none: it would be a guess. */}
+            {assumedUnit && !ready ? unitRow(assumedUnit, assumeUnit)
+              : ready ? unitRow(settings.weight_unit, (u) => { void changeUnit.run(u) })
+                : null}
+            <InlineRow label={t('settings.workout.defaultView.label')} divider={ready || !!assumedUnit}>
+              <SegmentedControl
+                value={settings.workout_layout ?? 'gym'}
+                onChange={setWorkoutLayout}
+                options={[
+                  { value: 'gym', label: t('settings.workout.layout.gym') },
+                  { value: 'list', label: t('settings.workout.layout.list') },
+                ]}
               />
-            ) : null}
-          </SettingsGroup>
-
-          {/* Appearance */}
-          <SettingsGroup title={t('settings.appearance.title')}>
+            </InlineRow>
             <SettingsRow
-              icon={Moon}
-              label={t('settings.appearance.darkMode.label')}
-              description={t('settings.appearance.darkMode.description')}
-              right={
-                <Toggle
-                  value={mode === 'dark'}
-                  onValueChange={(on) => setMode(on ? 'dark' : 'light')}
-                  accessibilityLabel={t('settings.appearance.darkMode.label')}
-                />
-              }
-            />
-            <SettingsRow
-              icon={Languages}
-              label={t('settings.language.label')}
-              value={languageChoiceLabel(preference)}
-              chevron
-              onPress={() => setLanguageOpen(true)}
-              divider
-            />
-          </SettingsGroup>
-
-          {/* Workout */}
-          <SettingsGroup title={t('settings.workout.title')} footnote={t('settings.workout.footnote')}>
-            <SettingsRow
-              icon={Dumbbell}
-              label={t('settings.workout.defaultView.label')}
-              below={
-                <SegmentedControl
-                  value={settings.workout_layout ?? 'list'}
-                  onChange={setWorkoutLayout}
-                  options={[
-                    { value: 'list', label: t('settings.workout.layout.list') },
-                    { value: 'gym', label: t('settings.workout.layout.gym') },
-                  ]}
-                />
-              }
-            />
-            <SettingsRow
-              icon={Timer}
               label={t('settings.workout.restTimer.label')}
               description={t('settings.workout.restTimer.description')}
               divider
-              right={
-                <Toggle value={restEnabled} onValueChange={setRestEnabled} accessibilityLabel={t('settings.workout.restTimer.label')} />
-              }
+              right={<Toggle value={restEnabled} onValueChange={setRestEnabled} accessibilityLabel={t('settings.workout.restTimer.label')} />}
             />
-            {/* Dependent sub-setting: shown but dimmed + inert when the timer is off (the value
-                is preserved, matching web). */}
-            <View pointerEvents={restEnabled ? 'auto' : 'none'} style={{ opacity: restEnabled ? 1 : 0.4 }}>
-              <SettingsRow
-                icon={Clock}
-                label={t('settings.workout.defaultRest.label')}
-                divider
-                below={
-                  <View className="gap-3">
-                    <SegmentedControl
-                      value={restCustomActive ? 'custom' : String(restCur)}
-                      onChange={(v) => {
-                        if (v === 'custom') {
-                          setShowCustomRest(true)
-                        } else {
-                          setShowCustomRest(false)
-                          setRestSeconds(Number(v))
-                        }
-                      }}
-                      options={[
-                        ...REST_PRESETS.map((s) => ({ value: String(s), label: t('settings.workout.defaultRest.preset', { seconds: s }) })),
-                        { value: 'custom', label: restIsCustom ? t('settings.workout.defaultRest.preset', { seconds: restCur }) : t('workouts.rest.custom') },
-                      ]}
-                    />
-                    {restCustomActive ? (
-                      <View className="flex-row items-center justify-center gap-3">
-                        <IconButton
-                          icon={Minus}
-                          label={t('settings.workout.defaultRest.decrease')}
-                          variant="secondary"
-                          size="md"
-                          onPress={() => setRestSeconds(Math.max(0, restCur - 5))}
-                        />
-                        <View className="w-28 flex-row items-center justify-center gap-1 rounded-xl border border-surface-border bg-surface-overlay py-1">
-                          <Clock size={13} color={colors.txMuted} />
-                          <View className="w-16">
-                            <NumberField
-                              value={String(restCur)}
-                              onChange={(v) => setRestSeconds(Math.max(0, Math.min(3600, Number(v) || 0)))}
-                              inputMode="numeric"
-                              accessibilityLabel={t('settings.workout.defaultRest.customLabel')}
-                            />
-                          </View>
-                        </View>
-                        <IconButton
-                          icon={Plus}
-                          label={t('settings.workout.defaultRest.increase')}
-                          variant="secondary"
-                          size="md"
-                          onPress={() => setRestSeconds(Math.min(3600, restCur + 5))}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                }
-              />
-            </View>
+            {restEnabled ? <RestChips value={restCur} onChange={setRestSeconds} /> : null}
+            <SettingsRow
+              label={t('settings.plates.title')}
+              right={<PlatePictures unit={unitShown} settings={settings} />}
+              divider
+              chevron
+              href="/settings/plates"
+              onPress={() => router.push('/settings/plates')}
+              accessibilityValue={plates.map((p) => formatNumber(p, { decimals: 2 })).join(', ')}
+            />
+            <SettingsRow
+              label={t('settings.workout.lessMotion.label')}
+              description={t('settings.workout.lessMotion.description')}
+              divider
+              right={<Toggle value={!!settings.less_motion} onValueChange={(on) => save({ less_motion: on })} accessibilityLabel={t('settings.workout.lessMotion.label')} />}
+            />
           </SettingsGroup>
 
-          {/* Units & Targets — the only server-backed, editable block on this screen.
-
-              Withheld rather than filled with defaults: the store falls back to
-              2000/150/250/65 so the rest of the app keeps working, and Save would PUT
-              those straight over the user's real targets. */}
-          {assumedUnit && (!loaded || settingsLoadFailed) ? (
-            <SettingsGroup title={t('settings.targets.weightUnit.label')}>
-              {unitRow(assumedUnit, assumeUnit)}
-            </SettingsGroup>
-          ) : null}
-
-          {!loaded && !settingsLoadFailed ? (
-            <SettingsGroup title={t('settings.targets.title')}>
+          </View>
+          <View className={column}>
+          {/* Food. Targets are withheld rather than filled with defaults: the store falls back to
+              2000/150/250/65 so the rest of the app keeps working, and Save would PUT those
+              straight over the user's real targets. */}
+          <SettingsGroup title={t('settings.food.title')}>
+            <SettingsRow
+              label={t('settings.food.track')}
+              description={settings.food_hidden ? t('settings.food.hidden') : undefined}
+              right={<Toggle value={!settings.food_hidden} onValueChange={(on) => save({ food_hidden: !on })} accessibilityLabel={t('settings.food.track')} />}
+            />
+            {!loaded && !settingsLoadFailed ? (
               <View className="items-center py-8"><ActivityIndicator color={accent} /></View>
-            </SettingsGroup>
-          ) : settingsLoadFailed ? (
-            <SettingsGroup title={t('settings.targets.title')}>
+            ) : settingsLoadFailed ? (
               <ErrorState
                 size="section"
                 title={t('settings.targets.loadFailed')}
                 message={t('settings.targets.loadFailedHint')}
                 onRetry={() => { void fetchSettings() }}
               />
-            </SettingsGroup>
-          ) : (
-          <SettingsGroup title={t('settings.targets.title')} footnote={t('settings.targets.footnote')}>
-            {unitRow(settings.weight_unit, (u) => { void changeUnit.run(u) })}
-            <View className="gap-3 border-t border-surface-border py-4">
-              <Field
-                label={t('settings.targets.calorie.label')}
-                keyboardType="number-pad"
-                value={targets.text.calorie_target}
-                onChangeText={onDigits('calorie_target')}
-                rightSlot={<Muted className="text-xs">kcal</Muted>}
+            ) : settings.food_hidden ? null : (
+              <SettingsRow
+                label={t('settings.food.targets')}
+                value={`${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
+                divider
+                chevron
+                onPress={() => setTargetsOpen(true)}
               />
-              <Field
-                label={t('settings.targets.protein.label')}
-                keyboardType="number-pad"
-                value={targets.text.protein_target}
-                onChangeText={onDigits('protein_target')}
-                rightSlot={<Muted className="text-xs">g</Muted>}
-              />
-              <Field
-                label={t('settings.targets.carb.label')}
-                keyboardType="number-pad"
-                value={targets.text.carb_target}
-                onChangeText={onDigits('carb_target')}
-                rightSlot={<Muted className="text-xs">g</Muted>}
-              />
-              <Field
-                label={t('settings.targets.fat.label')}
-                keyboardType="number-pad"
-                value={targets.text.fat_target}
-                onChangeText={onDigits('fat_target')}
-                rightSlot={<Muted className="text-xs">g</Muted>}
-              />
-              <Button title={t('settings.targets.save')} onPress={handleSaveTargets} loading={saveTargets.busy} className="mt-1" />
-            </View>
+            )}
           </SettingsGroup>
-          )}
 
-          <ServerSection />
+          <SettingsGroup title={t('settings.look.title')}>
+            <LookPicker value={look} onChange={(v) => { void setLook(v) }} />
+            <SettingsRow label={t('settings.language.label')} value={languageChoiceLabel(preference)} chevron onPress={() => setLanguageOpen(true)} />
+          </SettingsGroup>
+
+          <SettingsGroup title={t('settings.yourData.title')}>
+            {year ? (
+              <SettingsRow label={t('yearReview.settingsRow')} value={String(year)} chevron href="/year-review" onPress={() => router.push('/year-review')} />
+            ) : null}
+            {dataImport(serverInfo) ? (
+              <SettingsRow label={t('settings.data.import.bring.title')} divider={!!year} chevron href="/settings/bring" onPress={() => router.push('/settings/bring')} />
+            ) : null}
+            <SettingsRow label={t('settings.data.export.takeOut')} divider={!!year || dataImport(serverInfo)} chevron href="/settings/data" onPress={() => router.push('/settings/data')} />
+          </SettingsGroup>
+
+          {/* With a cloud offered, moving between it and an own server stays on this page: one tap
+              and one confirm. Without it the server is a line that opens its own page. */}
+          {cloudOffered ? <ServerSection /> : (
+            <SettingsGroup title={t('settings.server.title')}>
+              <SettingsRow
+                label={host}
+                value={serverUrl.startsWith('http://') ? t('settings.server.unencrypted') : serverInfo ? t('settings.server.live') : undefined}
+                chevron
+                href="/settings/server"
+                onPress={() => router.push('/settings/server')}
+              />
+            </SettingsGroup>
+          )}
 
           {user?.is_admin ? <ExerciseCacheAdmin /> : null}
 
-          {/* Data */}
-          <SettingsGroup title={t('settings.data.group')}>
-            <SettingsRow
-              icon={Database}
-              label={t('settings.data.row.label')}
-              description={t('settings.data.row.description')}
-              chevron
-              href="/settings/data"
-              onPress={() => router.push('/settings/data')}
-            />
-          </SettingsGroup>
-
           {DeveloperSettings ? <DeveloperSettings /> : null}
 
-          {/* Account actions */}
-          <SettingsGroup title={t('settings.danger.actionsTitle')}>
-            <SettingsRow icon={LogOut} tint="muted" label={t('settings.signOut.label')} onPress={signOut.request} chevron />
+          <SettingsGroup title={t('settings.about.title')}>
             <SettingsRow
-              icon={ShieldCheck}
-              tint="muted"
               label={t('settings.privacy.label')}
-              description={t('settings.privacy.description')}
               href={PRIVACY_URL}
               onPress={() => { Linking.openURL(PRIVACY_URL).catch(() => {}) }}
               chevron
-              divider
             />
-            <SettingsRow
-              icon={Trash2}
-              label={t('settings.deleteAccount.label')}
-              description={t('settings.deleteAccount.description')}
-              destructive
-              divider
-              onPress={() => { deleteAccount.reset(); setDeletePassword(''); setConfirmDelete(true) }}
-            />
+            <SettingsRow label={t('settings.credits.title')} divider chevron href="/settings/credits" onPress={() => router.push('/settings/credits')} />
+            <SettingsRow label="Lyftr" value={appConfig.expo.version} divider />
           </SettingsGroup>
+
+          <View className="items-center gap-2">
+            <Button title={t('settings.signOut.label')} variant="secondary" onPress={signOut.request} className="self-stretch" />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { deleteAccount.reset(); setDeletePassword(''); setConfirmDelete(true) }}
+              style={{ minHeight: TOUCH_MIN }}
+              className={`justify-center rounded-full px-4 active:opacity-60 ${interactive('hover:bg-surface-muted')}`}
+            >
+              <AppText variant="bodySemibold" color="secondary">{t('settings.deleteAccount.label')}</AppText>
+            </Pressable>
+          </View>
+          </View>
+          </View>
         </View>
       </ScrollView>
 
       {toastView ? (
         <Toast
           variant={toastView.variant}
+          // A new one is a new toast: it times itself from when it is mounted.
+          key={toastView.title}
           title={toastView.title}
           description={toastView.description}
+          action={toastView.action}
           onDismiss={() => setToast(null)}
         />
       ) : null}
 
+      <TargetsSheet open={targetsOpen} onClose={() => setTargetsOpen(false)} />
       <LanguageSheet
         open={languageOpen}
         value={preference}

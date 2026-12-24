@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { BookOpen, ChevronRight, Play, Timer, Trash2, Zap } from '../../../src/components/ui/icons'
 import type { Program, ProgramDay } from '@lyftr/shared'
 import { defaultWorkoutName, sessionTitle, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
-import { AppText, ErrorState, PageHeader, ResponsiveGrid, Screen, scrollBleed } from '../../../src/components/ui'
+import { AppText, ConfirmSheet, ErrorState, PageHeader, ResponsiveGrid, Screen, scrollBleed } from '../../../src/components/ui'
 import { PRESS, WEB_BUTTON, interactive } from '../../../src/components/ui/interaction'
 import { linkProps } from '../../../src/components/ui/link'
 import { DayPickerSheet, pickProgramDay } from '../../../src/components/programs/DayPickerSheet'
@@ -12,7 +12,7 @@ import { client, useWorkoutSession } from '../../../src/lib/lyftr'
 import { startProgramDay } from '../../../src/lib/startProgramDay'
 import { useBreakpoint } from '../../../src/lib/useBreakpoint'
 import { useTheme } from '../../../src/theme/useTheme'
-import { useSessionPillInset } from '../../../src/components/workouts/SessionPill'
+import { useTabBarInset } from '../../../src/components/shell/barLayout'
 
 
 function ProgramRows({ wide, children }: { wide: boolean; children: ReactNode }) {
@@ -24,7 +24,7 @@ function ProgramRows({ wide, children }: { wide: boolean; children: ReactNode })
 // resume/discard banner for an in-progress session. Navigates to /workouts/active,
 // which itself opens the gym overlay when the layout pref is 'gym'.
 export default function StartWorkout() {
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const session = useWorkoutSession((s) => s.session)
   const startSession = useWorkoutSession((s) => s.startSession)
@@ -40,6 +40,8 @@ export default function StartWorkout() {
   const [error, setError] = useState<UiMessage | null>(null)
   const [retryKey, setRetryKey] = useState(0)
   const [dayPickFor, setDayPickFor] = useState<Program | null>(null)
+  const [discarding, setDiscarding] = useState(false)
+  const ticked = session?.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0) ?? 0
 
   useEffect(() => {
     setLoading(true)
@@ -52,8 +54,9 @@ export default function StartWorkout() {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
 
+  // With one running, both lead to it: nothing starts over a workout.
   const startQuick = () => {
-    startSession(defaultWorkoutName(), [])
+    if (!session) startSession(defaultWorkoutName(), [])
     router.push('/workouts/active')
   }
 
@@ -65,8 +68,8 @@ export default function StartWorkout() {
 
   return (
     <Screen maxWidth="medium">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + pillInset }}>
-        <View className="gap-6 py-4">
+      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 + barInset }}>
+        <View className="gap-6 pb-4">
           <PageHeader back={{ onPress: goBack, label: t('common.goBack') }} title={t('workouts.start.title')} />
 
           {/* Active session — resume or discard */}
@@ -85,13 +88,13 @@ export default function StartWorkout() {
                 <Pressable
                   onPress={() => router.push('/workouts/active')}
                   accessibilityRole={WEB_BUTTON}
-                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-primary py-2.5 active:scale-95 ${interactive('hover:bg-primary-hover')}`}
+                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-full bg-cta py-2.5 active:scale-95 ${interactive('hover:bg-cta-hover')}`}
                 >
-                  <Play size={16} color="#ffffff" />
-                  <AppText variant="bodySemibold" color="white">{t('workouts.start.resume')}</AppText>
+                  <Play size={16} color={colors.ctaInk} />
+                  <AppText variant="bodySemibold" className="text-cta-ink">{t('workouts.start.resume')}</AppText>
                 </Pressable>
                 <Pressable
-                  onPress={() => cancelSession()}
+                  onPress={() => setDiscarding(true)}
                   accessibilityRole={WEB_BUTTON}
                   className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface-muted py-2.5 active:scale-95 ${interactive('hover:bg-surface-border')}`}
                 >
@@ -190,6 +193,15 @@ export default function StartWorkout() {
         </View>
       </ScrollView>
 
+      <ConfirmSheet
+        open={discarding}
+        icon={Trash2} destructive
+        title={t('gym.discard.title')}
+        message={ticked ? t('gym.discard.message', { count: ticked }) : t('gym.discard.nothing')}
+        confirmLabel={t('gym.discard.confirm')} cancelLabel={t('workouts.active.keepGoing')}
+        onConfirm={() => { setDiscarding(false); cancelSession() }}
+        onCancel={() => setDiscarding(false)}
+      />
       <DayPickerSheet program={dayPickFor} onSelect={startFromProgram} onClose={() => setDayPickFor(null)} />
     </Screen>
   )

@@ -1,26 +1,21 @@
-import { createContext, type ComponentProps, useContext, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { type ComponentProps, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Platform, ScrollView, View, type ScrollViewInstance } from 'react-native'
 import { router, usePreventRemove, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAsyncAction, useTranslation } from '@lyftr/shared'
-import { ArrowLeft, Trash2 } from './icons'
+import { Trash2 } from './icons'
 import { Alert } from './Alert'
 import { Field } from './Field'
 import { AppText } from './Typography'
 import { Button } from './Button'
 import { ConfirmSheet } from './ConfirmSheet'
 import { ContentColumn } from './ContentColumn'
-import { IconButton } from './IconButton'
+import { PageHeader } from './PageHeader'
 import { KeyboardAvoid, useKeyboardUp } from './KeyboardAvoid'
-import { KEYBOARD_DONE_ID, KeyboardDoneAccessory } from './KeyboardDoneAccessory'
+import { Sky } from './Sky'
+import { PadKeys, PutAway, useFoot, useRevealTyped, type Pad } from './Pad'
 import { useBreakpoint } from '../../lib/useBreakpoint'
-import { useSessionPillInset } from '../workouts/SessionPill'
-
-const KeyboardIdContext = createContext(KEYBOARD_DONE_ID)
-
-// The id of the Done bar this page mounts, for its inputs' `inputAccessoryViewID`. Each page has
-// its own, so a page left mounted under this one cannot answer for its fields.
-export const useFormKeyboardId = () => useContext(KeyboardIdContext)
+import { useTabBarInset } from '../shell/barLayout'
 
 // The unsaved-changes guard. While `dirty`, anything that would leave the screen (the back arrow,
 // the system back, a browser Back) stops at a "Discard changes?" sheet. A save that navigates
@@ -40,9 +35,9 @@ export function useDiscardGuard(dirty: boolean) {
     discard: () => { setOpen(false); allowLeave(); repeatRef.current?.() },
   }
 }
-// A `Field` whose iOS Done bar is the one this page mounts.
+// A form's text field.
 export function FormField(props: ComponentProps<typeof Field>) {
-  return <Field inputAccessoryViewID={useFormKeyboardId()} {...props} />
+  return <Field {...props} />
 }
 
 export type DiscardGuard = ReturnType<typeof useDiscardGuard>
@@ -66,6 +61,8 @@ interface Props {
   onRetry?: () => void
   destructive?: { label: string; confirmTitle: string; confirmMessage: string; confirmLabel: string; onConfirm: () => Promise<void> | void; failedMessage: string }
   scrollRef?: RefObject<ScrollViewInstance | null>
+  /** The pad of the page's numbers: its keys stand over the footer, and the primary walks. */
+  pad?: Pad
   children: ReactNode
 }
 
@@ -76,7 +73,7 @@ const SIDE = 'min-w-24 px-5'
 // The page every full-screen form is built from: header with Back, a scroll that gives way to the
 // keyboard, and a footer pinned above it holding the one primary action and whatever it just said.
 export function FormPage({
-  title, subtitle, onBack, fallback, guard, primary, secondary, footer, error, hint, onRetry, destructive, scrollRef, children,
+  title, subtitle, onBack, fallback, guard, primary, secondary, footer, error, hint, onRetry, destructive, scrollRef, pad, children,
 }: Props) {
   const { t } = useTranslation()
   const { lg, width } = useBreakpoint()
@@ -85,22 +82,28 @@ export function FormPage({
   // even that leaves a long primary label too little room (it is cut to one line, not wrapped),
   // so the primary goes full width above the secondary. 360 and up keep the pair on one row.
   const stacked = !wide && width < STACK_BELOW && !!(secondary || (error && onRetry))
+  const foot = useFoot(pad)
+  const own = useRef<ScrollViewInstance>(null)
+  const scroll = scrollRef ?? own
+  const offset = useRef(0)
+  useRevealTyped(pad, scroll, offset, (at) => pad?.get(at)?.view?.())
+  const press = () => { pad?.close(); primary.onPress() }
+  if (pad) pad.action.current = primary.busy || primary.disabled ? () => pad.close() : press
   const primaryButton = (
     <Button
       className={wide ? 'min-w-40' : stacked ? '' : 'flex-1'}
-      title={primary.label}
-      onPress={primary.onPress}
+      title={foot.next ?? primary.label}
+      onPress={foot.next ? () => { pad!.next() } : press}
       loading={primary.busy}
       loadingTitle={primary.busyLabel}
       numberOfLines={1}
-      disabled={primary.disabled}
+      disabled={!foot.next && primary.disabled}
       onDisabledPress={primary.onDisabledPress}
     />
   )
-  const pillInset = useSessionPillInset()
+  const barInset = useTabBarInset()
   const keyboardUp = useKeyboardUp()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const keyboardId = `form-done-${useId()}`
 
   const back = () => {
     if (onBack) onBack()
@@ -114,28 +117,26 @@ export function FormPage({
   }, destructive?.failedMessage ?? '')
 
   return (
-    <KeyboardIdContext.Provider value={keyboardId}>
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
+      <Sky page />
       <ContentColumn role={Platform.OS === 'web' ? 'main' : undefined} maxWidth="medium">
         <KeyboardAvoid>
           <ScrollView
-            ref={scrollRef}
+            ref={scroll}
+            onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y }}
+            scrollEventThrottle={100}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-            contentContainerStyle={{ paddingBottom: 16 }}
+            // Out to the column's edge: a scroll view cuts off what reaches past it, as the back button does.
+            style={{ marginHorizontal: -20 }}
+            contentContainerStyle={{ paddingBottom: 16, paddingHorizontal: 20 }}
           >
             {/* A tap on space that is not a control puts the keyboard away without a wrapper here:
                 keyboardShouldPersistTaps="handled" makes the ScrollView itself dismiss it for a tap no
                 child handled. A Pressable around the content became one TalkBack focus target. */}
-            <View className="gap-4 py-4">
-              <View className="flex-row items-center gap-3">
-                <IconButton icon={ArrowLeft} label={t('common.goBack')} variant="ghost" size="md" onPress={back} />
-                <View className="flex-1">
-                  <AppText variant="title" headingLevel={1}>{title}</AppText>
-                  {subtitle}
-                </View>
-              </View>
+            <View className="gap-4 pb-4">
+              <PageHeader back={{ onPress: back, label: t('common.goBack') }} title={title} subtitle={subtitle} />
               {children}
               {destructive ? (
                 <Button variant="danger" title={destructive.label} onPress={() => setConfirmOpen(true)} />
@@ -143,7 +144,8 @@ export function FormPage({
             </View>
           </ScrollView>
 
-          <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : pillInset }}>
+          {pad ? <PadKeys pad={pad} /> : null}
+          <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : barInset }}>
             {error ? (
               <Alert variant="error" size="compact">{error}</Alert>
             ) : hint ? (
@@ -151,6 +153,7 @@ export function FormPage({
             ) : null}
             {footer ?? (
               <View className={wide ? 'flex-row justify-end gap-3' : stacked ? 'gap-3' : 'flex-row gap-3'}>
+                {foot.away && !stacked ? <PutAway pad={pad} size={48} /> : null}
                 {stacked ? primaryButton : null}
                 {secondary ? <Button className={wide ? 'min-w-32' : stacked ? '' : SIDE} variant="secondary" title={secondary.label} onPress={secondary.onPress} disabled={primary.busy} /> : null}
                 {error && onRetry ? <Button className={wide ? 'min-w-32' : stacked ? '' : SIDE} variant="secondary" title={t('common.tryAgain')} onPress={onRetry} /> : null}
@@ -187,8 +190,6 @@ export function FormPage({
           onCancel={guard.stay}
         />
       ) : null}
-      <KeyboardDoneAccessory nativeID={keyboardId} />
     </SafeAreaView>
-    </KeyboardIdContext.Provider>
   )
 }

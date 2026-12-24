@@ -1,6 +1,8 @@
-import { Animated, Platform } from 'react-native'
+import { Animated, Platform, Text } from 'react-native'
+import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Sheet, SHEET_ANIM_MS, SHEET_CLOSE_MAX_MS } from './Sheet'
+import { SHEET } from '../../theme/motion'
 
 // The Modal's props, so a test can play the native side (iOS reporting a finished dismissal).
 let mockModalProps: { onDismiss?: () => void } = {}
@@ -12,6 +14,7 @@ jest.mock('react-native/Libraries/Modal/Modal', () => ({
   },
 }))
 
+jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }))
@@ -83,4 +86,30 @@ describe('Sheet onClosed', () => {
     await act(() => { jest.advanceTimersByTime(SHEET_ANIM_MS) })
     expect(closed).toHaveBeenCalledTimes(1)
   })
+})
+
+// The sheet goes out rather than vanishing, still showing what it held: a caller clears its data
+// the moment it closes.
+describe('Sheet closing', () => {
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  it('keeps its content for the exit, then goes', async () => {
+    const { rerender } = await render(<Sheet open onClose={() => {}}><Text>Leg day</Text></Sheet>)
+    await rerender(<Sheet open={false} onClose={() => {}}>{null}</Sheet>)
+    expect(screen.getByText('Leg day')).toBeTruthy()
+    await act(() => { jest.advanceTimersByTime(SHEET.close) })
+    expect(screen.queryByText('Leg day')).toBeNull()
+  })
+})
+
+// The keyboard takes its room from KeyboardAvoid; a veil inside it ended where the keyboard began.
+it('dims the whole window, not only what is above the keyboard', async () => {
+  await render(<Sheet open onClose={() => {}}>{null}</Sheet>)
+  const inside = []
+  for (let at = screen.getByTestId('sheet-veil', { includeHiddenElements: true }).parent; at; at = at.parent) inside.push(at)
+  const grabberUp = []
+  for (let at = screen.getByTestId('sheet-grabber', { includeHiddenElements: true }).parent; at; at = at.parent) grabberUp.push(at)
+  // What holds the veil holds the sheet's frame too, and is above it.
+  expect(inside.length).toBeLessThan(grabberUp.length - 2)
 })

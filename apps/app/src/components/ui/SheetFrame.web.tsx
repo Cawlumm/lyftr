@@ -22,7 +22,7 @@ export function SheetBackdrop({ onClose, dialog, children }: { onClose: () => vo
   return (
     <View
       testID="sheet-backdrop"
-      className={`flex-1 bg-black/60 ${dialog ? 'items-center justify-center p-6' : 'justify-end'}`}
+      className={`flex-1 ${dialog ? 'items-center justify-center p-6' : 'justify-end'}`}
       onPointerDown={(e) => { pressedScrim.current = e.target === e.currentTarget }}
       onClick={(e) => {
         if (pressedScrim.current && e.target === e.currentTarget) onClose()

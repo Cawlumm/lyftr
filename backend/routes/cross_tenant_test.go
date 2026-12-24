@@ -49,9 +49,10 @@ var publicRoutes = map[string]string{
 // tenantSeed is one account's rows, by the id each route addresses.
 type tenantSeed struct {
 	token, email, marker                          string
-	workout, weight, food, saved                  int64
+	workout, weight, food, saved, own             int64
 	clientIDs                                     map[string]string // kind -> the client_id its row was created under
 	exercise, exerciseB, program, day, programSet int64             // exercise: custom; exerciseB: a second custom one (merge target)
+	programRow, workoutRow, set                   int64
 }
 
 // tenantRoute is a route that addresses a row by id. res names which of A's ids fills the
@@ -76,9 +77,16 @@ func tenantRoutes() map[string]tenantRoute {
 	program := func(s *tenantSeed, cat int64) any { return programBody("hijack", cat) }
 	food := func(s *tenantSeed, cat int64) any { return foodBody("hijack") }
 	return map[string]tenantRoute{
-		"GET /api/v1/workouts/:id":    {res: "workout", want: 404},
-		"PUT /api/v1/workouts/:id":    {res: "workout", body: workout, want: 404},
-		"DELETE /api/v1/workouts/:id": {res: "workout", want: 404},
+		"GET /api/v1/workouts/:id":         {res: "workout", want: 404},
+		"GET /api/v1/workouts/:id/summary": {res: "workout", want: 404},
+		"GET /api/v1/programs/:id/rounds":  {res: "program", want: 404},
+		"PUT /api/v1/workouts/:id":         {res: "workout", body: workout, want: 404},
+		"DELETE /api/v1/workouts/:id":      {res: "workout", want: 404},
+
+		"PATCH /api/v1/workouts/:id":                     {res: "workout", body: func(*tenantSeed, int64) any { return map[string]any{"name": "hijack"} }, want: 404},
+		"POST /api/v1/workouts/:id/exercises/:exId/sets": {res: "workout", body: func(*tenantSeed, int64) any { return map[string]any{"reps": 1} }, want: 404},
+		"PATCH /api/v1/workouts/:id/sets/:setId":         {res: "workout", body: func(*tenantSeed, int64) any { return map[string]any{"reps": 1} }, want: 404},
+		"DELETE /api/v1/workouts/:id/sets/:setId":        {res: "workout", want: 404},
 
 		"GET /api/v1/weight/:id":    {res: "weight", want: 404},
 		"PATCH /api/v1/weight/:id":  {res: "weight", body: func(*tenantSeed, int64) any { return map[string]any{"weight": 1.5, "notes": "hijack"} }, want: 404},
@@ -88,6 +96,7 @@ func tenantRoutes() map[string]tenantRoute {
 		"PATCH /api/v1/food/:id":        {res: "food", body: food, want: 404},
 		"DELETE /api/v1/food/:id":       {res: "food", want: 404},
 		"DELETE /api/v1/food/saved/:id": {res: "saved", want: 404},
+		"DELETE /api/v1/food/own/:id":   {res: "own", want: 404},
 
 		"GET /api/v1/exercises/:id":                  {res: "exercise", want: 404},
 		"GET /api/v1/exercises/:id/prs":              {res: "exercise", want: 404},
@@ -110,43 +119,64 @@ func tenantRoutes() map[string]tenantRoute {
 		"PUT /api/v1/programs/:id":                      {res: "program", body: program, want: 404},
 		"DELETE /api/v1/programs/:id":                   {res: "program", want: 404},
 		"POST /api/v1/programs/:id/suggestions/resolve": {res: "program", body: func(s *tenantSeed, _ int64) any { return map[string]any{"accept": []int64{}, "dismiss": []int64{}} }, want: 404},
+
+		"PATCH /api/v1/programs/:id":              {res: "program", body: func(*tenantSeed, int64) any { return map[string]any{"name": "hijack"} }, want: 404},
+		"PUT /api/v1/programs/:id/day-order":      {res: "program", body: func(s *tenantSeed, _ int64) any { return map[string]any{"ids": []int64{s.day}} }, want: 404},
+		"POST /api/v1/programs/:id/days":          {res: "program", body: func(*tenantSeed, int64) any { return map[string]any{"name": "hijack"} }, want: 404},
+		"PATCH /api/v1/programs/:id/days/:dayId":  {res: "program", body: func(*tenantSeed, int64) any { return map[string]any{"name": "hijack"} }, want: 404},
+		"DELETE /api/v1/programs/:id/days/:dayId": {res: "program", want: 404},
+		"PUT /api/v1/programs/:id/days/:dayId/order": {res: "program", body: func(s *tenantSeed, _ int64) any {
+			return map[string]any{"exercises": []any{map[string]any{"id": s.programRow}}}
+		}, want: 404},
+		"POST /api/v1/programs/:id/days/:dayId/exercises": {res: "program", body: func(_ *tenantSeed, c int64) any {
+			return map[string]any{"exercises": []any{map[string]any{"exercise_id": c}}}
+		}, want: 404},
+		"PATCH /api/v1/programs/:id/days/:dayId/exercises/:exId":        {res: "program", body: func(*tenantSeed, int64) any { return map[string]any{"notes": "hijack"} }, want: 404},
+		"DELETE /api/v1/programs/:id/days/:dayId/exercises/:exId":       {res: "program", want: 404},
+		"POST /api/v1/programs/:id/days/:dayId/restore":                 {res: "program", want: 404},
+		"POST /api/v1/programs/:id/days/:dayId/exercises/:exId/restore": {res: "program", want: 404},
 	}
 }
 
 func allowlist() map[string]allowlisted {
 	forCaller := "addresses no row by id: it returns or writes only the caller's own"
 	return map[string]allowlisted{
-		"GET /api/v1/me":                 {reason: forCaller},
-		"GET /api/v1/settings":           {reason: forCaller},
-		"PUT /api/v1/settings":           {reason: forCaller, body: func(int64) any { return map[string]any{"display_name": tenantBMarker + " renamed"} }},
-		"PUT /api/v1/me/password":        {reason: "changes the caller's own login; no id", skip: true},
-		"PUT /api/v1/me/email":           {reason: "changes the caller's own login; no id", skip: true},
-		"DELETE /api/v1/me":              {reason: "deletes only the caller; run as the last step of the test", skip: true},
-		"GET /api/v1/workouts":           {reason: forCaller},
-		"POST /api/v1/workouts":          {reason: forCaller, body: func(c int64) any { return workoutBody("B extra workout", c) }},
-		"GET /api/v1/weight":             {reason: forCaller},
-		"POST /api/v1/weight":            {reason: forCaller, body: func(int64) any { return map[string]any{"weight": 181, "notes": tenantBMarker + " extra"} }},
-		"GET /api/v1/weight/stats":       {reason: forCaller},
-		"GET /api/v1/stats/year":         {reason: forCaller},
-		"GET /api/v1/food":               {reason: forCaller},
-		"POST /api/v1/food":              {reason: forCaller, body: func(int64) any { return foodBody("B extra food") }},
-		"GET /api/v1/food/stats":         {reason: forCaller},
-		"GET /api/v1/food/history":       {reason: forCaller},
-		"GET /api/v1/food/saved":         {reason: forCaller},
-		"POST /api/v1/food/saved":        {reason: forCaller, body: func(int64) any { return map[string]any{"name": "B extra favourite"} }},
-		"GET /api/v1/food/search":        {reason: "proxies the public food database; no account data", skip: true},
-		"GET /api/v1/food/barcode/:code": {reason: "proxies the public food database; no account data", skip: true},
-		"GET /api/v1/exercises":          {reason: "catalog rows are shared by design; a user's custom rows are filtered to the caller"},
-		"POST /api/v1/exercises":         {reason: forCaller, body: func(int64) any { return customExerciseBody("B extra exercise") }},
-		"POST /api/v1/import/preview":    {reason: "stateless: reads the uploaded file and writes nothing", skip: true},
-		"POST /api/v1/import":            {reason: "writes only into the caller's account from the uploaded file", skip: true},
-		"GET /api/v1/active-session":     {reason: "one snapshot per caller; no id"},
-		"PUT /api/v1/active-session":     {reason: "one snapshot per caller; no id", body: func(int64) any { return map[string]any{"data": "B snapshot"} }},
-		"DELETE /api/v1/active-session":  {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
-		"GET /api/v1/programs":           {reason: forCaller},
-		"POST /api/v1/programs":          {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
-		"POST /api/v1/programs/starter":  {reason: "builds from catalog rows and the caller's own answers; a replayed client_id is looked up per user (programs_starter_test.go)", skip: true},
-		"GET /api/v1/export":             {reason: "streams the caller's whole account; scanned for A's data"},
+		"GET /api/v1/me":                  {reason: forCaller},
+		"GET /api/v1/settings":            {reason: forCaller},
+		"PUT /api/v1/settings":            {reason: forCaller, body: func(int64) any { return map[string]any{"display_name": tenantBMarker + " renamed"} }},
+		"PUT /api/v1/me/password":         {reason: "changes the caller's own login; no id", skip: true},
+		"PUT /api/v1/me/email":            {reason: "changes the caller's own login; no id", skip: true},
+		"DELETE /api/v1/me":               {reason: "deletes only the caller; run as the last step of the test", skip: true},
+		"GET /api/v1/workouts":            {reason: forCaller},
+		"POST /api/v1/workouts":           {reason: forCaller, body: func(c int64) any { return workoutBody("B extra workout", c) }},
+		"GET /api/v1/weight":              {reason: forCaller},
+		"POST /api/v1/weight":             {reason: forCaller, body: func(int64) any { return map[string]any{"weight": 181, "notes": tenantBMarker + " extra"} }},
+		"GET /api/v1/weight/stats":        {reason: forCaller},
+		"GET /api/v1/stats/year":          {reason: forCaller},
+		"GET /api/v1/stats/progress":      {reason: forCaller},
+		"GET /api/v1/stats/bests":         {reason: forCaller},
+		"GET /api/v1/workouts/summaries":  {reason: forCaller},
+		"GET /api/v1/food":                {reason: forCaller},
+		"POST /api/v1/food":               {reason: forCaller, body: func(int64) any { return foodBody("B extra food") }},
+		"GET /api/v1/food/stats":          {reason: forCaller},
+		"GET /api/v1/food/history":        {reason: forCaller},
+		"GET /api/v1/food/saved":          {reason: forCaller},
+		"GET /api/v1/food/usual":          {reason: forCaller},
+		"POST /api/v1/food/saved":         {reason: forCaller, body: func(int64) any { return map[string]any{"name": "B extra favourite"} }},
+		"GET /api/v1/food/search":         {reason: "proxies the public food database; no account data", skip: true},
+		"GET /api/v1/food/barcode/:code":  {reason: "proxies the public food database; no account data", skip: true},
+		"GET /api/v1/exercises/last-sets": {reason: forCaller},
+		"GET /api/v1/exercises":           {reason: "catalog rows are shared by design; a user's custom rows are filtered to the caller"},
+		"POST /api/v1/exercises":          {reason: forCaller, body: func(int64) any { return customExerciseBody("B extra exercise") }},
+		"POST /api/v1/import/preview":     {reason: "stateless: reads the uploaded file and writes nothing", skip: true},
+		"POST /api/v1/import":             {reason: "writes only into the caller's account from the uploaded file", skip: true},
+		"GET /api/v1/active-session":      {reason: "one snapshot per caller; no id"},
+		"PUT /api/v1/active-session":      {reason: "one snapshot per caller; no id", body: func(int64) any { return map[string]any{"data": "B snapshot"} }},
+		"DELETE /api/v1/active-session":   {reason: "one snapshot per caller; no id", body: func(int64) any { return nil }},
+		"GET /api/v1/programs":            {reason: forCaller},
+		"POST /api/v1/programs":           {reason: forCaller, body: func(c int64) any { return programBody(tenantBMarker+" extra program", c) }},
+		"POST /api/v1/programs/starter":   {reason: "builds from catalog rows and the caller's own answers; a replayed client_id is looked up per user (programs_starter_test.go)", skip: true},
+		"GET /api/v1/export":              {reason: "streams the caller's whole account; scanned for A's data"},
 	}
 }
 
@@ -293,19 +323,26 @@ func (a *api) seedTenant(email, marker string, catalog int64, n tenantNumbers) *
 	}
 	a.mustOK("PUT", fmt.Sprintf("/exercises/%d/tracking-type", catalog), token, map[string]any{"tracking_type": map[bool]string{true: "reps", false: "time"}[marker == tenantAMarker]})
 
-	s.workout, _ = a.create(token, "/workouts", clientID("workout", numberedWorkout(marker+" workout", s.exercise, n)))
+	var made map[string]any
+	s.workout, made = a.create(token, "/workouts", clientID("workout", numberedWorkout(marker+" workout", s.exercise, n)))
+	block := made["exercises"].([]any)[0].(map[string]any)
+	s.workoutRow = int64(block["id"].(float64))
+	s.set = int64(block["sets"].([]any)[0].(map[string]any)["id"].(float64))
 	// a second workout through the catalog exercise so the history routes have rows too
 	a.create(token, "/workouts", numberedWorkout(marker+" catalog workout", catalog, n))
 	s.weight, _ = a.create(token, "/weight", clientID("weight", map[string]any{"weight": n.weight, "notes": marker + " weight"}))
 	food := foodBody(marker + " food")
 	food["calories"] = n.calories
+	food["own"] = true
 	s.food, _ = a.create(token, "/food", clientID("food", food))
+	s.own = ownFoodID(a.t, marker+" food")
 	s.saved, _ = a.create(token, "/food/saved", map[string]any{"name": marker + " favourite", "calories": n.calories})
 	var prog map[string]any
 	s.program, prog = a.create(token, "/programs", programBody(marker+" program", s.exercise))
 	if days, _ := prog["days"].([]any); len(days) > 0 {
 		day := days[0].(map[string]any)
 		s.day = int64(day["id"].(float64))
+		s.programRow = int64(day["exercises"].([]any)[0].(map[string]any)["id"].(float64))
 		set := day["exercises"].([]any)[0].(map[string]any)["sets"].([]any)[0].(map[string]any)
 		s.programSet = int64(set["id"].(float64))
 	}
@@ -324,6 +361,14 @@ func (a *api) seedTenant(email, marker string, catalog int64, n tenantNumbers) *
 	return s
 }
 
+func ownFoodID(t *testing.T, name string) (id int64) {
+	t.Helper()
+	if err := db.DB.QueryRow(`SELECT MAX(id) FROM own_foods WHERE name = ?`, name).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 func (s *tenantSeed) id(res string) int64 {
 	switch res {
 	case "workout":
@@ -334,6 +379,8 @@ func (s *tenantSeed) id(res string) int64 {
 		return s.food
 	case "saved":
 		return s.saved
+	case "own":
+		return s.own
 	case "exercise":
 		return s.exercise
 	case "program":
@@ -352,10 +399,11 @@ func (a *api) snapshot(s *tenantSeed, catalog int64) map[string]string {
 	a.t.Helper()
 	paths := []string{
 		"/me", "/settings", "/workouts", "/weight", "/weight/stats", "/food", "/food/stats", "/food/history",
-		"/food/saved", "/programs", "/active-session", "/exercises?mine=true",
+		"/food/saved", "/food/usual", "/programs", "/active-session", "/exercises?mine=true",
 		fmt.Sprintf("/exercises/%d", catalog),
 		fmt.Sprintf("/workouts/%d", s.workout), fmt.Sprintf("/weight/%d", s.weight), fmt.Sprintf("/food/%d", s.food),
 		fmt.Sprintf("/programs/%d", s.program),
+		"/stats/bests", "/workouts/summaries", fmt.Sprintf("/workouts/%d/summary", s.workout), fmt.Sprintf("/programs/%d/rounds", s.program),
 	}
 	for _, sub := range []string{"", "/prs", "/history", "/summary", "/progress", "/workouts", "/usage", "/photo", "/photo?size=thumb"} {
 		paths = append(paths, fmt.Sprintf("/exercises/%d%s", s.exercise, sub))
@@ -459,13 +507,13 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 
 	t.Run("B's aggregates equal an identically seeded account's and hold none of A's numbers (before any write by B)", func(t *testing.T) {
 		C := a.seedTenant("tenant-c@example.com", tenantBMarker, catalog, ordinaryNumbers)
-		for _, p := range []string{"/weight/stats", "/food/stats", "/food/history", "/stats/year", "/weight", "/food", "/food/saved"} {
+		for _, p := range []string{"/weight/stats", "/food/stats", "/food/history", "/stats/year", "/stats/progress", "/stats/bests", "/workouts/summaries", "/weight", "/food", "/food/saved", "/food/usual"} {
 			bCode, bRaw := a.callJSON("GET", apiPrefix+p, B.token, nil)
 			cCode, cRaw := a.callJSON("GET", apiPrefix+p, C.token, nil)
 			if found := leaks(bRaw); len(found) > 0 {
 				t.Errorf("GET %s as B carries A's data %v: %s", p, found, bRaw)
 			}
-			if p[:5] != "/weig" && p != "/food" && p != "/food/saved" && (bCode != cCode || stripVolatile(bRaw) != stripVolatile(cRaw)) {
+			if p[:5] != "/weig" && p != "/food" && p != "/food/saved" && p != "/food/usual" && p != "/workouts/summaries" && (bCode != cCode || stripVolatile(bRaw) != stripVolatile(cRaw)) {
 				t.Errorf("GET %s differs between B and an identically seeded account:\nB: %d %s\nC: %d %s", p, bCode, bRaw, cCode, cRaw)
 			}
 		}
@@ -494,7 +542,7 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 		}
 
 		// Every protected route refuses a request with no token before anything else.
-		if code, _ := a.callJSON(route.Method, strings.NewReplacer(":id", "1", ":code", "123456").Replace(route.Path), "", nil); code != http.StatusUnauthorized {
+		if code, _ := a.callJSON(route.Method, strings.NewReplacer(":id", "1", ":code", "123456", ":dayId", "1", ":exId", "1", ":setId", "1").Replace(route.Path), "", nil); code != http.StatusUnauthorized {
 			t.Errorf("%s with no token = %d, want 401", key, code)
 		}
 
@@ -515,7 +563,12 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 				if tr.body != nil {
 					body = tr.body(A, catalog)
 				}
-				attack(t, key, route.Method, substitute(strings.TrimPrefix(route.Path, apiPrefix), A.id(tr.res)), body, tr.multipart, tr.want, true)
+				row := A.programRow
+				if tr.res == "workout" {
+					row = A.workoutRow
+				}
+				path := strings.NewReplacer(":dayId", fmt.Sprint(A.day), ":exId", fmt.Sprint(row), ":setId", fmt.Sprint(A.set)).Replace(strings.TrimPrefix(route.Path, apiPrefix))
+				attack(t, key, route.Method, substitute(path, A.id(tr.res)), body, tr.multipart, tr.want, true)
 			})
 		case allowed[key].reason != "":
 			counts["allowlisted"]++
@@ -585,6 +638,7 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 				p["days"].([]any)[0].(map[string]any)["id"] = A.day
 				return p
 			}(), 0, false},
+			{"a set added to A's exercise through B's own workout", "POST", fmt.Sprintf("/workouts/%d/exercises/%d/sets", B.workout, A.workoutRow), map[string]any{"reps": 9}, 404, false},
 			{"usage of A's exercise as a merge target", "GET", own + fmt.Sprintf("/usage?into=%d", A.exercise), nil, 0, false},
 		}
 		for _, c := range cases {
@@ -594,6 +648,36 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 					t.Errorf("accepted a request that names A's custom exercise: %d %s", code, raw)
 				}
 			})
+		}
+	})
+
+	t.Run("a row of A's named under B's own program and day", func(t *testing.T) {
+		// The attacks above replace B's days, so B gets a program nothing has touched: without a day
+		// and a row of B's own, these would be refused before the check they are here to prove.
+		id, made := a.create(B.token, "/programs", programBody(tenantBMarker+" rows", catalog))
+		day := made["days"].([]any)[0].(map[string]any)
+		bDay := int64(day["id"].(float64))
+		bRow := int64(day["exercises"].([]any)[0].(map[string]any)["id"].(float64))
+		a.mustOK("PATCH", fmt.Sprintf("/programs/%d/days/%d/exercises/%d", id, bDay, bRow), B.token, map[string]any{"notes": "mine"})
+		underOwnDay := fmt.Sprintf("/programs/%d/days/%d/exercises", id, bDay)
+		aRow := fmt.Sprintf("%s/%d", underOwnDay, A.programRow)
+		aDay := fmt.Sprintf("/programs/%d/days/%d", id, A.day)
+		for _, c := range []struct {
+			name, method, path string
+			body               any
+			want               int
+		}{
+			{"A's day renamed", "PATCH", aDay, map[string]any{"name": "hijack"}, 404},
+			{"A's day removed", "DELETE", aDay, nil, 200},
+			{"A's day restored", "POST", aDay + "/restore", nil, 404},
+			{"A's day copied", "POST", fmt.Sprintf("/programs/%d/days", id), map[string]any{"copy_of": A.day}, 404},
+			{"A's row edited", "PATCH", aRow, map[string]any{"notes": "hijack"}, 404},
+			{"A's row removed", "DELETE", aRow, nil, 200},
+			{"A's row restored", "POST", aRow + "/restore", nil, 404},
+			{"A's custom exercise added", "POST", underOwnDay, map[string]any{"exercises": []any{map[string]any{"exercise_id": A.exercise}}}, 400},
+			{"B's row swapped to A's custom exercise", "PATCH", fmt.Sprintf("%s/%d", underOwnDay, bRow), map[string]any{"exercise_id": A.exercise, "sets": []any{}}, 400},
+		} {
+			t.Run(c.name, func(t *testing.T) { attack(t, c.name, c.method, c.path, c.body, false, c.want, true) })
 		}
 	})
 
@@ -704,7 +788,7 @@ func TestNoRouteServesAnotherUsersRows(t *testing.T) {
 	})
 
 	t.Run("B's lists hold B's rows and not A's", func(t *testing.T) {
-		for _, p := range []string{"/workouts", "/weight", "/food", "/food/saved", "/programs", "/exercises?mine=true", "/me", "/settings"} {
+		for _, p := range []string{"/workouts", "/weight", "/food", "/food/saved", "/food/usual", "/programs", "/exercises?mine=true", "/me", "/settings"} {
 			code, raw := a.callJSON("GET", apiPrefix+p, B.token, nil)
 			if code != http.StatusOK {
 				t.Errorf("GET %s = %d %s", p, code, raw)

@@ -56,6 +56,15 @@ export const test = base.extend<object, { workerAuth: WorkerAuth }>({
     await use({ token, email })
   }, { scope: 'worker', timeout: 120_000 }],
 
+  // The plate is what a workout shows by default. Most specs walk the list, so their pages hold a
+  // person's choice of it; a spec about the plate stores its own over this.
+  page: async ({ page }, use) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('lyftr_workout_layout')) localStorage.setItem('lyftr_workout_layout', 'list')
+    })
+    await use(page)
+  },
+
   // Logged-in specs get this worker's freshly-registered storage state.
   storageState: async ({ workerAuth }, use, workerInfo) => {
     void workerAuth // ensure the worker account is registered first

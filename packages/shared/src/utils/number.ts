@@ -1,11 +1,12 @@
 import { i18n } from '../i18n'
+import type { PlateSet } from '../types'
 
 // Increments for the +/- stepper buttons, in *display* units — the caller has
 // already converted lbs↔kg, so 2.5 means "2.5 of whatever the user is reading".
 // They only drive the buttons: every field still accepts any typed value at 0.1
 // precision (#39), so a step is a convenience, never a limit.
 //
-// Three constants rather than one, because each answers a different question about
+// Separate values rather than one, because each answers a different question about
 // the thing being measured:
 
 // How much a body moves between weigh-ins — tenths. The old 0.5 was too coarse to
@@ -14,14 +15,41 @@ import { i18n } from '../i18n'
 // weight screens.
 export const BODYWEIGHT_STEP = 0.1
 
-// How much a barbell can actually be loaded by — the smallest pair of plates on
-// the rack, and the same number in either unit (2.5 lb / 2.5 kg). Used by gym
-// mode's weight tile on both platforms. Deliberately NOT the bodyweight step:
-// nudging a squat by a tenth of a pound is not a thing you can do.
-export const PLATE_STEP = 2.5
+// What one press of minus or plus changes on a weigh-in sheet: two tenths of a pound, one tenth
+// of a kilo. A scale in pounds that reads odd tenths gets single tenths, so that its number can
+// always be reached: known from the person's last ten weigh-ins, given newest first in pounds.
+export function bodyweightStep(unit: string, recentLbs: readonly number[] = []): number {
+  const odd = recentLbs.slice(0, 10).some((lbs) => Math.round(lbs * 10) % 2 !== 0)
+  return unit === 'kg' || odd ? BODYWEIGHT_STEP : 2 * BODYWEIGHT_STEP
+}
 
-// Reps are whole. Used by gym mode's reps tile on both platforms.
+// Reps are whole.
 export const REP_STEP = 1
+
+export type StepField = 'weight' | 'reps' | 'distance' | 'duration'
+
+const BARBELLS = new Set(['barbell', 'e-z-curl-bar', 'e-z curl bar'])
+
+// The one place that says what a +/- press changes in a set, in the unit the person reads.
+// A weight step is what the equipment can really be loaded by: on a bar, a pair of the smallest
+// plate the person owns (5 lb with 2.5 plates, 2.5 with 1.25); else in pounds 5 on a dumbbell and
+// 2.5 on everything else, and 2.5 kg everywhere. Deliberately not the bodyweight step. `cardio` is a time that goes with a
+// distance, which moves in bigger steps than a hold.
+export function setStep(
+  field: StepField,
+  opts: { equipment?: string; unit?: string; cardio?: boolean; smallPlates?: boolean; plates?: PlateSet } = {},
+): number {
+  if (field === 'reps') return REP_STEP
+  if (field === 'distance') return 0.1
+  if (field === 'duration') return opts.cardio ? 15 : 5
+  const equipment = (opts.equipment ?? '').trim().toLowerCase()
+  const bar = BARBELLS.has(equipment)
+  const sizes = bar ? (opts.plates?.sizes ?? []).filter((size) => size > 0) : []
+  if (sizes.length) return +(2 * Math.min(...sizes)).toFixed(2)
+  if (opts.unit === 'kg') return 2.5
+  if (bar) return opts.smallPlates ? 2.5 : 5
+  return equipment === 'dumbbell' ? 5 : 2.5
+}
 
 // Step a numeric value by `delta`, round to the app's 0.1 precision, and clamp to
 // [min, max]. Single source for the +/- stepper math shared by WeightInput and the
@@ -30,10 +58,10 @@ export const REP_STEP = 1
 // The toFixed(1) is what keeps repeated steps exact (183.6 + 0.1 is 183.7, not
 // 183.70000000000002) — and it's also the floor on how fine a step can be: 0.1 is
 // the smallest one this can express, which is why BODYWEIGHT_STEP stops there.
-export function clampStep(base: number, delta: number, opts: { min?: number; max?: number } = {}): number {
-  const { min = 0, max = Infinity } = opts
+export function clampStep(base: number, delta: number, opts: { min?: number; max?: number; decimals?: number } = {}): number {
+  const { min = 0, max = Infinity, decimals = 1 } = opts
   const b = Number.isFinite(base) ? base : 0
-  return Math.min(max, Math.max(min, +(b + delta).toFixed(1)))
+  return Math.min(max, Math.max(min, +(b + delta).toFixed(decimals)))
 }
 
 // Clamp a freely-typed numeric string to a lower bound (validation for inputs that
@@ -167,12 +195,12 @@ export function sanitizeNumericInput(raw: string, mode: 'numeric' | 'decimal'): 
 // query params) stays canonical and never comes through here. It follows the app language, as
 // formatDate does, so one line of copy never mixes two notations.
 const formatters = new Map<string, Intl.NumberFormat>()
-export function formatNumber(n: number, opts: { decimals?: number; grouped?: boolean } = {}): string {
-  const { decimals = 1, grouped = false } = opts
-  const key = `${i18n.language}|${decimals}|${grouped}`
+export function formatNumber(n: number, opts: { decimals?: number; grouped?: boolean; fixed?: boolean } = {}): string {
+  const { decimals = 1, grouped = false, fixed = false } = opts
+  const key = `${i18n.language}|${decimals}|${grouped}|${fixed}`
   let f = formatters.get(key)
   if (!f) {
-    f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, useGrouping: grouped })
+    f = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: decimals, minimumFractionDigits: fixed ? decimals : 0, useGrouping: grouped })
     formatters.set(key, f)
   }
   // Not a number is one that cannot be said, a weight in an unknown unit above all.
@@ -182,3 +210,12 @@ export function formatNumber(n: number, opts: { decimals?: number; grouped?: boo
 // Interpolation for copy that says a count: `count` picks the plural form, `n` is what the reader
 // sees, grouped in their notation (1,000 / 1.000), so a line of copy agrees with the tiles around it.
 export const countParams = (count: number) => ({ count, n: formatNumber(count, { decimals: 0, grouped: true }) })
+
+// The one character typed into `before` to make `raw`, wherever the caret stood; null when the change
+// was anything else (a deletion, a selection typed over, a paste: where that went in is a guess).
+export function insertedInto(before: string, raw: string): string | null {
+  if (!before || raw.length !== before.length + 1) return null
+  let at = 0
+  while (at < before.length && before[at] === raw[at]) at++
+  return raw.slice(at + 1) === before.slice(at) ? raw[at] : null
+}

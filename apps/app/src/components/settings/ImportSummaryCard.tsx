@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import { countParams, formatDay, formatNumber, semanticInk, useTranslation, type ImportMonth, type ImportPreview, type Translate } from '@lyftr/shared'
-import { AppText, Card, IconTile, MonthBars, StatRow } from '../ui'
-import { FileText, Info } from '../ui/icons'
+import { AppText, MonthBars, StatRow } from '../ui'
+import { Info } from '../ui/icons'
 import { useTheme } from '../../theme/useTheme'
 
 const num = (n: number) => formatNumber(n, { grouped: true })
@@ -34,13 +34,10 @@ export function ImportSummaryCard({ name, preview, count, datesPending = false, 
     : null
   const dupes = preview.already_imported
   return (
-    <Card className="gap-4">
-      <View className="flex-row items-center gap-3">
-        <IconTile icon={FileText} />
-        <View className="min-w-0 flex-1">
-          <AppText variant="bodySemibold" numberOfLines={1}>{name}</AppText>
-          {range ? <AppText variant="caption" color="secondary">{range}</AppText> : null}
-        </View>
+    <View className="gap-4">
+      <View>
+        <AppText variant="bodySemibold" numberOfLines={1}>{name}</AppText>
+        {range ? <AppText variant="caption" color="secondary">{range}</AppText> : null}
       </View>
       <StatRow
         items={[
@@ -67,6 +64,6 @@ export function ImportSummaryCard({ name, preview, count, datesPending = false, 
           </View>
         </>
       ) : null}
-    </Card>
+    </View>
   )
 }

@@ -9,6 +9,12 @@ export interface User {
   updated_at?: string
 }
 
+// A bar and the plate sizes owned, as stamped on them in that unit (never converted).
+export interface PlateSet {
+  bar: number
+  sizes: number[]
+}
+
 export interface UserSettings {
   user_id: number
   weight_unit: 'lbs' | 'kg'
@@ -20,6 +26,11 @@ export interface UserSettings {
   // Client-only (device storage, not persisted server-side):
   rest_enabled?: boolean        // master rest-timer on/off
   rest_seconds_default?: number // default rest seconds, seeds new exercises
+  // The four below follow the account. Absent from servers older than they are.
+  plates_lbs?: PlateSet
+  plates_kg?: PlateSet
+  food_hidden?: boolean
+  less_motion?: boolean
   /** IANA zone the server buckets this user's day-scoped data in. */
   timezone: string
   /**
@@ -47,6 +58,8 @@ export type UserSettingsPatch = Partial<UserSettings> & { onboarding_done?: bool
 export interface Exercise {
   id: number
   name: string
+  // The English name, sent where `name` is a translation of it (absent from older servers).
+  catalog_name?: string
   muscle_group: string
   secondary_muscles: string[]
   category: string
@@ -55,6 +68,9 @@ export interface Exercise {
   // The steps, one per entry. Absent from a server older than the list: see exerciseSteps.
   instructions?: string[]
   image_url?: string
+  // The catalog's picture of the movement's end; image_url is its start. Absent for custom
+  // exercises, from lists that show thumbnails only, and from older servers.
+  image_url_end?: string
   video_url?: string
   // Created by the signed-in user and visible to them alone. Absent from servers older
   // than custom exercises, which is the same as false.
@@ -113,6 +129,8 @@ export interface Set {
   distance?: number
   rpe?: number
   is_warmup?: boolean
+  // The id the app sent when it added this set to a finished workout.
+  client_id?: string
 }
 
 export interface WorkoutExercise {
@@ -201,6 +219,8 @@ export interface DailyStats {
 }
 
 export interface FoodSearchResult {
+  /** Nobody entered any figure: its zeros mean nothing. */
+  no_numbers?: boolean
   name: string
   brand?: string
   calories: number
@@ -242,6 +262,8 @@ export interface SavedFood {
 }
 
 export interface FoodHistoryPoint {
+  /** Absent on an older server. */
+  fiber?: number
   date: string
   calories: number
   protein: number
@@ -285,6 +307,8 @@ export interface ProgramExercise {
   rest_seconds?: number
   superset_group?: number | null
   sets: ProgramSet[]
+  // The id the app sent when it added this exercise on its own.
+  client_id?: string
 }
 
 // One slot in a program's repeating cycle: a workout day (its own ordered
@@ -298,6 +322,7 @@ export interface ProgramDay {
   is_rest_day: boolean
   name?: string
   exercises: ProgramExercise[]
+  client_id?: string
 }
 
 export interface Program {
@@ -310,6 +335,60 @@ export interface Program {
   // most recent program workout was logged against: the next workout day after it
   // in cycle order (rest days are never due; wraps to the first workout day).
   current_day_index: number
+  // The days already trained in the current round. Absent from older servers.
+  done_day_ids?: number[]
+}
+
+// What every one-part program request answers: the round as it stands and only the changed days.
+export interface ProgramChange {
+  program_id: number
+  name: string
+  notes: string
+  current_day_index: number
+  done_day_ids: number[]
+  // Every day in order; one that is missing was removed.
+  day_ids: number[]
+  days: ProgramDay[]
+}
+
+export interface PlannedSet {
+  // A set the exercise already has; leave out for a new one. With it, a target left out stays as
+  // it is; a new set's left out is 0.
+  id?: number
+  target_reps?: number
+  target_weight?: number
+  target_duration?: number
+  target_distance?: number
+}
+
+export interface AddProgramDayRequest {
+  client_id?: string
+  name?: string
+  is_rest_day?: boolean
+  position?: number
+  // Any of the user's days, to copy.
+  copy_of?: number
+}
+
+export interface AddProgramExercisesRequest {
+  position?: number
+  exercises: {
+    client_id?: string
+    exercise_id: number
+    notes?: string
+    rest_seconds?: number
+    sets?: PlannedSet[]
+  }[]
+}
+
+// Only what is sent changes. `sets` is the exercise's whole list.
+// A swap to an exercise with another tracking type must send `sets` (REQUIRED otherwise).
+// Undo of a removed day or exercise is restoreDay / restoreExercise.
+export interface UpdateProgramExerciseRequest {
+  exercise_id?: number
+  notes?: string
+  rest_seconds?: number
+  sets?: PlannedSet[]
 }
 
 // What POST /programs/starter takes: the onboarding answers plus a client_id that makes a retry
@@ -322,6 +401,30 @@ export interface StarterPlanRequest {
   equipment: string[]
 }
 
+// An exercise's "last time": the working sets of the newest workout that has one (GET
+// /exercises/last-sets). Weight in lbs, seconds, meters.
+export interface LastSet {
+  reps: number
+  weight: number
+  duration: number
+  distance: number
+}
+
+export interface LastTime {
+  exercise_id: number
+  /** Absent for a workout this phone sent or still has to send. */
+  workout_id?: number
+  started_at: string
+  tz_offset_minutes?: number
+  sets: LastSet[]
+}
+
+// GET /exercises/last-sets. It says whose it is (see lastSets.ts).
+export interface LastSetsAnswer {
+  user_id: number
+  exercises: LastTime[]
+}
+
 export interface ActiveSessionSet {
   set_number: number
   target_reps: number
@@ -329,6 +432,8 @@ export interface ActiveSessionSet {
   // Seconds and meters, from the plan; absent or 0 is no target.
   target_duration?: number
   target_distance?: number
+  // Set when the time or distance above is last time's, not the plan's (fillFromLast).
+  target_from_last?: boolean
   actual_reps: number
   actual_weight: number
   completed: boolean
@@ -343,6 +448,10 @@ export interface ActiveSessionSet {
   // Links back to the routine's ProgramSet so finishing can auto-progress that
   // target (issue #40). Absent for freestyle sessions and ad-hoc added sets.
   program_set_id?: number
+  /** Given when the set is ticked, so undo finds it after sets or exercises move. Never sent to the server. */
+  log_id?: string
+  /** When the set was ticked (epoch ms). Never sent to the server. */
+  done_at?: number
 }
 
 export interface ActiveSessionExercise {
@@ -364,6 +473,10 @@ export interface SessionPlan {
 }
 
 export interface ActiveSession {
+  /** `log_id`s of the ticked sets, oldest first; absent in a session saved before undo existed. */
+  logged?: string[]
+  /** Done sets taken out, for Undo to put back; `id` stands in `logged` at the moment of removal. */
+  removed?: { id: string; exercise_id: number; exIdx: number; setIdx: number; set: ActiveSessionSet }[]
   program_id?: number
   plan?: SessionPlan
   /** Workouts this account had finished when this one started; absent when that was not known. */
@@ -384,6 +497,8 @@ export interface ActiveSession {
   client_id?: string
   /** Who started it: the same pair the outboxes key on. Absent on sessions saved by an older build; the first signed-in account claims those. */
   owner?: SessionOwner
+  /** When the person last said to go on with a workout left open (epoch ms); never sent. */
+  resumed_at?: number
 }
 
 export interface SessionOwner {
@@ -596,6 +711,13 @@ export interface YearReviewRecord {
   before_lbs: number
   best_lbs: number
   gain_lbs: number
+  // Absent from a server older than these.
+  equipment?: string
+  catalog_name?: string
+  is_custom?: boolean
+  before_reps?: number
+  best_reps?: number
+  best_day?: string
 }
 
 export interface YearReview {
@@ -690,4 +812,145 @@ export interface ImportResult {
   skipped_duplicates: number
   created_exercises: number
   warnings: ImportWarning[]
+}
+
+export interface TrainingWeek {
+  start: string // the Monday, YYYY-MM-DD
+  workouts: number
+  sets: number
+  volume_lbs: number
+  duration_seconds: number
+  // Sets by muscle group.
+  muscles: Record<string, number>
+}
+
+// One exercise's estimated best single over a range; `start` and `now` are the ends of `points`.
+export interface Lift {
+  exercise_id: number
+  name: string
+  workouts: number
+  start: number
+  now: number
+  points: { day: string; est_1rm: number }[]
+}
+
+// 52 weeks, oldest first, the last holding today. A range is its last 4, 12 or 52 weeks.
+export interface TrainingProgress {
+  weeks: TrainingWeek[]
+  lifts_4: Lift[]
+  lifts_12: Lift[]
+  lifts_52: Lift[]
+}
+
+// A food with the amount it was last had. Log it by sending these fields as a new entry.
+export interface FoodPortion {
+  name: string
+  brand?: string
+  meal?: FoodLog['meal']
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+  fiber: number
+  servings: number
+  serving_size?: string
+  serving_quantity?: number
+  serving_unit?: 'g' | 'ml'
+  barcode?: string
+  image_url?: string
+}
+
+export interface UsualFoodAnswer {
+  // Whose answer this is: check it before keeping or showing a copy.
+  user_id: number
+  date: string
+  hour: number
+  usual: FoodPortion[]
+  yesterday: FoodPortion[]
+  // Foods written by hand, newest used first.
+  own: (FoodPortion & { id: number })[]
+}
+
+export interface UpdateWorkoutInfoRequest {
+  name?: string
+  notes?: string
+  duration?: number // seconds
+  started_at?: string
+  tz_offset_minutes?: number
+}
+
+export type UpdateWorkoutSetRequest = Partial<Pick<Set, 'reps' | 'weight' | 'duration' | 'distance' | 'rpe' | 'is_warmup'>>
+
+// `set_number` is the place among the exercise's sets, from 1; leave out to add at the end.
+// An Undo of a removal needs a new client_id: a removed one adds nothing.
+export type AddWorkoutSetRequest = UpdateWorkoutSetRequest & { client_id?: string; set_number?: number }
+
+// The sets of the one exercise a change touched. 0 and no sets when the set was already gone.
+export interface WorkoutSets {
+  workout_id: number
+  workout_exercise_id: number
+  sets: Set[]
+}
+
+export interface BestLift {
+  weight: number // lbs
+  reps: number
+  day: string // YYYY-MM-DD
+}
+
+// One exercise's sets really lifted. `bodyweight` and `best_set` are what isBest takes as `known`.
+export interface ExerciseBests {
+  exercise_id: number
+  name: string
+  // As on Exercise.
+  catalog_name?: string
+  is_custom?: boolean
+  equipment: string
+  bodyweight: boolean
+  best_set: BestLift | null
+  heaviest: number // the most weight ever, at any reps
+  // Best of the 4 weeks up to the day, and of the 4 weeks around 4, 12 and 52 weeks before it.
+  // Absent when nothing was lifted then.
+  now?: BestLift
+  ago_4?: BestLift
+  ago_12?: BestLift
+  ago_52?: BestLift
+  // Working sets with reps in the last 4, 12 and 52 weeks up to the day.
+  sets_4: number
+  sets_12: number
+  sets_52: number
+}
+
+// Exercises never logged with reps are absent.
+export interface BestsAnswer {
+  user_id: number
+  date: string
+  exercises: ExerciseBests[]
+}
+
+export interface WorkoutSummary {
+  id: number
+  name: string
+  day: string
+  duration: number // seconds
+  program_id?: number
+  program_day_id?: number
+  // Working sets of each exercise in the order done; distance work is only in the cardio totals, and
+  // those hold nothing else (no timed hold).
+  exercises: { exercise_id: number; sets: number }[]
+  volume_lbs: number
+  cardio_seconds?: number
+  cardio_meters?: number
+  // Sets that beat everything done before this workout; one an exercise at most.
+  bests: { exercise_id: number; name: string; set_id: number; weight: number; reps: number }[]
+}
+
+export interface ProgramRounds {
+  rounds: {
+    began: string
+    current: boolean
+    // Oldest first. `program_day_id` is null for a workout that names no day any more.
+    workouts: { workout_id: number; program_day_id: number | null; day: string }[]
+  }[]
+  more: boolean
 }

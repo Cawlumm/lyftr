@@ -1,4 +1,4 @@
-import { nextIncompleteSet } from './workoutSets'
+import { isOpenSet, nextIncompleteSet } from './workoutSets'
 
 export type SupersetRow = { superset_group?: number | null }
 type SetsRow = { sets: { completed?: boolean }[] }
@@ -109,7 +109,7 @@ export function nextSupersetTarget(exercises: (SupersetRow & SetsRow)[], exIdx: 
   }
   const steps = supersetSteps(exercises, g.start, g.end)
   const cur = steps.findIndex((t) => t.exIdx === exIdx && t.setIdx === setIdx)
-  const open = (t: SupersetTarget) => !exercises[t.exIdx].sets[t.setIdx]?.completed
+  const open = (t: SupersetTarget) => isOpenSet(exercises[t.exIdx].sets ?? [], t.setIdx)
   return steps.slice(cur + 1).find(open) ?? steps.slice(0, Math.max(cur, 0)).find(open) ?? null
 }
 
@@ -132,13 +132,6 @@ export function roundRest(exercises: (SupersetRow & SetsRow)[], exIdx: number, s
 
 type RoundRow = { sets?: { completed?: boolean; weight?: number | null; reps?: number | null }[] }
 
-export interface RoundRecapEntry {
-  exIdx: number
-  weight: number | null
-  reps: number | null
-  completed: boolean
-}
-
 // Rounds in a group: the longest member's set count (a round is set index s across the group).
 export function totalRounds(rows: RoundRow[], start: number, end: number): number {
   let n = 0
@@ -158,16 +151,6 @@ export function currentRound(rows: RoundRow[], start: number, end: number): numb
     }
   }
   return total
-}
-
-// What each member did (or will do) in one round, in list order; members with no such set are skipped.
-export function roundRecap(rows: RoundRow[], g: { start: number; end: number }, roundIdx: number): RoundRecapEntry[] {
-  const out: RoundRecapEntry[] = []
-  for (let k = g.start; k <= g.end; k++) {
-    const s = rows[k]?.sets?.[roundIdx]
-    if (s) out.push({ exIdx: k, weight: s.weight ?? null, reps: s.reps ?? null, completed: !!s.completed })
-  }
-  return out
 }
 
 // Which group (0 = first in the list, 1 = second, ...) row i belongs to, for colour cycling;

@@ -1,13 +1,13 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, Text, View } from 'react-native'
 import { AuthScaffold } from '../../src/components/AuthScaffold'
-import { IconInput, AuthError, AuthLink } from '../../src/components/authui'
+import { AuthField, AuthError, AuthLink } from '../../src/components/authui'
 import { Button } from '../../src/components/ui/Button'
 import { ArrowRight } from '../../src/components/ui/icons'
 import { ServerChoice } from '../../src/components/auth/ServerChoice'
 import { ServerDisclosure, useServerFirst } from '../../src/components/auth/ServerDisclosure'
 import { DemoButton } from '../../src/components/auth/DemoButton'
-import { demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
+import { apiErrorCode, demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
 import { useTheme } from '../../src/theme/useTheme'
 import { preloadHome } from '../../src/lib/preloadRoutes'
@@ -57,6 +57,10 @@ export default function Login() {
   const demoFailed = (err: unknown) => setLocalError({ key: 'auth.login.demoFailed', cause: err })
 
   const shownError = localError || error
+  // What is wrong with one field is said under it; the rest above the button.
+  const serverCode = !localError && error ? apiErrorCode(error.cause) : undefined
+  const emailError = localError?.key === 'auth.validation.emailInvalid' ? uiMessage(localError) : null
+  const passwordError = localError?.key === 'auth.validation.passwordRequired' || serverCode === 'INVALID_CREDENTIALS' ? uiMessage(shownError!) : null
 
   const body = { color: colors.txSecondary, fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 } as const
 
@@ -90,28 +94,28 @@ export default function Login() {
         // No credential field while there is no server for it to go to.
         urlStep ? null : (
           <Fragment key="form">
-            <IconInput
+            <AuthField
               id="email"
               label={t('auth.field.email')}
-              icon="mail"
               value={email}
               onChangeText={onChange(setEmail)}
+              error={emailError}
               keyboardType="email-address"
               // Browser autofill tokens, as the Vite page had; native keeps its defaults.
               autoComplete={Platform.OS === 'web' ? 'email' : undefined}
               placeholder={t('auth.field.emailPlaceholder')}
             />
-            <IconInput
+            <AuthField
               id="password"
               label={t('auth.field.password')}
-              icon="lock"
               password
               value={password}
               onChangeText={onChange(setPassword)}
+              error={passwordError}
               autoComplete={Platform.OS === 'web' ? 'current-password' : undefined}
               onSubmitEditing={submit}
             />
-            {shownError ? <AuthError message={uiMessage(shownError)} /> : null}
+            {shownError && !emailError && !passwordError ? <AuthError message={uiMessage(shownError)} /> : null}
             <View style={{ marginTop: 26 }}>
               <Button size="pill" title={t('auth.login.submit')} onPress={submit} loading={loading} loadingTitle={t('auth.login.submit')} trailingIcon={ArrowRight} />
             </View>

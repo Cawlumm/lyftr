@@ -95,7 +95,13 @@ export const STEP_MOTION = {
 } as const
 
 // The mascot between Welcome and the corner of the sign-in screens.
-export const MASCOT_MOTION = { x: spring(230, 25), y: spring(135, 18), scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320 } as const
+// The end of y's spring is the landing. Reanimated's own threshold waits half a second after he has
+// visibly stopped.
+export const MASCOT_MOTION = { x: spring(230, 25), y: { ...spring(135, 18), energyThreshold: 1e-5 }, scale: spring(210, 23), leanDeg: 9, leanMs: 130, leanSpring: spring(150, 9), formDelay: 20, washMs: 320, swapMs: 150 } as const
+
+// The walk up the weight hill: each picture of a step is up for stepMs, `steps` are indexes into
+// WALK_FRAMES with `rest` the one he ends standing on, and `back` is how far behind today he sets off, px.
+export const MASCOT_WALK = { stepMs: 140, steps: [0, 1, 2, 1, 0, 1, 2, 1], rest: 2, back: 56 } as const
 
 // The mascot on Welcome: he jumps up into the screen when the app opens, and hops when tapped. Heights
 // are shares of his picture; a squash is how much shorter he gets, a stretch how much taller.
@@ -131,16 +137,7 @@ export const ENTRANCE_MOTION = {
   },
 } as const
 
-// Ticking sets off. It happens some fifteen times a workout, so it is over before the finger is back:
-// the check turns over like a plate, and the small bar beside the exercise takes one more part.
-export const SET_MOTION = {
-  turnMs: 170,
-  bar: { width: 50, partMs: 110, dip: 2.5, dipInMs: 50, dipOutMs: 130, /** How far past its new sag it whips. */ whip: 0.35, whipMs: 60, swapMs: 120 },
-  // The last set of an exercise.
-  hop: { px: 9, upMs: 130, downMs: 110 },
-} as const
-
-// The first workout done: the bar from the workout drops in, he comes up behind it with his hands on
+// A workout done: the bar drops in, he comes up behind it with his hands on
 // it, and lifts. The lift itself is pictures on their own clock (ui/brand/liftFrames), and the page
 // follows it: `sinkAt` and `driveAt` are times on that clock.
 export const FINISH_MOTION = {
@@ -154,3 +151,40 @@ export const FINISH_MOTION = {
   swell: { by: 0.1, spring: spring(300, 13) },
   sparkMs: 440,
 } as const
+
+// Logging a set on the gym screen, the ordinary rung: the plate on the bar drops in, the bar gives,
+// the big plate dips. 250 ms, and nothing waits for it.
+export const GYM_SET = {
+  dropPx: 24, dropMs: 110,
+  // The workout's first set and an exercise's last: the plate flies up from the big one, larger.
+  flightMs: 300, flightPx: 96, flightGrow: 0.7,
+  barDip: 3.5, lastDip: 6, dipInMs: 40, barSpring: spring(900, 40),
+  /** How far the big plate shrinks as it takes the tap; less when sets follow each other at once. */
+  press: 0.975, quickPress: 0.985, pressMs: 50, pressSpring: spring(900, 42),
+  // Holding a grip: it starts after this, then steps this often, in double steps after a dozen.
+  holdAfterMs: 380, holdEveryMs: 110, holdDoubleAfter: 12,
+} as const
+
+// The two earned moments of the gym screen. A new best: the cream plate turns over, stands, and
+// flies up to the bar. An exercise done: its plates close up and the next lift's plate rolls in.
+export const GYM_MOMENT = {
+  best: {
+    turnMs: 190, bounce: spring(520, 18), from: 0.92,
+    /** It stands this long, from the tap. */
+    holdMs: 1100,
+    flyMs: 260, flyPx: 170, flyScale: 0.16,
+    threads: 12, threadMs: 520, threadPx: 34,
+  },
+  done: { closeMs: 160, knockPx: 6, knock: spring(900, 34), rollMs: 500, rollPx: 360, rollDeg: 90 },
+} as const
+
+// The bar at the bottom: the mark under the lit button slides to the next one. No bounce to wait out.
+export const TAB_MOTION = { marker: spring(520, 40) } as const
+
+// Today's peg after a finished workout: its plates fall on one after another. Seen once, on Home,
+// and nothing waits for it.
+export const RACK_MOTION = { stepMs: 35, ms: 180 } as const
+
+// Progress: a plate sliding off a bar or back on, and the tower's last three coming down once.
+export const PLATE_SLIDE = { distance: 90, offMs: 170, offStepMs: 50, onDelayMs: 120, onStepMs: 70, spring: spring(300, 25) } as const
+export const TOWER_DROP = { plates: 3, from: 210, delayMs: 60, stepMs: 170, spring: spring(240, 23) } as const

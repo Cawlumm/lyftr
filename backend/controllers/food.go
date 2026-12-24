@@ -102,6 +102,11 @@ func (h *Handler) LogFood(c *gin.Context) {
 		return
 	}
 
+	if req.TZOffsetMinutes == nil {
+		off := h.tzOffsetMinutes(uid, req.LoggedAt)
+		req.TZOffsetMinutes = &off
+	}
+
 	f, created, err := h.s.Food.Create(uid, req, day)
 	if errors.Is(err, stores.ErrEntryDeleted) {
 		utils.Fail(c, utils.CodeEntryDeleted, nil)
@@ -156,7 +161,7 @@ func (h *Handler) UpdateFoodLog(c *gin.Context) {
 		return
 	}
 
-	f, err := h.s.Food.Update(uid, lid, req, day)
+	f, err := h.s.Food.Update(uid, lid, req, day, h.tzOffsetMinutes(uid, req.LoggedAt))
 	if err == sql.ErrNoRows {
 		utils.Fail(c, utils.CodeEntryNotFound, nil)
 		return
@@ -310,6 +315,8 @@ type offProduct struct {
 
 	// Names holds every product_name_<lc> OFF sent, keyed by <lc>.
 	Names map[string]string `json:"-"`
+	// Nobody entered any figure: not the same as a food that has none, which says 0.
+	NoNumbers bool `json:"-"`
 }
 
 func (p *offProduct) UnmarshalJSON(data []byte) error {
@@ -320,6 +327,16 @@ func (p *offProduct) UnmarshalJSON(data []byte) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
+	}
+	var nutriments map[string]json.RawMessage
+	_ = json.Unmarshal(raw["nutriments"], &nutriments)
+	p.NoNumbers = true
+	for k := range nutriments {
+		for _, prefix := range []string{"energy", "proteins", "carbohydrates", "fat"} {
+			if strings.HasPrefix(k, prefix) {
+				p.NoNumbers = false
+			}
+		}
 	}
 	for k, v := range raw {
 		lc, ok := strings.CutPrefix(k, "product_name_")
@@ -383,8 +400,24 @@ type offNutrients struct {
 	FiberServing         float64 `json:"fiber_serving"`
 }
 
+// OpenFoodFacts files some brands under a language prefix: "xx:quaker", "fr:carrefour". The colon
+// with nothing after it but the name, in lower case, is what tells a prefix from a brand.
+var offLangPrefix = regexp.MustCompile(`^[a-z]{2,3}:(\S)`)
+
+func offBrand(brands []string) string {
+	var out []string
+	for _, entry := range brands {
+		for _, b := range strings.Split(entry, ",") {
+			if b = offLangPrefix.ReplaceAllString(strings.TrimSpace(b), "$1"); b != "" {
+				out = append(out, b)
+			}
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
 func offProductToResult(p offProduct, lang string) models.FoodSearchResult {
-	brand := strings.Join(p.Brands, ", ")
+	brand := offBrand(p.Brands)
 	imageURL := p.ImageURL
 	if !strings.HasPrefix(imageURL, "https://") {
 		imageURL = ""
@@ -438,6 +471,7 @@ func offProductToResult(p offProduct, lang string) models.FoodSearchResult {
 		Barcode:         p.Code,
 		ImageURL:        imageURL,
 		Source:          "off",
+		NoNumbers:       p.NoNumbers,
 	}
 }
 

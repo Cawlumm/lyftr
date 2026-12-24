@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 
 // Wraps a function in a permanently stable identity that always calls the latest
-// version passed in. For a memoized list-item component (e.g. ExerciseFormCard),
+// version passed in. For a memoized list-item component (e.g. a form card),
 // a handler built with plain useCallback(fn, [deps]) gets a new identity whenever
 // any of those deps change — which, for a handler that reads the full items array
 // or an external onChange prop, is every single edit. That invalidates the memo

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native'
 import {
-  formatDay, formatDayInYear, formatNumber, otherYear, formatSets, metricsFor, seriesFor, trend, useTranslation, weightShort, workoutDay,
+  formatDay, formatDayInYear, formatNumber, otherYear, formatSets, metricsFor, seriesFor, useTranslation, weightShort, workoutDay,
   type ExerciseMetric, type ExerciseProgress, type ExerciseSummary, type RangeKey, type SeriesPoint, type UiMessage, uiMessage,
 } from '@lyftr/shared'
-import { AppText, COMPACT_MAX_FONT_SCALE, Card, ErrorState, SegmentedControl, Skeleton, interactive, linkProps } from '../../ui'
-import { ArrowDown, ArrowUp, Calendar, Info, Search, TrendingUp } from '../../ui/icons'
+import { AppText, COMPACT_MAX_FONT_SCALE, ErrorState, SegmentedControl, Skeleton, interactive, linkProps } from '../../ui'
+import { Calendar, Search } from '../../ui/icons'
 import { ExerciseHistoryChart, type ChartPoint } from '../ExerciseHistoryChart'
 import { useTheme } from '../../../theme/useTheme'
 import { MetricChips } from './MetricChips'
-import { deltaText, metricNumber, metricText } from './format'
-import { openWorkout, workoutHref } from './WorkoutRow'
+import { metricNumber, metricText } from './format'
+import { openWorkout, workoutHref } from './links'
 
 const CHART_HEIGHT = 160
 const ALL_TIME: RangeKey = 'all'
@@ -26,27 +26,6 @@ export interface ProgressCardProps {
   onRange: (r: RangeKey) => void
   progress: ProgressLoad
   onRetry: () => void
-}
-
-function TrendPill({ series, metric, unit }: { series: SeriesPoint[]; metric: ExerciseMetric; unit: string }) {
-  const { t } = useTranslation()
-  const { brand } = useTheme()
-  const tr = trend(series)
-  if (!tr || tr.delta === 0) return null
-  const reps = metric.kind === 'reps'
-  if (!reps && (tr.pct == null || tr.pct === 0)) return null
-  const up = tr.delta > 0
-  const text = reps
-    ? deltaText(metric, tr.delta, unit)
-    : t(up ? 'exercises.history.trendUpPct' : 'exercises.history.trendDownPct', { pct: formatNumber(Math.abs(tr.pct!), { decimals: 0 }) })
-  const Arrow = up ? ArrowUp : ArrowDown
-  const tone = up ? 'success' : 'warning'
-  return (
-    <View className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${up ? 'bg-success-500/10' : 'bg-warning-500/10'}`}>
-      <Arrow size={14} color={up ? brand.success : brand.warning} strokeWidth={2.5} />
-      <AppText variant="caption" color={tone} className="font-sans-bold text-[13px]">{text}</AppText>
-    </View>
-  )
 }
 
 export function PickedBar({ point, metric, unit, bodyweight, bucket }: {
@@ -130,28 +109,15 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
   const inRange = summary.range_counts?.[range] ?? 0
   const wUnit = weightShort(unit)
 
-  const header = (
-    <View className="flex-row items-center justify-between gap-2">
-      <View className="min-w-0 flex-1 flex-row items-center gap-2">
-        <TrendingUp size={20} color={accent} />
-        <AppText variant="heading" numberOfLines={1} className="shrink">{t('exercises.history.progress.title')}</AppText>
-      </View>
-      {series.length >= 2 ? <TrendPill series={series} metric={metric} unit={unit} /> : null}
-    </View>
-  )
+  const header = <AppText variant="heading" headingLevel={2}>{t('exercises.history.moved')}</AppText>
 
   if (summary.workouts < 2) {
     return (
-      <Card className="gap-3.5 rounded-2xl">
+      <View className="gap-2">
         {header}
-        <View className="items-center gap-2 rounded-2xl border border-dashed border-surface-border px-4 py-5">
-          <View className="h-12 w-[120px] items-center justify-center">
-            <TrendingUp size={36} color={colors.border} strokeWidth={2} />
-          </View>
-          <AppText variant="bodySemibold" className="text-center">{t('exercises.history.one.title')}</AppText>
-          <AppText variant="caption" color="muted" className="text-center text-[13px]">{t('exercises.history.one.body')}</AppText>
-        </View>
-      </Card>
+        <AppText variant="bodySemibold">{t('exercises.history.one.title')}</AppText>
+        <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.one.body')}</AppText>
+      </View>
     )
   }
 
@@ -206,8 +172,8 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
     const delta = last.value - first.value
     const note = inRange === 1
       ? t('exercises.history.oneInRange')
-      : series.length >= 2 && delta !== 0
-        ? t('exercises.history.since', { delta: deltaText(metric, delta, unit), date: formatDayInYear(workoutDay(first.point)) })
+      : series.length >= 2
+        ? t(`exercises.history.${delta > 0 ? 'up' : delta < 0 ? 'down' : 'same'}`, { amount: metricText(metric, Math.abs(delta), unit), date: formatDayInYear(workoutDay(first.point)) })
         : formatDayInYear(workoutDay(last.point))
     // An axis that crosses a new year says which year each label is in.
     const spansYears = otherYear(workoutDay(first.point)) !== '' || workoutDay(first.point).slice(0, 4) !== workoutDay(last.point).slice(0, 4)
@@ -224,10 +190,9 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
     const fmt = (v: number) => (metric.kind === 'reps' ? formatNumber(v, { decimals: 0, grouped: true }) : `${formatNumber(v, { decimals: metric.kind === 'volume' ? 0 : 1, grouped: true })} ${wUnit}`)
     body = (
       <>
-        <View className="flex-row flex-wrap items-baseline gap-x-2">
-          <AppText variant="display" style={{ fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] }}>{metricText(metric, last.value, unit)}</AppText>
-          <AppText variant="body" color="muted" className="text-sm">{note}</AppText>
-        </View>
+        {/* One sentence over the line. With no line to draw, the value itself leads it. */}
+        {series.length < 2 || inRange === 1 ? <AppText variant="display" style={{ fontVariant: ['tabular-nums'] }}>{metricText(metric, last.value, unit)}</AppText> : null}
+        <AppText variant="bodySemibold">{note}</AppText>
         {inRange === 1 || series.length < 2 ? (
           showAll ? <View className="flex-row">{showAll}</View> : null
         ) : (
@@ -248,6 +213,7 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
                 onPick={(i) => { setPinned(i); setHover(null) }}
                 formatValue={fmt}
                 hideBubble
+                plain
               />
             </View>
             {picked ? <PickedBar point={picked} metric={metric} unit={unit} bodyweight={bodyweight} bucket={bucket} /> : null}
@@ -269,21 +235,18 @@ export function ProgressCard({ summary, unit, range, onRange, progress, onRetry 
   }
 
   return (
-    <Card className="gap-3.5 rounded-2xl">
+    <View className="gap-3">
       {header}
+      {body}
+      <View ref={rangeRef} role="group" accessibilityLabel={t('exercises.history.rangeLabel')}>{rangeControl}</View>
       <MetricChips
         label={t('exercises.history.metricLabel')}
         value={metric.id}
         onChange={setMetricId}
         options={metrics.map((m) => ({ value: m.id, label: t(m.labelKey as 'exercises.history.metric.est_1rm.label') }))}
       />
-      <View className="flex-row items-start gap-2 rounded-xl bg-surface-muted px-3 py-2.5">
-        <View className="mt-0.5"><Info size={16} color={colors.txMuted} /></View>
-        <AppText variant="caption" color="secondary" className="flex-1 text-[13px]">{t(metric.helpKey as 'exercises.history.metric.est_1rm.help')}</AppText>
-      </View>
-      {body}
-      <View ref={rangeRef} role="group" accessibilityLabel={t('exercises.history.rangeLabel')}>{rangeControl}</View>
+      <AppText variant="caption" color="muted" className="text-[13px]">{t(metric.helpKey as 'exercises.history.metric.est_1rm.help')}</AppText>
       {bodyweight && !summary.bodyweight_records?.max_added ? <AppText variant="caption" color="muted" className="text-[13px]">{t('exercises.history.bwNote')}</AppText> : null}
-    </Card>
+    </View>
   )
 }

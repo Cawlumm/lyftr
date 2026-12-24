@@ -1,5 +1,6 @@
+import { shortExerciseName } from './exerciseUtils'
 import { i18n } from '../i18n'
-import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, exerciseSteps, previewStep, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
+import { catalogSyncLines, CUSTOM_EXERCISE_CATEGORIES, CUSTOM_EXERCISE_EQUIPMENT, CUSTOM_EXERCISE_MUSCLES, categoryLabel, equipmentLabel, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery, exerciseNameMatchesQuery, exerciseSteps, previewStep, howToSteps, instructionSteps, linesToText, textLines, EXERCISE_FILTER_EQUIPMENT, EXERCISE_FILTER_MUSCLES, hasEquipmentToShow, muscleLabel, resolveMuscleSlugs } from './exerciseUtils'
 
 // A stand-in for the per-platform tables — the rule under test is the lookup, not any
 // particular library's slug vocabulary.
@@ -390,4 +391,35 @@ describe('previewStep', () => {
   it('keeps every other bracket: they are part of the instruction', () => {
     expect(previewStep('Grab the bar (palms facing down). Lift.')).toBe('Grab the bar (palms facing down). Lift.')
   })
+})
+
+describe('howToSteps', () => {
+  it('folds a step to its first sentence and drops the sentence about repeating', () => {
+    const [a, b, ...rest] = howToSteps([
+      'Lie back on a flat bench. Hold the bar with a wide grip.',
+      'Push the bar up.',
+      'Repeat for the recommended amount of repetitions.',
+    ])
+    expect(a).toEqual({ first: 'Lie back on a flat bench.', more: ['Hold the bar with a wide grip.'] })
+    expect(b).toEqual({ first: 'Push the bar up.', more: [] })
+    expect(rest).toEqual([])
+  })
+
+  it('gives the first short tip its own line, and no second one', () => {
+    const steps = howToSteps([
+      'Push up. Then pause. (Tip: make sure that you do not lock your knees.)',
+      'Lower slowly. Tip: Breathe in.',
+    ])
+    expect(steps[0]).toEqual({ first: 'Push up.', more: ['Then pause.', 'Tip: make sure that you do not lock your knees.'], tip: 'Make sure that you do not lock your knees.' })
+    expect(steps[1].tip).toBeUndefined()
+  })
+
+  it('shows a custom exercise’s lines as typed', () => {
+    expect(howToSteps(['Slow down. Stop at the chest.'], true)).toEqual([{ first: 'Slow down. Stop at the chest.', more: [] }])
+  })
+})
+
+it('leaves the usual grip unsaid, and only that one', () => {
+  expect(shortExerciseName('Barbell Bench Press - Medium Grip')).toBe('Barbell Bench Press')
+  expect(shortExerciseName('Barbell Bench Press - Wide Grip')).toBe('Barbell Bench Press - Wide Grip')
 })

@@ -116,7 +116,8 @@ to the web through react-native-web and served by nginx. Astro · Starlight for 
 Compose to run it.
 
 The exercise catalog comes from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db),
-a sister project: an open, community-maintained exercise database with public-domain (CC0) data.
+a sister project: a community-maintained exercise database. Its photos and instruction texts are not
+known to be free to reuse; its README says what is.
 Each Lyftr install keeps a local copy, synced daily from its static snapshot.
 
 ## Translations

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { View } from 'react-native'
+import { Image, View } from 'react-native'
+import { BRAND_IMAGES } from './brand'
 import { useTranslation } from '@lyftr/shared'
 import { semanticInk } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
@@ -60,12 +61,16 @@ export function ErrorState({
       accessibilityLiveRegion="polite"
       className={`items-center justify-center px-6 ${page ? 'flex-1 py-16 gap-3' : 'py-10 gap-2.5'}`}
     >
-      <BarbellBroken size={page ? 64 : 44} color={ink} />
+      {page ? (
+        <Image source={BRAND_IMAGES.mascotPlug} accessible={false} alt="" resizeMode="contain" style={{ width: 170, height: 170 }} />
+      ) : (
+        <BarbellBroken size={44} color={ink} />
+      )}
       <View className="gap-1">
-        <AppText variant={page ? 'title' : 'bodySemibold'} className="text-center">
+        <AppText variant={page ? 'heading' : 'bodySemibold'} headingLevel={page ? 1 : undefined} className="text-center">
           {title}
         </AppText>
-        <AppText variant="body" color="muted" className="text-center">
+        <AppText variant="body" color="secondary" className="text-center">
           {message}
         </AppText>
       </View>

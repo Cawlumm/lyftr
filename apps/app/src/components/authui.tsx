@@ -1,105 +1,49 @@
-import { ReactNode, useEffect, useRef, useState } from 'react'
-import {
-  View,
-  Text,
-  TextInput,
-  TextInputProps,
-  Pressable,
-  Animated,
-  Platform,
-} from 'react-native'
-import { DURATION } from '../theme/motion'
+import { ComponentProps, ReactNode, useEffect, useRef, useState } from 'react'
+import { View, Text, Pressable, Animated, Platform } from 'react-native'
 import { useMotion } from '../lib/useMotion'
-import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor } from 'react-native-reanimated'
-import { AlertCircle, KeyRound, Mail, Lock, Eye, EyeOff } from './ui/icons'
+import { AlertCircle, Eye, EyeOff } from './ui/icons'
 import { useTheme } from '../theme/useTheme'
 import { Link, type Href } from 'expo-router'
-import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, PRESS, WEB_REQUIRED, touchPad, touchTarget } from './ui/interaction'
+import { interactive, PRESS, touchPad, touchTarget } from './ui/interaction'
+import { Field } from './ui/Field'
 import { useTranslation } from '@lyftr/shared'
 
 const FONT = {
-  label: 'PlusJakartaSans_800ExtraBold',
   body: 'PlusJakartaSans_600SemiBold',
   btn: 'PlusJakartaSans_800ExtraBold',
 }
 
-// Dark/light labelled input with a leading icon (+ optional password eye).
-export function IconInput({
-  label,
-  icon,
-  password,
-  ...rest
-}: TextInputProps & { label: string; icon: 'mail' | 'lock' | 'key'; password?: boolean }) {
-  const { colors, brand } = useTheme()
-  const { duration } = useMotion()
+// The sign-in forms' field: the shared one, with an eye on a password and its own error under it.
+export function AuthField({ password, label, ...rest }: ComponentProps<typeof Field> & { label: string; password?: boolean }) {
+  const { colors } = useTheme()
   const { t } = useTranslation()
   const [hide, setHide] = useState(!!password)
-  // Focus styling via Reanimated (UI thread) instead of React state. On the New
-  // Architecture (Fabric), a React re-render fired from a TextInput's own onFocus
-  // immediately blurs the input — the keyboard flashes up then dismisses. Driving the
-  // border/glow off a shared value means focusing causes NO re-render, so it sticks.
-  const focus = useSharedValue(0)
-  const boxStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(focus.value, [0, 1], [colors.border, brand.cyan]),
-  }))
-  const eye = touchTarget(19, 19)
-  const Icon = icon === 'mail' ? Mail : icon === 'key' ? KeyRound : Lock
+  const eye = touchTarget(20, 20)
   return (
-    <View style={{ marginTop: 19 }}>
-      <Text style={{ fontFamily: FONT.label, fontSize: 11, letterSpacing: 1.4, color: colors.txSecondary, marginBottom: 8 }}>
-        {label.toUpperCase()}
-      </Text>
-      <View className={FIELD_FOCUS_RING} style={{ borderRadius: 12 }}>
-      <Reanimated.View
-        style={[
-          {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 11,
-            height: 55,
-            paddingHorizontal: 16,
-            borderRadius: 12,
-            backgroundColor: colors.overlay,
-            borderWidth: 1.5,
-          },
-          boxStyle,
-        ]}
-      >
-        <Icon size={17} color={colors.txMuted} strokeWidth={2} />
-        <TextInput
-          // The box's inside height. Without one iOS sizes the input to a single line of text and
-          // can cut the characters off (see Field.tsx); it also makes the whole box take the tap.
-          style={[{ flex: 1, height: 52, fontFamily: FONT.body, fontSize: 15, color: colors.txPrimary }, NO_INPUT_OUTLINE]}
-          placeholderTextColor={colors.txMuted}
-          // As large as one line of the box can hold.
-          maxFontSizeMultiplier={2.5}
-          secureTextEntry={hide}
-          accessibilityLabel={label}
-          // Sign-in and sign-up ask only for what they need: every field is required, so none
-          // shows a "*" (CLAUDE.md, Form pages), but each says so to assistive tech.
-          {...WEB_REQUIRED}
-          autoCapitalize="none"
-          autoCorrect={false}
-          onFocus={() => { focus.value = withTiming(1, { duration: duration(DURATION.fast) }) }}
-          onBlur={() => { focus.value = withTiming(0, { duration: duration(DURATION.fast) }) }}
-          {...rest}
-        />
-        {password ? (
-          <Pressable
-            onPress={() => setHide((h) => !h)}
-            accessibilityRole="button"
-            accessibilityLabel={hide ? t('auth.field.showPassword') : t('auth.field.hidePassword')}
-            className={`${eye.outer} ${PRESS.control}`}
-            style={eye.style}
-          >
-            <View className={eye.inner}>
-              {hide ? <Eye size={19} color={colors.txMuted} strokeWidth={2} /> : <EyeOff size={19} color={colors.txMuted} strokeWidth={2} />}
-            </View>
-          </Pressable>
-        ) : null}
-      </Reanimated.View>
-      </View>
-    </View>
+    <Field
+      className="mt-4"
+      label={label}
+      secureTextEntry={hide}
+      // Sign-in and sign-up ask only for what they need: every field is required, so none
+      // shows a "*" (CLAUDE.md, Form pages), but each says so to assistive tech.
+      required
+      autoCapitalize="none"
+      autoCorrect={false}
+      rightSlot={password ? (
+        <Pressable
+          onPress={() => setHide((h) => !h)}
+          accessibilityRole="button"
+          accessibilityLabel={hide ? t('auth.field.showPassword') : t('auth.field.hidePassword')}
+          className={`${eye.outer} ${PRESS.control}`}
+          style={eye.style}
+        >
+          <View className={eye.inner}>
+            {hide ? <Eye size={20} color={colors.txMuted} strokeWidth={2} /> : <EyeOff size={20} color={colors.txMuted} strokeWidth={2} />}
+          </View>
+        </Pressable>
+      ) : undefined}
+      {...rest}
+    />
   )
 }
 
@@ -152,6 +96,18 @@ export function AuthLink({ href, children }: { href: Href; children: string }) {
     <Link href={href} asChild>
       <Pressable className={PRESS.control} style={{ ...touchPad(44, 18), minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: accent, fontFamily: FONT.btn, fontSize: 14 }}>{children}</Text>
+      </Pressable>
+    </Link>
+  )
+}
+
+// The same way, drawn as the main button: where it is the one thing left to do. A link, so that the
+// person goes there and the app never does (see authNavigation.guard).
+export function AuthPill({ href, children }: { href: Href; children: string }) {
+  return (
+    <Link href={href} asChild>
+      <Pressable className={`min-h-14 w-full items-center justify-center rounded-full bg-cta px-5 py-2 ${PRESS.control} ${interactive('hover:bg-cta-hover')}`}>
+        <Text className="text-center font-sans-bold text-[17px] text-cta-ink">{children}</Text>
       </Pressable>
     </Link>
   )

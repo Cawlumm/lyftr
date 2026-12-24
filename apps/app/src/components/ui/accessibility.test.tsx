@@ -16,7 +16,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }))
 
 import { Button, Field, IconButton, MonthBars, PasswordField, ProportionBar } from '.'
-import { IconInput } from '../authui'
+import { AuthField } from '../authui'
 
 // The screen-reader names and roles C11/C12 introduced. Pinned explicitly (not a snapshot) so
 // dropping one fails with the name of the thing that went missing. The language is en
@@ -28,13 +28,12 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByLabelText('Go back')).toBeTruthy()
   })
 
-  it('every back button on the five screens is labelled with common.goBack', () => {
+  it('every back button on the form screens is labelled with common.goBack', () => {
     const files = [
-      'app/(tabs)/workouts/new.tsx',
+      'src/components/workouts/LogPast.tsx',
       'app/(tabs)/workouts/start.tsx',
-      'app/(tabs)/programs/new.tsx',
-      'app/(tabs)/programs/[id]/edit.tsx',
-      'app/(tabs)/nutrition/log.tsx',
+      'src/components/program/NewProgram.tsx',
+      'src/components/food/AddFood.tsx',
     ]
     for (const f of files) {
       expect(readFileSync(join(__dirname, '../../..', f), 'utf8')).toMatch(/((accessibilityLabel|label)=\{|label: )t\('common\.goBack'\)/)
@@ -51,13 +50,13 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByPlaceholderText('Search').props.accessibilityLabel).toBeUndefined()
   })
 
-  it('IconInput names its TextInput from the label, not the upper-cased copy', async () => {
-    await render(<IconInput label="Email" icon="mail" value="" onChangeText={jest.fn()} />)
+  it('AuthField names its TextInput from the label, not the upper-cased copy', async () => {
+    await render(<AuthField label="Email" value="" onChangeText={jest.fn()} />)
     expect(screen.getByLabelText('Email')).toBeTruthy()
   })
 
-  it('IconInput fills its box, so iOS cannot clip the characters and the whole box takes the tap', async () => {
-    await render(<IconInput label="Confirm password" icon="lock" password value="" onChangeText={jest.fn()} />)
+  it('AuthField fills its box, so iOS cannot clip the characters and the whole box takes the tap', async () => {
+    await render(<AuthField label="Confirm password" password value="" onChangeText={jest.fn()} />)
     expect(StyleSheet.flatten(screen.getByLabelText('Confirm password').props.style).height).toBeGreaterThanOrEqual(44)
   })
 

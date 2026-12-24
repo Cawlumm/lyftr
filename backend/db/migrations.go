@@ -265,6 +265,45 @@ func alterMigrations() {
 	userConsentMigration()
 	onboardingMigration()
 	programClientIDMigration()
+	setsByExerciseIndexMigration()
+	exerciseImageEndMigration()
+	programRowClientIDMigration()
+	usualFoodMigration()
+	setClientIDMigration()
+	devicePreferencesMigration()
+	programRemovalMigration()
+}
+
+// exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
+// that finds its manifest unchanged writes nothing, and a restart inside the interval does not
+// sync at all, so the boot that adds the column also forgets when the last pass was clean: the
+// next one runs at once and imports. The snapshot's own stamp stays, so an older copy is still
+// refused. Both happen in one transaction, so a crash in between redoes both.
+func exerciseImageEndMigration() {
+	has, err := hasColumn("exercises", "image_url_end")
+	if err != nil {
+		log.Fatalf("check exercises.image_url_end: %v", err)
+	}
+	if has {
+		return
+	}
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("image_url_end migration: %v", err)
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`ALTER TABLE exercises ADD COLUMN image_url_end TEXT NOT NULL DEFAULT ''`,
+		`UPDATE catalog_sync SET last_synced_at = NULL`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			log.Fatalf("image_url_end migration: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("image_url_end migration commit: %v", err)
+	}
+	log.Println("migration: added exercises.image_url_end")
 }
 
 // trackingTypeMigration gives every exercise the kind of set it asks for (cardio and timed work
@@ -1428,4 +1467,126 @@ func onboardingMigration() {
 	if err := tx.Commit(); err != nil {
 		log.Fatalf("onboarding migration commit: %v", err)
 	}
+}
+
+// setsByExerciseIndexMigration indexes the two columns that lead from a workout to its sets.
+// Without both, "last time" (and every history read) walks every account's sets to find one's.
+func setsByExerciseIndexMigration() {
+	ensureIndex("idx_workout_exercises_workout", `CREATE INDEX IF NOT EXISTS idx_workout_exercises_workout ON workout_exercises(workout_id)`)
+	ensureIndex("idx_sets_workout_exercise", `CREATE INDEX IF NOT EXISTS idx_sets_workout_exercise ON sets(workout_exercise_id)`)
+}
+
+// programRowClientIDMigration lets the app name a program day or a program exercise it adds, so a
+// retry after a lost response finds the row instead of adding another. NULL for every row made any
+// other way. A removed row's id goes to deleted_log_client_ids, so a late retry cannot bring it back.
+func programRowClientIDMigration() {
+	ensureColumn("program_days", "client_id", `ALTER TABLE program_days ADD COLUMN client_id TEXT`)
+	ensureColumn("program_exercises", "client_id", `ALTER TABLE program_exercises ADD COLUMN client_id TEXT`)
+	ensureIndex("idx_program_days_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_program_days_client_id ON program_days(program_id, client_id) WHERE client_id IS NOT NULL`)
+	ensureIndex("idx_program_exercises_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_program_exercises_client_id ON program_exercises(program_id, client_id) WHERE client_id IS NOT NULL`)
+	ensureIndex("idx_program_sets_exercise", `CREATE INDEX IF NOT EXISTS idx_program_sets_exercise ON program_sets(program_exercise_id)`)
+}
+
+// usualFoodMigration gives a diary entry its own UTC offset, so "what is eaten at this hour" reads
+// the time on the wall where it was eaten, and keeps foods written by hand. Rows logged before get
+// the account zone's offset once, when the column is added; after that they never move.
+func usualFoodMigration() {
+	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS own_foods (
+		id               INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		name             TEXT    NOT NULL,
+		brand            TEXT    NOT NULL DEFAULT '',
+		calories         REAL    NOT NULL DEFAULT 0,
+		protein          REAL    NOT NULL DEFAULT 0,
+		carbs            REAL    NOT NULL DEFAULT 0,
+		fat              REAL    NOT NULL DEFAULT 0,
+		fiber            REAL    NOT NULL DEFAULT 0,
+		servings         REAL    NOT NULL DEFAULT 1,
+		serving_size     TEXT    NOT NULL DEFAULT '',
+		serving_quantity REAL    NOT NULL DEFAULT 0,
+		serving_unit     TEXT    NOT NULL DEFAULT '',
+		used_at          DATETIME NOT NULL,
+		UNIQUE (user_id, name, brand)
+	)`); err != nil {
+		log.Fatalf("create own_foods: %v", err)
+	}
+	has, err := hasColumn("food_logs", "tz_offset_minutes")
+	if err != nil {
+		log.Fatalf("check food_logs.tz_offset_minutes: %v", err)
+	}
+	if has {
+		return
+	}
+	// The column and its backfill commit together, so a crash in between redoes both.
+	tx, err := DB.Begin()
+	if err != nil {
+		log.Fatalf("food offset migration: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`ALTER TABLE food_logs ADD COLUMN tz_offset_minutes INTEGER`); err != nil {
+		log.Fatalf("alter food_logs add tz_offset_minutes: %v", err)
+	}
+	rows, err := tx.Query(`SELECT f.id, f.logged_at, s.timezone FROM food_logs f
+		JOIN user_settings s ON s.user_id = f.user_id WHERE s.timezone <> 'UTC'`)
+	if err != nil {
+		log.Fatalf("food offset migration read: %v", err)
+	}
+	offsets := map[int64]int{}
+	zones := map[string]*time.Location{}
+	for rows.Next() {
+		var id int64
+		var at any
+		var zone string
+		if err := rows.Scan(&id, &at, &zone); err != nil {
+			log.Fatalf("food offset migration scan: %v", err)
+		}
+		loc, ok := zones[zone]
+		if !ok {
+			if loc, err = time.LoadLocation(zone); err != nil {
+				loc = time.UTC
+			}
+			zones[zone] = loc
+		}
+		if t, ok := scanStoredTime(at); ok {
+			_, seconds := t.In(loc).Zone()
+			offsets[id] = seconds / 60
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Fatalf("food offset migration rows: %v", err)
+	}
+	rows.Close()
+	for id, off := range offsets {
+		if _, err := tx.Exec(`UPDATE food_logs SET tz_offset_minutes = ? WHERE id = ?`, off, id); err != nil {
+			log.Fatalf("food offset backfill: %v", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		log.Fatalf("food offset migration commit: %v", err)
+	}
+}
+
+// setClientIDMigration lets the app name a set it adds to a finished workout, as
+// programRowClientIDMigration does for program rows.
+func setClientIDMigration() {
+	ensureColumn("sets", "client_id", `ALTER TABLE sets ADD COLUMN client_id TEXT`)
+	ensureIndex("idx_sets_client_id", `CREATE UNIQUE INDEX IF NOT EXISTS idx_sets_client_id ON sets(workout_exercise_id, client_id) WHERE client_id IS NOT NULL`)
+}
+
+// devicePreferencesMigration adds the settings that follow the account between devices. Every
+// existing row reads as before: plates never set (stored empty, read as the default set), food shown, full motion.
+func devicePreferencesMigration() {
+	ensureColumn("user_settings", "plates_lbs", `ALTER TABLE user_settings ADD COLUMN plates_lbs TEXT NOT NULL DEFAULT ''`)
+	ensureColumn("user_settings", "plates_kg", `ALTER TABLE user_settings ADD COLUMN plates_kg TEXT NOT NULL DEFAULT ''`)
+	ensureColumn("user_settings", "food_hidden", `ALTER TABLE user_settings ADD COLUMN food_hidden INTEGER NOT NULL DEFAULT 0`)
+	ensureColumn("user_settings", "less_motion", `ALTER TABLE user_settings ADD COLUMN less_motion INTEGER NOT NULL DEFAULT 0`)
+}
+
+// programRemovalMigration lets a removed program day or exercise be given back: it is only marked,
+// and cleared for good later (stores.purgeRemovedProgramRows). removed_with holds the rows that
+// shared its superset, so a restore can join them again.
+func programRemovalMigration() {
+	ensureColumn("program_days", "removed_at", `ALTER TABLE program_days ADD COLUMN removed_at TEXT`)
+	ensureColumn("program_exercises", "removed_at", `ALTER TABLE program_exercises ADD COLUMN removed_at TEXT`)
+	ensureColumn("program_exercises", "removed_with", `ALTER TABLE program_exercises ADD COLUMN removed_with TEXT NOT NULL DEFAULT ''`)
 }

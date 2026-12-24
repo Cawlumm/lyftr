@@ -63,12 +63,19 @@ test.describe('A failing request does not end the session', () => {
     await revoked(page, '**/api/v1/workouts**')
     await revoked(page, '**/api/v1/food**')
     await revoked(page, '**/api/v1/weight**')
-    await gateway(page, '**/api/v1/auth/refresh**')
+    // The refresh answers late, so every request of the burst 401s while it is still out: Home
+    // asks in more than one wave, and a wave after a failed refresh rightly asks again.
+    await page.route('**/api/v1/auth/refresh**', async (route) => {
+      await new Promise((done) => setTimeout(done, 2000))
+      await route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' })
+    })
 
     await page.goto('/')
     await expect(page.getByRole('navigation')).toBeVisible()
+    await expect.poll(refreshes).toBe(1)
+    await page.waitForTimeout(1500)
 
-    expect(refreshes()).toBeLessThanOrEqual(1)
+    expect(refreshes()).toBe(1)
   })
 })
 

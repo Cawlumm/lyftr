@@ -5,14 +5,10 @@ import { i18n, type ActiveSession } from '@lyftr/shared'
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from './lyftr'
 import { saveWeightLog } from './saveLog'
 import { useUnitAsk } from './useUnitKnown'
-import AddWorkout from '../../app/(tabs)/workouts/new'
-import EditWorkout from '../../app/(tabs)/workouts/[id]/edit'
-import AddProgram from '../../app/(tabs)/programs/new'
 import Weight from '../../app/(tabs)/weight/index'
 import WeightDetail from '../../app/(tabs)/weight/[id]'
 import ActiveWorkout from '../../app/(tabs)/workouts/active'
 import { GymModeWorkout } from '../components/workouts/GymModeWorkout'
-import EditProgram from '../../app/(tabs)/programs/[id]/edit'
 import { ASK_AFTER_MS } from '../components/settings/UnitQuestion'
 import { QuickWeighInSheet } from '../components/dashboard/QuickWeighInSheet'
 
@@ -31,7 +27,10 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
+import { reads, typeOnPad } from '../testing/pad'
+
 jest.mock('./saveLog', () => ({ saveWeightLog: jest.fn(async () => ({ status: 'queued' })) }))
 
 const QUESTION = 'Do you lift in kg or lb?'
@@ -68,7 +67,9 @@ beforeEach(async () => {
   useUnitAsk.getState().ask(false)
   useWorkoutSession.getState().cancelSession()
   // A read that failed and nothing kept: the defaults are standing.
-  useSettingsStore.setState({ loaded: true, loadFailed: true })
+  // The list's own fields: a phone that chose it.
+  await mockAsyncStorage.setItem('lyftr_workout_layout', 'list')
+  useSettingsStore.setState(({ settings }) => ({ loaded: true, loadFailed: true, settings: { ...settings, workout_layout: 'list' } }))
   jest.spyOn(client.userAPI, 'getSettings').mockImplementation(() => new Promise(() => {}))
   jest.spyOn(client.weightAPI, 'list').mockResolvedValue([] as never)
   jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries: 0 } as never)
@@ -78,8 +79,6 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks())
 
 it.each([
-  ['new workout', () => <AddWorkout />],
-  ['new program', () => <AddProgram />],
   ['weigh-in page', () => <Weight />],
   ['quick weigh-in', () => <QuickWeighInSheet open lastValue={null} onClose={jest.fn()} onSuccess={jest.fn()} onQueued={jest.fn()} />],
   ['live workout, list', () => { useWorkoutSession.getState().startSession('W', session().exercises, 1, 1); return <ActiveWorkout /> }],
@@ -104,7 +103,7 @@ it('a saved weigh-in asks when it is opened for editing', async () => {
 
 it('nothing is asked when the unit is the account\'s own', async () => {
   useSettingsStore.setState({ loaded: true, loadFailed: false })
-  await render(<AddWorkout />)
+  await render(<Weight />)
   expect(screen.queryByText(QUESTION)).toBeNull()
 })
 
@@ -112,6 +111,8 @@ it('nothing is asked when the unit is the account\'s own', async () => {
 it('a wide window asks too, by itself and at a press on the locked field', async () => {
   const web = jest.replaceProperty(Platform, 'OS', 'web')
   const wide = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1280, height: 720, scale: 1, fontScale: 1 })
+  // The number to lock stands on the page once there is a weigh-in from another day.
+  jest.spyOn(client.weightAPI, 'list').mockResolvedValue([{ id: 1, weight: 200, logged_on: '2020-01-01', logged_at: '2020-01-01T12:00:00Z' }] as never)
   try {
     await render(<Weight />)
     await asked()
@@ -129,10 +130,12 @@ it('closing the question leaves the screen usable, and the weight field takes no
   await render(<ActiveWorkout />)
   await asked()
   await act(async () => { useUnitAsk.getState().ask(false) })
-  expect(screen.queryByText(QUESTION)).toBeNull()
+  await waitFor(() => expect(screen.queryByText(QUESTION)).toBeNull())
   const field = screen.getByLabelText(WEIGHT_FIELD, { includeHiddenElements: true })
   expect(field.props.editable).toBe(false)
-  expect(screen.getByLabelText(REPS_FIELD).props.editable).toBe(true)
+  // The reps are typed all the same.
+  await typeOnPad(screen.getByLabelText(REPS_FIELD), '6')
+  expect(useWorkoutSession.getState().session!.exercises[0].sets[0].actual_reps).toBe(6)
   await act(async () => { fireEvent.press(screen.getByTestId('unit-lock')) })
   expect(screen.getByText(QUESTION)).toBeTruthy()
 })
@@ -142,20 +145,22 @@ it('a set typed as kg stays that weight when the account turns out to be in lb',
   await render(<ActiveWorkout />)
   await choose('kg')
   const field = () => screen.getByLabelText(WEIGHT_FIELD)
-  await fireEvent.changeText(field(), '100')
+  await typeOnPad(field(), '100')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
   await arrive('lbs')
-  expect(field().props.value).toBe('220.5')
+  expect(reads(field())).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
 })
 
 it('a weigh-in typed as kg is shown in lb when that arrives, and saves the same weight', async () => {
   await render(<Weight />)
   await choose('kg')
-  await fireEvent.changeText(screen.getByLabelText('Weight'), '100')
+  await act(async () => { fireEvent.press(await screen.findByRole('button', { name: 'Enter my weight' })) })
+  for (const key of ['1', '0', '0']) await fireEvent.press(screen.getByRole('button', { name: key }))
+  expect(screen.getByLabelText('weight, kg').props.accessibilityValue.text).toBe('100')
   await arrive('lbs')
-  expect(screen.getByLabelText('Weight').props.value).toBe('220.5')
-  await act(async () => { fireEvent.press(screen.getByRole('button', { name: /^Log weight/ })) })
+  expect(screen.getByLabelText('weight, lb').props.accessibilityValue.text).toBe('220.5')
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Save' })) })
   expect(jest.mocked(saveWeightLog).mock.calls[0][0].weight).toBeCloseTo(100 * LB_PER_KG, 6)
 })
 
@@ -165,13 +170,13 @@ it('a quick weigh-in in progress is converted, not overwritten by the last one',
   const sheet = (lastValue: number) => <QuickWeighInSheet open lastValue={lastValue} lastLog={lastLog} onClose={jest.fn()} onSuccess={jest.fn()} onQueued={jest.fn()} />
   const view = await render(sheet(200))
   await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'kg' })) })
-  const field = () => screen.getByLabelText('Weight')
   await view.rerender(sheet(90.7))
-  expect(field().props.value).toBe('90.7')
-  await fireEvent.changeText(field(), '100')
+  await fireEvent.press(screen.getByLabelText('weight, 90.7 kg. Type it'))
+  for (const key of ['1', '0', '0']) await fireEvent.press(screen.getByRole('button', { name: key }))
+  expect(screen.getByLabelText('weight, kg').props.accessibilityValue.text).toBe('100')
   await arrive('lbs')
   await view.rerender(sheet(200))
-  expect(field().props.value).toBe('220.5')
+  expect(screen.getByLabelText('weight, lb').props.accessibilityValue.text).toBe('220.5')
 })
 
 // The sheet was opened by the person, so it asks at once.
@@ -185,7 +190,7 @@ it('a press on a locked field asks at once', async () => {
 
 it('a read that lands just late never raises the question', async () => {
   jest.useFakeTimers()
-  await render(<AddWorkout />)
+  await render(<Weight />)
   await act(async () => { await jest.advanceTimersByTimeAsync(ASK_AFTER_MS - 200) })
   await arrive('kg')
   await act(async () => { await jest.advanceTimersByTimeAsync(1000) })
@@ -193,14 +198,26 @@ it('a read that lands just late never raises the question', async () => {
   jest.useRealTimers()
 })
 
-it('gym mode tiles take nothing until the unit is known, then keep what was typed', async () => {
+it('gym mode: the main button asks for the unit before it opens the weight for typing', async () => {
+  useWorkoutSession.setState({ session: session(), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+  await render(<GymModeWorkout />)
+  await act(async () => { fireEvent.press(screen.getByLabelText('Enter the weight')) })
+  expect(screen.getByText(QUESTION)).toBeTruthy()
+  // Asking is not the first of the two presses that log a set without a weight.
+  await choose('kg')
+  await act(async () => { fireEvent.press(screen.getByLabelText('Enter the weight')) })
+  expect(useWorkoutSession.getState().session!.exercises[0].sets[0].completed).toBe(false)
+})
+
+it('gym mode plate takes nothing until the unit is known, then keep what was typed', async () => {
+  useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, workout_layout: 'gym' } }))
   useWorkoutSession.setState({ session: session(), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
   await render(<GymModeWorkout />)
   expect(screen.getByLabelText('Weight', { includeHiddenElements: true }).props.editable).toBe(false)
   await choose('kg')
-  await fireEvent.changeText(screen.getByLabelText('Weight'), '100')
+  await typeOnPad(screen.getByLabelText('Weight'), '100')
   await arrive('lbs')
-  expect(screen.getByLabelText('Weight').props.value).toBe('220.5')
+  expect(reads(screen.getByLabelText('Weight'))).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
 })
 
@@ -212,10 +229,10 @@ it('a distance waits for the unit too, and keeps its length', async () => {
   const field = () => screen.getByLabelText(/distance.*bench press|bench press.*distance/i, { includeHiddenElements: true })
   expect(field().props.editable).toBe(false)
   await choose('kg')
-  await fireEvent.changeText(field(), '5')
+  await typeOnPad(field(), '5')
   await arrive('lbs')
   expect(useWorkoutSession.getState().session!.exercises[0].sets[0].distance).toBeCloseTo(5000, 3)
-  expect(field().props.value).toBe('3.11')
+  expect(reads(field())).toBe('3.11')
 })
 
 it('a set typed as kg reads the same after a restart that finds the account in lb', async () => {
@@ -225,7 +242,7 @@ it('a set typed as kg reads the same after a restart that finds the account in l
   useWorkoutSession.getState().startSession('W', session().exercises, 1, 1)
   const view = await render(<ActiveWorkout />)
   await choose('kg')
-  await fireEvent.changeText(screen.getByLabelText(WEIGHT_FIELD), '100')
+  await typeOnPad(screen.getByLabelText(WEIGHT_FIELD), '100')
   await act(async () => { await new Promise((r) => setTimeout(r, 1000)) })
   await view.unmount()
   // A new run of the app: the session comes back from the phone.
@@ -233,45 +250,6 @@ it('a set typed as kg reads the same after a restart that finds the account in l
   await act(async () => { await useWorkoutSession.getState().hydrate() })
   await arrive('lbs')
   await render(<ActiveWorkout />)
-  expect(screen.getByLabelText(WEIGHT_FIELD).props.value).toBe('220.5')
+  expect(reads(screen.getByLabelText(WEIGHT_FIELD))).toBe('220.5')
   expect(stored()).toBeCloseTo(100 * LB_PER_KG, 6)
-})
-
-it('a program saved after the unit changed under it stores what was typed', async () => {
-  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, settings: { ...s.settings, weight_unit: 'kg' } }))
-  jest.spyOn(client.programAPI, 'get').mockResolvedValue({
-    id: 7, name: 'PPL', notes: '',
-    days: [{ id: 1, order_index: 0, is_rest_day: false, name: 'Push', exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Squat', tracking_type: 'weight_reps' }, notes: '', rest_seconds: 60, sets: [{ set_number: 1, target_reps: 5, target_weight: 100 }] }] }],
-  } as never)
-  const update = jest.spyOn(client.programAPI, 'update').mockResolvedValue({} as never)
-  await render(<EditProgram />)
-  const field = () => screen.getByLabelText(/^Set weight/i)
-  await screen.findByText('Squat')
-  await fireEvent.changeText(field(), '100')
-  await arrive('lbs')
-  expect(field().props.value).toBe('220.5')
-  await fireEvent.press(screen.getByText('Save changes'))
-  await waitFor(() => expect(update).toHaveBeenCalled())
-  const sent = update.mock.calls[0][1] as unknown as { days: { exercises: { sets: { target_weight: number }[] }[] }[] }
-  expect(sent.days[0].exercises[0].sets[0].target_weight).toBeCloseTo(100 * LB_PER_KG, 6)
-})
-
-it('a form filled in one unit is converted when the other arrives, and saves the same weight', async () => {
-  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, settings: { ...s.settings, weight_unit: 'kg' } }))
-  jest.spyOn(client.workoutAPI, 'get').mockResolvedValue({
-    id: 7, name: 'Run', notes: '', duration: 3600, started_at: '2026-04-25T10:00:00Z', tz_offset_minutes: 0,
-    exercises: [{ exercise_id: 1, exercise: { id: 1, name: 'Squat', tracking_type: 'weight_reps' }, notes: '', rest_seconds: 60, sets: [{ set_number: 1, reps: 5, weight: 50 }] }],
-  } as never)
-  const update = jest.spyOn(client.workoutAPI, 'update').mockResolvedValue({} as never)
-  await render(<EditWorkout />)
-  await screen.findByText('Squat')
-  const field = () => screen.getByLabelText(/^Set weight/i)
-  await fireEvent.changeText(field(), '100')
-  await arrive('lbs')
-  expect(field().props.value).toBe('220.5')
-  await fireEvent.press(screen.getByText('Save changes'))
-  await waitFor(() => expect(update).toHaveBeenCalled())
-  const sent = update.mock.calls[0][1] as { exercises: { sets: { weight: number }[] }[] }
-  expect(sent.exercises[0].sets[0].weight).toBeCloseTo(100 * LB_PER_KG, 6)
-  expect(sent).not.toHaveProperty('unit')
 })

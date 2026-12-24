@@ -1,6 +1,6 @@
 import { Platform, Pressable, Text, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { COMPACT_MAX_FONT_SCALE, touchTarget } from './interaction'
+import { COMPACT_MAX_FONT_SCALE, TOUCH_MIN, touchTarget } from './interaction'
 
 interface Option<T extends string> {
   value: T
@@ -17,15 +17,16 @@ interface Props<T extends string> {
   disabled?: boolean
 }
 
-// `box` is the segment's smallest size, which the tap area is padded out from (a segment is
-// flex-1, so its width is whatever the row gives it; sm rows of three come to about 38px).
-const ITEM: Record<'sm' | 'md', { item: string; text: string; box: [number, number] }> = {
-  sm: { item: 'py-1.5 rounded-md', text: 'text-xs', box: [38, 30] },
-  md: { item: 'py-2.5 rounded-lg', text: 'text-sm', box: [44, 42] },
+// `height` is the drawn pill's, which the tap area is padded out from, up and down only: the
+// segments touch, so padding sideways would lay one's tap area over its neighbour's. For the same
+// reason the row has no gap or side padding of its own, which leaves each segment all the width
+// there is (three in 132px come to 44), and its border is drawn over nothing.
+const ITEM: Record<'sm' | 'md', { item: string; text: string; height: number }> = {
+  sm: { item: 'min-h-9 py-1.5', text: 'text-[14px]', height: 36 },
+  md: { item: 'min-h-11 py-2', text: 'text-[15px]', height: TOUCH_MIN },
 }
 
-// Mirrors web ui/SegmentedControl: pill container on the overlay surface, active
-// segment raised with a border. Generic over the value type so `onChange` stays
+// One of two to four: a pill, the picked segment filled like the main button. Generic over the value type so `onChange` stays
 // narrow at call sites.
 export function SegmentedControl<T extends string>({
   options,
@@ -36,9 +37,10 @@ export function SegmentedControl<T extends string>({
   disabled = false,
 }: Props<T>) {
   const s = ITEM[size]
-  const hit = touchTarget(...s.box)
+  const hit = touchTarget(TOUCH_MIN, s.height)
   return (
-    <View className={`flex-row gap-1 bg-surface-overlay rounded-xl p-1 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
+    <View className={`flex-row py-0.5 ${className}`} style={disabled ? { opacity: 0.5 } : undefined}>
+      <View pointerEvents="none" className="absolute inset-0 rounded-full border border-surface-border bg-surface-raised/70" />
       {options.map((opt) => {
         const active = opt.value === value
         return (
@@ -60,14 +62,17 @@ export function SegmentedControl<T extends string>({
             style={hit.style}
             className={`flex-1 ${active ? '' : 'active:opacity-70'} ${hit.outer}`}
           >
-            <View
-              className={`items-center justify-center ${s.item} ${
-                active ? 'bg-surface-raised border border-surface-border' : 'group-hover/hit:bg-surface-raised/60'
-              } ${hit.inner}`}
-            >
+            <View className={`mx-0.5 items-center justify-center rounded-full px-0.5 group-hover/hit:bg-surface-muted ${s.item} ${hit.inner}`}>
+              {/* The pick is a fill of its own that is only shown or not: Android can draw square corners on
+                  a view whose background arrives after its radius. */}
+              <View testID="segment-fill" className="absolute inset-0 rounded-full bg-cta" style={{ opacity: active ? 1 : 0 }} />
               <Text
+                // "12 weeks" stays on one line: the letters give way first.
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
                 maxFontSizeMultiplier={COMPACT_MAX_FONT_SCALE}
-                className={`font-sans-semibold ${s.text} ${active ? 'text-tx-primary' : 'text-tx-muted'}`}
+                className={`text-center ${s.text} ${active ? 'font-sans-bold text-cta-ink' : 'font-sans-semibold text-tx-secondary'}`}
               >
                 {opt.label}
               </Text>

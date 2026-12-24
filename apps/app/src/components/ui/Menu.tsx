@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
-import { MoreVertical, type LucideIcon } from './icons'
+import { MoreHorizontal, type LucideIcon } from './icons'
 import { useTheme } from '../../theme/useTheme'
 import { ActionSheet } from './ActionSheet'
 import { Icon } from './Icon'
@@ -39,7 +39,7 @@ export function Menu({ label, items, children, className, disabled, title, subti
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
   const hit = touchTarget(32, 32, { disabled })
-  const trigger = children ?? <Icon icon={MoreVertical} size="sm" color={colors.txMuted} />
+  const trigger = children ?? <Icon icon={MoreHorizontal} size="sm" color={colors.txMuted} />
   return (
     <>
       <Pressable
@@ -57,7 +57,7 @@ export function Menu({ label, items, children, className, disabled, title, subti
         onClose={() => setOpen(false)}
         title={title}
         subtitle={subtitle}
-        actions={items.map(i => ({ label: i.label, icon: i.icon, destructive: i.destructive, onPress: i.onSelect }))}
+        actions={items.map(i => ({ label: i.label, icon: i.icon, destructive: i.destructive, separated: i.separated, onPress: i.onSelect }))}
       />
     </>
   )

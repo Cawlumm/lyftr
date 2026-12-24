@@ -12,6 +12,10 @@ import { sweepWidths } from './widths'
 //
 // Nothing waits on an animation: every step waits for what the screen then says.
 test.use({ storageState: { cookies: [], origins: [] } })
+// These walk the list: a new account's workout shows one set at a time unless the list was picked.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('lyftr_workout_layout', 'list'))
+})
 
 const SLOW = { timeout: 20_000 }
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true })
@@ -50,7 +54,11 @@ const ticked = (page: Page) => page.getByRole('button', { name: /^Completed set 
 
 async function finish(page: Page) {
   await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+  // Asked only with sets open.
+  const open = page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ })
+  const done = page.getByRole('button', { name: 'Done', exact: true })
+  await expect(open.or(done).first()).toBeVisible()
+  if (await open.isVisible()) await open.getByRole('button', { name: 'Finish', exact: true }).click()
 }
 
 test('signs up, answers, trains, finishes, and Home has the next workout', { tag: '@mobile' }, async ({ page, request }, testInfo) => {
@@ -84,10 +92,19 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
     expect(count).toBeGreaterThan(0)
     for (let n = 1; n <= count; n++) {
       await toDo(page).first().click()
-      await expect(ticked(page)).toHaveCount(n)
+      // A hold with no time is timed rather than saved empty: the first tick starts it, the next logs it.
+      await page.waitForTimeout(200)
+      if ((await page.getByRole('timer', { name: /^Time / }).count()) > 0) {
+        await page.waitForTimeout(1000)
+        await toDo(page).first().click()
+      }
+      // After an exercise's last set a phone's list goes on by itself, and its ticks fold away.
+      if (n < count || i === exercises - 1) await expect(ticked(page)).toHaveCount(n)
     }
     sets += count
-    if (i < exercises - 1) await press(page, 'Next')
+    // Wide, the plate stands beside the list and its button goes on; a phone's list goes on by itself.
+    const on = page.getByTestId('gym-main-button')
+    if (i < exercises - 1 && /^(Next|Start)/.test(await on.innerText())) await on.click()
   }
   await finish(page)
 
@@ -112,15 +129,16 @@ test('signs up, answers, trains, finishes, and Home has the next workout', { tag
 
   await press(page, 'Done')
   await expect.poll(() => isHome(page.url())).toBe(true)
+  // Trained today, so Home says so and names what comes; the day is on the rack.
   const homeSaysNext = async () => {
-    await expect(next(page).getByRole('heading', { name: nextDay })).toBeVisible(SLOW)
-    await expect(next(page)).toContainText(`Next workout, ${when}`)
-    await expect(next(page).getByRole('button', { name: `Start ${nextDay} now` })).toBeVisible()
-    await expect(page.getByTestId('home-week')).toContainText('1 of 3 workouts')
+    await expect(next(page).getByRole('heading', { name: 'Done for today' })).toBeVisible(SLOW)
+    await expect(next(page)).toContainText(`${nextDay} is next`)
+    await expect(next(page).getByRole('button', { name: 'Train anyway' })).toBeVisible()
+    await expect(next(page).getByLabel(/^Today, trained/)).toBeVisible()
   }
   await homeSaysNext()
   // The finish opened over the workout; the tab behind it is back on its list, not on the workout left.
-  await page.getByRole('navigation', { name: 'Primary' }).getByText('Workouts', { exact: true }).click()
+  await page.getByRole('navigation', { name: 'Primary' }).getByText('Train', { exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/workouts')
   await expect(page.getByRole('main').getByRole('link', { name: new RegExp(day) })).toBeVisible()
   // From the server too, not only from what the phone remembered.
@@ -159,10 +177,10 @@ test('the first finish with no answer from the server says the same, and uploads
   signal()
   await page.reload()
   await expect.poll(async () => (await list(request, user.token, '/workouts?limit=10')).length, SLOW).toBe(1)
-  await expect(next(page).getByRole('heading', { name: nextDay })).toBeVisible(SLOW)
-  await expect(page.getByTestId('home-week')).toContainText('1 of 3 workouts')
+  await expect(next(page)).toContainText(`${nextDay} is next`, SLOW)
+  await expect(next(page).getByLabel(/^Today, trained/)).toBeVisible()
   await page.reload()
-  await expect(next(page).getByRole('heading', { name: nextDay })).toBeVisible(SLOW)
+  await expect(next(page)).toContainText(`${nextDay} is next`, SLOW)
   expect(await list(request, user.token, '/workouts?limit=10')).toHaveLength(1)
 })
 
@@ -175,13 +193,12 @@ test('Home builds the plan that onboarding did not', async ({ page, request }) =
   await page.goto('/')
   await expect(next(page).getByRole('heading', { name: 'Get a plan made for you' })).toBeVisible(SLOW)
   await expect(page.getByText('kcal', { exact: false })).toHaveCount(0)
-  await expect(page.getByText('Muscle balance', { exact: true })).toHaveCount(0)
-  await expect(page.getByTestId('home-track')).toContainText('Track food or body weight')
+  await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
 
   await press(page, 'Build my plan')
-  await expect(next(page)).toContainText('Your first workout', SLOW)
+  await expect(next(page)).toContainText('Your first workout.', SLOW)
   const programs = await list<{ days: { name: string }[] }>(request, user.token, '/programs')
   expect(programs).toHaveLength(1)
-  await page.getByRole('button', { name: `Start ${programs[0].days[0].name} now` }).click()
+  await page.getByRole('button', { name: `Start ${programs[0].days[0].name}`, exact: true }).click()
   await expect.poll(() => new URL(page.url()).pathname).toBe('/workouts/active')
 })

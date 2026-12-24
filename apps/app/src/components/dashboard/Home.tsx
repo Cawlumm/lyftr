@@ -1,0 +1,348 @@
+import { useEffect, useRef, useState } from 'react'
+import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { router } from 'expo-router'
+import {
+  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets,
+  sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
+  rowOfWorkout,
+} from '@lyftr/shared'
+import { AppText, Button, ErrorState, Screen, scrollBleed, Toast } from '../ui'
+import { Apple, CloudOff, Scale, Settings } from '../ui/icons'
+import { interactive, PRESS } from '../ui/interaction'
+import { LastWorkout } from '../train/LastWorkout'
+import { HomeLifts } from './HomeLifts'
+import { useTabBarInset } from '../shell/barLayout'
+import { useYearReviewBanner, YearReviewBanner } from '../yearReview/YearReviewBanner'
+import { useAuthStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
+import { useFoodNotice } from '../../lib/addFood'
+import { FoodToast } from '../food/FoodToast'
+import { haptic } from '../../lib/haptics'
+import { pendingAsWorkout, useCurrentServerUrl, useLogUploads } from '../../lib/pendingUploads'
+import { startProgramDay } from '../../lib/startProgramDay'
+import { useBreakpoint } from '../../lib/useBreakpoint'
+import { keepWeek } from '../../lib/weekOnPhone'
+import { useMotion } from '../../lib/useMotion'
+import { useDisplayUnit } from '../../lib/useUnitKnown'
+import { useTheme } from '../../theme/useTheme'
+import { DashboardSkeleton } from './DashboardSkeleton'
+import { HomeHero, type HeroButton } from './HomeHero'
+import { FigureLine, MissingLine, TrackLine } from './HomeLines'
+import { homeNext, type HomeNext } from './homeNext'
+import { QuickWeighInSheet } from './QuickWeighInSheet'
+import { LitLine } from '../ui/LitLine'
+import { useLineInSight } from '../../hooks/useLineInSight'
+import { Rack, rackSize } from './Rack'
+import { useBuildPlan } from './useBuildPlan'
+import { hasFood, useHomeData } from './useHomeData'
+import { useQueuedWorkouts } from './useQueuedWorkouts'
+import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
+
+const open = (href: string) => { haptic.select(); router.navigate(href as never) }
+
+// The running workout's sets as one string, so Home redraws when a set is ticked and not on every
+// keystroke in the workout above it.
+const livePlates = (s: ReturnType<typeof useWorkoutSession.getState>) =>
+  s.session
+    ? s.session.exercises.map((e) => {
+      const sets = e.sets.filter((set) => !set.is_warmup)
+      return `${sets.length}:${sets.filter((set) => set.completed).length}`
+    }).join(',')
+    : null
+
+const asPlan = (next: HomeNext) => (next.kind === 'plan' ? next : null)
+
+// The live button's clock ticks on its own.
+function useBackTo(name: string | null): string {
+  const { t } = useTranslation()
+  const elapsed = useElapsedSeconds(useWorkoutSession((s) => s.session?.started_at))
+  return name === null ? '' : t('home.day.back', { name, time: formatElapsed(elapsed) })
+}
+
+type Acts = { build: ReturnType<typeof useBuildPlan> }
+
+// The words, the button and the quiet way out, for each thing Home can be about.
+function useHero(next: HomeNext, trained: string[], daysPerWeek: number | undefined, { build }: Acts) {
+  const { t } = useTranslation()
+  const today = todayStr()
+  const backTo = useBackTo(next.kind === 'live' ? next.name : null)
+  const liveSummary = useWorkoutSession((s) => (s.session ? [s.session.exercises.length, s.session.exercises.reduce((n, e) => n + e.sets.filter((set) => !set.is_warmup).length, 0)].join(':') : ''))
+  const other = { title: t('home.next.other'), onPress: () => open('/workouts/start') }
+  const counts = (exercises: number, sets: number) => ({ exercises: t('common.count.exercises', { count: exercises }), sets: t('common.count.sets', { count: sets }) })
+
+  switch (next.kind) {
+    case 'live': {
+      const [exercises, sets] = liveSummary.split(':').map(Number)
+      return {
+        title: next.name,
+        sub: t('home.day.counts', counts(exercises || 0, sets || 0)),
+        // No way on to another start from here: this one is running.
+        main: { title: backTo, play: true, onPress: () => { haptic.commit(); router.navigate('/workouts/active') } } as HeroButton,
+      }
+    }
+    case 'plan': {
+      const { program, day, name } = next
+      const start = () => { haptic.commit(); startProgramDay(program, day); router.navigate('/workouts/active') }
+      const summary = daySummary(next)
+      const words = counts(summary.exercises, summary.sets)
+      const state = homeDay({ trained, daysPerWeek, today })
+      if (!('on' in state)) {
+        return {
+          title: name,
+          sub: state.mode === 'first' ? t('home.day.first', words) : summary.first ? t('home.day.summary', { ...words, first: summary.first }) : t('home.day.counts', words),
+          main: { title: t('home.day.start', { name }), play: true, onPress: start } as HeroButton,
+          quiet: other,
+        }
+      }
+      const when = nextWhen(state.on, today, name, t)
+      if (state.mode === 'weekDone') {
+        return {
+          title: t('home.day.weekDone', { count: state.count }),
+          sub: `${t('home.day.onTheRack')} ${when}`,
+          main: { title: t('home.day.extra'), outline: true, onPress: () => open('/workouts/start') } as HeroButton,
+        }
+      }
+      return {
+        title: t(state.mode === 'dayOff' ? 'home.day.off' : 'home.day.done'),
+        sub: when,
+        main: { title: t('home.day.anyway'), outline: true, onPress: start } as HeroButton,
+        buddy: state.mode === 'dayOff',
+      }
+    }
+    case 'build':
+      return {
+        title: t('home.build.title'),
+        sub: t(next.assumed ? 'home.build.hintAssumed' : 'home.build.hint'),
+        main: { title: t(build.error ? 'common.tryAgain' : 'home.build.start'), busy: build.busy, busyTitle: t('home.build.busy'), onPress: () => { haptic.commit(); void build.run() } } as HeroButton,
+        quiet: { ...other, disabled: build.busy },
+        error: build.error,
+      }
+    case 'free':
+    case 'failed':
+      return {
+        title: t('home.next.freeTitle'),
+        sub: t('home.next.freeHint'),
+        main: { title: t('home.next.freeStart'), play: true, onPress: () => { haptic.commit(); router.navigate('/workouts/start') } } as HeroButton,
+        quiet: next.kind === 'failed' ? undefined : next.canBuild
+          ? { title: t(build.busy ? 'home.build.busy' : build.error ? 'common.tryAgain' : 'home.build.start'), disabled: build.busy, onPress: () => { haptic.select(); void build.run() } }
+          : { title: t('home.next.browse'), onPress: () => open('/programs') },
+        error: build.error,
+      }
+  }
+}
+
+// Home: the date, the day's name and what it holds, the week as a rack of plates, one button, and a
+// line each for food and body weight.
+export function Home() {
+  const { t } = useTranslation()
+  const { accent, colors } = useTheme()
+  const data = useHomeData()
+  const { now, workouts, programs, food, ateLately, weightLogs, weightStats, missing } = data
+  const barInset = useTabBarInset()
+  const settings = useSettingsStore((s) => s.settings)
+  const unit = useDisplayUnit()
+  const wUnit = weightShort(unit)
+  const sessionName = useWorkoutSession((s) => (s.session ? sessionTitle(s.session) : null))
+  const plates = useWorkoutSession(livePlates)
+  const serverUrl = useCurrentServerUrl()
+  const queued = useQueuedWorkouts(workouts, data.load)
+  const uploads = useLogUploads()
+  const userId = useAuthStore((s) => s.user?.id)
+  const pendingFood = uploads.some((e) => e.kind === 'food.log' && e.server_url === serverUrl)
+  const yearReview = useYearReviewBanner()
+  // An Undo of food added from here: the day's figures are read again.
+  const taken = useFoodNotice((s) => s.changed)
+  const seenTaken = useRef(taken)
+  const reread = data.load
+  useEffect(() => {
+    if (seenTaken.current === taken) return
+    seenTaken.current = taken
+    reread().catch(() => {})
+  }, [taken, reread])
+  const { lg } = useBreakpoint()
+  const { height: windowHeight } = useWindowDimensions()
+  const wide = Platform.OS === 'web' && lg
+  const { reduced } = useMotion()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [column, setColumn] = useState(0)
+  const weighLine = useLineInSight(sheetOpen)
+  // A weigh-in that got no answer in time is on the phone: say so where the sheet closed.
+  const [queuedToast, setQueuedToast] = useState(false)
+  const build = useBuildPlan(data.addProgram)
+
+  // Workouts still waiting to upload count here: they were done, whatever the server knows.
+  const waiting = queued.map(pendingAsWorkout)
+  const today = todayStr()
+  const trained = [...workouts, ...waiting].map(workoutDay)
+  const next = homeNext({ sessionName, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })
+  const hero = useHero(next, trained, settings.days_per_week, { build })
+
+  const liveSets = plates === null ? null : {
+    groups: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[0])),
+    filled: plates.split(',').filter(Boolean).map((p) => Number(p.split(':')[1])),
+  }
+  const days = rackWeek({
+    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week, live: liveSets,
+    plan: asPlan(next),
+  })
+
+  // Today's plates fall on when there are more of them than Home last drew: a workout just finished.
+  const todayDone = [...workouts, ...waiting].filter((w) => workoutDay(w) === today).reduce((n, w) => n + workingSets(w.exercises).reduce((a, b) => a + b, 0), 0)
+  const seen = useRef<number | null>(null)
+  const drop = useRef(false)
+  const loaded = !data.loading
+  useEffect(() => {
+    if (loaded) seen.current = todayDone
+  }, [loaded, todayDone])
+  if (loaded && seen.current !== null && todayDone > seen.current && !reduced) drop.current = true
+  // For the page after a workout, which may have no signal to ask again.
+  // A running workout is left out of what is kept: the rest of the week still belongs there.
+  const week = !loaded || data.error ? '' : JSON.stringify(!liveSets ? days : rackWeek({
+    today, listed: workouts, queued: waiting, daysPerWeek: settings.days_per_week,
+    plan: asPlan(homeNext({ sessionName: null, programs, programsMissing: !!missing.programs, queued: queued.map((e) => e.payload), trained, settings })),
+  }))
+  useEffect(() => {
+    if (week && userId !== undefined) void keepWeek({ user_id: userId, server_url: serverUrl }, JSON.parse(week))
+  }, [week, userId, serverUrl])
+
+  if (data.loading || yearReview.pending) return <DashboardSkeleton />
+
+  if (data.error) {
+    // Every part here is another request's answer, so a failed load has no honest partial view.
+    return (
+      <Screen>
+        <ErrorState
+          size="page"
+          title={t('home.loadFailed')}
+          message={uiMessage(data.error)}
+          onRetry={data.retry}
+          secondary={<Button variant="secondary" title={t('server.settingsTitle')} onPress={() => router.navigate('/settings')} />}
+        />
+      </Screen>
+    )
+  }
+
+  const foodHidden = !!settings.food_hidden
+  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
+  const tracksWeight = !!missing.weight || weightLogs.length > 0
+  const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
+  const left = Math.round(settings.calorie_target - food.total_calories)
+  // A target nobody chose is not theirs, so nothing is "left" of it.
+  const caloriesNote = hasOwnTargets(settings)
+    ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
+    : t('common.day.today')
+  // What waits on this phone counts as weighed, so a second one today is asked about.
+  const latest = latestWeighIn(mergePendingWeights([], uploads, serverUrl, userId ?? -1).pending, weightLogs[0])
+  const weight = latest && unit ? formatNumber(displayWeight(latest.weight, unit)) : '–'
+  const change = displayWeight(weightStats?.change_7d ?? 0, unit)
+  // Nor a change in a unit not known yet.
+  const weightNote = !weightStats || !unit ? undefined
+    : change === 0 ? t('home.line.noChange')
+      : t(change < 0 ? 'home.line.down' : 'home.line.up', { amount: formatNumber(Math.abs(change)) })
+
+  const logFood = () => open('/nutrition/log')
+  const lines = (
+    <View>
+      {missing.programs ? <MissingLine text={t('home.missing.programs')} retry={t('common.tryAgain')} onRetry={data.onRefresh} /> : null}
+      {foodHidden ? null : missing.food ? <MissingLine text={t('home.missing.food')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
+        : tracksFood ? (
+          <FigureLine
+            value={calories}
+            unit={t('home.line.kcal')}
+            note={caloriesNote}
+            label={`${t('home.kpi.calories')}: ${calories}. ${caloriesNote}`}
+            href="/nutrition"
+            onOpen={() => open('/nutrition')}
+            add={{ label: t('home.track.logFood'), onPress: logFood }}
+          />
+        ) : <TrackLine icon={Apple} title={t('home.track.food')} onPress={logFood} />}
+      {missing.weight ? <MissingLine text={t('home.missing.weight')} retry={t('common.tryAgain')} onRetry={data.onRefresh} />
+        : tracksWeight ? (
+          <View ref={weighLine.lineRef} collapsable={false}>
+            <LitLine active={sheetOpen}>
+              <FigureLine
+                value={weight}
+                unit={wUnit}
+                note={weightNote}
+                label={[`${t('home.weight.title')}: ${weight} ${wUnit}`, weightNote].filter(Boolean).join('. ')}
+                href="/weight"
+                onOpen={() => open('/weight')}
+                add={{ label: t('home.weight.logAria'), onPress: () => { haptic.select(); setSheetOpen(true) } }}
+              />
+  </LitLine>
+          </View>
+        ) : <TrackLine icon={Scale} title={t('home.track.weight')} onPress={() => { haptic.select(); setSheetOpen(true) }} />}
+    </View>
+  )
+
+  const size = rackSize({ wide, short: windowHeight < 700 })
+  const top = (
+    <>
+      <YearReviewBanner state={yearReview} />
+      <HomeHero {...hero} wide={wide} rack={<Rack key={String(drop.current)} days={days} today={today} size={size} drop={drop.current} />} />
+    </>
+  )
+  const last = workouts[0]
+
+  return (
+    <Screen maxWidth={wide ? 'wide' : undefined} tallSky>
+      <ScrollView
+        {...weighLine.scroll}
+        style={scrollBleed}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 24 + barInset + weighLine.room }}
+        refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.onRefresh} tintColor={accent} colors={[accent]} />}
+      >
+        <View className="min-h-[48px] flex-row items-center justify-between gap-3">
+          <AppText variant="bodySemibold" color="secondary" className="min-w-0 flex-1">{formatDate(now, 'weekdayMonthDayLong')}</AppText>
+          {/* The wide window's sidebar has its user menu for this. */}
+          {wide ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('nav.settings')}
+              onPress={() => open('/settings')}
+              className={`-mr-2.5 h-12 w-12 items-center justify-center rounded-full ${PRESS.control} ${interactive('hover:opacity-80')}`}
+            >
+              <Settings size={26} color={colors.txPrimary} strokeWidth={1.9} />
+            </Pressable>
+          )}
+        </View>
+        {wide ? (
+          <View className="flex-row items-start gap-14">
+            <View className="min-w-0 flex-1">{top}</View>
+            <View className="min-w-0 flex-1" onLayout={(e) => setColumn(e.nativeEvent.layout.width)}>
+              <AppText variant="heading">{t('common.day.today')}</AppText>
+              {lines}
+              <LastWorkout
+                row={last ? rowOfWorkout(last) : null} unit={unit} width={column} bleed={false} error="" onRetry={data.onRefresh}
+                onDeleted={() => { data.load().catch(() => {}) }}
+              />
+              <View className="mt-6">
+                <HomeLifts unit={unit} figures={!hero.buddy} />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <>
+            {top}
+            {lines}
+          </>
+        )}
+      </ScrollView>
+
+      <QuickWeighInSheet
+        open={sheetOpen}
+        lastValue={unit && latest ? displayWeight(latest.weight, unit) : null}
+        lastLog={latest ?? null}
+        recent={weightLogs.map((w) => w.weight)}
+        onClose={() => setSheetOpen(false)}
+        onHeight={weighLine.onSheetHeight}
+        onQueued={() => setQueuedToast(true)}
+        onSuccess={data.addWeight}
+      />
+      {queuedToast ? null : <FoodToast />}
+      {queuedToast ? (
+        <Toast variant="default" icon={CloudOff} title={t('outbox.queuedTitle')} description={t('outbox.queuedDescription')} onDismiss={() => setQueuedToast(false)} />
+      ) : null}
+    </Screen>
+  )
+}

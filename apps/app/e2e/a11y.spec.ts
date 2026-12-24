@@ -27,24 +27,6 @@ test.describe('Icon-only controls have accessible names', () => {
       await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible()
     })
   }
-
-  // The destructive ones matter most: a control that removes a set or an exercise is the
-  // worst thing to announce as an unnamed "button".
-  test('the workout form names its destructive controls', async ({ page }) => {
-    await page.goto('/workouts/new')
-
-    await page.getByRole('button', { name: /add exercise/i }).click()
-    await page.getByPlaceholder(/search exercises/i).fill('bench press')
-    // Create may sit before or after the matches (after, when one matches exactly); pick the catalog exercise.
-    await page.getByRole('button', { name: /^(?!Create a custom exercise).*bench press/i }).first().click()
-
-    // The Expo card names the exercise it removes ("Remove Bench Press with Chains"), which
-    // is more specific than the Vite page's generic "Remove exercise".
-    await expect(page.getByRole('button', { name: /^remove .*bench press/i }).first()).toBeVisible()
-    // Removing a set lives in the set's options sheet, behind a ⋮ that names the set and exercise.
-    await page.getByRole('button', { name: /^Set 1 options, .*bench press/i }).first().click()
-    await expect(page.getByRole('button', { name: 'Remove set' })).toBeVisible()
-  })
 })
 
 // WCAG 2.x A/AA and 2.2 AA. The structural scans leave colour contrast to its own block at the
@@ -83,7 +65,7 @@ test.describe('axe: no structural violations', () => {
     })
   })
 
-  for (const path of ['/', '/workouts', '/settings', '/settings/password']) {
+  for (const path of ['/', '/workouts', '/settings', '/settings/password', '/settings/plates', '/settings/server']) {
     test(`${path}`, async ({ page }) => {
       await page.goto(path)
       expect(await violations(page, { disable: ['color-contrast'] })).toEqual([])
@@ -186,26 +168,22 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     '/': {
       path: () => '/',
       ready: async page => {
-        await expect(page.getByTestId('home-next').getByText(/^Next workout/)).toBeVisible()
-        await expect(page.getByText('Muscle balance', { exact: true })).toBeVisible()
-        await expect(page.getByText(/7d · ↓/).first()).toBeVisible()
+        await expect(page.getByTestId('home-rack')).toBeVisible()
+        await expect(page.getByText(/in 7 days/).first()).toBeVisible()
       },
     },
+    '/progress': { path: () => '/progress', ready: async page => { await expect(page.getByText('And all of it, stacked', { exact: true })).toBeVisible() } },
     '/workouts': { path: () => '/workouts', ready: async page => { await expect(page.getByText(SEED_WORKOUT).first()).toBeVisible() } },
     '/programs': { path: () => '/programs', ready: async page => { await expect(page.getByText(SEED_PROGRAM).first()).toBeVisible() } },
     '/nutrition': {
       path: () => '/nutrition',
       ready: async page => { for (const m of MEALS) await expect(page.getByText(`E2E Contrast ${m}`).first()).toBeVisible() },
     },
-    '/weight': { path: () => '/weight', ready: async page => { await expect(page.getByText(/lost over/).first()).toBeVisible() } },
+    '/weight': { path: () => '/weight', ready: async page => { await expect(page.getByText('Every weigh-in', { exact: true })).toBeVisible() } },
     '/settings': { path: () => '/settings', ready: async page => { await expect(page.locator('body')).toBeVisible() } },
-    // A recent food opens the detail panel: the calorie hero, macro grid and macro percentages.
     '/nutrition/log': {
       path: () => '/nutrition/log',
-      ready: async page => {
-        await page.getByText('E2E Contrast breakfast').first().click()
-        await expect(page.getByText('Protein', { exact: true }).first()).toBeVisible()
-      },
+      ready: async page => { await expect(page.getByRole('button', { name: /^All your food/ })).toBeVisible() },
     },
     '/workouts/exercises': { path: () => '/workouts/exercises', ready: async page => { await expect(page.getByText(/^chest$/i).first()).toBeVisible() } },
     '/workouts/:id': {
@@ -214,11 +192,12 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
     },
     '/programs/:id': {
       path: () => `/programs/${seeded.programId}`,
-      ready: async page => { await expect(page.getByText('TODAY', { exact: true }).first()).toBeVisible() },
-      // Picking another day makes TODAY the unselected chip, a different pairing.
+      ready: async page => { await expect(page.getByRole('button', { name: /^Rename / })).toBeVisible() },
+      // Picking another day moves the highlight to a column that is not the next one.
       then: async page => {
-        await page.getByText('Day 2', { exact: true }).first().click()
-        await expect(page.getByText('TODAY', { exact: true }).first()).toBeVisible()
+        const other = page.getByRole('button', { name: /^Day 2, (?!day options)/ })
+        await other.click()
+        await expect(other).toHaveAttribute('aria-pressed', 'true')
       },
     },
   }
@@ -252,18 +231,18 @@ test.describe('axe: colour contrast meets WCAG AA', () => {
           await startNewLifter(request, user.token)
           await signInAs(page, user)
           await page.goto('/')
-          await expect(page.getByTestId('home-next').getByText('Your first workout')).toBeVisible()
-          await expect(page.getByTestId('home-track')).toBeVisible()
+          await expect(page.getByTestId('home-next').getByText(/^Your first workout\./)).toBeVisible()
+          await expect(page.getByTestId('home-track')).toHaveText(['Track food', 'Track body weight'])
           expect(await violations(page), 'Home').toEqual([])
 
-          await page.getByRole('button', { name: /^Start .+ now$/ }).click()
+          await page.getByRole('button', { name: /^Start / }).first().click()
           await expect(page.getByRole('button', { name: /^How to do it, / })).toBeVisible()
           await expect(page.getByTestId('exercise-queue-row').first()).toBeVisible()
           expect(await violations(page), 'the running workout').toEqual([])
 
           await page.getByRole('button', { name: /^Complete set 1, / }).click()
           await page.getByRole('button', { name: 'Finish', exact: true }).first().click()
-          await page.getByRole('dialog', { name: 'Finish workout?' }).getByRole('button', { name: 'Finish', exact: true }).click()
+          await page.getByRole('dialog', { name: /^Finish with \d+ sets? open\?$/ }).getByRole('button', { name: 'Finish', exact: true }).click()
           await expect(page.getByTestId('finish-next')).toBeVisible()
           expect(await violations(page), 'the first finish').toEqual([])
         })

@@ -7,7 +7,7 @@ import { useTheme } from '../../theme/useTheme'
 import { ChevronRight, Play } from '../ui/icons'
 import { interactive, PRESS } from '../ui/interaction'
 import { CHOICE } from '../ui/objects/hues'
-import { Sheet } from '../ui/Sheet'
+import { Sheet, SheetHead } from '../ui/Sheet'
 import { AppText } from '../ui/Typography'
 import { DayCard } from './DayCard'
 import { OnboardingStep } from './OnboardingStep'
@@ -88,8 +88,8 @@ export function FirstWorkoutStep({ program, answers, unit, onChangeUnit, onStart
         </PlanArrival>
       </OnboardingStep>
       <Sheet open={open} onClose={() => setOpen(false)} haptic="selection" labelledBy={titleId}>
-        <View className="px-5">
-          <AppText nativeID={titleId} variant="heading" className="pb-4 text-center">{t('onboarding.plan.restTitle')}</AppText>
+        <SheetHead title={t('onboarding.plan.restTitle')} titleId={titleId} onClose={() => setOpen(false)} />
+        <View className="px-[22px]">
           {/* Nothing inside takes focus, so the list itself does: the keyboard can then scroll it on the web. */}
           <ScrollView tabIndex={0} style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
             <View className="gap-3 pb-2">

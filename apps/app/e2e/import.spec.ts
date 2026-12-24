@@ -19,9 +19,9 @@ const csv = fs.readFileSync(path.join(__dirname, 'fixtures', 'import-sets.csv'),
 const LIFT = `Zz Imported Lift ${TAG}`
 
 async function pickFile(page: Page) {
-  await page.goto('/settings/data')
+  await page.goto('/settings/bring')
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: /Import workouts \(CSV\)/ }).locator('visible=true').first().click()
+  await page.getByRole('button', { name: 'Choose the file' }).locator('visible=true').first().click()
   await (await chooser).setFiles({ name: 'sets.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   await expect(page.getByRole('heading', { level: 1, name: 'Import workouts' })).toBeVisible()
 }
@@ -68,8 +68,7 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   await importBtn.click()
 
   await expect(page.getByRole('heading', { name: '2 workouts are in Lyftr' })).toBeVisible()
-  await expect(page.getByText('Workouts imported')).toBeVisible()
-  await expect(page.getByText('Exercise created')).toBeVisible()
+  await expect(page.getByText(/1 exercise is new\./)).toBeVisible()
   expect(await noHorizontalScroll(page)).toBe(true)
 
   await primary(page, 'View workouts').click()
@@ -85,7 +84,7 @@ test('import a CSV, create the unknown exercise, find the workouts, and a second
   const done = primary(page, /^Done$/)
   await expect(done).toBeEnabled()
   await done.click()
-  await expect(page).toHaveURL(/\/settings\/data$/)
+  await expect(page).toHaveURL(/\/settings\/bring$/)
 })
 
 // Three names the catalog only resembles (e2e/oedb-stub/catalog.json holds "Atlas Stones",
@@ -99,9 +98,9 @@ test('a suggestion is taken inline and Use suggestions settles the others', asyn
   const at = `2026-04-02 18:30:${rand()}`
   const suggest = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps\n' +
     names.map((n) => `${at},Suggest Day ${TAG},45m,${n},1,40,12`).join('\n') + '\n'
-  await page.goto('/settings/data')
+  await page.goto('/settings/bring')
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: /Import workouts \(CSV\)/ }).locator('visible=true').first().click()
+  await page.getByRole('button', { name: 'Choose the file' }).locator('visible=true').first().click()
   await (await chooser).setFiles({ name: 'suggest.csv', mimeType: 'text/csv', buffer: Buffer.from(suggest) })
 
   await expect(page.getByText('Need your choice (3)')).toBeVisible()

@@ -5,7 +5,7 @@ import { palette, useTranslation, type YearReviewMuscle } from '@lyftr/shared'
 import { muscleChipLabel, muscleToBodySlugs } from '../../utils/exerciseUtils'
 import { useTheme } from '../../theme/useTheme'
 import { AppText } from '../ui'
-import { bodyFill } from './bodyFigure'
+import { bodyFigure, withRest } from './bodyFigure'
 
 // Read-only front + back body shaded by how many sets each region took in a year. Sets are summed
 // per body slug first (a muscle can span regions and regions can serve several muscles), then
@@ -47,17 +47,17 @@ export const BodyHeatMap = memo(function BodyHeatMap({ muscles }: { muscles: Yea
   const summary = `${t('yearReview.top.muscles')}: ${top.map((m) => muscleChipLabel(m.muscle)).join(', ')}`
   const hidden = Platform.OS === 'web' ? { 'aria-hidden': true } : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
   const colors = [...RAMP[isDark ? 'dark' : 'light']]
-  const fill = bodyFill(isDark)
+  const fill = bodyFigure(isDark).rest
 
   return (
     <View accessible accessibilityRole={top.length > 0 ? 'image' : undefined} accessibilityLabel={top.length > 0 ? summary : undefined} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View {...hidden} className="flex-row items-start justify-center" style={{ gap: FIGURE_GAP }}>
         <View className="items-center gap-1">
-          <Body data={data} side="front" scale={scale} colors={colors} defaultFill={fill} border="none" />
+          <Body data={withRest(data, fill)} side="front" scale={scale} colors={colors} defaultFill={fill} border="none" />
           <AppText variant="caption" color="muted">{t('bodyMap.front')}</AppText>
         </View>
         <View className="items-center gap-1">
-          <Body data={data} side="back" scale={scale} colors={colors} defaultFill={fill} border="none" />
+          <Body data={withRest(data, fill)} side="back" scale={scale} colors={colors} defaultFill={fill} border="none" />
           <AppText variant="caption" color="muted">{t('bodyMap.back')}</AppText>
         </View>
       </View>

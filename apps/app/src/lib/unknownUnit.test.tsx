@@ -30,6 +30,7 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 
 const bench = { id: 1, name: 'Bench Press', muscle_group: 'chest', tracking_type: 'weight_reps' }
@@ -72,17 +73,18 @@ it('the weight page shows no unit and no figure in one until it is known', async
   expect(screen.queryAllByLabelText(/\d\s?(lb|lbs|kg)\b|\((lb|lbs|kg)\)/, { includeHiddenElements: true })).toEqual([])
   await arrive()
   expect(screen.getAllByText(/90\.7/).length).toBeGreaterThan(0)
-  expect(screen.getByText('Weight (kg)')).toBeTruthy()
+  expect(screen.getByLabelText(/^weight, 90\.7 kg/)).toBeTruthy()
 })
 
 const claimsNothing = () => {
-  expect(screen.queryAllByText(UNIT)).toEqual([])
-  expect(screen.queryAllByText(FIGURES)).toEqual([])
+  // A list's bar is one named target with its words hidden under it: they are read here too.
+  expect(screen.queryAllByText(UNIT, { includeHiddenElements: true })).toEqual([])
+  expect(screen.queryAllByText(FIGURES, { includeHiddenElements: true })).toEqual([])
   expect(screen.queryAllByLabelText(/\d\s?(lb|lbs|kg)\b|\((lb|lbs|kg)\)/, { includeHiddenElements: true })).toEqual([])
 }
 
 it.each([
-  ['Home', () => <Home />, 'Push day'],
+  ['Home', () => <Home />, 'Push'],
   ['the workout list', () => <Workouts />, 'Push day'],
   ['a workout', () => <WorkoutDetail />, 'Bench Press'],
   ['a program', () => <ProgramDetail />, 'PPL'],
@@ -90,6 +92,8 @@ it.each([
 ])('%s shows no unit and no weight until the unit is known', async (_name, screenOf, landmark) => {
   jest.spyOn(client.workoutAPI, 'list').mockResolvedValue([workout] as never)
   jest.spyOn(client.workoutAPI, 'get').mockResolvedValue(workout as never)
+  // History reads summaries; a server without them answers so, and the workouts are read whole.
+  jest.spyOn(client.workoutAPI, 'summaries').mockRejectedValue({ response: { status: 404 } })
   jest.spyOn(client.programAPI, 'list').mockResolvedValue([program] as never)
   jest.spyOn(client.programAPI, 'get').mockResolvedValue(program as never)
   jest.spyOn(client.foodAPI, 'stats').mockResolvedValue({ total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0 } as never)
@@ -98,7 +102,7 @@ it.each([
   jest.spyOn(client.exerciseAPI, 'getSummary').mockResolvedValue({ bodyweight: false, session_count: 1, range_counts: {} } as never)
   jest.spyOn(client.exerciseAPI, 'getWorkouts').mockResolvedValue([{ workout_id: 7, name: 'Push day', started_at: workout.started_at, tz_offset_minutes: 0, sets: [{ weight: 2710, reps: 5 }] }] as never)
   await render(screenOf())
-  await waitFor(() => expect(screen.getAllByText(landmark, { exact: false }).length).toBeGreaterThan(0))
+  await waitFor(() => expect(screen.getAllByText(landmark, { exact: false, includeHiddenElements: true }).length).toBeGreaterThan(0))
   await act(async () => {})
   claimsNothing()
 })
@@ -119,37 +123,28 @@ it('a saved weigh-in reads as a dash, not as pounds', async () => {
   expect(screen.queryByText('200')).toBeNull()
   expect(screen.queryAllByText(UNIT)).toEqual([])
   await fireEvent.press(screen.getByText('Edit'))
-  expect(screen.getByLabelText('Weight', { includeHiddenElements: true }).props.value).toBe('')
+  expect(screen.getByLabelText(/^weight, –/, { includeHiddenElements: true })).toBeTruthy()
   await arrive()
-  expect(screen.getByLabelText('Weight').props.value).toBe('90.7')
+  expect(screen.getByLabelText('weight, 90.7 kg. Type it')).toBeTruthy()
 })
 
 it('Settings offers the assumed unit for correction while no read has given one', async () => {
   useSettingsStore.getState().assumeUnit('kg')
   await render(<Settings />)
-  await fireEvent.press(screen.getByRole('button', { name: 'lbs' }))
+  await fireEvent.press(screen.getByRole('button', { name: 'lb' }))
   expect(useSettingsStore.getState()).toMatchObject({ assumedUnit: 'lbs' })
 })
 
-it('Settings sends only the target that was changed', async () => {
-  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, fetch: async () => {}, settings: { ...s.settings, calorie_target: 2400 } }) as never)
+it('Settings sends only the target that was changed, from the targets sheet', async () => {
+  useSettingsStore.setState((s) => ({ loaded: true, loadFailed: false, fetch: async () => {}, settings: { ...s.settings, calorie_target: 2400, protein_target: 150, food_hidden: false } }) as never)
   const update = jest.fn(async () => {})
   useSettingsStore.setState({ update })
   await render(<Settings />)
-  await fireEvent.press(screen.getByText('Save targets'))
+  await fireEvent.press(screen.getByRole('button', { name: /Targets for a day/ }))
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
   expect(update).not.toHaveBeenCalled()
-  await fireEvent.changeText(screen.getByDisplayValue('150'), '180')
-  await act(async () => { useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 2600 } })) })
-  await fireEvent.press(screen.getByText('Save targets'))
-  expect(update).toHaveBeenLastCalledWith({ protein_target: 180 })
-  expect(screen.getByDisplayValue('2600')).toBeTruthy()
-  // And a save that fails leaves what was typed in the field.
-  update.mockImplementationOnce(async () => {
-    useSettingsStore.setState((s) => ({ settings: { ...s.settings, protein_target: 180 } }))
-    await Promise.resolve()
-    useSettingsStore.setState((s) => ({ settings: { ...s.settings, protein_target: 150 } }))
-    throw new Error('down')
-  })
-  await act(async () => { fireEvent.press(screen.getByText('Save targets')) })
-  expect(screen.getByDisplayValue('180')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: /Targets for a day/ }))
+  await fireEvent.press(screen.getByRole('button', { name: /Increase Protein/i }))
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Done' })) })
+  expect(update.mock.calls).toEqual([[{ protein_target: 155 }]])
 })

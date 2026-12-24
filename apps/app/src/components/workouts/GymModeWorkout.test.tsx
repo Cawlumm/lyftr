@@ -1,13 +1,15 @@
-import { AccessibilityInfo } from 'react-native'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { AccessibilityInfo, TextInput } from 'react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { router } from 'expo-router'
 import { i18n, restLabel, type ActiveSession } from '@lyftr/shared'
 import { useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useWorkoutOutcome } from '../../lib/workoutOutcome'
-import { GymModeWorkout, firstOpenExercise } from './GymModeWorkout'
-import { SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
+import * as finishModule from '../../lib/finishWorkout'
+import { GymModeWorkout } from './GymModeWorkout'
+import { SHEET_ANIM_MS, SHEET_CLOSE_MAX_MS } from '../ui/Sheet'
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
   usePathname: () => '/workouts/active',
 }))
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -16,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }))
 
 const session = (): ActiveSession => ({
@@ -50,7 +53,7 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   const view = await render(<GymModeWorkout />)
   await act(async () => { jest.advanceTimersByTime(15_000) })
 
-  await fireEvent.press(screen.getByText('Complete set'))
+  await fireEvent.press(screen.getByText('Set 2 done'))
 
   const state = useWorkoutSession.getState()
   expect(state.session!.exercises[0].sets.map((set) => set.completed)).toEqual([true, true, false])
@@ -58,13 +61,21 @@ it.each([false, true])('can complete the next set during rest (paused: %s)', asy
   expect(state.restSetIdx).toBe(1)
   expect(state.restEndsAt).toBe(Date.now() + 90_000)
   expect(state.restPausedRemainingMs).toBeNull()
-  expect(screen.getByText('Complete set')).toBeTruthy()
+  expect(screen.getByText('Set 3 done')).toBeTruthy()
 
-  // Undoing the set that owns the new timer still clears that timer.
-  await act(async () => { state.setGymState('exercise', 0, 1) })
-  await fireEvent.press(screen.getByText('Completed'))
+  // Undoing the set that owns the new timer still clears that timer: a tap on its plate, then Not done.
+  await fireEvent.press(screen.getByLabelText('Set 2, done, resting'))
+  await fireEvent.press(screen.getByLabelText('Not done'))
   expect(useWorkoutSession.getState().restEndsAt).toBeNull()
   expect(useWorkoutSession.getState().session!.exercises[0].sets[1].completed).toBe(false)
+  await view.unmount()
+})
+
+it('steps the weight by what the exercise is done with, and the sets still to come follow', async () => {
+  const view = await render(<GymModeWorkout />)
+  await fireEvent.press(screen.getByLabelText('Increase weight'))
+  // A barbell in pounds: 5. Set 1 is done and stays.
+  expect(useWorkoutSession.getState().session!.exercises[0].sets.map((s) => s.actual_weight)).toEqual([100, 105, 105])
   await view.unmount()
 })
 
@@ -85,18 +96,16 @@ describe('top bar', () => {
     await fireEvent.press(screen.getByLabelText('2. Squat, 1/3 sets done'))
     const state = useWorkoutSession.getState()
     // Squat's set 1 is logged, so it opens on set 2.
-    expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise-info', 1, 1])
-    expect(screen.queryByLabelText(/^1\. Bench Press/)).toBeNull()
-    // The info phase's title is the same switcher, so the way back is the sheet.
-    expect(screen.getByRole('button', { name: 'Exercises, 2 of 2, Squat, chest, Barbell, strength' })).toBeTruthy()
+    // Straight to its plate.
+    expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise', 1, 1])
+    await waitFor(() => expect(screen.queryByLabelText(/^1\. Bench Press/)).toBeNull())
+    expect(screen.getByRole('button', { name: 'Exercises, 2 of 2, Squat, chest, 1/3 sets done' })).toBeTruthy()
     await view.unmount()
   })
 
-  it('names the exercise once, with its position under it', async () => {
+  it('names the exercise once', async () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.getAllByText('Bench Press')).toHaveLength(1)
-    expect(screen.getByText('1/2')).toBeTruthy()
-    expect(screen.getByText('1/3 sets done')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     await view.unmount()
   })
@@ -119,6 +128,17 @@ describe('top bar', () => {
     expect(screen.queryByText('Minimize')).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'Minimize' }))
     expect(useWorkoutSession.getState().gymOpen).toBe(false)
+    // Back to where one came from; only an address opened by itself has nothing to go back to.
+    expect(router.back).toHaveBeenCalled()
+    expect(router.replace).not.toHaveBeenCalled()
+    await view.unmount()
+  })
+
+  it('goes to the workouts list when there is nothing to go back to', async () => {
+    jest.mocked(router.canGoBack).mockReturnValueOnce(false)
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Minimize' }))
+    expect(router.replace).toHaveBeenCalledWith('/workouts')
     await view.unmount()
   })
 
@@ -126,20 +146,21 @@ describe('top bar', () => {
     const view = await render(<GymModeWorkout />)
     expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    const labels = ['Add exercise', 'Reorder exercises', 'All exercises', 'Workout overview', 'Discard workout']
+    // The exercise's rows, then the workout's; what is on the screen already is not said again.
+    const labels = ['Swap exercise', 'Note', 'Rest length', 'Superset with…', 'Remove this exercise', 'Add exercise', 'Reorder exercises', 'Discard workout']
     for (const l of labels) expect(screen.getByText(l)).toBeTruthy()
+    for (const l of ['All exercises', 'Add set', 'Set options']) expect(screen.queryByText(l)).toBeNull()
+    expect(screen.getAllByTestId('action-group')).toHaveLength(2)
     expect(screen.getByText('Workout · 2/6 sets')).toBeTruthy()
     await fireEvent.press(screen.getByText('Discard workout'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(screen.getByText('Discard workout?')).toBeTruthy()
+    expect(screen.getByText('Discard the workout?')).toBeTruthy()
     expect(useWorkoutSession.getState().session).not.toBeNull()
     await view.unmount()
   })
 
-  it.each([
-    ['Reorder exercises', 'Move Bench Press down'],
-    ['All exercises', '2. Squat, 1/3 sets done'],
-  ])('the menu item %s opens the exercises sheet on its view', async (item, inSheet) => {
+  it('the menu item Reorder exercises opens the exercises sheet on that view', async () => {
+    const [item, inSheet] = ['Reorder exercises', 'Move Bench Press down']
     const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     await fireEvent.press(screen.getByText(item))
@@ -148,17 +169,41 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('reaches the overview from the menu', async () => {
+  it('adds an exercise from the sheet under the name, once the sheet has gone', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
-    await fireEvent.press(screen.getByText('Workout overview'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Exercises, 1 of 2, Bench Press, chest, 1/3 sets done' }))
+    await fireEvent.press(screen.getByText('Add exercise'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(useWorkoutSession.getState().gymPhase).toBe('overview')
-    // Sets are logged, so it continues where the workout is rather than restarting at 1.
-    await fireEvent.press(screen.getByText('Continue workout'))
-    const state = useWorkoutSession.getState()
-    expect([state.gymPhase, state.gymExIdx, state.gymSetIdx]).toEqual(['exercise-info', 0, 1])
+    expect(screen.getByLabelText('Search exercises…')).toBeTruthy()
     await view.unmount()
+  })
+
+  it('switches between the plate and the list from the button beside the main button, keeping the main button and Undo', async () => {
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText('Show as a list'))
+    expect(useSettingsStore.getState().settings.workout_layout).toBe('list')
+    expect(screen.getByTestId('gym-set-list')).toBeTruthy()
+    expect(screen.queryByTestId('gym-set-plate')).toBeNull()
+    expect(screen.getByTestId('gym-main-button')).toHaveTextContent('Set 2 done')
+    // With no rest running the list takes the line's place; the open set's rest is in its menu.
+    expect(screen.queryByTestId('gym-rest-strip')).toBeNull()
+    await act(async () => { useWorkoutSession.getState().startRest(90, 0, 0) })
+    expect(screen.getByTestId('gym-rest-strip')).toBeTruthy()
+    await act(async () => { useWorkoutSession.getState().clearRest() })
+    expect(screen.getByTestId('gym-undo')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Show one set at a time'))
+    expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('leaves How to when the list is asked for, so nothing lies over it', async () => {
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText('How to'))
+    await fireEvent.press(screen.getByLabelText('Show as a list'))
+    expect(useWorkoutSession.getState().gymPhase).toBe('exercise')
+    expect(screen.queryByTestId('gym-how-to')).toBeNull()
+    await view.unmount()
+    await act(async () => { await useSettingsStore.getState().setWorkoutLayout('gym') })
   })
 
   it('tapping the exercise being worked only closes the sheet', async () => {
@@ -170,14 +215,64 @@ describe('top bar', () => {
     await view.unmount()
   })
 
-  it('asks before removing an exercise that has logged sets', async () => {
+  it('removes an exercise at once, and Undo puts it back where it stood with its sets', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByLabelText('Remove this exercise'))
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Remove this exercise'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
-    expect(useWorkoutSession.getState().session!.exercises).toHaveLength(2)
-    expect(screen.getByText('Bench Press and its 1 completed set will be removed from this workout.')).toBeTruthy()
-    await fireEvent.press(screen.getByText('Remove'))
     expect(useWorkoutSession.getState().session!.exercises.map((e) => e.exercise.name)).toEqual(['Squat'])
+    expect(screen.getByText('Bench Press removed')).toBeTruthy()
+    await fireEvent.press(screen.getAllByText('Undo').at(-1)!)
+    const state = useWorkoutSession.getState()
+    expect(state.session!.exercises.map((e) => e.exercise.name)).toEqual(['Bench Press', 'Squat'])
+    expect(state.session!.exercises[0].sets.map((st) => st.completed)).toEqual([true, false, false])
+    expect(state.gymExIdx).toBe(0)
+    await view.unmount()
+  })
+
+  it('keeps Add set on the bar, not in the menu', async () => {
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByTestId('gym-add-set'))
+    expect(useWorkoutSession.getState().session!.exercises.map((e) => e.sets.length)).toEqual([4, 3])
+    await view.unmount()
+  })
+
+  it('keeps a way to add a set on the bar of an exercise just finished', async () => {
+    useWorkoutSession.getState().completeSet(0, 1)
+    useWorkoutSession.setState({ gymSetIdx: 2 })
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByText('Set 3 done'))
+    expect(screen.getByTestId('gym-bar-closed')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('gym-add-set'))
+    expect(useWorkoutSession.getState().session!.exercises.map((e) => e.sets.length)).toEqual([4, 3])
+    await view.unmount()
+  })
+
+  it('asks for the rest timer to be on where a length is chosen while it is off', async () => {
+    const setRestEnabled = jest.fn(async (on: boolean) => { useSettingsStore.setState(({ settings }) => ({ settings: { ...settings, rest_enabled: on } })) })
+    useSettingsStore.setState(({ settings }) => ({ setRestEnabled, settings: { ...settings, rest_enabled: false } }))
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Rest length'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    expect(screen.getByText('Rest timer is off')).toBeTruthy()
+    await fireEvent(screen.getByLabelText('Rest timer'), 'valueChange', true)
+    expect(setRestEnabled).toHaveBeenCalledWith(true)
+    expect(screen.queryByTestId('gym-rest-off')).toBeNull()
+    await view.unmount()
+  })
+
+  it('opens the note with its field focused, once the sheet has arrived', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus')
+    const view = await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Note'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    focus.mockClear()
+    await act(async () => { jest.advanceTimersByTime(SHEET_ANIM_MS) })
+    expect(screen.getByLabelText('Note')).toBeTruthy()
+    expect(focus).toHaveBeenCalled()
+    focus.mockRestore()
     await view.unmount()
   })
 
@@ -187,38 +282,29 @@ describe('top bar', () => {
       session: { ...s, exercises: s.exercises.map((e) => ({ ...e, sets: e.sets.map((st) => ({ ...st, completed: false })) })) },
     })
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByLabelText('Remove this exercise'))
+    await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
+    await fireEvent.press(screen.getByText('Remove this exercise'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(useWorkoutSession.getState().session!.exercises.map((e) => e.exercise.name)).toEqual(['Squat'])
     await view.unmount()
   })
 
-  it('offers Remove set in the options sheet only on a set not yet logged', async () => {
-    useWorkoutSession.setState({ gymSetIdx: 0 })
+  it('offers the open set its options from its name, Remove set among them', async () => {
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByLabelText(/options, Bench Press/))
+    await fireEvent.press(screen.getByLabelText('Options, Set 2, Bench Press'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     expect(screen.getByText('RPE')).toBeTruthy()
-    expect(screen.queryByText('Remove set')).toBeNull()
-    await view.unmount()
-    useWorkoutSession.setState({ gymSetIdx: 1 })
-    await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByLabelText(/options, Bench Press/))
     expect(screen.getByText('Remove set')).toBeTruthy()
+    await view.unmount()
   })
 
-  it('marks a warm-up as W in the set chips and echoes the state on the options button', async () => {
-    useWorkoutSession.getState().setWarmup(0, 0, true)
-    useWorkoutSession.getState().setRpe(0, 0, 8)
-    useWorkoutSession.setState({ gymSetIdx: 0 })
-    await render(<GymModeWorkout />)
-    expect(screen.getByLabelText('Warm-up 1, done')).toBeTruthy()
-    expect(screen.getByText('Warm-up set · RPE 8')).toBeTruthy()
-  })
-
-  it('draws one progress segment per exercise', async () => {
+  it('names a warm-up under the bar, on a pale plate, with its own words on the button', async () => {
+    useWorkoutSession.getState().setWarmup(0, 1, true)
     const view = await render(<GymModeWorkout />)
-    expect(screen.getByTestId('gym-progress-seg-0', { includeHiddenElements: true })).toBeTruthy()
-    expect(screen.getByTestId('gym-progress-seg-1', { includeHiddenElements: true })).toBeTruthy()
-    expect(screen.queryByTestId('gym-progress-seg-2', { includeHiddenElements: true })).toBeNull()
+    expect(screen.getByLabelText('Warm-up 1')).toBeTruthy()
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Warm-up 1')
+    expect(screen.getByTestId('gym-plate-pale')).toBeTruthy()
+    expect(screen.getByText('Warm-up done')).toBeTruthy()
     await view.unmount()
   })
 
@@ -227,10 +313,65 @@ describe('top bar', () => {
     useWorkoutSession.setState({ session: { ...s, started_at: new Date(Date.now() - 90_000).toISOString() } })
     const view = await render(<GymModeWorkout />)
     expect(screen.getByLabelText('Workout time 01:30')).toBeTruthy()
-    expect(screen.getByText('2/6 sets')).toBeTruthy()
+    // The set count is in the menu's heading, not on the screen.
+    expect(screen.queryByText('2/6 sets')).toBeNull()
     await act(async () => { jest.advanceTimersByTime(1_000) })
     expect(screen.getByText('01:31')).toBeTruthy()
     await view.unmount()
+  })
+})
+
+describe('a workout left open', () => {
+  const MINUTE = 60_000
+  afterEach(() => { jest.restoreAllMocks() })
+  // Started yesterday evening, last set ticked 52 minutes in, finished now.
+  const stale = (done: boolean) => {
+    useWorkoutSession.getState().clearRest()
+    const s = session()
+    const start = Date.now() - 19 * 60 * MINUTE
+    const last = start + 50.5 * MINUTE
+    useWorkoutSession.setState({ session: { ...s, started_at: new Date(start).toISOString(), exercises: [{ ...s.exercises[0], sets: s.exercises[0].sets.map((set) => ({ ...set, completed: done || set.set_number === 1, ...((done || set.set_number === 1) && { done_at: last }) })) }] } })
+    return last + 90_000
+  }
+  const finish = async () => {
+    const spy = jest.spyOn(finishModule, 'finishWorkout').mockResolvedValue('saved')
+    await render(<GymModeWorkout />)
+    await fireEvent.press(screen.getByLabelText('Finish'))
+    return spy
+  }
+
+  it('offers the end of the last set and its rest, and saves that', async () => {
+    const end = stale(false)
+    const spy = await finish()
+    expect(screen.getByText(/^You were done at .*, 52 min\.$/)).toBeTruthy()
+    await fireEvent.press(screen.getAllByText('Finish').at(-1)!)
+    expect(spy).toHaveBeenCalledWith(end)
+    expect(useWorkoutSession.getState().buildPayload(end).duration).toBe(52 * 60)
+  })
+
+  it('asks before saving when every set is done, and can count until now', async () => {
+    stale(true)
+    const spy = await finish()
+    expect(spy).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByRole('button', { name: 'Count until now' }))
+    expect(screen.getByText('Counting until now, 1,140 min.')).toBeTruthy()
+    await fireEvent.press(screen.getAllByText('Finish').at(-1)!)
+    expect(spy).toHaveBeenCalledWith(undefined)
+  })
+
+  it('forgets the old end once the person goes on', async () => {
+    stale(true)
+    const spy = await finish()
+    await fireEvent.press(screen.getByText('Go on training'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    await fireEvent.press(screen.getByLabelText('Finish'))
+    expect(screen.queryByTestId('finish-left-open')).toBeNull()
+    expect(spy).toHaveBeenCalledWith(undefined)
+  })
+
+  it('says nothing of it for a workout still going', async () => {
+    await finish()
+    expect(screen.queryByTestId('finish-left-open')).toBeNull()
   })
 })
 
@@ -244,18 +385,19 @@ describe('Finish sheet', () => {
   const openFinish = async () => {
     useWorkoutSession.getState().clearRest()
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Finish workout'))
+    await fireEvent.press(screen.getByLabelText('Finish'))
     await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
     return view
   }
 
   it('says unfinished sets will not be saved', async () => {
     const view = await openFinish()
-    expect(screen.getByText("1 of 3 sets completed. 2 unfinished sets won't be saved.")).toBeTruthy()
+    expect(screen.getByText('1 set is saved. The open ones are not.')).toBeTruthy()
     await view.unmount()
   })
 
-  it('keeps the plain message when every set is done', async () => {
+  it('keeps the plain message while it saves, when every set is done', async () => {
+    jest.spyOn(finishModule, 'finishWorkout').mockReturnValue(new Promise(() => {}))
     setCompleted([true, true, true])
     const view = await openFinish()
     expect(screen.getByText('3 of 3 sets completed. Workout will be saved.')).toBeTruthy()
@@ -265,8 +407,8 @@ describe('Finish sheet', () => {
   it('offers Discard, not an empty save, when nothing is completed', async () => {
     setCompleted([false, false, false])
     const view = await openFinish()
-    expect(screen.getByText('Nothing to save yet')).toBeTruthy()
-    await fireEvent.press(screen.getByText('Discard'))
+    expect(screen.getByText('Nothing done yet')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Leave without saving'))
     expect(useWorkoutSession.getState().session).toBeNull()
     expect(useWorkoutOutcome.getState().outcome?.kind).toBe('discarded')
     await view.unmount()
@@ -292,22 +434,23 @@ describe('supersets', () => {
     const view = await render(<GymModeWorkout />)
     const pos = () => { const s = useWorkoutSession.getState(); return [s.gymPhase, s.gymExIdx, s.gymSetIdx, s.restEndsAt != null] }
 
-    await fireEvent.press(screen.getByText('Complete set'))
+    await fireEvent.press(screen.getByText('A1 done'))
     expect(pos()).toEqual(['exercise', 1, 0, false])
-    expect(announce).toHaveBeenLastCalledWith('Next: Row, set 1')
+    expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Row, set 1'))
 
-    await fireEvent.press(screen.getByText('Complete set'))
+    await fireEvent.press(screen.getByText('B1 done'))
     expect(pos()).toEqual(['exercise', 0, 1, true])
     expect(useWorkoutSession.getState().restDurationSec).toBe(75)
-    expect(announce).toHaveBeenLastCalledWith('Next: Bench Press, set 2')
+    expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Next: Bench Press, set 2'))
     announce.mockRestore()
     await view.unmount()
   })
 
-  it('shows the round pill and the Then card, and offers Remove from superset in the menu', async () => {
+  it('tags the members, names the partner, and offers Remove from superset in the menu', async () => {
     const view = await render(<GymModeWorkout />)
-    expect(screen.getByText('1/2')).toBeTruthy()
-    expect(screen.getByText('Superset A · Round 1 of 2')).toBeTruthy()
+    expect(screen.getByText('A')).toBeTruthy()
+    expect(screen.getByTestId('gym-set-of')).toHaveTextContent('Set 1 of 2')
+    expect(screen.getByText('then Row')).toBeTruthy()
     expect(screen.getByLabelText('Straight to Row · set 1, no rest')).toBeTruthy()
     await fireEvent.press(screen.getByRole('button', { name: 'More options' }))
     await fireEvent.press(screen.getByText('Remove from superset A'))
@@ -316,39 +459,27 @@ describe('supersets', () => {
     await view.unmount()
   })
 
-  it('names the rest in the Then card on the last step of a round', async () => {
+  it('says rest comes next on the last step of a round', async () => {
     useWorkoutSession.getState().completeSet(0, 0)
     useWorkoutSession.setState({ gymExIdx: 1, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    expect(screen.getByLabelText(`Rest ${restLabel(75)}, then Bench Press · set 2`)).toBeTruthy()
+    expect(screen.getByText('Rest 1:15')).toBeTruthy()
+    expect(screen.getByLabelText(`Rest 1:15, then Bench Press · set 2`)).toBeTruthy()
+    expect(screen.getByTestId('gym-plate-blue')).toBeTruthy()
     await view.unmount()
   })
 
-  it('shows a toast when a set hands over to the partner', async () => {
-    const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Complete set'))
-    const hidden = { includeHiddenElements: true }
-    expect(screen.getByTestId('gym-superset-toast', hidden)).toBeTruthy()
-    expect(screen.getByText('Next: Row, set 1', hidden)).toBeTruthy()
-    await act(async () => { jest.advanceTimersByTime(3000) })
-    expect(screen.queryByTestId('gym-superset-toast', hidden)).toBeNull()
-    await view.unmount()
-  })
-
-  it('swaps the set body for the round recap and Up next while the round rest runs', async () => {
+  // Rest never takes the screen: the next set is up while it runs.
+  it('keeps the next set on the plate while the round rest runs', async () => {
     const st = useWorkoutSession.getState()
     st.completeSet(0, 0)
     st.completeSet(1, 0)
     useWorkoutSession.setState({ gymExIdx: 0, gymSetIdx: 1 })
     st.startRest(75, 1, 0)
     const view = await render(<GymModeWorkout />)
-    expect(screen.getByTestId('gym-round-complete')).toBeTruthy()
-    expect(screen.getByText('This round')).toBeTruthy()
-    expect(screen.getByText('Round 1 of 2 done')).toBeTruthy()
-    expect(screen.getByText('Bench Press · set 2')).toBeTruthy()
-    expect(screen.getByText('Up next · final round')).toBeTruthy()
-    expect(screen.getByText('100 lb × 8, then straight to Row')).toBeTruthy()
-    expect(screen.queryByText('Complete set')).toBeNull()
+    expect(screen.getByTestId('gym-set-plate')).toBeTruthy()
+    expect(screen.getByText('1:15')).toBeTruthy()
+    expect(screen.getByText('A2 done')).toBeTruthy()
     await view.unmount()
   })
 
@@ -378,7 +509,7 @@ describe('supersets', () => {
     await fireEvent.press(screen.getByRole('button', { name: /^Exercises, 1 of 2, Bench Press/ }))
     await fireEvent.press(screen.getByLabelText(/^2\. Row/))
     const st = useWorkoutSession.getState()
-    expect([st.gymPhase, st.gymExIdx, st.gymSetIdx]).toEqual(['exercise-info', 1, 0])
+    expect([st.gymPhase, st.gymExIdx, st.gymSetIdx]).toEqual(['exercise', 1, 0])
     expect(s.exercises).toHaveLength(2)
     await view.unmount()
   })
@@ -396,7 +527,7 @@ describe('exercise info instructions', () => {
     showInfo({ description: '1. Old', instructions: ['Unrack', 'Lower to chest'] })
     const view = await render(<GymModeWorkout />)
     expect(screen.getByText(/Lower to chest/)).toBeTruthy()
-    expect(screen.getByText('2.')).toBeTruthy()
+    expect(screen.getByText('2')).toBeTruthy()
     expect(screen.queryByText(/Old/)).toBeNull()
     await view.unmount()
   })
@@ -425,7 +556,7 @@ describe('tracking types in gym mode', () => {
     useWorkoutSession.getState().clearRest()
   })
 
-  it('GymModeWorkout shows time and distance tiles for a run', async () => {
+  it('GymModeWorkout shows time and distance on the plate for a run', async () => {
     useWorkoutSession.setState({ session: typed('distance_time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
     expect(screen.getByLabelText('Time')).toBeTruthy()
@@ -436,27 +567,22 @@ describe('tracking types in gym mode', () => {
     await view.unmount()
   })
 
-  it('GymModeWorkout timer: stop writes elapsed seconds', async () => {
+  it('a hold starts and stops on the main button, and stopping logs it', async () => {
     useWorkoutSession.setState({ session: typed('time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Start timer'))
+    await fireEvent.press(screen.getByText('Start the hold'))
     expect(useWorkoutSession.getState().session!.exercises[0].sets[0].timer_started_at).toEqual(expect.any(Number))
     await act(async () => { jest.advanceTimersByTime(65_000) })
     expect(screen.getByTestId('gym-running-clock').props.children).toBe('1:05')
-    expect(screen.getByText('Stop timer')).toBeTruthy()
-    await fireEvent.press(screen.getByTestId('gym-set-timer'))
-    expect(screen.queryByTestId('gym-running-clock')).toBeNull()
-    expect(screen.getByText('Start timer')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Stop at 1:05'))
     const set = useWorkoutSession.getState().session!.exercises[0].sets[0]
-    expect(set.duration).toBe(65)
-    expect(set.timer_started_at).toBeUndefined()
-    expect(screen.getByLabelText('Time').props.value).toBe('1:05')
+    expect([set.duration, set.completed, set.timer_started_at]).toEqual([65, true, undefined])
     await view.unmount()
   })
 
   it('GymModeWorkout timer: start and stop are announced, and a second run adds to the first', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})
-    useWorkoutSession.setState({ session: typed('time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+    useWorkoutSession.setState({ session: typed('distance_time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
     await fireEvent.press(screen.getByTestId('gym-set-timer'))
     expect(announce).toHaveBeenLastCalledWith('Timer started')
@@ -472,13 +598,6 @@ describe('tracking types in gym mode', () => {
     await view.unmount()
   })
 
-  it('GymModeWorkout labels the previous and next set buttons on every platform', async () => {
-    useWorkoutSession.setState({ session: typed('time'), gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
-    const view = await render(<GymModeWorkout />)
-    expect(screen.getByLabelText('Previous set')).toBeTruthy()
-    expect(screen.getByLabelText('Next set')).toBeTruthy()
-    await view.unmount()
-  })
 })
 
 describe('opening the gym screen', () => {
@@ -488,18 +607,24 @@ describe('opening the gym screen', () => {
     return { ...session(), exercises: [ex(1, true), ex(2, false), ex(3, false)] }
   }
 
-  it('firstOpenExercise: the first exercise with a set to do, else the first', () => {
-    expect(firstOpenExercise(three().exercises)).toBe(1)
-    expect(firstOpenExercise(three().exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, completed: true })) })))).toBe(0)
-    expect(firstOpenExercise([])).toBe(0)
+
+  it('a workout with no exercises opens on adding one', async () => {
+    useWorkoutSession.getState().clearRest()
+    useWorkoutSession.setState({ session: { ...session(), exercises: [] }, gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 0 })
+    const view = await render(<GymModeWorkout />)
+    expect(screen.getByText('Add exercise')).toBeTruthy()
+    expect(screen.queryByLabelText('Search exercises…')).toBeNull()
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    expect(screen.getByLabelText('Search exercises…')).toBeTruthy()
+    await view.unmount()
   })
 
-  it('Continue workout opens the first exercise still to do, not the last one added', async () => {
+  it('How to leads back to the plate, on the same set', async () => {
     useWorkoutSession.getState().clearRest()
-    useWorkoutSession.setState({ session: three(), gymPhase: 'overview', gymExIdx: 2, gymSetIdx: 0 })
     const view = await render(<GymModeWorkout />)
-    await fireEvent.press(screen.getByText('Continue workout'))
-    expect(useWorkoutSession.getState()).toMatchObject({ gymPhase: 'exercise-info', gymExIdx: 1, gymSetIdx: 0 })
+    await fireEvent.press(screen.getByLabelText('How to'))
+    await fireEvent.press(screen.getByLabelText('Close'))
+    expect(useWorkoutSession.getState()).toMatchObject({ gymPhase: 'exercise', gymExIdx: 0, gymSetIdx: 1 })
     await view.unmount()
   })
 })

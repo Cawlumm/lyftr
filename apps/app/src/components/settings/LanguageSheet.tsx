@@ -10,7 +10,7 @@ import {
   type Language,
   type LanguagePreference,
 } from '@lyftr/shared'
-import { AppText, ListRow, SearchField, Sheet } from '../ui'
+import { AppText, ListRow, SearchField, Sheet, SheetHead } from '../ui'
 import { useTheme } from '../../theme/useTheme'
 
 // About 7 rows of ~48px fit in the 360px list below; search appears once the list stops fitting.
@@ -55,10 +55,8 @@ export function LanguageSheet({ open, value, onSelect, onClose }: Props) {
 
   return (
     <Sheet open={open} onClose={onClose} haptic="selection" labelledBy={titleId}>
-      <View className="px-6">
-        <View className="items-center pb-4">
-          <AppText nativeID={titleId} variant="heading">{t('settings.language.label')}</AppText>
-        </View>
+      <SheetHead title={t('settings.language.label')} titleId={titleId} onClose={onClose} />
+      <View className="px-[22px]">
         {showSearch ? (
           <View className="pb-2">
             <SearchField value={query} onChangeText={setQuery} placeholder={t('settings.language.search')} />

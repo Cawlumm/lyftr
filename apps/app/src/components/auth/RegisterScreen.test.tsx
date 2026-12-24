@@ -31,8 +31,9 @@ jest.mock('../authui', () => {
   return {
     Footer: ({ children }: any) => <View>{children}</View>,
     AuthLink: ({ children }: any) => <Text>{children}</Text>,
+    AuthPill: ({ children }: any) => <Text>{children}</Text>,
     AuthError: ({ message }: any) => <Text>{message}</Text>,
-    IconInput: ({ label, icon, ...rest }: any) => <TextInput accessibilityLabel={label} {...rest} />,
+    AuthField: ({ label, error, password, ...rest }: any) => <View><TextInput accessibilityLabel={label} {...rest} />{error ? <Text>{error}</Text> : null}</View>,
   }
 })
 

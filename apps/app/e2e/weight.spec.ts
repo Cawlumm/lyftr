@@ -13,10 +13,18 @@ const FORM_WEIGHT_NOTE = 'E2E form weight test'
 let authToken: string
 let seedWeightIds: number[] = []
 
-const logButton = (page: Page) => page.getByRole('button', { name: 'Log weight', exact: true })
-const history = (page: Page) => page.getByText('History', { exact: true }).locator('visible=true')
-const entryLinks = (page: Page) => page.locator('a[href^="/weight/"]').locator('visible=true')
-const weightHeading = (page: Page) => page.getByRole('heading', { name: 'Weight', exact: true })
+const history = (page: Page) => page.getByText('Every weigh-in', { exact: true }).locator('visible=true')
+const rows = (page: Page) => page.getByTestId('weight-row').locator('visible=true')
+const again = (page: Page) => page.getByRole('button', { name: 'Weigh in again', exact: true }).locator('visible=true')
+const sheetOf = (page: Page) => page.getByRole('dialog', { name: 'Weigh in' })
+
+// A mouse and a keyboard type into an ordinary field behind the number.
+async function typeWeight(page: Page, value: string) {
+  const sheet = sheetOf(page)
+  await sheet.getByRole('button', { name: /Type it$/ }).click()
+  await sheet.getByRole('textbox', { name: /^weight/ }).fill(value)
+}
+const weightHeading = (page: Page) => page.getByRole('heading', { name: 'Progress', exact: true })
 
 test.describe('Weight', () => {
   test.beforeAll(async ({ request, workerAuth }) => {
@@ -55,68 +63,58 @@ test.describe('Weight', () => {
     await expect(page.getByRole('main')).toBeVisible()
   })
 
-  test('page loads with log form and history', async ({ page }) => {
+  // Today is seeded, so the page says today's number and offers to weigh in again.
+  test('page loads with today said and every weigh-in', async ({ page }) => {
     await expect(weightHeading(page)).toBeVisible()
-    await expect(logButton(page)).toBeVisible()
+    await expect(again(page)).toBeVisible()
     await expect(history(page)).toBeVisible({ timeout: 5000 })
+    await expect(rows(page).first()).toBeVisible()
   })
 
-  test('seeded entries appear in history list', async ({ page }) => {
-    await expect(history(page)).toBeVisible({ timeout: 5000 })
-    // The row is a link to /weight/:id; at least one of the seeded entries shows.
-    await expect(entryLinks(page).first()).toBeVisible({ timeout: 5000 })
-  })
-
-  test('period selector switches chart range without crash', async ({ page }) => {
-    await expect(weightHeading(page)).toBeVisible()
-    for (const period of ['7d', '90d', 'All', '30d']) {
-      const periodBtn = page.getByRole('button', { name: period, exact: true }).locator('visible=true')
-      await periodBtn.click()
-      // The chosen segment is a pressed toggle (deterministic, no data dependency) and the
-      // page is still alive.
-      await expect(periodBtn).toHaveAttribute('aria-pressed', 'true')
+  test('the range switches the trend without a crash', async ({ page }) => {
+    for (const range of ['Month', 'Year', 'All', '3 months']) {
+      const button = page.getByRole('button', { name: range, exact: true }).locator('visible=true')
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
       await expect(weightHeading(page)).toBeVisible()
     }
   })
 
-  test('log weight via form adds entry to history', { tag: '@mobile' }, async ({ page }) => {
+  test('a weigh-in for another day is saved with its note and its tenth', { tag: '@mobile' }, async ({ page }) => {
     const testDate = new Date(Date.now() - 14 * 86400000).toISOString().split('T')[0]
-
-    await page.getByText('Add date & note', { exact: true }).locator('visible=true').click()
-    // A real <input type="date"> on web (DateInput.web), not a picker sheet.
-    await page.locator('input[type="date"]').fill(testDate)
-    await page.getByPlaceholder(/morning/).fill(FORM_WEIGHT_NOTE)
-
-    // A decimal on purpose: a field missing an explicit step rejects tenths and the browser
-    // blocks submit before any request is made. An integer passes either way (#91).
-    await page.locator('input[inputmode="decimal"]').first().fill('170.4')
+    await again(page).click()
+    const sheet = sheetOf(page)
+    await sheet.getByRole('button', { name: /^Today/ }).click()
+    await sheet.locator('input[type="date"]').fill(testDate)
+    await sheet.getByRole('button', { name: 'Add a note' }).click()
+    await sheet.getByPlaceholder(/morning/).fill(FORM_WEIGHT_NOTE)
+    await typeWeight(page, '170.4')
 
     const [post] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/v1/weight') && r.request().method() === 'POST'),
-      logButton(page).click(),
+      sheet.getByRole('button', { name: 'Save', exact: true }).click(),
     ])
     expect(post.ok()).toBeTruthy()
     expect(post.request().postDataJSON().weight).toBe(170.4)
-
-    await expect(history(page)).toBeVisible({ timeout: 5000 })
   })
 
-  test('duplicate date warning appears when logging same date', async ({ page }) => {
-    // Today is already seeded: the form defaults to today, so submit triggers the warning.
-    await page.locator('input[inputmode="decimal"]').first().fill('180')
-    await logButton(page).click()
-    await expect(page.getByText(/already logged/i)).toBeVisible({ timeout: 3000 })
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await expect(page.getByText(/already logged/i)).not.toBeVisible()
+  test('a second weigh-in of a day is asked about first', async ({ page }) => {
+    await again(page).click()
+    await sheetOf(page).getByRole('button', { name: 'Save', exact: true }).click()
+    const asked = page.getByRole('dialog', { name: 'You already did today' })
+    await expect(asked.getByRole('button', { name: 'Use the new one' })).toBeVisible()
+    await expect(asked.getByRole('button', { name: 'Keep the first one' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(asked).toHaveCount(0)
   })
 
-  test('history entry navigates to weight detail', async ({ page }) => {
-    await expect(history(page)).toBeVisible({ timeout: 5000 })
-    const firstEntry = entryLinks(page).first()
-    await expect(firstEntry).toBeVisible({ timeout: 5000 })
-    await firstEntry.click()
-    await expect(page).toHaveURL(/\/weight\/\d+/)
-    await expect(page.getByText('Weight entry', { exact: true })).toBeVisible()
+  test('a weigh-in opens in a sheet, is removed with Undo and comes back', async ({ page }) => {
+    const before = await rows(page).count()
+    await rows(page).nth(1).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^Remove / }).click()
+    await expect(rows(page)).toHaveCount(before - 1)
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(rows(page)).toHaveCount(before)
   })
 
   test('weight detail delete removes entry and returns to list', async ({ page }) => {

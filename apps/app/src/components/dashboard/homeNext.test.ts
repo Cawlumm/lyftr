@@ -1,5 +1,5 @@
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
-import { addDays, daysAgoStr, formatDay, i18n, suggestNextDay, todayStr, type Program, type UserSettings } from '@lyftr/shared'
+import { daysAgoStr, i18n, todayStr, type Program, type UserSettings } from '@lyftr/shared'
 import { homeNext } from './homeNext'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
@@ -17,21 +17,8 @@ describe('homeNext', () => {
     expect(home({ sessionName: 'Full body A', programsMissing: true })).toEqual({ kind: 'live', name: 'Full body A' })
   })
 
-  it('names the first workout, then the next one with its day', () => {
-    expect(home()).toMatchObject({ kind: 'plan', name: 'Full body A', when: 'Your first workout' })
-    const today = todayStr()
-    const next = suggestNextDay(3, today)
-    expect(home({ trained: [today] })).toMatchObject({ when: `Next workout, ${formatDay(next, 'weekdayLong')}` })
-    expect(home({ trained: [daysAgoStr(20)] })).toMatchObject({ when: 'Next workout, today' })
-    expect(home({ trained: [today], settings: settings({ days_per_week: 7 }) })).toMatchObject({
-      // On a Sunday tomorrow is a new week; either way seven a week is every day.
-      when: 'Next workout, tomorrow',
-    })
-    expect(addDays(today, 1) > today).toBe(true)
-  })
-
-  it('names no day to someone who never said how often they train', () => {
-    expect(home({ trained: [todayStr()], settings: settings({ days_per_week: 0 }) })).toMatchObject({ when: 'Next workout' })
+  it('names the plan\'s day', () => {
+    expect(home()).toMatchObject({ kind: 'plan', name: 'Full body A' })
   })
 
   it('a workout still waiting to upload moves the plan on', () => {
