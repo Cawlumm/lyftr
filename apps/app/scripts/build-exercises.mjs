@@ -10,8 +10,9 @@
 // snapshot no longer lists stays in the list, hidden, so history still reads.
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { readOptional } from './readOptional.mjs'
 
 const OUT = fileURLToPath(new URL('../assets/exercises.json', import.meta.url))
 const NUMBERS = fileURLToPath(new URL('./exercise-numbers.json', import.meta.url))
@@ -52,7 +53,7 @@ const locale = async (code) => {
 const english = await locale('en')
 const spanish = new Map((await locale('es')).map((e) => [e.id, e.translation]))
 
-const numbers = existsSync(NUMBERS) ? JSON.parse(readFileSync(NUMBERS, 'utf8')) : {}
+const numbers = JSON.parse(readOptional(NUMBERS, 'utf8') ?? '{}')
 let next = Math.max(0, ...Object.values(numbers)) + 1
 for (const e of [...english].sort((a, b) => (a.slug < b.slug ? -1 : 1))) numbers[e.id] ??= next++
 if (next > FIRST_OWN_NUMBER) throw new Error('no numbers left below the own exercises')
@@ -76,7 +77,7 @@ const list = english.map((e) => {
 })
 
 const listed = new Set(list.map((e) => e.id))
-const before = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')).exercises : []
+const before = JSON.parse(readOptional(OUT, 'utf8') ?? '{"exercises":[]}').exercises
 // As the server does: a snapshot under half of what is held is a broken one, not a mass removal.
 if (2 * list.length < before.filter((e) => !e.hidden).length) throw new Error(`the snapshot lists only ${list.length} exercises`)
 for (const e of before) if (!listed.has(e.id)) list.push({ ...e, hidden: true })
