@@ -84,6 +84,7 @@ jobs:
               # starterPlan.test.ts holds the phone's copy of the tables to this one.
               - 'backend/stores/starter_plans.json'
               - 'backend/controllers/**_test.go'
+              - 'backend/sharedcases/**'
               - 'package.json'
               - 'package-lock.json'
               - 'patches/**'

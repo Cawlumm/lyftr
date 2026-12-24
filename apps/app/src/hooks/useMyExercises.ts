@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { customExercises, type Exercise } from '@lyftr/shared'
+import { MAX_CUSTOM_EXERCISES, customExercises, type Exercise } from '@lyftr/shared'
 import { client, useServerInfo } from '../lib/lyftr'
 
-// One user's cap on custom exercises: backend/stores/exercise_custom.go, MaxCustomExercises.
-export const MAX_CUSTOM_EXERCISES = 500
+export { MAX_CUSTOM_EXERCISES }
 
 export interface MyExercisesQuery {
   q?: string

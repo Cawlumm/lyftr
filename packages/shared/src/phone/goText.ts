@@ -21,7 +21,8 @@ export const bytes = (s: string): number =>
 export const hasControl = (s: string): boolean => /[\u0000-\u001f\u007f-\u009f]/.test(s)
 
 // Letter by letter, so a final sigma folds like any other and ß stays one letter.
+// The dotless and the dotted i fold with nothing in Go, where toUpperCase would pair them with i.
 const fold = (s: string): string =>
-  [...s].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c).toLowerCase()).join('')
+  [...s].map((c) => (c === 'ı' || c === 'İ' || c.toUpperCase().length !== c.length ? c : c.toUpperCase().toLowerCase())).join('')
 
 export const equalFold = (a: string, b: string): boolean => fold(a) === fold(b)
