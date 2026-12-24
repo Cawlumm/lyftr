@@ -47,8 +47,11 @@ export interface PhoneBackup {
   read(text: string): Promise<BackupPreview>
   /** All or nothing. Makes the person when there is none. */
   load(preview: BackupPreview, opts?: { bringBackDeleted?: boolean }): Promise<void>
-  /** Puts away a database that cannot be opened. */
-  setAside(): Promise<void>
+  /** Why the database does not open now; null when it does. */
+  trouble(): Promise<'unreadable' | 'full' | 'newer' | 'upgrade' | 'other' | null>
+  /** Puts away a database nothing can read, over none put away before. False when it opens and
+   *  stays; rejects when it does not open for a reason that moving would not answer. */
+  setAside(): Promise<boolean>
 }
 
 type Groups = Record<string, Record<string, (...args: unknown[]) => unknown>>

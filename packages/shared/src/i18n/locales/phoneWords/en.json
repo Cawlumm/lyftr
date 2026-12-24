@@ -137,6 +137,7 @@
     "eraseFailed": "That did not work. Try again.",
     "startAgain": "Start again",
     "startAgainTitle": "Start again?",
-    "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone."
+    "startAgainMessage": "You start with nothing. The data that could not be opened is put aside on this phone.",
+    "loadFailedAside": "The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged."
   }
 }

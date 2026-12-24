@@ -192,10 +192,51 @@ describe('a database nothing can open', () => {
     await p.phone.backup.load(preview)
     expect((await p.phone.start()).id).toBe(1)
     expect((await p.api.workoutAPI.list()).map((w) => w.name)).toEqual(['Monday'])
-    expect(readFileSync(`${path}.aside`, 'utf8')).toContain('not a database')
+    expect(readFileSync(`${path}.aside/1/db`, 'utf8')).toContain('not a database')
     await p.phone.erase()
     expect(existsSync(`${path}.aside`)).toBe(false)
     expect(await phoneAt(path).phone.find()).toBeNull()
+  })
+
+  const NOISE = 'the only copy of a history, and no database any more '.repeat(20)
+
+  it('keeps every file it put aside, and moves no healthy one', async () => {
+    const path = temp('broken.db')
+    writeFileSync(path, NOISE)
+    expect(await phoneAt(path).phone.backup.setAside()).toBe(true)
+    writeFileSync(path, `second ${NOISE}`)
+    expect(await phoneAt(path).phone.backup.setAside()).toBe(true)
+    expect(readFileSync(`${path}.aside/1/db`, 'utf8')).toBe(NOISE)
+    expect(readFileSync(`${path}.aside/2/db`, 'utf8')).toBe(`second ${NOISE}`)
+
+    // What a load that failed leaves, or a wait that ran out: a database that opens.
+    const p = phoneAt(path)
+    await p.phone.start()
+    expect(await p.phone.backup.setAside()).toBe(false)
+    expect((await p.phone.find())!.inUse).toBe(true)
+    expect(existsSync(`${path}.aside/3`)).toBe(false)
+  })
+
+  it.each<[string, string, () => Promise<void>]>([
+    ['a newer app made it', 'newer', async () => {}],
+  ])('one that %s is not moved', async (_what, trouble) => {
+    const path = temp('newer.db')
+    const inner = nodeSource(path)
+    await phoneAt(path).phone.start()
+    const phone = createPhone({ source: { ...inner, open: async () => ({ ...(await inner.open()), userVersion: async () => 99 }) }, catalogue: () => catalogue, version: '1' })
+    expect(await phone.backup.trouble()).toBe(trouble)
+    await expect(phone.backup.setAside()).rejects.toMatchObject({ reason: trouble })
+    expect(existsSync(`${path}.aside`)).toBe(false)
+  })
+
+  it('a full disk is not a broken database', async () => {
+    const path = temp('full.db')
+    const inner = nodeSource(path)
+    await phoneAt(path).phone.start()
+    const phone = createPhone({ source: { ...inner, open: async () => { throw new Error('database or disk is full') } }, catalogue: () => catalogue, version: '1' })
+    expect(await phone.backup.trouble()).toBe('full')
+    await expect(phone.backup.setAside()).rejects.toThrow()
+    expect(existsSync(`${path}.aside`)).toBe(false)
   })
 
   it('notes when a file was last made', async () => {

@@ -14,7 +14,7 @@ jest.mock('./DemoButton', () => ({ DemoButton: () => null, useDemoSignIn: () => 
 jest.mock('../../phone', () => ({
   phone: {
     find: jest.fn(async () => null), start: jest.fn(), rest: jest.fn(async () => {}), erase: jest.fn(), backend: jest.fn(), info: {},
-    backup: { read: jest.fn(), load: jest.fn(async () => {}), setAside: jest.fn(async () => {}) },
+    backup: { read: jest.fn(), load: jest.fn(async () => {}), setAside: jest.fn(async () => true), trouble: jest.fn(async () => 'unreadable') },
   },
 }))
 const { phone } = require('../../phone')
@@ -62,6 +62,27 @@ it('with data that cannot be opened, a file takes its place only after the quest
   expect(phone.backup.load).toHaveBeenCalledTimes(1)
   expect(enterPhone).toHaveBeenCalledTimes(1)
 })
+
+it('says the old data was put aside when the load after that fails', async () => {
+  useAuthStore.setState({ phoneFailed: true })
+  phone.backup.load.mockRejectedValueOnce(new Error('disk is full'))
+  await render(<PhoneEntry onServer={() => {}} />)
+  await tap('Load a backup file')
+  await tap('Load')
+  await closed()
+  expect(screen.getByText('The file could not be loaded. The data that could not be opened is put aside on this phone, unchanged.')).toBeTruthy()
+  expect(screen.queryByText(/Nothing was changed/)).toBeNull()
+})
+
+it.each([['full', 'There is no room left on this phone. Free some space and try again.'], ['newer', 'The data on this phone could not be opened.'], [null, 'The data on this phone could not be opened.']])(
+  'data that is not opened for %s offers only another try', async (why, words) => {
+    phone.backup.trouble.mockResolvedValueOnce(why)
+    useAuthStore.setState({ phoneFailed: true })
+    await render(<PhoneEntry onServer={() => {}} />)
+    expect(screen.getByText(words)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Load a backup file' })).toBeNull()
+  })
 
 it('starts again only after the question, keeping the old file aside', async () => {
   useAuthStore.setState({ phoneFailed: true })

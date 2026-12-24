@@ -12,10 +12,10 @@ const REFUSED = {
   damaged: 'backup.damaged',
 } as const
 
-export type LoadFailure = (typeof REFUSED)[keyof typeof REFUSED] | 'backup.loadFailed'
+export type LoadFailure = (typeof REFUSED)[keyof typeof REFUSED] | 'backup.loadFailed' | 'backup.loadFailedAside'
 
 const failureOf = (error: unknown): LoadFailure =>
-  REFUSED[(error as { backupReason?: keyof typeof REFUSED } | null)?.backupReason as keyof typeof REFUSED] ?? 'backup.loadFailed'
+  (error as { putAside?: boolean } | null)?.putAside ? 'backup.loadFailedAside' : REFUSED[(error as { backupReason?: keyof typeof REFUSED } | null)?.backupReason as keyof typeof REFUSED] ?? 'backup.loadFailed'
 
 /** "48 workouts, 2 programs, from 2 March." */
 function contentsOf(t: Translate, { counts, exportedAt }: BackupPreview): string {

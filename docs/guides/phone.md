@@ -32,7 +32,7 @@ The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone bac
 - "Connect my own server" leaves the phone, keeping its data, once its question has closed, and Welcome opens "Welcome back"; only the person's own press goes to the sign-in.
 - The phone's own errors carry `response.phone`, so that nothing speaks of a server (`apiErrorMessage`, `starterPlanFailure`).
 - Saving, loading and deleting the data is `lib/backupFiles.ts`, null with the switch unset, and every row that would offer one is then absent. A sheet closes before what it confirmed runs, and before a file picker opens.
-- A database that cannot be opened gets "Load a backup file" and "Start again" on Welcome; both move the file to `lyftr-broken.db` first, unread.
+- A database that cannot be opened gets "Load a backup file" and "Start again" on Welcome; both move the file first, unread, into a folder of its own under `lyftr-aside/`. Nothing overwrites or removes it but "delete everything". A database that opens, a newer one and a full disk are never moved.
 - A sign-in's answer is dropped when the server's address changed while it was on its way (`stores/auth.ts`).
 
 ## Where the code goes

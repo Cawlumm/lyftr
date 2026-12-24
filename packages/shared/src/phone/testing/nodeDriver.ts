@@ -1,5 +1,5 @@
 import '../marker'
-import { existsSync, renameSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'fs'
 import type { DatabaseSync } from 'node:sqlite'
 import type { SqlSource, SqlValue } from '../driver'
 
@@ -37,12 +37,17 @@ export function nodeSource(path: string): SqlSource {
         close: async () => db.close(),
       }
     },
+    // As the app's side: a folder of its own for each, so none is ever written over.
     setAside: async () => {
-      if (existsSync(path)) renameSync(path, `${path}.aside`)
-      rmSync(`${path}-journal`, { force: true })
+      let n = 1
+      while (existsSync(`${path}.aside/${n}`)) n++
+      mkdirSync(`${path}.aside/${n}`, { recursive: true })
+      for (const [file, as] of [[path, 'db'], [`${path}-journal`, 'db-journal']]) {
+        if (existsSync(file)) renameSync(file, `${path}.aside/${n}/${as}`)
+      }
     },
     remove: async () => {
-      for (const file of [path, `${path}-journal`, copy, `${path}.aside`]) rmSync(file, { force: true })
+      for (const file of [path, `${path}-journal`, copy, `${path}.aside`]) rmSync(file, { force: true, recursive: true })
     },
   }
 }

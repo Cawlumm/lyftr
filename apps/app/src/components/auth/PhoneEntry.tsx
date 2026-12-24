@@ -29,8 +29,14 @@ export function PhoneEntry({ onServer }: { /** Opens the sign-in, pressed on the
   const inFlight = useRef(false)
   const demo = useDemoSignIn(login, setFailure)
 
-  // A database that cannot be opened: a file can take its place, or a new start.
-  const broken = !!backupFiles && (phoneFailed || failure?.key === 'auth.welcome.couldNotOpen')
+  // A database nothing can read: a file can take its place, or a new start. One that did not open
+  // for another reason (no room, a newer app's, a wait that ran out) only gets another try.
+  const failed = phoneFailed || failure?.key === 'auth.welcome.couldNotOpen'
+  const [trouble, setTrouble] = useState<string | null>(null)
+  useEffect(() => {
+    if (failed) void backupFiles?.trouble().then(setTrouble).catch(() => {})
+  }, [failed])
+  const broken = failed && trouble === 'unreadable'
   const files = useLoadBackup({ broken })
   const wantsFile = useRef(false)
   const [startingAgain, setStartingAgain] = useState(false)
@@ -63,7 +69,7 @@ export function PhoneEntry({ onServer }: { /** Opens the sign-in, pressed on the
     }
   }
   const busy = starting || demo.busy || files.busy
-  const shown = files.failure ? t(files.failure) : failure ? uiMessage(failure) : phoneFailed ? t('auth.welcome.couldNotOpen') : null
+  const shown = files.failure ? t(files.failure) : failure ? uiMessage(failure) : phoneFailed ? t(trouble === 'full' ? 'auth.welcome.noRoom' : 'auth.welcome.couldNotOpen') : null
 
   return (
     <View className="gap-1">

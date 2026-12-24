@@ -168,6 +168,19 @@ export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS,
     }, theList())
   })
 
+  /** Why the database does not open now; null when it does. */
+  const trouble = async (keep: (error: unknown) => void = () => {}) => {
+    try {
+      await store.read(createdAt)
+      return null
+    } catch (error) {
+      keep(error)
+      const cause = (error as PhoneDataError).cause
+      if (/disk is full|SQLITE_FULL|no space left/i.test(`${error} ${cause}`)) return 'full' as const
+      return error instanceof PhoneDataError ? error.reason : 'other' as const
+    }
+  }
+
   const backup: Phone['backup'] = {
     write,
     markSaved: () => held.write(async (tx) => { await present(tx); await tx.setMeta('last_backup_at', now().toISOString()) }),
@@ -191,7 +204,18 @@ export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS,
         workouts.drop()
       }
     },
-    setAside: () => { workouts.drop(); return store.setAside() },
+    trouble,
+    // Only a file nothing can read is moved. One that opens (after a wait that ran out, or a load
+    // that failed) stays; a newer app's, or one the disk had no room to upgrade, is refused.
+    setAside: async () => {
+      let found: unknown
+      const why = await trouble((error) => { found = error })
+      if (!why) return false
+      if (why !== 'unreadable') throw found
+      workouts.drop()
+      await store.setAside()
+      return true
+    },
   }
 
   return {

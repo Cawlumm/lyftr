@@ -72,14 +72,19 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
     }
   },
 
-  /** All or nothing. `broken` puts a database that cannot be opened aside first. */
+  trouble: () => device.backup.trouble(),
+
+  /** All or nothing. `broken` puts a database that cannot be opened aside first; a failure after
+   *  that says so (`putAside`), as something has changed. */
   load: async (preview: BackupPreview, { bringBackDeleted = false, broken = false } = {}): Promise<void> => {
     // A new database is a new person, under the same owner as the one in the database put aside.
-    if (broken) {
-      await device.backup.setAside()
-      await forgetKept()
+    const moved = broken && (await device.backup.setAside())
+    if (moved) await forgetKept()
+    try {
+      await device.backup.load(preview, { bringBackDeleted })
+    } catch (error) {
+      throw moved ? Object.assign(new Error('not loaded'), { putAside: true, cause: error }) : error
     }
-    await device.backup.load(preview, { bringBackDeleted })
     if (useAuthStore.getState().isAuthenticated) return reread()
     useAuthStore.setState({ phoneFailed: false })
     await useAuthStore.getState().enterPhone()
@@ -95,8 +100,7 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
 
   /** Puts a database that cannot be opened aside, and looks again. */
   startAgain: async (): Promise<void> => {
-    await device.backup.setAside()
-    await forgetKept()
+    if (await device.backup.setAside()) await forgetKept()
     await useAuthStore.getState().hydrate()
   },
 })

@@ -144,6 +144,7 @@
     "eraseFailed": "No ha funcionado. Inténtalo de nuevo.",
     "startAgain": "Empezar de nuevo",
     "startAgainTitle": "¿Empezar de nuevo?",
-    "startAgainMessage": "Empiezas sin nada. Los datos que no se pudieron abrir se apartan en este teléfono."
+    "startAgainMessage": "Empiezas sin nada. Los datos que no se pudieron abrir se apartan en este teléfono.",
+    "loadFailedAside": "No se pudo cargar el archivo. Los datos que no se pudieron abrir se han apartado en este teléfono, sin cambios."
   }
 }
