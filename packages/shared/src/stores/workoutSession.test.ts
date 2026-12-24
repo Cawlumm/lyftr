@@ -1,4 +1,4 @@
-import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY, PARKED_SESSIONS_KEY } from './workoutSession'
+import { createWorkoutSession, WORKOUT_SESSION_KEY, GYM_UI_KEY, PARKED_SESSIONS_KEY, REST_KEY } from './workoutSession'
 import type { SessionOwner } from '../types'
 import { utcOffsetMinutes } from '../utils/dateUtils'
 import { createMemoryStorage } from '../testing/memoryStorage'
@@ -184,6 +184,13 @@ describe('workoutSession rest after the app was killed', () => {
     const after = await relaunch(storage)
     expect(after.restEndsAt).toBe(Date.now() + 90_000)
     now.mockRestore()
+  })
+
+  it('keeps a length changed while it runs', async () => {
+    const { store, storage } = running()
+    store().adjustRest(15)
+    const after = await relaunch(storage)
+    expect(after).toMatchObject({ restEndsAt: store().restEndsAt, restDurationSec: 105 })
   })
 
   it('stays paused with the time it had left', async () => {
@@ -991,6 +998,20 @@ describe('a session belongs to the account that started it', () => {
     expect(t.store().session).toBeNull()
     expect(t.storage.dump()[WORKOUT_SESSION_KEY]).toBeUndefined()
     expect(parked(t.storage).map((s: any) => [s.name, s.owner])).toEqual([['Push', A]])
+  })
+
+  it('the rest does not cross to another account, nor come back to its own', async () => {
+    const t = owned()
+    await t.store().hydrate()
+    t.store().startSession('Push', ex)
+    t.store().startRest(90, 0, 0)
+    t.as(B)
+    await t.store().syncOwner()
+    expect(t.store().restEndsAt).toBeNull()
+    expect(t.storage.dump()[REST_KEY]).toBeUndefined()
+    t.as(A)
+    await t.store().syncOwner()
+    expect(t.store().restEndsAt).toBeNull()
   })
 
   it('the owner signing back in gets the workout back, sets and start time intact', async () => {
