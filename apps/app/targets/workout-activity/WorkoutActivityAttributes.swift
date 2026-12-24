@@ -52,6 +52,8 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
     public var figure: String?
     /// A demo, on only where the build asks for it: the figure moves between its two poses.
     public var movingFigure: Bool?
+    /// True in a build that leaves the draining rest line out (its own pictures need a still card).
+    public var noRestLine: Bool?
 
     public struct Face: Codable, Hashable {
       public var big: String

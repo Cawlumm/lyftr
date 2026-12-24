@@ -109,7 +109,7 @@ private struct Card {
   /// The running rest from its start to its end, for the bar that drains; nil when the two are
   /// not in that order.
   var restSpan: ClosedRange<Date>? {
-    guard let ends = restEnds, let starts = state.restStartsAt, starts < ends else { return nil }
+    guard state.noRestLine != true, let ends = restEnds, let starts = state.restStartsAt, starts < ends else { return nil }
     return starts...ends
   }
 

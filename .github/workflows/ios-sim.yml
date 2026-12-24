@@ -25,7 +25,7 @@ jobs:
   simulator:
     name: Simulator build and Live Activity pictures
     runs-on: macos-26
-    timeout-minutes: 130
+    timeout-minutes: 170
     env:
       # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only: the app starts a
       # made-up workout, so there is something to photograph without a server or an account.
@@ -33,6 +33,11 @@ jobs:
       EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER: 'http://localhost:3000'
       # The proof films the moving figure; no other build of this branch has it on (app.config.js).
       LYFTR_ACTIVITY_MOVING_FIGURE: '1'
+      # The draining rest line moves without a stop, and Maestro waits for a still screen: with it
+      # on, every step on a resting card took 30 to 150 s (runs 51631125382 and 51660574381) and the
+      # rests ran out before they were looked at. The build has it off; the proof's last step
+      # switches it on in the built app and pictures it.
+      LYFTR_ACTIVITY_REST_LINE: '0'
       MAESTRO_VERSION: '2.12.1'
       # Run 51631125382: "iOS driver not ready in time" on a slow runner took a flow and every check after it.
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'

@@ -27,6 +27,7 @@ public enum WorkoutActivityRemote {
   }
 
   static let movingFigure = Bundle.main.object(forInfoDictionaryKey: "LyftrActivityMovingFigure") as? Bool ?? false
+  static let restLine = Bundle.main.object(forInfoDictionaryKey: "LyftrActivityRestLine") as? Bool ?? true
   static let pressHaptic = Bundle.main.object(forInfoDictionaryKey: "LyftrActivityPressHaptic") as? Bool ?? false
 
   public static func press(kind: String, sessionId: String, renderSeq: Int) async {

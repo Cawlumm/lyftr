@@ -435,6 +435,41 @@ sheet 40-largest-text lifting resting
 xcrun simctl ui "$UDID" content_size large || true
 state 09-after-sheet
 
+# 8. The line that drains with the rest. This build was made without it (see the workflow); here
+# the switch is turned on in the built app, which is signed again to run locally and installed
+# over the old one. Then one 120 s rest on the locked screen, the app stopped, pictured four times
+# without Maestro: at once, 25 s on, 5 s after the end and 60 s after it. The line must be shorter
+# in the second and empty in the third, with nothing redrawing the card.
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+if /usr/libexec/PlistBuddy -c 'Set :LyftrActivityRestLine true' "$APP/Info.plist" \
+  && codesign --force --sign - --preserve-metadata=entitlements "$APP" \
+  && xcrun simctl install "$UDID" "$APP"; then
+  xcrun simctl launch "$UDID" "$BUNDLE_ID"
+  sleep 15
+  flow rest-line-open '- pressKey: home' '- pressKey: home' \
+    '- openLink: "lyftr://workouts/active?activity-sample=resting"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
+  xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
+  state 70-rest-line-app-stopped
+  ends="$(python3 -c 'import json,sys; print(int(((json.load(open(sys.argv[1])).get("rest") or {}).get("ends_at") or 0) // 1000))' "$OUT/state-70-rest-line-app-stopped/native/activity-snapshot.json" 2>/dev/null || echo 0)"
+  now="$(date +%s)"
+  if [ "${ends:-0}" -le $((now + 35)) ]; then
+    fail "rest line: too little of the rest left to picture it twice (ends $ends, now $now)"
+  else
+    shot 70-rest-line-1-first
+    echo "rest line: first picture $((ends - $(date +%s))) s before the end" | tee -a "$OUT/rest-end-timing.txt"
+    sleep 25
+    shot 70-rest-line-2-later
+    echo "rest line: second picture $((ends - $(date +%s))) s before the end" | tee -a "$OUT/rest-end-timing.txt"
+    sleep $((ends + 5 - $(date +%s)))
+    shot 70-rest-line-3-after-end
+    echo "rest line: third picture $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
+    sleep $((ends + 60 - $(date +%s)))
+    shot 70-rest-line-4-a-minute-after
+  fi
+else
+  fail "rest line: the switch could not be turned on in the built app"
+fi
+
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true
 ls -la "$OUT"

@@ -41,6 +41,9 @@ const BUILD_ARCHS = {
 //   LYFTR_TIME_SENSITIVE          the entitlement that lets the alert at the end of a rest through a
 //                                 Focus. Left out, the alert is an ordinary one and the build needs
 //                                 nothing from the provisioning profile.
+//   LYFTR_ACTIVITY_REST_LINE=0    takes the line that drains with the rest off the card. It moves
+//                                 without a stop, and a test driver that waits for a still screen
+//                                 then waits out its limit at every step (the simulator job).
 const on = (name) => process.env[name] === '1'
 
 module.exports = ({ config }) => {
@@ -53,6 +56,7 @@ module.exports = ({ config }) => {
         ...config.ios?.infoPlist,
         LyftrActivityPressHaptic: on('LYFTR_ACTIVITY_HAPTIC'),
         LyftrActivityMovingFigure: on('LYFTR_ACTIVITY_MOVING_FIGURE'),
+        LyftrActivityRestLine: process.env.LYFTR_ACTIVITY_REST_LINE !== '0',
       },
       entitlements: {
         ...config.ios?.entitlements,

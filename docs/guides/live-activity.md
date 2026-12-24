@@ -251,6 +251,13 @@ environment, all off unless the value is `1`.
 | `LYFTR_TIME_SENSITIVE` | adds the time-sensitive entitlement (above) |
 | `LYFTR_ACTIVITY_HAPTIC` | a vibration for each press on the card that was taken |
 | `LYFTR_ACTIVITY_MOVING_FIGURE` | the figure on the card moves between two poses |
+| `LYFTR_ACTIVITY_REST_LINE=0` | leaves the draining rest line out (on unless set to 0) |
+
+The rest line is the one thing on the card that moves without a stop. A test driver that waits
+for a still screen (Maestro, XCUITest) waits out its limit at every step while it is drawn: in
+the simulator job each step on a resting card took 30 to 150 s, and the rests had run out before
+they were looked at. So that job builds without the line and switches it on in the built app for
+its last step only.
 
 ## A vibration for a press (experiment)
 
