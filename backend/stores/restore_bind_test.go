@@ -113,3 +113,54 @@ func TestRestoreRefusesTwoExercisesWithOneID(t *testing.T) {
 		t.Errorf("%+v", res.Refusals)
 	}
 }
+
+// holdOwnCopies fills an account with the same three workouts and programs under its own uids.
+func holdOwnCopies(t *testing.T, conn *sql.DB, uid int64) {
+	t.Helper()
+	mustExec(t, conn, `INSERT INTO workouts (user_id, name, started_at) SELECT ?, value, '2026-01-0' || (key + 1) || ' 10:00:00 +0000 UTC'
+		FROM json_each('["W1","W2","W3"]')`, uid)
+	mustExec(t, conn, `INSERT INTO programs (user_id, name, created_at) SELECT ?, value, '2026-03-01 09:00:00'
+		FROM json_each('["P1","P2"]')`, uid)
+}
+
+// A row added from an older file keeps the id it can be told by after it is edited here.
+func TestRestoreRemembersARowAddedFromAnOlderFile(t *testing.T) {
+	src, a := bulkWorkouts(t, "W1", "W2", "W3")
+	mustExec(t, src, `INSERT INTO food_logs (user_id, name, calories, logged_on, logged_at, meal) VALUES (?, 'Egg', 90, '2026-03-02', '2026-03-02 12:00:00 +0000 UTC', 'lunch')`, a)
+	file := old(t, exportBytes(t, src, a))
+	for _, tc := range []struct{ name, edit string }{
+		{"retimed", `UPDATE workouts SET started_at = '2026-05-01 10:00:00 +0000 UTC' WHERE name = 'W2';
+			UPDATE food_logs SET logged_at = '2026-03-02 13:00:00 +0000 UTC'`},
+		{"renamed and edited", `UPDATE workouts SET name = 'Other', notes = 'more' WHERE name = 'W2';
+			UPDATE food_logs SET logged_at = '2026-03-02 13:00:00 +0000 UTC', name = 'Eggs'`},
+	} {
+		conn, uid := freshServer(t)
+		restore(t, conn, uid, file)
+		mustExec(t, conn, tc.edit)
+		assertNothingAdded(t, conn, uid, tc.name, file)
+		mustExec(t, conn, `DELETE FROM workouts WHERE name IN ('W2', 'Other')`)
+		mustExec(t, conn, `DELETE FROM food_logs`)
+		assertNothingAdded(t, conn, uid, tc.name+", then deleted", file)
+	}
+}
+
+// B was restored from A's older file, so B's uids are the ids C already knows as derived ones.
+func TestRestoreRaisesADerivedIDThatAFileCarries(t *testing.T) {
+	a, ua := bulkWorkouts(t, "W1", "W2", "W3")
+	mustExec(t, a, `INSERT INTO programs (user_id, name, created_at) SELECT ?, value, '2026-03-01 09:00:00'
+		FROM json_each('["P1","P2"]')`, ua)
+	oldFile := old(t, exportBytes(t, a, ua))
+	b, ub := freshServer(t)
+	restore(t, b, ub, oldFile)
+	newB := exportBytes(t, b, ub)
+
+	conn, uid := freshServer(t)
+	holdOwnCopies(t, conn, uid)
+	for _, file := range [][]byte{oldFile, newB} {
+		assertNothingAdded(t, conn, uid, "same content", file)
+	}
+	mustExec(t, conn, `UPDATE workouts SET name = 'Other', notes = 'more' WHERE name = 'W3'`)
+	mustExec(t, conn, `DELETE FROM workouts WHERE name = 'W2'`)
+	mustExec(t, conn, `DELETE FROM programs WHERE name = 'P2'`)
+	assertNothingAdded(t, conn, uid, "after edit and deletes", newB)
+}

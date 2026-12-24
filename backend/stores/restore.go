@@ -570,8 +570,10 @@ func (r *restorer) merge(m merging, rows []*fileRow) error {
 	defer keepOld.Close()
 	// What a file row was matched by is remembered, so that deleting the held row here and
 	// sending the file again does not bring it back.
-	alias, err := r.tx.Prepare(`INSERT OR IGNORE INTO restore_aliases (user_id, alias, derived, uid)
-		SELECT user_id, ?, ?, uid FROM ` + m.kind + ` WHERE id = ?`)
+	// An id first met as a derived one and now carried by a file names the row by itself.
+	alias, err := r.tx.Prepare(`INSERT INTO restore_aliases (user_id, alias, derived, uid)
+		SELECT user_id, ?, ?, uid FROM ` + m.kind + ` WHERE id = ?
+		ON CONFLICT DO UPDATE SET derived = min(derived, excluded.derived)`)
 	if err != nil {
 		return err
 	}
@@ -757,6 +759,14 @@ func (r *restorer) merge(m merging, rows []*fileRow) error {
 		}
 		if _, err := keepOld.Exec(row.derived, id); err != nil {
 			return err
+		}
+		// The ids beside the one it is written under, to know it by once edited here.
+		for _, key := range row.ids {
+			if key != uid {
+				if _, err := alias.Exec(key, false, id); err != nil {
+					return err
+				}
+			}
 		}
 		for _, key := range append(row.ids, uid) {
 			h.ids[key] = id
