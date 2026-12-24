@@ -13,7 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import {
-  apiErrorMessage,
+  apiErrorMessage, useAsyncAction,
   customExercisePhotos,
   customExercises,
   uiMessage,
@@ -197,6 +197,16 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const start = useStartWithExercise(exercise)
   const addable = !!serverInfo?.program_edits && !!exercise && !exercise.archived
   const due = useDueDay(addable && !session, Number(exerciseId))
+  const adding = useAsyncAction(async (target: Due) => {
+    const name = dayLabel(target.day, target.day.order_index)
+    const undo = await due.add(target)
+    setToast({
+      variant: 'success',
+      title: t('exercises.detail.added', { day: name }),
+      action: { label: t('common.undo'), onPress: () => { setToast(null); void undo().catch((err) => setToast({ variant: 'error', title: apiErrorMessage(err, t('exercises.detail.addFailed')) })) } },
+    })
+  }, t('exercises.detail.addFailed'))
+  useEffect(() => { if (adding.failureKey) setToast({ variant: 'error', title: adding.error }) }, [adding.failureKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const mergedInto = exercise?.merged_into_id
   const [target, setTarget] = useState('')
@@ -350,23 +360,10 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   const editPath = `${detailPath(exercise.id)}/edit`
   const openEdit = () => router.push(editPath as unknown as Href)
 
-  const addTo = async (target: Due) => {
-    const name = dayLabel(target.day, target.day.order_index)
-    try {
-      const undo = await due.add(target)
-      setToast({
-        variant: 'success',
-        title: t('exercises.detail.added', { day: name }),
-        action: { label: t('common.undo'), onPress: () => { setToast(null); void undo().catch((err) => setToast({ variant: 'error', title: apiErrorMessage(err, t('exercises.detail.addFailed')) })) } },
-      })
-    } catch (err) {
-      setToast({ variant: 'error', title: apiErrorMessage(err, t('exercises.detail.addFailed')) })
-    }
-  }
   // The pinned button: the running workout first, then the day that is up next, else a workout of its own.
   const toDue = !start.running ? due.due : null
   const primary = exercise.merged_into_id ? null : toDue
-    ? { title: t('exercises.detail.addTo', { day: due.name }), icon: Plus, run: () => { void addTo(toDue) } }
+    ? { title: t('exercises.detail.addTo', { day: due.name }), icon: Plus, run: () => { void adding.run(toDue) } }
     : { title: t(start.labelKey), icon: start.icon, run: start.run }
   // A catalog exercise's tracking type is changed here (a custom one's is in its form). Not offered
   // by a server that does not send it: it has no endpoint to save to.
@@ -427,7 +424,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
         />
       ) : null}
       {picking ? (
-        <ProgramPicker title={t('exercises.detail.addToProgram')} onClose={() => setPicking(false)} onSelect={(program, day) => { setPicking(false); void addTo({ program, day }) }} />
+        <ProgramPicker title={t('exercises.detail.addToProgram')} onClose={() => setPicking(false)} onSelect={(program, day) => { setPicking(false); void adding.run({ program, day }) }} />
       ) : null}
       {showActions ? (
         <>
@@ -543,7 +540,7 @@ export function ExerciseDetailScreen({ backFallback }: { backFallback: Href }) {
   // The button that is pinned waits only to know what it is called; its room is held meanwhile.
   const action = primary ? (
     <View className="min-h-[52px]">
-      {due.ready || start.running ? <Button title={primary.title} icon={primary.icon} onPress={primary.run} /> : null}
+      {due.ready || start.running ? <Button title={primary.title} icon={primary.icon} onPress={primary.run} loading={adding.busy} /> : null}
     </View>
   ) : null
   const history = (arrange: (top: React.ReactNode, rest: React.ReactNode) => React.ReactNode) => (

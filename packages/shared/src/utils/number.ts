@@ -58,10 +58,10 @@ export function setStep(
 // The toFixed(1) is what keeps repeated steps exact (183.6 + 0.1 is 183.7, not
 // 183.70000000000002) — and it's also the floor on how fine a step can be: 0.1 is
 // the smallest one this can express, which is why BODYWEIGHT_STEP stops there.
-export function clampStep(base: number, delta: number, opts: { min?: number; max?: number } = {}): number {
-  const { min = 0, max = Infinity } = opts
+export function clampStep(base: number, delta: number, opts: { min?: number; max?: number; decimals?: number } = {}): number {
+  const { min = 0, max = Infinity, decimals = 1 } = opts
   const b = Number.isFinite(base) ? base : 0
-  return Math.min(max, Math.max(min, +(b + delta).toFixed(1)))
+  return Math.min(max, Math.max(min, +(b + delta).toFixed(decimals)))
 }
 
 // Clamp a freely-typed numeric string to a lower bound (validation for inputs that

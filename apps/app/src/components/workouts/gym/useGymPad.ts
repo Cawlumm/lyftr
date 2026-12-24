@@ -40,7 +40,7 @@ function fieldAt(id: string, t: TFunction, focus?: Focus): PadField | undefined 
   if (field === 'duration' && set.timer_started_at != null) return undefined
   const rule = field === 'weight' ? numberRule('weight', { unit, equipment: row.exercise.equipment })
     : field === 'reps' ? numberRule('reps')
-      : field === 'distance' ? { mode: 'decimal' as const, max: 1000 }
+      : field === 'distance' ? numberRule('distance', { unit })
         : { mode: 'clock' as const, max: 86400 }
   const value = field === 'duration' ? (set.duration ? String(set.duration) : '')
     : valueText(field, { weight: displayWeight(set.actual_weight, unit), reps: set.actual_reps, distance: set.distance }, unit)

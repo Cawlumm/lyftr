@@ -497,6 +497,8 @@ export interface ActiveSession {
   client_id?: string
   /** Who started it: the same pair the outboxes key on. Absent on sessions saved by an older build; the first signed-in account claims those. */
   owner?: SessionOwner
+  /** When the person last said to go on with a workout left open (epoch ms); never sent. */
+  resumed_at?: number
 }
 
 export interface SessionOwner {

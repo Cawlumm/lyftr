@@ -42,7 +42,8 @@ export function LogPast() {
   const [programs, setPrograms] = useState<Program[]>([])
   const [recent, setRecent] = useState<Workout[]>([])
   const [picking, setPicking] = useState<'program' | 'exercises' | null>(null)
-  // One id for each thing picked: the same pick again after a lost answer saves nothing twice.
+  // One id for each thing sent: the same again after a lost answer saves nothing twice, and any edit
+  // is another thing, or the server would answer with the first version (failing-requests.md).
   const ids = useRef(new Map<string, string>())
 
   useEffect(() => {
@@ -54,11 +55,8 @@ export function LogPast() {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
 
-  const save = useAsyncAction(async (key: string, source: Source) => {
-    const id = ids.current.get(key) ?? uuidV4()
-    ids.current.set(key, id)
-    const made = await client.workoutAPI.create({
-      client_id: id,
+  const save = useAsyncAction(async (source: Source) => {
+    const body = {
       name: source.name,
       notes: '',
       duration: Math.round(Number(minutes) || 0) * 60,
@@ -70,7 +68,11 @@ export function LogPast() {
         superset_group: ex.superset_group ?? null,
         sets: ex.sets.map((s, i) => ({ set_number: i + 1, reps: s.target_reps, weight: s.target_weight, duration: s.target_duration ?? 0, distance: s.target_distance ?? 0 })),
       })),
-    })
+    }
+    const sent = JSON.stringify(body)
+    const id = ids.current.get(sent) ?? uuidV4()
+    ids.current.set(sent, id)
+    const made = await client.workoutAPI.create({ ...body, client_id: id })
     router.replace(`/workouts/${made.id}` as Href)
   }, t('workouts.form.createFailed'))
 
@@ -85,7 +87,7 @@ export function LogPast() {
         sets: sets.map((s, i) => ({ key: `${i}`, set_number: i + 1, target_reps: s.reps, target_weight: s.weight, target_duration: s.duration, target_distance: s.distance })),
       }
     })
-    void save.run(`x${exercises.map((e) => e.id).join()}`, { name: defaultWorkoutName(dayToLocalDate(day)), exercises: rows })
+    void save.run({ name: defaultWorkoutName(dayToLocalDate(day)), exercises: rows })
   }
 
   const next = nextPlannedDay(programs, [])
@@ -97,7 +99,7 @@ export function LogPast() {
       key={key}
       accessibilityRole="button"
       disabled={save.busy}
-      onPress={() => { void save.run(key, source) }}
+      onPress={() => { void save.run(source) }}
       className={`min-h-[68px] flex-row items-center gap-2 border-b border-surface-border py-1 active:opacity-60 ${interactive('hover:opacity-80', { inset: true })}`}
     >
       <View className="min-w-0 flex-1">
@@ -147,7 +149,7 @@ export function LogPast() {
         <ProgramPicker
           title={t('workouts.past.programDay')}
           onClose={closePicker}
-          onSelect={(_program, picked) => { closePicker(); void save.run(`d${picked.id}`, fromDay(picked, dayLabel(picked, picked.order_index))) }}
+          onSelect={(_program, picked) => { closePicker(); void save.run(fromDay(picked, dayLabel(picked, picked.order_index))) }}
         />
       ) : null}
       {picking === 'exercises' ? <ExercisePicker selectedIds={[]} onSelect={(e) => chosen([e])} onSelectMany={chosen} onClose={closePicker} /> : null}

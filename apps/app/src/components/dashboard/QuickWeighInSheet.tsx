@@ -48,6 +48,7 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
   const value = weight.text
   const setValue = weight.type
   const fillWeight = weight.fill
+  const offerWeight = weight.offer
   const [date, setDate] = useState(todayStr())
   const [notes, setNotes] = useState('')
   const [extras, setExtras] = useState({ date: false, note: false })
@@ -63,7 +64,7 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
     if (!open) return
     // From the stored weight where there is one: the number shown changes with the unit.
     if (lastLog) fillWeight(lastLog.weight)
-    else setValue(lastValue && lastValue > 0 ? String(lastValue) : '')
+    else weight.clear(lastValue && lastValue > 0 ? String(lastValue) : '')
     setDate(todayStr())
     setNotes('')
     setExtras({ date: false, note: false })
@@ -76,7 +77,12 @@ export function QuickWeighInSheet({ open, lastValue, lastLog, recent, startTypin
     // Not on a change of unit: that converts what is in the box (useWeightEntry), and must not
     // put the last weigh-in back over it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lastLog?.weight])
+  }, [open])
+  // A last weigh-in that comes while the sheet is open fills the box, never over a typed number.
+  useEffect(() => {
+    if (open && lastLog) offerWeight(lastLog.weight)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastLog?.weight])
 
   const done = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})

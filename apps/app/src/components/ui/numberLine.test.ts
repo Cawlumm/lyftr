@@ -29,9 +29,22 @@ describe('number line rules', () => {
   })
 
   it('reads typed digits as a clock', () => {
-    expect(type(['2', '0', '0'], 'clock')).toBe('120')
+    // The digits are kept as typed; pad.ts turns them into seconds.
+    expect(type(['9', '0', '5'], 'clock')).toBe('905')
     expect(type(['1', '3', '0', 'del'], 'clock')).toBe('13')
     expect(showValue('120', 'clock')).toBe('2:00')
+  })
+
+  it('keeps two decimals for a distance and for servings, with either sign', () => {
+    const distance = numberRule('distance', { unit: 'kg' })
+    expect(distance.decimals).toBe(2)
+    for (const sign of ['.', ',']) {
+      expect(['5', sign, '2', '5', '7'].reduce((v, k, i) => typeKey(v, k, i === 0, 'decimal', distance.decimals), '')).toBe('5.25')
+    }
+    expect(numberRule('servings').decimals).toBe(2)
+    expect(showValue('5.25', 'decimal', false, 2)).toBe('5.25')
+    expect(stepValue('5.25', 1, distance)).toBe('5.35')
+    expect(stepValue('1.25', 1, numberRule('servings'))).toBe('1.75')
   })
 
   it('shows the separator the person reads', async () => {

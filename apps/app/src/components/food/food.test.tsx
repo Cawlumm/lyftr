@@ -133,6 +133,20 @@ it('an empty meal offers itself as yesterday, in one tap, with Undo over all of 
   expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
 })
 
+it('a meal copied to today is written once, however often it is tapped', async () => {
+  jest.spyOn(client.foodAPI, 'list').mockImplementation(async (params: any) => (params?.date === todayStr() ? [] : [written('Oats', 420)]))
+  // No answer yet.
+  jest.spyOn(client.foodAPI, 'log').mockImplementation(() => new Promise(() => {}))
+  await render(<FoodDay />)
+  await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }))
+  await fireEvent.press(await screen.findByRole('button', { name: 'Breakfast, 420 kcal, Oats' }))
+  const copy = () => screen.getByRole('button', { name: 'Copy Breakfast to today' })
+  await fireEvent.press(copy())
+  await fireEvent.press(copy())
+  expect(client.foodAPI.log).toHaveBeenCalledTimes(1)
+  expect(copy().props.accessibilityState).toMatchObject({ disabled: true })
+})
+
 it('over the target is a word', async () => {
   jest.spyOn(client.foodAPI, 'list').mockResolvedValue([{ ...food('Cake', 2120), id: 3, logged_at: new Date().toISOString(), logged_on: todayStr() }])
   await render(<FoodDay />)

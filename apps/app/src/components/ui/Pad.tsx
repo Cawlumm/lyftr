@@ -33,7 +33,7 @@ export const NO_KEYBOARD = { inputMode: 'none' } as const
 
 /** The text typed into this number, null while its own value stands. */
 export function usePadText(pad: Pad | null | undefined, id: string | undefined, value: string): string | null {
-  return usePadState(pad, (s) => (id != null && s.at === id ? typedNow(s.text, value) : null))
+  return usePadState(pad, (s) => (id != null && s.at === id ? typedNow(s, value) : null))
 }
 
 /** A keyboard to type on and a screen reader both get an ordinary field, without our keys. */

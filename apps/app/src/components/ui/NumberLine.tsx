@@ -79,7 +79,7 @@ export function NumberLine({ rule, value, onChange, name, unit, pad, id = name, 
   // What was typed, until something else changes the number.
   const typed = usePadText(pad, id, value)
   const shownUnit = locked ? '' : unit
-  const read = showValue(value, rule.mode, rule.fixed)
+  const read = showValue(value, rule.mode, rule.fixed, rule.decimals)
   // A time keeps the digits typed and shows them as a clock, never as its seconds.
   const clock = rule.mode === 'clock'
   const [time, typeTime] = useDurationText(clock ? Math.round(Number(value)) || 0 : 0, (seconds) => {

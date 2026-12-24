@@ -198,6 +198,8 @@ export interface WorkoutSessionStore {
   startSetTimer: (exIdx: number, setIdx: number) => void
   stopSetTimer: (exIdx: number, setIdx: number) => void
   updateExerciseNotes: (exIdx: number, notes: string) => void
+  /** The person goes on with a workout that was offered an earlier end (leftOpenEnd). */
+  keepGoing: () => void
   // A tracking type changed on the exercise's page: every row of that exercise in the running
   // session takes it, so the inputs follow. Logged values stay; a stopwatch on a set that no
   // longer has a time field is dropped, since nothing could stop it.
@@ -673,6 +675,14 @@ export function createWorkoutSession(storage: StorageAdapter, deps: WorkoutSessi
       })
       if (!changed) return
       const updated = { ...session, exercises }
+      saveLocal(updated)
+      set({ session: updated })
+    },
+
+    keepGoing: () => {
+      const session = get().session
+      if (!session) return
+      const updated = { ...session, resumed_at: Date.now() }
       saveLocal(updated)
       set({ session: updated })
     },

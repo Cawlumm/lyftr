@@ -144,6 +144,7 @@ export function FoodDay() {
     setDay(today)
   }, t('common.saveFailed'))
 
+  const copying = copy.busy || copyDay.busy
   const entries = answered ? logs : []
   const counted = [
     ...entries,
@@ -170,7 +171,7 @@ export function FoodDay() {
     const like = yesterday.filter((f) => f.meal === meal)
     const foods = like.length ? like : meal === now && often ? [often] : []
     if (!foods.length) return null
-    return { names: foods.map((f) => f.name), kcal: kcalOf(foods), busy: copy.busy, run: () => { void copy.run(foods, meal, today) } }
+    return { names: foods.map((f) => f.name), kcal: kcalOf(foods), busy: copying, run: () => { void copy.run(foods, meal, today) } }
   }
 
   const nothingYet = isToday && answered && !counted.length && !pending.length && !usual.length && !yesterday.length
@@ -258,12 +259,13 @@ export function FoodDay() {
             onAdd={() => add(m)}
             onEntry={openEntry}
             onPending={openPending}
+            copying={copying}
             onCopy={isToday ? undefined : () => { void copy.run(mine.map(portionOf), m, today) }}
           />
         )
       })}
       {!isToday && entries.length ? (
-        <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} onPress={() => { void copyDay.run() }} />
+        <Button variant="ghost" icon={Copy} title={t('food.day.copyDay')} loading={copyDay.busy} disabled={copying} onPress={() => { void copyDay.run() }} />
       ) : null}
       {nothingYet ? <Button variant="ghost" title={t('food.day.setTargets')} onPress={() => setTargets(true)} /> : null}
     </View>

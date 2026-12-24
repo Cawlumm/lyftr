@@ -88,6 +88,17 @@ it('logs a past workout from the planned day in one tap, in pounds, and opens it
   expect(mockRouter.replace).toHaveBeenCalledWith('/workouts/50')
 })
 
+it('a past workout changed after a lost answer is sent under a new id', async () => {
+  const create = jest.spyOn(client.workoutAPI, 'create').mockRejectedValue(new Error('offline'))
+  await render(<LogPast />)
+  await press(/^Push, as planned/)
+  await press('Increase Duration')
+  await press(/^Push, as planned/)
+  const [first, again] = create.mock.calls.map((c) => c[0])
+  expect(again.duration).not.toBe(first.duration)
+  expect(again.client_id).not.toBe(first.client_id)
+})
+
 it('logs a past workout as last time, without its warm-ups', async () => {
   const create = jest.spyOn(client.workoutAPI, 'create').mockResolvedValue({ id: 51 } as never)
   await render(<LogPast />)

@@ -1,4 +1,5 @@
 import type { ViewInstance } from 'react-native'
+import { durationDigitsToSeconds } from '@lyftr/shared'
 import { createStore } from 'zustand/vanilla'
 import { typeKey, type NumberRule } from './numberLine'
 
@@ -7,7 +8,7 @@ import { typeKey, type NumberRule } from './numberLine'
 
 export interface PadField {
   /** How it is typed and where it stops. */
-  rule: Pick<NumberRule, 'mode' | 'max'>
+  rule: Pick<NumberRule, 'mode' | 'max' | 'decimals'>
   /** As numberLine keeps it: canonical, '' when there is no number. */
   value: string
   /** Return false to refuse. */
@@ -25,6 +26,8 @@ export interface PadState {
   at: string | null
   /** What was typed since; null while the field's own value still stands, and the next key replaces it. */
   text: string | null
+  /** The number that text made, as the field was given it (for a time, seconds from the digits). */
+  of?: number
 }
 
 export interface PadSource {
@@ -35,8 +38,8 @@ export interface PadSource {
 
 /** What was typed, while it is still the field's number: a unit converted under it, or a value
  *  set from elsewhere, wins over the typed text. */
-export const typedNow = (text: string | null, value: string): string | null =>
-  text != null && Number(text) === Number(value) ? text : null
+export const typedNow = ({ text, of }: Pick<PadState, 'text' | 'of'>, value: string): string | null =>
+  text != null && of === Number(value) ? text : null
 
 export function createPad(source: PadSource) {
   const store = createStore<PadState>(() => ({ at: null, text: null }))
@@ -76,17 +79,21 @@ export function createPad(source: PadSource) {
       const at = field()
       if (!at) return
       // Read from the store, never from a render: two thumbs are faster than one.
-      const text = typedNow(store.getState().text, at.value)
-      const next = typeKey(text ?? at.value, key, text == null, at.rule.mode)
-      if (Number(next) > at.rule.max || at.set(next) === false) return
-      before = { text, value: text ?? at.value }
-      store.setState({ text: next })
+      const text = typedNow(store.getState(), at.value)
+      const { mode, decimals, max } = at.rule
+      const next = typeKey(text ?? at.value, key, text == null, mode, decimals)
+      // A time's digits are turned into seconds here, once, and never back.
+      const number = mode === 'clock' ? String(durationDigitsToSeconds(next)) : next
+      const was = mode === 'clock' ? at.value : text ?? at.value
+      if (Number(number) > max || at.set(number) === false) return
+      before = { text, value: was }
+      store.setState({ text: next, of: Number(number) })
     },
     undoKey: () => {
       const at = field()
       if (!at || !before) return
       at.set(before.value)
-      store.setState({ text: before.text })
+      store.setState({ text: before.text, of: Number(before.value) })
       before = null
     },
     nextName: (): string | undefined => {

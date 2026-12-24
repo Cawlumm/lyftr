@@ -105,3 +105,17 @@ it('the list types on the same pad with the same walk', async () => {
   await fireEvent.press(main())
   expect(first()).toMatchObject({ actual_weight: 205, actual_reps: 5, completed: true })
 })
+
+it('a time is typed as h mm ss: 905 is 9:05', async () => {
+  await open('time', { actual_reps: 0, actual_weight: 0, duration: 0 }, 'body only')
+  await typeOnPad(number('duration'), '905')
+  expect(first().duration).toBe(545)
+  expect(reads(number('duration'))).toBe('9:05')
+})
+
+it('a distance takes two decimals: 5.25', async () => {
+  await open('distance_time', { actual_reps: 0, actual_weight: 0, distance: 0 }, 'body only')
+  await typeOnPad(number('distance'), '5.25')
+  expect(reads(number('distance'))).toBe('5.25')
+  expect(first().distance).toBeCloseTo(8449.056)
+})

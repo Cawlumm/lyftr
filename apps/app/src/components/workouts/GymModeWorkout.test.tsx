@@ -359,6 +359,16 @@ describe('a workout left open', () => {
     expect(spy).toHaveBeenCalledWith(undefined)
   })
 
+  it('forgets the old end once the person goes on', async () => {
+    stale(true)
+    const spy = await finish()
+    await fireEvent.press(screen.getByText('Go on training'))
+    await act(async () => { jest.advanceTimersByTime(SHEET_CLOSE_MAX_MS) })
+    await fireEvent.press(screen.getByLabelText('Finish'))
+    expect(screen.queryByTestId('finish-left-open')).toBeNull()
+    expect(spy).toHaveBeenCalledWith(undefined)
+  })
+
   it('says nothing of it for a workout still going', async () => {
     await finish()
     expect(screen.queryByTestId('finish-left-open')).toBeNull()

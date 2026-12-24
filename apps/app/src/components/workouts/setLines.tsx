@@ -12,7 +12,6 @@ import type { ScreenPad } from '../ui/Pad'
 // changes how a number reads and never what it weighs.
 
 const TIME_RULE: NumberRule = { step: 5, min: 0, max: 86400, mode: 'clock' }
-const DISTANCE_RULE: NumberRule = { step: 0.1, min: 0, max: 620, mode: 'decimal' }
 
 export type Line = 'weight' | 'reps' | 'duration' | 'distance'
 export const LINES: readonly Line[] = ['weight', 'distance', 'reps', 'duration']
@@ -58,7 +57,7 @@ export function SetLine({ line, value, onChange, unit, equipment, locked, pad }:
 }) {
   const { t } = useTranslation()
   const rule = line === 'weight' ? numberRule('weight', { unit, equipment })
-    : line === 'distance' ? { ...DISTANCE_RULE, max: unit === 'kg' ? 1000 : DISTANCE_RULE.max }
+    : line === 'distance' ? numberRule('distance', { unit })
       : line === 'reps' ? numberRule('reps') : TIME_RULE
   const words = {
     weight: [t('common.weightName'), weightShort(unit)],

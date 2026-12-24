@@ -144,8 +144,8 @@ export default function Weight() {
 
   // The number on the page starts at the last one, and stays as nudged.
   const weight = useWeightEntry(unit)
-  const { fill } = weight
-  useEffect(() => { if (latest) fill(latest.weight) }, [latest?.id, latest?.weight, fill]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { fill, offer, settle } = weight
+  useEffect(() => { if (latest) offer(latest.weight) }, [latest?.id, latest?.weight, offer]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [rejected, setRejected] = useState<number | null>(null)
   const [asking, setAsking] = useState(false)
@@ -172,12 +172,14 @@ export default function Weight() {
     const result = await saveWeightLog({ weight: weight.toLbs(), notes, day, replaces: refused?.client_id })
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
     if (result.status !== 'saved') setQueuedToast(true)
+    settle()
     setRefused(null)
     setAsking(false)
     refreshAll()
   }, t('weight.log.failed'))
   const replace = useAsyncAction(async (first: WeightLog) => {
     await replaceWeighIn(first, weight.toLbs(), '')
+    settle()
     setAsking(false)
     refreshAll()
   }, t('weight.log.failed'))

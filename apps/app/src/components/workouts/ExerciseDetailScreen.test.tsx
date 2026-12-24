@@ -322,6 +322,20 @@ describe('ExerciseDetailScreen pinned button', () => {
   })
 })
 
+describe('ExerciseDetailScreen add to the next day', () => {
+  it('adds once, however often it is tapped', async () => {
+    mockInfo = { exercise_history: true, program_edits: true }
+    const day = { id: 2, name: 'Push A', is_rest_day: false, order_index: 0, exercises: [{ id: 90, exercise_id: 1, sets: [] }] }
+    jest.spyOn(client.programAPI, 'list').mockResolvedValue([{ id: 1, name: 'PPL', current_day_index: 0, days: [day] }] as never)
+    const add = jest.spyOn(client.programAPI, 'addExercises').mockReturnValue(new Promise(() => {}) as never)
+    await load(base)
+    const button = await screen.findByRole('button', { name: 'Add to Push A' })
+    await fireEvent.press(button)
+    await fireEvent.press(button)
+    expect(add).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('ExerciseDetailScreen photo', () => {
   const staged = { uri: 'file:///p.jpg', name: 'photo.jpg', type: 'image/jpeg' as const }
   const openMenu = async () => fireEvent.press(screen.getByRole('button', { name: 'Exercise actions' }))

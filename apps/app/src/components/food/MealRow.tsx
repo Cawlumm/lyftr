@@ -35,10 +35,12 @@ interface Props {
   onPending: (clientId: string) => void
   /** Another day's meal, written on today too. */
   onCopy?: () => void
+  /** A copy is being written: nothing takes a second one. */
+  copying?: boolean
 }
 
 // One meal, once: its thing, its name, what was in it and its calories. It opens where it stands.
-export function MealRow({ meal, entries, pending, kcal, open, small, again, onToggle, onAdd, onEntry, onPending, onCopy }: Props) {
+export function MealRow({ meal, entries, pending, kcal, open, small, again, onToggle, onAdd, onEntry, onPending, onCopy, copying }: Props) {
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
   const name = mealLabel(meal)
@@ -58,10 +60,10 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
       <View className="min-w-0 flex-1">{children}</View>
     </View>
   )
-  const link = (label: string, icon: typeof Plus, onPress: () => void, spoken?: string) => {
+  const link = (label: string, icon: typeof Plus, onPress: () => void, spoken?: string, busy = false) => {
     const Glyph = icon
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} className={`min-h-11 flex-row items-center gap-1.5 rounded-xl ${PRESS.control} ${interactive('hover:opacity-70')}`}>
+      <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress} className={`min-h-11 flex-row items-center gap-1.5 rounded-xl ${busy ? 'opacity-40' : ''} ${PRESS.control} ${interactive('hover:opacity-70', { disabled: busy })}`}>
         <Glyph size={18} color={colors.teal} />
         <AppText variant="bodySemibold" style={{ color: colors.teal }}>{label}</AppText>
       </Pressable>
@@ -130,7 +132,7 @@ export function MealRow({ meal, entries, pending, kcal, open, small, again, onTo
           ))}
           <View className="flex-row flex-wrap gap-x-5">
             {link(t('food.day.addMore'), Plus, onAdd, t(`food.day.addMoreTo.${meal}`))}
-            {onCopy && entries.length ? link(t('food.day.copyToToday'), Copy, onCopy, t(`food.day.copyMeal.${meal}`)) : null}
+            {onCopy && entries.length ? link(t('food.day.copyToToday'), Copy, onCopy, t(`food.day.copyMeal.${meal}`), copying) : null}
           </View>
         </>,
       ) : null}

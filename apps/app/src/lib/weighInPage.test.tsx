@@ -75,3 +75,20 @@ it('a second weigh-in of a day: the first can be kept, and then nothing is saved
   expect(save).not.toHaveBeenCalled()
   expect(useLogOutbox.getState().entries).toHaveLength(0)
 })
+
+it('a last weigh-in that arrives late leaves what was typed', async () => {
+  const sheet = (lastLog?: never) => <QuickWeighInSheet open lastValue={lastLog ? 180 : null} lastLog={lastLog} onClose={jest.fn()} onSuccess={jest.fn()} onQueued={jest.fn()} />
+  const view = await render(sheet())
+  for (const key of ['1', '7', '2']) await fireEvent.press(screen.getByRole('button', { name: key }))
+  await view.rerender(sheet({ id: 3, weight: 180, logged_at: '2026-04-25T10:00:00Z', logged_on: '2026-04-25' } as never))
+  expect(screen.getByLabelText('weight, lb').props.accessibilityValue.text).toBe('172')
+})
+
+it('the page keeps a number being typed when the last weigh-in changes', async () => {
+  await render(<Weight />)
+  await act(async () => {})
+  await fireEvent.press(screen.getByLabelText(/^weight, .*Type it$/))
+  for (const key of ['1', '7', '2']) await fireEvent.press(screen.getByRole('button', { name: key }))
+  await act(async () => { useLogOutbox.setState({ entries: [waiting('n', today, 183)] }) })
+  expect(screen.getByLabelText('weight, lb').props.accessibilityValue.text).toBe('172')
+})

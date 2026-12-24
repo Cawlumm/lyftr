@@ -116,6 +116,7 @@ export function GymModeWorkout() {
   const unlinkFromNext = useWorkoutSession((s) => s.unlinkFromNext)
   const updateExerciseNotes = useWorkoutSession((s) => s.updateExerciseNotes)
   const cancelSession = useWorkoutSession((s) => s.cancelSession)
+  const keepGoing = useWorkoutSession((s) => s.keepGoing)
   const setOutcome = useWorkoutOutcome((s) => s.setOutcome)
   // Subscribe to the DERIVED boolean, not the raw rest stamps. Pause/resume/adjust flip
   // restEndsAt ↔ restPausedRemainingMs but keep "a rest sheet is showing" true the whole
@@ -236,6 +237,8 @@ export function GymModeWorkout() {
     const end = leftOpenEnd(session, settings)
     setLeftOpen(end)
     setUntilNow(false)
+    // A save that starts below runs before the next render: it must not see the last end offered.
+    endedRef.current = end ?? undefined
     setConfirmFinish(true)
     // Its end is for the person to see first.
     if (allDone && end == null && !finish.busy) void finish.run()
@@ -320,7 +323,11 @@ export function GymModeWorkout() {
         error={finish.error}
         onConfirm={() => {
           if (finishCopy.nothingToSave) { setOutcome({ kind: 'discarded', session }); cancelSession(); handleMinimize() } else void finish.run()
-        }} onCancel={() => { setConfirmFinish(false); finish.reset() }}
+        }} onCancel={() => {
+          // Going on: the end a left-open workout was offered is not its end any more.
+          if (leftOpen != null && !finish.error) keepGoing()
+          setConfirmFinish(false); finish.reset()
+        }}
       >
         {confirmFinish && leftOpen != null && !finishCopy.nothingToSave ? (
           <View testID="finish-left-open" className="items-start gap-2">

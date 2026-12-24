@@ -33,6 +33,7 @@ export interface AmountTarget {
 }
 
 const GRAMS = numberRule('grams')
+const SERVINGS = numberRule('servings')
 
 interface Props {
   target: AmountTarget | null
@@ -177,7 +178,7 @@ export function AmountSheet({ target, onClose, onSubmit, remove, star }: Props) 
         {/* Full at a large helping. While the number is typed the room is its own. */}
         {food && !typing ? <Picture key={`${food.name} ${food.image_url}`} food={food} full={servings / 1.5} onLoad={() => setPhoto(true)} /> : null}
         <NumberLine
-          rule={{ ...GRAMS, step: basis ? 10 : 0.5, max: MAX_SERVINGS * (basis?.quantity ?? 1) }}
+          rule={{ ...(basis ? GRAMS : SERVINGS), max: MAX_SERVINGS * (basis?.quantity ?? 1) }}
           value={amount.text}
           onChange={(v) => { amount.setText(v) }}
           name={t('food.entry.amount')}
