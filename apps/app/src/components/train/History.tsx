@@ -26,6 +26,7 @@ import { useDisplayUnit } from '../../lib/useUnitKnown'
 import { useTheme } from '../../theme/useTheme'
 import { MonthView } from './MonthView'
 import { WallBar } from './WallBar'
+import { useQueuedWords } from '../../lib/onPhone'
 
 export const HISTORY_VIEW_KEY = 'lyftr_history_view'
 
@@ -57,6 +58,7 @@ const Bar = memo(function Bar({ row, when, unit, width, bleed, dim, onOpen, onDe
 export function History() {
   const barInset = useTabBarInset()
   const { t } = useTranslation()
+  const words = useQueuedWords()
   const { accent } = useTheme()
   const { lg } = useBreakpoint()
   const wide = Platform.OS === 'web' && lg
@@ -108,9 +110,9 @@ export function History() {
   }, [pendingCount, reload])
   useEffect(() => {
     if (outcome?.kind === 'queued' && Platform.OS !== 'web') {
-      AccessibilityInfo.announceForAccessibility(`${t('outbox.queuedTitle')}. ${t('outbox.queuedDescription')}`)
+      AccessibilityInfo.announceForAccessibility(`${words.title}. ${words.description}`)
     }
-  }, [outcome, t])
+  }, [outcome, words.title, words.description])
   const openWorkout = useStableCallback((id: number) => router.push(`/workouts/${id}`))
   const onDeleted = useStableCallback(() => { reload() })
 
@@ -191,8 +193,8 @@ export function History() {
       <Toast
         variant="default"
         icon={Smartphone}
-        title={t('outbox.queuedTitle')}
-        description={t('outbox.queuedDescription')}
+        title={words.title}
+        description={words.description}
         onDismiss={clearOutcome}
       />
     ) : outcome.kind === 'saved' ? (

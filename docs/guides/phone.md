@@ -24,6 +24,16 @@ Working on the phone with no server and no account is behind a build switch, `EX
 
 The mark "in use" lies with the phone's data, not in AsyncStorage: an iPhone backup leaves AsyncStorage out. Signing out on the phone only marks the data as not in use. Signing out of a server never touches it. A sign-in and the phone never both win: an account that lands while on the phone rests the data and leaves first, except that while a demo sign-in is on its way the phone is not entered at all, so the demo's token never meets another address. The phone's data gets `PHONE_WAIT_MS` to answer.
 
+## The screens
+
+- A screen asks `phoneOffered` (`lib/lyftr.ts`, false with the switch unset) for what the phone way adds before anyone is signed in or to everybody, and `useOnPhone()` (`lib/onPhone.ts`) for what a person on the phone sees instead.
+- An entry still in an outbox is "not saved yet" on the phone, never "uploading": `useQueuedWords` has the words.
+- What can only show on the phone has an empty `.web.tsx` twin, to keep it out of that bundle (`phoneWeb.guard.test.ts`). Its strings are in the one catalogue, which the web carries whole.
+- "Connect my own server" leaves the phone, keeping its data, once its question has closed, and Welcome opens "Welcome back"; only the person's own press goes to the sign-in.
+- The phone's own errors carry `response.phone`, so that nothing speaks of a server (`apiErrorMessage`, `starterPlanFailure`).
+- Saving, loading and deleting the data is `lib/backupFiles.ts`: null until that slice, and every row that would offer one is absent.
+- A sign-in's answer is dropped when the server's address changed while it was on its way (`stores/auth.ts`).
+
 ## Where the code goes
 
 - Rules and the phone's backend: `packages/shared/src/phone/`, **not** exported from the package index (the web bundle has no room). The app imports them as `@lyftr/shared/src/phone/...`, only from `apps/app/src/phone/`. Every module of both folders starts with `import './marker'` (or `@lyftr/shared/src/phone/marker`); CI greps the web export for that string.

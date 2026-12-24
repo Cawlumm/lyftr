@@ -7,6 +7,7 @@ import { Arrive } from '../ui/Arrive'
 import { DayPicker } from './DayPicker'
 import { DaysOrigin, FlyingObject } from './FlyingObject'
 import { OnboardingStep } from './OnboardingStep'
+import { phoneOffered } from '../../lib/lyftr'
 import { EXPERIENCE_OPTIONS, type Days, type Experience } from './options'
 import { useCompact } from './stage'
 import type { StepFrame } from './stepProps'
@@ -44,7 +45,7 @@ export function TrainingStep({ days, experience, onDays, onExperience, onContinu
                   testID={`experience-${o.value}`}
                   compact={compact}
                   label={t(o.labelKey)}
-                  detail={t(o.detailKey)}
+                  detail={t(phoneOffered && o.value === 'some' ? 'onboarding.training.experience.some.detailPhone' : o.detailKey)}
                   selected={experience === o.value}
                   onPress={() => onExperience(o.value)}
                   object={<FlyingObject id={`experience:${o.value}`} part={1} objectKey={o.objectKey} size={rowArt(compact)} />}

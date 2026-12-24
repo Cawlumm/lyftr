@@ -116,14 +116,17 @@ describe('entering and leaving the phone', () => {
     expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null, phoneData: true })
   })
 
-  it('signing in to and out of a server never touches the phone\'s data', async () => {
+  // Signing out reads whether there is any, so that Welcome can offer it; nothing is written.
+  it('signing in to and out of a server never changes the phone\'s data', async () => {
     const a = await app({ address: server, here: { inUse: false } })
     a.phone.find.mockClear()
     await a.auth().login('a@b.c', 'password')
     expect(a.auth().place).toBe('server')
+    expect(a.phone.find).not.toHaveBeenCalled()
     await a.auth().logout()
     expect(a.client.authAPI.logout).toHaveBeenCalledWith('r')
-    for (const call of [a.phone.find, a.phone.start, a.phone.rest, a.phone.erase]) expect(call).not.toHaveBeenCalled()
+    expect(a.phone.find).toHaveBeenCalledTimes(1)
+    for (const call of [a.phone.start, a.phone.rest, a.phone.erase]) expect(call).not.toHaveBeenCalled()
   })
 
   it('a signed-in person is not moved to the phone', async () => {
@@ -343,5 +346,39 @@ describe('a start that comes too late', () => {
     expect(await entering).toBeInstanceOf(Error)
     expect(a.phone.rest).toHaveBeenCalledTimes(1)
     expect(a.auth()).toMatchObject({ isAuthenticated: false, place: null })
+  })
+})
+
+// The phone is not looked at while a session holds the start, so leaving the session has to look.
+describe('after a sign-out from a server or the sample', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+
+  it.each([
+    ['a server, after a restart on it', { session: true, address: server }],
+    ['the sample, after a restart in it', { session: true, onDemo: true }],
+  ])('%s: the data on the phone is known again', async (_name, where) => {
+    const a = await app({ ...where, here: { inUse: false } })
+    expect(a.phone.find).not.toHaveBeenCalled()
+    await a.auth().logout()
+    await settle()
+    expect(a.auth()).toMatchObject({ isAuthenticated: false, phoneData: true })
+  })
+
+  it('says nothing is there where nothing is', async () => {
+    const a = await app({ session: true, address: server })
+    await a.auth().logout()
+    await settle()
+    expect(a.auth().phoneData).toBe(false)
+  })
+
+  it('does not wait for the phone, and survives one that cannot be opened', async () => {
+    const a = await app({ session: true, address: server, broken: true })
+    a.phone.find.mockImplementationOnce(() => new Promise(() => {}))
+    jest.useFakeTimers()
+    await a.auth().logout()
+    expect(a.auth().isAuthenticated).toBe(false)
+    await jest.advanceTimersByTimeAsync(PHONE_WAIT_MS)
+    expect(a.auth().phoneData).toBe(false)
+    jest.useRealTimers()
   })
 })

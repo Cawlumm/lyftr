@@ -32,13 +32,15 @@ export interface ConfirmSheetProps {
   error?: string
   onConfirm: () => void
   onCancel: () => void
+  /** Once the sheet has fully gone (Sheet's onClosed): for what opens another. */
+  onClosed?: () => void
 }
 
 // A question in a sheet: what it asks at the head, what follows from it, then the one button
 // that does it with the way out under it. A failure is said here and the sheet stays.
 export function ConfirmSheet({
   open, title, message, summary, confirmLabel, busyLabel, cancelLabel,
-  destructive = false, icon, busy = false, confirmDisabled = false, children, error, onConfirm, onCancel,
+  destructive = false, icon, busy = false, confirmDisabled = false, children, error, onConfirm, onCancel, onClosed,
 }: ConfirmSheetProps) {
   const { t } = useTranslation()
   const { height } = useWindowDimensions()
@@ -51,6 +53,7 @@ export function ConfirmSheet({
     <Sheet
       open={open}
       onClose={busy ? () => {} : onCancel}
+      onClosed={onClosed}
       haptic={destructive ? 'warning' : 'selection'}
       labelledBy={titleId}
       describedBy={messageId}

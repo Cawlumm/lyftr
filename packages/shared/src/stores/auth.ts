@@ -53,7 +53,9 @@ export interface OnPhone {
 // Factory — bind the store to a platform client + storage adapter. Unlike the web
 // store (synchronous localStorage read at module init), initial auth state is loaded
 // asynchronously via `hydrate()`, called once at app startup.
-export function createAuthStore(client: LyftrClient, storage: StorageAdapter, onPhone: OnPhone | null = null) {
+// `serverAddress` reads the server a sign-in goes to: the answer of one that was asked elsewhere is
+// dropped, so its token never reaches the address chosen since.
+export function createAuthStore(client: LyftrClient, storage: StorageAdapter, onPhone: OnPhone | null = null, serverAddress: () => string = () => '') {
   const clearSession = () => Promise.all([
     storage.remove(STORAGE_KEYS.access),
     storage.remove(STORAGE_KEYS.refresh),
@@ -67,12 +69,31 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     server().leavePhone()
   }
 
+  // A start with a session never looks at the phone, so leaving the session does: Welcome offers
+  // the data that is there. Not waited for, and a phone that cannot answer offers nothing.
+  const lookForPhoneData = () => {
+    if (!onPhone) return
+    void inTime(onPhone.phone.find()).then((found) => {
+      if (useStore.getState().place === null) useStore.setState({ phoneData: !!found })
+    }).catch(() => {})
+  }
+
   // A server's account is never the phone's person: if the phone was entered while the answer was
   // on its way, it is left first. From the last check to the end nothing waits, so nothing gets in.
-  const signIn = async (data: types.AuthResponse, justRegistered: boolean) => {
-    await storage.set(STORAGE_KEYS.access, data.token)
-    await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
-    await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
+  const signIn = async (data: types.AuthResponse, justRegistered: boolean, sentTo: string) => {
+    const moved = () => serverAddress() !== sentTo
+    const wrote = !moved()
+    if (wrote) {
+      await storage.set(STORAGE_KEYS.access, data.token)
+      await storage.set(STORAGE_KEYS.refresh, data.refresh_token)
+      await storage.set(STORAGE_KEYS.user, JSON.stringify(data.user))
+    }
+    if (moved()) {
+      // Only what this call wrote: a sign-in made since keeps its session.
+      if (wrote && (await storage.get(STORAGE_KEYS.access)) === data.token) await clearSession()
+      useStore.setState({ isLoading: false })
+      return
+    }
     if (onPhone && useStore.getState().place === 'phone') {
       try {
         await inTime(onPhone.phone.rest())
@@ -148,7 +169,8 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     login: async (email, password) => {
       set({ isLoading: true, error: null })
       try {
-        await signIn(await client.authAPI.login({ email, password }), false)
+        const sentTo = serverAddress()
+        await signIn(await client.authAPI.login({ email, password }), false, sentTo)
       } catch (err: any) {
         // Same message logic as the web login page: server-provided error if present,
         // else a status-aware hint (network/CORS, 5xx, misconfigured URL) via apiErrorMessage.
@@ -160,13 +182,14 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
     register: async (email, password, extra) => {
       set({ isLoading: true, error: null })
       try {
+        const sentTo = serverAddress()
         const data = await client.authAPI.register({
           email,
           password,
           ...(extra?.inviteCode ? { invite_code: extra.inviteCode } : {}),
           ...(extra?.consent ? { consent: true } : {}),
         })
-        await signIn(data, true)
+        await signIn(data, true, sentTo)
       } catch (err: any) {
         set({ error: { key: 'auth.register.failed', cause: err, detail: 'full' }, isLoading: false })
         throw err
@@ -187,6 +210,7 @@ export function createAuthStore(client: LyftrClient, storage: StorageAdapter, on
       const refreshToken = await storage.get(STORAGE_KEYS.refresh)
       await clearSession()
       set({ user: null, isAuthenticated: false, justRegistered: false, error: null, place: null })
+      lookForPhoneData()
       if (refreshToken) {
         try {
           void Promise.resolve(client.authAPI.logout(refreshToken)).catch(() => {})

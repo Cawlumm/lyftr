@@ -149,6 +149,8 @@ export const apiErrorMessage = (err: any, fallback: string, detail: MessageDetai
   if (err?.response) {
     const waited = rateLimitWait(err)
     if (waited) return waited
+    // The server's word for "it did not work" speaks of a server; on the phone there is none.
+    if (err.response.phone && err.response.data?.code === 'INTERNAL_ERROR') return i18n.t('errors.phone.failed')
     const coded = codedMessage(err.response.data)
     if (coded) return coded
     const serverError = err.response.data?.error

@@ -38,7 +38,7 @@ export function switchBackend(server: LyftrClient, phone: () => Backend | null):
 }
 
 // A refusal by the phone, in the shape of the server's, so that apiErrorMessage, isNotFound and
-// outboxVerdict read it unchanged. `code` is one of the server's.
+// outboxVerdict read it unchanged. `code` is one of the server's; `phone` says whose words it needs.
 export function phoneError(status: number, code: string, params?: Record<string, unknown>) {
-  return Object.assign(new Error(code), { response: { status, data: { error: code, code, params } } })
+  return Object.assign(new Error(code), { response: { status, data: { error: code, code, params }, phone: true } })
 }

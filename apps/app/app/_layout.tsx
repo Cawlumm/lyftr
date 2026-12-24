@@ -21,7 +21,7 @@ import { useDocumentTitle } from '../src/lib/useDocumentTitle'
 import { expectRedirectedStack } from '../src/lib/tabStacks'
 import { useFontFallback } from '../src/lib/useFontFallback'
 import { useSettingsGateGrace } from '../src/lib/useSettingsGateGrace'
-import { useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
+import { phoneOffered, useAuthStore, useLanguageStore, useServerInfo, useServerStore, useSettingsStore, useThemeStore, useLogOutbox, useWorkoutOutbox, useWorkoutSession } from '../src/lib/lyftr'
 import { useTheme } from '../src/theme/useTheme'
 import { LaunchScreen } from '../src/components/auth/LaunchScreen'
 import { KeyboardRoot } from '../src/components/ui/KeyboardAvoid'
@@ -84,6 +84,10 @@ function RootStack({ isAuthed, needsOnboarding, workoutRunning }: { isAuthed: bo
       {/* Straight to onboarding: by way of "/" it would load and mount the tabs only to leave them. */}
       <Stack.Protected guard={!isAuthed} redirectTo={needsOnboarding ? '/onboarding' : '/'}>
         <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      {/* Opened over onboarding, so it stands outside both pairs. Last, so it is never where a redirect lands. */}
+      <Stack.Protected guard={phoneOffered} redirectTo="/">
+        <Stack.Screen name="how-it-works" />
       </Stack.Protected>
     </Stack>
   )
