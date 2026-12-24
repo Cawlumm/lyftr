@@ -34,10 +34,31 @@ const BUILD_ARCHS = {
   preview: ['armeabi-v7a', 'arm64-v8a', 'x86_64'],
 }
 
+// Switches of the Live Activity, read by the native module from the app's Info.plist. All off
+// unless the build's environment sets them to 1 (docs/guides/live-activity.md):
+//   LYFTR_ACTIVITY_HAPTIC         a vibration for each press on the card that was taken (an experiment)
+//   LYFTR_ACTIVITY_MOVING_FIGURE  the figure on the card moves between two poses (a demo)
+//   LYFTR_TIME_SENSITIVE          the entitlement that lets the alert at the end of a rest through a
+//                                 Focus. Left out, the alert is an ordinary one and the build needs
+//                                 nothing from the provisioning profile.
+const on = (name) => process.env[name] === '1'
+
 module.exports = ({ config }) => {
   const archs = BUILD_ARCHS[process.env.EAS_BUILD_PROFILE]
   return {
     ...config,
+    ios: {
+      ...config.ios,
+      infoPlist: {
+        ...config.ios?.infoPlist,
+        LyftrActivityPressHaptic: on('LYFTR_ACTIVITY_HAPTIC'),
+        LyftrActivityMovingFigure: on('LYFTR_ACTIVITY_MOVING_FIGURE'),
+      },
+      entitlements: {
+        ...config.ios?.entitlements,
+        ...(on('LYFTR_TIME_SENSITIVE') && { 'com.apple.developer.usernotifications.time-sensitive': true }),
+      },
+    },
     version: process.env.LYFTR_VERSION || config.version,
     plugins: archs
       ? [...(config.plugins ?? []), ['expo-build-properties', { android: { buildArchs: archs } }]]

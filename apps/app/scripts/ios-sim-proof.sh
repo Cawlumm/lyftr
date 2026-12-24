@@ -248,6 +248,39 @@ else
   echo "no 'Always Allow' on the second card either" | tee -a "$OUT/allow.txt"
 fi
 
+# 6a. The alert at the end of a rest. The app asks whether it may alert at the first rest that
+# runs with the app in front; answered here. Then, with the app stopped, the card's buttons must
+# move the alert and remove it. What the system holds is read back by the app into
+# activity-alarm.json (ios-sim-state.py prints it beside the rest's end).
+flow k-alarm-open '- pressKey: home' '- pressKey: home' \
+  '- openLink: "lyftr://workouts/active?activity-sample=resting"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-asks-to-alert)" \
+  '- runFlow:' '    when:' '      visible: "Allow"' '    commands:' '      - tapOn: "Allow"' "$WAIT3" "$(pic 19-app-after-answer)"
+state 40-alarm-app-alive
+expect 40-alarm-app-alive 'alarm: allowed True' 'the app may alert'
+expect 40-alarm-app-alive 'alarm: set for the end of the rest' 'a rest in the app sets the alert'
+flow k-alarm-lock "$LOCKED"
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
+locate alarm-resting
+flow k-alarm-add "$LOCKED" "$(press alarm-resting la-add "$ADD")"
+state 41-alarm-moved-app-killed
+expect 41-alarm-moved-app-killed 'rest_add' '+15 s, app killed'
+expect 41-alarm-moved-app-killed 'alarm: set for the end of the rest' '+15 s moves the alert'
+before="$(grep 'pending' "$OUT/state-40-alarm-app-alive/summary.txt" 2>/dev/null)"
+after="$(grep 'pending' "$OUT/state-41-alarm-moved-app-killed/summary.txt" 2>/dev/null)"
+[ -n "$after" ] && [ "$before" != "$after" ] || fail "the alert did not move with +15 s ($before / $after)"
+locate alarm-moved
+flow k-alarm-skip "$LOCKED" "$(press alarm-moved la-skip "$SKIP")" "$WAIT3"
+state 42-alarm-skipped-app-killed
+expect 42-alarm-skipped-app-killed 'alarm: none, and no rest runs' 'skip removes the alert'
+locate alarm-lifting
+flow k-alarm-done "$LOCKED" "$(press alarm-lifting la-done "$DONE")" "$WAIT3"
+state 43-alarm-done-app-killed
+expect 43-alarm-done-app-killed 'alarm: set for the end of the rest' 'a tick on the card sets the alert'
+locate alarm-after-done
+flow k-alarm-undo "$LOCKED" "$(press alarm-after-done la-undo "$UNDO")" "$WAIT3"
+state 44-alarm-undone-app-killed
+expect 44-alarm-undone-app-killed 'alarm: none, and no rest runs' 'undo removes the alert'
+
 # 6c. The rest has run out, the app is stopped, nothing has redrawn the card: "+15 s" and "Skip"
 # are still on it and must mean something. A 60 s rest, because the system does not redraw that
 # one for about a minute after its end. No set may be logged by any of it.

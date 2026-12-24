@@ -66,3 +66,20 @@ print("native: %d line(s) in the log" % len(lines))
 for line in lines:
     print("native:   " + line)
 print("native: seq file:", (read("activity-seq.txt") or "").strip())
+
+# The alert at the end of a rest, as the system held it after the last change (RestAlarm.swift
+# reads it back from the system and writes it down).
+alarm = read("activity-alarm.json")
+if alarm is None:
+    print("alarm: no record")
+else:
+    a = json.loads(alarm)
+    ends = ((json.loads(snapshot).get("rest") or {}).get("ends_at") if snapshot else None)
+    pending = a.get("pending") or []
+    print("alarm: allowed %s, asked %s, %d pending %s" % (a.get("allowed"), a.get("asked"), len(pending), pending))
+    if len(pending) == 1 and ends is not None and pending[0] == ends:
+        print("alarm: set for the end of the rest")
+    elif not pending and ends is None:
+        print("alarm: none, and no rest runs")
+    else:
+        print("alarm: DIFFERS from the rest (rest ends %s)" % ends)

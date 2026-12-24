@@ -43,7 +43,7 @@ jobs:
         working-directory: apps/app/modules/workout-activity
         run: |
           swiftc -parse-as-library -o "$RUNNER_TEMP/activity-store-tests" \
-            ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift tests/ActivityStoreTests.swift
+            ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift ios/RestAlarmPlan.swift tests/ActivityStoreTests.swift
           "$RUNNER_TEMP/activity-store-tests" "$GITHUB_WORKSPACE/packages/shared/src/utils/remoteActions.fixtures.json"
       - name: Type-check the extension's Swift
         working-directory: apps/app/targets/workout-activity

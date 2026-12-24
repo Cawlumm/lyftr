@@ -6,15 +6,24 @@ import Foundation
 public enum WorkoutActivityRemote {
   static let pressed = Notification.Name("LyftrWorkoutActivityPressed")
 
-  static let store: ActivityStore = {
+  static let directory: URL = {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
       ?? FileManager.default.temporaryDirectory
-    return ActivityStore(directory: base.appendingPathComponent("WorkoutActivity", isDirectory: true)) { snapshot in
-      if #available(iOS 17.0, *) {
-        await WorkoutActivityDriver.draw(snapshot)
-      }
-    }
+    return base.appendingPathComponent("WorkoutActivity", isDirectory: true)
   }()
+
+  // Every change of the snapshot comes through here, from the app or from a press with
+  // JavaScript asleep: the card is redrawn and the alert at the end of the rest follows it.
+  static let store = ActivityStore(directory: directory) { snapshot in
+    if #available(iOS 17.0, *) {
+      await WorkoutActivityDriver.draw(snapshot)
+    }
+    await syncAlarm(snapshot)
+  }
+
+  static func syncAlarm(_ snapshot: ActivitySnapshot?) async {
+    await RestAlarm.sync(snapshot, record: directory.appendingPathComponent("activity-alarm.json"))
+  }
 
   public static func press(kind: String, sessionId: String, renderSeq: Int) async {
     let written = await store.press(kind: kind, sessionId: sessionId, renderSeq: renderSeq)

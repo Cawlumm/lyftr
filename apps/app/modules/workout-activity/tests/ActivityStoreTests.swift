@@ -2,7 +2,7 @@ import Foundation
 
 // The native half's own tests: no Xcode project, no simulator. The macOS runner compiles the three
 // pure files with this one and runs the result (.github/workflows/ios-sim.yml):
-//   swiftc -parse-as-library ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift tests/ActivityStoreTests.swift
+//   swiftc -parse-as-library ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift ios/RestAlarmPlan.swift tests/ActivityStoreTests.swift
 //   ./ActivityStoreTests packages/shared/src/utils/remoteActions.fixtures.json
 // The numbers are the cases of the plan; jest runs the same ones against the TypeScript.
 
@@ -163,6 +163,46 @@ struct ActivityStoreTests {
       clock.ms += 400
       let meant = await s.press(kind: "set_done", sessionId: "s1", renderSeq: after.drawnSeq)
       check(meant, "21. after the half second the button counts again")
+    }
+
+    // 22. The alert at the end of a rest follows the snapshot and nothing else.
+    do {
+      var s = published()
+      check(RestAlarmRule.plan(for: nil, nowMs: t0) == nil, "22. no workout: no alert")
+      check(RestAlarmRule.plan(for: s, nowMs: t0) == nil, "22. no rest: no alert")
+      s.rest = ActivityRest(rest_id: "r1", ends_at: t0 + 60_000, duration_sec: 60, after_set_uid: "a0", paused_remaining_ms: nil)
+      let plan = RestAlarmRule.plan(for: s, nowMs: t0)
+      check(plan == RestAlarmPlan(firesAt: t0 + 60_000, title: "Rest over", body: "Bench press, Set 1 of 3, 80 kg × 8", sessionId: "s1"), "22. a running rest: an alert at its end, in the snapshot's words")
+      check(RestAlarmRule.plan(for: s, nowMs: t0 + 59_500) == nil && RestAlarmRule.plan(for: s, nowMs: t0 + 61_000) == nil, "22. at the end and after it: no alert")
+      var finished = s
+      finished.finished = true
+      check(RestAlarmRule.plan(for: finished, nowMs: t0) == nil, "22. a finished workout: no alert")
+      var paused = s
+      paused.rest = ActivityRest(rest_id: "r1", ends_at: nil, duration_sec: 60, after_set_uid: "a0", paused_remaining_ms: 20_000)
+      check(RestAlarmRule.plan(for: paused, nowMs: t0) == nil, "22. a paused rest: no alert")
+      var last = s
+      last.current = nil
+      check(RestAlarmRule.plan(for: last, nowMs: t0)?.body == "All done", "22. nothing in front: the alert says so")
+      // Set by a tick on the card, moved by more rest, removed by skip and by undo: through the store.
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let st = store(dir, clock, drawn)
+      await st.publish(published(), ackedSeq: 0)
+      await st.press(kind: "set_done", sessionId: "s1", renderSeq: await st.current()!.drawnSeq)
+      let set = RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms)
+      check(set?.firesAt == clock.ms + 120_000, "22. a tick on the card sets it at the end of its rest")
+      clock.ms += 5000
+      await st.press(kind: "rest_add", sessionId: "s1", renderSeq: await st.current()!.drawnSeq)
+      check(RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms)?.firesAt == (set?.firesAt ?? 0) + 30_000, "22. more rest moves it")
+      await st.press(kind: "rest_skip", sessionId: "s1", renderSeq: await st.current()!.drawnSeq)
+      check(RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) == nil, "22. skip removes it")
+      clock.ms += 1000
+      await st.press(kind: "set_done", sessionId: "s1", renderSeq: await st.current()!.drawnSeq)
+      check(RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) != nil, "22. the next tick sets it again")
+      clock.ms += 1000
+      await st.press(kind: "undo", sessionId: "s1", renderSeq: await st.current()!.drawnSeq)
+      check(RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) == nil, "22. undo removes it")
+      await st.end()
+      check(drawn.last == nil && RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) == nil, "22. an ended workout removes it")
     }
 
     // 17. A stale render_seq, a finished snapshot, another session_id, past 8 h: no line.

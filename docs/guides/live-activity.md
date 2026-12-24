@@ -202,6 +202,47 @@ is used.
 **The card is dark in either appearance**, like the island, and draws its own ground: the lock
 screen was seen to draw the card's white words on a light ground.
 
+## The alert at the end of a rest
+
+One local notification, always under the name `lyftr.rest-end`, set for the end of the rest the
+native snapshot holds. The snapshot is the only clock: `RestAlarmRule.plan` (pure, tested on the
+runner) says what the phone should hold for a snapshot, and `RestAlarm.sync` makes it so. It is
+called from the one place that redraws the card (`WorkoutActivityRemote.store`), so the alert
+follows a press on the card with JavaScript asleep exactly as it follows the app: a tick sets it,
+"+15 s" moves it (the same name again replaces the one before), skip, undo, finishing and
+discarding remove it. Every call also takes a delivered alert off the screen. There is no timer
+of our own and no second copy of the end.
+
+- The words are the snapshot's: `labels.rest_over` and the spoken line of the set in front. No
+  sentence is written in Swift.
+- Permission is asked when a rest first runs with the app in front (`askAtFirstRest`, from the
+  module's `publish`), never at launch, and the app does not wait for the answer. Refused,
+  everything else works: the system drops what is added.
+- With the app in front the system shows no banner, because the app sets no presentation for
+  notifications; the app has its own signal there. A library that installs a notification
+  delegate would change that: check this again if one is added.
+- It is marked time-sensitive. That breaks through a Focus only in a build that has the
+  entitlement `com.apple.developer.usernotifications.time-sensitive`, which `app.config.js` adds
+  when the build's environment has `LYFTR_TIME_SENSITIVE=1`. EAS's pages list it among the
+  capabilities it switches on for the app id when it can sign in to Apple; they do not say that a
+  build with stored credentials only does so, and a profile without the capability fails at
+  signing. So it is off unless asked for: try it once in a build that may fail.
+- It follows the silent switch and the phone's notification settings. An alarm that rings
+  through silence (AlarmKit) is not built.
+- `activity-alarm.json`, beside the snapshot, is what the system held after the last change, read
+  back from it. Nothing outside the app can ask the system, so the simulator proof reads this.
+
+## Build switches
+
+Read from the app's Info.plist by the native module; `app.config.js` sets them from the build's
+environment, all off unless the value is `1`.
+
+| Environment | Does |
+|---|---|
+| `LYFTR_TIME_SENSITIVE` | adds the time-sensitive entitlement (above) |
+| `LYFTR_ACTIVITY_HAPTIC` | a vibration for each press on the card that was taken |
+| `LYFTR_ACTIVITY_MOVING_FIGURE` | the figure on the card moves between two poses |
+
 ## What a simulator cannot say
 
 Whether a press works on a phone that Face ID has not unlocked (the intents ask for
@@ -209,5 +250,5 @@ Whether a press works on a phone that Face ID has not unlocked (the intents ask 
 long the system lets the press run, what happens after hours in a pocket, and how promptly the
 picture turns to "rest over" when the rest ends with the app asleep. Those need a real iPhone.
 
-Not built: a sound or vibration when the rest ends on a locked phone. That needs a notification
-(and its permission prompt) and is a decision of its own.
+Whether the alert at the end of a rest sounds and vibrates on a locked phone, and what a Focus
+does with it: the simulator shows that the request is held, moved and removed, not what is heard.

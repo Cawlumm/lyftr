@@ -40,7 +40,16 @@ public class WorkoutActivityModule: Module {
     // True when a press came in after JavaScript read the log: read it again.
     AsyncFunction("publish") { (snapshotJson: String, ackedSeq: Int) -> Bool in
       let snapshot = try JSONDecoder().decode(ActivitySnapshot.self, from: Data(snapshotJson.utf8))
-      return await WorkoutActivityRemote.store.publish(snapshot, ackedSeq: ackedSeq)
+      let waiting = await WorkoutActivityRemote.store.publish(snapshot, ackedSeq: ackedSeq)
+      // The first rest seen running in the app is where the person is asked whether the end of
+      // a rest may alert them. A yes sets the alert for the rest that is on. Not awaited: the
+      // app must not stand still while the question is open.
+      Task {
+        if await RestAlarm.askAtFirstRest(await WorkoutActivityRemote.store.current()) {
+          await WorkoutActivityRemote.syncAlarm(await WorkoutActivityRemote.store.current())
+        }
+      }
+      return waiting
     }
 
     AsyncFunction("end") {
