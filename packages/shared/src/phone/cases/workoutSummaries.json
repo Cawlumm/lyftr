@@ -1,0 +1,926 @@
+{
+ "rule":"workoutSummaries",
+ "cases":[
+  {
+   "name":"every tracking type, warm-ups and supersets",
+   "input":{
+    "workouts":[
+     {
+      "id":1,
+      "name":"Push A",
+      "started_at":"2026-03-02T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "duration":3600,
+      "program_id":1,
+      "program_day_id":1,
+      "exercises":[
+       {
+        "id":105,
+        "exercise_id":1,
+        "order_index":0,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":1,"set_number":1,"reps":10,"weight":45,"is_warmup":true},{"id":2,"set_number":2,"reps":5,"weight":135},{"id":3,"set_number":3,"reps":5,"weight":135}]
+       },
+       {
+        "id":104,
+        "exercise_id":2,
+        "order_index":1,
+        "exercise":{"id":2,"name":"Pull-up","equipment":"body-only","tracking_type":"reps"},
+        "sets":[{"id":4,"set_number":1,"reps":8},{"id":5,"set_number":2,"reps":6}]
+       },
+       {"id":103,"exercise_id":3,"order_index":2,"exercise":{"id":3,"name":"Plank","equipment":"body-only","tracking_type":"time"},"sets":[{"id":6,"set_number":1,"reps":0,"duration":60}]},
+       {
+        "id":102,
+        "exercise_id":4,
+        "order_index":3,
+        "exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},
+        "sets":[{"id":7,"set_number":1,"reps":0,"duration":600,"distance":1500.25}]
+       },
+       {"id":101,"exercise_id":5,"order_index":4,"exercise":{"id":5,"name":"Carry","equipment":"dumbbell","tracking_type":"time_weight"},"sets":[{"id":8,"set_number":1,"reps":0,"weight":70,"duration":40}]}
+      ]
+     },
+     {
+      "id":2,
+      "name":"50% Day",
+      "started_at":"2026-03-04T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "program_id":1,
+      "exercises":[
+       {"id":6,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":9,"set_number":1,"reps":5,"weight":135}]},
+       {"id":7,"exercise_id":2,"order_index":1,"exercise":{"id":2,"name":"Pull-up","equipment":"body-only","tracking_type":"reps"},"sets":[{"id":10,"set_number":1,"reps":8}]}
+      ]
+     },
+     {
+      "id":3,
+      "name":"Éclair day",
+      "started_at":"2026-03-06T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "exercises":[
+       {"id":11,"exercise_id":3,"order_index":3,"exercise":{"id":3,"name":"Plank","equipment":"body-only","tracking_type":"time"},"sets":[{"id":17,"set_number":1,"reps":1,"duration":90}]},
+       {
+        "id":10,
+        "exercise_id":1,
+        "order_index":2,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":16,"set_number":2,"reps":3,"weight":155},{"id":15,"set_number":1,"reps":8,"weight":135}]
+       },
+       {
+        "id":9,
+        "exercise_id":2,
+        "order_index":1,
+        "exercise":{"id":2,"name":"Pull-up","equipment":"body-only","tracking_type":"reps"},
+        "sets":[{"id":14,"set_number":2,"reps":9},{"id":13,"set_number":1,"reps":9}],
+        "superset_group":1
+       },
+       {
+        "id":8,
+        "exercise_id":1,
+        "order_index":0,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":900,"set_number":2,"reps":8,"weight":135},{"id":901,"set_number":1,"reps":5,"weight":135}],
+        "superset_group":1
+       }
+      ]
+     },
+     {
+      "id":4,
+      "name":"Legs_1",
+      "started_at":"2026-03-08T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "exercises":[
+       {
+        "id":12,
+        "exercise_id":7,
+        "order_index":0,
+        "exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":18,"set_number":1,"reps":5,"weight":220.462},{"id":19,"set_number":2,"reps":20,"weight":95},{"id":20,"set_number":3,"reps":15}]
+       }
+      ]
+     },
+     {
+      "id":5,
+      "name":"Legsx1",
+      "started_at":"2026-03-10T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "exercises":[
+       {
+        "id":13,
+        "exercise_id":7,
+        "order_index":0,
+        "exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":21,"set_number":1,"reps":5,"weight":220.4624},{"id":22,"set_number":2,"reps":13,"weight":200}]
+       },
+       {"id":14,"exercise_id":4,"order_index":1,"exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},"sets":[{"id":23,"set_number":1,"reps":0,"duration":300}]},
+       {
+        "id":15,
+        "exercise_id":1,
+        "order_index":2,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":24,"set_number":1,"reps":5,"weight":135.002,"distance":20}]
+       }
+      ]
+     },
+     {
+      "id":6,
+      "name":"Day",
+      "started_at":"2026-03-12T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "exercises":[
+       {"id":16,"exercise_id":7,"order_index":0,"exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":25,"set_number":1,"reps":20,"weight":225.5}]},
+       {"id":17,"exercise_id":5,"order_index":1,"exercise":{"id":5,"name":"Carry","equipment":"dumbbell","tracking_type":"time_weight"},"sets":[{"id":26,"set_number":1,"reps":3,"weight":75,"duration":45}]},
+       {"id":18,"exercise_id":8,"order_index":2,"exercise":{"id":8,"name":"Curl","equipment":"dumbbell","tracking_type":"weight_reps"},"sets":[]}
+      ]
+     },
+     {
+      "id":7,
+      "name":"Day",
+      "started_at":"2026-03-14T17:00:00Z",
+      "tz_offset_minutes":-300,
+      "exercises":[
+       {
+        "id":19,
+        "exercise_id":7,
+        "order_index":0,
+        "exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":27,"set_number":1,"reps":1,"weight":300},{"id":28,"set_number":2,"reps":1,"weight":300.004},{"id":29,"set_number":3,"reps":1,"weight":300.008}]
+       }
+      ]
+     }
+    ],
+    "queries":[{"filter":{}},{"id":1},{"id":3},{"id":99},{"filter":{"q":"legs_1"}}]
+   },
+   "answer":[
+    [
+     {"id":7,"name":"Day","day":"2026-03-14","duration":0,"exercises":[{"exercise_id":7,"sets":3}],"volume_lbs":900.01,"bests":[{"exercise_id":7,"name":"Squat","set_id":28,"weight":300.004,"reps":1}]},
+     {"id":6,"name":"Day","day":"2026-03-12","duration":0,"exercises":[{"exercise_id":7,"sets":1},{"exercise_id":5,"sets":1}],"volume_lbs":4735,"bests":[]},
+     {"id":5,"name":"Legsx1","day":"2026-03-10","duration":0,"exercises":[{"exercise_id":7,"sets":2}],"volume_lbs":4377.32,"cardio_seconds":300,"cardio_meters":20,"bests":[]},
+     {"id":4,"name":"Legs_1","day":"2026-03-08","duration":0,"exercises":[{"exercise_id":7,"sets":3}],"volume_lbs":3002.31,"bests":[]},
+     {
+      "id":3,
+      "name":"Éclair day",
+      "day":"2026-03-06",
+      "duration":0,
+      "exercises":[{"exercise_id":1,"sets":2},{"exercise_id":2,"sets":2},{"exercise_id":1,"sets":2},{"exercise_id":3,"sets":1}],
+      "volume_lbs":3300,
+      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":900,"weight":135,"reps":8},{"exercise_id":2,"name":"Pull-up","set_id":13,"weight":0,"reps":9}]
+     },
+     {"id":2,"name":"50% Day","day":"2026-03-04","duration":0,"program_id":1,"exercises":[{"exercise_id":1,"sets":1},{"exercise_id":2,"sets":1}],"volume_lbs":675,"bests":[]},
+     {
+      "id":1,
+      "name":"Push A",
+      "day":"2026-03-02",
+      "duration":3600,
+      "program_id":1,
+      "program_day_id":1,
+      "exercises":[{"exercise_id":1,"sets":2},{"exercise_id":2,"sets":2},{"exercise_id":3,"sets":1},{"exercise_id":5,"sets":1}],
+      "volume_lbs":1350,
+      "cardio_seconds":600,
+      "cardio_meters":1500.25,
+      "bests":[]
+     }
+    ],
+    {
+     "id":1,
+     "name":"Push A",
+     "day":"2026-03-02",
+     "duration":3600,
+     "program_id":1,
+     "program_day_id":1,
+     "exercises":[{"exercise_id":1,"sets":2},{"exercise_id":2,"sets":2},{"exercise_id":3,"sets":1},{"exercise_id":5,"sets":1}],
+     "volume_lbs":1350,
+     "cardio_seconds":600,
+     "cardio_meters":1500.25,
+     "bests":[]
+    },
+    {
+     "id":3,
+     "name":"Éclair day",
+     "day":"2026-03-06",
+     "duration":0,
+     "exercises":[{"exercise_id":1,"sets":2},{"exercise_id":2,"sets":2},{"exercise_id":1,"sets":2},{"exercise_id":3,"sets":1}],
+     "volume_lbs":3300,
+     "bests":[{"exercise_id":1,"name":"Bench Press","set_id":900,"weight":135,"reps":8},{"exercise_id":2,"name":"Pull-up","set_id":13,"weight":0,"reps":9}]
+    },
+    null,
+    [
+     {"id":5,"name":"Legsx1","day":"2026-03-10","duration":0,"exercises":[{"exercise_id":7,"sets":2}],"volume_lbs":4377.32,"cardio_seconds":300,"cardio_meters":20,"bests":[]},
+     {"id":4,"name":"Legs_1","day":"2026-03-08","duration":0,"exercises":[{"exercise_id":7,"sets":3}],"volume_lbs":3002.31,"bests":[]}
+    ]
+   ]
+  },
+  {
+   "name":"two bests in the order the page first met them",
+   "input":{
+    "workouts":[
+     {
+      "id":1,
+      "name":"Day",
+      "started_at":"2026-03-01T10:00:00Z",
+      "exercises":[{"id":1,"exercise_id":7,"order_index":0,"exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":1,"set_number":1,"reps":5,"weight":200}]}]
+     },
+     {
+      "id":2,
+      "name":"Day",
+      "started_at":"2026-03-02T10:00:00Z",
+      "exercises":[{"id":2,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":2,"set_number":1,"reps":5,"weight":100}]}]
+     },
+     {
+      "id":3,
+      "name":"Day",
+      "started_at":"2026-03-03T10:00:00Z",
+      "exercises":[
+       {
+        "id":3,
+        "exercise_id":1,
+        "order_index":0,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":51,"set_number":1,"reps":5,"weight":110},{"id":50,"set_number":2,"reps":5,"weight":110}]
+       },
+       {"id":4,"exercise_id":7,"order_index":1,"exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":5,"set_number":1,"reps":5,"weight":210}]}
+      ]
+     }
+    ],
+    "queries":[{"filter":{}},{"id":3}]
+   },
+   "answer":[
+    [
+     {
+      "id":3,
+      "name":"Day",
+      "day":"2026-03-03",
+      "duration":0,
+      "exercises":[{"exercise_id":1,"sets":2},{"exercise_id":7,"sets":1}],
+      "volume_lbs":2150,
+      "bests":[{"exercise_id":7,"name":"Squat","set_id":5,"weight":210,"reps":5},{"exercise_id":1,"name":"Bench Press","set_id":51,"weight":110,"reps":5}]
+     },
+     {"id":2,"name":"Day","day":"2026-03-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[]},
+     {"id":1,"name":"Day","day":"2026-03-01","duration":0,"exercises":[{"exercise_id":7,"sets":1}],"volume_lbs":1000,"bests":[]}
+    ],
+    {
+     "id":3,
+     "name":"Day",
+     "day":"2026-03-03",
+     "duration":0,
+     "exercises":[{"exercise_id":1,"sets":2},{"exercise_id":7,"sets":1}],
+     "volume_lbs":2150,
+     "bests":[{"exercise_id":1,"name":"Bench Press","set_id":51,"weight":110,"reps":5},{"exercise_id":7,"name":"Squat","set_id":5,"weight":210,"reps":5}]
+    }
+   ]
+  },
+  {
+   "name":"bodyweight until a weight is added",
+   "input":{
+    "workouts":[
+     {
+      "id":1,
+      "name":"Day",
+      "started_at":"2026-01-01T10:00:00Z",
+      "exercises":[{"id":1,"exercise_id":9,"order_index":0,"exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},"sets":[{"id":1,"set_number":1,"reps":10}]}]
+     },
+     {
+      "id":2,
+      "name":"Day",
+      "started_at":"2026-01-03T10:00:00Z",
+      "exercises":[{"id":2,"exercise_id":9,"order_index":0,"exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},"sets":[{"id":2,"set_number":1,"reps":12}]}]
+     },
+     {
+      "id":3,
+      "name":"Day",
+      "started_at":"2026-01-05T10:00:00Z",
+      "exercises":[{"id":3,"exercise_id":9,"order_index":0,"exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},"sets":[{"id":3,"set_number":1,"reps":5,"weight":25}]}]
+     },
+     {
+      "id":4,
+      "name":"Day",
+      "started_at":"2026-01-07T10:00:00Z",
+      "exercises":[
+       {
+        "id":4,
+        "exercise_id":9,
+        "order_index":0,
+        "exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},
+        "sets":[{"id":4,"set_number":1,"reps":14},{"id":5,"set_number":2,"reps":5,"weight":20}]
+       }
+      ]
+     },
+     {
+      "id":5,
+      "name":"Day",
+      "started_at":"2026-01-09T10:00:00Z",
+      "exercises":[{"id":5,"exercise_id":9,"order_index":0,"exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},"sets":[{"id":6,"set_number":1,"reps":6,"weight":25}]}]
+     },
+     {
+      "id":6,
+      "name":"Day",
+      "started_at":"2026-01-11T10:00:00Z",
+      "exercises":[{"id":6,"exercise_id":6,"order_index":0,"exercise":{"id":6,"name":"Dip","equipment":"Body Only ","tracking_type":"weight_reps"},"sets":[{"id":7,"set_number":1,"reps":8,"weight":10}]}]
+     },
+     {
+      "id":7,
+      "name":"Day",
+      "started_at":"2026-01-13T10:00:00Z",
+      "exercises":[
+       {
+        "id":7,
+        "exercise_id":6,
+        "order_index":0,
+        "exercise":{"id":6,"name":"Dip","equipment":"Body Only ","tracking_type":"weight_reps"},
+        "sets":[{"id":8,"set_number":1,"reps":8,"weight":25},{"id":9,"set_number":2,"reps":7,"weight":25}]
+       }
+      ]
+     }
+    ],
+    "queries":[{"filter":{}}]
+   },
+   "answer":[
+    [
+     {"id":7,"name":"Day","day":"2026-01-13","duration":0,"exercises":[{"exercise_id":6,"sets":2}],"volume_lbs":375,"bests":[{"exercise_id":6,"name":"Dip","set_id":8,"weight":25,"reps":8}]},
+     {"id":6,"name":"Day","day":"2026-01-11","duration":0,"exercises":[{"exercise_id":6,"sets":1}],"volume_lbs":80,"bests":[]},
+     {"id":5,"name":"Day","day":"2026-01-09","duration":0,"exercises":[{"exercise_id":9,"sets":1}],"volume_lbs":150,"bests":[{"exercise_id":9,"name":"Push-up","set_id":6,"weight":25,"reps":6}]},
+     {"id":4,"name":"Day","day":"2026-01-07","duration":0,"exercises":[{"exercise_id":9,"sets":2}],"volume_lbs":100,"bests":[]},
+     {"id":3,"name":"Day","day":"2026-01-05","duration":0,"exercises":[{"exercise_id":9,"sets":1}],"volume_lbs":125,"bests":[]},
+     {"id":2,"name":"Day","day":"2026-01-03","duration":0,"exercises":[{"exercise_id":9,"sets":1}],"volume_lbs":0,"bests":[{"exercise_id":9,"name":"Push-up","set_id":2,"weight":0,"reps":12}]},
+     {"id":1,"name":"Day","day":"2026-01-01","duration":0,"exercises":[{"exercise_id":9,"sets":1}],"volume_lbs":0,"bests":[]}
+    ]
+   ]
+  },
+  {
+   "name":"order, days, filters and the cursor",
+   "input":{
+    "workouts":[
+     {
+      "id":1,
+      "name":"Push",
+      "started_at":"2026-05-01T23:30:00Z",
+      "tz_offset_minutes":60,
+      "exercises":[{"id":1,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":1,"set_number":1,"reps":5,"weight":100}]}]
+     },
+     {
+      "id":2,
+      "name":"push day",
+      "started_at":"2026-05-02T01:00:00Z",
+      "tz_offset_minutes":-240,
+      "exercises":[{"id":2,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":2,"set_number":1,"reps":5,"weight":105}]}]
+     },
+     {
+      "id":3,
+      "name":"Pull",
+      "started_at":"2026-05-02T01:00:00Z",
+      "tz_offset_minutes":0,
+      "exercises":[{"id":3,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":3,"set_number":1,"reps":5,"weight":110}]}]
+     },
+     {
+      "id":4,
+      "name":"a.b (1)",
+      "started_at":"2026-05-02T01:00:00.500Z",
+      "exercises":[{"id":4,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":4,"set_number":1,"reps":5,"weight":115}]}]
+     },
+     {
+      "id":5,
+      "name":"axb",
+      "started_at":"2026-05-02T01:00:00.050Z",
+      "exercises":[{"id":5,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":5,"set_number":1,"reps":5,"weight":112}]}]
+     },
+     {
+      "id":6,
+      "name":"Line one",
+      "started_at":"2026-05-03T12:00:00Z",
+      "tz_offset_minutes":840,
+      "exercises":[{"id":6,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":6,"set_number":1,"reps":5,"weight":120}]}]
+     },
+     {
+      "id":8,
+      "name":"ÉCLAIR",
+      "started_at":"2026-04-10T12:00:00Z",
+      "exercises":[{"id":7,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":7,"set_number":1,"reps":5,"weight":90}]}]
+     },
+     {
+      "id":7,
+      "name":"Old",
+      "started_at":"2026-04-20T12:00:00Z",
+      "tz_offset_minutes":-720,
+      "exercises":[{"id":8,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":8,"set_number":1,"reps":5,"weight":95}]}]
+     }
+    ],
+    "queries":[
+     {"filter":{}},
+     {"filter":{"q":"PUSH"}},
+     {"filter":{"q":"sh d"}},
+     {"filter":{"q":"é"}},
+     {"filter":{"q":"_"}},
+     {"filter":{"q":"a%b"}},
+     {"filter":{"q":"a.b"}},
+     {"filter":{"q":"(1)"}},
+     {"filter":{"from":"2026-05-02"}},
+     {"filter":{"to":"2026-05-01"}},
+     {"filter":{"from":"2026-05-01","to":"2026-05-02"}},
+     {"filter":{"before":"2026-05-02"}},
+     {"filter":{"before_id":3}},
+     {"filter":{"before_id":4,"before":"2026-05-02"}},
+     {"filter":{"before_id":99,"before":"2026-05-01"}},
+     {"filter":{"before_id":99}},
+     {"filter":{"limit":2}},
+     {"filter":{"limit":2,"offset":2}},
+     {"filter":{"offset":50}}
+    ]
+   },
+   "answer":[
+    [
+     {"id":6,"name":"Line one","day":"2026-05-04","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":600,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":6,"weight":120,"reps":5}]},
+     {"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]},
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]},
+     {"id":3,"name":"Pull","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":550,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}]},
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]}
+    ],
+    [{"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]}],
+    [],
+    [
+     {"id":6,"name":"Line one","day":"2026-05-04","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":600,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":6,"weight":120,"reps":5}]},
+     {"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]},
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]},
+     {"id":3,"name":"Pull","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":550,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}]},
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [
+     {"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]},
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]}
+    ],
+    [{"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]}],
+    [{"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]}],
+    [
+     {"id":6,"name":"Line one","day":"2026-05-04","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":600,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":6,"weight":120,"reps":5}]},
+     {"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]},
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]},
+     {"id":3,"name":"Pull","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":550,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]}
+    ],
+    [
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [
+     {"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]},
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]},
+     {"id":3,"name":"Pull","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":550,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}]},
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]}
+    ],
+    [
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]},
+     {"id":3,"name":"Pull","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":550,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}]},
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":1,"name":"Push","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":500,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":1,"weight":100,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [
+     {"id":2,"name":"push day","day":"2026-05-01","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":525,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":2,"weight":105,"reps":5}]},
+     {"id":7,"name":"Old","day":"2026-04-20","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":475,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":8,"weight":95,"reps":5}]},
+     {"id":8,"name":"ÉCLAIR","day":"2026-04-10","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":450,"bests":[]}
+    ],
+    [],
+    [
+     {"id":6,"name":"Line one","day":"2026-05-04","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":600,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":6,"weight":120,"reps":5}]},
+     {"id":4,"name":"a.b (1)","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":575,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":4,"weight":115,"reps":5}]}
+    ],
+    [
+     {"id":5,"name":"axb","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":560,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":5,"weight":112,"reps":5}]},
+     {"id":3,"name":"Pull","day":"2026-05-02","duration":0,"exercises":[{"exercise_id":1,"sets":1}],"volume_lbs":550,"bests":[{"exercise_id":1,"name":"Bench Press","set_id":3,"weight":110,"reps":5}]}
+    ],
+    []
+   ]
+  },
+  {
+   "name":"a made-up year",
+   "input":{
+    "workouts":[
+     {
+      "id":1,
+      "name":"Pull",
+      "started_at":"2025-12-01T23:00:00Z",
+      "exercises":[
+       {
+        "id":1,
+        "exercise_id":3,
+        "order_index":0,
+        "exercise":{"id":3,"name":"Plank","equipment":"body-only","tracking_type":"time"},
+        "sets":[{"id":1,"set_number":1,"reps":0,"duration":30,"is_warmup":true},{"id":2,"set_number":2,"reps":0,"duration":30},{"id":3,"set_number":3,"reps":0,"duration":30}]
+       },
+       {"id":2,"exercise_id":4,"order_index":1,"exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},"sets":[{"id":4,"set_number":1,"reps":0}]}
+      ]
+     },
+     {
+      "id":2,
+      "name":"Push A",
+      "started_at":"2026-02-05T00:00:00Z",
+      "tz_offset_minutes":840,
+      "duration":3600,
+      "exercises":[
+       {"id":3,"exercise_id":7,"order_index":0,"exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":5,"set_number":1,"reps":5}]},
+       {
+        "id":4,
+        "exercise_id":1,
+        "order_index":1,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":6,"set_number":1,"reps":0,"weight":135.002,"is_warmup":true},{"id":7,"set_number":2,"reps":3,"weight":135.02}]
+       },
+       {
+        "id":5,
+        "exercise_id":5,
+        "order_index":2,
+        "exercise":{"id":5,"name":"Carry","equipment":"dumbbell","tracking_type":"time_weight"},
+        "sets":[{"id":8,"set_number":1,"reps":0,"weight":50,"duration":45},{"id":9,"set_number":2,"reps":0,"weight":50,"duration":30},{"id":10,"set_number":3,"reps":0,"weight":50,"duration":45}]
+       }
+      ]
+     },
+     {
+      "id":3,
+      "name":"Legs",
+      "started_at":"2026-02-24T23:00:00Z",
+      "tz_offset_minutes":0,
+      "duration":1800,
+      "exercises":[
+       {
+        "id":6,
+        "exercise_id":4,
+        "order_index":0,
+        "exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},
+        "sets":[{"id":11,"set_number":1,"reps":0,"duration":1200,"distance":2500.5},{"id":12,"set_number":2,"reps":0,"duration":600,"distance":1000}]
+       }
+      ]
+     },
+     {
+      "id":4,
+      "name":"Push A",
+      "started_at":"2026-03-08T12:00:00Z",
+      "duration":3600,
+      "exercises":[
+       {
+        "id":7,
+        "exercise_id":3,
+        "order_index":0,
+        "exercise":{"id":3,"name":"Plank","equipment":"body-only","tracking_type":"time"},
+        "sets":[{"id":13,"set_number":1,"reps":0,"duration":30,"is_warmup":true},{"id":14,"set_number":2,"reps":0,"duration":60},{"id":15,"set_number":3,"reps":0,"duration":60}]
+       }
+      ]
+     },
+     {
+      "id":5,
+      "name":"50% day",
+      "started_at":"2025-09-16T00:00:00Z",
+      "tz_offset_minutes":0,
+      "duration":3600,
+      "exercises":[
+       {
+        "id":8,
+        "exercise_id":3,
+        "order_index":0,
+        "exercise":{"id":3,"name":"Plank","equipment":"body-only","tracking_type":"time"},
+        "sets":[{"id":16,"set_number":1,"reps":0,"duration":30},{"id":17,"set_number":2,"reps":0,"duration":60,"is_warmup":true}]
+       },
+       {
+        "id":9,
+        "exercise_id":7,
+        "order_index":1,
+        "exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":18,"set_number":1,"reps":1,"weight":225},{"id":19,"set_number":2,"reps":10,"weight":185},{"id":20,"set_number":3,"reps":13,"weight":220.4624,"is_warmup":true}]
+       }
+      ]
+     },
+     {
+      "id":6,
+      "name":"Pull",
+      "started_at":"2026-01-08T00:00:00Z",
+      "duration":1800,
+      "exercises":[
+       {
+        "id":10,
+        "exercise_id":1,
+        "order_index":0,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":21,"set_number":1,"reps":8,"weight":220.4624},{"id":22,"set_number":2,"reps":12,"weight":185,"is_warmup":true},{"id":23,"set_number":3,"reps":13,"weight":185}]
+       }
+      ]
+     },
+     {
+      "id":7,
+      "name":"Legs",
+      "started_at":"2025-11-22T23:00:00Z",
+      "tz_offset_minutes":330,
+      "exercises":[
+       {
+        "id":11,
+        "exercise_id":4,
+        "order_index":0,
+        "exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},
+        "sets":[{"id":24,"set_number":1,"reps":0,"duration":600,"distance":1000},{"id":25,"set_number":2,"reps":0}]
+       }
+      ]
+     },
+     {
+      "id":8,
+      "name":"Éclair",
+      "started_at":"2025-05-07T03:00:00Z",
+      "tz_offset_minutes":0,
+      "duration":3600,
+      "exercises":[
+       {
+        "id":12,
+        "exercise_id":5,
+        "order_index":0,
+        "exercise":{"id":5,"name":"Carry","equipment":"dumbbell","tracking_type":"time_weight"},
+        "sets":[{"id":26,"set_number":1,"reps":0,"weight":70,"duration":45},{"id":27,"set_number":2,"reps":0,"weight":50,"duration":30}]
+       },
+       {"id":13,"exercise_id":6,"order_index":1,"exercise":{"id":6,"name":"Dip","equipment":"Body Only ","tracking_type":"weight_reps"},"sets":[{"id":28,"set_number":1,"reps":3}]}
+      ]
+     },
+     {
+      "id":9,
+      "name":"Éclair",
+      "started_at":"2025-07-04T12:00:00Z",
+      "tz_offset_minutes":840,
+      "duration":3600,
+      "exercises":[
+       {
+        "id":14,
+        "exercise_id":5,
+        "order_index":0,
+        "exercise":{"id":5,"name":"Carry","equipment":"dumbbell","tracking_type":"time_weight"},
+        "sets":[{"id":29,"set_number":1,"reps":0,"weight":50,"duration":30},{"id":30,"set_number":2,"reps":0,"weight":70,"duration":45}]
+       }
+      ]
+     },
+     {
+      "id":10,
+      "name":"Full body",
+      "started_at":"2026-02-15T00:00:00Z",
+      "tz_offset_minutes":-720,
+      "exercises":[
+       {
+        "id":15,
+        "exercise_id":1,
+        "order_index":0,
+        "exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":31,"set_number":1,"reps":12,"weight":220.462},{"id":32,"set_number":2,"reps":1,"weight":220.4624},{"id":33,"set_number":3,"reps":0,"weight":135.002,"is_warmup":true}]
+       },
+       {"id":16,"exercise_id":4,"order_index":1,"exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},"sets":[{"id":34,"set_number":1,"reps":0,"duration":600}]},
+       {
+        "id":17,
+        "exercise_id":6,
+        "order_index":2,
+        "exercise":{"id":6,"name":"Dip","equipment":"Body Only ","tracking_type":"weight_reps"},
+        "sets":[{"id":35,"set_number":1,"reps":10,"weight":25,"is_warmup":true}]
+       }
+      ]
+     },
+     {
+      "id":11,
+      "name":"Push A",
+      "started_at":"2025-06-13T12:00:00Z",
+      "tz_offset_minutes":-720,
+      "duration":3600,
+      "exercises":[
+       {"id":18,"exercise_id":1,"order_index":0,"exercise":{"id":1,"name":"Bench Press","equipment":"barbell","tracking_type":"weight_reps"},"sets":[{"id":36,"set_number":1,"reps":12,"weight":135}]},
+       {
+        "id":19,
+        "exercise_id":9,
+        "order_index":1,
+        "exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},
+        "sets":[{"id":37,"set_number":1,"reps":10,"weight":10,"is_warmup":true},{"id":38,"set_number":2,"reps":13,"weight":10}]
+       }
+      ]
+     },
+     {
+      "id":12,
+      "name":"Éclair",
+      "started_at":"2025-07-25T12:00:00Z",
+      "tz_offset_minutes":-240,
+      "exercises":[
+       {
+        "id":20,
+        "exercise_id":5,
+        "order_index":0,
+        "exercise":{"id":5,"name":"Carry","equipment":"dumbbell","tracking_type":"time_weight"},
+        "sets":[{"id":39,"set_number":1,"reps":0,"weight":50,"duration":30},{"id":40,"set_number":2,"reps":0,"weight":50,"duration":45},{"id":41,"set_number":3,"reps":0,"weight":50,"duration":30}]
+       },
+       {
+        "id":21,
+        "exercise_id":4,
+        "order_index":1,
+        "exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},
+        "sets":[{"id":42,"set_number":1,"reps":0,"duration":600,"distance":2500.5},{"id":43,"set_number":2,"reps":0,"distance":2500.5},{"id":44,"set_number":3,"reps":0,"duration":600,"distance":2500.5}]
+       }
+      ]
+     },
+     {
+      "id":13,
+      "name":"Legs",
+      "started_at":"2026-01-01T00:00:00Z",
+      "tz_offset_minutes":840,
+      "duration":3600,
+      "exercises":[
+       {
+        "id":22,
+        "exercise_id":6,
+        "order_index":0,
+        "exercise":{"id":6,"name":"Dip","equipment":"Body Only ","tracking_type":"weight_reps"},
+        "sets":[{"id":45,"set_number":1,"reps":5},{"id":46,"set_number":2,"reps":5},{"id":47,"set_number":3,"reps":10}]
+       },
+       {
+        "id":23,
+        "exercise_id":9,
+        "order_index":1,
+        "exercise":{"id":9,"name":"Push-up","equipment":"","tracking_type":"weight_reps"},
+        "sets":[{"id":48,"set_number":1,"reps":13},{"id":49,"set_number":2,"reps":10,"weight":10}]
+       },
+       {
+        "id":24,
+        "exercise_id":2,
+        "order_index":2,
+        "exercise":{"id":2,"name":"Pull-up","equipment":"body-only","tracking_type":"reps"},
+        "sets":[{"id":50,"set_number":1,"reps":10,"is_warmup":true},{"id":51,"set_number":2,"reps":1},{"id":52,"set_number":3,"reps":10}]
+       }
+      ]
+     },
+     {
+      "id":14,
+      "name":"50% day",
+      "started_at":"2025-12-24T23:00:00Z",
+      "tz_offset_minutes":0,
+      "exercises":[
+       {
+        "id":25,
+        "exercise_id":2,
+        "order_index":0,
+        "exercise":{"id":2,"name":"Pull-up","equipment":"body-only","tracking_type":"reps"},
+        "sets":[{"id":53,"set_number":1,"reps":5,"weight":10},{"id":54,"set_number":2,"reps":12,"is_warmup":true}]
+       }
+      ]
+     },
+     {
+      "id":15,
+      "name":"Legs",
+      "started_at":"2025-08-17T03:00:00Z",
+      "exercises":[
+       {"id":26,"exercise_id":3,"order_index":0,"exercise":{"id":3,"name":"Plank","equipment":"body-only","tracking_type":"time"},"sets":[{"id":55,"set_number":1,"reps":0,"duration":30}]},
+       {
+        "id":27,
+        "exercise_id":2,
+        "order_index":1,
+        "exercise":{"id":2,"name":"Pull-up","equipment":"body-only","tracking_type":"reps"},
+        "sets":[{"id":56,"set_number":1,"reps":3,"weight":25},{"id":57,"set_number":2,"reps":13}]
+       },
+       {
+        "id":28,
+        "exercise_id":7,
+        "order_index":2,
+        "exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":58,"set_number":1,"reps":3,"is_warmup":true},{"id":59,"set_number":2,"reps":1,"weight":225},{"id":60,"set_number":3,"reps":3,"weight":220.462}]
+       }
+      ]
+     },
+     {
+      "id":16,
+      "name":"Full body",
+      "started_at":"2025-12-12T00:00:00Z",
+      "tz_offset_minutes":-720,
+      "exercises":[
+       {
+        "id":29,
+        "exercise_id":4,
+        "order_index":0,
+        "exercise":{"id":4,"name":"Run","equipment":"machine","tracking_type":"distance_time"},
+        "sets":[{"id":61,"set_number":1,"reps":0,"duration":600,"distance":1000},{"id":62,"set_number":2,"reps":0,"duration":1200,"distance":1000},{"id":63,"set_number":3,"reps":0}]
+       },
+       {
+        "id":30,
+        "exercise_id":7,
+        "order_index":1,
+        "exercise":{"id":7,"name":"Squat","equipment":"barbell","tracking_type":"weight_reps"},
+        "sets":[{"id":64,"set_number":1,"reps":10,"weight":220.4624},{"id":65,"set_number":2,"reps":15,"weight":220.462},{"id":66,"set_number":3,"reps":15,"weight":135}]
+       }
+      ]
+     }
+    ],
+    "queries":[{"filter":{}},{"filter":{"from":"2025-09-01","to":"2026-01-31","limit":4}}]
+   },
+   "answer":[
+    [
+     {"id":4,"name":"Push A","day":"2026-03-08","duration":3600,"exercises":[{"exercise_id":3,"sets":2}],"volume_lbs":0,"bests":[]},
+     {"id":3,"name":"Legs","day":"2026-02-24","duration":1800,"exercises":[],"volume_lbs":0,"cardio_seconds":1800,"cardio_meters":3500.5,"bests":[]},
+     {
+      "id":10,
+      "name":"Full body",
+      "day":"2026-02-14",
+      "duration":0,
+      "exercises":[{"exercise_id":1,"sets":2}],
+      "volume_lbs":2866.01,
+      "cardio_seconds":600,
+      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":31,"weight":220.462,"reps":12}]
+     },
+     {"id":2,"name":"Push A","day":"2026-02-05","duration":3600,"exercises":[{"exercise_id":7,"sets":1},{"exercise_id":1,"sets":1},{"exercise_id":5,"sets":3}],"volume_lbs":405.06,"bests":[]},
+     {
+      "id":6,
+      "name":"Pull",
+      "day":"2026-01-08",
+      "duration":1800,
+      "exercises":[{"exercise_id":1,"sets":2}],
+      "volume_lbs":4168.7,
+      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":21,"weight":220.4624,"reps":8}]
+     },
+     {
+      "id":13,
+      "name":"Legs",
+      "day":"2026-01-01",
+      "duration":3600,
+      "exercises":[{"exercise_id":6,"sets":3},{"exercise_id":9,"sets":2},{"exercise_id":2,"sets":2}],
+      "volume_lbs":100,
+      "bests":[{"exercise_id":6,"name":"Dip","set_id":47,"weight":0,"reps":10},{"exercise_id":9,"name":"Push-up","set_id":49,"weight":10,"reps":10}]
+     },
+     {"id":14,"name":"50% day","day":"2025-12-24","duration":0,"exercises":[{"exercise_id":2,"sets":1}],"volume_lbs":50,"bests":[]},
+     {
+      "id":16,
+      "name":"Full body",
+      "day":"2025-12-11",
+      "duration":0,
+      "exercises":[{"exercise_id":7,"sets":3}],
+      "volume_lbs":7536.55,
+      "cardio_seconds":1800,
+      "cardio_meters":2000,
+      "bests":[{"exercise_id":7,"name":"Squat","set_id":64,"weight":220.4624,"reps":10}]
+     },
+     {"id":1,"name":"Pull","day":"2025-12-01","duration":0,"exercises":[{"exercise_id":3,"sets":2}],"volume_lbs":0,"bests":[]},
+     {"id":7,"name":"Legs","day":"2025-11-23","duration":0,"exercises":[],"volume_lbs":0,"cardio_seconds":600,"cardio_meters":1000,"bests":[]},
+     {
+      "id":5,
+      "name":"50% day",
+      "day":"2025-09-16",
+      "duration":3600,
+      "exercises":[{"exercise_id":3,"sets":1},{"exercise_id":7,"sets":2}],
+      "volume_lbs":2075,
+      "bests":[{"exercise_id":7,"name":"Squat","set_id":19,"weight":185,"reps":10}]
+     },
+     {"id":15,"name":"Legs","day":"2025-08-17","duration":0,"exercises":[{"exercise_id":3,"sets":1},{"exercise_id":2,"sets":2},{"exercise_id":7,"sets":2}],"volume_lbs":961.39,"bests":[]},
+     {"id":12,"name":"Éclair","day":"2025-07-25","duration":0,"exercises":[{"exercise_id":5,"sets":3}],"volume_lbs":0,"cardio_seconds":1200,"cardio_meters":7501.5,"bests":[]},
+     {"id":9,"name":"Éclair","day":"2025-07-05","duration":3600,"exercises":[{"exercise_id":5,"sets":2}],"volume_lbs":0,"bests":[]},
+     {"id":11,"name":"Push A","day":"2025-06-13","duration":3600,"exercises":[{"exercise_id":1,"sets":1},{"exercise_id":9,"sets":1}],"volume_lbs":1750,"bests":[]},
+     {"id":8,"name":"Éclair","day":"2025-05-07","duration":3600,"exercises":[{"exercise_id":5,"sets":2},{"exercise_id":6,"sets":1}],"volume_lbs":0,"bests":[]}
+    ],
+    [
+     {
+      "id":6,
+      "name":"Pull",
+      "day":"2026-01-08",
+      "duration":1800,
+      "exercises":[{"exercise_id":1,"sets":2}],
+      "volume_lbs":4168.7,
+      "bests":[{"exercise_id":1,"name":"Bench Press","set_id":21,"weight":220.4624,"reps":8}]
+     },
+     {
+      "id":13,
+      "name":"Legs",
+      "day":"2026-01-01",
+      "duration":3600,
+      "exercises":[{"exercise_id":6,"sets":3},{"exercise_id":9,"sets":2},{"exercise_id":2,"sets":2}],
+      "volume_lbs":100,
+      "bests":[{"exercise_id":6,"name":"Dip","set_id":47,"weight":0,"reps":10},{"exercise_id":9,"name":"Push-up","set_id":49,"weight":10,"reps":10}]
+     },
+     {"id":14,"name":"50% day","day":"2025-12-24","duration":0,"exercises":[{"exercise_id":2,"sets":1}],"volume_lbs":50,"bests":[]},
+     {
+      "id":16,
+      "name":"Full body",
+      "day":"2025-12-11",
+      "duration":0,
+      "exercises":[{"exercise_id":7,"sets":3}],
+      "volume_lbs":7536.55,
+      "cardio_seconds":1800,
+      "cardio_meters":2000,
+      "bests":[{"exercise_id":7,"name":"Squat","set_id":64,"weight":220.4624,"reps":10}]
+     }
+    ]
+   ]
+  }
+ ]
+}
