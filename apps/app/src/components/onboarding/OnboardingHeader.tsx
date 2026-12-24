@@ -10,8 +10,8 @@ import { useStage } from './stage'
 import { useChrome } from './useLeaving'
 
 export interface HeaderProps {
-  /** 1-based position of this step, and how many there are. */
-  step: number
+  /** 1-based position of this step, and how many there are. No position: the screen is no step. */
+  step?: number
   total: number
   /** Back goes one step; omit it where there is nothing before (the first step shows no chevron). */
   onBack?: () => void
@@ -35,13 +35,15 @@ export function OnboardingHeader({ step, total, onBack, onSkip }: HeaderProps) {
         <View className="items-center justify-center" style={{ width: TOUCH_MIN, height: TOUCH_MIN }}>
           {onBack ? <IconButton icon={ChevronLeft} label={t('onboarding.back')} variant="ghost" size="lg" onSky onPress={onBack} /> : null}
         </View>
-        <View
-          className="h-11 flex-1"
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel={t('onboarding.progress', { current: step, total })}
-          accessibilityValue={{ min: 1, max: total, now: step }}
-        />
+        {step === undefined ? <View className="h-11 flex-1" /> : (
+          <View
+            className="h-11 flex-1"
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('onboarding.progress', { current: step, total })}
+            accessibilityValue={{ min: 1, max: total, now: step }}
+          />
+        )}
         <View style={{ minWidth: TOUCH_MIN, height: TOUCH_MIN }} className="items-end justify-center">
           {onSkip ? <Button variant="ghost" size="sm" onSky flushEnd title={t('onboarding.skip')} onPress={onSkip} /> : null}
         </View>
