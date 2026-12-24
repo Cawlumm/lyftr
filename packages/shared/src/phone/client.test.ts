@@ -14,7 +14,12 @@ import { tempDir } from './testing/temp'
 const temp = tempDir()
 const NOW = '2026-03-04T05:06:07.000Z'
 const phoneAt = (path: string, more: Partial<PhoneOptions> = {}) =>
-  createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '9.9.9', now: () => new Date(NOW), ...more })
+  createPhone({
+    source: nodeSource(path), catalogue: () => catalogue, version: '9.9.9', now: () => new Date(NOW),
+    // No test here reaches outside.
+    fetch: async () => { throw new Error('offline') },
+    ...more,
+  })
 // A new person's numbers begin at the clock.
 const FIRST = Date.parse(NOW)
 const user = { id: 1, email: '', is_admin: false, created_at: NOW }
@@ -153,6 +158,9 @@ describe('every call of the client', () => {
       'addDay', 'updateDay', 'removeDay', 'restoreDay', 'addExercises', 'updateExercise', 'removeExercise', 'restoreExercise',
       'orderExercises'].map((n) => `programAPI.${n}`),
     ...['list', 'get', 'log', 'update', 'delete', 'stats'].map((n) => `weightAPI.${n}`),
+    ...['list', 'get', 'log', 'update', 'delete', 'stats', 'history', 'usual', 'deleteOwn', 'search', 'barcode']
+      .map((n) => `foodAPI.${n}`),
+    ...['list', 'create', 'delete'].map((n) => `savedFoodsAPI.${n}`),
   ]
 
   it('has a function, and what none answers yet refuses so that an outbox keeps its entry', async () => {

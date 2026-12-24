@@ -232,7 +232,7 @@ export function Home() {
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
   const left = Math.round(settings.calorie_target - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
-  const caloriesNote = hasOwnTargets(settings)
+  const caloriesNote = hasOwnTargets(settings) && settings.calorie_target > 0
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
   // What waits on this phone counts as weighed, so a second one today is asked about.

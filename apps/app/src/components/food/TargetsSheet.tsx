@@ -6,6 +6,7 @@ import { NumberLine } from '../ui/NumberLine'
 import { orAway, PadFoot, PadScroll, usePad, useFoot } from '../ui/Pad'
 import { numberRule } from '../ui/numberLine'
 import { useSettingsStore } from '../../lib/lyftr'
+import { useOnPhone } from '../../lib/onPhone'
 import { whole } from './words'
 
 const KEYS = ['calorie_target', 'protein_target', 'carb_target', 'fat_target'] as const
@@ -15,6 +16,8 @@ type Key = typeof KEYS[number]
 export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s.settings)
+  // On the phone a target can be taken away again: 0 is none.
+  const onPhone = useOnPhone()
   // Over a failed read the figures are defaults, not the person's: nothing is offered to change.
   const unread = useSettingsStore((s) => s.loadFailed)
   const [values, setValues] = useState<Partial<Record<Key, string>>>({})
@@ -24,7 +27,7 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const save = useAsyncAction(async () => {
     const patch = Object.fromEntries(Object.entries(values)
       .map(([k, v]) => [k, Math.round(Number(v))])
-      .filter(([k, v]) => Number.isFinite(v) && (v as number) > 0 && v !== settings[k as Key]))
+      .filter(([k, v]) => Number.isFinite(v) && (v as number) >= (onPhone ? 0 : 1) && v !== settings[k as Key]))
     if (Object.keys(patch).length) await useSettingsStore.getState().update(patch)
     onClose()
   }, t('common.saveFailed'))
@@ -63,6 +66,7 @@ export function TargetsSheet({ open, onClose }: { open: boolean; onClose: () => 
         ))}
         <View className="px-[22px] pt-2">
           {unread ? null : <AppText variant="caption">{t('food.day.addUpTo', { kcal: whole(fromMacros) })}</AppText>}
+          {onPhone && !unread ? <AppText variant="caption">{t('food.phone.noTarget')}</AppText> : null}
           {save.error ? <AppText variant="caption" color="error" accessibilityRole="alert">{save.error}</AppText> : null}
         </View>
       </PadScroll>

@@ -9,7 +9,7 @@ import { dateRefusal, type FoodRow, type OwnFoodRow } from './foodDiary'
 import { savedFoodRefusal, trimmedFood, type Refusal } from './limits'
 import { utcInstant } from './workoutDocs'
 
-const USUAL_DAYS = 42
+export const USUAL_DAYS = 42
 const USUAL_HOURS = 2
 const USUAL_MAX = 8
 const OWN_MAX = 50
