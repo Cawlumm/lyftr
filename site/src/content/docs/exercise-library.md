@@ -22,9 +22,9 @@ nothing to import. Your server keeps its own copy and keeps it up to date.
   fallback). To use a catalog you host yourself, serve open-exercise-db's `catalog` branch from
   any static host and set `OEDB_CATALOG_URLS` in your `.env`; `off` imports nothing.
 
-## Settings → Exercise Library
+## The library in Settings
 
-This page shows how many exercises your server holds, when it last synced, and whether the last
+The admin account has an **Exercise library** section in **Settings**. It shows how many exercises your server holds, when it last synced, and whether the last
 sync failed (with the time of the next try). The status response also names where the last
 sync read from (`catalog_source`: `snapshot:<url>`) and when that copy was generated. **Refresh cached** syncs now.
 

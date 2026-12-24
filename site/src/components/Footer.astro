@@ -1,0 +1,21 @@
+---
+// Starlight's footer, with "Still stuck?" above it on the pages about running a server.
+import Default from '@astrojs/starlight/components/Footer.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const run = ['self-hosting', 'configuration', 'https', 'backups', 'troubleshooting'];
+const { id } = Astro.locals.starlightRoute;
+---
+{run.includes(id) && (
+  <aside class="stuck not-content">
+    <img src={`${base}landing/stuck.webp`} alt="" width="320" height="320" loading="lazy" />
+    <div>
+      <h2>Still stuck?</h2>
+      <p>
+        {id !== 'troubleshooting' && (<>Look at <a href={`${base}troubleshooting/`}>Troubleshooting</a>, or </>)}
+        {id !== 'troubleshooting' ? 'ask' : 'Ask'} in <a href="https://discord.gg/hfFWsrebQA">Discord</a> with the output of <code>docker compose logs</code>.
+      </p>
+    </div>
+  </aside>
+)}
+<Default><slot /></Default>

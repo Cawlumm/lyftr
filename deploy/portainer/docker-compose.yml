@@ -2,9 +2,8 @@
 # docker-compose.yml without the build: sections (Portainer only pulls), with a named volume
 # instead of ./data, and with JWT_SECRET required rather than silently empty.
 #
-# Images default to `stable`, which CI moves on every release tag (see ci.yml). It does not
-# exist until the first release tagged after it was added; until then set LYFTR_VERSION to a
-# version tag, e.g. vX.Y.Z.
+# Images default to `stable`, which CI moves on every release tag (see ci.yml). Set
+# LYFTR_VERSION to a version tag, e.g. vX.Y.Z, to stay on one release.
 services:
   backend:
     image: cwlumm/lyftr-backend:${LYFTR_VERSION:-stable}

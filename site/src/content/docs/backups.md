@@ -39,7 +39,7 @@ A nightly backup keeping the last 7 days:
 ## Export your data
 
 A backup is the whole database, for restoring it. An export is your data in a form you can read
-anywhere: open **Settings > Import & export** in the app and choose
+anywhere: open **Settings → Take everything out** in the app and choose
 
 - **Export everything (JSON)**: workouts, programs, custom exercises, weight, food and settings.
   Weights are in pounds whatever unit you use, and the file says so.
@@ -49,7 +49,7 @@ anywhere: open **Settings > Import & export** in the app and choose
 
 Exercise photos are not included; they stay in the `data` folder with the database.
 
-The same page can **import** workout history from a CSV with one row per set, including Lyftr's own
+**Settings → Bring workouts in** can **import** workout history from a CSV with one row per set, including Lyftr's own
 CSV export. It brings in workouts only. The JSON export cannot be loaded back in yet, so to restore
 a whole instance, use a backup of the database.
 

@@ -1,0 +1,28 @@
+---
+// The mascot with a barbell. `hollow` draws the places still empty; scripts/bar.ts moves him.
+import { stack } from '../scripts/plates';
+
+interface Props { id: string; plates: number; label: string; hollow?: boolean }
+const { id, plates, label, hollow = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const list = stack().slice(0, plates);
+const last = list[list.length - 1];
+const length = (last.x + last.w + 4.6).toFixed(1);
+const art = `--sheet:url(${base}landing/lift.webp);--crouch:url(${base}landing/crouch.webp)`;
+const at = (x: number, y: number, w: number, h: number) =>
+  `left:${x.toFixed(2)}cqw;top:${y.toFixed(2)}cqw;width:${w.toFixed(2)}cqw;height:${h.toFixed(2)}cqw`;
+---
+<div class="him" id={id} role="img" aria-label={label} style={art}>
+  <div class="body"></div>
+  {['l', 'r'].map((side) => (
+    <div class={`side ${side}`} style={`--len:${length}`}>
+      <div class="rod"></div>
+      {list.map((p, i) => (
+        <>
+          {hollow && <span class="slot" data-i={i} style={at(p.x + 0.5, -p.h * 0.44, p.w - 1, p.h * 0.88)}></span>}
+          <img class="p" data-i={i} src={`${base}landing/p${p.weight}.webp`} alt="" loading="lazy" style={at(p.x, -p.h / 2, p.w, p.h)} />
+        </>
+      ))}
+    </div>
+  ))}
+</div>

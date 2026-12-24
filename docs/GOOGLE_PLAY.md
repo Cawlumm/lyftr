@@ -97,14 +97,14 @@ All functionality needs a server and a sign-in. Paste into App access → "All o
 functionality is restricted":
 
 > Lyftr connects to a server the user runs. Use our public demo server.
-> 1. Open the app. On the sign-in screen tap "Server settings", enter `https://lyftr-demo.fly.dev`, tap "Test & Save".
+> 1. Open the app. On the sign-in screen tap "Server settings", enter `https://lyftr-demo.fly.dev`, tap "Test & save".
 > 2. Sign in with email `demo@lyftr.local`, password `password123`.
 > The demo account has 10 weeks of sample workouts, food and weight data. The demo server
 > resets to that sample data every hour, so anything you add disappears at the top of the
 > hour. To test account deletion (Settings → Delete account), please create a new account
 > with Sign up first, so the shared demo account stays available.
 
-On Android the login screen's "Try the demo" button opens the demo website in the browser
+On Android the login screen's "Try demo account" button opens the demo website in the browser
 rather than signing in, so the steps above matter.
 
 Pre-launch report: the automated crawler starts with no server address, so unless Play's
@@ -133,23 +133,24 @@ running for the whole review and closed test.
 > open source under AGPL-3.0, setup guide at lyftr-app.pages.dev), or try the public demo first.
 >
 > WORKOUTS
-> • Log sets, reps and weight fast, with a rest timer between sets
-> • Gym Mode: one exercise at a time, big buttons, screen stays on
-> • Programs: build routines once and start the next day with one tap
-> • Exercise library of 800+ exercises with images and the muscles they work
+> • One tap a set: finish it and a plate slides onto your bar. Or see the sets as a list
+> • Last time's numbers beside the set you are on, a mark for a new best, a rest timer
+> • Your week fills up with plates, one for every working set
+> • A new account answers three questions and gets a first plan; build your own programs
+> • Exercise library of 800+ exercises with images and the muscles they work, and your own
 >
-> NUTRITION AND WEIGHT
+> NUMBERS
+> • History with a calendar, and every time you did an exercise
+> • Progress on your lifts, new bests and a year in review
+>
+> FOOD AND WEIGHT
 > • Food diary with calories and macros, searches Open Food Facts
 > • Barcode scanner to log packaged food
-> • Bodyweight log with trends
->
-> PROGRESS
-> • Dashboard with weekly sessions, volume trend and nutrition at a glance
-> • Charts for macros and weight over 7, 30 and 90 days
+> • Body weight with a 7-day average
 >
 > YOUR DATA, YOUR SERVER
 > • Everything is stored on the server you connect to, not with us
-> • No ads, no tracking, no subscription
+> • No ads, no tracking. Everything in Lyftr today is free and stays free
 > • Delete your account and everything in it from Settings at any time
 > • Same account in the browser: your server also serves the web app
 >

@@ -1,64 +1,73 @@
 <p align="center">
-  <img src="docs/banner.png" alt="The word lyftr beside the kettlebell mascot holding a loaded barbell" width="100%" />
+  <img src="docs/banner.png" alt="The workout app that’s fun to come back to. The word lyftr beside the kettlebell mascot holding a loaded barbell" width="100%" />
 </p>
 
 <p align="center">
-  <b>Self-hosted workout &amp; nutrition tracker.</b><br />
-  Free, open source, and yours to run. One app for the browser and Android, one SQLite file for your data.
+  Finish a set and a plate slides onto your bar. All your numbers are there when you want them.
 </p>
 
 <p align="center">
-  <a href="https://lyftr-demo.fly.dev">Live demo</a> ·
-  <a href="https://lyftr-app.pages.dev">Docs</a> ·
-  <a href="https://github.com/Cawlumm/lyftr/releases">Download APK</a> ·
-  <a href="https://discord.gg/hfFWsrebQA">Discord</a>
+  <a href="https://lyftr-demo.fly.dev/login"><img src="https://img.shields.io/badge/Try_the_demo-1f9fb8?style=for-the-badge" alt="Try the demo" height="38" /></a>
+  <a href="#run-it-yourself"><img src="https://img.shields.io/badge/Run_it_yourself-1B2A4A?style=for-the-badge" alt="Run it yourself" height="38" /></a>
+  <a href="https://github.com/Cawlumm/lyftr/releases/latest"><img src="https://img.shields.io/badge/Android_APK-1B2A4A?style=for-the-badge" alt="Download the Android APK" height="38" /></a>
 </p>
 
-<!-- include_prereleases is load-bearing: every release ships prerelease:true (see
-     eas-build.yml), so nothing is marked "latest" and the plain badge renders
-     "no releases or repo not found". Same reason the links above point at /releases
-     rather than /releases/latest, which 302s to the list anyway. -->
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="AGPL-3.0 license" /></a>
-  <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta" />
+  <a href="https://github.com/Cawlumm/lyftr/releases/latest"><img src="https://img.shields.io/github/v/release/Cawlumm/lyftr?label=release&color=1f9fb8" alt="Latest release" /></a>
   <a href="https://github.com/Cawlumm/lyftr"><img src="https://img.shields.io/github/stars/Cawlumm/lyftr?style=flat&color=f0a830" alt="GitHub stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="AGPL-3.0 license" /></a>
   <a href="https://selfh.st/weekly/2026-04-24/"><img src="https://img.shields.io/badge/Featured%20in-selfh.st-6366f1" alt="Featured in selfh.st" /></a>
-  <a href="https://github.com/Cawlumm/lyftr/releases"><img src="https://img.shields.io/github/v/release/Cawlumm/lyftr?include_prereleases&label=Android&logo=android&logoColor=white&color=3ddc84" alt="Android APK" /></a>
-  <img src="https://img.shields.io/badge/iOS-planned-black?logo=apple&logoColor=white" alt="iOS planned" />
 </p>
-
----
-
-## What is Lyftr?
-
-A workout tracker you run yourself. Log sessions from reusable programs, follow a guided Gym Mode
-with a rest timer, and keep nutrition and bodyweight next to your training. Everything you log
-lives in a single SQLite file on your server.
-
-No subscription, no cloud account. The database is already yours, and Settings can export it all as JSON or your workouts as a CSV with one row per set.
-Settings can also import workout history from a CSV with one row per set. It takes in workouts only, and the JSON export cannot be loaded back in yet.
-
-A new account answers three questions and gets a first plan to start from.
 
 <p align="center">
-  <img src="docs/media/tour-desktop.gif" alt="A 14-second tour of Lyftr in a desktop browser: the dashboard and its charts, a push/pull/legs program, logging a set in Gym Mode with the rest timer counting down, the nutrition diary, and the bodyweight trend chart" width="100%" />
+  <a href="https://lyftr-app.pages.dev">Docs</a> ·
+  <a href="https://discord.gg/hfFWsrebQA">Discord</a> ·
+  <a href="#whats-next">What’s next</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
+
+<p align="center">
+  <img src="docs/media/tour-phone.gif" alt="A tour of Lyftr on a phone: four squat sets put four plates on the bar, the kettlebell lifts on the finish page, the week fills, then workout history, the squat’s best set, the food diary and progress" width="320" />
+</p>
+
+## Why Lyftr
+
+Most workout trackers feel like a spreadsheet. Lyftr shows you one plate and one button. The
+spreadsheet is still there, one tap deeper.
+
+It keeps your lifting, food and body weight in one file on your own server. It is open source, and
+everything in it today is free and stays free.
 
 ## Features
 
-| | |
-|---|---|
-| **Workouts** | Exercise library of 800+ exercises with photos and instructions, from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db), a program builder, your own exercises, and set-by-set logging with supersets, cardio and timed sets, RPE and a rest timer. A workout finished without signal is saved on the phone and sent later |
-| **Gym Mode** | One exercise at a time with large controls; a focused dialog on desktop, full screen on a phone |
-| **Progress** | Personal bests and a weight-progression chart per exercise, a muscle diagram, and a dashboard with volume trend, muscle balance and a 12-week consistency heatmap |
-| **Nutrition** | Calories and macros against your own targets, food search and barcode scanning (via Open Food Facts), macro trends |
-| **Weight** | Bodyweight log with a trend chart, in lbs or kg |
-| **Everywhere** | One app: a sidebar layout on desktop, a tab bar on phones, and an Android build. Light and dark themes, English and Spanish |
-| **Yours** | Self-hosted with Docker on amd64, arm64 or armv7. One SQLite file, and registration you can leave open, limit to the first user, or close |
+<table>
+  <tr>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/home-phone-dark.webp" /><img src="docs/media/screens/home-phone-light.webp" alt="Home: today’s workout and a week that fills up with plates" width="100%" /></picture><br />Your week</td>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/workout-phone-dark.webp" /><img src="docs/media/screens/workout-phone-light.webp" alt="A workout: two plates on the bar, weight and reps on the next plate, the rest timer" width="100%" /></picture><br />A set</td>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/finish-phone-dark.webp" /><img src="docs/media/screens/finish-phone-light.webp" alt="The finish page: the kettlebell lifts, with sets, minutes, new bests and the week" width="100%" /></picture><br />Done</td>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/progress-phone-dark.webp" /><img src="docs/media/screens/progress-phone-light.webp" alt="Progress: the latest set of four lifts, drawn on a rack" width="100%" /></picture><br />Progress</td>
+  </tr>
+  <tr>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/history-phone-dark.webp" /><img src="docs/media/screens/history-phone-light.webp" alt="Workout history, each workout drawn as a bar with its plates" width="100%" /></picture><br />History</td>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/exercise-phone-dark.webp" /><img src="docs/media/screens/exercise-phone-light.webp" alt="Barbell Squat: the best set and every time it was done" width="100%" /></picture><br />One exercise</td>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/food-phone-dark.webp" /><img src="docs/media/screens/food-phone-light.webp" alt="A day of food by meal, with calories left" width="100%" /></picture><br />Food</td>
+    <td width="25%" align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/screens/weight-phone-dark.webp" /><img src="docs/media/screens/weight-phone-light.webp" alt="Body weight with its 7-day average" width="100%" /></picture><br />Body weight</td>
+  </tr>
+</table>
 
-## Quick start
+- **Workouts:** one tap a set, last time’s numbers beside it, rest timer, supersets, warm-ups, cardio
+  and timed sets, RPE, and swapping an exercise halfway through
+- **Plans:** three questions make a first plan, or build your own. New targets when you are ready for more
+- **Exercises:** over 800 with pictures and instructions, your own beside them, and the full history of each
+- **Food:** meals against your own targets, search and barcode scanning, or no food at all
+- **Progress:** bests, trends, body weight with a 7-day average, and a year in review to share
+- **Everywhere:** phone and computer, light and dark, lb and kg, English and Spanish. A finished
+  workout waits on the phone until there is signal
+- **Yours:** export everything as JSON or CSV, import workouts from a CSV
 
-No clone, no build, just Docker. Two downloads, one edit and two commands:
+## Run it yourself
+
+You need Docker (amd64, arm64 or armv7; a Raspberry Pi 4 will do).
 
 ```bash
 curl -o docker-compose.yml https://raw.githubusercontent.com/Cawlumm/lyftr/main/docker-compose.yml
@@ -67,12 +76,20 @@ curl -o .env https://raw.githubusercontent.com/Cawlumm/lyftr/main/.env.example
 docker compose pull && docker compose up -d
 ```
 
-Open `http://localhost` and create your account. The compose file defaults to
-`REGISTRATION=first-user`: your signup claims the instance and everyone after is refused. Read
-[locking down registration](https://lyftr-app.pages.dev/configuration/#locking-down-registration)
-to move to `closed` once you have signed up.
+Open `http://localhost` and create your account. The first account claims the server; everyone after
+is refused until you [say otherwise](https://lyftr-app.pages.dev/configuration/#locking-down-registration).
 
-### Portainer
+Next: [HTTPS](https://lyftr-app.pages.dev/https/) ·
+[backups and updates](https://lyftr-app.pages.dev/backups/) ·
+[settings](https://lyftr-app.pages.dev/configuration/) ·
+[the Android app](https://lyftr-app.pages.dev/mobile/) ·
+[troubleshooting](https://lyftr-app.pages.dev/troubleshooting/)
+
+**Coming from a beta?** [Back up](https://lyftr-app.pages.dev/backups/) first. The database is upgraded
+at startup and only moves forward.
+
+<details>
+<summary><b>Portainer</b></summary>
 
 In Portainer, open **Settings > App Templates**, set the URL to
 
@@ -85,73 +102,32 @@ stack ([`deploy/portainer/docker-compose.yml`](deploy/portainer/docker-compose.y
 data in the `lyftr-data` volume, publishes the web app on port 8080, starts with registration
 limited to the first user, and pulls the `stable` image tag, which follows releases.
 
-The [docs](https://lyftr-app.pages.dev) cover the rest:
-[configuration](https://lyftr-app.pages.dev/configuration/),
-[HTTPS and reverse proxies](https://lyftr-app.pages.dev/https/),
-[backups and updates](https://lyftr-app.pages.dev/backups/),
-[the Android app](https://lyftr-app.pages.dev/mobile/) and
-[troubleshooting](https://lyftr-app.pages.dev/troubleshooting/).
+</details>
 
-## Try it
+## What’s next
 
-- **Live demo**: [lyftr-demo.fly.dev](https://lyftr-demo.fly.dev). One tap signs you in, or use
-  `demo@lyftr.local` / `password123`. It resets hourly. That account exists only on the demo;
-  your own install has no default login.
-- **Android**: [download the APK](https://github.com/Cawlumm/lyftr/releases) from the newest
-  release and point it at your server ([mobile docs](https://lyftr-app.pages.dev/mobile/)).
-- **iOS**: planned, and blocked on an Apple Developer account rather than on the code (see
-  [Support](#support)).
-
-## Status
-
-Beta. Lyftr is actively built and every release is published as a prerelease, so expect rough
-edges and frequent updates. Back up `data/lyftr.db` before you upgrade
-([how](https://lyftr-app.pages.dev/backups/)). The software equivalent of going to the gym for
-the first time.
-
-## Tech stack
-
-Go · Gin · SQLite for the API. One Expo / React Native app in TypeScript with NativeWind, exported
-to the web through react-native-web and served by nginx. Astro · Starlight for the docs. Docker
-Compose to run it.
-
-The exercise catalog comes from [open-exercise-db](https://github.com/Cawlumm/open-exercise-db),
-a sister project: a community-maintained exercise database. Its photos and instruction texts are not
-known to be free to reuse; its README says what is.
-Each Lyftr install keeps a local copy, synced daily from its static snapshot.
-
-## Translations
-
-Lyftr ships in English and Spanish. Help translate it into your language: see
-[CONTRIBUTING.md](CONTRIBUTING.md#translations).
+- [x] The redesign: every set is a plate
+- [ ] Lyftr on its own on your phone, without a server or an account
+- [ ] App Store and Google Play. Until then an iPhone uses the browser, and Android the
+  [APK](https://github.com/Cawlumm/lyftr/releases/latest)
 
 ## Contributing
 
-Bug reports, feature requests, translations, and PRs are welcome. Open an issue before large
-changes. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for setup and conventions, and
-[docs/TESTING.md](docs/TESTING.md) for how the test suite is organised.
+Bug reports, ideas, [translations](CONTRIBUTING.md#translations) and pull requests are welcome. Start
+with [CONTRIBUTING.md](CONTRIBUTING.md), and open an issue before a large change. A wrong or missing
+exercise is fixed in [open-exercise-db](https://github.com/Cawlumm/open-exercise-db/issues/new/choose),
+the catalog Lyftr reads; its README says which photos and texts may be reused.
 
-A wrong or missing exercise is fixed in
-[open-exercise-db](https://github.com/Cawlumm/open-exercise-db/issues/new/choose), so the fix
-reaches every app that uses it.
+Built with Go and SQLite, and one Expo / React Native app for phone and web.
 
 ## Support
 
-Lyftr is free and open source under the AGPL-3.0 license. Run it on your own hardware, no subscription.
-
-The most useful things you can do are free: file a reproducible bug report, fix a doc page that was
-wrong, or tell another self-hoster it exists.
-
-If you'd rather help with the running costs, sponsorship covers the demo server (~$4/month) and the
-developer accounts Lyftr needs to reach more platforms. The iOS app is blocked on a $99/year Apple
-Developer account, not on the code.
-
-[Sponsor on GitHub](https://github.com/sponsors/Cawlumm) · [All the ways to help](https://lyftr-app.pages.dev/support/)
+A good bug report or telling a friend helps most.
+[Sponsoring](https://github.com/sponsors/Cawlumm) pays for the demo server and the developer accounts
+the app stores ask for. [More ways to help](https://lyftr-app.pages.dev/support/).
 
 ## License
 
-[AGPL-3.0 or later](LICENSE), with a permission for app stores ([NOTICE.md](NOTICE.md)). Running
-Lyftr on your own server is free, and versions released under MIT stay MIT.
-
-The name, logo, mascot and artwork are not part of the code licence. [BRAND.md](BRAND.md) says what
-you can do with them without asking.
+[AGPL-3.0 or later](LICENSE), with a permission for app stores ([NOTICE.md](NOTICE.md)). Versions
+released under MIT stay MIT. The name, logo, mascot and artwork are not part of it: see
+[BRAND.md](BRAND.md).

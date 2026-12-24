@@ -1,0 +1,19 @@
+---
+// The three ways in, on the first page of the docs.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const ways = [
+  { art: 'card-try', title: 'Try it', words: 'Open the demo in your browser. Nothing to install.', href: 'https://lyftr-demo.fly.dev/login', link: 'Open the demo' },
+  { art: 'card-run', title: 'Run it', words: 'Put it on your own server with Docker.', href: `${base}self-hosting/`, link: 'Install Lyftr' },
+  { art: 'card-use', title: 'Use it', words: 'Get the app on your phone and log a workout.', href: `${base}mobile/`, link: 'Get the app' },
+];
+---
+<ul class="ways not-content">
+  {ways.map((w) => (
+    <li>
+      <img src={`${base}landing/${w.art}.webp`} alt="" width="320" height="320" />
+      <h2>{w.title}</h2>
+      <p>{w.words}</p>
+      <a href={w.href}>{w.link}</a>
+    </li>
+  ))}
+</ul>

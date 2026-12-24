@@ -97,7 +97,7 @@ the server reports registration closed, but that is politeness — the 403 is th
 
 ## Changing your password
 
-**Settings → Account → Password**, on the web app and in the Android app. It asks for your current
+**Settings → Password**, on the web app and in the Android app. It asks for your current
 password, so a stolen session alone cannot lock you out of your own account.
 
 The web form has its own address, `/settings/password`, and `/.well-known/change-password`
@@ -128,7 +128,7 @@ token, not how long a revoked one lingers.
 
 ## Changing your email
 
-**Settings → Account → Email**, on the web app and in the Android app. Like a password change it
+**Settings → Email**, on the web app and in the Android app. Like a password change it
 asks for your current password, so a stolen session alone cannot take the address over. The web
 form is at `/settings/email`.
 
@@ -247,5 +247,5 @@ If you run the backend on a custom `PORT`, change **only** the port (e.g. `backe
 ## Refreshing exercises
 
 The server refreshes the exercise catalog by itself at startup and every 24 hours. To refresh now,
-go to **Settings → Exercise Library** and press **Refresh cached**. It never touches your workout
+sign in as the admin, open **Settings** and press **Refresh cached** under **Exercise library**. It never touches your workout
 data. See [Exercise Library](../exercise-library/).

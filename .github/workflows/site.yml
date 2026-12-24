@@ -21,6 +21,9 @@ on:
     branches: ['**']
     paths:
       - 'site/**'
+      # The landing page takes its install commands from the README and its test reads the export columns.
+      - 'README.md'
+      - 'backend/stores/export.go'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
@@ -34,7 +37,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build & deploy (Cloudflare Pages)
+    name: Build, test & deploy (Cloudflare Pages)
     runs-on: ubuntu-latest
     # Exposed so the deploy step can gracefully skip until the secret is configured
     # (keeps the check green instead of red before one-time setup is done).
@@ -44,7 +47,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          # Astro 7 needs 22.23.4 or newer.
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: site/package-lock.json
       - run: cd site && npm ci
@@ -55,6 +59,9 @@ jobs:
           # point at the stable production URL even from preview builds (avoids duplicate-content).
           SITE_BASE: /
           SITE_URL: https://lyftr-app.pages.dev # → https://lyftr.dev once the custom domain is added
+
+      - name: Test the built site
+        run: cd site && npx playwright install --with-deps chromium && npm test
 
       # The Pages project is provisioned by Terraform (infra/cloudflare/ + infra.yml) — run that
       # apply once before the first deploy. This workflow only pushes content to it.

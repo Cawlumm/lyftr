@@ -111,7 +111,7 @@ email (which signs out every other device, see [Configuration](../configuration/
 or until `JWT_SECRET` changes, which signs out every user on the instance.
 
 **Barcode scanning stops working in the web app.** Browsers only allow camera access on a
-secure page, so on plain HTTP the scanner can't open. This is a browser rule, not a Lyftr
+secure page, so on plain HTTP there is no scan button. This is a browser rule, not a Lyftr
 setting — no configuration turns it back on. The Android app is unaffected: it uses the
 phone's camera directly.
 
@@ -122,7 +122,7 @@ says so and carries on. The Android app keeps the screen on either way.
 
 Use it to get running, then move to HTTPS. If you own a domain, the DNS-01 route above gets
 you a real certificate on a LAN-only hostname with no ports open — that is the fix, not a
-workaround. The app shows an amber **Not encrypted** marker while plain HTTP is in effect.
+workaround. **Settings** says **not encrypted** beside your server while plain HTTP is in effect.
 :::
 
 ## Point Lyftr at your public origin
