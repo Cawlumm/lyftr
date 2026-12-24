@@ -16,8 +16,10 @@ const DEMO = 'https://lyftr-demo.fly.dev/login';
 const REPO = 'https://github.com/Cawlumm/lyftr';
 const DISCORD = 'https://discord.gg/hfFWsrebQA';
 
-const title = 'Lyftr: the workout app that’s fun to come back to';
-const description = 'A clean, free workout app that helps you keep lifting. One tap a set, your numbers when you want them, on your own server.';
+// Title and description are what a search result shows: they name the thing in the words people
+// search for. The headline on the page may be playful, these may not lose those words.
+const title = 'Lyftr: a self-hosted workout tracker that’s fun to come back to';
+const description = 'Free, open-source, self-hosted workout and nutrition tracker. One tap a set, all your numbers one tap deeper. Web and Android app, runs with Docker on a Raspberry Pi, NAS or VPS.';
 const canonical = new URL(base, Astro.site).href;
 const ogImage = new URL(`${base}og-image.png`, Astro.site).href;
 const ogAlt = 'The workout app that’s fun to come back to. The Lyftr kettlebell mascot holding a barbell.';
@@ -45,6 +47,7 @@ const jsonLd = {
       name: 'Lyftr',
       applicationCategory: 'HealthApplication',
       operatingSystem: 'Android, Web, Docker',
+      keywords: 'self-hosted workout tracker, open source gym log, weightlifting, nutrition tracker, body weight, Docker',
       description,
       url: canonical,
       license: 'https://www.gnu.org/licenses/agpl-3.0.html',
@@ -151,7 +154,7 @@ const jsonLd = {
             <div class="txt">
               <h2 class="big">Three questions, one plan.</h2>
               <p>Your goal, your training days and where you train. After that, today’s workout is waiting when you open the app.</p>
-              <p>Your week fills up as you train, and food and body weight are in the same place. In the browser and on Android, in English or Spanish. No signal in the basement? A finished workout waits on your phone.</p>
+              <p>Your week fills up as you train, and nutrition and body weight are in the same place. In the browser and on Android, in English or Spanish. No signal in the basement? A finished workout waits on your phone.</p>
             </div>
             <div class="pair two-phones">
               <Shot class="phone" name="home-phone" width={780} height={1688} alt="Home on a phone: today’s workout, the week and food" />
@@ -165,7 +168,7 @@ const jsonLd = {
             <div class="top">
               <div>
                 <h2 class="big">Yours to keep.</h2>
-                <p>Lyftr is open source and runs on your own server. Everything can be exported: every set is a row in a file. Yours land here.</p>
+                <p>Lyftr is a free, open-source workout tracker you host yourself. Everything can be exported: every set is a row in a file. Yours land here.</p>
               </div>
               <div>
                 <div class="csv" tabindex="0" role="region" aria-label="Sets as rows of a file">
@@ -184,7 +187,7 @@ const jsonLd = {
             </div>
             <div class="own" id="own" data-plate="5">
               <h3>On a machine you own.</h3>
-              <p>Everything is in one SQLite file, in the same folder. A backup is a copy of it.</p>
+              <p>Self-hosted with Docker, on a Raspberry Pi, a NAS or a VPS. Everything is in one SQLite file, and a backup is a copy of it.</p>
               <Install />
               <p>Then open <b>http://localhost</b> and make your account. <a class="t" href={`${base}self-hosting/`}>Read the install guide</a></p>
             </div>
