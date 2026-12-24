@@ -119,7 +119,7 @@ by every build of the app (web, iOS, Android). `en.json` is the source and the f
 are listed in `locales/README.md`.
 
 **Adding a language**
-1. Copy `en.json` to `<code>.json` and translate the values.
+1. Copy `en.json` to `<code>.json` and translate the values; do the same for `phoneWords/en.json`.
 2. Add it to `resources` and `LANGUAGE_NAMES` (its own name, untranslated) in
    `i18n/index.ts`; TypeScript flags a missing entry, and the picker's order follows
    automatically.
