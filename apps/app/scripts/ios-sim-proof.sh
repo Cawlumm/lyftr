@@ -51,8 +51,8 @@ xcrun simctl ui "$UDID" appearance light || true
 xcrun simctl install "$UDID" "$APP" || exit 1
 xcrun simctl launch "$UDID" "$BUNDLE_ID" || exit 1
 
-# Gate: the app must still be running ten seconds after launch.
-sleep 10
+# Gate: the app must still be running well over ten seconds after launch (it signs in meanwhile).
+sleep 20
 if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID"; then
   echo "the app is not running 10 s after launch"
   cp ~/Library/Logs/DiagnosticReports/Lyftr* "$OUT/" 2>/dev/null || true
@@ -126,42 +126,52 @@ flow b-done "$LOCKED" "$(press lifting 'Done')" "$(pic 06-lock-after-done)"
 state 02-done-app-alive
 locate resting
 
-# 3. The app's process is gone: only native can answer. More rest, then skip.
+# 3. More rest, then skip, the app still alive.
+flow c-alive-rest "$LOCKED" \
+  "$(press resting '+')" "$(pic 07-lock-alive-more-rest)" \
+  "$(press resting 'Skip')" "$(pic 08-lock-alive-skipped)"
+state 03-rest-presses-app-alive
+locate lifting-with-undo
+
+# 4. The app's process is gone: only native can answer. Done, more rest, skip.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 sleep 2
 running before-killed-presses
-flow c-killed-rest "$LOCKED" "$(pic 07-lock-killed-resting)" \
-  "$(press resting '+')" "$(pic 08-lock-killed-more-rest)" \
-  "$(press resting 'Skip')" "$(pic 09-lock-killed-skipped)"
+flow d-killed "$LOCKED" "$(pic 09-lock-killed-before)" \
+  "$(press lifting-with-undo 'Done')" "$(pic 10-lock-killed-done)" \
+  "$(press resting '+')" "$(pic 11-lock-killed-more-rest)" \
+  "$(press resting 'Skip')" "$(pic 12-lock-killed-skipped)"
 running after-killed-presses
-state 03-rest-presses-app-killed
-locate lifting-with-undo
+state 04-presses-app-killed
 
-# 4. Still without the app on screen: done, then the wrong tap taken back.
+# 5. Killed again: a real double tap on "Done" (the second lands where "+15 s" comes up), then undo.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 sleep 2
-flow d-killed-done-undo "$LOCKED" \
-  "$(press lifting-with-undo 'Done')" "$(pic 10-lock-killed-done)" \
-  "$(press resting 'Undo')" "$(pic 11-lock-killed-undone)"
-running after-killed-done-undo
-state 04-done-undo-app-killed
+at="$(awk -F'\t' 'index($1, "Done") == 1 { print $2 "," $3; exit }' "$OUT/buttons-lifting-with-undo.tsv" 2>/dev/null)"
+flow e-killed-double-undo "$LOCKED" \
+  '- doubleTapOn:' "    point: \"${at:-50%,70%}\"" "$PAUSE" "$(pic 13-lock-killed-double-tap)"
+state 05-double-tap-app-killed
+flow f-killed-undo "$LOCKED" "$(press resting 'Undo')" "$(pic 14-lock-killed-undone)"
+running after-killed-undo
+state 06-undo-app-killed
 
-# 5. The app comes back: it must take the presses in, once, and native must forget them. And again.
+# 6. The app comes back: it must take the presses in, once, and native must forget them. And again.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
-state 05-app-back
-shot 12-app-after
+state 07-app-back
+flow g-app '- pressKey: home' '- pressKey: home' '- launchApp:' '    stopApp: false' "$PAUSE" "$(pic 15-app-after)" \
+  '- openLink: lyftr://workouts/active' "$PAUSE" "$PAUSE" "$(pic 16-app-workout-screen)"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
-state 06-app-restarted-again
+state 08-app-restarted-again
 
-# 6. Dark.
+# 7. Dark.
 xcrun simctl ui "$UDID" appearance dark || true
-flow e-dark "$LOCKED" "$(pic 13-lock-dark)" \
-  '- pressKey: home' '- pressKey: home' "$(pic 14-island-compact-dark)" \
-  '- longPressOn:' '    point: "50%,3%"' "$(pic 15-island-expanded-dark)"
+flow h-dark "$LOCKED" "$(pic 17-lock-dark)" \
+  '- pressKey: home' '- pressKey: home' "$(pic 18-island-compact-dark)" \
+  '- longPressOn:' '    point: "50%,3%"' "$(pic 19-island-expanded-dark)"
 
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true

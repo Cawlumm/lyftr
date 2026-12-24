@@ -30,6 +30,7 @@ jobs:
       # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only: the app starts a
       # made-up workout, so there is something to photograph without a server or an account.
       EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE: '1'
+      EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER: 'http://localhost:3000'
       MAESTRO_VERSION: '2.12.1'
       MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
@@ -62,9 +63,12 @@ jobs:
       - name: Prebuild
         working-directory: apps/app
         run: |
-          echo "EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1" > .env.local
+          printf 'EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE=1\nEXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER=%s\n' "$EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER" > .env.local
           npx expo prebuild -p ios 2>&1 | tee "$RUNNER_TEMP/prebuild.log"
-      - name: Build for the simulator, unsigned
+      # Signed "to run locally" (identity "-"): no certificate, no team, no account. With no signature
+      # at all the app has no entitlements, the simulator's Keychain refuses it, and the app's first
+      # read of the sign-in never comes back (runs up to 51518387430 stood on the opening picture).
+      - name: Build for the simulator, signed to run locally
         working-directory: apps/app
         run: |
           set -o pipefail
@@ -72,7 +76,7 @@ jobs:
           if ! xcodebuild -workspace ios/Lyftr.xcworkspace -scheme Lyftr -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             build > "$RUNNER_TEMP/xcodebuild.log" 2>&1; then
             grep -E "error[: ]" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -n 80
             tail -n 40 "$RUNNER_TEMP/xcodebuild.log"
@@ -80,6 +84,20 @@ jobs:
           fi
           grep -E "BUILD|warning: .*(WorkoutActivity|workout-activity)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -n 60 || true
           ls "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app/PlugIns"
+      # The demo account's server, on this machine: the app signs in to it, so the pictures show
+      # the real workout screen. Throwaway data, made at start.
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: backend/go.sum
+      - name: Demo backend
+        working-directory: backend
+        run: |
+          mkdir -p "$RUNNER_TEMP/backend-data"
+          DEMO_MODE=true DB_PATH="$RUNNER_TEMP/backend-data/lyftr.db" \
+            JWT_SECRET="sim-$(openssl rand -hex 24)" nohup go run . > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://localhost:3000/api/v1/info > /dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://localhost:3000/api/v1/info | head -c 400
       - name: Install Maestro
         continue-on-error: true
         run: |
@@ -93,7 +111,7 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/proof"
-          cp "$RUNNER_TEMP"/prebuild.log "$RUNNER_TEMP"/xcodebuild.log "$RUNNER_TEMP/proof/" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/prebuild.log "$RUNNER_TEMP"/xcodebuild.log "$RUNNER_TEMP"/backend.log "$RUNNER_TEMP/proof/" 2>/dev/null || true
           gzip -f "$RUNNER_TEMP/proof/xcodebuild.log" 2>/dev/null || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

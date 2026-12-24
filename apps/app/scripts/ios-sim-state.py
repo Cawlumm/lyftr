@@ -35,6 +35,7 @@ def read(name):
         return None
 
 
+print("app: boot probe:", kept("lyftr_proof_boot"))
 raw = kept("lyftr_active_session")
 if raw is None:
     print("app: no workout kept")
