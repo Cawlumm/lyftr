@@ -2,7 +2,7 @@ import './marker'
 import { phoneError, type Backend, type Phone } from '../backend'
 import type { ServerInfo } from '../client'
 import { fromFile, toFile, type BackupContents } from './backupFile'
-import { allHere, deletedHere, loadBackup } from './backupLoad'
+import { allHere, covers, deletedHere, loadBackup } from './backupLoad'
 import { i18n } from '../i18n'
 import type { CatalogExercise, PhoneContext } from './context'
 import type { SqlSource } from './driver'
@@ -232,9 +232,12 @@ export function createPhone({
       try {
         await slow.write(async (tx) => {
           await person(tx)
+          // Asked before the load adds the file's rows.
+          const held = await covers(tx, preview.contents as BackupContents)
           await loadBackup(tx, preview.contents as BackupContents, { ...opts, now: now().toISOString() })
-          // The person holds this file: it counts as their last one unless they made a later one.
-          const made = preview.exportedAt && new Date(preview.exportedAt).toISOString()
+          // The person holds this file: where it holds all that was here, it counts as their last one
+          // unless they made a later one.
+          const made = held && preview.exportedAt && new Date(preview.exportedAt).toISOString()
           const last = await tx.meta('last_backup_at')
           if (made && (!last || made > last)) await tx.setMeta('last_backup_at', made)
         })

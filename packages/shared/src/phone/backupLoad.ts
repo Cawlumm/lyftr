@@ -42,6 +42,12 @@ export async function allHere(tx: Reader, file: BackupContents): Promise<boolean
   })
 }
 
+/** Whether the file holds everything logged here, as late or later. So a phone with nothing logged. */
+export async function covers(tx: Reader, file: BackupContents): Promise<boolean> {
+  const inFile = new Map(file.docs.map((d) => [d.uid, d.edited_at]))
+  return (await tx.every()).every((d) => !!d.deleted_at || !LOGGED.includes(d.kind) || d.edited_at <= (inFile.get(d.uid) ?? ''))
+}
+
 /** How many rows of the file were deleted on this phone. */
 export async function deletedHere(tx: Reader, file: BackupContents): Promise<number> {
   const all = await tx.every()

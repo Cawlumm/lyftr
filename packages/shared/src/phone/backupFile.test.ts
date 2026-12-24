@@ -507,6 +507,17 @@ describe('the reminder to save a file', () => {
     for (let i = 0; i < times; i++) await p.api.workoutAPI.create({ name: 'W', started_at: p.clock.at } as never)
   }
 
+  it('is not silenced by loading a file that lacks this phone\'s own workouts', async () => {
+    const other = await filled()
+    const text = await other.phone.backup.write()
+    const p = await started()
+    for (let i = 0; i < 3; i++) await p.api.workoutAPI.create({ name: 'Mine', started_at: '2026-03-01T10:00:00Z' } as never)
+    p.clock.at = '2026-03-20T00:00:00.000Z'
+    await load(p, text)
+    expect(await p.phone.backup.lastSaved()).toBeNull()
+    expect(await p.phone.backup.due()).toBe(true)
+  })
+
   it('waits for three workouts no file holds, and a month after a file or "Not now"', async () => {
     const p = await started()
     await train(p, 5, 2)
