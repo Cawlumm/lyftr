@@ -54,6 +54,13 @@
       "notSaved": "Aún sin guardar. Se volverá a intentar."
     }
   },
+  "food": {
+    "phone": {
+      "searchAll": "Buscar en todos los alimentos",
+      "credit": "Datos y fotos de alimentos: Open Food Facts",
+      "noTarget": "Pon 0 para no tener meta."
+    }
+  },
   "home": {
     "rack": {
       "doneUnsaved": "{{day}}, entrenado, {{sets}}, aún sin guardar"

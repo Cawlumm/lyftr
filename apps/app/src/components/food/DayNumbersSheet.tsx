@@ -2,8 +2,8 @@ import { useRef } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useTranslation } from '@lyftr/shared'
 import { SettingsRow, Sheet, SheetHead } from '../ui'
-import { useSettingsStore } from '../../lib/lyftr'
 import { Jar } from './Jar'
+import { useTargets } from './useTargets'
 import { whole } from './words'
 
 const JARS = [{ macro: 'protein', target: 'protein_target' }, { macro: 'carbs', target: 'carb_target' }, { macro: 'fat', target: 'fat_target' }] as const
@@ -14,14 +14,15 @@ export function DayNumbersSheet({ open, onClose, title, eaten, target, foods, on
   onClose: () => void
   title: string
   eaten: number
-  target: number
+  /** None where none was chosen (useTargets). */
+  target?: number
   foods: readonly Record<typeof JARS[number]['macro'], number>[]
   /** Both are called once this sheet has gone: nothing is shown over one that is leaving. */
   onTargets: () => void
   onOverTime: () => void
 }) {
   const { t } = useTranslation()
-  const settings = useSettingsStore((s) => s.settings)
+  const goals = useTargets()
   const next = useRef<(() => void) | null>(null)
   const leave = (to: () => void) => { next.current = to; onClose() }
   return (
@@ -34,10 +35,10 @@ export function DayNumbersSheet({ open, onClose, title, eaten, target, foods, on
         to?.()
       }}
     >
-      <SheetHead title={title} sub={t('food.day.ofKcal', { eaten: whole(eaten), target: whole(target) })} onClose={onClose} />
+      <SheetHead title={title} sub={target === undefined ? `${whole(eaten)} ${t('food.day.eaten')}` : t('food.day.ofKcal', { eaten: whole(eaten), target: whole(target) })} onClose={onClose} />
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 10, gap: 8 }}>
         <View className="flex-row gap-1">
-          {JARS.map((j) => <Jar key={j.macro} macro={j.macro} value={foods.reduce((n, f) => n + (f[j.macro] || 0), 0)} target={settings[j.target]} />)}
+          {JARS.map((j) => <Jar key={j.macro} macro={j.macro} value={foods.reduce((n, f) => n + (f[j.macro] || 0), 0)} target={goals[j.target]} />)}
         </View>
         <View>
           <SettingsRow label={t('food.day.changeTargets')} chevron onPress={() => leave(onTargets)} />

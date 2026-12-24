@@ -11,7 +11,7 @@ import {
   AppText, Button, ContentColumn, ErrorState, IconButton, interactive, Menu, PageHeader, SearchField, SegmentedControl, Sheet, SheetHead, SR_ONLY,
   Toast,
 } from '../ui'
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode } from '../ui/icons'
+import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, Clock, CloudOff, Pencil, Plus, ScanBarcode, Search } from '../ui/icons'
 import { KeyboardAvoid } from '../ui/KeyboardAvoid'
 import { Sky } from '../ui/Sky'
 import { BarcodeScanner, cameraAvailable } from '../nutrition/BarcodeScannerLoader'
@@ -21,6 +21,7 @@ import { useTabBarInset } from '../shell/barLayout'
 import { keepFood, say, useFoodNotice } from '../../lib/addFood'
 import { haptic } from '../../lib/haptics'
 import { client, useUsualFood } from '../../lib/lyftr'
+import { useOnPhone } from '../../lib/onPhone'
 import { useTheme } from '../../theme/useTheme'
 import { AmountSheet, type AmountTarget } from './AmountSheet'
 import { FoodPickRow } from './FoodPickRow'
@@ -101,11 +102,16 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const term = query.trim()
   const isNumber = NUMBER.test(term)
   const isCode = BARCODE.test(term)
+  // On the phone the outside database is asked when the person says so, never while typing.
+  const onPhone = useOnPhone()
+  const [asked, setAsked] = useState<{ q: string } | null>(null)
+  const waiting = onPhone && asked?.q !== term
+  const ask = () => { if (term && !isNumber && !isCode) setAsked({ q: term }) }
 
   useEffect(() => {
     setResults([])
     setFailed(null)
-    if (!term || NUMBER.test(term) || BARCODE.test(term)) { setSearching(false); return }
+    if (!term || NUMBER.test(term) || BARCODE.test(term) || waiting) { setSearching(false); return }
     let stale = false
     setSearching(true)
     const timer = setTimeout(() => {
@@ -113,9 +119,9 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
         .then((r) => { if (!stale) setResults(r ?? []) })
         .catch((err) => { if (!stale) setFailed(err?.response?.status === 429 ? 'busy' : 'offline') })
         .finally(() => { if (!stale) setSearching(false) })
-    }, 300)
+    }, onPhone ? 0 : 300)
     return () => { stale = true; clearTimeout(timer) }
-  }, [term])
+  }, [term, asked, waiting, onPhone])
 
   const lists = useMemo<Record<List, FoodPortion[]>>(() => {
     // A favourite is kept per serving; it is taken with the amount last had, when there is one.
@@ -223,6 +229,9 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
   const lookUp = async (code: string) => {
     toList()
     setUnknown(null)
+    // A packet eaten before needs no asking.
+    const packet = onPhone ? [...usual, ...lists.yesterday, ...lists.mine, ...lists.favorites].find((f) => f.barcode === code) : undefined
+    if (packet) { setLookup(null); open(packet, undefined, true); return }
     setLookup({ code, error: null })
     try {
       const product = await client.foodAPI.barcode(code)
@@ -338,7 +347,8 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                     loading={searching}
                     placeholder={t('food.add.placeholder')}
                     value={query}
-                    onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null) }}
+                    onChangeText={(v) => { setQuery(v); if (lookup?.error) setLookup(null); if (asked && v.trim() !== asked.q) setAsked(null) }}
+                    onSubmitEditing={onPhone ? ask : undefined}
                   />
                 </View>
                 {cameraAvailable ? <IconButton icon={ScanBarcode} size="lg" variant="secondary" label={t('food.log.scanLabel')} onPress={startScan} disabled={!!lookup && !lookup.error} /> : null}
@@ -405,13 +415,14 @@ function Adding({ initialMeal, day, scan }: { initialMeal: FoodMeal; day: string
                 {searching ? <AppText variant="body" color="secondary" className="py-4 text-center">{t('food.log.search.searching')}</AppText> : null}
                 {failed === 'busy' ? failedSearch(Clock, t('food.add.busy'), t('food.add.busyHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
                 {failed === 'offline' ? failedSearch(CloudOff, t('food.add.noSearch'), t('food.add.noSearchHint'), { title: t('food.add.write'), onPress: () => write(term) }) : null}
-                {!searching && !failed ? (shown.length ? action(Pencil, t('food.add.notHere'), null, () => write(term), true) : (
+                {waiting || (onPhone && failed) ? action(Search, t('food.phone.searchAll'), null, ask) : null}
+                {!searching && !failed ? (shown.length || waiting ? action(Pencil, t('food.add.notHere'), null, () => write(term), true) : (
                   <>
                     {action(Pencil, t('food.add.writeDown', { name: term }), t('food.add.nothingFound'), () => write(term), true)}
                     {cameraAvailable ? action(ScanBarcode, t('food.add.scanPacket'), null, startScan) : null}
                   </>
                 )) : null}
-                {credit(shown)}
+                {onPhone && found.length ? <PhotoCredit data /> : credit(shown)}
               </>
             )}
           </ScrollView>

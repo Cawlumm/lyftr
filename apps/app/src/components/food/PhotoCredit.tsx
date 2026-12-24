@@ -6,7 +6,7 @@ import { OFF_TERMS_URL } from '../settings/credits'
 
 // The credit Open Food Facts photos are shown under, with its link. `shown` off keeps its room, for
 // a photo that has not come.
-export function PhotoCredit({ many, shown = true }: { many?: boolean; shown?: boolean }) {
+export function PhotoCredit({ many, shown = true, data }: { many?: boolean; shown?: boolean; /** On the phone, under what was searched. */ data?: boolean }) {
   const { t } = useTranslation()
   return (
     <Pressable
@@ -18,7 +18,7 @@ export function PhotoCredit({ many, shown = true }: { many?: boolean; shown?: bo
       style={{ opacity: shown ? 1 : 0 }}
       className={`min-h-11 items-center justify-center rounded-lg px-4 active:opacity-60 ${interactive('hover:opacity-70')}`}
     >
-      <AppText variant="caption" className="text-center text-[13px] underline">{t(many ? 'food.photo.credits' : 'food.photo.credit')}</AppText>
+      <AppText variant="caption" className="text-center text-[13px] underline">{t(data ? 'food.phone.credit' : many ? 'food.photo.credits' : 'food.photo.credit')}</AppText>
     </Pressable>
   )
 }

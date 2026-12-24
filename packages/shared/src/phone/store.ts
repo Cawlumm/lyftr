@@ -42,6 +42,8 @@ export interface Reader {
   byNumber<B>(kind: Kind, n: number): Promise<Doc<B> | null>
   /** Oldest first: by day, then instant, then number. */
   list<B>(kind: Kind, query?: ListQuery): Promise<Doc<B>[]>
+  /** A looked-up product in the `kept` table, which is no document and may be thrown away. */
+  kept(key: string): Promise<{ body: string; at: string } | null>
   /** Every document of every kind, deleted ones too, by number: what a backup file holds. */
   every(): Promise<Doc<unknown>[]>
   /** The meta keys that begin so. */
@@ -52,6 +54,9 @@ export interface Writer extends Reader {
   setMeta(key: string, value: string): Promise<void>
   /** A new number, for a document or for a day, exercise or set inside one. Kept with the write. */
   nextNumber(): number
+  keep(key: string, body: string, at: string): Promise<void>
+  /** Drops all but the newest `count` kept rows. */
+  prune(count: number): Promise<void>
   /** Writes a whole document. A uid that is there keeps its number; without one, a new uid. */
   put<B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }): Promise<Doc<B>>
   /** Keeps the mark of a document deleted elsewhere; nothing when the uid is held. */
@@ -83,6 +88,7 @@ function reader(db: Sql): Reader {
   return {
     meta: async (key) => (await db.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', [key]))?.value ?? null,
     holdsDocuments: async () => !!(await db.get('SELECT 1 AS one FROM docs LIMIT 1')),
+    kept: async (key) => (await db.get<{ body: string; at: string }>('SELECT body, at FROM kept WHERE key = ?', [key])) ?? null,
     get: (uid, opts) => one(`uid = ?${opts?.deleted ? '' : ' AND deleted_at IS NULL'}`, [uid]),
     byNumber: (kind, n) => one('n = ? AND kind = ? AND deleted_at IS NULL', [n, kind]),
     list: async <B>(kind: Kind, q: ListQuery = {}) => {
@@ -210,6 +216,8 @@ export class Store {
         const now = (this.options.now?.() ?? new Date()).toISOString()
         const tx: Writer = {
           ...read,
+          keep: (key, body, at) => sql.run('INSERT INTO kept (key, body, at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET body = excluded.body, at = excluded.at', [key, body, at]),
+          prune: (count) => sql.run('DELETE FROM kept WHERE key NOT IN (SELECT key FROM kept ORDER BY at DESC, key LIMIT ?)', [count]),
           setMeta: (key, value) => sql.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, value]),
           nextNumber: () => { check(); return next++ },
           put: async <B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }) => {

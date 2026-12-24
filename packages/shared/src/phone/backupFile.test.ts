@@ -11,7 +11,12 @@ const temp = tempDir()
 
 const phoneAt = (path: string, at = '2026-03-04T05:06:07.000Z', list = catalogue) => {
   const clock = { at }
-  const phone = createPhone({ source: nodeSource(path), catalogue: () => list, version: '9.9.9', now: () => new Date(clock.at) })
+  // A made-up outside food database: no test reaches out.
+  const fetch = async () => ({
+    status: 200,
+    text: async () => JSON.stringify({ status: 'success', product: { code: '40000001', product_name: 'Rusk', nutriments: { 'energy-kcal_100g': 400 } } }),
+  })
+  const phone = createPhone({ source: nodeSource(path), catalogue: () => list, version: '9.9.9', now: () => new Date(clock.at), fetch })
   return { path, clock, phone, api: phone.backend({ onHistoryChanged: () => {} }) }
 }
 type Phone = ReturnType<typeof phoneAt>
@@ -123,6 +128,60 @@ describe('round trip', () => {
     await load(next, text)
     await load(next, text)
     expect(await holds(next)).toEqual(before)
+  })
+})
+
+describe('food written through the app', () => {
+  const entry = {
+    name: 'Oats', meal: 'breakfast' as const, calories: 300.5, protein: 10, carbs: 50, fat: 5, own: true,
+    logged_at: '2026-03-02T23:30:00-08:00', logged_on: '2026-03-02', tz_offset_minutes: -480,
+    client_id: '66666666-6666-4666-8666-666666666666',
+  }
+  const gone = { ...entry, name: 'Toast', own: false, client_id: '77777777-7777-4777-8777-777777777777' }
+
+  async function eaten(): Promise<Phone> {
+    const p = await started()
+    await p.api.foodAPI.log(entry)
+    await p.api.foodAPI.delete((await p.api.foodAPI.log(gone)).id)
+    await p.api.savedFoodsAPI.create({ name: 'Oats', calories: 300, serving_quantity: 40, serving_unit: 'g' })
+    await p.api.foodAPI.barcode('40000001')
+    // Waits for the writes behind the answer.
+    await new Promise((r) => setTimeout(r, 20))
+    await p.api.userAPI.me()
+    return p
+  }
+
+  it('comes back from a backup file as it was, the deleted entry staying deleted', async () => {
+    const old = await eaten()
+    const next = phoneAt(temp('b.db'))
+    await load(next, await old.phone.backup.write())
+    await next.phone.start()
+    expect(await holds(next)).toEqual(await holds(old))
+    const strip = (rows: object[]) => rows.map((r) => ({ ...r, id: undefined }))
+    expect(strip(await next.api.foodAPI.list('2026-03-02'))).toEqual(strip(await old.api.foodAPI.list('2026-03-02')))
+    expect(strip(await next.api.savedFoodsAPI.list())).toEqual(strip(await old.api.savedFoodsAPI.list()))
+    expect((await next.api.foodAPI.usual('2026-03-02', 23)).own.map((f) => f.name)).toEqual(['Oats'])
+    await next.api.foodAPI.log(entry)
+    expect(await next.api.foodAPI.list('2026-03-02')).toHaveLength(1)
+    await expect(next.api.foodAPI.log(gone)).rejects.toMatchObject({ response: { status: 410 } })
+  })
+
+  it('delete everything leaves no food and no kept product', async () => {
+    const p = await eaten()
+    const kept = async () => {
+      const store = new Store(nodeSource(p.path))
+      const found = await store.read((tx) => tx.kept('product:40000001'))
+      await store.close()
+      return found
+    }
+    expect(await kept()).not.toBeNull()
+    await p.phone.erase()
+    expect(existsSync(p.path)).toBe(false)
+    await p.phone.start()
+    expect(await kept()).toBeNull()
+    expect((await holds(p)).filter((d) => ['food', 'own_food', 'favourite'].includes(d.kind))).toEqual([])
+    expect(await p.api.foodAPI.history()).toEqual([])
+    expect(await p.api.savedFoodsAPI.list()).toEqual([])
   })
 })
 

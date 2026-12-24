@@ -4,14 +4,18 @@ import {
   entryDay, hasOwnTargets, isDailyStats,
   type DailyStats, type Program, type UiMessage, type WeightLog, type WeightStats, type Workout,
   todayStr,
+  type UserSettings,
 } from '@lyftr/shared'
-import { client, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
+import { client, useAuthStore, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
 
 const DEFAULT_FOOD: DailyStats = {
   date: '', total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0, total_fiber: 0, workout_count: 0,
 }
 
 export const hasFood = (f: DailyStats) => f.total_calories > 0 || f.total_protein > 0 || f.total_carbs > 0 || f.total_fat > 0
+/** hasOwnTargets, where a phone starts with four zeros, which are none. A server account's 0 stays its own. */
+export const hasChosenTargets = (s: UserSettings, onPhone: boolean) =>
+  hasOwnTargets(s) && (!onPhone || !!(s.calorie_target || s.protein_target || s.carb_target || s.fat_target))
 
 /** What did not come. The first one is the whole page's failure; these are the parts. */
 export type HomePart = 'programs' | 'food' | 'weight'
@@ -65,7 +69,7 @@ export function useHomeData() {
         .then((fs) => (isDailyStats(fs) ? fs : Promise.reject(new Error('unreadable'))))
         .catch((err) => { note('food', err); return DEFAULT_FOOD })
         .then(async (fs): Promise<[DailyStats, boolean]> => {
-          if (hasFood(fs) || hasOwnTargets(useSettingsStore.getState().settings)) return [fs, true]
+          if (hasFood(fs) || hasChosenTargets(useSettingsStore.getState().settings, useAuthStore.getState().place === 'phone')) return [fs, true]
           // A failed read is not "never logs food".
           return [fs, await client.foodAPI.history(90).then((h) => rows(h).length > 0).catch(() => true)]
         }),

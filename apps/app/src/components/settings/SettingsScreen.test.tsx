@@ -12,7 +12,7 @@ jest.mock('react-native-safe-area-context', () => {
 })
 
 import { renderHook } from '@testing-library/react-native'
-import { client, useSettingsStore, useThemeStore } from '../../lib/lyftr'
+import { client, useAuthStore, useSettingsStore, useThemeStore } from '../../lib/lyftr'
 import { useNavTabs } from '../../lib/navTabs'
 import SettingsScreen from '../../../app/(tabs)/settings/index'
 import { PlatesScreen } from './PlatesScreen'
@@ -40,6 +40,14 @@ describe('Settings: tracking food', () => {
     expect(screen.queryByText('Targets for a day')).toBeNull()
     expect(screen.getByText('Hidden everywhere. Nothing is deleted.')).toBeTruthy()
     expect(tabs.result.current).toEqual(['home', 'train', 'progress'])
+  })
+
+  it.each([['server', '0 kcal'], ['phone', 'Not set']] as const)('a 0 target on a %s reads "%s"', async (place, shown) => {
+    useAuthStore.setState({ place })
+    useSettingsStore.setState((s) => ({ settings: { ...s.settings, calorie_target: 0, display_name: 'Sam' } }))
+    await render(<SettingsScreen />)
+    expect(screen.getByText(shown)).toBeTruthy()
+    useAuthStore.setState({ place: 'server' })
   })
 
   it('a refusal puts it back and says so', async () => {

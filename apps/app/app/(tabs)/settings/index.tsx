@@ -275,7 +275,8 @@ export default function SettingsScreen() {
             ) : settings.food_hidden ? null : (
               <SettingsRow
                 label={t('settings.food.targets')}
-                value={`${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
+                value={onPhone && !settings.calorie_target ? t('settings.phone.noName')
+                  : `${formatNumber(settings.calorie_target, { decimals: 0, grouped: true })} ${t('food.add.kcalUnit')}`}
                 divider
                 chevron
                 onPress={() => setTargetsOpen(true)}

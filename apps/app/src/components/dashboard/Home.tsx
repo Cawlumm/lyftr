@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber, hasOwnTargets,
+  displayWeight, latestWeighIn, mergePendingWeights, formatDate, formatElapsed, formatNumber,
   sessionTitle, todayStr, uiMessage, useElapsedSeconds, useTranslation, weightShort, workoutDay,
   rowOfWorkout,
 } from '@lyftr/shared'
@@ -33,7 +33,7 @@ import { LitLine } from '../ui/LitLine'
 import { useLineInSight } from '../../hooks/useLineInSight'
 import { Rack, rackSize } from './Rack'
 import { useBuildPlan } from './useBuildPlan'
-import { hasFood, useHomeData } from './useHomeData'
+import { hasChosenTargets, hasFood, useHomeData } from './useHomeData'
 import { useQueuedWorkouts } from './useQueuedWorkouts'
 import { daySummary, homeDay, rackWeek, workingSets, nextWhen } from './week'
 import { useOnPhone, useQueuedWords } from '../../lib/onPhone'
@@ -227,12 +227,12 @@ export function Home() {
   }
 
   const foodHidden = !!settings.food_hidden
-  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasOwnTargets(settings)
+  const tracksFood = !!missing.food || pendingFood || ateLately || hasFood(food) || hasChosenTargets(settings, onPhone)
   const tracksWeight = !!missing.weight || weightLogs.length > 0
   const calories = formatNumber(Math.round(food.total_calories), { decimals: 0, grouped: true })
   const left = Math.round(settings.calorie_target - food.total_calories)
   // A target nobody chose is not theirs, so nothing is "left" of it.
-  const caloriesNote = hasOwnTargets(settings)
+  const caloriesNote = hasChosenTargets(settings, onPhone) && (!onPhone || settings.calorie_target > 0)
     ? t(left < 0 ? 'home.line.over' : 'home.line.left', { amount: formatNumber(Math.abs(left), { decimals: 0, grouped: true }) })
     : t('common.day.today')
   // What waits on this phone counts as weighed, so a second one today is asked about.

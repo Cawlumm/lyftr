@@ -54,6 +54,13 @@
       "notSaved": "Not saved yet. It will be tried again."
     }
   },
+  "food": {
+    "phone": {
+      "searchAll": "Search all foods",
+      "credit": "Food data and photos: Open Food Facts",
+      "noTarget": "Set a number to 0 for no target."
+    }
+  },
   "home": {
     "rack": {
       "doneUnsaved": "{{day}}, trained, {{sets}}, not saved yet"

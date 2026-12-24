@@ -9,6 +9,8 @@ import type { SqlSource } from './driver'
 import { PhoneDataError, refusal } from './errors'
 import { exerciseApi } from './exercises'
 import { historyApi } from './history'
+import { foodApi } from './food'
+import type { FetchLike } from './foodFetch'
 import { programApi } from './programs'
 import { goneProgramRows } from './retired'
 import { userApi, userOf } from './settings'
@@ -20,9 +22,9 @@ import { Store, type Reader, type StoreOptions, type Writer } from './store'
 // The phone as the app is given it (backend.ts): the person, and an answer for every call of the
 // client. Each area answers in a file of its own; what none answers yet, or ever, is in NOT_ANSWERED.
 
-/** Why a call has no answer on the phone: whose work it still is (`5` food),
- *  `later` (hidden until then), or `never` (the phone has no use for it). */
-type When = '5' | 'later' | 'never'
+/** Why a call has no answer on the phone: `later` (hidden until then), or `never` (the phone has no
+ *  use for it). */
+type When = 'later' | 'never'
 
 export const NOT_ANSWERED = {
   userAPI: { deleteAccount: 'never', changeEmail: 'never', changePassword: 'never' },
@@ -31,11 +33,6 @@ export const NOT_ANSWERED = {
     getPRs: 'never', getHistory: 'never', cacheStatus: 'never', refreshCache: 'never',
   },
   statsAPI: { year: 'later', progress: 'never' },
-  foodAPI: {
-    usual: '5', deleteOwn: '5', list: '5', log: '5', get: '5', update: '5', delete: '5', stats: '5', history: '5',
-    search: '5', barcode: '5',
-  },
-  savedFoodsAPI: { list: '5', create: '5', delete: '5' },
   importAPI: { preview: 'later', run: 'later' },
 } as const satisfies Record<string, Record<string, When>>
 
@@ -80,6 +77,8 @@ export interface PhoneOptions extends StoreOptions {
   waitMs?: number
   /** The app's version, shown where a server's is. */
   version: string
+  /** How the outside food database is reached; the app's own `fetch` unless a test gives one. */
+  fetch?: FetchLike
 }
 
 /** As long as a server is waited for when the phone is asked at the start (PHONE_WAIT_MS). */
@@ -101,7 +100,9 @@ export const bounded = (store: Store, waitMs: number) => {
   }
 }
 
-export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS, ...options }: PhoneOptions): Phone {
+export function createPhone({
+  source, catalogue, version, waitMs = CALL_WAIT_MS, fetch: ask = (url, init) => fetch(url, init), ...options
+}: PhoneOptions): Phone {
   let list: readonly CatalogExercise[] | undefined
   const store = new Store(source, options)
   const now = options.now ?? (() => new Date())
@@ -143,6 +144,9 @@ export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS,
     },
     onHistoryChanged: hooks.onHistoryChanged,
   })
+
+  // Made once: the limits on the outside food database hold for the whole app.
+  const food = foodApi(context({ onHistoryChanged: () => {} }), ask, version)
 
   // Inside a write: the person who is here, or a new one.
   const person = async (tx: Writer) => {
@@ -252,8 +256,7 @@ export function createPhone({ source, catalogue, version, waitMs = CALL_WAIT_MS,
         programAPI: programApi(ctx),
         weightAPI: weightApi(ctx),
         statsAPI: { ...refused(NOT_ANSWERED.statsAPI), ...history.statsAPI },
-        foodAPI: refused(NOT_ANSWERED.foodAPI),
-        savedFoodsAPI: refused(NOT_ANSWERED.savedFoodsAPI),
+        ...food,
         // The phone writes the one format a backup has; CSV is a server's.
         exportAPI: { download: ((format) => (format === 'csv' ? notAnswered() : write())) as Backend['exportAPI']['download'] },
         importAPI: refused(NOT_ANSWERED.importAPI),
