@@ -27,10 +27,14 @@ it('leads to Settings, and goes away on Not now', async () => {
   expect(screen.queryByText(TITLE)).toBeNull()
 })
 
-it('says nothing while a workout runs, or when not due', async () => {
+it('says nothing when not due', async () => {
+  files.due.mockResolvedValueOnce(false)
+  await render(<BackupReminder />)
+  expect(screen.queryByText(TITLE)).toBeNull()
+})
+
+it('says nothing while a workout runs', async () => {
   useWorkoutSession.setState({ session: { name: 'Legs', started_at: new Date().toISOString(), tz_offset_minutes: 0, exercises: [] } })
   await render(<BackupReminder />)
   expect(screen.queryByText(TITLE)).toBeNull()
-  files.due.mockResolvedValueOnce(false)
-  await act(async () => { useWorkoutSession.setState({ session: null }) })
 })

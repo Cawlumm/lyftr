@@ -20,6 +20,11 @@ const day = (id: number, name: string) => ({
 })
 const plan = { id: 5, name: 'Starter plan', created_at: '', current_day_index: 0, days: [day(1, 'Push A'), day(2, 'Pull A')] } as unknown as Program
 const trainedOn = (on: string, id = 1) => ({ id, name: 'W', started_at: `${on}T12:00:00Z`, tz_offset_minutes: 0, duration: 60, exercises: [{ exercise: { id: 3 }, sets: [{ set_number: 1 }] }] }) as unknown as Workout
+// Due whoever asks: only Home keeps it from a server account.
+jest.mock('./BackupReminder', () => {
+  const { Text } = require('react-native')
+  return { BackupReminder: () => <Text>reminder card</Text> }
+})
 const food = { date: '', total_calories: 1640, total_protein: 10, total_carbs: 10, total_fat: 10, total_fiber: 0, workout_count: 0 }
 
 function server({ workouts = [] as Workout[], programs = [plan], stats = food as typeof food | Error } = {}) {
@@ -199,4 +204,11 @@ it.each([[1, 0], [2, 1]])('on the phone, %i weigh-in says "no change" %i times',
   jest.spyOn(client.weightAPI, 'stats').mockResolvedValue({ total_entries, change_7d: 0 } as never)
   await home()
   expect(screen.queryAllByText('No change in 7 days')).toHaveLength(times)
+})
+
+it.each([['server', 0], ['phone', 1]] as const)('the reminder to save a file, on %s: %i times', async (place, times) => {
+  useAuthStore.setState({ place })
+  server()
+  await home()
+  expect(screen.queryAllByText('reminder card')).toHaveLength(times)
 })
