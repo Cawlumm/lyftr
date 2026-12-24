@@ -1160,6 +1160,25 @@
      "status":200
     }
    ]
+  },
+  {
+   "name":"a time the server cannot read",
+   "input":{
+    "actions":[
+     {"op":"log","req":{"name":"A","meal":"lunch","logged_at":"soon","logged_on":"2026-03-01"}},
+     {"op":"log","req":{"name":"A","meal":"lunch","logged_at":"","logged_on":"2026-03-01"}},
+     {"op":"log","req":{"name":"A","meal":"lunch","logged_at":"2026-03-01","logged_on":"2026-03-01"}},
+     {"op":"log","req":{"name":"A","meal":"lunch","logged_at":"2026-02-30T08:00:00Z","logged_on":"2026-03-01"}},
+     {"op":"update","id":9,"req":{"name":"","meal":"lunch","logged_at":"soon"}}
+    ]
+   },
+   "answer":[
+    {"code":"BODY_UNREADABLE","status":400},
+    {"code":"BODY_UNREADABLE","status":400},
+    {"code":"BODY_UNREADABLE","status":400},
+    {"code":"BODY_UNREADABLE","status":400},
+    {"code":"BODY_UNREADABLE","status":400}
+   ]
   }
  ]
 }

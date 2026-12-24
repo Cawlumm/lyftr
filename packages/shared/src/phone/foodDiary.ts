@@ -106,6 +106,14 @@ export interface SavedFoodLog {
   retired: string[]
 }
 
+// The server reads a time as RFC 3339 and nothing looser, before it judges anything else.
+const TIME = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/
+const timeRefusal = (req: FoodRequest): Refusal | null => {
+  if (req.logged_at == null) return null
+  const day = TIME.exec(req.logged_at)?.[1]
+  return day && addDays(day, 0) === day ? null : { status: 400, code: 'BODY_UNREADABLE' }
+}
+
 // The request as the server stores it.
 const stored = (req: FoodRequest, now: string) => {
   const logged_at = utcInstant(req.logged_at || now)
@@ -152,7 +160,7 @@ export function logFood(
   rows: readonly FoodRow[], own: readonly OwnFoodRow[], deleted: ReadonlySet<string>,
   req: FoodRequest, newId: number, newOwnId: number, now: string,
 ): SavedFoodLog | Refusal {
-  const refused = foodRefusal(req)
+  const refused = timeRefusal(req) ?? foodRefusal(req)
   if (refused) return refused
   if (req.client_id) {
     const same = rows.find((r) => r.client_id === req.client_id)
@@ -179,12 +187,12 @@ export function logFood(
 export function updateFood(
   rows: readonly FoodRow[], own: readonly OwnFoodRow[], id: number, req: FoodRequest, newOwnId: number, now: string,
 ): SavedFoodLog | Refusal {
-  const refused = foodRefusal(req, true)
+  const refused = timeRefusal(req) ?? foodRefusal(req, true)
   if (refused) return refused
   const held = rows.find((r) => r.id === id)
   if (!held) return { status: 404, code: 'ENTRY_NOT_FOUND' }
   const values = stored(req, now)
-  const unmoved = values.logged_at === held.logged_at ? held.tz_offset_minutes : undefined
+  const unmoved = values.logged_at === utcInstant(held.logged_at) ? held.tz_offset_minutes : undefined
   const log: FoodRow = {
     id, ...values,
     logged_on: filedOn(req, values.logged_at, offsetOf(req, values.logged_at)),

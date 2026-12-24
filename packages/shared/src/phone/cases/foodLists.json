@@ -3476,6 +3476,299 @@
      "status":200
     }
    ]
+  },
+  {
+   "name":"days are the ones filed under, not the UTC ones",
+   "input":{
+    "actions":[
+     {"op":"log","req":{"name":"Two local days","meal":"lunch","calories":1,"logged_on":"2026-02-27","logged_at":"2026-02-28T11:00:00Z","tz_offset_minutes":-720}},
+     {"op":"log","req":{"name":"Two local days","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-02-28T09:00:00Z","tz_offset_minutes":840}},
+     {"op":"log","req":{"name":"One day, later","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-03-01T11:00:00Z","tz_offset_minutes":-720}},
+     {"op":"usual","date":"2026-03-01","hour":23}
+    ]
+   },
+   "answer":[
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":1,
+      "logged_at":"2026-02-28T11:00:00Z",
+      "logged_on":"2026-02-27",
+      "meal":"lunch",
+      "name":"Two local days",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":-720,
+     "status":201
+    },
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":2,
+      "logged_at":"2026-02-28T09:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"Two local days",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":840,
+     "status":201
+    },
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":3,
+      "logged_at":"2026-03-01T11:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"One day, later",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":-720,
+     "status":201
+    },
+    {
+     "data":{
+      "date":"2026-03-01",
+      "hour":23,
+      "own":[],
+      "usual":[
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Two local days","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"One day, later","protein":0,"servings":1}
+      ],
+      "yesterday":[
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Two local days","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"One day, later","protein":0,"servings":1}
+      ]
+     },
+     "status":200
+    }
+   ]
+  },
+  {
+   "name":"the latest is the latest around the hour",
+   "input":{
+    "actions":[
+     {"op":"log","req":{"name":"Then eaten at night","meal":"lunch","calories":1,"logged_on":"2026-02-27","logged_at":"2026-02-27T08:00:00Z","tz_offset_minutes":0}},
+     {"op":"log","req":{"name":"Eaten later that morning","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-02-28T08:00:00Z","tz_offset_minutes":0}},
+     {"op":"log","req":{"name":"Then eaten at night","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-02-28T20:00:00Z","tz_offset_minutes":0}},
+     {"op":"usual","date":"2026-03-01","hour":8}
+    ]
+   },
+   "answer":[
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":1,
+      "logged_at":"2026-02-27T08:00:00Z",
+      "logged_on":"2026-02-27",
+      "meal":"lunch",
+      "name":"Then eaten at night",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":0,
+     "status":201
+    },
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":2,
+      "logged_at":"2026-02-28T08:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"Eaten later that morning",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":0,
+     "status":201
+    },
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":3,
+      "logged_at":"2026-02-28T20:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"Then eaten at night",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":0,
+     "status":201
+    },
+    {
+     "data":{
+      "date":"2026-03-01",
+      "hour":8,
+      "own":[],
+      "usual":[
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Eaten later that morning","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Then eaten at night","protein":0,"servings":1}
+      ],
+      "yesterday":[
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Eaten later that morning","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Then eaten at night","protein":0,"servings":1}
+      ]
+     },
+     "status":200
+    }
+   ]
+  },
+  {
+   "name":"equal foods by the bytes of their names",
+   "input":{
+    "actions":[
+     {"op":"log","req":{"name":"apple","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-02-28T08:00:00Z","tz_offset_minutes":0}},
+     {"op":"log","req":{"name":"Zed","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-02-28T08:00:00Z","tz_offset_minutes":0}},
+     {"op":"log","req":{"name":"Éclair","meal":"lunch","calories":1,"logged_on":"2026-02-28","logged_at":"2026-02-28T08:00:00Z","tz_offset_minutes":0}},
+     {"op":"usual","date":"2026-03-01","hour":8}
+    ]
+   },
+   "answer":[
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":1,
+      "logged_at":"2026-02-28T08:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"apple",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":0,
+     "status":201
+    },
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":2,
+      "logged_at":"2026-02-28T08:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"Zed",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":0,
+     "status":201
+    },
+    {
+     "data":{
+      "brand":"",
+      "calories":1,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "id":3,
+      "logged_at":"2026-02-28T08:00:00Z",
+      "logged_on":"2026-02-28",
+      "meal":"lunch",
+      "name":"Éclair",
+      "protein":0,
+      "serving_quantity":0,
+      "serving_size":"",
+      "serving_unit":"",
+      "servings":1
+     },
+     "offset":0,
+     "status":201
+    },
+    {
+     "data":{
+      "date":"2026-03-01",
+      "hour":8,
+      "own":[],
+      "usual":[
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Zed","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"apple","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Éclair","protein":0,"servings":1}
+      ],
+      "yesterday":[
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"apple","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Zed","protein":0,"servings":1},
+       {"calories":1,"carbs":0,"fat":0,"fiber":0,"meal":"lunch","name":"Éclair","protein":0,"servings":1}
+      ]
+     },
+     "status":200
+    }
+   ]
+  },
+  {
+   "name":"a favourite is its brand as written",
+   "input":{"actions":[{"op":"save","req":{"name":"Apple","brand":"Z"}},{"op":"save","req":{"name":"Apple","brand":"z"}},{"op":"saved"}]},
+   "answer":[
+    {"data":{"brand":"Z","calories":0,"carbs":0,"fat":0,"fiber":0,"id":1,"name":"Apple","protein":0,"serving_quantity":0,"serving_size":"","serving_unit":""},"status":201},
+    {"data":{"brand":"z","calories":0,"carbs":0,"fat":0,"fiber":0,"id":2,"name":"Apple","protein":0,"serving_quantity":0,"serving_size":"","serving_unit":""},"status":201},
+    {
+     "data":[
+      {"brand":"Z","calories":0,"carbs":0,"fat":0,"fiber":0,"id":1,"name":"Apple","protein":0,"serving_quantity":0,"serving_size":"","serving_unit":""},
+      {"brand":"z","calories":0,"carbs":0,"fat":0,"fiber":0,"id":2,"name":"Apple","protein":0,"serving_quantity":0,"serving_size":"","serving_unit":""}
+     ],
+     "status":200
+    }
+   ]
   }
  ]
 }

@@ -7,24 +7,35 @@ import type { FoodSearchResult } from '../types'
 import { trimSpace } from './goText'
 import type { Refusal } from './limits'
 
-const NUTRIENTS = ['energy-kcal', 'proteins', 'carbohydrates', 'fat', 'fiber'] as const
-
 /** Who the server says it is, with the app's version: no person and no device in it. */
 export const userAgent = (version: string): string =>
   `Lyftr/${version} (https://github.com/Cawlumm/lyftr; nutrition-tracker)`
 
-// url.QueryEscape: encodeURIComponent leaves !'()* and writes a space as %20.
-const queryEscape = (s: string): string =>
-  encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, '+')
+/** The language subtag of the app's locale: pt for pt-BR, as the server cuts it. */
+export const baseLanguage = (locale: string): string => {
+  const base = locale.split('-')[0].trim().toLowerCase()
+  return /^[a-z]{2,8}$/.test(base) ? base : 'en'
+}
 
-export const searchUrl = (q: string, lang: string, limit = 20): string => {
+// url.QueryEscape: encodeURIComponent leaves !'()* and writes a space as %20. It throws on half a
+// character (a cut emoji), which is sent as the sign for a broken one.
+const queryEscape = (s: string): string =>
+  encodeURIComponent([...s].map((c) => (/^[\ud800-\udfff]$/.test(c) ? '\ufffd' : c)).join('')).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, '+')
+
+export const searchUrl = (q: string, locale: string, limit = 20): string => {
+  const lang = baseLanguage(locale)
   const size = limit > 0 && limit <= 50 ? limit : 20
   const langs = lang === 'en' ? lang : `${lang},en`
   const names = `product_name,product_name_en${lang === 'en' ? '' : `,product_name_${lang}`}`
   return `https://search.openfoodfacts.org/search?q=${queryEscape(q)}&langs=${langs}&page_size=${size}&page=1&fields=code,${names},brands,nutriments,serving_size,image_url`
 }
 
-export const productUrl = (code: string): string => `https://world.openfoodfacts.org/api/v3/product/${code}.json`
+/** English and Spanish names always come; another language is asked for by name. */
+export const productUrl = (code: string, locale: string): string => {
+  const lang = baseLanguage(locale)
+  const names = `product_name,product_name_en,product_name_es${lang === 'en' || lang === 'es' ? '' : `,product_name_${lang}`}`
+  return `https://world.openfoodfacts.org/api/v3/product/${code}.json?fields=code,${names},brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url`
+}
 
 export const searchRefusal = (q: string): Refusal | null => (q ? null : { status: 400, code: 'SEARCH_TERM_REQUIRED' })
 
@@ -44,7 +55,7 @@ const text = (v: unknown): string => (v == null ? '' : typeof v === 'string' ? v
 const num = (v: unknown): number => (v == null ? 0 : typeof v === 'number' ? v : unreadable())
 const list = (v: unknown): unknown[] => (v == null ? [] : Array.isArray(v) ? v : unreadable())
 
-// A serving quantity comes as a number or as text; text that is no number is no quantity.
+// A figure or a quantity comes as a number or as text; text that is no number is none.
 const quantity = (v: unknown): number => {
   if (typeof v !== 'string') return num(v)
   const s = trimSpace(v)
@@ -70,11 +81,21 @@ const nameOf = (p: Json, lang: string): string => {
   return [inLanguage(lang), inLanguage('en'), text(p.product_name)].map(trimSpace).find(Boolean) ?? ''
 }
 
-function productToFood(raw: unknown, lang: string): FoodSearchResult {
+function productToFood(raw: unknown, locale: string): FoodSearchResult {
+  const lang = baseLanguage(locale)
   const p = object(raw)
   const nutriments = object(p.nutriments)
-  // The server reads all ten, so a wrong one breaks the answer whichever set is shown.
-  const figures = (per: string) => NUTRIENTS.map((n) => num(nutriments[`${n}_${per}`]))
+  // All are read, so one of the wrong kind breaks the answer whichever set is shown.
+  const figures = (per: string) => {
+    const of = (name: string) => quantity(nutriments[`${name}_${per}`])
+    const kcal = of('energy-kcal')
+    const inKj = of('energy-kj')
+    const energy = of('energy') // always kJ
+    // Many products carry only kilojoules, which would read as 0 kcal.
+    const kj = inKj || energy
+    const calories = kcal !== 0 || kj <= 0 ? kcal : Math.round((kj / 4.184) * 10) / 10
+    return [calories, of('proteins'), of('carbohydrates'), of('fat'), of('fiber')]
+  }
   const per100 = figures('100g')
   const perServing = figures('serving')
   const label = text(p.serving_size)

@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../client'
 import { createFoodFetch, PRODUCTS_PER_MINUTE, SEARCHES_PER_MINUTE, TIMEOUT_MS, type FetchLike, type Kept } from './foodFetch'
 
 const START = Date.parse('2026-03-01T12:00:00Z')
@@ -14,6 +15,10 @@ function setup(reply: (url: string, n: number) => Reply = (url) => ({ body: url.
   const kept: Kept = {
     get: async (key) => rows.get(key),
     put: async (key, body, at) => { rows.set(key, { body, at }) },
+    prune: async (keep) => {
+      const newest = [...rows].sort(([, a], [, b]) => (a.at < b.at ? 1 : -1))
+      for (const [key] of newest.slice(keep)) rows.delete(key)
+    },
   }
   // Heeds no signal: a call must settle all the same.
   const fetch: FetchLike = (url, init) => {
@@ -29,6 +34,7 @@ function setup(reply: (url: string, n: number) => Reply = (url) => ({ body: url.
 
 const code = (p: Promise<unknown>) => p.then(() => 'answered', (e) => `${e.response.status} ${e.response.data.code}`)
 const flush = () => jest.advanceTimersByTimeAsync(0)
+const noKept: Kept = { get: async () => null, put: async () => {}, prune: async () => {} }
 
 beforeEach(() => jest.useFakeTimers())
 afterEach(() => jest.useRealTimers())
@@ -43,7 +49,7 @@ it('sends what was typed, the app and its version, and nothing about anyone', as
     expect(url).toMatch(/^https:\/\/(search|world)\.openfoodfacts\.org\//)
   }
   expect(calls[0].url).toContain('?q=oat+bar&')
-  expect(calls[1].url).toBe('https://world.openfoodfacts.org/api/v3/product/40000000.json')
+  expect(calls[1].url).toContain('https://world.openfoodfacts.org/api/v3/product/40000000.json?fields=code,product_name,')
 })
 
 it('asks one at a time', async () => {
@@ -51,7 +57,7 @@ it('asks one at a time', async () => {
   const asked: string[] = []
   const food = createFoodFetch({
     fetch: (url) => { asked.push(url); return new Promise((resolve) => { answer = resolve }) },
-    now: () => START, version: '1', kept: { get: async () => null, put: async () => {} },
+    now: () => START, version: '1', kept: noKept,
   })
   const first = food.search('one', 'en')
   const second = food.search('two', 'en')
@@ -106,7 +112,7 @@ it('gives up after 8 seconds, and tells the request to stop', async () => {
 it('settles a call whose answer never finishes reading', async () => {
   const food = createFoodFetch({
     fetch: async () => ({ status: 200, text: () => new Promise<string>(() => {}) }),
-    now: () => START, version: '1', kept: { get: async () => null, put: async () => {} },
+    now: () => START, version: '1', kept: noKept,
   })
   const got = code(food.barcode('40000000', 'en'))
   await jest.advanceTimersByTimeAsync(TIMEOUT_MS)
@@ -222,9 +228,10 @@ describe('a product read before', () => {
 
   it('never fails a lookup when the table does', async () => {
     const broken: Kept[] = [
-      { get: async () => { throw new Error('disk') }, put: async () => { throw new Error('disk') } },
-      { get: async () => ({ body: 'rubbish', at: 'never' }), put: () => new Promise(() => {}) },
-      { get: async () => null, put: () => { throw new Error('now') } },
+      { get: async () => { throw new Error('disk') }, put: async () => { throw new Error('disk') }, prune: async () => {} },
+      { get: async () => ({ body: 'rubbish', at: 'never' }), put: () => new Promise(() => {}), prune: async () => {} },
+      { get: async () => null, put: () => { throw new Error('now') }, prune: async () => {} },
+      { get: async () => null, put: async () => {}, prune: () => { throw new Error('now') } },
     ]
     for (const kept of broken) {
       const food = createFoodFetch({ fetch: async () => ({ status: 200, text: async () => found() }), now: () => START, version: '1', kept })
@@ -236,10 +243,131 @@ describe('a product read before', () => {
   it('settles when the table never answers', async () => {
     const food = createFoodFetch({
       fetch: async () => ({ status: 200, text: async () => found() }), now: () => START, version: '1',
-      kept: { get: () => new Promise(() => {}), put: async () => {} },
+      kept: { ...noKept, get: () => new Promise(() => {}) },
     })
     const got = code(food.barcode('40000000', 'en'))
     await jest.advanceTimersByTimeAsync(TIMEOUT_MS)
     await expect(got).resolves.toBe('503 FOOD_DATABASE_TIMEOUT')
   })
+})
+
+it('counts a clock set back as room, not as an hour of waiting', async () => {
+  const { food, clock } = setup()
+  for (let i = 0; i < SEARCHES_PER_MINUTE; i++) await food.search('a', 'en')
+  clock.now -= 3_600_000
+  await expect(code(food.search('a', 'en'))).resolves.toBe('answered')
+})
+
+it('says how long until there is room, in the words for a server that says so', async () => {
+  const { food, clock } = setup()
+  for (let i = 0; i < SEARCHES_PER_MINUTE; i++) await food.search('a', 'en')
+  clock.now += 29_500
+  const err = await food.search('a', 'en').catch((e) => e)
+  expect(err.response.headers).toEqual({ 'retry-after': '31' })
+  expect(apiErrorMessage(err, 'no')).toBe('Too many attempts. Try again in 1 minute.')
+})
+
+it('asks for the base language, whatever the region', async () => {
+  const { food, calls } = setup()
+  await food.search('a', 'pt-BR')
+  await food.barcode('40000000', 'ES-mx')
+  expect(calls[0].url).toContain('&langs=pt,en&')
+  expect(calls[0].url).toContain('product_name_pt,')
+  expect(calls[1].url).toContain('?fields=code,product_name,product_name_en,product_name_es,brands,')
+})
+
+it('keeps a product per language only where the answer does not hold it', async () => {
+  const { food, calls, rows } = setup()
+  for (const lang of ['en', 'es', 'fr', 'de']) {
+    await food.barcode('40000000', lang)
+    await flush()
+  }
+  expect(calls).toHaveLength(3)
+  expect([...rows.keys()].sort()).toEqual(['product:40000000', 'product:40000000:de', 'product:40000000:fr'])
+})
+
+it('keeps the newest 500 products', async () => {
+  const { food, rows, clock } = setup()
+  for (let i = 0; i < 501; i++) {
+    clock.now += 5_000
+    await food.barcode(`${40_000_000 + i}`, 'en')
+    await flush()
+  }
+  expect(rows.size).toBe(500)
+  expect(rows.has('product:40000000')).toBe(false)
+  expect(rows.has('product:40000500')).toBe(true)
+})
+
+it('asks once for a code scanned twice at once, and again for the next scan', async () => {
+  const { food, calls } = setup((_url, n) => ({ body: found({ product_name: `Bar ${n}` }) }))
+  const [a, b] = await Promise.all([food.barcode('40000000', 'en'), food.barcode('40000000', 'en')])
+  expect([a.name, b.name, calls.length]).toEqual(['Bar 1', 'Bar 1', 1])
+  // No figures, so nothing was kept.
+  await expect(food.barcode('40000000', 'en')).resolves.toMatchObject({ name: 'Bar 2' })
+})
+
+it('holds on to no answer once the call has settled', async () => {
+  require('v8').setFlagsFromString('--expose_gc')
+  const collect: () => void = require('vm').runInNewContext('gc')
+  let held!: { deref(): unknown }
+  const food = createFoodFetch({
+    fetch: async () => {
+      const body = new String(hits('A')) as unknown as string
+      held = new (globalThis as any).WeakRef(body)
+      return { status: 200, text: async () => body }
+    },
+    now: () => START, version: '1', kept: noKept,
+  })
+  await food.search('a', 'en')
+  for (let i = 0; i < 3; i++) {
+    await flush()
+    collect()
+  }
+  expect(held.deref()).toBeUndefined()
+})
+
+it('waits for a request still running, however many behind it gave up', async () => {
+  const answers: ((body: string) => void)[] = []
+  const food = createFoodFetch({
+    fetch: () => new Promise((resolve) => { answers.push((body) => resolve({ status: 200, text: async () => body })) }),
+    now: () => START, version: '1', kept: noKept,
+  })
+  const first = food.search('two words', 'en')
+  await jest.advanceTimersByTimeAsync(1000)
+  const slow = code(food.search('slow', 'en'))
+  answers[0](hits())
+  // The first call's second try waits behind the slow one and gives up there.
+  await jest.advanceTimersByTimeAsync(TIMEOUT_MS - 1000)
+  await expect(first).resolves.toEqual([])
+  const next = code(food.search('next', 'en'))
+  await flush()
+  expect(answers).toHaveLength(2)
+  await jest.advanceTimersByTimeAsync(1000)
+  await expect(slow).resolves.toBe('503 FOOD_DATABASE_TIMEOUT')
+  expect(answers).toHaveLength(3)
+  answers[2](hits('A'))
+  await expect(next).resolves.toBe('answered')
+})
+
+it('tries again with the same language and length', async () => {
+  const { food, calls } = setup(() => ({ body: hits() }))
+  await food.search('two words', 'es', 5)
+  expect(calls).toHaveLength(2)
+  for (const { url } of calls) expect(url).toContain('&langs=es,en&page_size=5&')
+})
+
+it('leaves no timer behind', async () => {
+  const { food } = setup()
+  await food.search('a', 'en')
+  await food.barcode('40000000', 'en')
+  await flush()
+  expect(jest.getTimerCount()).toBe(0)
+})
+
+it('sends half a character as the sign for a broken one', async () => {
+  const { food, calls } = setup()
+  await food.search('a\ud83c', 'en')
+  await food.search('\udf4cb 🍌', 'en')
+  expect(calls[0].url).toContain('?q=a%EF%BF%BD&')
+  expect(calls[1].url).toContain('?q=%EF%BF%BDb+%F0%9F%8D%8C&')
 })

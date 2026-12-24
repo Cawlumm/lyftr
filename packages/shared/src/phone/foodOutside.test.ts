@@ -22,7 +22,7 @@ runCases(file as unknown as CaseFile<Input, unknown>, (i) => {
   const search = i.kind === 'search'
   const early = search ? searchRefusal(i.q ?? '') : barcodeRefusal(i.code!)
   if (early) return early
-  const asked = { url: search ? searchUrl(i.q!, i.lang, i.limit) : productUrl(i.code!), agent: userAgent('1.0') }
+  const asked = { url: search ? searchUrl(i.q!, i.lang, i.limit) : productUrl(i.code!, i.lang), agent: userAgent('1.0') }
   if (i.fail) return { ...asked, status: 503, code: 'FOOD_DATABASE_UNREACHABLE' }
   const answer = search ? searchAnswer(i.status, body, i.lang) : productAnswer(i.status, body, i.lang)
   if ('code' in answer) return { ...asked, ...answer }

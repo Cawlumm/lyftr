@@ -261,8 +261,37 @@
    "answer":{
     "url":"https://search.openfoodfacts.org/search?q=muesli\u0026langs=en\u0026page_size=20\u0026page=1\u0026fields=code,product_name,product_name_en,brands,nutriments,serving_size,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
-    "status":500,
-    "code":"INTERNAL_ERROR"
+    "status":200,
+    "data":[
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":380,
+      "carbs":60,
+      "fat":7,
+      "fiber":9.5,
+      "name":"Made Up Muesli",
+      "protein":11.5,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     },
+     {
+      "barcode":"4000000000017",
+      "brand":"Grain Co",
+      "calories":0,
+      "carbs":0,
+      "fat":0,
+      "fiber":0,
+      "name":"Made Up Muesli",
+      "protein":0,
+      "serving_quantity":100,
+      "serving_size":"100 g",
+      "serving_unit":"g",
+      "source":"off"
+     }
+    ]
    }
   },
   {
@@ -330,7 +359,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/123456.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/123456.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -352,7 +381,12 @@
   {
    "name":"no answer at all for a barcode",
    "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"fail":true},
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":503,"code":"FOOD_DATABASE_UNREACHABLE"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"FOOD_DATABASE_UNREACHABLE"
+   }
   },
   {
    "name":"barcode status 429",
@@ -366,7 +400,12 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":429,"code":"RATE_LIMITED"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":429,
+    "code":"RATE_LIMITED"
+   }
   },
   {
    "name":"barcode status 500",
@@ -380,7 +419,12 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":503,"code":"BARCODE_LOOKUP_UNAVAILABLE"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"BARCODE_LOOKUP_UNAVAILABLE"
+   }
   },
   {
    "name":"barcode status 502",
@@ -394,12 +438,22 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":503,"code":"BARCODE_LOOKUP_UNAVAILABLE"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":503,
+    "code":"BARCODE_LOOKUP_UNAVAILABLE"
+   }
   },
   {
    "name":"an unknown product",
    "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":404,"body":{"status":"failure","result":{"id":"product_not_found"}}},
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":404,"code":"PRODUCT_NOT_FOUND"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
   },
   {
    "name":"found with warnings",
@@ -414,7 +468,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -445,7 +499,12 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":404,"code":"PRODUCT_NOT_FOUND"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
   },
   {
    "name":"a product without a name",
@@ -459,7 +518,12 @@
      "product":{"code":"4000000000017","product_name":"","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":404,"code":"PRODUCT_NOT_FOUND"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
   },
   {
    "name":"no status",
@@ -472,7 +536,12 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":404,"code":"PRODUCT_NOT_FOUND"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":404,
+    "code":"PRODUCT_NOT_FOUND"
+   }
   },
   {
    "name":"a status that is no text",
@@ -486,17 +555,32 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"a barcode answer that is no JSON",
    "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"text":"nope"},
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"a product that is no object",
    "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"body":{"status":"success","product":"x"}},
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"per 100 g without a serving",
@@ -511,7 +595,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -550,7 +634,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -589,7 +673,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -628,7 +712,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -666,7 +750,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -704,7 +788,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{"barcode":"4000000000017","brand":"Grain Co","calories":114,"carbs":18,"fat":2.1,"fiber":2.9,"name":"Made Up Muesli","protein":3.5,"serving_size":"1 bowl","serving_unit":"g","source":"off"}
@@ -730,7 +814,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -769,7 +853,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -808,7 +892,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{"barcode":"4000000000017","brand":"Grain Co","calories":114,"carbs":18,"fat":2.1,"fiber":2.9,"name":"Made Up Muesli","protein":3.5,"serving_size":"30 g","serving_unit":"g","source":"off"}
@@ -834,7 +918,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{"barcode":"4000000000017","brand":"Grain Co","calories":114,"carbs":18,"fat":2.1,"fiber":2.9,"name":"Made Up Muesli","protein":3.5,"serving_size":"30 g","serving_unit":"g","source":"off"}
@@ -858,7 +942,12 @@
      }
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"the unit of \"250 ml\"",
@@ -880,7 +969,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -919,7 +1008,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -958,7 +1047,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -997,7 +1086,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1036,7 +1125,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1075,7 +1164,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1114,7 +1203,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1153,7 +1242,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1192,7 +1281,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1231,7 +1320,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1270,7 +1359,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1308,7 +1397,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1347,7 +1436,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1385,7 +1474,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1422,7 +1511,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1454,7 +1543,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1486,7 +1575,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{"barcode":"4000000000017","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Made Up Muesli","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
@@ -1505,7 +1594,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{"barcode":"4000000000017","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Made Up Muesli","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
@@ -1523,7 +1612,12 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":5,"nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"a brand in the list that is no text",
@@ -1537,7 +1631,12 @@
      "product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":["a",2],"nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"kilojoules only are no calories",
@@ -1549,13 +1648,13 @@
     "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_100g":1500,"energy_100g":1500,"salt_100g":1.2,"sodium_100g":0.48}}}
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
      "barcode":"4000000000017",
      "brand":"Grain Co",
-     "calories":0,
+     "calories":358.5,
      "carbs":0,
      "fat":0,
      "fiber":0,
@@ -1578,7 +1677,7 @@
     "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"salt_100g":1,"fiber_100g":3,"nova-group_100g":"four"}}}
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1602,7 +1701,7 @@
    "name":"no nutriments",
    "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co"}}},
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1632,7 +1731,7 @@
     "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":0}}}
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1661,7 +1760,7 @@
     "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":null,"proteins_100g":null}}}
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1689,12 +1788,35 @@
     "status":200,
     "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":"380"}}}
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":380,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
   },
   {
    "name":"nutriments of the wrong kind",
    "input":{"kind":"barcode","code":"4000000000017","lang":"en","status":200,"body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":[1]}}},
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"a picture over https",
@@ -1715,7 +1837,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1754,7 +1876,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1792,7 +1914,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1823,7 +1945,12 @@
      "product":{"code":4000000000017,"product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"no code",
@@ -1835,7 +1962,7 @@
     "body":{"status":"success","product":{"product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}}
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{"brand":"Grain Co","calories":380,"carbs":60,"fat":7,"fiber":9.5,"name":"Made Up Muesli","protein":11.5,"serving_quantity":100,"serving_size":"100 g","serving_unit":"g","source":"off"}
@@ -1853,7 +1980,12 @@
      "product":{"code":"4000000000017","product_name":7,"brands":"Grain Co","nutriments":{"energy-kcal_100g":380,"proteins_100g":11.5,"carbohydrates_100g":60,"fat_100g":7,"fiber_100g":9.5}}
     }
    },
-   "answer":{"url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json","agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)","status":500,"code":"INTERNAL_ERROR"}
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
   },
   {
    "name":"the name for es",
@@ -1876,7 +2008,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1916,7 +2048,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,product_name_fr,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1956,7 +2088,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -1995,7 +2127,7 @@
     }
    },
    "answer":{
-    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json",
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
     "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
     "status":200,
     "data":{
@@ -2053,6 +2185,306 @@
       "source":"off"
      }
     ]
+   }
+  },
+  {
+   "name":"energy in kilojoules under the plain name",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy_100g":418.4}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":100,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"the named kilojoules before the plain ones",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_100g":1000,"energy_100g":5}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":239,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"kcal before kilojoules",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kcal_100g":100,"energy-kj_100g":1500}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":100,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a serving in kilojoules",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "serving_size":"30 g",
+      "serving_quantity":30,
+      "nutriments":{"energy-kj_serving":500,"proteins_serving":3,"energy-kj_100g":1500}
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":119.5,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":3,
+     "serving_quantity":30,
+     "serving_size":"30 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a serving in the plain kilojoules as text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","serving_size":"30 g","nutriments":{"energy_serving":"836.8"}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":200,"carbs":0,"fat":0,"fiber":0,"name":"Made Up Muesli","protein":0,"serving_size":"30 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"negative kilojoules are no calories",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_100g":-100}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"figures as loose text",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{
+     "status":"success",
+     "product":{
+      "code":"4000000000017",
+      "product_name":"Made Up Muesli",
+      "brands":"Grain Co",
+      "nutriments":{"energy-kcal_100g":" 1.5e2 ","proteins_100g":"0x10","carbohydrates_100g":"12abc","fat_100g":"NaN","fiber_100g":"Inf"}
+     }
+    }
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":150,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Made Up Muesli",
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a figure that is a yes",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","nutriments":{"energy-kj_serving":true}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":500,
+    "code":"INTERNAL_ERROR"
+   }
+  },
+  {
+   "name":"a size that is a hex number",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"en",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","serving_size":"30 g","serving_quantity":"0x10","nutriments":{"energy-kcal_serving":10}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{"barcode":"4000000000017","brand":"Grain Co","calories":10,"carbs":0,"fat":0,"fiber":0,"name":"Made Up Muesli","protein":0,"serving_size":"30 g","serving_unit":"g","source":"off"}
+   }
+  },
+  {
+   "name":"a name in a third language",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"pt-BR",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","product_name_pt":"Aveia","product_name_en":"Oats","nutriments":{}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,product_name_pt,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Aveia",
+     "no_numbers":true,
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
+   }
+  },
+  {
+   "name":"a region is not part of the language",
+   "input":{
+    "kind":"barcode",
+    "code":"4000000000017",
+    "lang":"es-MX",
+    "status":200,
+    "body":{"status":"success","product":{"code":"4000000000017","product_name":"Made Up Muesli","brands":"Grain Co","product_name_es":"Avena","nutriments":{}}}
+   },
+   "answer":{
+    "url":"https://world.openfoodfacts.org/api/v3/product/4000000000017.json?fields=code,product_name,product_name_en,product_name_es,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,image_url",
+    "agent":"Lyftr/1.0 (https://github.com/Cawlumm/lyftr; nutrition-tracker)",
+    "status":200,
+    "data":{
+     "barcode":"4000000000017",
+     "brand":"Grain Co",
+     "calories":0,
+     "carbs":0,
+     "fat":0,
+     "fiber":0,
+     "name":"Avena",
+     "no_numbers":true,
+     "protein":0,
+     "serving_quantity":100,
+     "serving_size":"100 g",
+     "serving_unit":"g",
+     "source":"off"
+    }
    }
   }
  ]
