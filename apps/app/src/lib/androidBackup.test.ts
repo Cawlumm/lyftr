@@ -24,6 +24,9 @@ it('both rule files take the database, and leave the sign-in tokens out', () => 
       expect(xml.match(/<include domain="file" path="SQLite\/"\/>/g)).toHaveLength(sections)
       expect(xml.match(/<include domain="sharedpref" path="\."\/>/g)).toHaveLength(sections)
       expect(xml.match(/<exclude domain="sharedpref" path="SecureStore"\/>/g)).toHaveLength(sections)
+      for (const suffix of ['', '-journal', '-wal', '-shm']) {
+        expect(xml.split(`<exclude domain="file" path="SQLite/lyftr-before-upgrade.db${suffix}"/>`)).toHaveLength(sections + 1)
+      }
     }
   } finally {
     rmSync(root, { recursive: true, force: true })

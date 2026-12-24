@@ -17,7 +17,7 @@
       "connectMessage": "Your data on this phone stays on this phone.",
       "connectConfirm": "Connect",
       "erase": "Delete everything on this phone",
-      "lastSaved": "Last backup file made: {{date}}",
+      "lastSaved": "Last backup file made: {{date}}. Lyftr cannot see whether you kept it.",
       "neverSaved": "Last backup file: never."
     }
   },

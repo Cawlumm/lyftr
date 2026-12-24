@@ -108,7 +108,7 @@
      "order_index": 0,
      "notes": "",
      "rest_seconds": 0,
-     "superset_group": null,
+     "superset_group": 1,
      "sets": [
       {
        "id": 1772600767012,
@@ -145,7 +145,7 @@
      "order_index": 1,
      "notes": "",
      "rest_seconds": 0,
-     "superset_group": null,
+     "superset_group": 1,
      "sets": [
       {
        "id": 1772600767015,

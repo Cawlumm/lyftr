@@ -17,7 +17,7 @@
       "connectMessage": "Los datos de este teléfono se quedan en este teléfono.",
       "connectConfirm": "Conectar",
       "erase": "Borrar todo lo de este teléfono",
-      "lastSaved": "Último archivo de copia: {{date}}",
+      "lastSaved": "Último archivo de copia: {{date}}. Lyftr no puede saber si lo guardaste.",
       "neverSaved": "Último archivo de copia: nunca."
     }
   },

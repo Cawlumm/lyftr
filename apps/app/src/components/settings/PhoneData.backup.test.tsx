@@ -2,6 +2,7 @@ import '../../testing/phoneSwitchOn'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { PHONE_OWNER, i18n, type BackupPreview } from '@lyftr/shared'
+import { backupFiles } from '../../lib/backupFiles'
 import { saveExport } from '../../lib/saveExport'
 import { useAuthStore, useWorkoutOutbox } from '../../lib/lyftr'
 import { storage } from '../../lib/storage'
@@ -47,7 +48,7 @@ it('saves a file through the share sheet and notes that one was made', async () 
   await tap(/^Save a backup/)
   expect(saveExport).toHaveBeenCalledWith(expect.objectContaining({ text: '{"all":1}', fileName: expect.stringMatching(/^lyftr-backup-\d{4}-\d\d-\d\d\.json$/) }), expect.anything())
   expect(phone.backup.markSaved).toHaveBeenCalled()
-  expect(screen.getByText('Last backup file made: Mar 5, 2026')).toBeTruthy()
+  expect(screen.getByText('Last backup file made: Mar 5, 2026. Lyftr cannot see whether you kept it.')).toBeTruthy()
 })
 
 it('shows what a file holds before loading it, and brings deleted things back only when asked', async () => {
@@ -69,9 +70,30 @@ it('says why a file is not loaded', async () => {
   expect(phone.backup.load).not.toHaveBeenCalled()
 })
 
+it('Start again leaves none of the old settings, and no other account loses its own', async () => {
+  // Signed out: nothing else removes the note on this path.
+  useAuthStore.setState({ isAuthenticated: false, place: null, hydrate: jest.fn(async () => {}) })
+  await act(async () => { await jest.advanceTimersByTimeAsync(10) })
+  await storage.set('lyftr_settings_copy', JSON.stringify({ '1@phone': { display_name: 'Old Name' }, '2@http://x': {} }))
+  phone.backup.setAside.mockResolvedValueOnce(true)
+  await backupFiles!.startAgain()
+  expect(JSON.parse((await storage.get('lyftr_settings_copy'))!)).toEqual({ '2@http://x': {} })
+})
+
 it('deletes everything only after the question, with what was kept for the phone', async () => {
   const entry = { kind: 'workout.create', client_id: 'a', user_id: PHONE_OWNER.user_id, server_url: PHONE_OWNER.server_url, payload: {}, queued_at: 'x', attempts: 0, state: 'pending' }
   await useWorkoutOutbox.getState().enqueue(entry as never)
+  await storage.set('lyftr_week', JSON.stringify({ owner: PHONE_OWNER, days: [] }))
+  await storage.set('lyftr_new_starter', JSON.stringify({ owner: '1@phone', request: {} }))
+  await storage.set('lyftr_onboarding_draft', JSON.stringify({ owner: { user_id: 2, server_url: 'http://x' } }))
+  await storage.set('lyftr_settings_copy', JSON.stringify({ '1@phone': { display_name: 'Old' }, '2@http://x': {} }))
+  // Gone before the database is: an app killed in between leaves nothing for the next person.
+  phone.erase.mockImplementationOnce(async () => {
+    expect(await storage.get('lyftr_week')).toBeNull()
+    // The phone's settings only; the sign-out that follows clears the whole note, as any does.
+    expect(Object.keys(JSON.parse((await storage.get('lyftr_settings_copy'))!))).toEqual(['2@http://x'])
+    expect(useWorkoutOutbox.getState().entries).toEqual([])
+  })
   await storage.set('lyftr_parked_sessions', JSON.stringify([{ owner: PHONE_OWNER }, { owner: { user_id: 2, server_url: 'http://x' } }]))
   await render(<PhoneData />)
   await tap(/^Delete everything on this phone/)
@@ -82,5 +104,9 @@ it('deletes everything only after the question, with what was kept for the phone
   expect(phone.erase).toHaveBeenCalledTimes(1)
   expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, phoneData: false })
   expect(useWorkoutOutbox.getState().entries).toEqual([])
+  expect(await storage.get('lyftr_week')).toBeNull()
+  expect(await storage.get('lyftr_new_starter')).toBeNull()
+  // Another account's notes stay.
+  expect(await storage.get('lyftr_onboarding_draft')).not.toBeNull()
   expect(JSON.parse((await storage.get('lyftr_parked_sessions'))!)).toEqual([{ owner: { user_id: 2, server_url: 'http://x' } }])
 })

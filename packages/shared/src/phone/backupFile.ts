@@ -70,6 +70,9 @@ export function derivedUid(...parts: (string | number)[]): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`
 }
 
+/** The kinds with a list of their own, whose rows are checked there. */
+const LISTED = new Set<string>(['workout', 'program', 'exercise', 'tracking', 'settings', ...Object.keys(FLAT)])
+
 /** The index columns a row gives by itself. Only a diary entry has a day and a moment. */
 const indexOf = (kind: string, body: Body): { day: string | null; at: string | null } =>
   (kind === 'weight' || kind === 'food' ? { day: body.logged_on ?? null, at: body.logged_at ?? null } : { day: null, at: null })
@@ -110,7 +113,6 @@ export function toFile(docs: readonly Doc<any>[], meta: FileMeta, catalogue: rea
     if (d.at !== index.at) row.phone_at = d.at
     return row
   })]))
-  const known = new Set<string>(['workout', 'program', 'exercise', 'tracking', 'settings', ...Object.keys(FLAT)])
   const [settings] = of('settings')
 
   return JSON.stringify({
@@ -132,7 +134,7 @@ export function toFile(docs: readonly Doc<any>[], meta: FileMeta, catalogue: rea
       removed_days: d.body.removed_days.map(day),
     })),
     ...flat,
-    other_documents: live.filter((d) => !known.has(d.kind))
+    other_documents: live.filter((d) => !LISTED.has(d.kind))
       .map((d) => ({ kind: d.kind, uid: d.uid, day: d.day, at: d.at, edited_at: d.edited_at, body: d.body })),
     deleted: docs.filter((d) => d.deleted_at).map((d) => ({ kind: d.kind, uid: d.uid, deleted_at: d.deleted_at })),
     gone_client_ids: meta.goneLogs,
@@ -393,7 +395,8 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
   flat('own_food', savedFoodRefusal)
 
   // What this version has no list for, as it was.
-  each(list.other_documents, (row) => (typeof row.kind === 'string' && uidOf(row.uid) && isRow(row.body)
+  // A kind with a list comes in by its list only, where it is checked.
+  each(list.other_documents, (row) => (typeof row.kind === 'string' && !LISTED.has(row.kind) && uidOf(row.uid) && isRow(row.body)
     ? doc(row.kind as Kind, row, row.body, { day: row.day ?? null, at: row.at ?? null })
     : null))
 

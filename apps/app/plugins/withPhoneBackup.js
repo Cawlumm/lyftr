@@ -6,10 +6,17 @@ const fs = require('fs')
 const path = require('path')
 const { AndroidConfig, withAndroidManifest, withDangerousMod } = require('expo/config-plugins')
 
+// The copy made before an upgrade (phone/expoDriver.ts) stays on the phone: with it a long history
+// would be twice its size, and past 25 MB Android backs up nothing at all. A database put aside lies
+// outside the folder.
+const COPIES = ['', '-journal', '-wal', '-shm']
+  .map((suffix) => `\n    <exclude domain="file" path="SQLite/lyftr-before-upgrade.db${suffix}"/>`)
+  .join('')
+
 // expo-sqlite keeps its databases in files/SQLite.
 const RULES = `    <include domain="file" path="SQLite/"/>
     <include domain="sharedpref" path="."/>
-    <exclude domain="sharedpref" path="SecureStore"/>`
+    <exclude domain="sharedpref" path="SecureStore"/>${COPIES}`
 
 const FILES = {
   // Android 11 and lower.

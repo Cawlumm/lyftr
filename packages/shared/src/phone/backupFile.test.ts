@@ -44,8 +44,8 @@ async function filled(): Promise<Phone> {
   await api.workoutAPI.create({
     name: 'Monday', client_id: CLIENT, duration: 1800, started_at: '2026-03-02T17:00:00+01:00', tz_offset_minutes: 60,
     program_id: program.id, program_day_id: day.id,
-    exercises: [{ exercise_id: 2, sets: [{ set_number: 1, reps: 10, weight: 55, rpe: 8 }, { set_number: 2, reps: 9, weight: 55, is_warmup: true }] },
-      { exercise_id: mine.id, sets: [{ set_number: 1, duration: 45 }] }],
+    exercises: [{ exercise_id: 2, superset_group: 1, sets: [{ set_number: 1, reps: 10, weight: 55, rpe: 8 }, { set_number: 2, reps: 9, weight: 55, is_warmup: true }] },
+      { exercise_id: mine.id, superset_group: 1, sets: [{ set_number: 1, duration: 45 }] }],
   } as never)
   const gone = await api.workoutAPI.create({ name: 'Mistake', client_id: '22222222-2222-4222-8222-222222222222', started_at: '2026-03-03T10:00:00Z', exercises: [] } as never)
   await api.workoutAPI.delete(gone.id)
@@ -176,6 +176,69 @@ describe('loading into a phone with data', () => {
     expect((await other.api.exerciseAPI.list({ mine: true })).map((e) => e.id)).toEqual([mine.id])
     const [w] = await other.api.workoutAPI.list()
     expect(w.exercises![1].exercise_id).toBe(mine.id)
+  })
+})
+
+describe('what a load must not do', () => {
+  const file = (more: object) => JSON.stringify({ schema_version: 1, units: { weight: 'lb', distance: 'm', duration: 's' }, ...more })
+  const weighIn = (p: Phone, weight: number) =>
+    p.api.weightAPI.log({ weight, logged_at: '2026-03-02T07:00:00Z', logged_on: '2026-03-02' } as never)
+
+  it('deletes nothing that the file marks as deleted', async () => {
+    const p = await filled()
+    const before = await holds(p)
+    const marks = before.filter((d) => !d.deleted).map((d) => ({ kind: d.kind, uid: d.uid, deleted_at: '2030-01-01T00:00:00Z' }))
+    await load(p, file({ deleted: marks }))
+    expect(await holds(p)).toEqual(before)
+  })
+
+  it('keeps the settings held once something is logged', async () => {
+    const p = await started()
+    await p.api.userAPI.updateSettings({ weight_unit: 'lbs', display_name: 'Here', onboarding_done: true })
+    await weighIn(p, 180)
+    await load(p, file({ settings: { weight_unit: 'kg', display_name: 'File', edited_at: '2030-01-01T00:00:00Z' } }))
+    expect(await p.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'lbs', display_name: 'Here', onboarded_at: expect.any(String) })
+  })
+
+  it('brings no second weigh-in onto a day, and offers none for one only corrected', async () => {
+    const p = await started()
+    const first = await weighIn(p, 180)
+    const text = await p.phone.backup.write()
+    await p.api.weightAPI.delete(first.id)
+    await weighIn(p, 185)
+    expect((await p.phone.backup.read(text)).deletedHere).toBe(0)
+    await load(p, text, { bringBackDeleted: true })
+    expect((await p.api.weightAPI.list()).map((w) => w.weight)).toEqual([185])
+
+    // The second of a day replaces the first under the same row, whose old id is retired.
+    const q = await started()
+    for (const [weight, id] of [[180, '6'], [181, '7']] as const) {
+      await q.api.weightAPI.log({ weight, logged_on: '2026-03-02', client_id: `${id.repeat(8)}-1111-4111-8111-111111111111` } as never)
+    }
+    expect((await q.phone.backup.read(await q.phone.backup.write())).deletedHere).toBe(0)
+  })
+
+  it('takes no row of a listed kind from other_documents, and the phone still reads', async () => {
+    const p = await started()
+    const preview = await p.phone.backup.read(file({ other_documents: [{ kind: 'weight', uid: 'junk', body: {} }, { kind: 'workout', uid: 'junk2', body: {} }] }))
+    expect(preview).toMatchObject({ leftOut: 2, counts: {} })
+    await p.phone.backup.load(preview)
+    await expect(p.api.weightAPI.list()).resolves.toEqual([])
+    await expect(p.api.workoutAPI.list()).resolves.toEqual([])
+  })
+
+  it('keeps when a row was edited, and that an own exercise was archived', async () => {
+    const old = await filled()
+    const [mine] = await old.api.exerciseAPI.list({ mine: true })
+    old.clock.at = '2026-03-05T00:00:00.000Z'
+    await old.api.exerciseAPI.archive(mine.id)
+    const next = phoneAt(temp('b.db'), '2026-04-01T00:00:00.000Z')
+    await load(next, await old.phone.backup.write())
+    await next.phone.start()
+    const edited = async (p: Phone) => Object.fromEntries((await new Store(nodeSource(p.path)).read((tx) => tx.every()))
+      .filter((d) => !d.deleted_at).map((d) => [d.uid, d.edited_at]))
+    expect(await edited(next)).toEqual(await edited(old))
+    expect(await next.api.exerciseAPI.list({ mine: true })).toEqual([])
   })
 })
 

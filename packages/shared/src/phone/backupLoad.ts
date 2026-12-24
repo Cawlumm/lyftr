@@ -27,9 +27,18 @@ const wasRetired = async (tx: Reader, uid: string, body: any) =>
 
 /** How many rows of the file were deleted on this phone. */
 export async function deletedHere(tx: Reader, file: BackupContents): Promise<number> {
-  const gone = new Set((await tx.every()).filter((d) => d.deleted_at).map((d) => d.uid))
+  const all = await tx.every()
+  const gone = new Set(all.filter((d) => d.deleted_at).map((d) => d.uid))
+  const live = all.filter((d) => !d.deleted_at)
+  const here = new Set(live.map((d) => d.uid))
+  const taken = new Set(live.map((d) => only(d.kind, d.day, d.body)))
   let n = 0
-  for (const doc of file.docs) if (gone.has(doc.uid) || (await wasRetired(tx, doc.uid, doc.body))) n++
+  for (const doc of file.docs) {
+    // What is live here, or has another in its place, is not brought back.
+    const key = only(doc.kind, doc.day, doc.body)
+    if (here.has(doc.uid) || (key && taken.has(key))) continue
+    if (gone.has(doc.uid) || (await wasRetired(tx, doc.uid, doc.body))) n++
+  }
   return n
 }
 
@@ -71,16 +80,21 @@ export async function loadBackup(
       there = held.get(uid)
     }
     const key = only(doc.kind, doc.day, doc.body)
-    const single = !there && key ? singles.get(key) : undefined
+    const single = (!there || there.deleted_at) && key ? singles.get(key) : undefined
     if (single) {
-      there = single
       if (doc.kind === 'exercise') alias.set(doc.uid, single.uid)
+      // Deleted here and another is in its place: that one stands.
+      if (there) return
+      there = single
       uid = single.uid
     }
     const gone = there ? !!there.deleted_at : await wasRetired(tx, uid, doc.body)
     if (gone && !bringBackDeleted) return
-    // Settings of a phone with nothing logged are the answers of a first run, which the file's replace.
-    if (there && !there.deleted_at && !(doc.kind === 'settings' && empty) && !later(doc, there)) return
+    // The file's settings only for a phone with nothing logged, where what is held are the answers
+    // of a first run. As a server's restore.
+    if (doc.kind === 'settings') {
+      if (!empty) return
+    } else if (there && !there.deleted_at && !later(doc, there)) return
     const body = JSON.parse(JSON.stringify(doc.body))
     prepare?.(body, there)
     note(await tx.put({
