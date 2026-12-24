@@ -348,8 +348,9 @@ export function SetPlate({ type, colour, unit, value, targets, targetSeconds, ru
     // The middle of the grips in the picture, and the captions clear of the hub.
     const gripY = (one ? 180 : lower ? 226 : 134) - top
     const gripX = one ? 46 : 54
-    // Over the upper number, larger text grows upwards: downwards it ran into the typed number's pocket.
-    const caption = one ? 216 - top : lower ? 272 - top : 58 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
+    // Over the upper number the unit stands 6 clear of its line, for a descender over the typed number's
+    // pocket, and larger text grows upwards, away from it.
+    const caption = one ? 216 - top : lower ? 272 - top : 52 - top - Math.ceil(16 * LINE * (Math.min(fontScale, 1.3) - 1))
     const unitText = (
       <Text key="unit" maxFontSizeMultiplier={1.3} numberOfLines={1} className="text-center font-sans-bold" style={{ position: 'absolute', left: 80, right: 80, top: caption, color: ink, fontSize: one ? 27 : 16 }}>
         {unitName(field)}

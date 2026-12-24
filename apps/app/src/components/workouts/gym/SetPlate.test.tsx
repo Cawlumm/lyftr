@@ -160,15 +160,14 @@ it('draws the word that asks for a weight small enough to be whole, and the Engl
   expect(size() * 0.62 * i18n.t('gym.plate.add').length).toBeLessThanOrEqual(158)
 })
 
-it('keeps the unit over the upper number clear of it at large text', async () => {
-  const bottom = async (fontScale: number) => {
+it('leaves room for a descender between the unit and the typed number, at both text sizes', async () => {
+  for (const fontScale of [1, 1.3]) {
     mockScreen = { ...mockScreen, fontScale }
-    const view = await render(plate({ unit: 'lb' }))
-    const top = StyleSheet.flatten(screen.getByText('lb').props.style).top as number
+    const view = await render(plate({ unit: 'kg' }))
+    const top = StyleSheet.flatten(screen.getByText('kg').props.style).top as number
     await view.unmount()
-    return top + 16 * 1.26 * fontScale
+    // Within the upper row (at 56 of the 360) the pocket begins at 79; the unit's line is 16 by 1.26.
+    expect(79 - 56 - (top + 16 * 1.26 * fontScale)).toBeGreaterThanOrEqual(6)
   }
-  // Larger text ends where ordinary text does, above the pocket.
-  expect(await bottom(1.3)).toBeLessThanOrEqual((await bottom(1)) + 1)
   mockScreen = { ...mockScreen, fontScale: 1 }
 })

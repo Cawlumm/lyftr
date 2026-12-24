@@ -145,9 +145,9 @@ export function FormPage({
           </ScrollView>
 
           {pad ? <PadKeys pad={pad} /> : null}
-          {/* The last row of keys stood on the footer's line and read as cut off by it. */}
-          {foot.keys ? <View testID="form-keys-gap" className="h-[7px]" /> : null}
-          <View className={`gap-3 border-t border-surface-border bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : barInset }}>
+          {/* No line under the keys: the last row stood on it and read as cut off. A gap there instead took
+              its height from the form, and cut the line above the keys. */}
+          <View testID="form-foot" className={`gap-3 border-t ${foot.keys ? 'border-transparent' : 'border-surface-border'} bg-surface-base pb-2 pt-3 ${wide ? '' : '-mx-5 px-5'}`} style={{ marginBottom: keyboardUp ? 0 : barInset }}>
             {error ? (
               <Alert variant="error" size="compact">{error}</Alert>
             ) : hint ? (
