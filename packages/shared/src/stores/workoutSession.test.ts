@@ -177,6 +177,15 @@ describe('workoutSession rest after the app was killed', () => {
     expect(after.restEndsAt).toBe(endsAt)
   })
 
+  it('never has more left than its length, after a clock set back', async () => {
+    const { storage } = running()
+    await settle()
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() - 3_600_000)
+    const after = await relaunch(storage)
+    expect(after.restEndsAt).toBe(Date.now() + 90_000)
+    now.mockRestore()
+  })
+
   it('stays paused with the time it had left', async () => {
     const { store, storage } = running()
     store().pauseRest()

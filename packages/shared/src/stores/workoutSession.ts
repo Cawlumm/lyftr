@@ -188,7 +188,9 @@ function parseRest(raw: string | null, session: types.ActiveSession | null): Res
   const [, restEndsAt, restPausedRemainingMs, restDurationSec, restExIdx, restSetIdx] = val
   const num = (v: unknown) => typeof v === 'number'
   if (![restDurationSec, restExIdx, restSetIdx].every(num) || !(num(restEndsAt) || num(restPausedRemainingMs))) return null
-  return { restEndsAt, restPausedRemainingMs, restDurationSec, restExIdx, restSetIdx }
+  // With the clock set back the end lies further off than the rest is long.
+  const end = num(restEndsAt) ? Math.min(restEndsAt, Date.now() + restDurationSec * 1000) : restEndsAt
+  return { restEndsAt: end, restPausedRemainingMs, restDurationSec, restExIdx, restSetIdx }
 }
 
 export interface WorkoutSessionStore {
