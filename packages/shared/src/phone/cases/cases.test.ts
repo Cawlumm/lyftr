@@ -40,5 +40,5 @@ it.each([
 // This file reads the Go tests, so a change to them alone has to run it.
 it('the app job runs when the Go side of the cases changes', () => {
   const mobile = /\n {12}mobile:\n((?: {14}.*\n)+)/.exec(text('.github/workflows/ci.yml'))?.[1]
-  for (const pkg of ['stores', 'controllers']) expect(mobile).toContain(`- 'backend/${pkg}/**_test.go'`)
+  for (const path of ['stores/**_test.go', 'controllers/**_test.go', 'sharedcases/**']) expect(mobile).toContain(`- 'backend/${path}'`)
 })

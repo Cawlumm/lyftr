@@ -2,6 +2,7 @@
 // functions, and the state after it is one line of text. backend/stores/phone_series_test.go makes
 // the same requests through the server's handlers and writes the same lines.
 import { phoneError } from '../../backend'
+import { freeze } from './runner'
 import type { Exercise, Program, ProgramSet } from '../../types'
 import type { TrackingType } from '../../utils/trackingType'
 import { programRound } from '../nextDay'
@@ -41,12 +42,6 @@ interface Step {
 }
 
 export type Rule = 'nextDay' | 'programRounds' | 'programChange' | 'suggestedTargets' | 'workoutLink'
-
-function freeze(value: unknown): void {
-  if (value === null || typeof value !== 'object') return
-  Object.values(value).forEach(freeze)
-  Object.freeze(value)
-}
 
 function newWorld(input: SeriesInput) {
   const types = new Map(input.exercises.map((e) => {

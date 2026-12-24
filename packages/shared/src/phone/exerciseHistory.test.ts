@@ -3,14 +3,14 @@ import { runCases, type CaseFile } from './cases/runner'
 import { exerciseProgress, exerciseSummary, exerciseWorkouts } from './exerciseHistory'
 import type { Exercise, HistorySet, Workout } from '../types'
 
-interface Series { count: number; from: string; every_hours: number; sets: HistorySet[][] }
+interface Series { count: number; from: string; every_hours: number; tz_offset_minutes?: number; sets: HistorySet[][] }
 interface Query { op: string; today?: string; days?: number; offset?: number; limit?: number }
 type Input = { exercise: Exercise; workouts?: Workout[]; series?: Series; queries: Query[] }
 
 // As caseSeries in backend/stores/shared_history_cases_test.go.
-const spread = ({ count, from, every_hours, sets }: Series, exercise: Exercise): Workout[] =>
+const spread = ({ count, from, every_hours, tz_offset_minutes, sets }: Series, exercise: Exercise): Workout[] =>
   Array.from({ length: count }, (_, i) => ({
-    id: i + 1, name: 'Day', duration: 0, created_at: '',
+    id: i + 1, name: 'Day', duration: 0, created_at: '', tz_offset_minutes,
     started_at: new Date(Date.parse(from) + i * every_hours * 3_600_000).toISOString(),
     exercises: [{
       id: i + 1, exercise_id: exercise.id, exercise,

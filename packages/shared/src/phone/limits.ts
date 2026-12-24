@@ -10,35 +10,78 @@ import './marker'
 import type * as types from '../types'
 import { addDays } from '../utils/dateUtils'
 import taxonomy from '../utils/customExerciseTaxonomy.json'
+import { MAX_DISTANCE_METERS } from '../utils/distance'
+import { MAX_DURATION_SECONDS } from '../utils/duration'
+import {
+  MAX_CUSTOM_EXERCISES, MAX_SECONDARY_MUSCLES, MAX_STEPS, MAX_STEPS_TEXT, MAX_STEP_LENGTH,
+} from '../utils/exerciseUtils'
+import { MAX_SERVINGS } from '../utils/food'
+import { MAX_DISPLAY_NAME_LEN } from '../utils/profile'
+import { supersetsContiguous } from '../utils/supersets'
 import { TRACKING_TYPES } from '../utils/trackingType'
+import { MAX_WEIGHT_LBS } from '../utils/weight'
 import { bytes, equalFold, hasControl, runes, trimSpace } from './goText'
 
-export interface Refusal { status: number; code: string; params?: Record<string, string | number> }
+export interface Violation { code: string; params?: Record<string, string | number> }
+export interface Refusal {
+  status: number
+  code: string
+  /** For a broken field rule, `violations`: what the client words the refusal from. */
+  params?: Record<string, unknown>
+}
 
 type Body = Record<string, any>
-type Check = (body: Body) => boolean
+/** One tag of a field's validate list: what it says of a value that breaks it. */
+type Tag = (value: any, field: string) => Violation | undefined
 
 const refuse = (status: number, code: string, params?: Refusal['params']): Refusal => ({ status, code, ...(params && { params }) })
-const INVALID = refuse(422, 'VALIDATION_FAILED')
 
 const given = (v: unknown) => v !== undefined && v !== null
-/** A number inside the range; one not sent is not judged. */
-const within = (low: number, high = Infinity) => (v: unknown) => !given(v) || ((v as number) >= low && (v as number) <= high)
-/** The same for a field the server reads as 0 when it is not sent. */
-const zeroWithin = (low: number, high = Infinity) => (v: unknown) => within(low, high)(v ?? 0)
-/** One of the words, or nothing: not sent or "". */
-const wordOrNone = (...words: string[]) => (v: unknown) => !v || words.includes(v as string)
 const list = (v: unknown): Body[] => (v as Body[] | undefined) ?? []
 const text = (v: unknown): string => (v as string | undefined) ?? ''
 
-const holds = (rules: Record<string, (v: unknown) => boolean>): Check => (body) =>
-  Object.entries(rules).every(([key, ok]) => ok(body[key]))
+const broke = (code: string, params?: Violation['params']): Violation => ({ code, ...(params && { params }) })
+const required: Tag = (v, field) => (v ? undefined : broke('REQUIRED', { field }))
+const gte = (min: number): Tag => (v, field) => (v >= min ? undefined : broke('BELOW_MINIMUM', { field, min }))
+const gt = (min: number): Tag => (v, field) => (v > min ? undefined : broke('NOT_ABOVE_MINIMUM', { field, min }))
+const lte = (max: number): Tag => (v, field) => (v <= max ? undefined : broke('ABOVE_MAXIMUM', { field, max }))
+const oneOf = (...words: string[]): Tag => (v, field) =>
+  words.includes(v) ? undefined : broke('NOT_AN_OPTION', { field, options: words.join(', ') })
+const maxItems = (max: number): Tag => (v, field) => (list(v).length <= max ? undefined : broke('TOO_MANY_ITEMS', { field, max }))
+const maxText = (max: number): Tag => (v, field) => (runes(v) <= max ? undefined : broke('TOO_LONG', { field, max }))
 
-const MAX_WORKOUT_SETS = 500
-const MAX_PROGRAM_ROWS = 2000
-const listCap = (v: unknown) => list(v).length <= 500
+/** A field and its tags. As the server's validator, a field stops at its first broken tag. */
+type Field = (body: Body) => Violation[]
+const judged = (name: string, value: unknown, tags: Tag[]): Violation[] => {
+  for (const tag of tags) {
+    const found = tag(value, name)
+    if (found) return [found]
+  }
+  return []
+}
+/** Read by the server as its zero when it is not sent, and judged all the same. */
+const number = (name: string, ...tags: Tag[]): Field => (b) => judged(name, b[name] ?? 0, tags)
+const word = (name: string, ...tags: Tag[]): Field => (b) => judged(name, b[name] ?? '', tags)
+/** A pointer with omitempty: judged only when sent. */
+const sent = (name: string, ...tags: Tag[]): Field => (b) => (given(b[name]) ? judged(name, b[name], tags) : [])
+/** A list with a cap, whose rows are judged only when it is within it (max, then dive). */
+const rows = (name: string, max: number, row: (item: Body) => Violation[]): Field => (b) => {
+  const over = judged(name, b[name], [maxItems(max)])
+  return over.length ? over : list(b[name]).flatMap(row)
+}
+/** Every field, in the order the server declares them. */
+const all = (...fields: Field[]) => (body: Body): Violation[] => fields.flatMap((f) => f(body))
 
-const group = within(1, 999)
+const invalid = (violations: Violation[], status = 422, code = 'VALIDATION_FAILED'): Refusal | null =>
+  violations.length ? refuse(status, code, { violations }) : null
+
+// models.MaxWorkoutSets and MaxProgramRows, and the per-list max in their tags.
+export const MAX_WORKOUT_SETS = 500
+export const MAX_PROGRAM_ROWS = 2000
+const MAX_LIST = 500
+/** How many exercises one request may add to a day. */
+const MAX_ADDED = 100
+
 const CLIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const clientId = (v: unknown): Refusal | null => (!v || CLIENT_ID.test(v as string) ? null : refuse(422, 'INVALID_CLIENT_ID'))
 const loggedOn = (v: unknown): Refusal | null =>
@@ -46,81 +89,141 @@ const loggedOn = (v: unknown): Refusal | null =>
 const unknownExercise = (ids: number[], known?: ReadonlySet<number>): Refusal | null =>
   known && ids.some((id) => !known.has(id)) ? refuse(400, 'UNKNOWN_EXERCISES') : null
 
-/** Each label's rows stand together. */
-const contiguous = (rows: Body[]): boolean => {
-  const labels = rows.map((r) => r.superset_group ?? null)
-  const runs = labels.filter((g, i) => g !== null && g !== labels[i - 1])
-  return new Set(runs).size === runs.length
-}
+const labels = (items: unknown) => list(items).map((r) => r.superset_group)
 
-const loggedSet = holds({ duration: zeroWithin(0, 86400), distance: zeroWithin(0, 1_000_000), rpe: zeroWithin(0, 10) })
+const group = sent('superset_group', gte(1), lte(999))
+const duration = [gte(0), lte(MAX_DURATION_SECONDS)]
+const distance = [gte(0), lte(MAX_DISTANCE_METERS)]
+const rpe = [gte(0), lte(10)]
+
+const loggedSet = all(number('duration', ...duration), number('distance', ...distance), number('rpe', ...rpe))
+const workoutFields = all(
+  word('name', required),
+  rows('exercises', MAX_LIST, all(number('exercise_id', required), group, rows('sets', MAX_LIST, loggedSet))),
+)
 
 /**
  * POST and PUT workouts. `known` are the exercises there are; `update` for a PUT, which reads no
- * client id.
+ * client id. The server trims no text here.
  */
 export function workoutRefusal(
   req: Body, { known, update }: { known?: ReadonlySet<number>; update?: boolean } = {},
 ): Refusal | null {
   const blocks = list(req.exercises)
-  const ok = !!req.name && listCap(req.exercises)
-    && blocks.every((b) => !!b.exercise_id && group(b.superset_group) && listCap(b.sets) && list(b.sets).every(loggedSet))
-    && contiguous(blocks)
-    && blocks.reduce((n, b) => n + list(b.sets).length, 0) <= MAX_WORKOUT_SETS
-  if (!ok) return INVALID
-  return (update ? null : clientId(req.client_id)) ?? unknownExercise(blocks.map((b) => b.exercise_id), known)
+  const violations = workoutFields(req)
+  if (!supersetsContiguous(labels(blocks))) violations.push(broke('SUPERSET_NOT_CONTIGUOUS'))
+  if (blocks.reduce((n, b) => n + list(b.sets).length, 0) > MAX_WORKOUT_SETS) {
+    violations.push(broke('TOO_MANY_WORKOUT_SETS', { max: MAX_WORKOUT_SETS }))
+  }
+  return invalid(violations)
+    ?? (update ? null : clientId(req.client_id))
+    ?? unknownExercise(blocks.map((b) => b.exercise_id), known)
 }
 
-const workoutInfo = holds({ duration: within(0, 604800), tz_offset_minutes: within(-1080, 1080) })
+/** A sent name as the server stores it: trimmed. */
+const trimmedName = <T extends Body>(req: T, key = 'name'): T =>
+  (given(req[key]) ? { ...req, [key]: trimSpace(text(req[key])) } : req)
+
+/** The body of PATCH workouts/:id as the server stores it. */
+export const normaliseWorkoutInfo = <T extends Body>(req: T): T => trimmedName(req)
+
+const workoutInfo = all(sent('duration', gte(0), lte(604800)), sent('tz_offset_minutes', gte(-1080), lte(1080)))
 
 /** PATCH workouts/:id. */
 export function workoutInfoRefusal(req: Body): Refusal | null {
-  if (!workoutInfo(req)) return INVALID
-  if (given(req.name) && !trimSpace(text(req.name))) return refuse(422, 'REQUIRED', { field: 'name' })
+  const broken = invalid(workoutInfo(req))
+  if (broken) return broken
+  if (given(req.name) && !normaliseWorkoutInfo(req).name) return refuse(422, 'REQUIRED', { field: 'name' })
   // A time sent as Go's zero is no time.
-  return req.started_at?.startsWith('0001-01-01T00:00:00') ? INVALID : null
+  return req.started_at?.startsWith('0001-01-01T00:00:00') ? refuse(422, 'VALIDATION_FAILED') : null
 }
 
-const setValues = {
-  reps: within(0, 10000), weight: within(0, 1_000_000), duration: within(0, 86400),
-  distance: within(0, 1_000_000), rpe: within(0, 10),
-}
+const setValues = [
+  sent('reps', gte(0), lte(10000)), sent('weight', gte(0), lte(1_000_000)), sent('duration', ...duration),
+  sent('distance', ...distance), sent('rpe', ...rpe),
+]
 
 /** PATCH workouts/:id/sets/:setId. */
-export const workoutSetRefusal = (req: Body): Refusal | null => (holds(setValues)(req) ? null : INVALID)
+export const workoutSetRefusal = (req: Body): Refusal | null => invalid(all(...setValues)(req))
 
 /** POST workouts/:id/exercises/:exId/sets. `sets` is how many the workout has already. */
 export function addedSetRefusal(req: Body, sets = 0): Refusal | null {
-  if (!holds({ ...setValues, set_number: within(0) })(req)) return INVALID
-  return clientId(req.client_id)
+  return invalid(all(sent('set_number', gte(0)), ...setValues)(req))
+    ?? clientId(req.client_id)
     ?? (sets >= MAX_WORKOUT_SETS ? refuse(422, 'TOO_MANY_WORKOUT_SETS', { max: MAX_WORKOUT_SETS }) : null)
 }
 
-const plannedSet = holds({ target_duration: zeroWithin(0, 86400), target_distance: zeroWithin(0, 1_000_000) })
+const plannedSet = all(number('target_duration', ...duration), number('target_distance', ...distance))
+const programFields = all(
+  word('name', required),
+  rows('days', MAX_LIST, rows('exercises', MAX_LIST, all(number('exercise_id', required), group, rows('sets', MAX_LIST, plannedSet)))),
+)
 
 /** POST and PUT programs. */
 export function programRefusal(req: Body, known?: ReadonlySet<number>): Refusal | null {
   const days = list(req.days)
   const blocks = days.flatMap((d) => list(d.exercises))
-  const rows = days.length + blocks.length + blocks.reduce((n, b) => n + list(b.sets).length, 0)
-  const ok = !!req.name && listCap(req.days)
-    && days.every((d) => listCap(d.exercises) && (d.is_rest_day || contiguous(list(d.exercises))))
-    && blocks.every((b) => !!b.exercise_id && group(b.superset_group) && listCap(b.sets) && list(b.sets).every(plannedSet))
-    && rows <= MAX_PROGRAM_ROWS
-  if (!ok) return INVALID
-  return unknownExercise(days.filter((d) => !d.is_rest_day).flatMap((d) => list(d.exercises)).map((b) => b.exercise_id), known)
+  const count = days.length + blocks.length + blocks.reduce((n, b) => n + list(b.sets).length, 0)
+  const violations = programFields(req)
+  for (const day of days) {
+    if (!day.is_rest_day && !supersetsContiguous(labels(day.exercises))) violations.push(broke('SUPERSET_NOT_CONTIGUOUS'))
+  }
+  if (count > MAX_PROGRAM_ROWS) violations.push(broke('TOO_MANY_PROGRAM_ROWS', { max: MAX_PROGRAM_ROWS }))
+  return invalid(violations)
+    ?? unknownExercise(days.filter((d) => !d.is_rest_day).flatMap((d) => list(d.exercises)).map((b) => b.exercise_id), known)
 }
 
-/** POST and PUT weight; `update` for a PUT, which reads no client id. */
+// The one-part requests of a program (backend/models/program_edit.go). What depends on the
+// program as it stands is programChange.ts's to refuse.
+
+const target = [
+  sent('target_reps', gte(0), lte(10000)), sent('target_weight', gte(0), lte(1_000_000)),
+  sent('target_duration', ...duration), sent('target_distance', ...distance),
+]
+const patchSets = rows('sets', MAX_LIST, all(...target))
+const restSeconds = sent('rest_seconds', gte(0), lte(86400))
+const position = sent('position', gte(0))
+
+/** PUT programs/:id/day-order. */
+export const programDayOrderRefusal = (req: Body): Refusal | null => invalid(all(rows('ids', MAX_LIST, () => []))(req))
+
+/** POST programs/:id/days. */
+export const addedDayRefusal = (req: Body): Refusal | null => invalid(all(position)(req)) ?? clientId(req.client_id)
+
+/** POST programs/:id/days/:dayId/exercises. */
+export function addedExercisesRefusal(req: Body, known?: ReadonlySet<number>): Refusal | null {
+  const exercises = rows('exercises', MAX_ADDED, all(number('exercise_id', required), restSeconds, patchSets))
+  const items = list(req.exercises)
+  return invalid(all(position, exercises)(req))
+    ?? items.map((x) => clientId(x.client_id)).find((r) => r !== null)
+    ?? unknownExercise(items.map((x) => x.exercise_id), known)
+}
+
+/** PATCH programs/:id/days/:dayId/exercises/:exId. */
+export function programExerciseRefusal(req: Body, known?: ReadonlySet<number>): Refusal | null {
+  return invalid(all(sent('exercise_id', gt(0)), restSeconds, patchSets)(req))
+    ?? (given(req.exercise_id) ? unknownExercise([req.exercise_id as number], known) : null)
+}
+
+/** PUT programs/:id/days/:dayId/order. */
+export const programExerciseOrderRefusal = (req: Body): Refusal | null =>
+  invalid(all(rows('exercises', MAX_LIST, all(group)))(req))
+
+/** POST and PATCH weight; `update` for a PATCH, which reads no client id. */
 export function weightRefusal(req: Body, update = false): Refusal | null {
-  if (!(req.weight > 0 && req.weight <= 2000)) return INVALID
-  return (update ? null : clientId(req.client_id)) ?? loggedOn(req.logged_on)
+  return invalid(all(number('weight', required, gt(0), lte(MAX_WEIGHT_LBS)))(req))
+    ?? (update ? null : clientId(req.client_id))
+    ?? loggedOn(req.logged_on)
 }
 
-const nutrients = {
-  calories: zeroWithin(0), protein: zeroWithin(0), carbs: zeroWithin(0), fat: zeroWithin(0), fiber: zeroWithin(0),
-  serving_quantity: zeroWithin(0), serving_unit: wordOrNone('g', 'ml'),
-}
+const nutrients = [
+  ...['calories', 'protein', 'carbs', 'fat', 'fiber'].map((name) => number(name, gte(0))),
+]
+const servingFields = [
+  number('serving_quantity', gte(0)),
+  // omitempty on text: "" is not judged.
+  ((b) => (b.serving_unit ? judged('serving_unit', b.serving_unit, [oneOf('g', 'ml')]) : [])) as Field,
+]
 
 // Lengths are bytes, checked in the order the form lists them.
 const TEXTS = [
@@ -131,28 +234,39 @@ const TEXTS = [
   ['image_url', 500, 'IMAGE_URL_TOO_LONG'],
 ] as const
 
-// The name and brand are trimmed before anything is judged.
-const trimmedFood = (req: Body): Body => ({ ...req, name: trimSpace(req.name ?? ''), brand: trimSpace(req.brand ?? '') })
+/** A food as the server stores it: name and brand trimmed, which is done before anything is judged. */
+export const trimmedFood = <T extends Body>(req: T) =>
+  ({ ...req, name: trimSpace(text(req.name)), brand: trimSpace(text(req.brand)) })
 
 const textRefusal = (food: Body, texts: readonly (typeof TEXTS)[number][]): Refusal | null => {
   const long = texts.find(([key, max]) => bytes(food[key] ?? '') > max)
   return long ? refuse(400, long[2], { max: long[1] }) : null
 }
 
-/** POST and PUT food; `update` for a PUT, which reads no client id. */
+const foodFields = all(
+  word('name', required),
+  word('meal', required, oneOf('breakfast', 'lunch', 'dinner', 'snacks')),
+  ...nutrients,
+  number('servings', gte(0), lte(MAX_SERVINGS)),
+  ...servingFields,
+  sent('tz_offset_minutes', gte(-1080), lte(1080)),
+)
+
+/** POST and PATCH food; `update` for a PATCH, which reads no client id. */
 export function foodRefusal(req: Body, update = false): Refusal | null {
-  const food = trimmedFood(req)
-  const ok = !!food.name && ['breakfast', 'lunch', 'dinner', 'snacks'].includes(food.meal)
-    && holds({ ...nutrients, servings: zeroWithin(0, 100), tz_offset_minutes: within(-1080, 1080) })(food)
-  if (!ok) return INVALID
-  return textRefusal(food, TEXTS) ?? (update ? null : clientId(food.client_id)) ?? loggedOn(food.logged_on)
+  const food = trimmedFood(req) as Body
+  return invalid(foodFields(food))
+    ?? textRefusal(food, TEXTS)
+    ?? (update ? null : clientId(food.client_id))
+    ?? loggedOn(food.logged_on)
 }
+
+const savedFields = all(word('name', required), ...nutrients, ...servingFields)
 
 /** POST food/saved. It keeps no picture, so its address is not judged. */
 export function savedFoodRefusal(req: Body): Refusal | null {
-  const food = trimmedFood(req)
-  if (!food.name || !holds(nutrients)(food)) return INVALID
-  return textRefusal(food, TEXTS.slice(0, 4))
+  const food = trimmedFood(req) as Body
+  return invalid(savedFields(food)) ?? textRefusal(food, TEXTS.slice(0, 4))
 }
 
 const lower = (s: unknown) => trimSpace((s as string | undefined) ?? '').toLowerCase()
@@ -177,11 +291,6 @@ export function normaliseCustomExercise(req: types.CustomExerciseInput) {
   }
 }
 
-const MAX_STEPS = 30
-const MAX_STEP = 300
-const MAX_STEPS_TEXT = 2000
-const MAX_CUSTOM = 500
-
 /**
  * POST and PUT exercises. `others` are the names of the person's other own exercises that are not
  * archived; `update` for a PUT, which reads no client id and cannot pass the cap.
@@ -193,10 +302,15 @@ export function customExerciseRefusal(
   const { instructions: steps } = req
   if (steps.length > MAX_STEPS) return refuse(422, 'INSTRUCTIONS_TOO_MANY', { max: MAX_STEPS })
   if (steps.some(hasControl)) return refuse(422, 'INSTRUCTION_CONTROL_CHARS')
-  if (steps.some((s) => runes(s) > MAX_STEP)) return refuse(422, 'INSTRUCTION_TOO_LONG', { max: MAX_STEP })
+  if (steps.some((s) => runes(s) > MAX_STEP_LENGTH)) return refuse(422, 'INSTRUCTION_TOO_LONG', { max: MAX_STEP_LENGTH })
   if (runes(req.description) > MAX_STEPS_TEXT) return refuse(422, 'INSTRUCTIONS_TEXT_TOO_LONG', { max: MAX_STEPS_TEXT })
   // The server caps the secondary muscles as they stand after repeats are dropped.
-  if (!req.name || runes(req.name) > 100 || !req.muscle_group || req.secondary_muscles.length > 10) return INVALID
+  const broken = invalid(all(
+    word('name', required, maxText(100)),
+    word('muscle_group', required),
+    rows('secondary_muscles', MAX_SECONDARY_MUSCLES, () => []),
+  )(req))
+  if (broken) return broken
   if (hasControl(req.name)) return refuse(400, 'DISPLAY_NAME_CONTROL_CHARS')
   const badId = update ? null : clientId(input.client_id)
   if (badId) return badId
@@ -208,24 +322,35 @@ export function customExerciseRefusal(
     ['tracking_type', !req.tracking_type || (TRACKING_TYPES as string[]).includes(req.tracking_type)],
   ] as const).find(([, ok]) => !ok)
   if (unknown) return refuse(422, 'INVALID_TAXONOMY', { field: unknown[0] })
-  if (!update && others.length >= MAX_CUSTOM) return refuse(409, 'CUSTOM_EXERCISE_LIMIT', { limit: MAX_CUSTOM })
+  if (!update && others.length >= MAX_CUSTOM_EXERCISES) return refuse(409, 'CUSTOM_EXERCISE_LIMIT', { limit: MAX_CUSTOM_EXERCISES })
   return others.some((n) => equalFold(n, req.name)) ? refuse(409, 'EXERCISE_NAME_TAKEN', { name: req.name }) : null
 }
 
-const plates = (v: unknown) => {
-  const set = v as types.PlateSet | null | undefined
-  return !set || (zeroWithin(0, 200)(set.bar) && list(set.sizes).length <= 20 && (set.sizes ?? []).every((s) => s > 0 && s <= 200))
-}
+const plate = (size: number, i: number) => judged(`sizes[${i}]`, size, [gt(0), lte(200)])
+const plateSet = all(
+  number('bar', gte(0), lte(200)),
+  (b) => {
+    const over = judged('sizes', b.sizes, [maxItems(20)])
+    return over.length ? over : ((b.sizes as number[] | undefined) ?? []).flatMap(plate)
+  },
+)
+const plates = (name: string): Field => (b) => (given(b[name]) ? plateSet(b[name]) : [])
+/** A goal or experience of "" clears it, and is not judged. */
+const choice = (name: string, ...words: string[]): Field => (b) => (b[name] ? judged(name, b[name], [oneOf(...words)]) : [])
 
-const settings = holds({
-  weight_unit: (v) => !given(v) || v === 'lbs' || v === 'kg',
-  calorie_target: within(0), protein_target: within(0), carb_target: within(0), fat_target: within(0),
-  goal: wordOrNone('build_muscle', 'get_stronger', 'lose_weight', 'stay_consistent'),
-  experience: wordOrNone('new', 'some', 'experienced'),
-  days_per_week: within(0, 7),
-  plates_lbs: plates,
-  plates_kg: plates,
-})
+const settingsFields = all(
+  sent('weight_unit', oneOf('lbs', 'kg')),
+  ...['calorie_target', 'protein_target', 'carb_target', 'fat_target'].map((name) => sent(name, gte(0))),
+  sent('display_name', maxText(MAX_DISPLAY_NAME_LEN)),
+  choice('goal', 'build_muscle', 'get_stronger', 'lose_weight', 'stay_consistent'),
+  choice('experience', 'new', 'some', 'experienced'),
+  sent('days_per_week', gte(0), lte(7)),
+  plates('plates_lbs'),
+  plates('plates_kg'),
+)
+
+/** The body of PUT settings as the server stores it. */
+export const normaliseSettings = <T extends Body>(req: T): T => trimmedName(req, 'display_name')
 
 const zoneExists = (timeZone: string) => {
   try {
@@ -237,13 +362,11 @@ const zoneExists = (timeZone: string) => {
 }
 
 /** PUT settings. */
-export function settingsRefusal(req: Body): Refusal | null {
-  let name: string | undefined
-  if (given(req.display_name)) {
-    name = trimSpace(text(req.display_name))
-    if (hasControl(name)) return refuse(400, 'DISPLAY_NAME_CONTROL_CHARS')
-  }
-  if (!settings(req) || (name !== undefined && runes(name) > 60)) return refuse(400, 'INVALID_FIELDS')
+export function settingsRefusal(input: Body): Refusal | null {
+  const req = normaliseSettings(input)
+  if (given(req.display_name) && hasControl(text(req.display_name))) return refuse(400, 'DISPLAY_NAME_CONTROL_CHARS')
+  const broken = invalid(settingsFields(req), 400, 'INVALID_FIELDS')
+  if (broken) return broken
   if (given(req.equipment)) {
     const equipment = list(req.equipment) as unknown as string[]
     const known = equipment.every((e) => taxonomy.equipment.includes(e)) && new Set(equipment).size === equipment.length
