@@ -47,6 +47,11 @@ public struct WorkoutActivityAttributes: ActivityAttributes {
     public var staleLabel: String?
     /// The moment that sentence names, for its "{t}".
     public var staleSince: Date?
+    /// The exercise's own figure, by name ("barbell-squat"): drawn where the extension holds the
+    /// file `figure-<name>`, else the gear drawing stays.
+    public var figure: String?
+    /// A demo, on only where the build asks for it: the figure moves between its two poses.
+    public var movingFigure: Bool?
 
     public struct Face: Codable, Hashable {
       public var big: String

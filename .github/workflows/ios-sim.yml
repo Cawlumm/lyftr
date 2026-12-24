@@ -31,6 +31,8 @@ jobs:
       # made-up workout, so there is something to photograph without a server or an account.
       EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE: '1'
       EXPO_PUBLIC_LIVE_ACTIVITY_SAMPLE_SERVER: 'http://localhost:3000'
+      # The proof films the moving figure; no other build of this branch has it on (app.config.js).
+      LYFTR_ACTIVITY_MOVING_FIGURE: '1'
       MAESTRO_VERSION: '2.12.1'
       MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
@@ -45,6 +47,17 @@ jobs:
           swiftc -parse-as-library -o "$RUNNER_TEMP/activity-store-tests" \
             ios/ActivitySnapshot.swift ios/SnapshotPatch.swift ios/ActivityStore.swift ios/RestAlarmPlan.swift tests/ActivityStoreTests.swift
           "$RUNNER_TEMP/activity-store-tests" "$GITHUB_WORKSPACE/packages/shared/src/utils/remoteActions.fixtures.json"
+      # The fonts of the moving figure are written by a script; they must be the script's and the
+      # system must take them.
+      - name: Fonts of the moving figure
+        working-directory: apps/app
+        run: |
+          mkdir -p "$RUNNER_TEMP/beat-fonts"
+          python3 scripts/make-beat-fonts.py "$RUNNER_TEMP/beat-fonts"
+          cmp "$RUNNER_TEMP/beat-fonts/LyftrBeatA.ttf" targets/workout-activity/LyftrBeatA.ttf
+          cmp "$RUNNER_TEMP/beat-fonts/LyftrBeatB.ttf" targets/workout-activity/LyftrBeatB.ttf
+          swiftc -o "$RUNNER_TEMP/beat-font-check" modules/workout-activity/tests/BeatFontCheck.swift
+          "$RUNNER_TEMP/beat-font-check" targets/workout-activity
       - name: Type-check the extension's Swift
         working-directory: apps/app/targets/workout-activity
         run: |
@@ -58,6 +71,7 @@ jobs:
       - name: Toolchain
         run: |
           xcodebuild -version
+          swiftc --version
           pod --version
           xcrun simctl list runtimes
       - name: Prebuild

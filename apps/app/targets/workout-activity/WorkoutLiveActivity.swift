@@ -121,6 +121,9 @@ private struct Card {
     return String(repeating: "b", count: min(max(count, 0), 16))
   }
   var picture: String { state.hasCurrent ? (state.face?.picture ?? "") : "" }
+  /// The exercise's own figure, by name; empty for none.
+  var figure: String { state.hasCurrent ? (state.figure ?? "") : "" }
+  var figureMoves: Bool { state.movingFigure == true }
   var showsDone: Bool { state.hasCurrent && state.canLog && restEnds == nil && state.restPausedSeconds == nil }
 
   /// The whole card in one sentence, for VoiceOver.
@@ -217,6 +220,86 @@ private struct Art: View {
     if let image = UIImage(named: name) {
       Image(uiImage: image).resizable().scaledToFit().frame(width: width, height: height).accessibilityHidden(true)
     }
+  }
+}
+
+/// The figures the extension holds, by the name the snapshot gives: `figure-<name>` and, for the
+/// moving demo, its second pose `figure2-<name>`. WebP or PNG, loose in the bundle.
+private enum Figures {
+  static func image(_ name: String, pose: Int = 1) -> UIImage? {
+    // A name is small letters, digits and hyphens; anything else is not looked for.
+    guard !name.isEmpty, name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
+    let file = (pose == 1 ? "figure-" : "figure\(pose)-") + name
+    for kind in ["webp", "png"] {
+      if let path = Bundle.main.path(forResource: file, ofType: kind), let image = UIImage(contentsOfFile: path) { return image }
+    }
+    return nil
+  }
+}
+
+/// What stands for the exercise: its own figure where the extension holds one, else the drawing
+/// of its gear, else nothing.
+private struct Picture: View {
+  let card: Card
+  let side: CGFloat
+
+  var body: some View {
+    if let figure = Figures.image(card.figure) {
+      if card.figureMoves, let second = Figures.image(card.figure, pose: 2) {
+        MovingFigure(first: figure, second: second, side: side)
+      } else {
+        Image(uiImage: figure).resizable().scaledToFit().frame(width: side, height: side).accessibilityHidden(true)
+      }
+    } else if !card.picture.isEmpty {
+      Art(name: "gear-\(card.picture)", width: side, height: side)
+    }
+  }
+}
+
+/// A demo, behind a build switch: the figure goes from one pose to the other every second. A Live
+/// Activity cannot animate by itself; the one thing the system redraws unasked is a timer text.
+/// So each pose is masked by a clock in a font of our own whose digits are a full block or
+/// nothing (scripts/make-beat-fonts.py): in one font the even seconds are the block, in the other
+/// the odd ones. With less motion asked for, or the screen dimmed, the first pose stands still.
+private struct MovingFigure: View {
+  let first: UIImage
+  let second: UIImage
+  let side: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isLuminanceReduced) private var dimmed
+
+  var body: some View {
+    if reduceMotion || dimmed {
+      pose(first)
+    } else {
+      ZStack {
+        pose(first).mask { Beat(font: "LyftrBeatA", side: side) }
+        pose(second).mask { Beat(font: "LyftrBeatB", side: side) }
+      }
+    }
+  }
+
+  private func pose(_ image: UIImage) -> some View {
+    Image(uiImage: image).resizable().scaledToFit().frame(width: side, height: side).accessibilityHidden(true)
+  }
+}
+
+/// A square that is there one second and gone the next: the last digit of a running clock.
+private struct Beat: View {
+  let font: String
+  let side: CGFloat
+
+  var body: some View {
+    // Since midnight, so the clock is never longer than "23:59:59": every character is one em
+    // wide, the row has room for all of them, and only the last one is inside the square.
+    Text(Calendar.current.startOfDay(for: .now), style: .timer)
+      .font(.custom(font, fixedSize: side))
+      .multilineTextAlignment(.trailing)
+      .lineLimit(1)
+      .frame(width: side * 9, height: side, alignment: .trailing)
+      .frame(width: side, height: side, alignment: .trailing)
+      .clipped()
+      .accessibilityHidden(true)
   }
 }
 
@@ -436,7 +519,7 @@ private struct Words: View {
   var body: some View {
     let side = tight ? Size.islandPicture : Size.picture
     HStack(alignment: .center, spacing: 8) {
-      if picture, !card.picture.isEmpty { Art(name: "gear-\(card.picture)", width: side, height: side) }
+      if picture { Picture(card: card, side: side) }
       VStack(alignment: .leading, spacing: 1) {
         // One line at the full size where it fits, else two smaller ones.
         ViewThatFits(in: .horizontal) {
@@ -531,6 +614,46 @@ private struct LockScreenView: View {
   }
 }
 
+// MARK: - The compact island
+
+private struct CompactLeading: View {
+  let card: Card
+  let ink: Ink
+
+  var body: some View {
+    HStack(spacing: 4) {
+      // The plate, not the exercise's figure: at this size a figure is a blot of colour (a plank
+      // is a streak), and the plate is ours.
+      Art(name: "plate-disc", width: 17, height: 17)
+      Text(card.state.hasCurrent ? card.state.positionShort : "✓")
+        .font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.primary).lineLimit(1).fixedSize()
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(card.speech)
+  }
+}
+
+private struct CompactTrailing: View {
+  let card: Card
+  let ink: Ink
+
+  var body: some View {
+    if let ends = card.restEnds {
+      Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40).foregroundStyle(ink.countdown)
+    } else if let seconds = card.state.restPausedSeconds {
+      Text(Card.clock(seconds)).font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.quiet)
+    } else {
+      // "100×5" where it fits, else the weight alone.
+      ViewThatFits(in: .horizontal) {
+        Text(card.state.face?.short ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
+        Text(card.state.face?.big ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
+      }
+      .foregroundStyle(ink.primary)
+      .frame(maxWidth: 66, alignment: .trailing)
+    }
+  }
+}
+
 // MARK: - The widget
 
 struct WorkoutLiveActivity: Widget {
@@ -572,27 +695,9 @@ struct WorkoutLiveActivity: Widget {
           .padding(.horizontal, 4)
         }
       } compactLeading: {
-        HStack(spacing: 4) {
-          Art(name: "plate-disc", width: 17, height: 17)
-          Text(context.state.hasCurrent ? context.state.positionShort : "✓")
-            .font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.primary).lineLimit(1).fixedSize()
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.speech)
+        CompactLeading(card: card, ink: ink)
       } compactTrailing: {
-        if let ends = card.restEnds {
-          Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40).foregroundStyle(ink.countdown)
-        } else if let seconds = context.state.restPausedSeconds {
-          Text(Card.clock(seconds)).font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.quiet)
-        } else {
-          // "100×5" where it fits, else the weight alone.
-          ViewThatFits(in: .horizontal) {
-            Text(context.state.face?.short ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
-            Text(context.state.face?.big ?? "").font(Lettering.strong(14)).monospacedDigit().lineLimit(1)
-          }
-          .foregroundStyle(ink.primary)
-          .frame(maxWidth: 66, alignment: .trailing)
-        }
+        CompactTrailing(card: card, ink: ink)
       } minimal: {
         if let ends = card.restEnds {
           Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34).foregroundStyle(ink.countdown)

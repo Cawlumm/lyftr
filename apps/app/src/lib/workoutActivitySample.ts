@@ -69,6 +69,10 @@ export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
     done: 3,
   },
   'hour': { exercises: () => [squat(3765), legPress()], done: 3 },
+  // The extension holds a plain placeholder under this name (targets/workout-activity): the card
+  // draws it where the gear drawing would be.
+  'figure': { exercises: () => [lift(29, 'Placeholder', 4, 100 * KG, 5, 120), legPress()], done: 1, rest: false },
+  'figure-resting': { exercises: () => [lift(29, 'Placeholder', 4, 100 * KG, 5, 120), legPress()], done: 2 },
   'no-picture': { exercises: () => [lift(28, 'Sled Push', 4, 80 * KG, 6, 120, {}, 'sled')], done: 1, rest: false },
 }
 

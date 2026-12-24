@@ -411,6 +411,22 @@ describe('what native is given to draw', () => {
     expect(hold(45).big).toBe('0:45')
   })
 
+  it('the card: the figure is named after the catalogue exercise, and an own exercise has none', () => {
+    const real = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs })
+    const face = (exercise: Partial<NonNullable<ActiveSessionExercise['exercise']>>, format = real) => {
+      const rows = [anExercise(1, [aSet('a1')], { exercise: { id: 1, ...exercise } as ActiveSessionExercise['exercise'] })]
+      return format.face!(rows, 0, 0, rows[0].sets[0])
+    }
+    expect(face({ name: 'Barbell Squat' }).figure).toBe('barbell-squat')
+    expect(face({ name: '3/4 Sit-Up' }).figure).toBe('3-4-sit-up')
+    expect(face({ name: 'Mi sentadilla', catalog_name: 'Barbell Squat' }).figure).toBe('barbell-squat')
+    expect(face({ name: 'Barbell Squat', is_custom: true }).figure).toBe('')
+    expect(face({ name: '' }).figure).toBe('')
+    // A build with its own table of figures names them itself.
+    const own = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs, figure: () => 'held-under-another-name' })
+    expect(face({ name: 'Barbell Squat' }, own).figure).toBe('held-under-another-name')
+  })
+
   it('the card: the number in parts, the bar as letters, the gear by name, and a stale sentence that stays true', () => {
     const real = snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs })
     const rows = [

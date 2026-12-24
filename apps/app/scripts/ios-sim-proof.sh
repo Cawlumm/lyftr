@@ -393,6 +393,33 @@ sheet() {
   flow "sheet-$tag" '- pressKey: home' '- pressKey: home' "$lines"
 }
 sheet 20-dark lifting resting last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
+
+# The exercise's own figure in place of the gear drawing: a placeholder here, the extension holds
+# no real one in this build. Then the moving demo (the job's build has its switch on): a film of
+# the lock screen and eight pictures half a second apart. The simulator can show that the poses
+# take turns; whether a phone's lock screen and Always-On do is for the iPhone.
+sheet 60-figure figure figure-resting
+flow figure-lock '- pressKey: home' '- pressKey: home' \
+  '- openLink: "lyftr://workouts/active?activity-sample=figure"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" "$PAUSE"
+xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/61-figure-moving.mp4" > "$OUT/record.log" 2>&1 &
+REC=$!
+sleep 1
+for i in 1 2 3 4 5 6 7 8; do shot "61-figure-frame-$i"; sleep 0.5; done
+kill -INT "$REC" 2>/dev/null; wait "$REC" 2>/dev/null || true
+{ echo "different pictures among the eight frames: $(for i in 1 2 3 4 5 6 7 8; do md5 -q "$OUT/61-figure-frame-$i.png" 2>/dev/null; done | sort -u | wc -l | tr -d ' ')"; } | tee "$OUT/figure-frames.txt"
+# What the extension weighs and holds while it draws.
+{
+  echo "extension on disk:"; du -sk "$APP"/PlugIns/*.appex; ls -la "$APP"/PlugIns/*.appex | awk '{ print $5, $9 }' | sort -n | tail -n 12
+  for pid in $(pgrep -f 'WorkoutActivity.appex' || true); do echo "process $pid:"; footprint "$pid" 2>&1 | grep -iE 'phys_footprint|Footprint|TOTAL' | head -n 6; done
+} > "$OUT/extension-size.txt" 2>&1 || true
+cat "$OUT/extension-size.txt"
+# With less motion asked for, the first pose stands still.
+xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool YES || true
+flow figure-still '- pressKey: home' '- pressKey: home' \
+  '- openLink: "lyftr://workouts/active?activity-sample=figure-resting"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" "$PAUSE"
+for i in 1 2 3 4; do shot "62-figure-less-motion-$i"; sleep 0.5; done
+xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool NO || true
+
 xcrun simctl ui "$UDID" appearance light || true
 sleep 5
 sheet 30-light lb resting

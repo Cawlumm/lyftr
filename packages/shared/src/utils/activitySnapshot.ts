@@ -56,6 +56,8 @@ export interface SnapshotFace {
   marks: string
   /** Which drawing stands beside the name; '' for none. A name, so pictures can be added without a change here. */
   picture: string
+  /** The exercise's own figure, by name ("barbell-squat"); the card draws it where it holds the file, else the gear. Empty for none. */
+  figure?: string
   /** The whole of it for VoiceOver. */
   speech: string
 }
@@ -265,6 +267,15 @@ const PICTURES: Record<string, string> = {
 }
 
 /** The drawing for an exercise: its gear, by name. '' where none fits, and then nothing is drawn. */
+// The name the card looks a figure up by: the catalogue name in small letters and digits, the
+// rest as single hyphens ("3/4 Sit-Up" is "3-4-sit-up"). An exercise of the person's own has
+// none: its name is theirs, and their "Squat" may be another lift. A build that holds figures
+// under other names passes its own lookup to snapshotFormat.
+export function figureNameOf(exercise: types.Exercise | undefined): string {
+  if (!exercise || exercise.is_custom) return ''
+  return (exercise.catalog_name ?? exercise.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
 export function pictureOf(exercise: types.Exercise | undefined): string {
   return PICTURES[String(exercise?.equipment ?? '').toLowerCase()] ?? ''
 }
@@ -281,8 +292,13 @@ function holdShort(seconds: number, t: Translate): string {
 }
 
 // The app's own formatting for a snapshot. `unit` is the unit to show ('' while unknown).
-export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs }): SnapshotFormat {
+export function snapshotFormat(opts: {
+  t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs
+  /** The figure's name for an exercise, '' for none. Default: figureNameOf. */
+  figure?: (exercise: types.Exercise | undefined) => string
+}): SnapshotFormat {
   const { t, unit } = opts
+  const figure = opts.figure ?? figureNameOf
   return {
     title: (ex) => ex.exercise?.name ?? '',
     // What a tick would save: what was typed, else the target.
@@ -348,6 +364,7 @@ export function snapshotFormat(opts: { t: Translate; unit: string; unitKnown: bo
         done: (mine.warmup ? t('workouts.activity.warmupDone', numbers) : t('workouts.activity.setDone', numbers)) as string,
         marks,
         picture: pictureOf(ex.exercise),
+        figure: figure(ex.exercise),
         speech: `${name}, ${position}, ${detail}.`,
       }
     },

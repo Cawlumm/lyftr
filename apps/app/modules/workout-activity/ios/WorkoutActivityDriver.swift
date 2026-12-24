@@ -30,6 +30,8 @@ enum WorkoutActivityDriver {
     state.setsDone = s.sets_done
     state.staleLabel = s.stale_label
     state.staleSince = s.stale_since.map(date)
+    state.figure = target?.face?.figure
+    state.movingFigure = WorkoutActivityRemote.movingFigure ? true : nil
     // Stale at the end of the rest: the picture turns to "rest over" by itself, with the app asleep.
     // Otherwise half an hour after the last thing that happened (the app says when), and at the
     // latest at the eight hours after which the system ends an activity anyway.

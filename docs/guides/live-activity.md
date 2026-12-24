@@ -251,6 +251,35 @@ hand. With `LYFTR_ACTIVITY_HAPTIC=1` the door the intents come through
 press that was written down, never for one that was dropped or refused. Nobody knows whether the
 system lets it through from the lock screen: only a real iPhone tells. No undocumented sound ids.
 
+## The exercise's figure
+
+The snapshot's face carries a figure name (`figureNameOf`: the catalogue name in small letters,
+digits and hyphens; none for an exercise of the person's own). The extension draws
+`figure-<name>.webp` (or `.png`) where its bundle holds that file, on the lock screen and in the
+expanded island; a name it has no file for keeps the gear drawing. The compact island keeps the
+plate: at 22 pt a figure is a blot of colour. A build whose figures are kept under other names
+passes its own lookup to `snapshotFormat({ figure })`.
+
+**The figure files are not in this repository.** It holds one plain placeholder
+(`figure-placeholder.webp`, with its second pose) so the proof has something to draw; a build
+that ships figures adds its files to `targets/workout-activity/` on its own branch. The list
+pictures (132 px, WebP) of all 698 figures are 4.6 MB together; one decoded is 70 KB, against
+the 30 MB a widget extension may hold.
+
+### The moving figure (demo)
+
+With `LYFTR_ACTIVITY_MOVING_FIGURE=1` a figure that has a second pose (`figure2-<name>`) goes
+from one to the other every second. A Live Activity cannot animate; the one thing the system
+redraws unasked is a timer text. Each pose is masked by a clock set in a font of our own whose
+digits are a full block or nothing (`LyftrBeatA`: even digits are the block, `LyftrBeatB`: the
+odd ones), cut down to its last digit. `scripts/make-beat-fonts.py` writes both files byte by
+byte; the runner checks that they are the script's and that the system takes them. With Reduce
+Motion, or the screen dimmed (Always-On), the first pose stands still. No `fixedSize` on a timer
+text: the row is given its width and clipped.
+
+Every call used is public, but Apple is reported to call the trick unsupported. It is a demo: it
+goes into no store build without the founder's yes.
+
 ## What a simulator cannot say
 
 Whether a press works on a phone that Face ID has not unlocked (the intents ask for
@@ -260,3 +289,6 @@ picture turns to "rest over" when the rest ends with the app asleep. Those need 
 
 Whether the alert at the end of a rest sounds and vibrates on a locked phone, and what a Focus
 does with it: the simulator shows that the request is held, moved and removed, not what is heard.
+Whether the vibration for a press is felt at all. Whether the moving figure moves on a real lock
+screen, in the island and with Always-On, and what it costs the battery: the simulator's film
+shows the poses taking turns, no more.

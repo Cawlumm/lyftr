@@ -29,6 +29,8 @@ public struct ActivityFace: Codable, Equatable, Sendable {
   public var marks: String
   public var picture: String
   public var speech: String
+  /// The exercise's own figure, by name; the card draws it where it holds the file.
+  public var figure: String? = nil
 }
 
 public struct ActivityLastDone: Codable, Equatable, Sendable {
