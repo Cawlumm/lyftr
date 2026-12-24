@@ -243,6 +243,14 @@ environment, all off unless the value is `1`.
 | `LYFTR_ACTIVITY_HAPTIC` | a vibration for each press on the card that was taken |
 | `LYFTR_ACTIVITY_MOVING_FIGURE` | the figure on the card moves between two poses |
 
+## A vibration for a press (experiment)
+
+UIKit's haptics work only while the app is in front, so a press on the card is silent in the
+hand. With `LYFTR_ACTIVITY_HAPTIC=1` the door the intents come through
+(`WorkoutActivityRemote.press`) plays the system vibration (`kSystemSoundID_Vibrate`) once for a
+press that was written down, never for one that was dropped or refused. Nobody knows whether the
+system lets it through from the lock screen: only a real iPhone tells. No undocumented sound ids.
+
 ## What a simulator cannot say
 
 Whether a press works on a phone that Face ID has not unlocked (the intents ask for

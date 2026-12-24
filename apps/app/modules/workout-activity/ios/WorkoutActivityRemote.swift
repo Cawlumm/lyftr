@@ -1,3 +1,4 @@
+import AudioToolbox
 import Foundation
 
 // The door the buttons' intents come through (targets/workout-activity/_shared). The system runs
@@ -25,9 +26,16 @@ public enum WorkoutActivityRemote {
     await RestAlarm.sync(snapshot, record: directory.appendingPathComponent("activity-alarm.json"))
   }
 
+  static let pressHaptic = Bundle.main.object(forInfoDictionaryKey: "LyftrActivityPressHaptic") as? Bool ?? false
+
   public static func press(kind: String, sessionId: String, renderSeq: Int) async {
     let written = await store.press(kind: kind, sessionId: sessionId, renderSeq: renderSeq)
     if written {
+      // An experiment, off unless the build asks for it (app.config.js): the system's own
+      // vibration, once for a press that was taken, never for one that was dropped. UIKit's
+      // haptics work only with the app in front; whether this one is felt from the lock screen
+      // only a real iPhone can tell.
+      if pressHaptic { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
       NotificationCenter.default.post(name: pressed, object: nil)
     }
   }
