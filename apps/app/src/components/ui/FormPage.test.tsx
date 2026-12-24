@@ -172,7 +172,7 @@ describe('FormPage', () => {
   })
 })
 
-it('keeps a gap between the last row of keys and the footer', async () => {
+it('draws no footer line under the keys, and takes no height from the form for them', async () => {
   function Keys() {
     const pad = usePad(['n'])
     const [value, setValue] = useState('5')
@@ -183,8 +183,9 @@ it('keeps a gap between the last row of keys and the footer', async () => {
     )
   }
   await render(<Keys />)
-  expect(screen.queryByTestId('form-keys-gap')).toBeNull()
+  const foot = () => screen.getByTestId('form-foot').props.className as string
+  expect(foot()).toContain('border-surface-border')
   await fireEvent.press(screen.getByLabelText(/^Number/))
   expect(screen.getByTestId('number-pad')).toBeTruthy()
-  expect(screen.getByTestId('form-keys-gap')).toBeTruthy()
+  expect(foot()).toContain('border-transparent')
 })
