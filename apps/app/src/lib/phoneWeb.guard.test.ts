@@ -81,6 +81,7 @@ const PHONE_WORDS_IN_SHARED_FILES = {
   'src/components/food/AddFood.tsx': ['food.phone.searchAll'],
   'src/components/food/PhotoCredit.tsx': ['food.phone.credit'],
   'src/components/food/TargetsSheet.tsx': ['food.phone.noTarget'],
+  'src/components/settings/DeveloperSettingsGroup.tsx': ['settings.phone.replayDetail'],
   'src/components/onboarding/FirstWorkoutStep.tsx': ['onboarding.plan.howItWorks'],
   'src/components/onboarding/TrainingStep.tsx': ['onboarding.training.experience.some.detailPhone'],
   'src/components/workouts/FinishScreen.tsx': ['workouts.finished.savedOnPhone'],
