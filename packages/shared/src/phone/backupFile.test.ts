@@ -438,6 +438,69 @@ describe('a file that is not loaded', () => {
   })
 })
 
+describe('what the preview says and what comes back', () => {
+  it('says when everything in the file is already on the phone, and only then', async () => {
+    const p = await filled()
+    const text = await p.phone.backup.write()
+    expect(await p.phone.backup.read(text)).toMatchObject({ allHere: true })
+    await p.api.workoutAPI.create({ name: 'Since', started_at: '2026-03-04T10:00:00Z' } as never)
+    expect(await p.phone.backup.read(text)).toMatchObject({ allHere: true })
+    expect(await p.phone.backup.read(await p.phone.backup.write())).toMatchObject({ allHere: true })
+    expect(await phoneAt(temp('b.db')).phone.backup.read(text)).toMatchObject({ allHere: false })
+    const other = await started()
+    await other.api.workoutAPI.create({ name: 'Other', started_at: '2026-03-04T10:00:00Z' } as never)
+    expect(await other.phone.backup.read(text)).toMatchObject({ allHere: false })
+  })
+
+  it('notes the file that was loaded as the last one, and where one was written', async () => {
+    const old = await filled()
+    const text = await old.phone.backup.write()
+    const next = phoneAt(temp('b.db'), '2026-04-01T00:00:00.000Z')
+    await load(next, text)
+    expect(await next.phone.backup.lastSaved()).toBe('2026-03-04T05:06:07.000Z')
+    expect(await next.phone.backup.lastSavedHere()).toBe(false)
+    await next.phone.backup.markSaved(true)
+    expect(await next.phone.backup.lastSavedHere()).toBe(true)
+    next.clock.at = '2026-04-02T00:00:00.000Z'
+    await next.phone.backup.markSaved()
+    expect(await next.phone.backup.lastSavedHere()).toBe(false)
+  })
+
+  it('counts a row that is in the file twice once', async () => {
+    const workout = { uid: 'w-1', name: 'Twice', started_at: '2026-03-01T10:00:00Z', exercises: [] }
+    const file = JSON.stringify({ schema_version: 1, units: { weight: 'lb', distance: 'm', duration: 's' }, workouts: [workout, workout] })
+    expect((await phoneAt(temp('a.db')).phone.backup.read(file)).counts).toEqual({ workout: 1 })
+  })
+
+  it('keeps an own exercise whose muscle or equipment word is an old one', async () => {
+    const file = JSON.stringify({
+      schema_version: 1, units: { weight: 'lb', distance: 'm', duration: 's' },
+      custom_exercises: [{ uid: 'e-1', name: 'Yoke Walk', muscle_group: 'legs', secondary_muscles: ['core'], equipment: 'yoke', category: 'strongman', tracking_type: 'weight_reps', instructions: ['Walk.'] }],
+    })
+    const p = phoneAt(temp('a.db'))
+    const preview = await p.phone.backup.read(file)
+    expect(preview.leftOut).toBe(0)
+    await p.phone.backup.load(preview)
+    await p.phone.start()
+    expect(await p.api.exerciseAPI.list({ mine: true })).toMatchObject([{ name: 'Yoke Walk', muscle_group: 'legs', equipment: 'yoke' }])
+  })
+
+  it('gives the workouts of a program brought back their day again', async () => {
+    const p = await filled()
+    const text = await p.phone.backup.write()
+    const [before] = await p.api.workoutAPI.summaries()
+    const [program] = await p.api.programAPI.list()
+    p.clock.at = '2026-03-05T00:00:00.000Z'
+    await p.api.programAPI.delete(program.id)
+    await load(p, text, { bringBackDeleted: true })
+    const [after] = await p.api.workoutAPI.summaries()
+    expect(before.program_day_id).toEqual(expect.any(Number))
+    // The day has a new number on this phone, as every row of a program brought back.
+    const [back] = await p.api.programAPI.list()
+    expect(after).toMatchObject({ program_id: back.id, program_day_id: back.days![0].id })
+  })
+})
+
 // An export a server wrote, from before rows had uids, and a row time as its database keeps it.
 const serverExport = JSON.stringify({
   schema_version: 1, exported_at: '2026-03-01T00:00:00Z', made_by: 'server', units: { weight: 'lb', distance: 'm', duration: 's' },

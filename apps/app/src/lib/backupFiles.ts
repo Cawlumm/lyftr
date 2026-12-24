@@ -107,7 +107,11 @@ function reread() {
 }
 
 const onDevice = (device: NonNullable<typeof phoneData>) => ({
-  lastSaved: logged('last saved', async (): Promise<string | null> => device.backup.lastSaved()),
+  /** When the last file was made, and whether it is known to lie where the person put it. */
+  lastSaved: logged('last saved', async (): Promise<{ at: string; here: boolean } | null> => {
+    const at = await device.backup.lastSaved()
+    return at ? { at, here: await device.backup.lastSavedHere() } : null
+  }),
 
   /** The whole of the phone's data, to the share sheet. */
   save: logged('share', async (dialogTitle: string): Promise<void> => {
@@ -136,7 +140,7 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
       try { file.delete() } catch { /* nothing to remove */ }
       throw error
     }
-    await device.backup.markSaved().catch((error) => warn('note the date', error))
+    await device.backup.markSaved(true).catch((error) => warn('note the date', error))
     return true
   }),
 

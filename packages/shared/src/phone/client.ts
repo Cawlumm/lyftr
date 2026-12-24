@@ -2,7 +2,7 @@ import './marker'
 import { phoneError, type Backend, type Phone } from '../backend'
 import type { ServerInfo } from '../client'
 import { fromFile, toFile, type BackupContents } from './backupFile'
-import { deletedHere, loadBackup } from './backupLoad'
+import { allHere, deletedHere, loadBackup } from './backupLoad'
 import { i18n } from '../i18n'
 import type { CatalogExercise, PhoneContext } from './context'
 import type { SqlSource } from './driver'
@@ -187,15 +187,31 @@ export function createPhone({
 
   const backup: Phone['backup'] = {
     write,
-    markSaved: () => held.write(async (tx) => { await present(tx); await tx.setMeta('last_backup_at', now().toISOString()) }),
+    markSaved: (here) => held.write(async (tx) => {
+      await present(tx)
+      const at = now().toISOString()
+      await tx.setMeta('last_backup_at', at)
+      // The time again, for a file known to lie where the person put it: a later one is another time.
+      if (here) await tx.setMeta('last_backup_here', at)
+    }),
+    lastSavedHere: () => held.read(async (tx) => {
+      const at = await tx.meta('last_backup_here')
+      return !!at && at === (await tx.meta('last_backup_at'))
+    }),
     lastSaved: () => held.read((tx) => tx.meta('last_backup_at')),
     read: async (text) => {
       const contents = fromFile(text, theList())
       const counts: Record<string, number> = {}
-      for (const { kind } of contents.docs) counts[kind] = (counts[kind] ?? 0) + 1
+      // A row the file holds twice is loaded once.
+      const seen = new Set<string>()
+      for (const { kind, uid } of contents.docs) {
+        if (!seen.has(`${kind} ${uid}`)) counts[kind] = (counts[kind] ?? 0) + 1
+        seen.add(`${kind} ${uid}`)
+      }
       // A database that cannot be opened has nothing to compare with, and the file is still read.
       const gone = await slow.read((tx) => deletedHere(tx, contents)).catch(() => 0)
-      return { exportedAt: contents.exportedAt, counts, deletedHere: gone, leftOut: contents.leftOut, contents }
+      const all = await slow.read((tx) => allHere(tx, contents)).catch(() => false)
+      return { exportedAt: contents.exportedAt, counts, deletedHere: gone, allHere: all, leftOut: contents.leftOut, contents }
     },
     load: async (preview, opts) => {
       workouts.drop()
@@ -203,6 +219,10 @@ export function createPhone({
         await slow.write(async (tx) => {
           await person(tx)
           await loadBackup(tx, preview.contents as BackupContents, { ...opts, now: now().toISOString() })
+          // The person holds this file: it counts as their last one unless they made a later one.
+          const made = preview.exportedAt && new Date(preview.exportedAt).toISOString()
+          const last = await tx.meta('last_backup_at')
+          if (made && (!last || made > last)) await tx.setMeta('last_backup_at', made)
         })
       } finally {
         workouts.drop()

@@ -7,6 +7,7 @@
 // uid, id and edited_at. Kinds the export has no list for go to other_documents as they are.
 import './marker'
 import { addDays } from '../utils/dateUtils'
+import taxonomy from '../utils/customExerciseTaxonomy.json'
 import { TRACKING_TYPES } from '../utils/trackingType'
 import type { CatalogExercise } from './context'
 import {
@@ -231,8 +232,17 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
       equipment: str(row.equipment), category: str(row.category), tracking_type: str(row.tracking_type),
       instructions: row.instructions ?? [],
     }
-    // One made for an unknown name has no muscle, as the server's.
-    if (!input.name || customExerciseRefusal({ ...input, muscle_group: input.muscle_group || 'chest' }, { update: true })) return null
+    // One made for an unknown name has no muscle, as the server's. An old word, which a server
+    // keeps, is kept too: the rest of the row is still checked.
+    const known = (words: readonly string[], v: string, other: string) => (words.includes(v) ? v : other)
+    const checked = {
+      ...input,
+      muscle_group: known(taxonomy.muscles, input.muscle_group, 'chest'),
+      equipment: known(taxonomy.equipment, input.equipment, 'other'),
+      category: known(taxonomy.categories, input.category, 'strength'),
+      secondary_muscles: Array.isArray(input.secondary_muscles) ? input.secondary_muscles.filter((m) => taxonomy.muscles.includes(m)) : input.secondary_muscles,
+    }
+    if (!input.name || customExerciseRefusal(checked, { update: true })) return null
     ownIds.add(uid)
     if (!archived) ownByName.set(input.name.toLowerCase(), uid)
     return doc('exercise', row, { ...input, archived }, { uid })

@@ -18,6 +18,7 @@
       "connectConfirm": "Conectar",
       "erase": "Borrar todo lo de este teléfono",
       "lastSaved": "Último archivo de copia: {{date}}. Lyftr no puede saber si lo guardaste.",
+      "lastSavedHere": "Último archivo de copia: {{date}}, en la carpeta que elegiste.",
       "neverSaved": "Último archivo de copia: nunca.",
       "saveHere": "Guardar en este teléfono",
       "saveHereSub": "Elige una carpeta, por ejemplo Documentos. Funciona sin red"
@@ -134,6 +135,7 @@
     },
     "from": "{{what}}, del {{date}}.",
     "loadTitle": "¿Cargar este archivo?",
+    "allHere": "Todo lo que contiene ya está en este teléfono. Cargarlo no cambia nada.",
     "loadMessage": "Añade lo que falta. No se borra nada de este teléfono.",
     "load": "Cargar",
     "leftOut_one": "{{count}} registro del archivo no se puede leer y se omite.",

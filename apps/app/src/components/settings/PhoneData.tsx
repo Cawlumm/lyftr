@@ -18,7 +18,7 @@ export function PhoneData({ title }: { title?: string }) {
   const [failed, setFailed] = useState(false)
   const confirmed = useRef(false)
   const files = useLoadBackup()
-  const [lastSaved, setLastSaved] = useState<string | null>(null)
+  const [lastSaved, setLastSaved] = useState<{ at: string; here: boolean } | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
   const [erasing, setErasing] = useState(false)
   const [eraseFailed, setEraseFailed] = useState(false)
@@ -81,7 +81,7 @@ export function PhoneData({ title }: { title?: string }) {
       {backupFiles ? (
         <>
           <AppText variant="caption" color="muted" className="mb-1">
-            {lastSaved ? t('settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved), 'monthDayYear') }) : t('settings.phone.neverSaved')}
+            {lastSaved ? t(lastSaved.here ? 'settings.phone.lastSavedHere' : 'settings.phone.lastSaved', { date: formatDay(instantToDay(lastSaved.at), 'monthDayYear') }) : t('settings.phone.neverSaved')}
           </AppText>
           {backupFiles.saveHere ? (
             <View testID="backup-save-here" collapsable={false}>

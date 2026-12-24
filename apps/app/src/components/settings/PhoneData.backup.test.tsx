@@ -30,7 +30,7 @@ jest.mock('../../phone', () => {
   const phone = {
     find: jest.fn(async () => null), start: jest.fn(), rest: jest.fn(async () => {}), erase: jest.fn(async () => {}), backend: jest.fn(), info: {},
     backup: {
-      write: jest.fn(async () => '{"all":1}'), markSaved: jest.fn(async () => {}), lastSaved: jest.fn(async () => null),
+      write: jest.fn(async () => '{"all":1}'), markSaved: jest.fn(async () => {}), lastSaved: jest.fn(async () => null), lastSavedHere: jest.fn(async () => false),
       read: jest.fn(), load: jest.fn(async () => {}), setAside: jest.fn(),
     },
   }
@@ -66,6 +66,21 @@ it('saves a file through the share sheet and notes that one was made', async () 
   expect(saveExport).toHaveBeenCalledWith(expect.objectContaining({ text: '{"all":1}', fileName: expect.stringMatching(/^lyftr-backup-\d{4}-\d\d-\d\d\.json$/) }), expect.anything())
   expect(phone.backup.markSaved).toHaveBeenCalled()
   expect(screen.getByText('Last backup file made: Mar 5, 2026. Lyftr cannot see whether you kept it.')).toBeTruthy()
+})
+
+it('says where the last file is only when it was written there', async () => {
+  phone.backup.lastSaved.mockResolvedValue('2026-03-05T12:00:00Z')
+  phone.backup.lastSavedHere.mockResolvedValueOnce(true)
+  await render(<PhoneData />)
+  expect(screen.getByText('Last backup file: Mar 5, 2026, in the folder you picked.')).toBeTruthy()
+  phone.backup.lastSaved.mockResolvedValue(null)
+})
+
+it('says when a file holds nothing new', async () => {
+  phone.backup.read.mockResolvedValue({ ...preview, deletedHere: 0, allHere: true })
+  await render(<PhoneData />)
+  await tap(/^Load a backup/)
+  expect(screen.getByText('Everything in it is already on this phone. Loading it changes nothing.')).toBeTruthy()
 })
 
 it('shows what a file holds before loading it, and brings deleted things back only when asked', async () => {

@@ -18,6 +18,7 @@
       "connectConfirm": "Connect",
       "erase": "Delete everything on this phone",
       "lastSaved": "Last backup file made: {{date}}. Lyftr cannot see whether you kept it.",
+      "lastSavedHere": "Last backup file: {{date}}, in the folder you picked.",
       "neverSaved": "Last backup file: never.",
       "saveHere": "Save on this phone",
       "saveHereSub": "Pick a folder, such as Documents. Works with no network"
@@ -129,6 +130,7 @@
     },
     "from": "{{what}}, from {{date}}.",
     "loadTitle": "Load this file?",
+    "allHere": "Everything in it is already on this phone. Loading it changes nothing.",
     "loadMessage": "It adds what is missing. Nothing on this phone is deleted.",
     "load": "Load",
     "leftOut_one": "{{count}} entry in it cannot be read and is left out.",
