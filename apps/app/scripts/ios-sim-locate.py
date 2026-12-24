@@ -3,9 +3,12 @@
 
 Inside the activity the system reports each element in the activity's own coordinates, so a tap
 by text lands in the wrong place. This adds the activity's position and prints one line a button:
-label, x, y (points, screen coordinates).
+key, x, y (points, screen coordinates), size. A button is listed under its identifier
+("id:la-done": words change with the design and the language, identifiers do not) and under its
+label, for the case that the system does not hand identifiers through.
 
    ios-sim-locate.py <hierarchy.json>
+   ios-sim-locate.py <hierarchy.json> --text "Always Allow"   # outside the activity: prints x,y
 """
 import json
 import re
@@ -26,11 +29,32 @@ def activities(node, out):
 
 
 def labelled(node, out):
-    text = node.get("attributes", {}).get("accessibilityText", "")
+    attributes = node.get("attributes", {})
+    text = attributes.get("accessibilityText", "")
     if text.strip() and box(node):
         out.append((text.strip(), box(node)))
+    identifier = attributes.get("resource-id", "")
+    if identifier.startswith("la-") and box(node):
+        out.append(("id:" + identifier, box(node)))
     for child in node.get("children", []):
         labelled(child, out)
+
+
+def anywhere(node, wanted, out):
+    attributes = node.get("attributes", {})
+    if wanted in (attributes.get("accessibilityText", "").strip(), attributes.get("text", "").strip()) and box(node):
+        out.append(box(node))
+    for child in node.get("children", []):
+        anywhere(child, wanted, out)
+
+
+if len(sys.argv) > 3 and sys.argv[2] == "--text":
+    boxes = []
+    anywhere(json.load(open(sys.argv[1])), sys.argv[3], boxes)
+    if boxes:
+        x1, y1, x2, y2 = min(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+        print("%d,%d" % ((x1 + x2) // 2, (y1 + y2) // 2))
+    sys.exit(0)
 
 
 found = []

@@ -25,7 +25,7 @@ jobs:
   simulator:
     name: Simulator build and Live Activity pictures
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 130
     env:
       # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only: the app starts a
       # made-up workout, so there is something to photograph without a server or an account.

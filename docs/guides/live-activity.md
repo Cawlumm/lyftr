@@ -165,6 +165,17 @@ the activity's own coordinates, so a tap by text lands somewhere else. The id is
 else in what this feature added (the extension's is relative, `.workout-activity`), and
 `workoutActivity.guard.test.ts` keeps it so.
 
+The job finds each button by its identifier (`la-done`, `la-undo`, `la-add`, `la-skip`, set in
+`WorkoutLiveActivity.swift`), not by its words: words change with the design and the language. It
+fails when a button is missing or a press did not change what the app keeps (the set count, the
+rest), so a green run means the presses happened; `failures.txt` in the artefact says what did not.
+
+**The end of a rest is not settled yet.** With the app stopped nothing redraws the card at the end
+but the system (the stale date), and that has been seen not to come: the card stood on 0:00. Until
+the pictures decide, the lock screen, the expanded island and the compact island each carry
+another clock (`Ticking`), and the job pictures rests of 30, 90 and 180 s at 5 s and 60 s after
+their end. Keep one, and remove the others, when that is decided.
+
 ## What a simulator cannot say
 
 Whether a press works on a phone that Face ID has not unlocked (the intents ask for

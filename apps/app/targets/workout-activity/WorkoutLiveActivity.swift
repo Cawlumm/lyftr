@@ -191,15 +191,52 @@ private struct Art: View {
   }
 }
 
+/// How the clock behaves at the end of the rest, when nothing redraws the card. The system is
+/// asked to redraw then (the stale date), but it may come late or not at all, so the clock itself
+/// must not stand on 0:00. Which of these is kept is decided from the simulator's pictures
+/// (docs/guides/live-activity.md); `stops` is the behaviour that was found standing still.
+private enum Ticking {
+  /// Counts down to the end and stays on 0:00.
+  case stops
+  /// Counts down to the end, then up from it: never still.
+  case passes
+  /// iOS 18's timer format over the rest's span.
+  case spanTimer
+  /// iOS 18's offset to the end: minutes and seconds before it, and after it.
+  case offset
+}
+
 /// The running clock. It counts by itself, and its frame is fixed so the digits do not push the row.
 private struct Countdown: View {
   let endsAt: Date
   let font: Font
   let width: CGFloat
+  var ticking = Ticking.passes
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  @ViewBuilder private var clock: some View {
+    switch ticking {
+    case .stops:
+      Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
+    case .passes:
+      Text(endsAt, style: .timer)
+    case .spanTimer:
+      if #available(iOS 18.0, *) {
+        Text(.currentDate, format: .timer(countingDownIn: Date.now..<max(endsAt, Date.now.addingTimeInterval(1))))
+      } else {
+        Text(endsAt, style: .timer)
+      }
+    case .offset:
+      if #available(iOS 18.0, *) {
+        Text(.currentDate, format: .offset(to: endsAt, allowedFields: [.minute, .second], maxFieldCount: 2))
+      } else {
+        Text(endsAt, style: .timer)
+      }
+    }
+  }
+
   var body: some View {
-    Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
+    clock
       .font(font)
       .monospacedDigit()
       .multilineTextAlignment(.trailing)
@@ -299,13 +336,17 @@ private struct Buttons: View {
       if card.restEnds != nil {
         if state.canUndo {
           Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.undoLabel, "arrow.uturn.backward") }
+            .accessibilityIdentifier("la-undo")
         }
         Button(intent: WorkoutAddRestIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.addRestLabel, nil) }
+          .accessibilityIdentifier("la-add")
         Button(intent: WorkoutSkipRestIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.skipRestLabel, "forward.end") }
+          .accessibilityIdentifier("la-skip")
       } else {
         let beside = card.showsDone || !state.hasCurrent
         if state.canUndo, state.restPausedSeconds == nil {
           Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.undoLabel, "arrow.uturn.backward") }
+            .accessibilityIdentifier("la-undo")
             .frame(maxWidth: beside ? 104 : .infinity)
         }
         if card.showsDone {
@@ -313,6 +354,7 @@ private struct Buttons: View {
           Button(intent: WorkoutSetDoneIntent(sessionId: sessionId, renderSeq: state.seq)) {
             face(card.doneLabel, "checkmark", main: card.phase != .leftOpen)
           }
+          .accessibilityIdentifier("la-done")
         } else if !state.hasCurrent, let open = state.openAppLabel, let url = URL(string: "lyftr://workouts/active") {
           Link(destination: url) { face(open, "arrow.up.right", main: true) }
         }
@@ -328,6 +370,7 @@ private struct BigNumber: View {
   let ink: Ink
   let dimmed: Bool
   var tight = false
+  var ticking = Ticking.passes
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -340,7 +383,8 @@ private struct BigNumber: View {
         font: Lettering.number(card.overAnHour ? (tight ? Size.islandHours : Size.countdownHours) : clock),
         width: card.overAnHour
           ? (tight ? Size.islandHoursWidth : Size.countdownHoursWidth)
-          : (tight ? Size.islandCountdownWidth : Size.countdownWidth))
+          : (tight ? Size.islandCountdownWidth : Size.countdownWidth),
+        ticking: ticking)
         .foregroundStyle(dimmed ? ink.primary : ink.countdown)
     } else if let seconds = state.restPausedSeconds {
       Text(Card.clock(seconds)).font(Lettering.number(clock)).monospacedDigit().foregroundStyle(ink.quiet).lineLimit(1)
@@ -492,7 +536,7 @@ struct WorkoutLiveActivity: Widget {
               // The bar is beside the camera here, so while resting the line says what comes next.
               Words(card: card, ink: ink, line: card.restEnds != nil ? card.side : card.under, picture: true, large: false, tight: true)
               Spacer(minLength: 4)
-              BigNumber(card: card, ink: ink, dimmed: false, tight: true)
+              BigNumber(card: card, ink: ink, dimmed: false, tight: true, ticking: .spanTimer)
             }
             .frame(height: Size.islandRow)
             .accessibilityElement(children: .ignore)
@@ -511,7 +555,7 @@ struct WorkoutLiveActivity: Widget {
         .accessibilityLabel(card.speech)
       } compactTrailing: {
         if let ends = card.restEnds {
-          Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40).foregroundStyle(ink.countdown)
+          Countdown(endsAt: ends, font: Lettering.strong(14), width: card.overAnHour ? 56 : 40, ticking: .offset).foregroundStyle(ink.countdown)
         } else if let seconds = context.state.restPausedSeconds {
           Text(Card.clock(seconds)).font(Lettering.strong(14)).monospacedDigit().foregroundStyle(ink.quiet)
         } else {
@@ -525,7 +569,7 @@ struct WorkoutLiveActivity: Widget {
         }
       } minimal: {
         if let ends = card.restEnds {
-          Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34).foregroundStyle(ink.countdown)
+          Countdown(endsAt: ends, font: Lettering.strong(12.5), width: 34, ticking: .stops).foregroundStyle(ink.countdown)
         } else {
           // The number of the set in front, in a ring: a shape of its own, not a colour.
           Text(context.state.positionShort.split(separator: "/").first.map(String.init) ?? "✓")

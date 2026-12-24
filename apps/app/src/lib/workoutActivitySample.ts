@@ -39,8 +39,12 @@ interface Fixture {
 export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
   'lifting': { exercises: () => [squat(), legPress()], done: 2, rest: false },
   'resting': { exercises: () => [squat(), legPress()], done: 3 },
-  // A rest of 25 s: the job locks the screen, stops the app and waits for it to run out.
-  'rest-over': { exercises: () => [squat(25), legPress()], done: 3 },
+  // Rests the job lets run out on the locked screen with the app stopped: what does the card
+  // show 5 s and 60 s after the end? Three lengths, because the system is said to be late with
+  // short ones.
+  'rest-30': { exercises: () => [squat(30), legPress()], done: 3 },
+  'rest-90': { exercises: () => [squat(90), legPress()], done: 3 },
+  'rest-180': { exercises: () => [squat(180), legPress()], done: 3 },
   'last-set': { exercises: () => [squat(), legPress()], done: 3, rest: false },
   'rest-off': { exercises: () => [squat(0), legPress()], done: 3 },
   'all-done': { exercises: () => [squat(0)], done: 4 },
@@ -163,7 +167,7 @@ export function startActivitySample(): (() => void) | null {
   const probe = setTimeout(() => void writeProbe(), 8000)
   // lyftr://workouts/active?activity-sample=<fixture>: the job walks the sheet with these.
   const links = Linking.addEventListener('url', ({ url }) => {
-    const name = /activity-sample=([a-z-]+)/.exec(url)?.[1]
+    const name = /activity-sample=([a-z0-9-]+)/.exec(url)?.[1]
     if (name) void showActivityFixture(name)
   })
   return () => {

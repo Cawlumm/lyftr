@@ -97,6 +97,12 @@ OPEN='- runFlow:
     commands:
       - tapOn: "Open"'
 
+# A thing the proof needs that did not happen. The job goes on, so the pictures still come, and
+# fails at the end: a green run means every button was found and every press counted.
+fail() { echo "FAIL: $*" | tee -a "$OUT/failures.txt" >&2; }
+# The state file $1 must hold the text $2.
+expect() { grep -q -- "$2" "$OUT/state-$1/summary.txt" 2>/dev/null || fail "state $1: expected '$2' ($3)"; }
+
 # Where the activity's buttons are now. A tap by text misses: inside the activity the system
 # reports positions in the activity's own coordinates (ios-sim-locate.py).
 locate() {
@@ -104,14 +110,26 @@ locate() {
   python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-$1.json" > "$OUT/buttons-$1.tsv" || true
   echo "buttons $1:"; cat "$OUT/buttons-$1.tsv"
 }
-# A tap on the button whose label starts with $2, where `locate $1` saw it. No such button: a
-# line in the log and no tap, never a tap somewhere else.
+# The point of the button with identifier $2 where `locate $1` saw it. If the system handed no
+# identifier through, the button whose label matches $3; press-method.txt says which it was.
+point() {
+  local at
+  at="$(awk -F'\t' -v key="id:$2" '$1 == key { print $2 "," $3; exit }' "$OUT/buttons-$1.tsv" 2>/dev/null)"
+  if [ -n "$at" ]; then echo "$2 in $1: by identifier" >> "$OUT/press-method.txt"; echo "$at"; return; fi
+  at="$(awk -F'\t' -v re="$3" '$1 ~ re { print $2 "," $3; exit }' "$OUT/buttons-$1.tsv" 2>/dev/null)"
+  if [ -n "$at" ]; then echo "$2 in $1: by label /$3/, no identifier in the hierarchy" >> "$OUT/press-method.txt"; echo "$at"; fi
+}
+# A tap on that button. No such button: a failure and no tap, never a tap somewhere else.
 press() {
   local at
-  at="$(awk -F'\t' -v label="$2" 'index($1, label) == 1 { print $2 "," $3; exit }' "$OUT/buttons-$1.tsv" 2>/dev/null)"
-  if [ -z "$at" ]; then echo "NO BUTTON '$2' in layout $1" | tee -a "$OUT/missing-buttons.txt" >&2; printf -- '- waitForAnimationToEnd:\n    timeout: 500\n'; return; fi
+  at="$(point "$@")"
+  if [ -z "$at" ]; then fail "no button $2 in layout $1"; printf -- '- waitForAnimationToEnd:\n    timeout: 500\n'; return; fi
   printf -- '- tapOn:\n    point: "%s"\n%s\n' "$at" "$PAUSE"
 }
+DONE='^Set [0-9]+ done'
+ADD='^[+]'
+SKIP='^Skip'
+UNDO='^Undo'
 running() { xcrun simctl spawn "$UDID" launchctl list | grep "$BUNDLE_ID" > "$OUT/process-$1.txt" || echo "no app process" > "$OUT/process-$1.txt"; echo "process $1: $(cat "$OUT/process-$1.txt")"; }
 
 # 1. Between sets: the island, then the lock screen as it first comes.
@@ -122,23 +140,34 @@ flow a-between-sets \
   "$(pic 03-island-expanded-between-sets)" \
   '- pressKey: home' \
   "$LOCKED" \
-  "$(pic 04-lock-first-time)" \
-  '- tapOn:' '    text: "Always Allow"' '    optional: true' "$PAUSE" \
-  '- tapOn:' '    text: "Allow"' '    optional: true' \
-  "$PAUSE" \
-  "$(pic 05-lock-between-sets)"
+  "$(pic 04-lock-first-time)"
+# The system asks once whether Live Activities may stay. Answered here, by position, so the
+# pictures after it show the card alone; the card may move when the question goes, so the
+# buttons are located afterwards.
+locate first
+allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-first.json" --text 'Always Allow')"
+if [ -n "$allow" ]; then
+  echo "Always Allow at $allow"
+  flow a-allow "$LOCKED" '- tapOn:' "    point: \"$allow\"" "$PAUSE" "$(pic 05-lock-between-sets)"
+else
+  echo "no 'Always Allow' in the hierarchy: the system's question stays in the pictures" | tee "$OUT/always-allow-not-found.txt"
+fi
 locate lifting
 
 # 2. "Done" on the locked screen, the app alive behind it.
-flow b-done "$LOCKED" "$(press lifting 'Done')" "$(pic 06-lock-after-done)"
+flow b-done "$LOCKED" "$(press lifting la-done "$DONE")" "$(pic 06-lock-after-done)"
 state 02-done-app-alive
+expect 02-done-app-alive 'sets done 1,' 'Done, app alive'
 locate resting
 
 # 3. More rest, then skip, the app still alive.
 flow c-alive-rest "$LOCKED" \
-  "$(press resting '+')" "$(pic 07-lock-alive-more-rest)" \
-  "$(press resting 'Skip')" "$(pic 08-lock-alive-skipped)"
+  "$(press resting la-add "$ADD")" "$(pic 07-lock-alive-more-rest)" \
+  "$(press resting la-skip "$SKIP")" "$(pic 08-lock-alive-skipped)"
 state 03-rest-presses-app-alive
+expect 03-rest-presses-app-alive 'rest_add' '+15 s, app alive'
+expect 03-rest-presses-app-alive 'rest_skip' 'Skip, app alive'
+expect 03-rest-presses-app-alive 'rest kept: None' 'Skip ends the rest'
 locate lifting-with-undo
 
 # 4. The app's process is gone: only native can answer. Done, more rest, skip.
@@ -146,42 +175,89 @@ xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 sleep 2
 running before-killed-presses
 flow d-killed "$LOCKED" "$(pic 09-lock-killed-before)" \
-  "$(press lifting-with-undo 'Done')" "$(pic 10-lock-killed-done)" \
-  "$(press resting '+')" "$(pic 11-lock-killed-more-rest)" \
-  "$(press resting 'Skip')" "$(pic 12-lock-killed-skipped)"
+  "$(press lifting-with-undo la-done "$DONE")" "$(pic 10-lock-killed-done)" \
+  "$(press resting la-add "$ADD")" "$(pic 11-lock-killed-more-rest)" \
+  "$(press resting la-skip "$SKIP")" "$(pic 12-lock-killed-skipped)"
 running after-killed-presses
 state 04-presses-app-killed
+expect 04-presses-app-killed 'sets done 2,' 'Done, app killed'
+expect 04-presses-app-killed 'rest kept: None' 'Skip, app killed'
 
-# 5. Killed again: a real double tap on "Done" (the second lands where "+15 s" comes up), then undo.
+# 5. Killed again: a real double tap on "Done" (the second lands on a button of the rest), then undo.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 sleep 2
-at="$(awk -F'\t' 'index($1, "Done") == 1 { print $2 "," $3; exit }' "$OUT/buttons-lifting-with-undo.tsv" 2>/dev/null)"
-flow e-killed-double-undo "$LOCKED" \
-  '- doubleTapOn:' "    point: \"${at:-50%,70%}\"" "$PAUSE" "$(pic 13-lock-killed-double-tap)"
+at="$(point lifting-with-undo la-done "$DONE")"
+if [ -z "$at" ]; then
+  fail "no button la-done for the double tap"
+else
+  flow e-killed-double-undo "$LOCKED" '- doubleTapOn:' "    point: \"$at\"" "$PAUSE" "$(pic 13-lock-killed-double-tap)"
+fi
 state 05-double-tap-app-killed
-flow f-killed-undo "$LOCKED" "$(press resting 'Undo')" "$(pic 14-lock-killed-undone)"
+expect 05-double-tap-app-killed 'sets done 3,' 'double tap counts once'
+flow f-killed-undo "$LOCKED" "$(press resting la-undo "$UNDO")" "$(pic 14-lock-killed-undone)"
 running after-killed-undo
 state 06-undo-app-killed
+expect 06-undo-app-killed 'sets done 2,' 'Undo, app killed'
 
 # 6. The app comes back: it must take the presses in, once, and native must forget them. And again.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
 state 07-app-back
-flow g-app '- pressKey: home' '- pressKey: home' '- launchApp:' '    stopApp: false' "$PAUSE" "$(pic 15-app-after)" \
-  '- openLink: lyftr://workouts/active' "$PAUSE" "$OPEN" "$PAUSE" "$PAUSE" "$(pic 16-app-workout-screen)"
+expect 07-app-back 'sets done 2,' 'nothing counted twice after a restart'
+expect 07-app-back 'native: 0 line(s) in the log' 'native forgot what the app took in'
+flow g-app '- pressKey: home' '- pressKey: home' '- launchApp:' '    stopApp: false' "$PAUSE" "$(pic 15-app-after)"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID"
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 sleep 15
 state 08-app-restarted-again
+expect 08-app-restarted-again 'sets done 2,' 'nothing counted twice after a second restart'
 
-# 7. The sheet: every state and hard case of the design, each a made-up workout the proof build
+xcrun simctl ui "$UDID" appearance dark || true
+
+# 7. The end of a rest with nobody there: the screen locked, the app stopped, so nothing clears
+# the rest and nothing redraws the card but the system. Pictured 5 s and 60 s after the end: the
+# card must not stand on 0:00. The lock screen, the expanded island and the compact island each
+# carry another clock (Ticking in WorkoutLiveActivity.swift), so one run compares them.
+rest_end() {
+  local name="rest-$1" snapshot ends now
+  flow "$name-open" '- pressKey: home' '- pressKey: home' \
+    "- openLink: \"lyftr://workouts/active?activity-sample=$name\"" "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
+  xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
+  state "50-$name-app-stopped"
+  snapshot="$OUT/state-50-$name-app-stopped/native/activity-snapshot.json"
+  ends="$(python3 -c 'import json,sys; print(int(((json.load(open(sys.argv[1])).get("rest") or {}).get("ends_at") or 0) // 1000))' "$snapshot" 2>/dev/null || echo 0)"
+  now="$(date +%s)"
+  if [ "${ends:-0}" -le "$now" ]; then
+    fail "$name: no running rest when the app was stopped (ends $ends, now $now): its pictures prove nothing"
+  else
+    echo "$name: app stopped $((ends - now)) s before the end of the rest" | tee -a "$OUT/rest-end-timing.txt"
+    sleep $((ends + 5 - now))
+    shot "50-$name-lock-05s-after"
+    echo "$name: lock pictured $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
+    sleep $((ends + 60 - $(date +%s)))
+    shot "50-$name-lock-60s-after"
+    echo "$name: lock pictured $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
+    flow "$name-island" '- pressKey: home' '- pressKey: home' "$PAUSE" "$(pic "51-$name-compact-after")" \
+      '- longPressOn:' '    point: "50%,3%"' "$(pic "51-$name-expanded-after")" '- pressKey: home' \
+      "$LOCKED" "$(pic "51-$name-lock-later")"
+    echo "$name: islands pictured by $(( $(date +%s) - ends )) s after the end" | tee -a "$OUT/rest-end-timing.txt"
+  fi
+  xcrun simctl launch "$UDID" "$BUNDLE_ID"
+  sleep 15
+}
+rest_end 30
+rest_end 90
+rest_end 180
+
+# 8. The sheet: every state and hard case of the design, each a made-up workout the proof build
 # brings up when its link is opened (src/lib/workoutActivitySample.ts). One flow an appearance.
 card() {
   printf -- '- openLink: "lyftr://workouts/active?activity-sample=%s"\n%s\n%s\n%s\n%s\n' "$2" "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
   pic "$1-$2-lock"
-  # Home twice: off the lock screen, then out of the app, so the island shows.
-  printf -- '- pressKey: home\n- pressKey: home\n'
+  # Home twice: off the lock screen, then out of the app, so the island shows; and a moment for
+  # the island to take its width.
+  printf -- '- pressKey: home\n- pressKey: home\n%s\n' "$PAUSE"
   pic "$1-$2-compact"
   printf -- '- longPressOn:\n    point: "50%%,3%%"\n'
   pic "$1-$2-expanded"
@@ -193,26 +269,10 @@ sheet() {
   for name in "$@"; do lines="$lines$(card "$tag" "$name")"$'\n'; done
   flow "sheet-$tag" '- pressKey: home' '- pressKey: home' "$lines"
 }
-# "Rest is over" comes by itself, with nobody there to clear it: the rest runs out on the locked
-# screen while the app is not running. Then the app is started again for the cards that follow.
-rest_over() {
-  flow "rest-over-$1" '- pressKey: home' '- pressKey: home' \
-    '- openLink: "lyftr://workouts/active?activity-sample=rest-over"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" \
-    '- killApp' \
-    '- extendedWaitUntil:' '    visible: ".*Rest is over.*"' '    timeout: 60000' '    optional: true' \
-    "$PAUSE" "$(pic "$1-rest-over-lock")" \
-    '- pressKey: home' '- pressKey: home' "$(pic "$1-rest-over-compact")" \
-    '- longPressOn:' '    point: "50%,3%"' "$(pic "$1-rest-over-expanded")" '- pressKey: home'
-  xcrun simctl launch "$UDID" "$BUNDLE_ID"
-  sleep 15
-}
-xcrun simctl ui "$UDID" appearance dark || true
 sheet 20-dark lifting resting last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
-rest_over 20-dark
 xcrun simctl ui "$UDID" appearance light || true
 sleep 5
-sheet 30-light lb resting all-done
-rest_over 30-light
+sheet 30-light lb resting
 xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
 sheet 40-largest-text lifting resting
 xcrun simctl ui "$UDID" content_size large || true
@@ -221,3 +281,8 @@ state 09-after-sheet
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true
 ls -la "$OUT"
+if [ -s "$OUT/failures.txt" ]; then
+  echo "THE PROOF FAILED:"
+  cat "$OUT/failures.txt"
+  exit 1
+fi
