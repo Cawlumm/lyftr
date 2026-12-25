@@ -311,9 +311,10 @@ private struct Countdown: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    // Counts down to the end and then up from it. With the app asleep nothing redraws the card at
-    // the end but the system, and that can come late: a clock that stops would stand on 0:00.
-    Text(endsAt, style: .timer)
+    // Counts down to the end and stands on 0:00 there. The open form (`style: .timer`) goes on
+    // upwards after the end, and until the system redraws the card, about a minute later, "0:18"
+    // in the rest's colour read as eighteen seconds left.
+    Text(timerInterval: min(Date.now, endsAt)...endsAt, countsDown: true)
       .font(font)
       .monospacedDigit()
       .multilineTextAlignment(.trailing)
