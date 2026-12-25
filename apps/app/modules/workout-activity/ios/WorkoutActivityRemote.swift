@@ -31,7 +31,12 @@ public enum WorkoutActivityRemote {
   static let pressHaptic = Bundle.main.object(forInfoDictionaryKey: "LyftrActivityPressHaptic") as? Bool ?? false
 
   public static func press(kind: String, sessionId: String, renderSeq: Int) async {
+    // Two lines a press in the system's log: that it arrived, and what became of it and how
+    // long that took. A press the card showed and this never saw did not reach the app.
+    let started = Date()
+    NSLog("LyftrPress %@ %d arrived", kind, renderSeq)
     let written = await store.press(kind: kind, sessionId: sessionId, renderSeq: renderSeq)
+    NSLog("LyftrPress %@ %d %@ after %d ms", kind, renderSeq, written ? "taken" : "dropped", Int(Date().timeIntervalSince(started) * 1000))
     if written {
       // An experiment, off unless the build asks for it (app.config.js): the system's own
       // vibration, once for a press that was taken, never for one that was dropped. UIKit's

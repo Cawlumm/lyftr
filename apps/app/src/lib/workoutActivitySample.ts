@@ -45,6 +45,8 @@ export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
   'rest-60': { exercises: () => [squat(60), legPress()], done: 3 },
   'rest-90': { exercises: () => [squat(90), legPress()], done: 3 },
   'rest-180': { exercises: () => [squat(180), legPress()], done: 3 },
+  // Long enough to be pictured twice while it runs: the draining rest line.
+  'rest-300': { exercises: () => [squat(300), legPress()], done: 3 },
   'last-set': { exercises: () => [squat(), legPress()], done: 3, rest: false },
   'rest-off': { exercises: () => [squat(0), legPress()], done: 3 },
   'all-done': { exercises: () => [squat(0)], done: 4 },

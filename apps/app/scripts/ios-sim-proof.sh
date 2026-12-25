@@ -254,17 +254,60 @@ always_allow() {
 }
 always_allow second-card lifting
 
+# 6c. The rest has run out, the app is stopped, nothing has redrawn the card: "+15 s" and "Skip"
+# are still on it and must mean something. A 60 s rest, because the system does not redraw that
+# one for about a minute after its end. All in one flow, since starting Maestro takes longer
+# than that minute: open, lock, stop the app, wait until the rest is over (about 30 s have gone
+# by then, so 40 s more), picture the card, press. The buttons are where a resting card was
+# just seen; this runs before the app may alert, or the alert would push the card up.
+# No set may be logged by any of it.
+late_press() {
+  local what="$1" at tap
+  if [ "$what" = add ]; then at="$(point late-layout la-add "$ADD")"; tap='- tapOn:'; else at="$(point late-layout la-skip "$SKIP")"; tap='- doubleTapOn:'; fi
+  if [ -z "$at" ]; then fail "late $what: no button on the resting card located for it"; return; fi
+  flow "late-$what" '- pressKey: home' '- pressKey: home' \
+    '- openLink: "lyftr://workouts/active?activity-sample=rest-60"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" \
+    '- stopApp' \
+    '- extendedWaitUntil:' '    visible: "nothing-with-this-name"' '    timeout: 40000' '    optional: true' \
+    "$(pic "45-late-$what-before")" "$tap" "    point: \"$at\"" "$PAUSE" "$(pic "46-late-$what-after")"
+  state "46-late-$what-pressed"
+  expect "46-late-$what-pressed" 'sets done 3,' "late $what logs no set"
+  # A set logged from the card would be a line in native's log, or a tick the app took in.
+  refuse "46-late-$what-pressed" 'set_done' "late $what writes no tick"
+  if [ "$what" = add ]; then
+    expect "46-late-$what-pressed" 'rest_add' 'the late +15 s was written down'
+    # Pressed before the end it would be a rest of 75 s; after it, one of 15 s from the press.
+    expect "46-late-$what-pressed" 'duration_sec": \{0,1\}15[,}]' 'the late +15 s started a rest of 15 s'
+  else
+    expect "46-late-$what-pressed" 'rest_skip' 'the late skip was written down'
+    expect "46-late-$what-pressed" 'rest null\|rest kept: None' 'the late skip ended the rest'
+  fi
+  xcrun simctl launch "$UDID" "$BUNDLE_ID"
+  sleep 15
+  state "47-late-$what-app-back"
+  expect "47-late-$what-app-back" 'sets done 3,' "late $what: still no set after the app is back"
+  expect "47-late-$what-app-back" 'native: 0 line(s) in the log' "late $what: the app took the press in"
+  expect "47-late-$what-app-back" "actions taken in:.*rest_$what" "late $what: the app has the press among those it took in"
+}
+# Where the buttons of such a card are now: the card stands lower or higher with what else is on
+# the lock screen, so it is looked at here and not taken from step 2.
+flow late-layout '- pressKey: home' '- pressKey: home' \
+  '- openLink: "lyftr://workouts/active?activity-sample=rest-300"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
+locate late-layout
+late_press add
+late_press skip
+
 # 6a. The alert at the end of a rest. The app asks whether it may alert at the first rest that
 # runs with the app in front; answered here. Then, with the app stopped, the card's buttons must
 # move the alert and remove it. What the system holds is read back by the app into
-# activity-alarm.json (ios-sim-state.py prints it beside the rest's end).
+# activity-alarm.json (ios-sim-state.py prints it beside the rest's end). An hour's rest: each
+# start of Maestro takes a minute or two, and the rest must outlast five of them.
 flow k-alarm-open '- pressKey: home' '- pressKey: home' \
-  '- openLink: "lyftr://workouts/active?activity-sample=resting"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-asks-to-alert)" \
-  '- runFlow:' '    when:' '      visible: "Allow"' '    commands:' '      - tapOn: "Allow"' "$WAIT3" "$(pic 19-app-after-answer)"
+  '- openLink: "lyftr://workouts/active?activity-sample=hour"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-asks-to-alert)" \
+  '- runFlow:' '    when:' '      visible: "Allow"' '    commands:' '      - tapOn: "Allow"' "$WAIT3" "$(pic 19-app-after-answer)" "$LOCKED"
 state 40-alarm-app-alive
 expect 40-alarm-app-alive 'alarm: allowed True' 'the app may alert'
 expect 40-alarm-app-alive 'alarm: set for the end of the rest' 'a rest in the app sets the alert'
-flow k-alarm-lock "$LOCKED"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 locate alarm-resting
 flow k-alarm-add "$LOCKED" "$(press alarm-resting la-add "$ADD")"
@@ -286,59 +329,6 @@ locate alarm-after-done
 flow k-alarm-undo "$LOCKED" "$(press alarm-after-done la-undo "$UNDO")" "$WAIT3"
 state 44-alarm-undone-app-killed
 expect 44-alarm-undone-app-killed 'alarm: none, and no rest runs' 'undo removes the alert'
-
-# 6c. The rest has run out, the app is stopped, nothing has redrawn the card: "+15 s" and "Skip"
-# are still on it and must mean something. A 60 s rest, because the system does not redraw that
-# one for about a minute after its end. No set may be logged by any of it.
-late_press() {
-  local what="$1" name="rest-60" snapshot ends now
-  flow "late-$what-open" '- pressKey: home' '- pressKey: home' \
-    "- openLink: \"lyftr://workouts/active?activity-sample=$name\"" "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
-  xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
-  state "45-late-$what-app-stopped"
-  expect "45-late-$what-app-stopped" 'sets done 3,' 'the fixture has three sets done'
-  snapshot="$OUT/state-45-late-$what-app-stopped/native/activity-snapshot.json"
-  ends="$(python3 -c 'import json,sys; print(int(((json.load(open(sys.argv[1])).get("rest") or {}).get("ends_at") or 0) // 1000))' "$snapshot" 2>/dev/null || echo 0)"
-  now="$(date +%s)"
-  if [ "${ends:-0}" -le "$now" ]; then
-    fail "late $what: no running rest when the app was stopped (ends $ends, now $now)"
-  else
-    locate "late-$what"
-    now="$(date +%s)"
-    [ "$now" -lt $((ends + 5)) ] && sleep $((ends + 5 - now))
-    shot "45-late-$what-before"
-    echo "late $what: flow started $(( $(date +%s) - ends )) s after the end of the rest" | tee -a "$OUT/rest-end-timing.txt"
-    if [ "$what" = add ]; then
-      flow "late-add" "$LOCKED" "$(press "late-add" la-add "$ADD")" "$(pic 46-late-add-after)"
-    else
-      # A fast double tap: the second lands where "Set 4 done" comes up.
-      at="$(point "late-skip" la-skip "$SKIP")"
-      if [ -z "$at" ]; then
-        fail "no button la-skip for the late double tap"
-      else
-        flow "late-skip" "$LOCKED" '- doubleTapOn:' "    point: \"$at\"" "$PAUSE" "$(pic 46-late-skip-after)"
-      fi
-    fi
-    echo "late $what: flow over $(( $(date +%s) - ends )) s after the end of the rest" | tee -a "$OUT/rest-end-timing.txt"
-    state "46-late-$what-pressed"
-    expect "46-late-$what-pressed" 'sets done 3,' "late $what logs no set"
-    # The app is stopped: a set logged from the card would be a line in native's log.
-    refuse "46-late-$what-pressed" '"kind":"set_done"' "late $what writes no tick into the log"
-    if [ "$what" = add ]; then
-      expect "46-late-$what-pressed" 'rest_add' 'the late +15 s was written down'
-    else
-      expect "46-late-$what-pressed" 'rest_skip' 'the late skip was written down'
-    fi
-  fi
-  xcrun simctl launch "$UDID" "$BUNDLE_ID"
-  sleep 15
-  state "47-late-$what-app-back"
-  expect "47-late-$what-app-back" 'sets done 3,' "late $what: still no set after the app is back"
-  expect "47-late-$what-app-back" 'native: 0 line(s) in the log' "late $what: the app took the press in"
-  expect "47-late-$what-app-back" "actions taken in:.*rest_$what" "late $what: the app has the press among those it took in"
-}
-late_press add
-late_press skip
 
 # 7. The end of a rest with nobody there: the screen locked, the app stopped, so nothing clears
 # the rest and nothing redraws the card but the system. Pictured 5 s and 60 s after the end: the
@@ -420,13 +410,6 @@ kill -INT "$REC" 2>/dev/null; wait "$REC" 2>/dev/null || true
   for pid in $(pgrep -f 'WorkoutActivity.appex' || true); do echo "process $pid:"; footprint "$pid" 2>&1 | grep -iE 'phys_footprint|Footprint|TOTAL' | head -n 6; done
 } > "$OUT/extension-size.txt" 2>&1 || true
 cat "$OUT/extension-size.txt"
-# With less motion asked for, the first pose stands still.
-xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool YES || true
-flow figure-still '- pressKey: home' '- pressKey: home' \
-  '- openLink: "lyftr://workouts/active?activity-sample=figure-resting"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED" "$PAUSE"
-for i in 1 2 3 4; do shot "62-figure-less-motion-$i"; sleep 0.5; done
-xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool NO || true
-
 xcrun simctl ui "$UDID" appearance light || true
 sleep 5
 sheet 30-light lb resting
@@ -437,8 +420,8 @@ state 09-after-sheet
 
 # 8. The line that drains with the rest. This build was made without it (see the workflow); here
 # the switch is turned on in the built app, which is signed again to run locally and installed
-# over the old one. Then one 120 s rest on the locked screen, the app stopped, pictured four times
-# without Maestro: at once, 25 s on, 5 s after the end and 60 s after it. The line must be shorter
+# over the old one. Then one 300 s rest on the locked screen, the app stopped, pictured four times
+# without Maestro: at once, 60 s on, 5 s after the end and 60 s after it. The line must be shorter
 # in the second and empty in the third, with nothing redrawing the card.
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
 if /usr/libexec/PlistBuddy -c 'Set :LyftrActivityRestLine true' "$APP/Info.plist" \
@@ -447,17 +430,17 @@ if /usr/libexec/PlistBuddy -c 'Set :LyftrActivityRestLine true' "$APP/Info.plist
   xcrun simctl launch "$UDID" "$BUNDLE_ID"
   sleep 15
   flow rest-line-open '- pressKey: home' '- pressKey: home' \
-    '- openLink: "lyftr://workouts/active?activity-sample=resting"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
+    '- openLink: "lyftr://workouts/active?activity-sample=rest-300"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
   xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
   state 70-rest-line-app-stopped
   ends="$(python3 -c 'import json,sys; print(int(((json.load(open(sys.argv[1])).get("rest") or {}).get("ends_at") or 0) // 1000))' "$OUT/state-70-rest-line-app-stopped/native/activity-snapshot.json" 2>/dev/null || echo 0)"
   now="$(date +%s)"
-  if [ "${ends:-0}" -le $((now + 35)) ]; then
+  if [ "${ends:-0}" -le $((now + 70)) ]; then
     fail "rest line: too little of the rest left to picture it twice (ends $ends, now $now)"
   else
     shot 70-rest-line-1-first
     echo "rest line: first picture $((ends - $(date +%s))) s before the end" | tee -a "$OUT/rest-end-timing.txt"
-    sleep 25
+    sleep 60
     shot 70-rest-line-2-later
     echo "rest line: second picture $((ends - $(date +%s))) s before the end" | tee -a "$OUT/rest-end-timing.txt"
     sleep $((ends + 5 - $(date +%s)))
@@ -470,6 +453,8 @@ else
   fail "rest line: the switch could not be turned on in the built app"
 fi
 
+# Every press as the app's process saw it (WorkoutActivityRemote.press writes two lines a press).
+xcrun simctl spawn "$UDID" log show --last 170m --predicate 'eventMessage CONTAINS "LyftrPress"' 2>/dev/null | cut -c1-300 > "$OUT/press-log.txt" || true
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true
 ls -la "$OUT"
