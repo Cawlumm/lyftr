@@ -178,11 +178,19 @@ rest), so a green run means the presses happened; `failures.txt` in the artefact
 system (the stale date), and that redraw can come late. Measured in the simulator with the app
 stopped: after a 60 s rest the card turned between 64 s and 166 s after the end, after a 90 s
 rest between 5 s and 61 s, after a 180 s rest within 7 s. That fits a floor of about two minutes
-from the activity's start before the system redraws; it is not proven. So the card must be true without the redraw: the clock is `Text(end, style: .timer)`,
-which counts down to the end and then up from it and never stands on 0:00, and the line under the
-name says when the rest ends ("Rest until 2:24"), which is as true after the end as before. When
+from the activity's start before the system redraws; it is not proven. So the card must be true without the redraw: the clock is
+`Text(timerInterval: …end, countsDown: true)`, which counts down to the end and stands on 0:00
+there (the open `style: .timer` went on upwards, and "0:18" in the rest's colour read as time
+left), and the line under the name says when the rest ends ("Rest until 2:24"), which is as true
+after the end as before. When
 the redraw comes the card turns to "Rest over". A thin line under the clock drains with the rest
 (`ProgressView(timerInterval:)`, moved by the system) and is empty at its end.
+
+**The unit.** Native formats nothing, but it keeps the unit the card was written in
+(`weight_unit` in the snapshot). A press can start the app's process with nobody looking; that
+start reads the workout from the phone at once and the settings later, or never with no network.
+Until the account's own unit is known it writes the card in the unit the card had
+(`unitToShow`, `shownUnit()` of the module), never in the default one.
 
 Until that redraw "+15 s" and "Skip" are still on the card, so they mean something after the end
 too: "Skip" ends the rest, "+15 s" starts a rest of 15 s from the press (`restAfterPress` in

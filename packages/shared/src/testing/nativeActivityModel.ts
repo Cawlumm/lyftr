@@ -64,6 +64,7 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
     readActions: async () => [...log],
     publish: async (next: ActivitySnapshot, ackedSeq: number) => model.publishNow(next, ackedSeq),
     end: async () => model.endNow(),
+    shownUnit: async () => snapshot?.weight_unit ?? '',
   }
   return model satisfies ActivityNative
 }

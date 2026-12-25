@@ -3,7 +3,7 @@ import type { ActiveSession, ActiveSessionExercise, ActiveSessionSet } from '../
 import { createMemoryStorage } from '../testing/memoryStorage'
 import { createNativeActivityModel } from '../testing/nativeActivityModel'
 import { createActivitySync } from '../utils/activitySync'
-import { projectSnapshot, snapshotFormat } from '../utils/activitySnapshot'
+import { projectSnapshot, snapshotFormat, unitToShow } from '../utils/activitySnapshot'
 import { remoteActionId, restAfterSet, type RemoteAction } from '../utils/remoteActions'
 
 const aSet = (over: Partial<ActiveSessionSet> = {}): ActiveSessionSet => ({
@@ -394,5 +394,59 @@ describe('property: taps in the app and outside it, in any order', () => {
       const liveRest = runningRestOf(store())
       expect(keptRest).toEqual(liveRest && (liveRest.ends_at ?? Infinity) > Date.now() ? liveRest : null)
     }
+  })
+})
+
+// A press on the lock screen can start the app's process with nobody looking: the session is read
+// from the phone at once, the settings later or, with no network, not at all.
+describe('the unit of the card through a start that does not know it', () => {
+  const formatFor = (known: boolean, own: string) => (kept: string) =>
+    snapshotFormat({ t, unit: unitToShow(known, own, kept), unitKnown: known, prefs })
+  const weighted = () => {
+    const ex = anExercise(1, 3)
+    return { ...ex, sets: ex.sets.map((s) => ({ ...s, target_weight: 220.5, target_reps: 5 })) }
+  }
+
+  it('redraws in the unit the card had, and in the account\'s own once that is read', async () => {
+    const storage = createMemoryStorage()
+    const native = createNativeActivityModel()
+    let useStore = createWorkoutSession(storage)
+    let glue = createActivitySync({ store: useStore, native, format: formatFor(true, 'kg') })
+    await useStore.getState().hydrate()
+    useStore.getState().startSession('Push', [weighted()])
+    await glue.sync()
+    const before = native.snapshot!
+    expect(before.weight_unit).toBe('kg')
+    expect(before.current?.face?.unit).toBe('kg')
+    glue.stop()
+
+    // The process is gone; a press starts a new one, whose settings store stands on its default.
+    useStore = createWorkoutSession(storage)
+    glue = createActivitySync({ store: useStore, native, format: formatFor(false, 'lbs') })
+    await useStore.getState().hydrate()
+    await glue.sync()
+    const headless = native.snapshot!
+    expect(headless.weight_unit).toBe('kg')
+    expect(headless.current?.face).toEqual(before.current?.face)
+    glue.stop()
+
+    // The settings arrive and say pounds: the account's own unit wins.
+    glue = createActivitySync({ store: useStore, native, format: formatFor(true, 'lbs') })
+    await glue.sync()
+    expect(native.snapshot!.weight_unit).toBe('lbs')
+    expect(native.snapshot!.current?.face?.unit).toBe('lbs')
+    glue.stop()
+  })
+
+  it('with no card and no unit known, writes none', async () => {
+    const native = createNativeActivityModel()
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const glue = createActivitySync({ store: useStore, native, format: formatFor(false, 'lbs') })
+    await useStore.getState().hydrate()
+    useStore.getState().startSession('Push', [weighted()])
+    await glue.sync()
+    expect(native.snapshot!.weight_unit).toBeUndefined()
+    expect(native.snapshot!.current?.face?.unit).not.toBe('lbs')
+    glue.stop()
   })
 })

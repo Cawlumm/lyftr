@@ -89,6 +89,9 @@ public struct ActivitySnapshot: Codable, Equatable, Sendable {
   /// Epoch ms the label speaks of; the card writes it as a time of day where the label says "{t}".
   public var stale_since: Int64?
   public var sets_done: String?
+  /// The unit the weights on the card are written in. Native formats nothing: it keeps this for
+  /// a start of the app that does not know the unit yet, so that start redraws in the same one.
+  public var weight_unit: String? = nil
 
   public var drawnSeq: Int { seq ?? 0 }
 }

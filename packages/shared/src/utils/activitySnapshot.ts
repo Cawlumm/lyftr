@@ -108,7 +108,14 @@ export interface ActivitySnapshot {
   stale_since?: number
   /** Sets done so far, as text. */
   sets_done?: string
+  /** The unit the weights on the card are written in. Absent while no unit is known. */
+  weight_unit?: string
 }
+
+// The unit a card is written in. The account's own once it is known; until then the one the card
+// last shown was written in, so a start that has not read the settings yet (a press on the lock
+// screen woke the app) never rewrites a card of kilograms in the default unit, or with none.
+export const unitToShow = (known: boolean, own: string, kept: string): string => (known ? own : kept)
 
 export interface SnapshotFormat {
   title: (ex: types.ActiveSessionExercise) => string
@@ -122,6 +129,8 @@ export interface SnapshotFormat {
   restAfter: (exercises: types.ActiveSessionExercise[], exIdx: number, setIdx: number) => number
   labels: SnapshotLabels
   restStepSec: number
+  /** The unit the weights are written in, '' for none. */
+  unit?: string
 }
 
 /** How many sets ahead the lock screen can go by itself. With `current` that is nine, well inside ActivityKit's 4 KB. */
@@ -235,6 +244,7 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
     rest_step_sec: format.restStepSec,
     labels: format.labels,
     ...(format.staleLabel && staleness(session, rest, format.staleLabel)),
+    ...(format.unit && { weight_unit: format.unit }),
   }
 }
 
@@ -390,6 +400,7 @@ export function snapshotFormat(opts: {
       sets_unit: t('workouts.activity.sets') as string,
     },
     restStepSec: REMOTE_REST_STEP_SEC,
+    unit,
   }
 }
 

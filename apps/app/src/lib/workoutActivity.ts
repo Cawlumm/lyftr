@@ -1,6 +1,6 @@
 import { AppState } from 'react-native'
 import { i18n, unitKnown, type RemoteAction } from '@lyftr/shared'
-import { createActivitySync, snapshotFormat, type ActivityNative } from '@lyftr/shared/src/activity'
+import { createActivitySync, snapshotFormat, unitToShow, type ActivityNative } from '@lyftr/shared/src/activity'
 import { WorkoutActivity } from '../../modules/workout-activity'
 import { useSettingsStore, useWorkoutSession } from './lyftr'
 
@@ -23,14 +23,15 @@ export function startWorkoutActivity(): (() => void) | null {
       if (await module.publish(JSON.stringify(snapshot), ackedSeq)) void glue.sync()
     },
     end: () => module.end(),
+    shownUnit: () => module.shownUnit(),
   }
   const glue = createActivitySync({
     store: useWorkoutSession,
     native,
-    format: () => {
+    format: (kept) => {
       const settings = useSettingsStore.getState()
       const known = unitKnown(settings)
-      return snapshotFormat({ t: i18n.t.bind(i18n), unit: known ? settings.settings.weight_unit : '', unitKnown: known, prefs: settings.settings })
+      return snapshotFormat({ t: i18n.t.bind(i18n), unit: unitToShow(known, settings.settings.weight_unit, kept), unitKnown: known, prefs: settings.settings })
     },
     // Numbers being typed are shown together, a second later: nobody sees the lock screen meanwhile.
     settleMs: 1000,

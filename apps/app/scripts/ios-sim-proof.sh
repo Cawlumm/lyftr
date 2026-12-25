@@ -286,6 +286,7 @@ late_press() {
   sleep 15
   state "47-late-$what-app-back"
   expect "47-late-$what-app-back" 'sets done 3,' "late $what: still no set after the app is back"
+  refuse "47-late-$what-app-back" 'lbs' "late $what: the card is still in kilograms"
   expect "47-late-$what-app-back" 'native: 0 line(s) in the log' "late $what: the app took the press in"
   expect "47-late-$what-app-back" "actions taken in:.*rest_$what" "late $what: the app has the press among those it took in"
 }
@@ -313,6 +314,8 @@ locate alarm-resting
 flow k-alarm-add "$LOCKED" "$(press alarm-resting la-add "$ADD")"
 state 41-alarm-moved-app-killed
 expect 41-alarm-moved-app-killed 'rest_add' '+15 s, app killed'
+# The press started the app's process with nobody looking: the card stays in the workout's unit.
+refuse 41-alarm-moved-app-killed 'lbs' 'a workout in kilograms stays in kilograms after a press with the app stopped'
 expect 41-alarm-moved-app-killed 'alarm: set for the end of the rest' '+15 s moves the alert'
 before="$(grep 'pending' "$OUT/state-40-alarm-app-alive/summary.txt" 2>/dev/null)"
 after="$(grep 'pending' "$OUT/state-41-alarm-moved-app-killed/summary.txt" 2>/dev/null)"

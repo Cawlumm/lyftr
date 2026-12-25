@@ -10,6 +10,8 @@ export interface WorkoutActivityNative {
   /** Draw this ActivitySnapshot (JSON). Resolves true when a press came in meanwhile. */
   publish(snapshotJson: string, ackedSeq: number): Promise<boolean>
   end(): Promise<void>
+  /** The unit the card now shown was written in, '' for none or no card. */
+  shownUnit(): Promise<string>
   /** 'onRemoteAction': a button was pressed while JavaScript was running. */
   addListener(event: 'onRemoteAction', listener: () => void): { remove(): void }
 }

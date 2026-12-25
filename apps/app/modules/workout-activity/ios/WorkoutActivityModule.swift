@@ -52,6 +52,11 @@ public class WorkoutActivityModule: Module {
       return waiting
     }
 
+    // The unit of the card now shown, for a start that has not read the settings yet.
+    AsyncFunction("shownUnit") { () -> String in
+      await WorkoutActivityRemote.store.current()?.weight_unit ?? ""
+    }
+
     AsyncFunction("end") {
       await WorkoutActivityRemote.store.end()
     }

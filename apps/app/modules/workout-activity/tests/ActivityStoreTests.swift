@@ -278,6 +278,28 @@ struct ActivityStoreTests {
       check(next > seq + 1, "a workout brought back never reuses a count (\(next) after \(seq))")
     }
 
+    // 23. The unit the card was written in stays with the snapshot: through a press, a restart
+    // of the process and the file, and it goes with the workout.
+    do {
+      let dir = scratch(), clock = Clock()
+      let s = store(dir, clock, Drawn())
+      var first = published()
+      first.weight_unit = "kg"
+      await s.publish(first, ackedSeq: 0)
+      let seq = await s.current()!.drawnSeq
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: seq)
+      let afterPress = await s.current()?.weight_unit
+      check(afterPress == "kg", "23. a press keeps the card's unit")
+      let restarted = store(dir, clock, Drawn())
+      let afterRestart = await restarted.current()?.weight_unit
+      check(afterRestart == "kg", "23. a restart finds the card's unit")
+      let old = try! JSONDecoder().decode(ActivitySnapshot.self, from: JSONEncoder().encode(published()))
+      check(old.weight_unit == nil, "23. a snapshot without a unit reads as none")
+      await restarted.end()
+      let afterEnd = await restarted.current()?.weight_unit
+      check(afterEnd == nil, "23. an ended workout leaves no unit")
+    }
+
     print(tally.failures == 0 ? "all passed" : "\(tally.failures) failed")
     exit(tally.failures == 0 ? 0 : 1)
   }

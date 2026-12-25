@@ -85,6 +85,9 @@ export async function showActivityFixture(name: string): Promise<boolean> {
   if (!fixture) return false
   const unit = fixture.unit ?? 'kg'
   useSettingsStore.setState((state) => ({ settings: { ...state.settings, weight_unit: unit, rest_enabled: true } }))
+  // Saved as a person would save it, so that a later start of the app (a press on the card with
+  // the app stopped) reads the same unit and does not fall back to the account's older one.
+  if (useSettingsStore.getState().loaded) void useSettingsStore.getState().update({ weight_unit: unit }).catch(() => {})
   await i18n.changeLanguage(fixture.language ?? 'en')
   const store = useWorkoutSession
   store.getState().clearRest()
