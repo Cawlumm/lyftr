@@ -216,7 +216,9 @@ first one with Xcode 27 must be watched.
 One local notification, always under the name `lyftr.rest-end`, set for the end of the rest the
 native snapshot holds. The snapshot is the only clock: `RestAlarmRule.plan` (pure, tested on the
 runner) says what the phone should hold for a snapshot, and `RestAlarm.sync` makes it so. It is
-called from the one place that redraws the card (`WorkoutActivityRemote.store`), so the alert
+asked for from the one place that redraws the card (`WorkoutActivityRemote.store`) and not waited
+for there (`RestAlarm.follow`: in order, under a background task, after the press has returned;
+waited for inside the press it held the card's redraw back by many seconds), so the alert
 follows a press on the card with JavaScript asleep exactly as it follows the app: a tick sets it,
 "+15 s" moves it (the same name again replaces the one before), skip, undo, finishing and
 discarding remove it. Every call also takes a delivered alert off the screen. There is no timer

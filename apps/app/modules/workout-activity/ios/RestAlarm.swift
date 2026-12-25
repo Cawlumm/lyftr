@@ -8,6 +8,36 @@ import UserNotifications
 // shows no banner for it (the app sets no presentation), and the app has its own signal there.
 enum RestAlarm {
   private static let center = UNUserNotificationCenter.current()
+  private static let line = Line()
+
+  /// Asks for `sync` without waiting for it. A press must answer at once: with the alert set
+  /// inside the press, "+15 s" took more than 17 s to show on the card and the next press came
+  /// to nothing (simulator run 51681392615). The work is done in the order it was asked for,
+  /// and the system is asked to let the process finish it after the press has returned.
+  static func follow(_ snapshot: ActivitySnapshot?, record: URL?) async {
+    await line.add(snapshot, record: record)
+  }
+
+  private actor Line {
+    private var last: Task<Void, Never>?
+
+    func add(_ snapshot: ActivitySnapshot?, record: URL?) {
+      let before = last
+      last = Task {
+        await before?.value
+        let started = Date()
+        let hold = await MainActor.run { UIApplication.shared.beginBackgroundTask(withName: "lyftr.rest-end") }
+        await RestAlarm.sync(snapshot, record: record)
+        NSLog("LyftrPress alert synced after %d ms", Int(Date().timeIntervalSince(started) * 1000))
+        await MainActor.run { UIApplication.shared.endBackgroundTask(hold) }
+      }
+    }
+
+    func settled() async { await last?.value }
+  }
+
+  /// Everything asked for so far is done.
+  static func settled() async { await line.settled() }
 
   /// Makes the phone hold what the snapshot asks for. Whatever was delivered before is taken
   /// off the screen: a press or the app itself has answered it.

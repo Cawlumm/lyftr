@@ -22,8 +22,9 @@ public enum WorkoutActivityRemote {
     await WorkoutActivityRemote.syncAlarm(snapshot)
   }
 
+  // Not waited for: the press returns, the alert follows in its own line (RestAlarm.follow).
   static func syncAlarm(_ snapshot: ActivitySnapshot?) async {
-    await RestAlarm.sync(snapshot, record: directory.appendingPathComponent("activity-alarm.json"))
+    await RestAlarm.follow(snapshot, record: directory.appendingPathComponent("activity-alarm.json"))
   }
 
   static let movingFigure = Bundle.main.object(forInfoDictionaryKey: "LyftrActivityMovingFigure") as? Bool ?? false
