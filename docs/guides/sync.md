@@ -29,11 +29,11 @@ A document is a JSON object with `uid` (up to 64 characters), `edited_at` in the
 ## What the server must hold to
 
 - **`phonesync.Store` is all that may depend on a database.** `contract_test.go` says what each side must do and runs against all of them. A new side is added to `eachStore` first.
-- **A tidy never gives a document a lower number than it had.** A phone reads on from the number it has seen; a document moved below that would never reach it. Nor does a tidy touch the newest few parcels: the answer to a push leaves out that push's own parcel.
+- **A tidy never gives a document a lower number than it had.** A phone reads on from the number it has seen; a document moved below that would never reach it. The answer to a push leaves out that push's own parcel, so it looks once more whether a tidy has moved something into it (`answer`).
 - A tidy keeps both of two versions made in the same moment. Which one stands is the phones' rule and is not repeated on the server.
 - Documents are stored as the text they came as. Encoding them again would change what phones compare.
 - `words.txt` is part of the stored format. Never edit it; a new list gets a new number.
-- Limits are on the text as well as on what is stored (`MaxText`, `pageText`): a megabyte of one letter squeezes to a kilobyte.
+- Limits are on the text and the number of documents as well as on what is stored (`MaxText`, `MaxDocs`, `pageText`): a megabyte of one letter squeezes to a kilobyte. An account makes one export at a time.
 - An edit more than 48 hours ahead is refused, or it would win until that day comes.
 - The demo account does not sync: strangers share it.
 - Deleting the account deletes its log (foreign keys). The JSON export has the last version of every document as `phone_documents`, the marks of deleted ones too.

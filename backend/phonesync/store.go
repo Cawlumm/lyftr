@@ -13,7 +13,7 @@ import (
 var (
 	// ErrNobody: the account went away while its request was being answered.
 	ErrNobody = errors.New("phonesync: no such account")
-	// ErrFull: the parcel would take the account past MaxStored or MaxText.
+	// ErrFull: the parcel would take the account past MaxStored, MaxText or MaxDocs.
 	ErrFull = errors.New("phonesync: account full")
 	// ErrUnreadable: a stored parcel cannot be opened.
 	ErrUnreadable = errors.New("phonesync: stored parcel unreadable")
@@ -26,6 +26,9 @@ const (
 	// there because a megabyte of one letter squeezes to a kilobyte.
 	MaxStored = 20 << 20
 	MaxText   = 64 << 20
+	// MaxDocs is how many documents, old versions included. A tidy and an export keep a few dozen
+	// bytes of each in memory. Eating five things a day for twenty years makes 36,500.
+	MaxDocs = 100_000
 )
 
 // Log is the state of an account's log. The zero Log is that of an account that never synced.
@@ -39,9 +42,10 @@ type Log struct {
 	Tidied int64
 }
 
-// Parcel is a list of documents, squeezed. Size is its length as text.
+// Parcel is a list of documents, squeezed. Docs is how many, and Size their length as text.
 type Parcel struct {
 	Seq  int64
+	Docs int
 	Size int
 	Body []byte
 }
@@ -56,8 +60,13 @@ type Store interface {
 	// Since lists parcels with after < Seq <= upTo, oldest first. It stops at limit parcels, or once
 	// it has text bytes of them, and always gives one if there is one.
 	Since(ctx context.Context, uid int64, after, upTo int64, limit, text int) ([]Parcel, error)
-	// Replace puts parcels in place of all those up to upTo, and sets Tidied to upTo.
-	Replace(ctx context.Context, uid int64, upTo int64, parcels []Parcel) error
+	// Replace puts parcels in place of all those up to upTo, and sets Tidied to upTo. It does nothing
+	// if Tidied is no longer was: another server has tidied the log since parcels was made from it,
+	// and putting a document back below where that one moved it would hide it from a phone. Whoever reads
+	// meanwhile, or after a failure half way, must find every document of parcels at the number it had
+	// or at the one it gets: a side that cannot do it all at once writes a parcel before it deletes
+	// those it was made from. Tidied is set no later than the first change can be seen.
+	Replace(ctx context.Context, uid, was, upTo int64, parcels []Parcel) error
 	// Renew gives the log a new epoch if it still has the one named, and starts it if there is none.
 	Renew(ctx context.Context, uid int64, was string) (Log, error)
 }

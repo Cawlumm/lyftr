@@ -14,6 +14,6 @@
 - **No answer tells whether an address has an account**, in words, status or time. The request only puts the address in a line; the lookup, the code and the mail happen in `RunMail` after everybody has had the same answer. Every refused code answers `400 RESET_CODE_INVALID` after `resetFloor`, for whatever reason: wrong, run out, tried too often, locked, or no account. A new reason gets the same answer.
 - A code is six digits, works for 15 minutes, once, and takes 5 tries. Wrong tries are counted per account over all its codes: 10 in an hour, then none works for an hour, which the person learns by mail and nobody else does (`stores/password_reset.go`; it survives a restart).
 - Only a keyed hash is stored. The hash holds the address and the password it was made for, so changing either voids the code without anybody having to delete it.
-- Requests: 3 at once and 3 an hour for an address, 10 at once and 20 an hour from one place, and `MAIL_DAILY_LIMIT` (200) messages a day for the whole server. These live in the process and start again with it.
+- Requests: at most 3 an hour for an address, 10 at once and 20 an hour from one place. Mail: at most 5 a day for an account and `MAIL_DAILY_LIMIT` (200) for the whole server. A dropped request is logged and still answered like the others. These live in the process and start again with it.
 - A reset ends every session and signs nobody in. The demo account gets no mail.
 - Logs name the user id, never the address or the code.

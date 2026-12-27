@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"net/textproto"
 	"strconv"
 	"strings"
 	"time"
@@ -39,21 +40,28 @@ const resetFloor = 300 * time.Millisecond
 type passwordReset struct {
 	mailer Mailer
 	line   chan string
-	// byEmail takes the address as typed, with or without an account: 3 at once, then 3 an hour.
+	// byEmail takes the address as typed, with or without an account: 2 at once and one more an hour,
+	// which is never more than 3 in an hour.
 	byEmail *middleware.Limiter
-	// daily is for the whole server, so that nobody can use it to send mail without end.
-	daily *middleware.Limiter
+	// byUser is the mail one account gets, at most 5 in a day, so that a few accounts cannot use up
+	// what daily, the limit of the whole server, leaves for everybody.
+	byUser *middleware.Limiter
+	daily  *middleware.Limiter
 }
 
 func newPasswordReset(c *config.Config) *passwordReset {
 	if c == nil || !c.Mail.Enabled() {
 		return nil
 	}
+	const day = 24 * time.Hour
+	// A bucket gives its burst and then what flows in, so each gets a half of the limit.
+	later := max(1, c.MailDailyLimit/2)
 	return &passwordReset{
 		mailer:  mail.NewSender(c.Mail),
 		line:    make(chan string, 100),
-		byEmail: middleware.NewLimiterEvery(20*time.Minute, 3, 10000),
-		daily:   middleware.NewLimiterEvery(24*time.Hour/time.Duration(c.MailDailyLimit), c.MailDailyLimit, 1),
+		byEmail: middleware.NewLimiterEvery(time.Hour, 2, 10000),
+		byUser:  middleware.NewLimiterEvery(day/2, 3, 10000),
+		daily:   middleware.NewLimiterEvery(day/time.Duration(later), max(1, c.MailDailyLimit-later), 1),
 	}
 }
 
@@ -75,10 +83,12 @@ func (h *Handler) ForgotPassword(c *gin.Context) {
 	}
 	select {
 	case h.reset.line <- req.Email:
-		utils.OK(c, gin.H{"requested": true})
 	default:
-		middleware.Reject(c, time.Minute)
+		// The same answer still: the line fills sooner while a mail is being sent, so anything else
+		// would tell that there was one to send.
+		log.Print("password reset: too many requests are waiting, one was dropped")
 	}
+	utils.OK(c, gin.H{"requested": true})
 }
 
 // ResetPassword answers POST /auth/password/reset: the code from the mail and a new password. It
@@ -176,6 +186,9 @@ func (h *Handler) sendCode(email string, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	if ok, _ := h.reset.byUser.Allow(strconv.FormatInt(user.ID, 10)); !ok {
+		return fmt.Errorf("not sent to user %d: they had 5 today", user.ID)
+	}
 	if ok, _ := h.reset.daily.Allow(""); !ok {
 		return fmt.Errorf("not sent to user %d: MAIL_DAILY_LIMIT is reached", user.ID)
 	}
@@ -202,6 +215,11 @@ If it was you, wait an hour and ask again. If it was not, do nothing: your passw
 	}
 	// To the address as stored, never as typed.
 	if err := h.reset.mailer.Send(user.Email, "Set a new Lyftr password", body); err != nil {
+		// A mail server's sentence often repeats the address, which does not belong in the log.
+		var answer *textproto.Error
+		if errors.As(err, &answer) {
+			return fmt.Errorf("to user %d: the mail server answered %d", user.ID, answer.Code)
+		}
 		return fmt.Errorf("to user %d: %w", user.ID, err)
 	}
 	return nil

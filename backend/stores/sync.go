@@ -22,16 +22,16 @@ const newEpoch = `lower(hex(randomblob(8)))`
 
 type syncRow struct {
 	phonesync.Log
-	bytes, text int64
-	push        string
+	bytes, text, docs int64
+	push              string
 }
 
 func readSyncRow(q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }, ctx context.Context, uid int64) (syncRow, error) {
 	var r syncRow
-	err := q.QueryRowContext(ctx, `SELECT epoch, seq, tidied, bytes, text, last_push FROM sync_logs WHERE user_id = ?`, uid).
-		Scan(&r.Epoch, &r.Seq, &r.Tidied, &r.bytes, &r.text, &r.push)
+	err := q.QueryRowContext(ctx, `SELECT epoch, seq, tidied, bytes, text, docs, last_push FROM sync_logs WHERE user_id = ?`, uid).
+		Scan(&r.Epoch, &r.Seq, &r.Tidied, &r.bytes, &r.text, &r.docs, &r.push)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
@@ -68,16 +68,16 @@ func (s *SyncStore) Append(ctx context.Context, uid int64, push string, p phones
 		if r.push == push {
 			return nil
 		}
-		bytes, text := r.bytes+int64(len(p.Body)), r.text+int64(p.Size)
-		if bytes > phonesync.MaxStored || text > phonesync.MaxText {
+		bytes, text, docs := r.bytes+int64(len(p.Body)), r.text+int64(p.Size), r.docs+int64(p.Docs)
+		if bytes > phonesync.MaxStored || text > phonesync.MaxText || docs > phonesync.MaxDocs {
 			return phonesync.ErrFull
 		}
 		log.Seq++
 		added = true
-		if _, err := tx.ExecContext(ctx, `INSERT INTO sync_parcels (user_id, seq, size, body) VALUES (?, ?, ?, ?)`, uid, log.Seq, p.Size, p.Body); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sync_parcels (user_id, seq, docs, size, body) VALUES (?, ?, ?, ?, ?)`, uid, log.Seq, p.Docs, p.Size, p.Body); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE sync_logs SET seq = ?, bytes = ?, text = ?, last_push = ? WHERE user_id = ?`, log.Seq, bytes, text, push, uid)
+		_, err = tx.ExecContext(ctx, `UPDATE sync_logs SET seq = ?, bytes = ?, text = ?, docs = ?, last_push = ? WHERE user_id = ?`, log.Seq, bytes, text, docs, push, uid)
 		return err
 	})
 	if err != nil {
@@ -87,7 +87,7 @@ func (s *SyncStore) Append(ctx context.Context, uid int64, push string, p phones
 }
 
 func (s *SyncStore) Since(ctx context.Context, uid int64, after, upTo int64, limit, text int) ([]phonesync.Parcel, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT seq, size, body FROM sync_parcels WHERE user_id = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?`, uid, after, upTo, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT seq, docs, size, body FROM sync_parcels WHERE user_id = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?`, uid, after, upTo, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (s *SyncStore) Since(ctx context.Context, uid int64, after, upTo int64, lim
 	var out []phonesync.Parcel
 	for text > 0 && rows.Next() {
 		var p phonesync.Parcel
-		if err := rows.Scan(&p.Seq, &p.Size, &p.Body); err != nil {
+		if err := rows.Scan(&p.Seq, &p.Docs, &p.Size, &p.Body); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -104,21 +104,25 @@ func (s *SyncStore) Since(ctx context.Context, uid int64, after, upTo int64, lim
 	return out, rows.Err()
 }
 
-func (s *SyncStore) Replace(ctx context.Context, uid int64, upTo int64, parcels []phonesync.Parcel) error {
+func (s *SyncStore) Replace(ctx context.Context, uid, was, upTo int64, parcels []phonesync.Parcel) error {
 	return inTxDo(s.db, func(tx *sql.Tx) error {
+		// The log may have been tidied, or the account deleted, since the parcels were read.
+		if r, err := readSyncRow(tx, ctx, uid); err != nil || r.Epoch == "" || r.Tidied != was {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_parcels WHERE user_id = ? AND seq <= ?`, uid, upTo); err != nil {
 			return err
 		}
-		// Only while the log is there: the account may have gone since its parcels were read.
 		for _, p := range parcels {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO sync_parcels (user_id, seq, size, body)
-				SELECT user_id, ?, ?, ? FROM sync_logs WHERE user_id = ?`, p.Seq, p.Size, p.Body, uid); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO sync_parcels (user_id, seq, docs, size, body)
+				VALUES (?, ?, ?, ?, ?)`, uid, p.Seq, p.Docs, p.Size, p.Body); err != nil {
 				return err
 			}
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE sync_logs SET tidied = ?2,
 			bytes = (SELECT COALESCE(SUM(LENGTH(body)), 0) FROM sync_parcels WHERE user_id = ?1),
-			text  = (SELECT COALESCE(SUM(size), 0) FROM sync_parcels WHERE user_id = ?1)
+			text  = (SELECT COALESCE(SUM(size), 0) FROM sync_parcels WHERE user_id = ?1),
+			docs  = (SELECT COALESCE(SUM(docs), 0) FROM sync_parcels WHERE user_id = ?1)
 			WHERE user_id = ?1`, uid, upTo)
 		return err
 	})

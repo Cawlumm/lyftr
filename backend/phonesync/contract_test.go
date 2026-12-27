@@ -40,7 +40,7 @@ func openSQLite(t *testing.T) *stores.SyncStore {
 }
 
 func parcel(text string) phonesync.Parcel {
-	return phonesync.Parcel{Size: len(text), Body: []byte(text)}
+	return phonesync.Parcel{Docs: 1, Size: len(text), Body: []byte(text)}
 }
 
 func numbers(ps []phonesync.Parcel) (out []int64) {
@@ -107,7 +107,7 @@ func TestContract(t *testing.T) {
 		}
 		all := since(0, 3, 10, 1000)
 		equal(t, "all", numbers(all), []int64{1, 2, 3})
-		if !bytes.Equal(all[2].Body, []byte("three")) || all[2].Size != 5 {
+		if !bytes.Equal(all[2].Body, []byte("three")) || all[2].Size != 5 || all[2].Docs != 1 {
 			t.Fatalf("third = %+v", all[2])
 		}
 		equal(t, "after is left out and upTo is in", numbers(since(1, 2, 10, 1000)), []int64{2})
@@ -118,11 +118,15 @@ func TestContract(t *testing.T) {
 
 		one := parcel("both")
 		one.Seq = 2
-		must(t, st.Replace(ctx, 1, 2, []phonesync.Parcel{one}))
+		must(t, st.Replace(ctx, 1, 0, 2, []phonesync.Parcel{one}))
 		equal(t, "after a replace", numbers(since(0, 9, 10, 1000)), []int64{2, 3})
 		if log, _ := st.Log(ctx, 1); log.Tidied != 2 || log.Seq != 3 || log.Epoch != first.Epoch {
 			t.Fatalf("after a replace = %+v", log)
 		}
+		late := parcel("made before the other")
+		late.Seq = 1
+		must(t, st.Replace(ctx, 1, 0, 3, []phonesync.Parcel{late}))
+		equal(t, "after a replace that came too late", numbers(since(0, 9, 10, 1000)), []int64{2, 3})
 
 		renewed, err := st.Renew(ctx, 1, first.Epoch)
 		if err != nil || renewed.Epoch == first.Epoch || renewed.Seq != 3 {
@@ -138,12 +142,12 @@ func TestContract(t *testing.T) {
 		if _, err := st.Renew(ctx, 99, ""); !errors.Is(err, phonesync.ErrNobody) {
 			t.Fatalf("renew for nobody = %v", err)
 		}
-		must(t, st.Replace(ctx, 99, 5, []phonesync.Parcel{one}))
+		must(t, st.Replace(ctx, 99, 0, 5, []phonesync.Parcel{one}))
 		if ps, err := st.Since(ctx, 99, 0, 9, 9, 9); err != nil || len(ps) != 0 {
 			t.Fatalf("a replace for nobody left %v %v", ps, err)
 		}
 
-		// Both ways to be full, and a replace makes room again.
+		// The ways to be full, and a replace makes room again.
 		var fill error
 		n := 0
 		for ; fill == nil && n < 100; n++ {
@@ -153,7 +157,7 @@ func TestContract(t *testing.T) {
 			t.Fatalf("past MaxStored = %v after %d", fill, n)
 		}
 		full, _ := st.Log(ctx, 2)
-		must(t, st.Replace(ctx, 2, full.Seq, nil))
+		must(t, st.Replace(ctx, 2, 0, full.Seq, nil))
 		if _, _, err := st.Append(ctx, 2, "airy", phonesync.Parcel{Size: phonesync.MaxText, Body: []byte("x")}); err != nil {
 			t.Fatal(err)
 		}
@@ -163,6 +167,14 @@ func TestContract(t *testing.T) {
 		}
 		if log, _ := st.Log(ctx, 2); log.Seq != full.Seq+1 {
 			t.Fatalf("a refused parcel took a number: %+v", log)
+		}
+		must(t, st.Replace(ctx, 2, full.Seq, full.Seq+1, nil))
+		crowd := phonesync.Parcel{Docs: phonesync.MaxDocs, Size: 10, Body: []byte("x")}
+		if _, _, err := st.Append(ctx, 2, "crowd", crowd); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := st.Append(ctx, 2, "one more", parcel("x")); !errors.Is(err, phonesync.ErrFull) {
+			t.Fatalf("past MaxDocs = %v", err)
 		}
 	})
 }
@@ -216,11 +228,11 @@ func (m *memory) Append(_ context.Context, uid int64, push string, p phonesync.P
 	if l.push == push {
 		return l.Log, false, nil
 	}
-	stored, text := len(p.Body), p.Size
+	stored, text, docs := len(p.Body), p.Size, p.Docs
 	for _, q := range l.parcels {
-		stored, text = stored+len(q.Body), text+q.Size
+		stored, text, docs = stored+len(q.Body), text+q.Size, docs+q.Docs
 	}
-	if stored > phonesync.MaxStored || text > phonesync.MaxText {
+	if stored > phonesync.MaxStored || text > phonesync.MaxText || docs > phonesync.MaxDocs {
 		return phonesync.Log{}, false, phonesync.ErrFull
 	}
 	l.Seq++
@@ -242,9 +254,9 @@ func (m *memory) Since(_ context.Context, uid int64, after, upTo int64, limit, t
 	return out, nil
 }
 
-func (m *memory) Replace(_ context.Context, uid int64, upTo int64, parcels []phonesync.Parcel) error {
+func (m *memory) Replace(_ context.Context, uid, was, upTo int64, parcels []phonesync.Parcel) error {
 	defer m.lock()()
-	if l := m.logs[uid]; l != nil {
+	if l := m.logs[uid]; l != nil && l.Tidied == was {
 		now := append([]phonesync.Parcel{}, parcels...)
 		for _, p := range l.parcels {
 			if p.Seq > upTo {

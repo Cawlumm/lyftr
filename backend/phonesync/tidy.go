@@ -21,16 +21,17 @@ func (s *Server) Tidy(ctx context.Context, uid int64) error {
 // which its last version came, and parcels are put together under the highest number among them.
 //
 // It reads the log twice rather than hold it in memory. A push that arrives meanwhile has a higher
-// number than upTo and is not touched, as the newest few are not (tidyLeaves).
+// number than upTo and is not touched. When two servers tidy one log at the same
+// time, only the first to finish changes it (Replace).
 func (s *Server) tidy(ctx context.Context, uid int64) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tidyTime)
 	defer cancel()
 	log, err := s.store.Log(ctx, uid)
-	upTo := log.Seq - tidyLeaves
-	if err != nil || upTo <= 0 {
+	upTo := log.Seq
+	if err != nil || upTo == log.Tidied {
 		return err
 	}
-	last, err := s.newest(ctx, uid, log.Seq)
+	last, err := s.newest(ctx, uid, upTo)
 	if err != nil {
 		return err
 	}
@@ -40,7 +41,7 @@ func (s *Server) tidy(ctx context.Context, uid int64) error {
 	var top int64
 	flush := func() {
 		if len(kept) > 0 {
-			p := squeeze(list(kept))
+			p := squeeze(kept)
 			p.Seq = top
 			out = append(out, p)
 			kept, size = nil, 0
@@ -60,7 +61,7 @@ func (s *Server) tidy(ctx context.Context, uid int64) error {
 		return err
 	}
 	flush()
-	return s.store.Replace(ctx, uid, upTo, out)
+	return s.store.Replace(ctx, uid, log.Tidied, upTo, out)
 }
 
 // Current gives the last version of every document the account's phones have sent, deletions too. Two

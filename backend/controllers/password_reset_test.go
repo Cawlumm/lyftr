@@ -3,7 +3,8 @@ package controllers
 import (
 	"context"
 	"errors"
-	"net/http"
+	"fmt"
+	"net/textproto"
 	"regexp"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
 	"github.com/Cawlumm/lyftr-backend/mail"
+	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 )
 
@@ -130,8 +132,8 @@ func TestNoAnswerTellsWhetherAnAddressHasAnAccount(t *testing.T) {
 			t.Fatalf("asked: %d %s, without an account %d %s", c1, b1, c2, b2)
 		}
 	}
-	if len(box.sent) != 3 {
-		t.Fatalf("%d mails, want 3 and none to an address without an account", len(box.sent))
+	if len(box.sent) != 2 {
+		t.Fatalf("%d mails, want 2 and none to an address without an account", len(box.sent))
 	}
 	for n := range 12 { // through the five tries of a code and on
 		start := time.Now()
@@ -300,7 +302,7 @@ func TestTheDemoAccountCannotBeReset(t *testing.T) {
 
 func TestMailHasADailyLimit(t *testing.T) {
 	box := setupReset(t)
-	config.C.MailDailyLimit = 2
+	config.C.MailDailyLimit = 4 // half of it at once, half over the day
 	th = NewHandler(th.s)
 	th.reset.mailer = box
 	ask(t, "person@example.com", time.Now())
@@ -341,14 +343,58 @@ func TestRunMailGoesOnAfterAFailureAndStops(t *testing.T) {
 	<-done
 }
 
-func TestALineThatIsFullSaysSo(t *testing.T) {
+// The line fills sooner while there is a mail to send, so an answer that says it is full would tell
+// that there was one.
+func TestALineThatIsFullIsNotToldToAnybody(t *testing.T) {
 	setupReset(t)
+	_, usual := ask(t, "nobody@example.com", time.Now())
 	for len(th.reset.line) < cap(th.reset.line) {
 		th.reset.line <- "x@example.com"
 	}
 	c, w := newContext(0, "POST", "/x", map[string]string{"email": "person@example.com"})
 	th.ForgotPassword(c)
-	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
-		t.Fatal(w.Code)
+	if w.Code != 200 || w.Body.String() != usual {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestAnAccountGetsFewMailsADay(t *testing.T) {
+	box := setupReset(t)
+	for range 10 {
+		_ = th.sendCode("person@example.com", time.Now())
+	}
+	if n := len(box.sent); n < 2 || n > 5 {
+		t.Fatalf("%d mails at once", n)
+	}
+}
+
+func TestAMailServersAnswerIsNotLogged(t *testing.T) {
+	box := setupReset(t)
+	box.fail = fmt.Errorf("rcpt: %w", &textproto.Error{Code: 550, Msg: "<person@example.com>: rejected"})
+	err := th.sendCode("person@example.com", time.Now())
+	if err == nil || strings.Contains(err.Error(), "@") || !strings.Contains(err.Error(), "550") {
+		t.Fatal(err)
+	}
+}
+
+func TestAPasswordChangedWhileACodeIsTriedStands(t *testing.T) {
+	box := setupReset(t)
+	ask(t, "person@example.com", time.Now())
+	was, err := th.s.User.GetByID(7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := th.s.Reset.Try(7, time.Now())
+	if err != nil || box.code() == "" {
+		t.Fatal(err)
+	}
+	if _, err := db.DB.Exec(`UPDATE users SET password_hash = 'changed'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := th.s.Reset.Complete(7, stored, was.Password, "from the code"); !errors.Is(err, stores.ErrNoReset) {
+		t.Fatal(err)
+	}
+	if u, _ := th.s.User.GetByID(7); u.Password != "changed" {
+		t.Fatal(u.Password)
 	}
 }

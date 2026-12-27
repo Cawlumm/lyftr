@@ -29,6 +29,7 @@ type Handler struct {
 	// the largest account fits, a phone stuck in a loop does not.
 	syncByUser *middleware.Limiter
 	sync       *phonesync.Server
+	exports    exports
 	// reset is nil on a server that sends no mail.
 	reset *passwordReset
 }

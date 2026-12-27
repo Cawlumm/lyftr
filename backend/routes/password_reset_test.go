@@ -29,15 +29,15 @@ func TestPasswordResetIsLimitedPerAddress(t *testing.T) {
 	forgot := func(ip, email string) int {
 		return a.raw("POST", "/api/v1/auth/password/forgot", ip+":1", nil, `{"email":"`+email+`"}`).Code
 	}
-	for n := range 3 {
+	for n := range 2 {
 		if code := forgot("203.0.113.1", "a@example.com"); code != 200 {
 			t.Fatalf("request %d = %d", n, code)
 		}
 	}
 	if code := forgot("203.0.113.2", "A@example.com"); code != 429 {
-		t.Errorf("a fourth for one address, from elsewhere = %d", code)
+		t.Errorf("a third at once for one address, from elsewhere = %d", code)
 	}
-	for n := range 6 {
+	for n := range 7 {
 		forgot("203.0.113.1", string(rune('b'+n))+"@example.com")
 	}
 	if code := forgot("203.0.113.1", "z@example.com"); code != 200 {

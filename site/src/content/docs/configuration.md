@@ -19,7 +19,7 @@ All configuration lives in a `.env` file at the project root.
 | `PHONE_SYNC` | `false` | Lets the phones of one account keep each other in step through this server. No released app uses it yet. After restoring a backup, run `./lyftr-api sync-restored` once. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | unset | Optional. Your mail server, so that people can get a code by mail when they forget their password. `SMTP_FROM` is required with `SMTP_HOST`; the port is `587` unless set. See [below](#if-you-forget-your-password). |
 | `SMTP_SECURITY` | `starttls`, or `tls` on port 465 | How the connection to the mail server is protected. `none` is for a relay on your own network and takes no password. |
-| `MAIL_DAILY_LIMIT` | `200` | The most messages the server sends in a day. |
+| `MAIL_DAILY_LIMIT` | `200` | The most messages the server sends in a day. Half of them can go out at once, the rest spread over the day. |
 | `TRUSTED_PROXIES` | `172.28.0.10` (Compose); unset elsewhere | Proxy IPs/CIDRs whose `X-Forwarded-For` is believed for rate limiting. Set: exactly that list. Unset: loopback and private ranges (a startup warning in production). `none`: trust no forwarded header. See below. |
 | `DEMO_MODE` | `false` | Seeds the demo account and sample data. Leave off — its password is public. |
 | `OEDB_CATALOG_URLS` | GitHub Pages, then the raw catalog branch | Comma-separated copies of the open-exercise-db catalog, tried in order. Point it at a mirror to host your own; `off` imports nothing. See [Exercise Library](../exercise-library/). |

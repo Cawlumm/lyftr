@@ -422,19 +422,23 @@ func TestRefusedDocuments(t *testing.T) {
 		doc   string
 		fault phonesync.Fault
 	}{
-		"next year":            {made("x", ahead(365*24*time.Hour)), phonesync.ClockAhead},
-		"three days ahead":     {made("x", ahead(72*time.Hour)), phonesync.ClockAhead},
-		"a day ahead":          {made("x", ahead(24*time.Hour)), 0},
-		"1970":                 {made("x", "1970-01-01T00:00:00.000Z"), 0},
-		"no moment":            {`{"uid":"x"}`, phonesync.Unreadable},
-		"another form of time": {made("x", "2026-01-01T00:00:00Z"), phonesync.Unreadable},
-		"no uid":               {made("", at(1)), phonesync.Unreadable},
-		"uid too long":         {made(strings.Repeat("u", 65), at(1)), phonesync.Unreadable},
-		"not an object":        {`[1]`, phonesync.Unreadable},
-		"null":                 {`null`, phonesync.Unreadable},
-		"uid is a number":      {`{"uid":1,"edited_at":"` + at(1) + `"}`, phonesync.Unreadable},
-		"broken text":          {`{"uid":"x","edited_at":"` + at(1) + "\",\"body\":\"\xff\"}", phonesync.Unreadable},
-		"too large":            {text("x", 1, false, strings.Repeat("a", 130<<10)), phonesync.TooLarge},
+		"next year":             {made("x", ahead(365*24*time.Hour)), phonesync.ClockAhead},
+		"three days ahead":      {made("x", ahead(72*time.Hour)), phonesync.ClockAhead},
+		"a day ahead":           {made("x", ahead(24*time.Hour)), 0},
+		"1970":                  {made("x", "1970-01-01T00:00:00.000Z"), 0},
+		"no moment":             {`{"uid":"x"}`, phonesync.Unreadable},
+		"another form of time":  {made("x", "2026-01-01T00:00:00Z"), phonesync.Unreadable},
+		"an hour of one digit":  {made("x", "2026-01-01T9:00:00.000Z"), phonesync.Unreadable},
+		"a decimal comma":       {made("x", "2026-01-01T09:00:00,000Z"), phonesync.Unreadable},
+		"another key as uid":    {`{"uid":"x","Uid":"y","edited_at":"` + at(1) + `"}`, phonesync.Unreadable},
+		"another key as moment": {`{"uid":"x","edited_at":"` + at(1) + `","EDITED_AT":"` + at(2) + `"}`, phonesync.Unreadable},
+		"no uid":                {made("", at(1)), phonesync.Unreadable},
+		"uid too long":          {made(strings.Repeat("u", 65), at(1)), phonesync.Unreadable},
+		"not an object":         {`[1]`, phonesync.Unreadable},
+		"null":                  {`null`, phonesync.Unreadable},
+		"uid is a number":       {`{"uid":1,"edited_at":"` + at(1) + `"}`, phonesync.Unreadable},
+		"broken text":           {`{"uid":"x","edited_at":"` + at(1) + "\",\"body\":\"\xff\"}", phonesync.Unreadable},
+		"too large":             {text("x", 1, false, strings.Repeat("a", 130<<10)), phonesync.TooLarge},
 	} {
 		before, _ := st.Log(context.Background(), 1)
 		good := json.RawMessage(text("good", 1, false, nil))
@@ -529,4 +533,104 @@ func TestATidyFollowsManyPushes(t *testing.T) {
 	if n := len(st.logs[1].parcels); n > 200 {
 		t.Fatalf("%d parcels of one document", n)
 	}
+}
+
+// between runs something once, just before the store is asked for a page or for a new epoch.
+type between struct {
+	phonesync.Store
+	since, renew func()
+}
+
+func once(fn *func()) {
+	if do := *fn; do != nil {
+		*fn = nil
+		do()
+	}
+}
+
+func (b *between) Since(ctx context.Context, uid, after, upTo int64, limit, text int) ([]phonesync.Parcel, error) {
+	once(&b.since)
+	return b.Store.Since(ctx, uid, after, upTo, limit, text)
+}
+
+func (b *between) Renew(ctx context.Context, uid int64, was string) (phonesync.Log, error) {
+	once(&b.renew)
+	return b.Store.Renew(ctx, uid, was)
+}
+
+// The answer to a push leaves out that push's parcel. A tidy before the answer is made may have moved
+// another phone's document into it.
+func TestATidyWhileAPushIsAnswered(t *testing.T) {
+	eachStore(t, func(t *testing.T, st phonesync.Store) {
+		gap := &between{Store: st}
+		s := phonesync.NewServer(gap)
+		a, b := newPhone(t, s), newPhone(t, s)
+		a.edit("a1", 1, 1)
+		a.visit(false)
+		b.edit("b1", 2, 2)
+		b.visit(false)
+		a.edit("a2", 3, 3)
+		tidied := false
+		gap.since = func() {
+			tidied = true
+			if err := s.Tidy(context.Background(), 1); err != nil {
+				t.Error(err)
+			}
+		}
+		a.visit(false)
+		if !tidied || a.docs["b1"] == "" {
+			t.Fatalf("tidied %t, a holds %v", tidied, a.docs)
+		}
+	})
+}
+
+// Another phone pushes just as one that is ahead makes the server renew the epoch.
+func TestAPushDuringARenewal(t *testing.T) {
+	eachStore(t, func(t *testing.T, st phonesync.Store) {
+		gap := &between{Store: st}
+		s := phonesync.NewServer(gap)
+		b := newPhone(t, s)
+		b.edit("b1", 1, 1)
+		b.visit(false)
+		log, err := st.Log(context.Background(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := newPhone(t, s)
+		a.epoch, a.seq = log.Epoch, 9
+		pushed := false
+		gap.renew = func() {
+			pushed = true
+			b.edit("b2", 2, 2)
+			b.visit(false)
+		}
+		a.visit(false)
+		a.visit(false)
+		if !pushed || a.docs["b2"] == "" {
+			t.Fatalf("pushed %t, a holds %v", pushed, a.docs)
+		}
+	})
+}
+
+// A tidy that fails is not tried again at every push, and the push itself is answered.
+func TestATidyThatFailsRests(t *testing.T) {
+	st := &failing{memory: newMemory()}
+	a := newPhone(t, phonesync.NewServer(st))
+	for n := range 230 {
+		a.edit("x", n, n)
+		a.visit(false)
+	}
+	if st.asked != 1 {
+		t.Fatalf("tried %d times", st.asked)
+	}
+}
+
+type failing struct {
+	*memory
+	asked int
+}
+
+func (f *failing) Replace(context.Context, int64, int64, int64, []phonesync.Parcel) error {
+	f.asked++
+	return errors.New("no")
 }

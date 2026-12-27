@@ -42,7 +42,7 @@ func seedAccount(t *testing.T, conn *sql.DB, email string, n int) int64 {
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
 	mustExec(t, conn, `INSERT INTO password_resets (user_id) VALUES (?)`, uid)
 	mustExec(t, conn, `INSERT INTO sync_logs (user_id, epoch, seq) VALUES (?, 'e', 1)`, uid)
-	mustExec(t, conn, `INSERT INTO sync_parcels (user_id, seq, size, body) VALUES (?, 1, 2, 'x')`, uid)
+	mustExec(t, conn, `INSERT INTO sync_parcels (user_id, seq, docs, size, body) VALUES (?, 1, 1, 2, 'x')`, uid)
 	p := mustExec(t, conn, `INSERT INTO programs (user_id, name) VALUES (?, 'p')`, uid)
 	d := mustExec(t, conn, `INSERT INTO program_days (program_id) VALUES (?)`, p)
 	pe := mustExec(t, conn, `INSERT INTO program_exercises (program_id, exercise_id, program_day_id) VALUES (?, ?, ?)`, p, ex, d)

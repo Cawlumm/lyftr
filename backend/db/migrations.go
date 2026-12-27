@@ -1594,8 +1594,8 @@ func programRemovalMigration() {
 }
 
 // phoneSyncMigration holds what an account's phones send each other (package phonesync): one row for
-// the state of the account's log, and its parcels. bytes and text are the parcels' sums, squeezed and
-// as text.
+// the state of the account's log, and its parcels. bytes, text and docs are the parcels' sums:
+// squeezed, as text, and in documents.
 func phoneSyncMigration() {
 	if _, err := DB.Exec(`
 		CREATE TABLE IF NOT EXISTS sync_logs (
@@ -1605,11 +1605,13 @@ func phoneSyncMigration() {
 		  tidied    INTEGER NOT NULL DEFAULT 0,
 		  bytes     INTEGER NOT NULL DEFAULT 0,
 		  text      INTEGER NOT NULL DEFAULT 0,
+		  docs      INTEGER NOT NULL DEFAULT 0,
 		  last_push TEXT    NOT NULL DEFAULT ''
 		);
 		CREATE TABLE IF NOT EXISTS sync_parcels (
 		  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 		  seq     INTEGER NOT NULL,
+		  docs    INTEGER NOT NULL,
 		  size    INTEGER NOT NULL,
 		  body    BLOB    NOT NULL,
 		  PRIMARY KEY (user_id, seq)

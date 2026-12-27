@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	stdlog "log"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -25,13 +26,11 @@ const (
 	// tidyEvery is how many pushes go by before the log is tidied, tidyText how much text a tidied
 	// parcel holds, and tidyTime how long it may take.
 	tidyEvery = 200
-	// tidyLeaves is how many of the newest parcels a tidy does not touch. An answer to a push leaves
-	// out the parcel that push made, so nobody else's documents may be moved into it meanwhile.
-	tidyLeaves = 5
-	tidyText   = 64 << 10
-	tidyTime   = 20 * time.Second
-	// fullTidyWait is how soon a full log is tidied again in the hope of room.
-	fullTidyWait = time.Hour
+	tidyText  = 64 << 10
+	tidyTime  = 20 * time.Second
+	// tidyRest is how long a log is left alone after a tidy that failed, or was made for room: without
+	// it an account that stays full would have its whole log rewritten at every push.
+	tidyRest = time.Hour
 )
 
 // Why a document was refused.
@@ -69,12 +68,12 @@ type Server struct {
 
 	tidying sync.Mutex // one at a time: a tidy may hold tens of megabytes
 	mu      sync.Mutex
-	full    map[int64]time.Time // when a full log was last tidied
+	resting map[int64]time.Time // since when, see tidyRest
 	now     func() time.Time
 }
 
 func NewServer(store Store) *Server {
-	return &Server{store: store, full: map[int64]time.Time{}, now: time.Now}
+	return &Server{store: store, resting: map[int64]time.Time{}, now: time.Now}
 }
 
 // head is all the server reads of a document.
@@ -114,9 +113,11 @@ func (s *Server) Visit(ctx context.Context, uid int64, v Visit) ([]byte, error) 
 	// A phone that knows a log, or a number, that this server does not has seen a later state of it:
 	// the server was put back from a backup.
 	if (v.Epoch == log.Epoch && v.After > held) || (v.Epoch != "" && log.Epoch == "") {
-		if log, err = s.store.Renew(ctx, uid, log.Epoch); err != nil {
+		renewed, err := s.store.Renew(ctx, uid, log.Epoch)
+		if err != nil {
 			return nil, err
 		}
+		log.Epoch = renewed.Epoch // not its Seq: another phone may have pushed since log was read
 	}
 	after := v.After
 	if v.Epoch != log.Epoch {
@@ -127,29 +128,49 @@ func (s *Server) Visit(ctx context.Context, uid int64, v Visit) ([]byte, error) 
 	return s.answer(ctx, uid, log, after, seen)
 }
 
+// editedForm is the one form phones write. It sorts as text, which is how phones compare it.
+const editedForm = "2006-01-02T15:04:05.000Z"
+
 func (s *Server) check(d json.RawMessage) error {
-	var h head
-	bad := func(f Fault) error {
-		if len(h.UID) > maxUID {
-			h.UID = ""
-		}
-		return &DocumentError{UID: h.UID, Fault: f}
-	}
-	if err := json.Unmarshal(d, &h); err != nil || h.UID == "" || len(h.UID) > maxUID || !utf8.Valid(d) {
+	h, ok := readHead(d)
+	bad := func(f Fault) error { return &DocumentError{UID: h.UID, Fault: f} }
+	if !ok || h.UID == "" || !utf8.Valid(d) {
 		return bad(Unreadable)
 	}
 	if len(d) > maxDocument {
 		return bad(TooLarge)
 	}
-	// The one form phones write. It sorts as text, which is how phones compare it.
-	t, err := time.Parse("2006-01-02T15:04:05.000Z", h.Edited)
-	if err != nil {
+	t, err := time.Parse(editedForm, h.Edited)
+	if err != nil || t.Format(editedForm) != h.Edited { // Parse also takes 9:04 and a decimal comma
 		return bad(Unreadable)
 	}
 	if t.Sub(s.now()) > maxAhead {
 		return bad(ClockAhead)
 	}
 	return nil
+}
+
+// readHead is strict where encoding/json is not: it would take "Uid" for "uid", and a tidy
+// would then drop one of two documents that are different ones to the phones.
+func readHead(d json.RawMessage) (h head, ok bool) {
+	var keys map[string]json.RawMessage
+	if json.Unmarshal(d, &keys) != nil {
+		return h, false
+	}
+	for k := range keys {
+		for _, name := range []string{"uid", "edited_at"} {
+			if k != name && strings.EqualFold(k, name) {
+				return h, false
+			}
+		}
+	}
+	if json.Unmarshal(d, &h) != nil {
+		return head{}, false
+	}
+	if len(h.UID) > maxUID {
+		return head{}, false
+	}
+	return h, true
 }
 
 func (s *Server) push(ctx context.Context, uid int64, v Visit) (Log, bool, error) {
@@ -161,17 +182,19 @@ func (s *Server) push(ctx context.Context, uid int64, v Visit) (Log, bool, error
 			return Log{}, false, ErrReadOnly
 		}
 	}
-	p := squeeze(list(v.Docs))
+	p := squeeze(v.Docs)
 	log, added, err := s.store.Append(ctx, uid, v.Push, p)
-	if errors.Is(err, ErrFull) && s.mayTidyFull(uid) {
+	if errors.Is(err, ErrFull) && !s.rests(uid) {
+		s.rest(uid)
 		if err := s.Tidy(ctx, uid); err != nil {
 			return Log{}, false, err
 		}
 		return s.store.Append(ctx, uid, v.Push, p)
 	}
-	if err == nil && added && log.Seq-log.Tidied >= tidyEvery && s.tidying.TryLock() {
-		// What was sent is stored already, so a failure here is not the phone's: the next push tries again.
+	if err == nil && added && log.Seq-log.Tidied >= tidyEvery && !s.rests(uid) && s.tidying.TryLock() {
+		// What was sent is stored already, so a failure here is not the phone's.
 		if err := s.tidy(ctx, uid); err != nil {
+			s.rest(uid)
 			stdlog.Printf("tidying the sync log of user %d: %v", uid, err)
 		}
 		s.tidying.Unlock()
@@ -179,21 +202,23 @@ func (s *Server) push(ctx context.Context, uid int64, v Visit) (Log, bool, error
 	return log, added, err
 }
 
-// mayTidyFull keeps an account that stays full from having its whole log rewritten at every push.
-func (s *Server) mayTidyFull(uid int64) bool {
+func (s *Server) rests(uid int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	since, ok := s.resting[uid]
+	return ok && s.now().Sub(since) < tidyRest
+}
+
+func (s *Server) rest(uid int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	for id, at := range s.full {
-		if now.Sub(at) >= fullTidyWait {
-			delete(s.full, id)
+	for id, since := range s.resting {
+		if now.Sub(since) >= tidyRest {
+			delete(s.resting, id)
 		}
 	}
-	if _, soon := s.full[uid]; soon {
-		return false
-	}
-	s.full[uid] = now
-	return true
+	s.resting[uid] = now
 }
 
 func (s *Server) answer(ctx context.Context, uid int64, log Log, after, seen int64) ([]byte, error) {
@@ -206,6 +231,16 @@ func (s *Server) answer(ctx context.Context, uid int64, log Log, after, seen int
 		}
 		if n := len(parcels); n > 0 && parcels[n-1].Seq < seen {
 			upTo, more = parcels[n-1].Seq, true
+		} else if seen < log.Seq {
+			// The parcel this push made is left out of the answer. If the log was tidied since, it may
+			// hold what this phone does not know, moved up from below: then the phone comes back for it.
+			now, err := s.store.Log(ctx, uid)
+			if err != nil {
+				return nil, err
+			}
+			if now.Tidied >= log.Seq {
+				upTo, more = seen, true
+			}
 		}
 	}
 	var out bytes.Buffer
@@ -220,18 +255,4 @@ func (s *Server) answer(ctx context.Context, uid int64, log Log, after, seen int
 	}
 	out.WriteString(`]}`)
 	return out.Bytes(), nil
-}
-
-// list joins documents as they were sent: encoding them again would rewrite characters, and phones
-// compare the text of two documents.
-func list(docs []json.RawMessage) []byte {
-	return append(append([]byte{'['}, bytes.Join(asBytes(docs), []byte{','})...), ']')
-}
-
-func asBytes(docs []json.RawMessage) [][]byte {
-	out := make([][]byte, len(docs))
-	for i, d := range docs {
-		out[i] = d
-	}
-	return out
 }

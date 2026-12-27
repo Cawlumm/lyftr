@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/flate"
 	_ "embed"
+	"encoding/json"
 	"io"
 	"sync"
 )
@@ -23,14 +24,15 @@ var (
 	inflaters = sync.Pool{New: func() any { return flate.NewReaderDict(bytes.NewReader(nil), words) }}
 )
 
-func squeeze(text []byte) Parcel {
+func squeeze(docs []json.RawMessage) Parcel {
+	text := list(docs)
 	out := bytes.NewBuffer([]byte{wordsNo})
 	w := deflaters.Get().(*flate.Writer)
 	w.Reset(out)
 	_, _ = w.Write(text) // a bytes.Buffer does not fail
 	_ = w.Close()
 	deflaters.Put(w)
-	return Parcel{Size: len(text), Body: out.Bytes()}
+	return Parcel{Docs: len(docs), Size: len(text), Body: out.Bytes()}
 }
 
 // expand writes the parcel's text to dst. It never writes more than the parcel says it holds.
@@ -48,4 +50,18 @@ func expand(dst *bytes.Buffer, p Parcel) error {
 		return ErrUnreadable
 	}
 	return nil
+}
+
+// list joins documents as they were sent: encoding them again would rewrite characters, and phones
+// compare the text of two documents.
+func list(docs []json.RawMessage) []byte {
+	return append(append([]byte{'['}, bytes.Join(asBytes(docs), []byte{','})...), ']')
+}
+
+func asBytes(docs []json.RawMessage) [][]byte {
+	out := make([][]byte, len(docs))
+	for i, d := range docs {
+		out[i] = d
+	}
+	return out
 }
