@@ -276,6 +276,7 @@ func alterMigrations() {
 	passwordResetMigration()
 	limitsMigration()
 	sessionMigration()
+	identityMigration()
 	workoutExercisesIndexMigration()
 }
 
@@ -1655,6 +1656,23 @@ func limitsMigration() {
 func sessionMigration() {
 	ensureColumn("refresh_tokens", "session", `ALTER TABLE refresh_tokens ADD COLUMN session TEXT`)
 	ensureIndex("idx_refresh_tokens_session", `CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session ON refresh_tokens(session)`)
+}
+
+// identityMigration holds which person at Apple or Google an account belongs to (accounts.Identity): one
+// for each provider, and no person has two accounts.
+func identityMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS social_identities (
+		  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  provider TEXT    NOT NULL,
+		  subject  TEXT    NOT NULL,
+		  email    TEXT    NOT NULL,
+		  added_at INTEGER NOT NULL,
+		  PRIMARY KEY (user_id, provider),
+		  UNIQUE (provider, subject)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create social_identities: %v", err)
+	}
 }
 
 // workoutExercisesIndexMigration indexes workout_exercises by exercise_id. Without it a read that

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/mail"
 	"github.com/Cawlumm/lyftr-backend/oedb"
+	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/joho/godotenv"
 )
 
@@ -66,6 +67,9 @@ type Config struct {
 	FirestoreProject string
 	// FirestoreDatabase is the database in it, which has another name after a restore.
 	FirestoreDatabase string
+
+	// Social is whether people can sign in with Apple or Google. Off by default.
+	Social social.Config
 
 	// Mail is the operator's mail server, for sending a code to somebody who lost their password. Unset
 	// means none, and the reset-password command is the way back in.
@@ -222,6 +226,10 @@ func Load() {
 		if err := checkPhonesOnly(C); err != nil {
 			log.Fatal(err)
 		}
+	}
+
+	if C.Social, err = social.Read(os.Getenv); err != nil {
+		log.Fatal(err)
 	}
 
 	if C.Mail, C.MailDailyLimit, err = readMail(os.Getenv); err != nil {

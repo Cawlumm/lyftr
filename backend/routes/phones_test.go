@@ -30,7 +30,7 @@ func TestAServerForPhonesOnlyHasTheseRoutes(t *testing.T) {
 		"GET /health", "GET /api/v1/info",
 		"POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/refresh", "POST /api/v1/auth/logout",
 		"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
-		"PUT /api/v1/me/password", "PUT /api/v1/me/email", "DELETE /api/v1/me", "DELETE /api/v1/me/sessions",
+		"PUT /api/v1/me/password", "PUT /api/v1/me/email", "DELETE /api/v1/me", "DELETE /api/v1/me/sessions", "GET /api/v1/me/sign-in",
 		"POST /api/v1/sync", "GET /api/v1/export",
 	} {
 		want[r] = true

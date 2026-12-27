@@ -31,6 +31,12 @@ services:
       - SMTP_FROM=${SMTP_FROM:-}
       - SMTP_SECURITY=${SMTP_SECURITY:-}
       - MAIL_DAILY_LIMIT=${MAIL_DAILY_LIMIT:-}
+      # Signing in with Apple or Google. Off when unset.
+      - GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS:-}
+      - APPLE_CLIENT_IDS=${APPLE_CLIENT_IDS:-}
+      - APPLE_TEAM_ID=${APPLE_TEAM_ID:-}
+      - APPLE_KEY_ID=${APPLE_KEY_ID:-}
+      - APPLE_PRIVATE_KEY=${APPLE_PRIVATE_KEY:-}
       - DEMO_MODE=${DEMO_MODE:-false}
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}
