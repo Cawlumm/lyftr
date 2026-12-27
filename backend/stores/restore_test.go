@@ -89,6 +89,8 @@ func sameDoc(t *testing.T, raw []byte) map[string]any {
 		}
 	}
 	strip(doc)
+	// What phones keep in step through a server is theirs to send again, not the file's to bring.
+	delete(doc, "phone_documents")
 	return doc
 }
 

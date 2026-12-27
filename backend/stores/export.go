@@ -2,6 +2,7 @@ package stores
 
 import (
 	"bufio"
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
 // ExportSchemaVersion is bumped when the JSON export changes in a way a reader of the
@@ -193,6 +195,7 @@ var ExportTableKeys = map[string]string{
 	"saved_foods":       "saved_foods",
 	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
+	"sync_parcels":      "phone_documents",
 
 	"exercise_tracking_overrides": "tracking_overrides",
 }
@@ -200,6 +203,8 @@ var ExportTableKeys = map[string]string{
 // ExportOmitted lists the tables the export leaves out, with why.
 var ExportOmitted = map[string]string{
 	"users":                      "the account itself: credentials and tokens stay on the server",
+	"sync_logs":                  "server bookkeeping: how far the account's phones are",
+	"password_resets":            "credentials, not data the account holds",
 	"refresh_tokens":             "credentials, not data the account holds",
 	"active_sessions":            "a workout in progress: a client-shaped draft that is saved as a workout when finished",
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
@@ -334,6 +339,13 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		},
 		func() error {
 			return d.array("own_foods", s.flatRows("own_foods", uid))
+		},
+		// What the account's phones hold and sent here, as they sent it: the last version of each
+		// document, and the mark of each one that was deleted.
+		func() error {
+			return d.array("phone_documents", func(emit func(any) error) error {
+				return phonesync.NewServer(NewSyncStore(s.db)).Current(context.Background(), uid, func(doc json.RawMessage) error { return emit(doc) })
+			})
 		},
 		d.close,
 	}

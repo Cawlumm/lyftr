@@ -52,6 +52,12 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"account_restore":        true,
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
+	if config.C.Mail.Enabled() {
+		info["password_reset"] = true
+	}
+	if config.C.PhoneSync {
+		info["phone_sync"] = true
+	}
 	if config.C.InviteCode != "" {
 		info["invite_required"] = true
 	}

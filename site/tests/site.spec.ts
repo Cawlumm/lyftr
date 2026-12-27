@@ -232,3 +232,13 @@ test('every link on every page answers, and so does every #anchor', async ({ pag
   }
   expect(broken).toEqual([]);
 });
+
+// The playful headline once pushed these words off the page, and with them the search results.
+test('the page still says what it is in the words people search for', async ({ page }) => {
+  await page.goto('/')
+  const words = ['self-hosted', 'workout tracker']
+  const description = (await page.locator('meta[name="description"]').getAttribute('content')) ?? ''
+  for (const text of [await page.title(), await page.locator('main, body').first().innerText()])
+    for (const word of words) expect(text.toLowerCase()).toContain(word)
+  for (const word of ['self-hosted', 'workout', 'nutrition', 'docker', 'open-source']) expect(description.toLowerCase()).toContain(word)
+})

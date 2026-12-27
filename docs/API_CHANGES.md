@@ -14,6 +14,21 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Password reset by mail (additive, off without a mail server)
+
+With `SMTP_HOST` set: `POST /auth/password/forgot` `{"email"}` answers `200 {"requested": true}` for every address, and `POST /auth/password/reset` `{"email", "code", "new_password"}` answers `200 {"reset": true}` or `400 RESET_CODE_INVALID`. Both answer `429` with `Retry-After` when asked too often. A reset ends every session. `GET /info`: `"password_reset": true`.
+
+## Sync between phones (additive, off by default)
+
+With `PHONE_SYNC=true`: `POST /api/v1/sync` (docs/guides/sync.md has the request, the answer and the rules), `"phone_sync": true` in `GET /info`, and `./lyftr-api sync-restored` to run after restoring a backup. The JSON export gains `phone_documents`, empty where nothing was synced.
+
+## Photo upload: a lower pixel limit and a busy answer
+
+`PUT /exercises/:id/photo` refuses a photo over 26 megapixels (was 40) with `413 PHOTO_TOO_LARGE`. The app resizes
+to 1600 px before sending, so only other clients can reach the limit. A progressive or CMYK JPEG or a 16-bit PNG,
+which take far more memory to decode, is refused over 13 megapixels, and a progressive CMYK JPEG over 6.5. One photo is decoded at a time; an upload
+that waits 10 seconds for its turn gets `503 PHOTO_BUSY` with `Retry-After` and can be sent again.
+
 ## Food search and barcode answer calories for kilojoule-only products (fix)
 
 `GET /food/search` and `GET /food/barcode/:code`: a product that gives its energy only in kilojoules now answers `calories` (kJ / 4.184, one decimal) where it answered `0`, and a figure the database holds as text no longer fails the whole answer with `INTERNAL_ERROR`. Shapes are unchanged.
@@ -286,7 +301,7 @@ New, all protected:
   (JPEG, PNG or WebP, decided by decoding, not by the part's `Content-Type`). `200` with the exercise. The route's
   body cap is 10 MB (the default is 1 MB). The server re-encodes to JPEG (quality 85, long edge at most 1600,
   never scaled up, transparency flattened on white), which drops EXIF and GPS, and makes a 192 px thumbnail.
-  `422 PHOTO_INVALID` (not a readable image, or no `photo` field), `413 PHOTO_TOO_LARGE` (over 10 MB, over 40
+  `422 PHOTO_INVALID` (not a readable image, or no `photo` field), `413 PHOTO_TOO_LARGE` (over 10 MB, over 26
   megapixels or a side over 12,000 px; refused from the header before decoding), `403 EXERCISE_NOT_CUSTOM`,
   `404 EXERCISE_NOT_FOUND`. A replace changes `photo_id` and deletes the old files.
 - `DELETE /exercises/:id/photo`: removes the photo; idempotent `200` with the exercise.

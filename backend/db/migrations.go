@@ -273,6 +273,8 @@ func alterMigrations() {
 	devicePreferencesMigration()
 	programRemovalMigration()
 	uidMigration()
+	phoneSyncMigration()
+	passwordResetMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1590,4 +1592,48 @@ func programRemovalMigration() {
 	ensureColumn("program_days", "removed_at", `ALTER TABLE program_days ADD COLUMN removed_at TEXT`)
 	ensureColumn("program_exercises", "removed_at", `ALTER TABLE program_exercises ADD COLUMN removed_at TEXT`)
 	ensureColumn("program_exercises", "removed_with", `ALTER TABLE program_exercises ADD COLUMN removed_with TEXT NOT NULL DEFAULT ''`)
+}
+
+// phoneSyncMigration holds what an account's phones send each other (package phonesync): one row for
+// the state of the account's log, and its parcels. bytes, text and docs are the parcels' sums:
+// squeezed, as text, and in documents.
+func phoneSyncMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS sync_logs (
+		  user_id   INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		  epoch     TEXT    NOT NULL,
+		  seq       INTEGER NOT NULL DEFAULT 0,
+		  tidied    INTEGER NOT NULL DEFAULT 0,
+		  bytes     INTEGER NOT NULL DEFAULT 0,
+		  text      INTEGER NOT NULL DEFAULT 0,
+		  docs      INTEGER NOT NULL DEFAULT 0,
+		  last_push TEXT    NOT NULL DEFAULT ''
+		);
+		CREATE TABLE IF NOT EXISTS sync_parcels (
+		  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  seq     INTEGER NOT NULL,
+		  docs    INTEGER NOT NULL,
+		  size    INTEGER NOT NULL,
+		  body    BLOB    NOT NULL,
+		  PRIMARY KEY (user_id, seq)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create sync tables: %v", err)
+	}
+}
+
+// passwordResetMigration holds one row for each account that has asked for a code by mail: the newest
+// code, and how often a wrong one was tried. Times are unix seconds.
+func passwordResetMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS password_resets (
+		  user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		  code_hash    TEXT    NOT NULL DEFAULT '',
+		  expires_at   INTEGER NOT NULL DEFAULT 0,
+		  tries        INTEGER NOT NULL DEFAULT 0,
+		  fails        INTEGER NOT NULL DEFAULT 0,
+		  fails_from   INTEGER NOT NULL DEFAULT 0,
+		  locked_until INTEGER NOT NULL DEFAULT 0
+		)`); err != nil {
+		log.Fatalf("create password_resets: %v", err)
+	}
 }

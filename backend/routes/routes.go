@@ -3,6 +3,7 @@ package routes
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
@@ -12,7 +13,7 @@ import (
 )
 
 // bodyLimits raises the 1 MB default where a legitimate payload can exceed it: a workout
-// or program with many exercises and sets, and the live-session snapshot.
+// or program with many exercises and sets, and the live-session snapshot. Sync has a lower one.
 var bodyLimits = map[string]int64{
 	"PUT /api/v1/active-session":      4 << 20,
 	"POST /api/v1/workouts":           4 << 20,
@@ -23,6 +24,7 @@ var bodyLimits = map[string]int64{
 	"POST /api/v1/import/preview":     controllers.ImportBodyLimit,
 	"POST /api/v1/import":             controllers.ImportBodyLimit,
 	"POST /api/v1/restore":            controllers.MaxRestoreBytes,
+	"POST /api/v1/sync":               controllers.SyncBodyLimit,
 }
 
 func Setup(r *gin.Engine, h *controllers.Handler) {
@@ -55,6 +57,12 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		auth.POST("/login", ipLimit(), h.Login)
 		auth.POST("/refresh", ipLimit(), h.RefreshToken)
 		auth.POST("/logout", ipLimit(), h.Logout)
+		// Only on a server that can send the code.
+		if config.C.Mail.Enabled() {
+			// Each one may send a mail, so fewer: 10 at once, then 20 an hour.
+			auth.POST("/password/forgot", middleware.RateLimitIP(middleware.NewLimiterEvery(3*time.Minute, 10, 10000)), h.ForgotPassword)
+			auth.POST("/password/reset", ipLimit(), h.ResetPassword)
+		}
 	}
 
 	// Protected routes
@@ -164,6 +172,11 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.PATCH("programs/:id/days/:dayId/exercises/:exId", h.UpdateProgramExercise)
 		protected.DELETE("programs/:id/days/:dayId/exercises/:exId", h.RemoveProgramExercise)
 		protected.POST("programs/:id/days/:dayId/exercises/:exId/restore", h.RestoreProgramExercise)
+
+		// What the account's phones send each other. Off unless PHONE_SYNC is on.
+		if config.C.PhoneSync {
+			protected.POST("sync", h.Sync)
+		}
 
 		// Export: streams the whole account, so it outlives the server's write timeout
 		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)

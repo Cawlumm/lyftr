@@ -1,7 +1,9 @@
 package controllers
 
 import (
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"github.com/Cawlumm/lyftr-backend/stores"
 )
 
@@ -25,6 +27,13 @@ type Handler struct {
 	reauthByUser *middleware.Limiter
 	// restoreSlot lets one restore at a time hold its file in memory.
 	restoreSlot chan struct{}
+	// syncByUser holds one account's phones to 60 visits at once, then 30 a minute: a full restore of
+	// the largest account fits, a phone stuck in a loop does not.
+	syncByUser *middleware.Limiter
+	sync       *phonesync.Server
+	exports    exports
+	// reset is nil on a server that sends no mail.
+	reset *passwordReset
 }
 
 func NewHandler(s *stores.Stores) *Handler {
@@ -34,6 +43,9 @@ func NewHandler(s *stores.Stores) *Handler {
 		loginByPair:  middleware.NewLimiter(5, 5, 10000),
 		reauthByUser: middleware.NewLimiter(1, 5, 10000),
 		restoreSlot:  make(chan struct{}, 1),
+		syncByUser:   middleware.NewLimiter(30, 60, 10000),
+		sync:         phonesync.NewServer(s.Sync),
+		reset:        newPasswordReset(config.C),
 	}
 }
 

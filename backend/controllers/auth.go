@@ -160,7 +160,7 @@ func (h *Handler) Login(c *gin.Context) {
 	// (the per-address limit on the route still applies).
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	pair := c.ClientIP() + "|" + email
-	if !(config.C.DemoMode && config.IsDemoEmail(email)) {
+	if !isDemoAccount(email) {
 		if ok, wait := h.loginByPair.Allow(pair); !ok {
 			middleware.Reject(c, wait)
 			return
@@ -203,11 +203,14 @@ func (h *Handler) Login(c *gin.Context) {
 	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
 }
 
+// isDemoAccount reports whether the address is the seeded demo user's on an instance that seeds it.
+func isDemoAccount(email string) bool { return config.C.DemoMode && config.IsDemoEmail(email) }
+
 // refuseDemo answers 403 when the account is the seeded demo user on an instance that
 // seeds it. Its password is published, so letting a visitor change it, move its address or
 // delete it would let one of them lock everyone else out of the demo.
 func refuseDemo(c *gin.Context, user models.User) bool {
-	if config.C.DemoMode && config.IsDemoEmail(user.Email) {
+	if isDemoAccount(user.Email) {
 		utils.Fail(c, utils.CodeDemoAccountProtected, nil)
 		return true
 	}
@@ -217,7 +220,7 @@ func refuseDemo(c *gin.Context, user models.User) bool {
 // reauthenticate loads the caller and checks their current password, writing the 401
 // itself on failure.
 func (h *Handler) reauthenticate(c *gin.Context, password string) (models.User, bool) {
-	key := strconv.FormatInt(middleware.UserID(c), 10)
+	key := middleware.UserKey(c)
 	if ok, wait := h.reauthByUser.Allow(key); !ok {
 		middleware.Reject(c, wait)
 		return models.User{}, false

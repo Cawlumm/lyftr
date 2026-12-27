@@ -3,6 +3,7 @@ package controllers
 import (
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
@@ -25,6 +26,14 @@ func (h *Handler) ExportData(c *gin.Context) {
 		utils.Fail(c, utils.CodeInvalidExportFormat, nil)
 		return
 	}
+	done, ok := h.exports.begin(uid)
+	if !ok {
+		middleware.Reject(c, time.Minute)
+		return
+	}
+	defer done()
+	// A caller who stops reading would hold a place for good.
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(exportTime))
 	// The day in the filename is the account's today, the one question about now that
 	// needs the account's zone.
 	today, _ := h.resolveQueryDay(uid, "")
@@ -70,4 +79,34 @@ func abortStream(c *gin.Context) {
 		return
 	}
 	panic(http.ErrAbortHandler)
+}
+
+const (
+	// maxExports is how many exports the server makes at once. Each holds an index of the account's
+	// documents for as long as the caller takes to read.
+	maxExports = 10
+	exportTime = 10 * time.Minute
+)
+
+// exports counts the exports being made: one for an account, maxExports in all.
+type exports struct {
+	mu   sync.Mutex
+	busy map[int64]bool
+}
+
+func (e *exports) begin(uid int64) (done func(), ok bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.busy[uid] || len(e.busy) >= maxExports {
+		return nil, false
+	}
+	if e.busy == nil {
+		e.busy = map[int64]bool{}
+	}
+	e.busy[uid] = true
+	return func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		delete(e.busy, uid)
+	}, true
 }

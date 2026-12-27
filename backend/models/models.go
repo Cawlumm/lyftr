@@ -347,6 +347,17 @@ type RegisterRequest struct {
 	Consent    bool   `json:"consent"`
 }
 
+// ForgotPasswordRequest asks for a code by mail.
+type ForgotPasswordRequest struct {
+	Email string `json:"email" validate:"required,email"`
+}
+
+type ResetPasswordRequest struct {
+	Email       string `json:"email" validate:"required,email"`
+	Code        string `json:"code" validate:"required,max=20"`
+	NewPassword string `json:"new_password" validate:"required,min=8"`
+}
+
 type LoginRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required"`

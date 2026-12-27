@@ -3,6 +3,7 @@ package middleware
 import (
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/Cawlumm/lyftr-backend/utils"
@@ -100,3 +101,6 @@ func UserID(c *gin.Context) int64 {
 	v, _ := id.(int64)
 	return v
 }
+
+// UserKey is the caller as a Limiter key.
+func UserKey(c *gin.Context) string { return strconv.FormatInt(UserID(c), 10) }

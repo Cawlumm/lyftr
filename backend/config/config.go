@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Cawlumm/lyftr-backend/mail"
 	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/joho/godotenv"
 )
@@ -52,6 +53,16 @@ type Config struct {
 	// consent and records when it was given.
 	TermsURL   string
 	PrivacyURL string
+
+	// PhoneSync lets the phones of one account keep each other in step through this server
+	// (POST /api/v1/sync). Off by default.
+	PhoneSync bool
+
+	// Mail is the operator's mail server, for sending a code to somebody who lost their password. Unset
+	// means none, and the reset-password command is the way back in.
+	Mail mail.Config
+	// MailDailyLimit is how many messages may leave in a day.
+	MailDailyLimit int
 }
 
 // MinInviteCodeLength is the shortest INVITE_CODE accepted: a guessable code is worse than none.
@@ -184,6 +195,14 @@ func Load() {
 		log.Fatal(err)
 	}
 
+	if C.PhoneSync, err = parseSwitch(os.Getenv("PHONE_SYNC")); err != nil {
+		log.Fatalf("PHONE_SYNC: %v", err)
+	}
+
+	if C.Mail, C.MailDailyLimit, err = readMail(os.Getenv); err != nil {
+		log.Fatal(err)
+	}
+
 	if C.Registration == RegistrationFirstUser && C.DemoMode {
 		log.Printf("WARNING: REGISTRATION=first-user with DEMO_MODE=true — the seeded demo " +
 			"account already occupies the users table, so registration will never open. " +
@@ -308,6 +327,44 @@ func splitList(raw string) []string {
 		}
 	}
 	return out
+}
+
+// readMail reads the SMTP settings. Anything half set is an error, never quietly no mail.
+func readMail(env func(string) string) (mail.Config, int, error) {
+	get := func(key, fallback string) string {
+		if v := strings.TrimSpace(env(key)); v != "" {
+			return v
+		}
+		return fallback
+	}
+	port := get("SMTP_PORT", "587")
+	security := string(mail.StartTLS)
+	if port == "465" { // where TLS starts with the connection
+		security = string(mail.TLS)
+	}
+	c := mail.Config{
+		Host: get("SMTP_HOST", ""), Port: port, User: get("SMTP_USER", ""), Password: env("SMTP_PASSWORD"),
+		From: get("SMTP_FROM", ""), Security: mail.Security(strings.ToLower(get("SMTP_SECURITY", security))),
+	}
+	limit, err := strconv.Atoi(get("MAIL_DAILY_LIMIT", "200"))
+	if err != nil || limit < 1 {
+		return c, 0, fmt.Errorf("MAIL_DAILY_LIMIT must be a number above 0")
+	}
+	return c, limit, c.Validate()
+}
+
+// parseSwitch reads a setting that is off when unset. A value it cannot read is an error, so that a
+// typo does not leave a feature silently off.
+func parseSwitch(raw string) (bool, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false, nil
+	}
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("must be true or false, got %q", raw)
+	}
+	return v, nil
 }
 
 // getEnvBool reads a boolean env var via strconv.ParseBool — the same spellings the

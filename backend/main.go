@@ -61,6 +61,7 @@ var subcommands = map[string]func(args []string) int{
 	"demo-reset":     runDemoReset,
 	"export":         runExport,
 	"reset-password": runResetPassword,
+	"sync-restored":  runSyncRestored,
 }
 
 // dispatchSubcommand runs a subcommand and reports its exit code, or -1 to carry on and
@@ -107,8 +108,8 @@ func newServer(addr string, h http.Handler) *http.Server {
 // SIGKILLs the process before the database is closed and the -wal is left behind.
 const shutdownDrain = 20 * time.Second
 
-// syncStopWait bounds the wait for the catalog sync to notice cancellation before the
-// database is closed under it.
+// syncStopWait bounds the wait for the catalog sync, and for a mail being sent, to notice
+// cancellation before the database is closed under them.
 const syncStopWait = 5 * time.Second
 
 // serve runs srv on ln until ctx is cancelled, then stops accepting and gives in-flight
@@ -220,6 +221,12 @@ func main() {
 	h := controllers.NewHandler(s)
 	routes.Setup(r, h)
 
+	mailDone := make(chan struct{})
+	go func() {
+		defer close(mailDone)
+		h.RunMail(ctx)
+	}()
+
 	addr := ":" + config.C.Port
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -234,10 +241,15 @@ func main() {
 	// Closing the last connection is what makes SQLite checkpoint and remove the -wal, so
 	// it happens after the drain and after the sync has stopped writing.
 	stop()
-	select {
-	case <-syncDone:
-	case <-time.After(syncStopWait):
-		log.Print("catalog sync did not stop in time, closing the database anyway")
+	late := time.After(syncStopWait)
+wait:
+	for _, done := range []chan struct{}{syncDone, mailDone} {
+		select {
+		case <-done:
+		case <-late:
+			log.Print("background work did not stop in time, closing the database anyway")
+			break wait
+		}
 	}
 	if err := db.DB.Close(); err != nil {
 		log.Printf("closing the database: %v", err)

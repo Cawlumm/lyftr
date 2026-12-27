@@ -530,7 +530,7 @@ func (s *UserStore) GetByExactEmail(email string) (models.User, []string, error)
 
 // AccountData is how much an account holds, for showing an operator what a delete takes.
 type AccountData struct {
-	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, OwnFoods, ActiveSessions, CustomExercises int
+	Workouts, Sets, FoodLogs, WeightLogs, Programs, SavedFoods, OwnFoods, ActiveSessions, CustomExercises, SyncParcels int
 }
 
 // CountData counts the rows Delete will cascade through for one account. It mirrors the
@@ -549,8 +549,9 @@ func (s *UserStore) CountData(uid int64) (AccountData, error) {
 		(SELECT COUNT(*) FROM saved_foods WHERE user_id = ?),
 		(SELECT COUNT(*) FROM own_foods WHERE user_id = ?),
 		(SELECT COUNT(*) FROM active_sessions WHERE user_id = ?),
-		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?)`,
-		uid, uid, uid, uid, uid, uid, uid, uid, uid).
-		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.OwnFoods, &d.ActiveSessions, &d.CustomExercises)
+		(SELECT COUNT(*) FROM exercises WHERE owner_user_id = ?),
+		(SELECT COUNT(*) FROM sync_parcels WHERE user_id = ?)`,
+		uid, uid, uid, uid, uid, uid, uid, uid, uid, uid).
+		Scan(&d.Workouts, &d.Sets, &d.FoodLogs, &d.WeightLogs, &d.Programs, &d.SavedFoods, &d.OwnFoods, &d.ActiveSessions, &d.CustomExercises, &d.SyncParcels)
 	return d, err
 }
