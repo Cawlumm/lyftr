@@ -20,6 +20,11 @@ async function open(page: Page, path: string, width: number, height = 800) {
 const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!
 const refreshButton = (page: Page) => page.getByRole('button', { name: /^Refresh(ing)? cached|^Refreshing/ })
 
+// A dialog fades in: until that ends its text is see-through, and RN's Modal on web ignores Escape
+// (see Sheet.tsx). A spinner never ends, so only what does is waited for.
+const fadedIn = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) =>
+  a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)).length)).toBe(0)
+
 async function axe(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -134,6 +139,7 @@ test.describe('settings', () => {
       await refreshButton(page).click()
       const dialog = page.getByRole('dialog', { name: 'Accept the smaller catalog?' })
       await expect(dialog).toBeVisible()
+      await fadedIn(page)
       expect(await axe(page)).toEqual([])
       await dialog.getByRole('button', { name: 'Sync and hide' }).click()
       await expect(dialog).toHaveCount(0)
@@ -151,10 +157,8 @@ test.describe('settings', () => {
       const dialog = page.getByRole('dialog', { name: 'Accept the smaller catalog?' })
       await dialog.getByRole('button', { name: 'Sync and hide' }).click()
       await expect(dialog.getByText('Server error. Please try again shortly.')).toBeVisible()
-      // RN Modal on web ignores Escape until its fade-in ends (see Sheet.tsx), and with the 500
-      // fulfilled locally the error can land inside the fade on a loaded runner.
-      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) =>
-        a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)).length)).toBe(0)
+      // With the 500 fulfilled locally the error can land inside the fade on a loaded runner.
+      await fadedIn(page)
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     })
