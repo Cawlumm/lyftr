@@ -45,6 +45,8 @@ var publicRoutes = map[string]string{
 	"POST /api/v1/auth/login":               "authenticates by credentials",
 	"POST /api/v1/auth/refresh":             "authenticates by refresh token",
 	"POST /api/v1/auth/logout":              "revokes the caller's own refresh token",
+	"POST /api/v1/auth/password/forgot":     "answers the same for every address",
+	"POST /api/v1/auth/password/reset":      "authenticates by a mailed code",
 }
 
 // tenantSeed is one account's rows, by the id each route addresses.

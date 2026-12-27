@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"github.com/Cawlumm/lyftr-backend/stores"
@@ -28,6 +29,8 @@ type Handler struct {
 	// the largest account fits, a phone stuck in a loop does not.
 	syncByUser *middleware.Limiter
 	sync       *phonesync.Server
+	// reset is nil on a server that sends no mail.
+	reset *passwordReset
 }
 
 func NewHandler(s *stores.Stores) *Handler {
@@ -38,6 +41,7 @@ func NewHandler(s *stores.Stores) *Handler {
 		reauthByUser: middleware.NewLimiter(1, 5, 10000),
 		syncByUser:   middleware.NewLimiter(30, 60, 10000),
 		sync:         phonesync.NewServer(s.Sync),
+		reset:        newPasswordReset(config.C),
 	}
 }
 

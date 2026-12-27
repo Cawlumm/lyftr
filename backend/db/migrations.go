@@ -273,6 +273,7 @@ func alterMigrations() {
 	devicePreferencesMigration()
 	programRemovalMigration()
 	phoneSyncMigration()
+	passwordResetMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1614,5 +1615,22 @@ func phoneSyncMigration() {
 		  PRIMARY KEY (user_id, seq)
 		) WITHOUT ROWID`); err != nil {
 		log.Fatalf("create sync tables: %v", err)
+	}
+}
+
+// passwordResetMigration holds one row for each account that has asked for a code by mail: the newest
+// code, and how often a wrong one was tried. Times are unix seconds.
+func passwordResetMigration() {
+	if _, err := DB.Exec(`
+		CREATE TABLE IF NOT EXISTS password_resets (
+		  user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		  code_hash    TEXT    NOT NULL DEFAULT '',
+		  expires_at   INTEGER NOT NULL DEFAULT 0,
+		  tries        INTEGER NOT NULL DEFAULT 0,
+		  fails        INTEGER NOT NULL DEFAULT 0,
+		  fails_from   INTEGER NOT NULL DEFAULT 0,
+		  locked_until INTEGER NOT NULL DEFAULT 0
+		)`); err != nil {
+		log.Fatalf("create password_resets: %v", err)
 	}
 }

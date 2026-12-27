@@ -21,6 +21,14 @@ services:
       - PRIVACY_URL=${PRIVACY_URL:-}
       # Phones of one account keep each other in step through this server. Off when unset.
       - PHONE_SYNC=${PHONE_SYNC:-}
+      # A mail server for password resets. None when unset.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      - SMTP_SECURITY=${SMTP_SECURITY:-}
+      - MAIL_DAILY_LIMIT=${MAIL_DAILY_LIMIT:-}
       - DEMO_MODE=${DEMO_MODE:-false}
       - OEDB_CATALOG_URLS=${OEDB_CATALOG_URLS:-}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.28.0.10}

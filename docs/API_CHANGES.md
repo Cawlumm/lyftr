@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Password reset by mail (additive, off without a mail server)
+
+With `SMTP_HOST` set: `POST /auth/password/forgot` `{"email"}` answers `200 {"requested": true}` for every address, and `POST /auth/password/reset` `{"email", "code", "new_password"}` answers `200 {"reset": true}` or `400 RESET_CODE_INVALID`. Both answer `429` with `Retry-After` when asked too often. A reset ends every session. `GET /info`: `"password_reset": true`.
+
 ## Sync between phones (additive, off by default)
 
 With `PHONE_SYNC=true`: `POST /api/v1/sync` (docs/guides/sync.md has the request, the answer and the rules), `"phone_sync": true` in `GET /info`, and `./lyftr-api sync-restored` to run after restoring a backup. The JSON export gains `phone_documents`, empty where nothing was synced.

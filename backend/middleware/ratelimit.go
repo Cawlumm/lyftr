@@ -37,8 +37,13 @@ type bucket struct {
 
 // NewLimiter allows burst requests at once and then perMinute per minute, per key.
 func NewLimiter(perMinute, burst, maxKeys int) *Limiter {
+	return NewLimiterEvery(time.Minute/time.Duration(perMinute), burst, maxKeys)
+}
+
+// NewLimiterEvery allows burst requests at once and then one each interval, per key.
+func NewLimiterEvery(interval time.Duration, burst, maxKeys int) *Limiter {
 	return &Limiter{
-		rate:    float64(perMinute) / 60,
+		rate:    1 / interval.Seconds(),
 		burst:   float64(burst),
 		maxKeys: maxKeys,
 		now:     time.Now,

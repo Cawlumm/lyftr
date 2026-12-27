@@ -3,6 +3,7 @@ package routes
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
@@ -55,6 +56,12 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		auth.POST("/login", ipLimit(), h.Login)
 		auth.POST("/refresh", ipLimit(), h.RefreshToken)
 		auth.POST("/logout", ipLimit(), h.Logout)
+		// Only on a server that can send the code.
+		if config.C.Mail.Enabled() {
+			// Each one may send a mail, so fewer: 10 at once, then 20 an hour.
+			auth.POST("/password/forgot", middleware.RateLimitIP(middleware.NewLimiterEvery(3*time.Minute, 10, 10000)), h.ForgotPassword)
+			auth.POST("/password/reset", ipLimit(), h.ResetPassword)
+		}
 	}
 
 	// Protected routes

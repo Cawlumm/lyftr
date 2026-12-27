@@ -51,6 +51,9 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"program_rounds":         true,
 	}
 	// Absent, not false, on a server that sets none of them: today's response is unchanged.
+	if config.C.Mail.Enabled() {
+		info["password_reset"] = true
+	}
 	if config.C.PhoneSync {
 		info["phone_sync"] = true
 	}

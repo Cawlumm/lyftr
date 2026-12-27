@@ -22,6 +22,7 @@ type Stores struct {
 	Program       *ProgramStore
 	Export        *ExportStore
 	Sync          *SyncStore
+	Reset         *ResetStore
 	// Thumbs is wired by main (it needs the data directory and oedb origin); nil in tests that do not use it.
 	Thumbs *ThumbStore
 	// Photos holds custom-exercise photo files; main sets its directory (SetDir), tests use a temp one.
@@ -47,6 +48,7 @@ func New(db *sql.DB) *Stores {
 		Program:       NewProgramStore(db),
 		Export:        NewExportStore(db),
 		Sync:          NewSyncStore(db),
+		Reset:         NewResetStore(db),
 		db:            db,
 	}
 }

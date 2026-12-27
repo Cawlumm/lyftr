@@ -21,7 +21,7 @@ Most rules here were paid for by a bug. Where one names a file, that file is the
 | a screen with an input near the bottom | [Keyboard](docs/guides/keyboard.md) | Give way through `KeyboardAvoid`; nothing else measures the keyboard. |
 | a link into another tab | [Tabs and cross-tab links](docs/guides/tabs.md) | `router.navigate(href)`; `tabStacks.ts` decides the stack. |
 | the server URL or the sign-in sheet | [Server choice](docs/guides/server-choice.md) | The hosted service is a name, never an address. |
-| the demo account or sign-up rules | [Demo mode and registration](docs/guides/demo-and-registration.md) | Demo data is seeded only when `DEMO_MODE` is on. |
+| the demo account, sign-up or password reset by mail | [Demo mode and registration](docs/guides/demo-and-registration.md) | Demo data is seeded only when `DEMO_MODE` is on; no answer tells whether an address has an account. |
 | web layout, motion, icons, links, headers | [Web](docs/guides/web.md) | One Expo web export; breakpoints, motion, icons and CSP each have one home. |
 | builds, emulators or the dev stack | [Dev Setup](docs/guides/dev-setup.md) | Native builds go through EAS, never locally. |
 | CI, e2e or a commit | [Test Requirements](docs/guides/testing-and-ci.md) | CI is the e2e gate; know what it does not cover. |

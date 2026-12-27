@@ -188,6 +188,7 @@ var ExportTableKeys = map[string]string{
 var ExportOmitted = map[string]string{
 	"users":                      "the account itself: credentials and tokens stay on the server",
 	"sync_logs":                  "server bookkeeping: how far the account's phones are",
+	"password_resets":            "credentials, not data the account holds",
 	"refresh_tokens":             "credentials, not data the account holds",
 	"active_sessions":            "a workout in progress: a client-shaped draft that is saved as a workout when finished",
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
