@@ -153,7 +153,7 @@ func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {
 	}
 	lost("session", func() error { return a.KeepSession(ctx, "jti", "", u.ID, now, now.Add(time.Hour)) })
 	lost("password", func() error {
-		v, err := a.SetPassword(ctx, u.ID, "hash", "second", "")
+		v, err := a.SetPassword(ctx, u.ID, "hash", "second", accounts.Identity{})
 		if err == nil && v != 2 {
 			return fmt.Errorf("version %d", v)
 		}

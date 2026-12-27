@@ -137,11 +137,11 @@ func (p *person) setPassword(hash string) {
 	p.Version++
 }
 
-// dropUnconfirmed takes away what accounts.Identity.Confirms does not hold for, but not the one of the
-// provider keep. It only writes, so it comes after every read of the transaction.
-func (a Accounts) dropUnconfirmed(tx *fs.Transaction, p *person, keep string) error {
+// dropUnconfirmed takes away what accounts.Identity.Confirms does not hold for, but not keep.
+// It only writes, so it comes after every read of the transaction.
+func (a Accounts) dropUnconfirmed(tx *fs.Transaction, p *person, keep accounts.Identity) error {
 	for provider, l := range p.Social {
-		if provider == keep || (accounts.Identity{Email: l.Email}).Confirms(p.Email) {
+		if i := (accounts.Identity{Provider: provider, Subject: l.Subject, Email: l.Email}); i.Same(keep) || i.Confirms(p.Email) {
 			continue
 		}
 		if err := tx.Delete(a.identity(provider, l.Subject)); err != nil {
@@ -152,7 +152,7 @@ func (a Accounts) dropUnconfirmed(tx *fs.Transaction, p *person, keep string) er
 	return nil
 }
 
-func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash, keep string) (version int, err error) {
+func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash string, keep accounts.Identity) (version int, err error) {
 	if hash == "" {
 		return 0, accounts.ErrEmptyHash
 	}
@@ -355,7 +355,7 @@ func (a Accounts) UseCode(ctx context.Context, u models.User, code, hash string,
 		}
 		p.setPassword(hash)
 		p.Codes = nil
-		return a.dropUnconfirmed(tx, p, "")
+		return a.dropUnconfirmed(tx, p, accounts.Identity{})
 	}), accounts.ErrNoReset)
 }
 

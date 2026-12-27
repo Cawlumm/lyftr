@@ -302,7 +302,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash, who.Provider)
+	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash, accounts.Identity{Provider: who.Provider, Subject: who.Subject})
 	if errors.Is(err, accounts.ErrPasswordChanged) {
 		utils.Fail(c, utils.CodePasswordChangedElsewhere, nil)
 		return

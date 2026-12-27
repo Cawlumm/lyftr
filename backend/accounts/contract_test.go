@@ -106,12 +106,12 @@ func TestAccounts(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if v, err := st.SetPassword(ctx, u.ID, "hash", "new", ""); err != nil || v != 3 {
+		if v, err := st.SetPassword(ctx, u.ID, "hash", "new", accounts.Identity{}); err != nil || v != 3 {
 			t.Fatalf("set password = %d %v", v, err)
 		}
-		_, err = st.SetPassword(ctx, u.ID, "hash", "other", "")
+		_, err = st.SetPassword(ctx, u.ID, "hash", "other", accounts.Identity{})
 		is(t, "against an old hash", err, accounts.ErrPasswordChanged)
-		_, err = st.SetPassword(ctx, u.ID, "new", "", "")
+		_, err = st.SetPassword(ctx, u.ID, "new", "", accounts.Identity{})
 		is(t, "an empty new hash", err, accounts.ErrEmptyHash)
 
 		_, err = st.SetEmail(ctx, u.ID, "hash", "moved@example.com")
@@ -173,7 +173,7 @@ func TestNothingIsStoredForAnAccountThatIsGone(t *testing.T) {
 			}
 			is(t, "using "+code, st.UseCode(ctx, u, code, "new", now), accounts.ErrNoReset)
 		}
-		_, err := st.SetPassword(ctx, u.ID, "hash", "new", "")
+		_, err := st.SetPassword(ctx, u.ID, "hash", "new", accounts.Identity{})
 		is(t, "a password", err, accounts.ErrPasswordChanged)
 		_, err = st.SetEmail(ctx, u.ID, "hash", "b@example.com")
 		is(t, "an address", err, accounts.ErrPasswordChanged)
@@ -273,19 +273,19 @@ func TestIdentities(t *testing.T) {
 		if err := errors.Join(st.Join(ctx, a.ID, "hash", identity("google", "four", "old@example.com")), st.Join(ctx, a.ID, "hash", identity("apple", "one", "old@example.com"))); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := st.SetPassword(ctx, a.ID, "hash", "next", "google"); err != nil {
+		if _, err := st.SetPassword(ctx, a.ID, "hash", "next", identity("google", "four", "")); err != nil {
 			t.Fatal(err)
 		}
 		holds(a.ID, identity("google", "four", "old@example.com"))
 		belongs("apple", "one", 0)
-		if _, err := st.SetPassword(ctx, a.ID, "next", "hash", ""); err != nil {
+		if _, err := st.SetPassword(ctx, a.ID, "next", "hash", identity("google", "somebody else", "")); err != nil {
 			t.Fatal(err)
 		}
 		holds(a.ID)
 		if err := st.Join(ctx, a.ID, "hash", moved); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := st.SetPassword(ctx, a.ID, "hash", "next", ""); err != nil {
+		if _, err := st.SetPassword(ctx, a.ID, "hash", "next", accounts.Identity{}); err != nil {
 			t.Fatal(err)
 		}
 		holds(a.ID, moved)
@@ -461,7 +461,10 @@ func TestAtOnce(t *testing.T) {
 		if n := count(func() bool { w, err := st.Take(ctx, now, l); return err == nil && w == 0 }); n != 7 {
 			t.Errorf("a limit of 7 let %d through", n)
 		}
-		if n := count(func() bool { _, err := st.SetPassword(ctx, u.ID, "hash", "new", ""); return err == nil }); n != 1 {
+		if n := count(func() bool {
+			_, err := st.SetPassword(ctx, u.ID, "hash", "new", accounts.Identity{})
+			return err == nil
+		}); n != 1 {
 			t.Errorf("%d changes against one hash", n)
 		}
 
@@ -475,7 +478,7 @@ func TestAtOnce(t *testing.T) {
 		}
 		version(t, st, u.ID, before+many)
 		if n := count(func() bool {
-			_, err := st.SetPassword(ctx, u.ID, "new", "newer", "")
+			_, err := st.SetPassword(ctx, u.ID, "new", "newer", accounts.Identity{})
 			return errors.Join(err, st.EndSessions(ctx, u.ID)) == nil
 		}); n != 1 {
 			t.Errorf("%d changes against one hash", n)
@@ -715,13 +718,13 @@ func (m *memory) set(id int64, was, hash string) (int, error) {
 	return u.TokenVersion, nil
 }
 
-func (m *memory) SetPassword(_ context.Context, id int64, was, hash, keep string) (int, error) {
+func (m *memory) SetPassword(_ context.Context, id int64, was, hash string, keep accounts.Identity) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v, err := m.set(id, was, hash)
 	if err == nil {
-		maps.DeleteFunc(m.social[id], func(provider string, i accounts.Identity) bool {
-			return provider != keep && !i.Confirms(m.users[id].Email)
+		maps.DeleteFunc(m.social[id], func(_ string, i accounts.Identity) bool {
+			return !i.Same(keep) && !i.Confirms(m.users[id].Email)
 		})
 	}
 	return v, err

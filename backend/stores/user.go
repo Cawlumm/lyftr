@@ -142,7 +142,7 @@ func (s *UserStore) BumpTokenVersion(uid int64) error {
 // the loser's password would silently win while its user was told it had been set —
 // and both would land on token_version+1 rather than +2, leaving the first change's
 // tokens alive. Compare-and-set makes the loser fail loudly instead.
-func (s *UserStore) ChangePassword(uid int64, oldHash, newHash, keep string) (int, error) {
+func (s *UserStore) ChangePassword(uid int64, oldHash, newHash string, keep accounts.Identity) (int, error) {
 	if newHash == "" {
 		return 0, accounts.ErrEmptyHash
 	}
@@ -458,7 +458,7 @@ func (s *UserStore) ResetPassword(email, newHash string) (string, error) {
 			 WHERE id = ?`, newHash, u.ID)); err != nil {
 			return err
 		}
-		return dropUnconfirmedTx(tx, u.ID, "")
+		return dropUnconfirmedTx(tx, u.ID, accounts.Identity{})
 	})
 	if errors.Is(err, accounts.ErrNone) {
 		return "", ErrNoSuchUser

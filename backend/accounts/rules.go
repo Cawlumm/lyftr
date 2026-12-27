@@ -22,6 +22,9 @@ type Identity struct {
 // set a new password.
 func (i Identity) Confirms(email string) bool { return Key(i.Email) == Key(email) }
 
+// Same tells whether the two are one person at one provider.
+func (i Identity) Same(as Identity) bool { return i.Provider == as.Provider && i.Subject == as.Subject }
+
 const noPassword = "none:"
 
 // NoPassword is stored as the hash of an account without a password. No password matches it. Each is

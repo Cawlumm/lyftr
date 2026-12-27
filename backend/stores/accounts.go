@@ -81,7 +81,7 @@ func (s *AccountStore) Version(_ context.Context, id int64) (int, error) {
 	return v, none(err)
 }
 
-func (s *AccountStore) SetPassword(_ context.Context, id int64, was, hash, keep string) (int, error) {
+func (s *AccountStore) SetPassword(_ context.Context, id int64, was, hash string, keep accounts.Identity) (int, error) {
 	return s.users.ChangePassword(id, was, hash, keep)
 }
 
