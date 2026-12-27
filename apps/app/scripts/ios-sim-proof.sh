@@ -293,7 +293,7 @@ late_press() {
 # Where the buttons of such a card are now: the card stands lower or higher with what else is on
 # the lock screen, so it is looked at here and not taken from step 2.
 flow late-layout '- pressKey: home' '- pressKey: home' \
-  '- openLink: "lyftr://workouts/active?activity-sample=rest-300"' "$PAUSE" "$OPEN" "$PAUSE" "$LOCKED"
+  '- openLink: "lyftr://workouts/active?activity-sample=rest-300"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$LOCKED"
 locate late-layout
 late_press add
 late_press skip
