@@ -402,8 +402,19 @@ sheet_tap offer 'Turn on' 19-app-asks-to-alert
 cp "$OUT/hierarchy-$SHEET_SEEN.json" "$OUT/hierarchy-asks.json" 2>/dev/null || true
 allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-asks.json" --text 'Allow')"
 if [ -n "$allow" ]; then
-  echo "Allow (alerts) at $allow" | tee -a "$OUT/allow.txt"
-  flow k-alarm-allow '- tapOn:' "    point: \"$allow\"" "$WAIT3" "$(pic 19-app-after-answer)" "$LOCKED"
+  # A tap the driver reports as done can miss the system's question (run 52139218316: "Allow" was
+  # tapped at its place and the question still stood). So it is looked for again and tapped again
+  # while it stands, and the record says how many taps it took.
+  for try in 1 2 3; do
+    echo "Allow (alerts) at $allow, tap $try" | tee -a "$OUT/allow.txt"
+    flow "k-alarm-allow-$try" '- tapOn:' "    point: \"$allow\"" "$WAIT3" "$(pic 19-app-after-answer)"
+    maestro --device "$UDID" hierarchy > "$OUT/hierarchy-answered.json" 2> "$OUT/hierarchy-answered.err" || true
+    was_read answered || break
+    allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-answered.json" --text 'Allow')"
+    [ -n "$allow" ] || break
+    echo "the question still stands after tap $try" | tee -a "$OUT/allow.txt"
+  done
+  flow k-alarm-allow "$LOCKED"
 else
   echo "no 'Allow' after Turn on: tried by text" | tee -a "$OUT/allow.txt"
   flow k-alarm-allow '- runFlow:' '    when:' '      visible: "Allow"' '    commands:' '      - tapOn: "Allow"' "$WAIT3" "$(pic 19-app-after-answer)" "$LOCKED"
