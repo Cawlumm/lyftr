@@ -100,7 +100,8 @@ export async function loadBackup(
     } else if (there && !there.deleted_at && !later(doc, there)) return
     // The file's numbers are another phone's: what is here keeps its own, the rest gets new ones.
     const here = there && !there.deleted_at ? there.body : null
-    const body = prepare(numbered(doc.kind, unnumbered(doc.kind, JSON.parse(JSON.stringify(doc.body))), here, () => tx.nextNumber()))
+    const zone = doc.kind === 'settings' && doc.body.timezone ? { timezone: doc.body.timezone } : {}
+    const body = prepare({ ...zone, ...numbered(doc.kind, unnumbered(doc.kind, JSON.parse(JSON.stringify(doc.body))), here, () => tx.nextNumber()) })
     note(await tx.put({
       kind: doc.kind, uid, day: doc.day, at: doc.at, body,
       edited_at: doc.edited_at ?? doc.made ?? file.exportedAt ?? now,

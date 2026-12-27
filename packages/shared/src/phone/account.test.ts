@@ -169,6 +169,39 @@ it('a session the server ended: says so, keeps logging, and goes on after the sa
   expect(again.state()).toMatchObject({ session: 'in', waiting: 0 })
 })
 
+it('counts what is logged after the session ended, so that nobody is told it is safe', async () => {
+  const a = await phoneAt()
+  await a.account.register(email(), PASSWORD)
+  await server.forgetSessions()
+  a.account.opened()
+  await a.account.now()
+  expect(a.state()).toMatchObject({ session: 'ended', waiting: 0 })
+  await logOn(a, 1, 80)
+  expect(a.state().waiting).toBe(1)
+})
+
+it('signed out while a visit is on its way: the visit leaves no session behind', async () => {
+  const a = await phoneAt()
+  await a.account.register(email(), PASSWORD)
+  // The visit finds its token refused and asks for another while the person signs out.
+  a.kept.set('phone_access_token', 'worn out')
+  const visit = a.account.now()
+  await new Promise((r) => { setTimeout(r, 2) })
+  await a.account.signOut()
+  await visit
+  await new Promise((r) => { setTimeout(r, 50) })
+  expect(a.state()).toMatchObject({ session: 'none', email: null })
+  expect([...a.kept.keys()]).toEqual([])
+})
+
+it('put back from the phone\'s own backup, which has no tokens: asks the same person to sign in', async () => {
+  const me = email()
+  const a = await phoneAt()
+  await a.account.register(me, PASSWORD)
+  const back = await phoneAt(a.path, new Map())
+  expect(back.state()).toMatchObject({ session: 'ended', email: me })
+})
+
 it('a wrong password changes nothing here', async () => {
   const me = email()
   const a = await phoneAt()

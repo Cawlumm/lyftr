@@ -131,6 +131,23 @@ const listed = (list: readonly CatalogExercise[]): Listed => {
   return held
 }
 
+// An exercise another phone knows and this one does not: a newer app's longer list, or one still to
+// come. It has a number made from its uid, so that a program or workout edited here goes on naming it.
+// The numbers lie above every other (a row's is counted from the clock).
+const strangers = new Map<number, string>()
+const strangerNumber = (uid: string): number => {
+  let a = 0x811c9dc5
+  let b = 5381
+  for (let i = 0; i < uid.length; i++) {
+    a = Math.imul(a ^ uid.charCodeAt(i), 16777619)
+    b = (Math.imul(b, 33) ^ uid.charCodeAt(i)) | 0
+  }
+  const n = 2 ** 52 + ((b >>> 0) % 2 ** 19) * 2 ** 32 + (a >>> 0)
+  strangers.set(n, uid)
+  return n
+}
+const scanned = new WeakSet<PhoneContext>()
+
 // A document can name an exercise that is not here only if it came from somewhere else.
 const unknown = (n: number, uid: string): PhoneExercise => ({
   id: n, uid, name: '', muscle_group: '', secondary_muscles: [], category: '', equipment: '', description: '',
@@ -149,16 +166,34 @@ export async function exerciseBook(ctx: PhoneContext, tx: Reader): Promise<Exerc
     if (!held) views.set(e.n, (held = fromCatalogue(ctx, e, chosen.get(e.id)?.body.tracking_type).exercise))
     return held
   }
+  // A workout in progress may hold such a number from before the app was last closed.
+  if (!scanned.has(ctx)) {
+    const here = (uid: string) => list.byId.has(uid) || ownById.has(uid)
+    const rows = (body: any) => [...body.days, ...body.removed_days].flatMap((d) => [...d.exercises, ...d.removed])
+    const named = [
+      ...(await tx.list<any>('program')).flatMap((d) => rows(d.body)), ...(await ctx.workouts(tx)).flatMap((d) => d.body.exercises),
+    ].map((row) => row.exercise as string)
+    for (const uid of new Set(named)) if (uid && !here(uid)) strangerNumber(uid)
+    scanned.add(ctx)
+  }
+  const known = new Set([...list.byNumber.keys(), ...ownByNumber.keys(), ...strangers.keys()])
+  const byId = (uid: string): PhoneExercise => {
+    const e = list.byId.get(uid)
+    if (e) return view(e)
+    const mine = ownById.get(uid)
+    if (mine || !uid) return mine ?? unknown(0, '')
+    const n = strangerNumber(uid)
+    known.add(n)
+    return unknown(n, uid)
+  }
   return {
     byNumber: (n) => {
       const e = list.byNumber.get(n)
-      return e ? view(e) : ownByNumber.get(n) ?? unknown(n, '')
+      const stranger = strangers.get(n)
+      return e ? view(e) : ownByNumber.get(n) ?? (stranger ? byId(stranger) : unknown(n, ''))
     },
-    byId: (uid) => {
-      const e = list.byId.get(uid)
-      return e ? view(e) : ownById.get(uid) ?? unknown(0, uid)
-    },
-    known: new Set([...list.byNumber.keys(), ...ownByNumber.keys()]),
+    byId,
+    known,
   }
 }
 

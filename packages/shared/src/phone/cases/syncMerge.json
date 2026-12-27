@@ -1001,6 +1001,217 @@
      }
     }
    ]
+  },
+  {
+   "name": "a phone that joins takes the settings of the account over its own later ones",
+   "input": {
+    "held": [
+     {
+      "uid": "own",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:09:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "lbs"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "s1",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:05:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "kg"
+      }
+     }
+    ],
+    "joining": true
+   },
+   "answer": [
+    {
+     "uid": "own",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:09:00.001Z",
+     "deleted_at": "2026-03-01T10:09:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "s1",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:05:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight_unit": "kg"
+     }
+    }
+   ]
+  },
+  {
+   "name": "two settings the account sent are judged as everywhere, on a phone that joins too",
+   "input": {
+    "held": [
+     {
+      "uid": "own",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:09:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "lbs"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "s1",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:05:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "kg"
+      }
+     },
+     {
+      "uid": "s2",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "lbs"
+      }
+     },
+     {
+      "uid": "s2",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.001Z",
+      "deleted_at": "2026-03-01T10:02:00.001Z",
+      "body": null
+     }
+    ],
+    "joining": true
+   },
+   "answer": [
+    {
+     "uid": "own",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:09:00.001Z",
+     "deleted_at": "2026-03-01T10:09:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "s1",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:05:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight_unit": "kg"
+     }
+    },
+    {
+     "uid": "s2",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.001Z",
+     "deleted_at": "2026-03-01T10:02:00.001Z",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "the same, the other way round",
+   "input": {
+    "held": [
+     {
+      "uid": "own",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:09:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "lbs"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "s2",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "lbs"
+      }
+     },
+     {
+      "uid": "s1",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:05:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "kg"
+      }
+     }
+    ],
+    "joining": true
+   },
+   "answer": [
+    {
+     "uid": "own",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:09:00.001Z",
+     "deleted_at": "2026-03-01T10:09:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "s1",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:05:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight_unit": "kg"
+     }
+    },
+    {
+     "uid": "s2",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.001Z",
+     "deleted_at": "2026-03-01T10:02:00.001Z",
+     "body": null
+    }
+   ]
   }
  ]
 }

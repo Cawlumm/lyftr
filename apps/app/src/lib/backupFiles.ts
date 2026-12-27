@@ -15,6 +15,7 @@ import { saveExport } from './saveExport'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
 
+const MONTH_MS = 30 * 24 * 60 * 60 * 1000
 /** Far above years of training; past it the phone would run out of memory reading it. */
 const MAX_FILE_BYTES = 100 * 1024 * 1024
 
@@ -98,6 +99,12 @@ async function textOf(uri: string): Promise<string> {
   }
 }
 
+/** Everything here was in the person's account within the month. */
+const backedUp = () => {
+  const { session, at, problem } = phoneAccount?.use.getState() ?? {}
+  return session === 'in' && !!at && (problem === null || problem === 'signal' || problem === 'server') && Date.now() - Date.parse(at) < MONTH_MS
+}
+
 const onDevice = (device: NonNullable<typeof phoneData>) => ({
   /** When the last file was made, and whether it is known to lie where the person put it. */
   lastSaved: logged('last saved', async (): Promise<{ at: string; here: boolean } | null> => {
@@ -153,7 +160,8 @@ const onDevice = (device: NonNullable<typeof phoneData>) => ({
     }
   }),
 
-  due: logged('reminder', async (): Promise<boolean> => device.backup.due()),
+  // An account that is kept in step is a copy of its own.
+  due: logged('reminder', async (): Promise<boolean> => !backedUp() && device.backup.due()),
   later: logged('reminder', async (): Promise<void> => device.backup.later()),
 
   trouble: () => device.backup.trouble(),

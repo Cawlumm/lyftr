@@ -2,7 +2,7 @@
 // It never decides who answers a screen: that stays the phone (docs/guides/phone.md).
 import './marker'
 import { create } from 'zustand'
-import type { AccountDeps, AccountStart, Phone, PhoneAccount, PhoneAccountState, SyncAnswer } from '../backend'
+import type { AccountDeps, AccountStart, Phone, AccountPerson, PhoneAccount, PhoneAccountState, SyncAnswer } from '../backend'
 import { createClient } from '../client'
 import { STORAGE_KEYS, type StorageAdapter } from '../storage'
 import type { AuthResponse } from '../types'
@@ -11,7 +11,6 @@ import { OtherAccountError } from './sync'
 
 /** The account's own keys, so that its session is never a server person's. */
 export const accountKey = (key: string) => `phone_${key}`
-const NOTE = accountKey('account')
 
 /** A whole history over a slow line; a cold server too. */
 const VISIT_TIMEOUT_MS = 60_000
@@ -20,35 +19,48 @@ const AFTER_EDIT_MS = 5_000
 /** An app opened again this soon with nothing to send has nothing to ask. */
 const FRESH_MS = 30_000
 
-interface Note { id: number; email: string }
+/** The server answers and stores nothing: asking again soon changes nothing. */
+const refusedAll = (problem: PhoneAccountState['problem']) => problem === 'lapsed' || problem === 'full' || problem === 'clock'
 
 export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>, { storage, url, inUse, isForeground, onReceived }: AccountDeps): PhoneAccount {
-  const own: StorageAdapter = {
-    get: (key) => storage.get(accountKey(key)),
-    set: (key, value) => storage.set(accountKey(key), value),
-    remove: (key) => storage.remove(accountKey(key)),
+  // Counts the sign-ins and sign-outs, so that a visit begun before one changes nothing after it.
+  let turn = 0
+
+  // The session of one turn. A refresh that ends after the turn has nothing to write to.
+  const session = () => {
+    const mine = turn
+    const own: StorageAdapter = {
+      get: (key) => (mine === turn ? storage.get(accountKey(key)) : Promise.resolve(null)),
+      set: async (key, value) => { if (mine === turn) await storage.set(accountKey(key), value) },
+      remove: async (key) => { if (mine === turn) await storage.remove(accountKey(key)) },
+    }
+    const client = createClient(own, {
+      defaultServerUrl: url,
+      // Who it was stays: the screen asks this same person to sign in again.
+      onAuthFailure: () => { if (mine === turn && note) { stop(); useAccount.setState({ session: 'ended' }) } },
+    })
+    return { own, client }
   }
-  const client = createClient(own, {
-    defaultServerUrl: url,
-    // The note stays: the screen asks this same person to sign in again.
-    onAuthFailure: () => { stop(); useAccount.setState({ session: 'ended' }) },
-  })
+  let { own, client } = session()
+  const nextTurn = () => {
+    turn++
+    stop()
+    ;({ own, client } = session())
+  }
 
   const useAccount = create<PhoneAccountState>(() => ({
     session: 'none', email: null, isHydrated: false, at: null, waiting: 0, refused: 0, problem: null,
   }))
 
-  let note: Note | null = null
+  let note: AccountPerson | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let failures = 0
   let triedAt = 0
   let running: Promise<boolean> | null = null
-  // Counts the sign-ins and sign-outs, so that a visit begun before one says nothing after it.
-  let turn = 0
 
   const stop = () => { clearTimeout(timer); timer = undefined }
   const later = (ms: number) => { stop(); timer = setTimeout(() => { timer = undefined; void visit() }, ms) }
-  const keyOf = ({ id }: Note) => `cloud|${id}`
+  const keyOf = ({ id }: AccountPerson) => `cloud|${id}`
 
   const look = async () => {
     const { at, waiting, refused } = await phone.sync.state()
@@ -66,12 +78,12 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     return data
   }
 
-  const visitNow = async (): Promise<boolean> => {
+  const visitNow = async (pressed: boolean): Promise<boolean> => {
     const mine = turn
     stop()
     triedAt = Date.now()
     try {
-      const { trouble } = await phone.sync.run(keyOf(note!), send(mine), onReceived)
+      const { trouble } = await phone.sync.run(keyOf(note!), send(mine), onReceived, pressed)
       if (mine !== turn) return false
       failures = 0
       useAccount.setState({ problem: trouble })
@@ -91,67 +103,69 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
   }
 
   // One at a time. What is edited during a visit is sent by it, or by the one its edit asks for.
-  const visit = (): Promise<boolean> => {
+  const visit = (pressed = false): Promise<boolean> => {
     if (!note || useAccount.getState().session !== 'in' || !(inUse() || joining)) return Promise.resolve(false)
     if (!isForeground() && failures > 0) return Promise.resolve(false)
-    running ??= visitNow().finally(() => { running = null })
+    running ??= visitNow(pressed).finally(() => { running = null })
     return running
   }
   let joining = false
 
+  // Whoever was signed in is so no longer; the data and its marks stay.
   const leave = async () => {
-    turn++
+    const refresh = await own.get(STORAGE_KEYS.refresh)
+    const old = client
+    nextTurn()
     note = null
-    stop()
     failures = 0
-    await Promise.all([STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user].map((key) => own.remove(key)))
-    await storage.remove(NOTE)
     useAccount.setState({ session: 'none', email: null, problem: null })
+    await Promise.all([STORAGE_KEYS.access, STORAGE_KEYS.refresh, STORAGE_KEYS.user].map((key) => own.remove(key)))
+    if (refresh) void old.authAPI.logout(refresh).catch(() => {})
+    // Nobody here to note it with: there is nothing to forget either.
+    await phone.sync.setPerson(null).catch(() => {})
   }
 
   const enter = async (ask: () => Promise<AuthResponse>, { adopt = false }: AccountStart = {}): Promise<boolean> => {
     const data = await ask()
-    // The visit of an account left a moment ago must be over before the data is anyone else's.
-    turn++
-    stop()
-    await running?.catch(() => {})
-    try {
-      const next = { id: data.user.id, email: data.user.email }
-      const account = (await phone.find()) && (await phone.sync.state()).account
-      if (account && account !== keyOf(next)) {
-        if (!adopt) throw new OtherAccountError()
-        await phone.sync.forget()
-      }
-      await phone.start()
-      await own.set(STORAGE_KEYS.access, data.token)
-      await own.set(STORAGE_KEYS.refresh, data.refresh_token)
-      await storage.set(NOTE, JSON.stringify(next))
-      note = next
-    } catch (error) {
+    const next = { id: data.user.id, email: data.user.email }
+    const account = (await phone.find()) && (await phone.sync.state()).account
+    const others = !!account && account !== keyOf(next)
+    if (others && !adopt) {
       void client.authAPI.logout(data.refresh_token).catch(() => {})
-      throw error
+      throw new OtherAccountError()
     }
-    failures = 0
-    useAccount.setState({ session: 'in', email: note.email, problem: null })
+    await leave()
+    // The visit of an account left just now must be over before the data is anyone else's.
+    await running?.catch(() => {})
+    if (others) await phone.sync.forget()
+    await phone.start()
+    await phone.sync.setPerson(next)
+    await own.set(STORAGE_KEYS.access, data.token)
+    await own.set(STORAGE_KEYS.refresh, data.refresh_token)
+    note = next
+    useAccount.setState({ session: 'in', email: note.email })
     joining = true
     try { return await visit() } finally { joining = false }
   }
 
   phone.sync.onEdited(() => {
-    if (useAccount.getState().session !== 'in') return
+    if (!note) return
     useAccount.setState((s) => ({ waiting: Math.max(1, s.waiting) }))
-    // While there is no signal the longer wait stands.
-    if (!failures) later(AFTER_EDIT_MS)
+    const { session: is, problem } = useAccount.getState()
+    // While there is no signal the longer wait stands, and a server that stores nothing is not asked.
+    if (is === 'in' && !failures && !refusedAll(problem)) later(AFTER_EDIT_MS)
   })
 
   return {
     use: useAccount,
 
     hydrate: async () => {
-      const [kept, token] = await Promise.all([storage.get(NOTE), own.get(STORAGE_KEYS.access)])
-      try { note = JSON.parse(kept ?? 'null') } catch { note = null }
+      const mine = turn
+      const [person, token] = await Promise.all([phone.sync.person().catch(() => null), own.get(STORAGE_KEYS.access)])
+      if (mine !== turn) return
+      note = person
       useAccount.setState({ session: note ? (token ? 'in' : 'ended') : 'none', email: note?.email ?? null, isHydrated: true })
-      if (note && inUse()) await look().catch(() => {})
+      if (note) await look().catch(() => {})
     },
 
     signIn: (email, password, how) => enter(() => client.authAPI.login({ email, password }), how),
@@ -161,11 +175,7 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
       ...(extra?.consent ? { consent: true } : {}),
     }), how),
 
-    signOut: async () => {
-      const refresh = await own.get(STORAGE_KEYS.refresh)
-      await leave()
-      if (refresh) void client.authAPI.logout(refresh).catch(() => {})
-    },
+    signOut: leave,
 
     deleteAccount: async (password) => {
       await client.userAPI.deleteAccount(password)
@@ -174,11 +184,12 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
       await phone.sync.forget()
     },
 
-    now: () => { failures = 0; return visit() },
+    now: () => { failures = 0; return visit(true) },
 
     opened: () => {
       const { waiting, problem } = useAccount.getState()
-      if (waiting || problem || Date.now() - triedAt > FRESH_MS || Date.now() < triedAt) { failures = 0; void visit() }
+      const urgent = !refusedAll(problem) && (waiting > 0 || problem !== null)
+      if (urgent || Date.now() - triedAt > FRESH_MS || Date.now() < triedAt) { failures = 0; void visit() }
     },
 
     // The app may be stopped at any moment from here, so what was edited goes now.

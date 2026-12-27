@@ -38,7 +38,7 @@ it('has words for every reason, in both languages', async () => {
     await i18n.changeLanguage(language)
     for (const problem of ['signal', 'server', 'lapsed', 'full', 'clock', 'other'] as const) expect(text({ problem })).not.toMatch(/settings\.|\{\{/)
   }
-  expect(text({ at: today })).toMatch(/^Copia guardada hoy a las/)
+  expect(text({ at: today })).toMatch(/^Copia guardada hoy, /)
 })
 
 it('names what could not be backed up', async () => {

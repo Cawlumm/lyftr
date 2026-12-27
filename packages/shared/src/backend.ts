@@ -117,10 +117,16 @@ export interface SyncState {
 
 export interface SyncResult { changed: Set<string>; trouble: SyncTrouble | null }
 
+export interface AccountPerson { id: number; email: string }
+
 export interface PhoneSync {
   /** Until both sides hold the same. Rejects when the server cannot be asked; what was done stays. */
-  run(account: string, send: SyncSend, onReceived?: (changed: Set<string>) => void): Promise<SyncResult>
+  /** `pressed`: the person asked, so what was refused lately is sent again too. */
+  run(account: string, send: SyncSend, onReceived?: (changed: Set<string>) => void, pressed?: boolean): Promise<SyncResult>
   state(): Promise<SyncState>
+  /** Who is signed in, kept with the data: a phone put back from its own backup still knows it. */
+  person(): Promise<AccountPerson | null>
+  setPerson(person: AccountPerson | null): Promise<void>
   /** Lets the data here go into another account: nothing of it counts as sent. */
   forget(): Promise<void>
   /** After every change made on this phone. Answers how to stop listening. */

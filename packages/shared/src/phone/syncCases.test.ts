@@ -20,8 +20,10 @@ describe('shared cases: syncMerge', () => {
   it('has cases', () => expect(merge.rule === 'syncMerge' && merge.cases.length).toBeTruthy())
   it.each(merge.cases.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
     const store = new Store(nodeSource(temp(`${merge.cases.indexOf(c)}.db`)))
-    for (const doc of c.input.held) await place(store, doc as SyncDoc, UNSENT.taken)
-    await store.write((tx) => receive(tx, c.input.came as SyncDoc[]))
+    // What a phone that joins holds is its own, on no server yet.
+    const joining = 'joining' in c.input
+    for (const doc of c.input.held) await place(store, doc as SyncDoc, joining ? UNSENT.waiting : UNSENT.taken)
+    await store.write((tx) => receive(tx, c.input.came as SyncDoc[], joining))
     expect(difference(await all(store), c.answer)).toBeNull()
     await store.close()
   })

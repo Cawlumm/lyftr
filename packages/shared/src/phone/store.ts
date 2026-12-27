@@ -49,7 +49,9 @@ export interface Reader {
   /** The meta keys that begin so. */
   metaKeys(prefix: string): Promise<string[]>
   /** The oldest documents no server has taken yet, deleted ones too. */
-  unsent(limit: number): Promise<Doc<unknown>[]>
+  unsent(limit: number, kind?: Kind): Promise<Doc<unknown>[]>
+  /** The moment of the last version of a document that other phones may have. */
+  takenAt(uid: string): Promise<string | null>
   countUnsent(): Promise<{ waiting: number; refused: number }>
 }
 
@@ -135,7 +137,10 @@ function reader(db: Sql): Reader {
     every: async () => (await db.all<Row>(`SELECT ${COLUMNS} FROM docs ORDER BY n`)).map((row) => docOf(row)),
     metaKeys: async (prefix) =>
       (await db.all<{ key: string }>('SELECT key FROM meta WHERE substr(key, 1, ?) = ?', [prefix.length, prefix])).map((r) => r.key),
-    unsent: async (limit) => (await db.all<Row>(`SELECT ${COLUMNS} FROM docs WHERE unsent = 1 ORDER BY n LIMIT ?`, [limit])).map((row) => docOf(row)),
+    unsent: async (limit, kind) => (await db.all<Row>(
+      `SELECT ${COLUMNS} FROM docs WHERE unsent = 1${kind ? ' AND kind = ?' : ''} ORDER BY n LIMIT ?`, kind ? [kind, limit] : [limit],
+    )).map((row) => docOf(row)),
+    takenAt: async (uid) => (await db.get<{ taken_at: string | null }>('SELECT taken_at FROM docs WHERE uid = ?', [uid]))?.taken_at ?? null,
     countUnsent: async () => {
       const rows = await db.all<{ unsent: Unsent; count: number }>('SELECT unsent, count(*) AS count FROM docs WHERE unsent <> 0 GROUP BY unsent')
       const of = (state: Unsent) => rows.find((r) => r.unsent === state)?.count ?? 0
@@ -299,14 +304,17 @@ export class Store {
           place: async (doc, unsent) => {
             const held = await sql.get<{ n: number }>('SELECT n FROM docs WHERE uid = ?', [doc.uid])
             await sql.run(
-              `INSERT INTO docs (${COLUMNS}, unsent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `INSERT INTO docs (${COLUMNS}, unsent, taken_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT (uid) DO UPDATE SET kind = excluded.kind, day = excluded.day, at = excluded.at, body = excluded.body,
-                 edited_at = excluded.edited_at, deleted_at = excluded.deleted_at, unsent = excluded.unsent`,
-              [doc.uid, held?.n ?? tx.nextNumber(), doc.kind, doc.day, doc.at, doc.deleted_at ? '' : JSON.stringify(doc.body), doc.edited_at, doc.deleted_at, unsent],
+                 edited_at = excluded.edited_at, deleted_at = excluded.deleted_at, unsent = excluded.unsent, taken_at = coalesce(excluded.taken_at, taken_at)`,
+              [doc.uid, held?.n ?? tx.nextNumber(), doc.kind, doc.day, doc.at, doc.deleted_at ? '' : JSON.stringify(doc.body), doc.edited_at, doc.deleted_at, unsent, unsent === UNSENT.taken ? doc.edited_at : null],
             )
           },
           refit: (uid, body) => sql.run('UPDATE docs SET body = ? WHERE uid = ? AND deleted_at IS NULL', [JSON.stringify(body), uid]),
-          mark: (uid, editedAt, unsent) => sql.run('UPDATE docs SET unsent = ? WHERE uid = ? AND edited_at = ?', [unsent, uid, editedAt]),
+          mark: async (uid, editedAt, unsent) => {
+            if (unsent === UNSENT.taken) await sql.run('UPDATE docs SET taken_at = ? WHERE uid = ?', [editedAt, uid])
+            await sql.run('UPDATE docs SET unsent = ? WHERE uid = ? AND edited_at = ?', [unsent, uid, editedAt])
+          },
           unsendAll: () => sql.run('UPDATE docs SET unsent = 1 WHERE unsent <> 1'),
         }
         const result = await run(() => task(tx))

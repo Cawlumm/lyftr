@@ -44,12 +44,14 @@ const asSent = ({ uid, kind, day, at, edited_at, deleted_at, body }: SyncDoc): S
 
 /**
  * Writes what came into the store, in the write it is given. `joining`: this phone has not been in
- * step with the account before, so the account's settings stand over the ones chosen here.
+ * step with the account before, so the account's settings stand over the ones chosen here. Two that
+ * the account itself sent are judged as everywhere.
  * Answers the kinds that changed.
  */
 export async function receive(tx: Writer, came: readonly SyncDoc[], joining = false): Promise<Set<string>> {
   const changed = new Set<string>()
   const taken = new Map<string, Doc<any>>()
+  const chosenHere = new Set(joining ? (await tx.unsent(1000, 'settings')).map((d) => d.uid) : [])
   for (const kind of SINGLES) {
     for (const doc of await tx.list(kind)) {
       const key = single(toSync(doc))
@@ -91,7 +93,7 @@ export async function receive(tx: Writer, came: readonly SyncDoc[], joining = fa
     const other = taken.get(key)
     if (!other) { taken.set(key, now); continue }
     const theirs = toSync(other)
-    const stands = (joining && doc.kind === 'settings') || wins(doc, theirs)
+    const stands = chosenHere.has(other.uid) || wins(doc, theirs)
     const [loser, gone] = stands ? [other, theirs] : [now, doc]
     taken.set(key, stands ? now : other)
     await write(givenWay(gone), loser, null, UNSENT.waiting)

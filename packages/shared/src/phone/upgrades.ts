@@ -36,6 +36,8 @@ export const STEPS: readonly Step[] = [
   // moment in the one form that sorts as text: a loaded file could bring others.
   statements(
     'ALTER TABLE docs ADD COLUMN unsent INTEGER NOT NULL DEFAULT 1',
+    // The edited_at of the last version that is known to have been on a server.
+    'ALTER TABLE docs ADD COLUMN taken_at TEXT',
     'CREATE INDEX docs_unsent ON docs (n) WHERE unsent = 1',
     ...['edited_at', 'deleted_at'].map((column) => `UPDATE docs SET ${column} = strftime('%Y-%m-%dT%H:%M:%fZ', ${column})
       WHERE strftime('%Y-%m-%dT%H:%M:%fZ', ${column}) IS NOT NULL`),

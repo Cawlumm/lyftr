@@ -175,6 +175,6 @@
     "savedHere": "The file is in the folder you picked.",
     "unread": "The file could not be read. Try again, or pick it from another place. Nothing was changed.",
     "eraseMessageAccount": "Everything on this phone is deleted and you are signed out. Your account keeps its copy: sign in again to get it back.",
-    "eraseMessageWaiting": "Everything on this phone is deleted and you are signed out. Your latest changes are not in your account yet and would be lost. Connect to the internet first, or save a file."
+    "eraseMessageWaiting": "Everything on this phone is deleted and you are signed out. Not all of it is in your account, and what is not would be lost. Save a file first."
   }
 }

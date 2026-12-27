@@ -1,6 +1,6 @@
 import '../testing/phoneSwitchOn'
 import { AppState } from 'react-native'
-import { act, render, renderHook, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import type { AccountDeps, PhoneAccountState } from '@lyftr/shared'
 
@@ -86,4 +86,16 @@ it('Settings says nothing of an account until there is one', async () => {
   expect(screen.queryByText('Last backup file: never.')).toBeNull()
   await account({ problem: 'signal' })
   expect(screen.getByTestId('backed-up')).toHaveTextContent(/^Waiting for signal/)
+})
+
+it.each([
+  ['all of it is in the account', {}, /Your account keeps its copy/],
+  ['something was not sent', { waiting: 1 }, /Not all of it is in your account/],
+  ['the server refused an entry', { refused: 1 }, /Not all of it is in your account/],
+  ['no visit has been made yet', { at: null }, /Not all of it is in your account/],
+])('"Delete everything" promises a copy only when there is one: %s', async (_name, more, words) => {
+  await account({ session: 'in', at: new Date().toISOString(), waiting: 0, refused: 0, problem: null, ...more })
+  await render(<PhoneData title="Your data" />)
+  await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Delete everything on this phone' })) })
+  expect(screen.getByText(words)).toBeTruthy()
 })

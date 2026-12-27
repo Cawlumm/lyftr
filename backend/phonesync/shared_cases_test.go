@@ -53,11 +53,15 @@ func TestSharedCases_syncMerge(t *testing.T) {
 	type input struct {
 		Held []document `json:"held"`
 		Came []document `json:"came"`
+		// The phone has not been in step with the account before, and what it holds is its own.
+		Joining bool `json:"joining"`
 	}
 	sharedcases.Run(t, "syncMerge", func(t *testing.T, in input) []document {
 		held := map[string]document{}
+		chosenHere := map[any]bool{}
 		for _, d := range in.Held {
 			held[d["uid"].(string)] = d
+			chosenHere[d["uid"]] = in.Joining && d["kind"] == "settings"
 		}
 		for _, d := range in.Came {
 			uid := d["uid"].(string)
@@ -70,7 +74,7 @@ func TestSharedCases_syncMerge(t *testing.T) {
 					continue
 				}
 				loser := other
-				if stands(other, d) {
+				if stands(other, d) && !chosenHere[other["uid"]] {
 					loser = d
 				}
 				at, err := time.Parse(time.RFC3339, loser["edited_at"].(string))

@@ -19,7 +19,9 @@ The app does it in three files of `packages/shared/src/phone/`, each the only ho
 - **The later `edited_at` stands. A deletion is an edit.** In the same moment the larger text of the whole document stands, compared by 16-bit units, so every phone picks alike.
 - **A document has one text.** Keys in order, no spaces, and none of the numbers a phone gives its rows (`id`, `program_id`, `program_day_id`; `removed_with` names uids). Written out again after a phone has kept it, it is the same text; `sync.test.ts` holds that for every kind. A number that only means something on one phone never goes into a document without being taken out in `unnumbered` and given back in `numbered`.
 - **What may exist once** (a weigh-in a day, the settings, a tracking choice, a favourite, an own food): the one that gives way becomes a deletion one millisecond after its own last edit, so every phone writes the same mark. Two exercises of one name both stay, as workouts name them by uid.
-- A phone that joins an account takes the account's settings over its own, whatever the time.
+- A phone that joins an account takes the account's settings over the ones chosen on it, whatever the time. Two that the account itself sent are judged as everywhere.
+- The time zone in the settings is this phone's alone: it does not travel, and noting it is no edit.
+- An exercise this phone does not know gets a number made from its uid (`exercises.ts`, `strangers`), so that a program edited on an older app goes on naming it.
 - Client ids that a received edit or deletion takes away are retired on this phone, so that a save tried again does not bring the row back.
 - A new edit takes a moment later than the one it replaces, also when the clock went back.
 - What was sent stays marked as unsent until an answer comes. Without an answer, send the same lot with the same `push` again (`push` is made from the lot's text, so a changed lot has another). A document edited meanwhile stays marked.
@@ -28,13 +30,14 @@ The app does it in three files of `packages/shared/src/phone/`, each the only ho
 - An unknown kind of document is kept and never dropped; another phone may have a newer app.
 - Send at most about 800 KB in one visit; the request may be 900 KB, a document 128 KB.
 - A refusal of one document names its `uid` in `params` and stores nothing of that visit. Set that document aside, say so, and send the rest.
-- `402 SUBSCRIPTION_REQUIRED` and `413 SYNC_ACCOUNT_FULL` leave everything on the phone. Visit without `docs` to go on receiving.
+- `402 SUBSCRIPTION_REQUIRED` and `413 SYNC_ACCOUNT_FULL` leave everything on the phone. Visit without `docs` to go on receiving, and do not send again for six hours unless the person asks: a refused lot is paid for too.
 
 ## The account in the app
 
 `packages/shared/src/phone/account.ts`, bound in `apps/app/src/lib/phoneAccount.ts`. `phoneAccount` is null with the phone switch off and on a build that names no hosted service, and whatever offers it is absent then.
 
-- **The phone goes on answering every screen.** The account has a client, tokens and a note of its own under `phone_…` keys, so its session is never a server person's (`useAuthStore`).
+- **The phone goes on answering every screen.** The account has a client and tokens of its own under `phone_…` keys, so its session is never a server person's (`useAuthStore`). Who is signed in lies with the data, so a phone put back from its own backup asks that person to sign in again.
+- **Every sign-in and sign-out begins a new turn.** What an earlier turn's request brings writes no document, token or state.
 - `signIn` and `register` make the phone's person if there is none and get what the account holds before they answer; `enterPhone()` comes after. `true` means all of it is here, so the settings say whether onboarding is still to come. `false` means there was no answer: the rest comes by itself, and settings that arrive later still win over answers given meanwhile.
 - The data on a phone belongs to one account. Signing in to another rejects with `OtherAccountError` and sends nothing; `{ adopt: true }` is for after the person was asked.
 - Signing out keeps the data and the marks. Only the next sign-in to the same account sends them.

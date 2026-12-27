@@ -14,8 +14,8 @@ let made = 0
 const clock = { at: Date.parse('2026-03-04T05:06:07.000Z') }
 beforeEach(() => { clock.at = Date.parse('2026-03-04T05:06:07.000Z') })
 
-const phoneAt = async (path = temp(`p${++made}.db`), wrap: (s: SqlSource) => SqlSource = (s) => s) => {
-  const phone = createPhone({ source: wrap(nodeSource(path)), catalogue: () => catalogue, version: '1', now: () => new Date(clock.at) })
+const phoneAt = async (path = temp(`p${++made}.db`), wrap: (s: SqlSource) => SqlSource = (s) => s, list = catalogue) => {
+  const phone = createPhone({ source: wrap(nodeSource(path)), catalogue: () => list, version: '1', now: () => new Date(clock.at) })
   await phone.start()
   const docs = async (): Promise<SyncDoc[]> => {
     const store = new Store(nodeSource(path))
@@ -296,8 +296,13 @@ it.each([
   expect((await visit(a, server)).trouble).toBe(trouble)
   expect(await a.api.weightAPI.list()).toHaveLength(2)
   expect((await a.sync.state()).waiting).toBe(1)
+  // Not sent again at every visit: one question each, until some hours have passed or the person asks.
+  const before = server.requests.length
+  for (let i = 0; i < 5; i++) expect((await visit(a, server)).trouble).toBe(trouble)
+  expect(server.requests.slice(before).map((r) => !!r.docs)).toEqual([false, false, false, false, false])
   server.before = null
-  expect((await visit(a, server)).trouble).toBeNull()
+  if (trouble === 'full') clock.at += 7 * 3_600_000
+  expect((await a.sync.run('me', server.send, undefined, trouble === 'lapsed')).trouble).toBeNull()
   await visit(b, server)
   expect(await b.api.weightAPI.list()).toHaveLength(2)
 })
@@ -319,6 +324,86 @@ it('a date far ahead: nothing is lost, and what was logged then is dated anew on
   expect((await visit(a, server)).trouble).toBeNull()
   await visit(b, server)
   expect((await b.api.weightAPI.list())[0].weight).toBe(180)
+  await same(a, b)
+})
+
+it('a date ahead: an edit put right stays later than the version other phones have', async () => {
+  const server = syncServer()
+  const real = clock.at
+  const hour = 3_600_000
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await visit(a, server)
+  server.before = (r) => {
+    const ahead = r.docs?.find((d) => Date.parse(d.edited_at) > real + 48 * hour)
+    if (ahead) throw server.refuse(400, 'SYNC_CLOCK_AHEAD', { uid: ahead.uid })
+  }
+  clock.at = real + 40 * hour
+  const log = await a.api.weightAPI.log({ weight: 180 })
+  await visit(a, server)
+  clock.at = real + 60 * hour
+  await a.api.weightAPI.update(log.id, { weight: 185 } as any)
+  expect((await visit(a, server)).trouble).toBe('clock')
+  clock.at = real
+  await visit(a, server)
+  await visit(b, server)
+  expect((await b.api.weightAPI.list())[0].weight).toBe(185)
+  await same(a, b)
+})
+
+it('settings survive two phones that began at once and a third that joins later', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await visit(a, server)
+  await visit(b, server)
+  await b.api.userAPI.updateSettings({ weight_unit: 'lbs', onboarding_done: true })
+  tick()
+  await a.api.userAPI.updateSettings({ weight_unit: 'kg', onboarding_done: true })
+  for (const p of [a, b, a, b]) await visit(p, server)
+  for (const page of [100, 1]) {
+    server.page = page
+    const c = await phoneAt()
+    tick()
+    await c.api.userAPI.updateSettings({ weight_unit: 'lbs', onboarding_done: true })
+    for (const p of [c, a, b, c]) await visit(p, server)
+    for (const p of [a, b, c]) expect(await p.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'kg', onboarded_at: expect.any(String) })
+    await same(a, b, c)
+  }
+})
+
+it('where a phone is stays its own, and noting it is no edit', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await a.api.userAPI.updateSettings({ weight_unit: 'lbs', timezone: 'Europe/Madrid' })
+  await visit(a, server)
+  await visit(b, server)
+  tick()
+  await a.api.userAPI.updateSettings({ weight_unit: 'kg', protein_target: 150 })
+  tick()
+  await b.api.userAPI.updateSettings({ timezone: 'Asia/Tokyo' })
+  expect((await b.sync.state()).waiting).toBe(0)
+  for (const p of [b, a, b]) await visit(p, server)
+  expect(await b.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'kg', protein_target: 150, timezone: 'Asia/Tokyo' })
+  expect(await a.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'kg', timezone: 'Europe/Madrid' })
+  await same(a, b)
+})
+
+it('an exercise only the newer app knows keeps its place in what the older one edits', async () => {
+  const server = syncServer()
+  const extra = { ...catalogue[0], n: 90_001, id: 'ffffffff-0000-4000-8000-000000090001' }
+  const a = await phoneAt(undefined, undefined, [...catalogue, extra])
+  const program = await a.api.programAPI.create({ name: 'P', days: [{ name: 'A', is_rest_day: false, exercises: [{ exercise_id: extra.n, sets: [{ set_number: 1, target_reps: 5 }] }, { exercise_id: 2, sets: [{ set_number: 1, target_reps: 5 }] }] }] } as any)
+  await visit(a, server)
+  const b = await phoneAt()
+  await visit(b, server)
+  tick()
+  const [theirs] = await b.api.programAPI.list()
+  await b.api.programAPI.updateInfo(theirs.id, { name: 'Renamed' } as any)
+  const day = theirs.days![0]
+  await b.api.workoutAPI.create(workout({ program_id: theirs.id, program_day_id: day.id, exercises: day.exercises!.map((e) => ({ exercise_id: e.exercise_id, sets: [{ set_number: 1, reps: 5, weight: 40 }] })) }))
+  await visit(b, server)
+  await visit(a, server)
+  expect((await a.api.programAPI.list())[0]).toMatchObject({ id: program.id, name: 'Renamed', days: [{ exercises: [{ exercise_id: extra.n }, { exercise_id: 2 }] }] })
+  expect((await a.api.workoutAPI.list())[0].exercises!.map((e) => e.exercise_id)).toEqual([extra.n, 2])
   await same(a, b)
 })
 

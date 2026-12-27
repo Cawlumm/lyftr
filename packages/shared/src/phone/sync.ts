@@ -4,7 +4,7 @@
 import './marker'
 import type { PhoneSync, SyncAnswer, SyncDoc, SyncRequest, SyncResult, SyncState, SyncTrouble } from '../backend'
 import type { Reader, Store, Writer } from './store'
-import { UNSENT } from './store'
+import { justAfter, UNSENT } from './store'
 import { receive } from './syncMerge'
 import { bytesOf, textOf, toSync } from './syncText'
 
@@ -13,8 +13,18 @@ export class OtherAccountError extends Error {
   constructor() { super("the phone's data belongs to another account"); this.name = 'OtherAccountError' }
 }
 
-interface Kept { account: string; epoch: string; seq: number; more: boolean; at: string | null }
+interface Kept {
+  account: string
+  epoch: string
+  seq: number
+  more: boolean
+  at: string | null
+  /** What the server refused everything for, and when. */
+  trouble?: SyncTrouble
+  since?: string
+}
 const KEY = 'sync'
+const PERSON = 'account'
 const kept = async (tx: Reader): Promise<Kept | null> => JSON.parse((await tx.meta(KEY)) ?? 'null')
 
 // The server's limits (docs/guides/sync.md), with room for what is around the documents.
@@ -23,6 +33,8 @@ const DOCUMENT_BYTES = 128 * 1024
 const LOT_ROWS = 2000
 /** A clock this far behind a document's moment is one that has been put right since. */
 const PUT_RIGHT_MS = 24 * 60 * 60 * 1000
+/** A server that would not store is not sent the same again before this, unless the person asks. */
+const HOLD_MS = 6 * 60 * 60 * 1000
 
 // The same lot has the same id, so one whose answer never came is known to the server when it is
 // sent again, and one changed meanwhile is another. Two words of 53 bits (cyrb53).
@@ -74,7 +86,7 @@ export function phoneSync(store: Pick<Store, 'read' | 'write'>, now: () => Date)
   })
 
   /** Keeps an answer whole or not at all: the documents, what was taken of ours, and where we are. */
-  const take = (account: string, answer: SyncAnswer | null, lot: SyncDoc[], takeOnly: boolean) => store.write(async (tx) => {
+  const take = (account: string, answer: SyncAnswer | null, lot: SyncDoc[], trouble: Pick<Kept, 'trouble' | 'since'> | null) => store.write(async (tx) => {
     const state = await kept(tx)
     if (state && state.account !== account) throw new OtherAccountError()
     // The server was put back from a backup, or is another one: it may lack anything.
@@ -83,9 +95,9 @@ export function phoneSync(store: Pick<Store, 'read' | 'write'>, now: () => Date)
     const changed = answer ? await receive(tx, answer.parcels.flat(), !state || (state.more && !state.at)) : new Set<string>()
     const more = answer?.more ?? false
     const { waiting } = await tx.countUnsent()
-    const again = more || (waiting > 0 && !takeOnly)
+    const again = more || (waiting > 0 && !trouble)
     await tx.setMeta(KEY, JSON.stringify({
-      account, more,
+      account, more, ...trouble,
       epoch: answer?.epoch ?? state?.epoch ?? '',
       seq: answer?.seq ?? state?.seq ?? 0,
       at: more || waiting ? state?.at ?? null : now().toISOString(),
@@ -101,15 +113,25 @@ export function phoneSync(store: Pick<Store, 'read' | 'write'>, now: () => Date)
     for (const doc of ahead) {
       const held = await tx.get<unknown>(doc.uid, { deleted: true })
       if (!held || held.edited_at !== doc.edited_at) continue
-      const at = now().toISOString()
+      // Other phones may have an earlier version, itself dated ahead.
+      const taken = await tx.takenAt(doc.uid)
+      const at = [now().toISOString(), ...(taken ? [justAfter(taken)] : [])].sort().pop()!
       await tx.place({ ...held, edited_at: at, deleted_at: held.deleted_at && at }, UNSENT.waiting)
     }
     return ahead.length > 0
   })
 
-  const run: PhoneSync['run'] = async (account, send, onReceived = () => {}): Promise<SyncResult> => {
+  // A moment later than now is a clock put back since, which may have been the trouble.
+  const held = async (tx: Reader): Promise<Pick<Kept, 'trouble' | 'since'> | null> => {
+    const state = await kept(tx)
+    const age = state?.since ? now().getTime() - Date.parse(state.since) : -1
+    return state?.trouble && age >= 0 && age < HOLD_MS ? { trouble: state.trouble, since: state.since } : null
+  }
+
+  const run: PhoneSync['run'] = async (account, send, onReceived = () => {}, pressed = false): Promise<SyncResult> => {
     const all = new Set<string>()
-    let trouble: SyncTrouble | null = null
+    let trouble = pressed ? null : await store.read(held)
+    const stop = (why: SyncTrouble) => { trouble = { trouble: why, since: now().toISOString() } }
     for (;;) {
       const { request, lot } = await next(account, trouble !== null)
       let answer: SyncAnswer | null
@@ -120,26 +142,28 @@ export function phoneSync(store: Pick<Store, 'read' | 'write'>, now: () => Date)
         if (!lot.length) throw error
         const refused = lot.find((d) => d.uid === data?.params?.uid)
         if (data?.code === 'SYNC_CLOCK_AHEAD') {
-          if (!(await putRight(lot))) trouble = 'clock'
+          if (!(await putRight(lot))) stop('clock')
         } else if (refused && /^SYNC_DOCUMENT_/.test(data.code)) {
           await store.write((tx) => tx.mark(refused.uid, refused.edited_at, UNSENT.refused))
-        } else if (status === 402 && data?.code) trouble = 'lapsed'
-        else if (data?.code === 'SYNC_ACCOUNT_FULL') trouble = 'full'
+        } else if (status === 402 && data?.code) stop('lapsed')
+        else if (data?.code === 'SYNC_ACCOUNT_FULL') stop('full')
         else throw error
         continue
       }
-      const { again, changed } = await take(account, answer, lot, trouble !== null)
+      const { again, changed } = await take(account, answer, lot, trouble)
       changed.forEach((kind) => all.add(kind))
       if (changed.size) onReceived(changed)
       // An answer that moves nothing on would be asked for without end.
       if (again && !lot.length && answer?.more && answer.epoch === request.epoch && answer.seq <= request.after) throw new Error('the server repeats itself')
-      if (!again) return { changed: all, trouble }
+      if (!again) return { changed: all, trouble: trouble?.trouble ?? null }
     }
   }
 
   return {
     run,
     state: () => store.read(syncState),
+    person: () => store.read(async (tx) => JSON.parse((await tx.meta(PERSON)) ?? 'null')),
+    setPerson: (person) => store.write((tx) => tx.setMeta(PERSON, JSON.stringify(person))),
     forget: () => store.write(async (tx) => {
       await tx.unsendAll()
       await tx.setMeta(KEY, 'null')

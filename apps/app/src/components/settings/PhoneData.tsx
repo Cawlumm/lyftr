@@ -127,7 +127,7 @@ export function PhoneData({ title }: { title?: string }) {
             open={erasing}
             destructive
             title={t('backup.eraseTitle')}
-            message={t(!account ? 'backup.eraseMessage' : account.waiting ? 'backup.eraseMessageWaiting' : 'backup.eraseMessageAccount')}
+            message={t(!account ? 'backup.eraseMessage' : account.waiting || account.refused || !account.at ? 'backup.eraseMessageWaiting' : 'backup.eraseMessageAccount')}
             confirmLabel={t('backup.erase')}
             confirmTestID="backup-erase-confirm"
             cancelLabel={t('common.cancel')}

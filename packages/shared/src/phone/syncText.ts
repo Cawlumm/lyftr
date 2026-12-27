@@ -22,7 +22,8 @@ const without = ({ id: _, ...row }: Body): Body => row
 const daysOf = (body: Body): Body[] => [...body.days, ...body.removed_days]
 const rowsOf = (body: Body): Body[] => daysOf(body).flatMap((d) => [...d.exercises, ...d.removed])
 
-/** A body with this phone's numbers taken out. What was removed together is named by uid instead. */
+/** A body with what is this phone's alone taken out: its numbers, and the time zone it is in. What was
+ *  removed together is named by uid instead. */
 export function unnumbered(kind: string, body: Body): Body {
   const sets = (row: Body) => ({ ...without(row), sets: row.sets.map(without) })
   if (kind === 'workout') {
@@ -34,6 +35,10 @@ export function unnumbered(kind: string, body: Body): Body {
     const row = (r: Body) => ({ ...sets(r), ...(r.removed_with && { removed_with: r.removed_with.map((id: number) => uids.get(id) ?? '') }) })
     const day = (d: Body) => ({ ...without(d), exercises: d.exercises.map(row), removed: d.removed.map(row) })
     return { ...body, days: body.days.map(day), removed_days: body.removed_days.map(day) }
+  }
+  if (kind === 'settings') {
+    const { timezone: _, ...rest } = body
+    return rest
   }
   return body
 }
@@ -63,6 +68,7 @@ export function numbered(kind: string, body: Body, held: Body | null | undefined
     for (const r of rowsOf(out)) if (r.removed_with) r.removed_with = r.removed_with.map((uid: string) => ids.get(uid) ?? 0)
     return out
   }
+  if (kind === 'settings' && held?.timezone) return { ...body, timezone: held.timezone }
   return body
 }
 
