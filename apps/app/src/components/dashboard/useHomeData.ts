@@ -6,6 +6,7 @@ import {
   todayStr,
 } from '@lyftr/shared'
 import { client, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
+import { WEEK_WORKOUTS } from './week'
 
 const DEFAULT_FOOD: DailyStats = {
   date: '', total_calories: 0, total_protein: 0, total_carbs: 0, total_fat: 0, total_fiber: 0, workout_count: 0,
@@ -57,7 +58,7 @@ export function useHomeData() {
       // what lets a total outage reject load() and reach the ErrorState below. With
       // all five caught, load() could never fail, so the error screen was
       // unreachable and an outage rendered every tile at 0, silently.
-      client.workoutAPI.list({ limit: 84 }).then(rows),
+      client.workoutAPI.list({ limit: WEEK_WORKOUTS }).then(rows),
       client.programAPI.list({ limit: 100 }).then(rows).catch((err) => { note('programs', err); return [] as Program[] }), // backend's max — Up Next must see every program
       client.foodAPI.stats(todayStr())  // the real today, as load() re-reads it
         // A 200 carrying the wrong shape never reaches the catch; unchecked, the missing

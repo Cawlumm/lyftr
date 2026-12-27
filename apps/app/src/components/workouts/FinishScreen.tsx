@@ -13,7 +13,7 @@ import { PRESS, interactive } from '../ui/interaction'
 import { Arrive, LayerContext, type Layer } from '../ui/Arrive'
 import { Driven, FallingBar, MascotLift, useDrive, useFalling } from './MascotLift'
 import { Rack, rackSize } from '../dashboard/Rack'
-import { nextWhen, rackWeek } from '../dashboard/week'
+import { nextWhen, rackWeek, WEEK_WORKOUTS } from '../dashboard/week'
 import { filledWeek } from '../../lib/weekOnPhone'
 import { pendingAsWorkout } from '../../lib/pendingUploads'
 import { useGymMotion } from './gym/moments'
@@ -186,7 +186,7 @@ function useWholeWeek(finish: Finished) {
       setWeek((held) => filledWeek(held, rackWeek({ today: day, listed, queued, plan: null })))
     }
     // With no answer, what waits on the phone still counts.
-    client.workoutAPI.list({ limit: 84 }).then((ws) => fill(Array.isArray(ws) ? ws : []), () => fill([]))
+    client.workoutAPI.list({ limit: WEEK_WORKOUTS }).then((ws) => fill(Array.isArray(ws) ? ws : []), () => fill([]))
     return () => { gone = true }
   }, [day])
   return week

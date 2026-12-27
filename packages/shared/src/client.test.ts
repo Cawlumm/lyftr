@@ -301,9 +301,9 @@ describe('list timeouts scale with the requested limit', () => {
     return { client, seen }
   }
 
-  it('gives the dashboard 84-workout fetch the bulk bound, not 20s', async () => {
+  it('gives the 100-workout fetch of Progress the bulk bound, not 20s', async () => {
     const { client, seen } = timeoutClient()
-    await client.workoutAPI.list({ limit: 84 })
+    await client.workoutAPI.list({ limit: 100 })
     expect(seen[0].timeout).toBe(60000)
   })
 
