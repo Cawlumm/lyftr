@@ -121,6 +121,9 @@ public actor ActivityStore {
     return log
   }
 
+  /// Whether this process has told a picture yet (see publish: the rest that has run out).
+  private var hasPublished = false
+
   /// A button was pressed. True when the press was written down; false when it was refused, in
   /// which case nothing was written and the activity was only redrawn.
   @discardableResult
@@ -188,6 +191,8 @@ public actor ActivityStore {
   @discardableResult
   public func publish(_ next: ActivitySnapshot, ackedSeq: Int) async -> Bool {
     load()
+    let firstOfProcess = !hasPublished
+    hasPublished = true
     let before = log.count
     log.removeAll { $0.seq <= ackedSeq }
     if log.count != before { rewriteLog() }
@@ -203,6 +208,19 @@ public actor ActivityStore {
       var same = drawn
       same.seq = held.seq
       same.rev = held.rev
+      // A rest that has run out, left out by the app when it starts: the card still shows it
+      // ("Rest over", with "+15 s" on it), and the press that woke the app is for that card.
+      // With a new number the late "+15 s" did nothing (simulator run 52070647432). Only the
+      // rest and what follows from it may differ; anything else is a new picture. Only for the
+      // first picture a process tells: an app that is alive and ends the rest itself (six
+      // seconds after the end, or on "Skip") must get its card without the rest.
+      let nowMs = Int64((now().timeIntervalSince1970 * 1000).rounded())
+      if firstOfProcess, same.rest == nil, let end = held.rest?.ends_at, end <= nowMs {
+        same.rest = held.rest
+        same.stale_at = held.stale_at
+        same.stale_label = held.stale_label
+        same.stale_since = held.stale_since
+      }
       if same == held {
         await draw()
         return !log.isEmpty

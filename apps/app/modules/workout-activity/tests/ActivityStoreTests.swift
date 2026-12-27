@@ -345,6 +345,79 @@ struct ActivityStoreTests {
       check(after > before, "25. a picture that differs gets a new number")
     }
 
+    // 26. The rest has run out with the app stopped. A press wakes the app, and JavaScript, which
+    // leaves a rest that is over out of its picture, is first: the card keeps its number and its
+    // rest, so the late "+15 s" counts. With anything else changed it is a new picture.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      var resting = published()
+      resting.rest = ActivityRest(rest_id: "r1", ends_at: clock.ms + 60_000, duration_sec: 60, after_set_uid: "a0", paused_remaining_ms: nil)
+      await s.publish(resting, ackedSeq: 0)
+      let shown = await s.current()!
+      var without = shown
+      without.rev = 1
+      without.seq = nil
+      without.rest = nil
+      without.stale_at = clock.ms + 900_000
+      let early = store(dir, clock, drawn)
+      await early.publish(without, ackedSeq: 0)
+      let earlySeq = await early.current()!.drawnSeq
+      check(earlySeq > shown.drawnSeq, "26. a rest that still runs, left out, is a new picture")
+
+      let dir2 = scratch(), drawn2 = Drawn()
+      let s2 = store(dir2, clock, drawn2)
+      await s2.publish(resting, ackedSeq: 0)
+      let shown2 = await s2.current()!
+      clock.ms += 80_000
+      let restarted = store(dir2, clock, drawn2)
+      var over = without
+      over.stale_at = clock.ms + 900_000
+      await restarted.publish(over, ackedSeq: 0)
+      let held = await restarted.current()!
+      check(held.drawnSeq == shown2.drawnSeq && held.rest?.rest_id == "r1", "26. a rest that is over, left out by the app, keeps the card's number and its rest")
+      let taken = await restarted.press(kind: "rest_add", sessionId: "s1", renderSeq: shown2.drawnSeq)
+      check(taken, "26. the late +15 s that woke the app counts after JavaScript told its picture")
+      // The app alive: it ends the rest itself and says so in a later picture of the same process.
+      let dir3 = scratch(), clock3 = Clock(), drawn3 = Drawn()
+      let alive = store(dir3, clock3, drawn3)
+      var resting3 = published()
+      resting3.rest = ActivityRest(rest_id: "r1", ends_at: clock3.ms + 60_000, duration_sec: 60, after_set_uid: "a0", paused_remaining_ms: nil)
+      await alive.publish(resting3, ackedSeq: 0)
+      let shown3 = await alive.current()!
+      clock3.ms += 80_000
+      var ended = shown3
+      ended.seq = nil
+      ended.rest = nil
+      await alive.publish(ended, ackedSeq: 0)
+      let gone = await alive.current()!
+      check(gone.drawnSeq > shown3.drawnSeq && gone.rest == nil, "26. an app that is alive and ends the rest gets its card without the rest")
+      // A paused rest has no end: left out, it is a new picture.
+      let dir4 = scratch(), drawn4 = Drawn()
+      let p1 = store(dir4, clock, drawn4)
+      var paused = published()
+      paused.rest = ActivityRest(rest_id: "r1", ends_at: nil, duration_sec: 60, after_set_uid: "a0", paused_remaining_ms: 20_000)
+      await p1.publish(paused, ackedSeq: 0)
+      let shown4 = await p1.current()!
+      let p2 = store(dir4, clock, drawn4)
+      var unpaused = shown4
+      unpaused.seq = nil
+      unpaused.rest = nil
+      await p2.publish(unpaused, ackedSeq: 0)
+      let after4 = await p2.current()!.drawnSeq
+      check(after4 > shown4.drawnSeq, "26. a paused rest, left out, is a new picture")
+      var other = over
+      other.name = "Another name"
+      let dir5 = scratch(), drawn5 = Drawn()
+      let third = store(dir5, clock, drawn5)
+      await third.publish(shown2, ackedSeq: 0)
+      let before = await third.current()!.drawnSeq
+      let thirdAgain = store(dir5, clock, drawn5)
+      await thirdAgain.publish(other, ackedSeq: 0)
+      let after = await thirdAgain.current()!.drawnSeq
+      check(after > before, "26. with something else changed it is a new picture")
+    }
+
     // 23. The unit the card was written in stays with the snapshot: through a press, a restart
     // of the process and the file, and it goes with the workout.
     do {

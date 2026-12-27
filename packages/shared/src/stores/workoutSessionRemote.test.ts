@@ -471,6 +471,50 @@ describe('the app starts and tells the picture already held', () => {
   })
 })
 
+describe('the app starts after the rest has run out', () => {
+  const told = { schema: 1, session_id: 's1', rev: 4, finished: false, started_at: 1000, name: 'Push', current: { set_uid: 'u1', can_log: true }, upcoming: [], open_beyond: 0, last_done: null, rest_step_sec: 15, labels: {} } as never as ActivitySnapshot
+  const resting = { ...told, rest: { rest_id: 'r1', ends_at: 61_000, duration_sec: 60, after_set_uid: 'u0' } } as ActivitySnapshot
+
+  it('keeps the card\'s number and its rest, so the late +15 s that woke the app counts', () => {
+    const first = createNativeActivityModel()
+    first.publishNow(resting, 0, 1000)
+    const shown = first.snapshot!
+    const native = createNativeActivityModel(shown)
+    native.publishNow({ ...told, rev: 1, rest: null, stale_at: 990_000 }, 0, 80_000)
+    expect(native.snapshot!.seq).toBe(shown.seq)
+    expect(native.snapshot!.rest?.rest_id).toBe('r1')
+    expect(native.press('rest_add', 's1', shown.seq, 80_100)).toBe(true)
+  })
+
+  it('is a new picture while the rest still runs, or with something else changed', () => {
+    const first = createNativeActivityModel()
+    first.publishNow(resting, 0, 1000)
+    const shown = first.snapshot!
+    const early = createNativeActivityModel(shown)
+    early.publishNow({ ...told, rev: 1, rest: null }, 0, 30_000)
+    expect(early.snapshot!.seq).toBeGreaterThan(shown.seq)
+    const other = createNativeActivityModel(shown)
+    other.publishNow({ ...told, rev: 1, rest: null, name: 'Pull' }, 0, 80_000)
+    expect(other.snapshot!.seq).toBeGreaterThan(shown.seq)
+  })
+
+  it('is a new picture when the app is alive and ends the rest itself, and for a paused rest', () => {
+    const alive = createNativeActivityModel()
+    alive.publishNow(resting, 0, 1000)
+    const shown = alive.snapshot!
+    alive.publishNow({ ...told, rest: null }, 0, 80_000)
+    expect(alive.snapshot!.seq).toBeGreaterThan(shown.seq)
+    expect(alive.snapshot!.rest).toBeNull()
+
+    const first = createNativeActivityModel()
+    first.publishNow({ ...told, rest: { rest_id: 'r1', ends_at: null, duration_sec: 60, after_set_uid: 'u0', paused_remaining_ms: 20_000 } } as ActivitySnapshot, 0, 1000)
+    const paused = first.snapshot!
+    const native = createNativeActivityModel(paused)
+    native.publishNow({ ...told, rev: 1, rest: null }, 0, 80_000)
+    expect(native.snapshot!.seq).toBeGreaterThan(paused.seq)
+  })
+})
+
 describe('the choice for the end of a rest in the snapshot', () => {
   const formatWith = (restAlert?: string) => () => snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs, restAlert })
 

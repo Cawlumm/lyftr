@@ -23,6 +23,8 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
   // When the last press that changes the buttons was taken (done, skip, undo): a press within
   // half a second after it is dropped.
   let settledAt: number | null = null
+  // Whether this process has told a picture yet: only its first may keep a rest that has run out.
+  let hasPublished = false
   const model = {
     get snapshot() { return snapshot },
     get log() { return log },
@@ -56,15 +58,25 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
       events.push('update')
       return true
     },
-    publishNow(next: ActivitySnapshot, ackedSeq: number): void {
+    publishNow(next: ActivitySnapshot, ackedSeq: number, at: number = Date.now()): void {
       log = log.filter((a) => a.seq > ackedSeq)
+      const first = !hasPublished
+      hasPublished = true
       // A snapshot that names no choice for the end of a rest keeps the one native has: a start
       // of the app that has not read it yet must not switch an alert back on.
       const keptAlert = next.rest_alert ?? (snapshot?.session_id === next.session_id ? snapshot.rest_alert : undefined)
       // The picture already held, told again: the card keeps its number, so a press that woke
       // the app still counts when JavaScript told its picture first.
       if (snapshot && !log.some((a) => a.session_id === next.session_id)) {
-        const told = { ...next, seq: snapshot.seq, rev: snapshot.rev, ...(keptAlert && { rest_alert: keptAlert }) }
+        let told = { ...next, seq: snapshot.seq, rev: snapshot.rev, ...(keptAlert && { rest_alert: keptAlert }) }
+        // A rest that has run out, left out by the app when it starts: the card still shows it,
+        // and the late "+15 s" that woke the app is for that card. Only the rest and what
+        // follows from it may differ, and only in the first picture a process tells: an app that
+        // is alive and ends the rest itself gets its card without the rest.
+        const end = snapshot.rest?.ends_at
+        if (first && !told.rest && end != null && end <= at) {
+          told = { ...told, rest: snapshot.rest, stale_at: snapshot.stale_at, stale_label: snapshot.stale_label, stale_since: snapshot.stale_since }
+        }
         if (sameJson(told, snapshot)) return
       }
       seq += 1

@@ -27,6 +27,20 @@ workout, and the workout cannot be allowed to miss the press.
 5. **Only then does it publish again**, with the highest `seq` it has taken in (`remote_seq`).
    Native forgets the lines up to there and applies any later line on top of the new snapshot, so a
    press that raced the publish is neither lost nor undone on screen.
+   A publish that changes nothing keeps the card's `seq`: a press wakes the app, JavaScript may
+   tell its picture before the press is handed in, and with a new number that press would be for
+   a card that no longer counts. Two cases keep the number: the picture already held, told
+   again, and the same picture without a rest that has run out (the app leaves an ended rest
+   out when it starts; the card still shows "Rest over" with "+15 s" on it). The second holds
+   only for the first picture a process tells, so an app that is alive and ends the rest itself
+   gets its card without the rest. Then the held picture stands, rest included, until something
+   else changes; opening the app after a rest ran out therefore leaves "Rest over" on the card
+   until the next change.
+   Known gap: the first picture of a start can differ in more than the rest, when it is told
+   before the unit, the person's default rest or the language are read (`can_log` of a set with
+   a weight and no target, `rest_after_sec`, every text). The number then goes up and that one
+   press does nothing. Likewise when an earlier press was never taken in and changes
+   `sets_done` at this start.
 
 `createActivitySync` (`packages/shared/src/utils/activitySync.ts`) is the one path for steps 1, 4
 and 5; `apps/app/src/lib/workoutActivity.ts` only says when to run it. Do not publish from anywhere

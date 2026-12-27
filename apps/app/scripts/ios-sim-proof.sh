@@ -143,6 +143,64 @@ SKIP='^Skip'
 UNDO='^Undo'
 running() { xcrun simctl spawn "$UDID" launchctl list | grep "$BUNDLE_ID" > "$OUT/process-$1.txt" || echo "no app process" > "$OUT/process-$1.txt"; echo "process $1: $(cat "$OUT/process-$1.txt")"; }
 
+# Whether the text $2 is on the screen `locate $1` looked at.
+has_text() { [ -n "$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-$1.json" --text "$2")" ]; }
+# Whether `locate $1` got a screen at all: a look that failed must not read as "the text is gone".
+was_read() { python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(0 if d else 1)' "$OUT/hierarchy-$1.json" 2>/dev/null; }
+# A button in a sheet, pressed and watched. $1 names the step, $2 is the button's text, $3 the
+# picture after the tap. First a tap at the place the screen reader's tree gives for it; if the
+# button is still there three seconds later, a tap by its text. sheet-taps.txt says which one
+# worked. A button that goes means the press arrived (each of these closes its sheet). Run
+# 52070647432 left this open: a tap on "Turn on" at its place did nothing, and one run could not
+# tell a missed tap from sheets that take no touch. SHEET_SEEN names the last look at the screen.
+sheet_tap() {
+  local tag="$1" text="$2" picture="$3" at
+  locate "$tag"
+  SHEET_SEEN="$tag"
+  at="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-$tag.json" --text "$text")"
+  if [ -z "$at" ]; then
+    echo "$tag: '$text' is not in the accessibility hierarchy" | tee -a "$OUT/sheet-taps.txt"
+    fail "sheet $tag: '$text' is not in the accessibility hierarchy: the sheet is not open, or a screen reader cannot reach its button"
+    return 1
+  fi
+  flow "$tag-point" '- tapOn:' "    point: \"$at\"" "$WAIT3" "$(pic "$picture")"
+  locate "$tag-after-point"
+  SHEET_SEEN="$tag-after-point"
+  if ! was_read "$tag-after-point"; then
+    echo "$tag: the screen after the tap at $at could not be read" | tee -a "$OUT/sheet-taps.txt"
+    fail "sheet $tag: the screen after the tap could not be read, so whether '$text' took the press is not known"
+    return 1
+  fi
+  if ! has_text "$tag-after-point" "$text"; then
+    echo "$tag: '$text' at $at: the tap at its place worked" | tee -a "$OUT/sheet-taps.txt"
+    return 0
+  fi
+  flow "$tag-text" "- tapOn: \"$text\"" "$WAIT3" "$(pic "$picture-by-text")"
+  locate "$tag-after-text"
+  SHEET_SEEN="$tag-after-text"
+  if ! was_read "$tag-after-text"; then
+    echo "$tag: the tap at $at did nothing; the screen after the tap by text could not be read" | tee -a "$OUT/sheet-taps.txt"
+    fail "sheet $tag: the screen after the tap by text could not be read"
+    return 1
+  fi
+  if ! has_text "$tag-after-text" "$text"; then
+    echo "$tag: '$text' at $at: the tap at its place did nothing, the tap by text worked" | tee -a "$OUT/sheet-taps.txt"
+    return 0
+  fi
+  echo "$tag: '$text' at $at: neither the tap at its place nor the tap by text did anything" | tee -a "$OUT/sheet-taps.txt"
+  fail "sheet $tag: '$text' answers neither a tap at its place nor a tap by its text"
+  return 1
+}
+
+# 0. A sheet that has nothing to do with alerts, before anything else: "Finish" on the workout
+# the app started with asks in a sheet, and "Go on training" closes it and changes nothing.
+flow sheet-finish-open '- openLink: "lyftr://workouts/active"' "$PAUSE" "$OPEN" "$PAUSE" '- tapOn: "Finish"' "$WAIT3" "$(pic 00-sheet-finish)"
+sheet_tap sheet-finish 'Go on training' 00-sheet-finish-after-tap
+has_text "$SHEET_SEEN" 'Finish' || fail "sheet sheet-finish: the workout screen is not there after the sheet"
+state 00-after-sheet
+# The sheet's other button would throw the workout away; every later step counts on it.
+expect 00-after-sheet 'sets done 0,' 'the sheet changed nothing'
+
 # 1. Between sets: the island, then the lock screen as it first comes.
 flow a-between-sets \
   '- pressKey: home' \
@@ -306,16 +364,12 @@ late_press skip
 # start of Maestro takes a minute or two, and the rest must outlast five of them.
 flow k-alarm-open '- pressKey: home' '- pressKey: home' \
   '- openLink: "lyftr://workouts/active?activity-sample=hour-offer"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-offers-buzz)"
-# "Turn on" is looked up by its text in what the screen tells a screen reader. In run 52040486310
-# it was not there, though the picture shows it: the sheet's own frame was one accessibility
-# element and hid everything inside it (SheetFrame.tsx). Not found is a failure of its own;
-# the tap then goes to the place the button had in that picture, so the steps after it still run.
-locate offer
-turn_on="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-offer.json" --text 'Turn on')"
-echo "Turn on at ${turn_on:-201,727 (not in the hierarchy: the place in the picture)}" | tee -a "$OUT/allow.txt"
-[ -n "$turn_on" ] || fail "the offer's 'Turn on' is not in the accessibility hierarchy: a screen reader cannot reach it"
-flow k-alarm-turn-on '- tapOn:' "    point: \"${turn_on:-201,727}\"" "$WAIT3" "$(pic 19-app-asks-to-alert)"
-locate asks
+# "Turn on" is pressed as any sheet button is (sheet_tap): looked up by its text in what the
+# screen tells a screen reader, tapped at that place, then by text if it is still there. In run
+# 52040486310 it was not in that tree at all: the sheet's own frame was one accessibility
+# element and hid everything inside it (SheetFrame.tsx).
+sheet_tap offer 'Turn on' 19-app-asks-to-alert
+cp "$OUT/hierarchy-$SHEET_SEEN.json" "$OUT/hierarchy-asks.json" 2>/dev/null || true
 allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-asks.json" --text 'Allow')"
 if [ -n "$allow" ]; then
   echo "Allow (alerts) at $allow" | tee -a "$OUT/allow.txt"
