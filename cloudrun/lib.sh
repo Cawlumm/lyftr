@@ -6,6 +6,7 @@
 SERVICE=phones
 SECRET=phones-jwt-secret
 APPLE_SECRET=phones-apple-key
+MAIL_SECRET=phones-mail-password
 REPOSITORY=phones
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }

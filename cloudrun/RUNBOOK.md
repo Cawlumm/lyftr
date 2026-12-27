@@ -43,6 +43,26 @@ Off until these are there. [The guide](../docs/guides/demo-and-registration.md#s
 
 If the key gets out, make a second one at Apple, add it as a new version of the secret with its new `PHONES_APPLE_KEY_ID`, deploy, and only then revoke the old one. It can end sign-ins of our app at Apple; it cannot sign anybody in here.
 
+### Mail for reset codes
+
+Off until these are there: the app then has no "Forgot password". [The guide](../docs/guides/demo-and-registration.md#password-reset-by-mail) has the rules.
+
+1. At the mail service, confirm the domain that the mail comes from, and make a key that may only send.
+2. The key goes straight into Google's secrets, never to GitHub. This asks for it without showing it:
+
+   ```sh
+   read -rs KEY && printf %s "$KEY" | gcloud secrets create phones-mail-password --project="$PROJECT" --replication-policy=automatic --data-file=-; unset KEY
+   gcloud secrets add-iam-policy-binding phones-mail-password --project="$PROJECT" --role=roles/secretmanager.secretAccessor \
+     --member="serviceAccount:phones-run@$PROJECT.iam.gserviceaccount.com"
+   ```
+
+3. In the same GitHub environment, as variables: `PHONES_SMTP_HOST`, `PHONES_SMTP_USER`, `PHONES_SMTP_FROM` (`Name <address>`), and `PHONES_SMTP_PORT` if it is not 587.
+4. Deploy. `/info` says `"password_reset": true`. Ask for a code for an account of your own and use it.
+
+### Terms and privacy policy
+
+`PHONES_TERMS_URL` and `PHONES_PRIVACY_URL`, as variables, both or neither, `https://`. From the next deploy sign-up asks for agreement and refuses without it. Put the pages online first.
+
 ## Set it up
 
 ```bash
