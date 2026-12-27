@@ -17,6 +17,13 @@ npm run test -w @lyftr/mobile -- --ci --maxWorkers=4
 
 Then push and **watch the run** (`gh pr checks <n>` or a Monitor). Pushing is not finishing.
 
+Four small scripts for around a push:
+
+- `scripts/run-check.sh NAME CMD...` runs a test command in UTC, as CI does, keeps the whole log and exits with the command's own code. Never `| tail` a test run: the pipe exits 0 when tests fail. The app's tests take the machine's time zone, so a fault that shows only in UTC passes here and fails on CI.
+- `scripts/bundle-check.sh` is CI's bundle budget: run it after a change to the app's code or dependencies.
+- `scripts/known-red.sh BRANCH` says whether a branch is red and where. Ask it about the parent before pushing a stacked branch; fix the fault there and merge it down.
+- `scripts/flaky.sh` lists the e2e tests that passed only on their retry, which a green run hides.
+
 ## Where CI's coverage stops — do not over-trust it
 
 - **Go: all packages** (`go test ./...`). Keep new packages inside `./...` rather than a hand-maintained list — `utils/validation.go`, which owns every API error sentence, was once invisible to CI.
