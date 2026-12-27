@@ -101,8 +101,8 @@ async function textOf(uri: string): Promise<string> {
 
 /** Everything here was in the person's account within the month. */
 const backedUp = () => {
-  const { session, at, problem } = phoneAccount?.use.getState() ?? {}
-  return session === 'in' && !!at && (problem === null || problem === 'signal' || problem === 'server') && Date.now() - Date.parse(at) < MONTH_MS
+  const { session, at, problem, refused } = phoneAccount?.use.getState() ?? {}
+  return session === 'in' && !!at && refused === 0 && (problem === null || problem === 'signal' || problem === 'server') && Date.now() - Date.parse(at) < MONTH_MS
 }
 
 const onDevice = (device: NonNullable<typeof phoneData>) => ({

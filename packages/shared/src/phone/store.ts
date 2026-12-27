@@ -2,6 +2,7 @@ import './marker'
 import { uuidV4 } from '../utils/uuid'
 import type { Sql, SqlDriver, SqlSource, SqlValue } from './driver'
 import { asPhoneFailure, PhoneDataError } from './errors'
+import { ordered } from './syncText'
 import { FIRST_NUMBER, STEPS, upgrade, type Step } from './upgrades'
 
 // The documents on the phone. One place reads and writes the database, one job at a time, so that no
@@ -67,9 +68,12 @@ export interface Writer extends Reader {
   keep(key: string, body: string, at: string): Promise<void>
   /** Drops all but the newest `count` kept rows. */
   prune(count: number): Promise<void>
-  /** Writes a whole document: an edit, which takes a later moment than what it replaces, whatever the
-   *  clock or `edited_at` says. A uid that is there keeps its number; without one, a new uid. */
+  /** Writes a whole document: an edit the person made, which takes a later moment than what it replaces,
+   *  whatever the clock or `edited_at` says. The same again without `edited_at` is no edit. A uid that is there keeps its number; without one, a new uid. */
   put<B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }): Promise<Doc<B>>
+  /** Writes what follows from something else and nobody chose (docs/guides/sync.md). It takes the moment
+   *  just after what it replaces, or the oldest one, so that it stands over no edit made since. */
+  derive<B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B }): Promise<Doc<B>>
   /** Keeps the mark of a document deleted elsewhere; nothing when the uid is held. */
   bury(kind: Kind, uid: string, deletedAt: string): Promise<void>
   /** Marks it deleted and empties it. False when there was nothing to delete. */
@@ -103,6 +107,9 @@ const inForm = (at: string | undefined): string | null => {
   const iso = new Date(at).toISOString()
   return FORM.test(iso) ? iso : null
 }
+
+/** Of a document nobody edited. */
+const NO_EDIT = '1970-01-01T00:00:00.000Z'
 
 /** The next moment after one. */
 export const justAfter = (at: string): string => new Date(Date.parse(at) + 1).toISOString()
@@ -267,7 +274,7 @@ export class Store {
           nextNumber: () => { check(); return next++ },
           put: async <B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }) => {
             const uid = doc.uid ?? uuidV4()
-            const held = await sql.get<{ n: number; kind: Kind; edited_at: string }>('SELECT n, kind, edited_at FROM docs WHERE uid = ?', [uid])
+            const held = await sql.get<Row>(`SELECT ${COLUMNS} FROM docs WHERE uid = ?`, [uid])
             if (held && held.kind !== doc.kind) throw new Error(`document ${uid} is a ${held.kind}, not a ${doc.kind}`)
             const out: Doc<B> = {
               uid,
@@ -279,6 +286,9 @@ export class Store {
               edited_at: after(inForm(doc.edited_at) ?? now, held?.edited_at),
               deleted_at: null,
             }
+            // Saved as it was: no edit, unless the caller says when it was made.
+            if (held && !held.deleted_at && !doc.edited_at && held.day === out.day && held.at === out.at
+              && ordered(JSON.parse(held.body)) === ordered(out.body)) return { ...out, edited_at: held.edited_at }
             await sql.run(
               `INSERT INTO docs (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
                ON CONFLICT (uid) DO UPDATE SET day = excluded.day, at = excluded.at, body = excluded.body,
@@ -287,6 +297,11 @@ export class Store {
             )
             edited = true
             return out
+          },
+          derive: async (doc) => {
+            const held = doc.uid ? await read.get(doc.uid) : null
+            if (held && held.day === (doc.day ?? null) && held.at === (doc.at ?? null) && ordered(held.body) === ordered(doc.body)) return { ...held, body: doc.body }
+            return tx.put({ ...doc, edited_at: NO_EDIT })
           },
           bury: async (kind, uid, deletedAt) => {
             if (await sql.get('SELECT 1 AS one FROM docs WHERE uid = ?', [uid])) return

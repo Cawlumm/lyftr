@@ -19,7 +19,7 @@ jest.mock('../phone', () => {
   const called = (name: string) => jest.fn(async () => { mockCalls.push(name) })
   const phone = {
     find: jest.fn(async () => null), start: jest.fn(), rest: called('rest'), erase: called('erase'), backend: () => ({ userAPI: { getSettings: called('getSettings') } }), info: {},
-    backup: { lastSaved: async () => null, lastSavedHere: async () => false },
+    backup: { due: async () => true, lastSaved: async () => null, lastSavedHere: async () => false },
     account: (deps: unknown) => {
       mockDeps = deps as AccountDeps
       return { use, hydrate: called('hydrate'), opened: called('opened'), closing: called('closing'), signOut: called('signOut') }
@@ -98,4 +98,12 @@ it.each([
   await render(<PhoneData title="Your data" />)
   await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'Delete everything on this phone' })) })
   expect(screen.getByText(words)).toBeTruthy()
+})
+
+it.each([
+  ['all of it is in the account', {}, false],
+  ['the server refused an entry', { refused: 1 }, true],
+])('the reminder to save a file when %s', async (_name, more, due) => {
+  await account({ session: 'in', at: new Date().toISOString(), waiting: 0, refused: 0, problem: null, ...more })
+  expect(await backupFiles!.due()).toBe(due)
 })

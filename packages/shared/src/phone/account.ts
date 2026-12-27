@@ -42,8 +42,12 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     return { own, client }
   }
   let { own, client } = session()
+  // Ends the wait for an answer nobody is here for any more.
+  let cut = new AbortController()
   const nextTurn = () => {
     turn++
+    cut.abort()
+    cut = new AbortController()
     stop()
     ;({ own, client } = session())
   }
@@ -69,7 +73,12 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
 
   const send = (mine: number) => async (request: object): Promise<SyncAnswer | null> => {
     if (mine !== turn) throw new Error('the account was left')
-    const answer = await client.api.post<{ data: SyncAnswer } | ''>('/sync', request, { timeout: VISIT_TIMEOUT_MS })
+    const { signal } = cut
+    const answer = await Promise.race([
+      client.api.post<{ data: SyncAnswer } | ''>('/sync', request, { timeout: VISIT_TIMEOUT_MS, signal }),
+      // Also while the client is getting a new token first, which the signal does not reach.
+      new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('the account was left')))),
+    ])
     if (mine !== turn) throw new Error('the account was left')
     if (answer.status === 204) return null
     const data = answer.data && answer.data.data
@@ -169,11 +178,15 @@ export function createPhoneAccount(phone: Pick<Phone, 'sync' | 'start' | 'find'>
     },
 
     signIn: (email, password, how) => enter(() => client.authAPI.login({ email, password }), how),
-    register: (email, password, extra, how) => enter(() => client.authAPI.register({
-      email, password,
-      ...(extra?.inviteCode ? { invite_code: extra.inviteCode } : {}),
-      ...(extra?.consent ? { consent: true } : {}),
-    }), how),
+    register: (email, password, extra, how) => enter(async () => {
+      // Asked first: a new account is never the one the data belongs to, and once made it would stay.
+      if (!how?.adopt && (await phone.find()) && (await phone.sync.state()).account) throw new OtherAccountError()
+      return client.authAPI.register({
+        email, password,
+        ...(extra?.inviteCode ? { invite_code: extra.inviteCode } : {}),
+        ...(extra?.consent ? { consent: true } : {}),
+      })
+    }, how),
 
     signOut: leave,
 

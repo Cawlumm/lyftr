@@ -4,7 +4,7 @@
 // larger text stands.
 import './marker'
 import type { SyncDoc } from '../backend'
-import type { Doc } from './store'
+import type { Doc, Writer } from './store'
 
 type Body = Record<string, any>
 
@@ -22,13 +22,13 @@ const without = ({ id: _, ...row }: Body): Body => row
 const daysOf = (body: Body): Body[] => [...body.days, ...body.removed_days]
 const rowsOf = (body: Body): Body[] => daysOf(body).flatMap((d) => [...d.exercises, ...d.removed])
 
-/** A body with what is this phone's alone taken out: its numbers, and the time zone it is in. What was
- *  removed together is named by uid instead. */
+/** A body with what is this phone's alone taken out: its numbers and what follows from them (`linked`),
+ *  and the time zone it is in. What was removed together is named by uid instead. */
 export function unnumbered(kind: string, body: Body): Body {
   const sets = (row: Body) => ({ ...without(row), sets: row.sets.map(without) })
   if (kind === 'workout') {
-    const { program_id: _, program_day_id: __, ...rest } = body
-    return { ...rest, exercises: body.exercises.map(sets) }
+    const { program_id: _, program_day_id: __, program_day_dropped, ...rest } = body
+    return { ...rest, ...(program_day_dropped && !body.program_day_uid && { program_day_dropped }), exercises: body.exercises.map(sets) }
   }
   if (kind === 'program') {
     const uids = new Map<number, string>(rowsOf(body).map((r) => [r.id, r.uid]))
@@ -72,12 +72,27 @@ export function numbered(kind: string, body: Body, held: Body | null | undefined
   return body
 }
 
-/** The numbers this phone has for the program and day a workout names, where they are here. */
+/** The numbers this phone has for the program and day a workout names, where they are here. A day that
+ *  is gone from a program that is not says so: the workout had one. */
 export function linked(body: Body, program: Doc<any> | null | undefined): Body {
-  const { program_id: _, program_day_id: __, ...rest } = body
-  if (!program || program.kind !== 'program' || program.deleted_at) return rest
-  const day = daysOf(program.body).find((d) => d.uid === body.program_day_uid)
-  return { ...rest, program_id: program.n, ...(day && { program_day_id: day.id }) }
+  const { program_id: _, program_day_id: __, program_day_dropped, ...rest } = body
+  const uid = body.program_day_uid
+  const kept = program_day_dropped && !uid ? { program_day_dropped } : {}
+  if (!program || program.kind !== 'program') return { ...rest, ...kept }
+  // A workout keeps the number of a deleted program, as on the server, and loses the day.
+  if (program.deleted_at) return { ...rest, ...kept, program_id: program.n }
+  const day = daysOf(program.body).find((d) => d.uid === uid)
+  return { ...rest, ...kept, program_id: program.n, ...(day ? { program_day_id: day.id } : uid && { program_day_dropped: true }) }
+}
+
+/** Links every workout anew after programs or workouts were written. No edit: a workout names its
+ *  program and day by uid, and what it says itself does not change. */
+export async function relink(tx: Writer, workouts?: readonly Doc<any>[]): Promise<void> {
+  const programs = new Map((await tx.list<any>('program', { deleted: true })).map((d) => [d.uid, d]))
+  for (const { uid, body } of workouts ?? await tx.list<any>('workout')) {
+    const next = linked(body, programs.get(body.program_uid))
+    if (['program_id', 'program_day_id', 'program_day_dropped'].some((key) => next[key] !== body[key])) await tx.refit(uid, next)
+  }
 }
 
 export const toSync = ({ uid, kind, day, at, edited_at, deleted_at, body }: Omit<Doc<any>, 'n'>): SyncDoc => (deleted_at

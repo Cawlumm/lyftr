@@ -7,7 +7,7 @@ import { derivedUid } from './backupFile'
 import { retire, retired, retireProgramRows } from './retired'
 import { only } from './singles'
 import type { Doc, Kind, Reader, Writer } from './store'
-import { linked, numbered, unnumbered } from './syncText'
+import { numbered, relink, unnumbered } from './syncText'
 
 const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'own_food', 'exercise']
 
@@ -125,26 +125,8 @@ export async function loadBackup(
   for (const doc of of('workout')) {
     await write(doc, (body) => {
       for (const block of body.exercises) block.exercise = exercise(block.exercise)
-      return linked(body, held.get(body.program_uid))
+      return body
     })
-  }
-
-  // A program brought back takes its days back to the workouts its deletion took them from.
-  const revived = new Set(before.filter((d) => d.kind === 'program' && d.deleted_at).map((d) => d.uid))
-  for (const doc of of('workout')) {
-    const there = held.get(doc.uid)
-    const uid = doc.body.program_uid
-    // A day removed from the program itself (program_day_dropped) stays removed.
-    if (there?.body?.program_day_dropped) continue
-    if (!revived.has(uid) || !there || there.deleted_at || there.kind !== 'workout' || there.body.program_day_uid) continue
-    const program = held.get(uid)
-    if (!program || program.deleted_at) continue
-    const day = [...program.body.days, ...program.body.removed_days].find((d: any) => d.uid === doc.body.program_day_uid)
-    if (!day) continue
-    note(await tx.put({
-      kind: 'workout', uid: there.uid, day: there.day, at: there.at,
-      body: { ...there.body, program_id: program.n, program_uid: uid, program_day_id: day.id, program_day_uid: day.uid },
-    }))
   }
 
   const done = new Set<Kind>(['exercise', 'tracking', 'program', 'workout', 'settings'])
@@ -155,11 +137,13 @@ export async function loadBackup(
   if (file.docs.some((d) => d.kind === 'workout' || d.kind === 'program')) {
     const settings = [...held.values()].find((d) => d.kind === 'settings' && !d.deleted_at)
     if (!settings?.body.onboarded_at) {
-      note(await tx.put({ kind: 'settings', uid: settings?.uid, body: { ...settings?.body, onboarded_at: now } }))
+      note(await tx.derive({ kind: 'settings', uid: settings?.uid, body: { ...settings?.body, onboarded_at: now } }))
     }
   }
 
   for (const mark of file.deleted) await tx.bury(mark.kind, mark.uid, mark.deleted_at)
+  // Also those that were here: a program brought back has its workouts again.
+  await relink(tx)
   // Ids retired where the file was made stay retired, but not one of a row that is here and live.
   await retire(tx, file.goneLogs.filter((id) => !held.get(id) || held.get(id)!.deleted_at))
   await retireProgramRows(tx, file.goneProgramRows)

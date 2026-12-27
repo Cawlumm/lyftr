@@ -47,13 +47,14 @@ const one = async (tx: Reader, id: number) => {
 const ownFoods = (tx: Reader) => all<OwnBody, OwnFoodRow>(tx, 'own_food', asOwn)
 
 // The entry and the own food it brings along, in the write of the caller.
-async function write(tx: Writer, saved: SavedFoodLog, uid: string): Promise<FoodLog> {
+async function write(tx: Writer, saved: SavedFoodLog, uid: string, byHand: boolean): Promise<FoodLog> {
   const { id: _, user_id: _u, ...body } = saved.log
   const doc = await tx.put<Body>({ kind: 'food', uid, day: body.logged_on, at: body.logged_at, body })
   if (saved.own) {
     const { id, ...own } = saved.own
     const held = id ? await tx.byNumber<OwnBody>('own_food', id) : null
-    await tx.put<OwnBody>({ kind: 'own_food', uid: held?.uid, body: own })
+    // Without the person saying so it only follows from the entry.
+    await tx[byHand ? 'put' : 'derive']<OwnBody>({ kind: 'own_food', uid: held?.uid, body: own })
   }
   await retire(tx, saved.retired)
   return answer(asRow(doc))
@@ -100,7 +101,7 @@ export function foodApi(ctx: PhoneContext, fetch: FetchLike, version: string): P
         const rows = held?.kind === 'food' ? [asRow(held)] : []
         // A new row has no number yet: the store gives it as it is written.
         const saved = accepted(logFood(rows, await ownFoods(tx), gone, req, 0, 0, ctx.now().toISOString()))
-        return saved.status === 200 ? answer(saved.log) : write(tx, saved, await freeUid(tx, clientId))
+        return saved.status === 200 ? answer(saved.log) : write(tx, saved, await freeUid(tx, clientId), !!req.own)
       })
     },
     update: async (id, data) => {
@@ -108,7 +109,7 @@ export function foodApi(ctx: PhoneContext, fetch: FetchLike, version: string): P
       return ctx.write(async (tx) => {
         const { doc, rows } = await one(tx, id)
         const saved = accepted(updateFood(rows, await ownFoods(tx), id, req, 0, ctx.now().toISOString()))
-        return write(tx, saved, doc!.uid)
+        return write(tx, saved, doc!.uid, !!req.own)
       })
     },
     delete: (id) => ctx.write(async (tx) => {

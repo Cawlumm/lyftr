@@ -2,11 +2,12 @@
 // exercise by its lasting id, and everything inside it has a number the screens use and a uid that
 // means the same everywhere.
 import './marker'
-import type { Set as LoggedSet, Workout, WorkoutExercise } from '../types'
+import type { ProgramSet, Set as LoggedSet, Workout, WorkoutExercise } from '../types'
 import { uuidV4 } from '../utils/uuid'
 import type { PhoneContext } from './context'
 import { PHONE_USER_ID } from './settings'
 import { exerciseBook, type ExerciseBook } from './exercises'
+import { withOffer, withoutOffer, type Offer, type OfferedSet, type Offers } from './offers'
 import type { DayDoc, ProgramDoc, ProgramRow, RemovedDay, RemovedRow } from './programDoc'
 import type { Doc, Reader, Writer } from './store'
 import { workoutSummaries } from './summaries'
@@ -73,6 +74,8 @@ export interface WorkoutDoc {
   program_day_uid?: string
   program_day_dropped?: boolean
   client_id?: string
+  /** What it suggests for its program's targets. */
+  offers?: Offer[]
   exercises: StoredBlock[]
 }
 
@@ -80,7 +83,7 @@ export interface WorkoutDoc {
 export type PhoneWorkout = Workout & { program_id?: number; program_day_id?: number; program_day_dropped?: boolean }
 
 export function storedWorkout(doc: Doc<WorkoutDoc>, book: ExerciseBook): PhoneWorkout {
-  const { exercises, client_id: _c, program_uid: _p, program_day_uid: _d, ...body } = doc.body
+  const { exercises, offers: _o, client_id: _c, program_uid: _p, program_day_uid: _d, ...body } = doc.body
   return {
     ...body,
     id: doc.n,
@@ -127,7 +130,7 @@ export function answerWorkout(workout: PhoneWorkout): Workout {
 export interface StoredRow extends Omit<ProgramRow, 'exercise_id' | 'sets'> {
   uid: string
   exercise: string
-  sets: (ProgramRow['sets'][number] & { uid: string })[]
+  sets: OfferedSet[]
 }
 export type StoredRemovedRow = StoredRow & Pick<RemovedRow, 'removed_at' | 'at' | 'removed_with'>
 export interface StoredDay extends Omit<DayDoc, 'exercises' | 'removed'> {
@@ -144,48 +147,56 @@ export interface StoredProgram extends Omit<ProgramDoc, 'id' | 'days' | 'removed
   removed_days: StoredRemovedDay[]
 }
 
-const readRow = (book: ExerciseBook) => <R extends StoredRow>({ uid: _, exercise, sets, ...row }: R) => ({
+const readRow = (book: ExerciseBook, offers: Offers) => <R extends StoredRow>({ uid: _, exercise, sets, ...row }: R) => ({
   ...row,
   exercise_id: book.byId(exercise).id,
-  sets: sets.map(({ uid: __, ...set }) => ({ ...set })),
+  sets: sets.map((set) => withOffer(set, offers)),
 })
 
-const readDay = (book: ExerciseBook) => <D extends StoredDay>({ uid: _, exercises, removed, ...day }: D) => ({
+const readDay = (book: ExerciseBook, offers: Offers) => <D extends StoredDay>({ uid: _, exercises, removed, ...day }: D) => ({
   ...day,
-  exercises: exercises.map(readRow(book)),
-  removed: removed.map(readRow(book)),
+  exercises: exercises.map(readRow(book, offers)),
+  removed: removed.map(readRow(book, offers)),
 })
 
-/** The program as the rules take it. */
-export function programOf(doc: Doc<StoredProgram>, book: ExerciseBook): ProgramDoc {
+/** Every set of a program, removed ones too. */
+export const storedSets = ({ body }: Doc<StoredProgram>): OfferedSet[] =>
+  [...body.days, ...body.removed_days].flatMap((d) => [...d.exercises, ...d.removed]).flatMap((r) => r.sets)
+
+/** The program as the rules take it. `offers`: what its workouts suggest, for whoever shows or answers it. */
+export function programOf(doc: Doc<StoredProgram>, book: ExerciseBook, offers: Offers = new Map()): ProgramDoc {
   const { days, removed_days, client_id: _, ...body } = doc.body
   return {
     ...body,
     id: doc.n,
-    days: days.map(readDay(book)),
-    removed_days: removed_days.map(readDay(book)),
+    days: days.map(readDay(book, offers)),
+    removed_days: removed_days.map(readDay(book, offers)),
     gone_client_ids: [...body.gone_client_ids],
   }
 }
 
-/** Writes a program the rules answered. Days, exercises and sets keep the uid they had. */
+/** Writes a program the rules answered. Days, exercises and sets keep the uid they had. `offers` are the
+ *  ones it was read with. */
 export async function saveProgram(
-  tx: Writer, book: ExerciseBook, program: ProgramDoc, held: Doc<StoredProgram> | null, clientId?: string,
+  tx: Writer, book: ExerciseBook, program: ProgramDoc, held: Doc<StoredProgram> | null,
+  { offers = new Map(), clientId }: { offers?: Offers; clientId?: string } = {},
 ): Promise<Doc<StoredProgram>> {
   // One map for each, as numbers are only unique within a kind on a phone that loaded a file.
-  const uids = { day: new Map<number, string>(), row: new Map<number, string>(), set: new Map<number, string>() }
+  const uids = { day: new Map<number, string>(), row: new Map<number, string>() }
+  const sets = new Map(held ? storedSets(held).map((s) => [s.id, s]) : [])
   for (const day of held ? [...held.body.days, ...held.body.removed_days] : []) {
     uids.day.set(day.id, day.uid)
-    for (const row of [...day.exercises, ...day.removed]) {
-      uids.row.set(row.id, row.uid)
-      for (const set of row.sets) uids.set.set(set.id!, set.uid)
-    }
+    for (const row of [...day.exercises, ...day.removed]) uids.row.set(row.id, row.uid)
   }
-  const writeRow = <R extends ProgramRow>({ exercise_id, sets, ...row }: R) => ({
+  const writeSet = (set: ProgramSet): OfferedSet => {
+    const was = sets.get(set.id)
+    return was ? { ...withoutOffer(set, was, offers), uid: was.uid } : { ...set, uid: uuidV4() }
+  }
+  const writeRow = <R extends ProgramRow>({ exercise_id, sets: rows, ...row }: R) => ({
     ...row,
     uid: uids.row.get(row.id) ?? uuidV4(),
     exercise: book.byNumber(exercise_id).uid,
-    sets: sets.map((s) => ({ ...s, uid: uids.set.get(s.id!) ?? uuidV4() })),
+    sets: rows.map(writeSet),
   })
   const writeDay = <D extends DayDoc>({ exercises, removed, ...day }: D) => ({
     ...day,
@@ -206,20 +217,4 @@ export async function saveProgram(
       removed_days: removed_days.map(writeDay),
     },
   })
-}
-
-/** Stores the links a change of program dropped: `after` is what the rule answered for `before`. */
-export async function saveLinks(
-  tx: Writer, docs: readonly Doc<WorkoutDoc>[], before: readonly PhoneWorkout[], after: readonly PhoneWorkout[],
-): Promise<void> {
-  const changed = new Map(after.filter((w, i) => w !== before[i]).map((w) => [w.id, w]))
-  for (const doc of docs) {
-    const now = changed.get(doc.n)
-    if (!now) continue
-    const { program_day_id: _, program_day_uid: __, ...body } = doc.body
-    await tx.put<WorkoutDoc>({
-      kind: 'workout', uid: doc.uid, day: doc.day, at: doc.at,
-      body: { ...body, ...(now.program_day_dropped && { program_day_dropped: true }) },
-    })
-  }
 }

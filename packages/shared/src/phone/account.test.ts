@@ -1,3 +1,5 @@
+import { createServer } from 'http'
+import type { AddressInfo } from 'net'
 import type { AccountDeps } from '../backend'
 import { createPhone } from './client'
 import { accountServer, type AccountServer } from './testing/accountServer'
@@ -18,13 +20,13 @@ afterAll(() => server.close())
 const PASSWORD = 'Made-up-pass-1234'
 const email = () => `p${++made}-${Date.now()}@lyftr.local`
 
-async function phoneAt(path = temp(`a${++made}.db`), kept = new Map<string, string>()) {
+async function phoneAt(path = temp(`a${++made}.db`), kept = new Map<string, string>(), url = server.url) {
   const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1' })
   const world = { inUse: true, front: true }
   const onReceived = jest.fn()
   const deps: AccountDeps = {
     storage: { get: async (k) => kept.get(k) ?? null, set: async (k, v) => { kept.set(k, v) }, remove: async (k) => { kept.delete(k) } },
-    url: server.url, inUse: () => world.inUse, isForeground: () => world.front, onReceived,
+    url, inUse: () => world.inUse, isForeground: () => world.front, onReceived,
   }
   const account = phone.account(deps)
   await account.hydrate()
@@ -153,6 +155,53 @@ it('signed out with changes not sent: they stay, go nowhere else, and go with th
   expect(await a.account.signIn(other, PASSWORD, { adopt: true })).toBe(true)
   await o.account.now()
   expect(await weights(o)).toEqual([80])
+})
+
+it('a new account for data that is another account\'s: asks before one is made', async () => {
+  const [me, other] = [email(), email()]
+  const a = await phoneAt()
+  await a.account.register(me, PASSWORD)
+  await a.account.signOut()
+  await expect(a.account.register(other, PASSWORD)).rejects.toMatchObject({ name: 'OtherAccountError' })
+  expect(await a.account.register(other, PASSWORD, undefined, { adopt: true })).toBe(true)
+  expect(a.state()).toMatchObject({ session: 'in', email: other })
+})
+
+it.each(['sign in', 'delete the account'] as const)('a visit with no answer does not hold up who wants to %s', async (what) => {
+  const me = email()
+  // Passes everything on, and leaves a visit without an answer while `silent`.
+  let silent = false
+  let asked = 0
+  const line = createServer((req, res) => {
+    if (silent && req.url!.endsWith('/sync')) { asked++; return }
+    const parts: Buffer[] = []
+    req.on('data', (part) => parts.push(part)).on('end', async () => {
+      const { authorization } = req.headers
+      const answer = await fetch(server.url + req.url, {
+        method: req.method, body: parts.length ? Buffer.concat(parts).toString() : undefined,
+        headers: { 'Content-Type': 'application/json', ...(authorization && { authorization }) },
+      })
+      const text = await answer.text()
+      res.writeHead(answer.status, { 'Content-Type': 'application/json' }).end(text)
+    })
+  })
+  await new Promise<void>((done) => { line.listen(0, '127.0.0.1', done) })
+  try {
+    const a = await phoneAt(undefined, undefined, `http://127.0.0.1:${(line.address() as AddressInfo).port}`)
+    await a.account.register(me, PASSWORD)
+    await logOn(a, 1, 80)
+    silent = true
+    const visit = a.account.now()
+    while (!asked) await new Promise((r) => { setTimeout(r, 5) })
+    silent = false
+    if (what === 'sign in') expect(await a.account.signIn(me, PASSWORD)).toBe(true)
+    else await a.account.deleteAccount(PASSWORD)
+    expect(await visit).toBe(false)
+    expect((await a.phone.sync.state()).waiting).toBe(what === 'sign in' ? 0 : 1)
+  } finally {
+    line.closeAllConnections()
+    await new Promise((done) => { line.close(done) })
+  }
 })
 
 it('a session the server ended: says so, keeps logging, and goes on after the same person signs in', async () => {

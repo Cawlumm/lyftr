@@ -9,12 +9,13 @@ import { normaliseSupersets } from '../utils/supersets'
 import { uuidV4 } from '../utils/uuid'
 import type { PhoneContext } from './context'
 import {
-  answerSet, answerWorkout, freeUid, loggedWorkouts, nameHas, pageSize, pageStart, programOf, saveProgram,
-  sentBody, sentInstant, storedWorkout, type StoredBlock, type StoredProgram, type StoredSet, type WorkoutDoc,
+  answerSet, answerWorkout, freeUid, loggedWorkouts, nameHas, pageSize, pageStart, programOf,
+  sentBody, sentInstant, storedSets, storedWorkout, type StoredBlock, type StoredProgram, type StoredSet, type WorkoutDoc,
 } from './documents'
 import { refusal, refuseAs } from './errors'
 import { exerciseBook, type ExerciseBook } from './exercises'
 import { addedSetRefusal, isDay, normaliseWorkoutInfo, workoutInfoRefusal, workoutRefusal, workoutSetRefusal } from './limits'
+import { bare, newOffers, offersOf, type Offer } from './offers'
 import { retire, retired } from './retired'
 import type { Doc, Reader, Writer } from './store'
 import { stageSuggestions } from './suggestions'
@@ -114,14 +115,20 @@ export function workoutApi(ctx: PhoneContext): Backend['workoutAPI'] {
 
         // The program the request names, its suggestions and the day the workout keeps.
         const held = body.program_id == null ? null : await tx.byNumber<StoredProgram>('program', body.program_id)
-        const program = held ? programOf(held, book) : undefined
+        // Deleted elsewhere since the workout was begun: named all the same, as on every other phone.
+        const gone = held || body.program_id == null ? null
+          : (await tx.list<StoredProgram>('program', { deleted: true })).find((d) => d.n === body.program_id)
+        const before = offersOf(held ? await ctx.workouts(tx) : [])
+        const program = held ? programOf(held, book, before) : undefined
         const links = workoutLink(body, program)
         const day = held && [...held.body.days, ...held.body.removed_days].find((d) => d.id === links.program_day_id)
         let progression: ProgressionResult | null = null
+        let offers: Offer[] = []
         if (held) {
-          const staged = stageSuggestions(program, (await loggedWorkouts(ctx, tx, book)) as never, body)
-          progression = staged.progression
-          if (progression) await saveProgram(tx, book, staged.program!, held)
+          const logged = (await loggedWorkouts(ctx, tx, book)) as never
+          // Told: what is better than what waits. Kept: what beat the target.
+          progression = stageSuggestions(program, logged, body).progression
+          offers = newOffers(stageSuggestions(bare(program!), logged, body).program!, storedSets(held), before, at)
         }
 
         const doc = await save(tx, await freeUid(tx, clientId), {
@@ -133,8 +140,10 @@ export function workoutApi(ctx: PhoneContext): Backend['workoutAPI'] {
           created_at: utcInstant(at),
           ...links,
           ...(held && links.program_id != null && { program_uid: held.uid }),
+          ...(gone && { program_uid: gone.uid }),
           ...(day && links.program_day_id != null && { program_day_uid: day.uid }),
           ...(clientId && { client_id: clientId }),
+          ...(offers.length > 0 && { offers }),
           exercises: newBlocks(tx, book, body.exercises),
         })
         const saved = answerWorkout(storedWorkout(doc, book))

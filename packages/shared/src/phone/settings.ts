@@ -70,7 +70,9 @@ export function userApi(ctx: PhoneContext): Pick<Backend['userAPI'], 'me' | 'get
         if (data.onboarding_done && !next.onboarded_at) next.onboarded_at = ctx.now().toISOString()
         // Where this phone is, noted by the app itself: no edit, or a phone abroad would send its older
         // settings over the ones changed on another.
-        if (held && Object.keys(sent).every((key) => key === 'timezone') && next.onboarded_at === held.body.onboarded_at) await tx.refit(held.uid, next)
+        const chosen = Object.keys(sent).some((key) => key !== 'timezone') || next.onboarded_at !== (held?.body.onboarded_at ?? null)
+        if (!chosen && held) await tx.refit(held.uid, { ...held.body, timezone: next.timezone })
+        else if (!chosen) await tx.derive({ kind: 'settings', body: next })
         else await tx.put({ kind: 'settings', uid: held?.uid, body: next })
         return next
       })

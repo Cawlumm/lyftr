@@ -6,6 +6,7 @@
 // A row is its document as it lies here, its exercise written out as the export writes it, plus
 // uid, id and edited_at. Kinds the export has no list for go to other_documents as they are.
 import './marker'
+import type { Offer } from './offers'
 import { addDays } from '../utils/dateUtils'
 import taxonomy from '../utils/customExerciseTaxonomy.json'
 import { TRACKING_TYPES } from '../utils/trackingType'
@@ -165,6 +166,14 @@ const dayOf = (v: unknown): string => str(v).slice(0, 10)
 
 /** Null, or a number. */
 const optional = (v: unknown) => v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v))
+
+/** What a workout suggests for its program; the workout stands without it. */
+const offersIn = (v: unknown): Offer[] | undefined => {
+  const number = (n: unknown) => typeof n === 'number' && Number.isFinite(n)
+  const sound = (Array.isArray(v) ? v : []).filter((o) => isRow(o) && uidOf(o.set) && moment(o.at) && number(o.weight) && number(o.reps)
+    && isRow(o.beat) && Object.values(o.beat).every(number)) as Offer[]
+  return sound.length > 0 ? sound : undefined
+}
 
 /** Reads a file. Throws BackupFileError; rows that break a limit are counted and left out. */
 export function fromFile(text: string, catalogue: readonly CatalogExercise[]): BackupContents {
@@ -378,6 +387,7 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
       created_at: moment(row.created_at) ?? utcInstant(startedAt),
       program_uid: uidOf(row.program_uid) || programs.get(row.program_id),
       program_day_uid: uidOf(row.program_day_uid) || days.get(row.program_day_id),
+      offers: offersIn(row.offers),
       exercises: blocks,
     }
     delete body.program_id

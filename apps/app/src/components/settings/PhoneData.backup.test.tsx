@@ -62,7 +62,7 @@ it('saves a file through the share sheet and notes that one was made', async () 
   phone.backup.lastSaved.mockResolvedValueOnce(null).mockResolvedValue('2026-03-05T12:00:00Z')
   await render(<PhoneData />)
   expect(screen.getByText('Last backup file: never.')).toBeTruthy()
-  await tap(/^Save a backup/)
+  await tap(/^Save a copy/)
   expect(saveExport).toHaveBeenCalledWith(expect.objectContaining({ text: '{"all":1}', fileName: expect.stringMatching(/^lyftr-backup-\d{4}-\d\d-\d\d\.json$/) }), expect.anything())
   expect(phone.backup.markSaved).toHaveBeenCalled()
   expect(screen.getByText('Last backup file made: Mar 5, 2026. Lyftr cannot see whether you kept it.')).toBeTruthy()
@@ -79,13 +79,13 @@ it('says where the last file is only when it was written there', async () => {
 it('says when a file holds nothing new', async () => {
   phone.backup.read.mockResolvedValue({ ...preview, deletedHere: 0, allHere: true })
   await render(<PhoneData />)
-  await tap(/^Load a backup/)
+  await tap(/^Load a copy/)
   expect(screen.getByText('Everything in it is already on this phone. Loading it changes nothing.')).toBeTruthy()
 })
 
 it('shows what a file holds before loading it, and brings deleted things back only when asked', async () => {
   await render(<PhoneData />)
-  await tap(/^Load a backup/)
+  await tap(/^Load a copy/)
   expect(screen.getByText('48 workouts, 2 programs, from Mar 2, 2026.')).toBeTruthy()
   expect(phone.backup.load).not.toHaveBeenCalled()
   await tap('Load')
@@ -97,7 +97,7 @@ it('shows what a file holds before loading it, and brings deleted things back on
 it('says why a file is not loaded', async () => {
   phone.backup.read.mockRejectedValue(Object.assign(new Error('x'), { backupReason: 'newer' }))
   await render(<PhoneData />)
-  await tap(/^Load a backup/)
+  await tap(/^Load a copy/)
   expect(screen.getByText('A newer version of Lyftr made this file. Update the app, then load it. Nothing was changed.')).toBeTruthy()
   expect(phone.backup.load).not.toHaveBeenCalled()
 })
@@ -129,7 +129,7 @@ it('deletes everything only after the question, with what was kept for the phone
   await storage.set('lyftr_parked_sessions', JSON.stringify([{ owner: PHONE_OWNER }, { owner: { user_id: 2, server_url: 'http://x' } }]))
   await render(<PhoneData />)
   await tap(/^Delete everything on this phone/)
-  expect(screen.getByRole('button', { name: 'Save a backup' })).toBeTruthy() // the question's own
+  expect(screen.getByRole('button', { name: 'Save a copy' })).toBeTruthy() // the question's own
   expect(phone.erase).not.toHaveBeenCalled()
   await tap('Delete everything')
   await closed()

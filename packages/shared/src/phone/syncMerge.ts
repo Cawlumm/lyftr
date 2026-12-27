@@ -6,7 +6,7 @@ import type { SyncDoc } from '../backend'
 import { retire, retireProgramRows } from './retired'
 import { only } from './singles'
 import { justAfter, UNSENT, type Doc, type Kind, type Unsent, type Writer } from './store'
-import { linked, numbered, textOf, toSync } from './syncText'
+import { numbered, relink, textOf, toSync } from './syncText'
 
 /** The later edit stands, a deletion being one too. In the same moment, the larger text. */
 export const wins = (a: SyncDoc, b: SyncDoc): boolean =>
@@ -100,12 +100,6 @@ export async function receive(tx: Writer, came: readonly SyncDoc[], joining = fa
   }
 
   // A workout and its program may come in either order.
-  if (changed.has('workout') || changed.has('program')) {
-    const programs = new Map((await tx.list<any>('program')).map((d) => [d.uid, d]))
-    for (const { uid, body } of await tx.list<any>('workout')) {
-      const next = linked(body, programs.get(body.program_uid))
-      if (next.program_id !== body.program_id || next.program_day_id !== body.program_day_id) await tx.refit(uid, next)
-    }
-  }
+  if (changed.has('workout') || changed.has('program')) await relink(tx)
   return changed
 }

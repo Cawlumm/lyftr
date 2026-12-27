@@ -69,6 +69,7 @@ The client adds the offset, the diary day and the default lengths to a call befo
 - **A new document kind** is carried as it is; give it a list in `FLAT` when the export has one, and a limit check.
 - **Loading** adds what is missing and deletes nothing: of two of a thing the later edit holds, a row without `edited_at` (a server's) never beats one held, and what was deleted here stays deleted unless asked. Settings come from a file only when nothing is logged here. A kind with its own list is not read from `other_documents`. A row that breaks a limit of `limits.ts` is left out and counted before the person agrees; a foreign, newer or damaged file changes nothing.
 - A server takes a file up to 20 MB, which is about 5,000 workouts.
+- A suggested target nobody has answered lies in its workout (`offers`), so a phone gets it back and a server's restore passes it over.
 - `plugins/withPhoneBackup.js` puts the database into Android's own backup. Only a real APK shows that it works.
 
 ## The file on the device

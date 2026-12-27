@@ -10,7 +10,7 @@ const PHONE_ONLY = [
   'src/components/onboarding/HowItWorks.tsx',
   'src/components/dashboard/BackupReminder.tsx',
   'src/components/settings/PhoneData.tsx',
-  'src/lib/phoneQueuedWords.ts', 'src/lib/usePhoneSync.ts',
+  'src/lib/phoneQueuedWords.ts', 'src/lib/received.ts', 'src/lib/usePhoneSync.ts',
 ]
 // Loaded only by the files above, so they need no twin of their own.
 const PHONE_HELPERS = [

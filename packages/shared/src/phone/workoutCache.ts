@@ -31,6 +31,7 @@ export function workoutCache() {
             else if (doc.kind === 'exercise' || doc.kind === 'tracking') { reread = true; built = null }
             return tx.put(doc)
           },
+          refit: (uid, body) => { touch(); return tx.refit(uid, body) },
           // A uid does not say what it is.
           delete: (uid) => { touch(); return tx.delete(uid) },
         })

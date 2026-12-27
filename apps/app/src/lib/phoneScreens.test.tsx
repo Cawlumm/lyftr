@@ -92,7 +92,7 @@ describe('Settings on the phone', () => {
     expect(screen.getByText('L', { includeHiddenElements: true })).toBeTruthy()
     expect(screen.queryByText('T', { includeHiddenElements: true })).toBeNull()
     expect(screen.getByText('Kept on your phone. Save a copy to be safe.')).toBeTruthy()
-    for (const words of ['Last backup file: never.', 'Save a backup', 'Load a backup', 'Delete everything on this phone']) expect(screen.getByText(words)).toBeTruthy()
+    for (const words of ['Last backup file: never.', 'Save a copy', 'Load a copy', 'Delete everything on this phone']) expect(screen.getByText(words)).toBeTruthy()
     expect(screen.getByText('Connect my own server')).toBeTruthy()
     expect(screen.getByText('For people who run Lyftr at home.')).toBeTruthy()
     for (const words of ['Email', 'Password', 'Sign out', 'Delete account', 'Server']) {

@@ -482,6 +482,7 @@ describe('the workouts kept in memory', () => {
           ...db,
           run: async (sql, params) => {
             if (state.fail && sql.startsWith('INSERT INTO docs') && params?.[2] === state.fail) throw new Error('disk full')
+            if (state.fail === 'workout' && sql.startsWith('UPDATE docs SET body = ? WHERE')) throw new Error('disk full')
             return db.run(sql, params)
           },
           all: <T>(sql: string, params?: (string | number | null)[]) => {
@@ -531,7 +532,6 @@ describe('the workouts kept in memory', () => {
       exercises: [{ exercise_id: day.exercises[0].exercise_id, sets }],
     }
     await api.workoutAPI.list()
-    // The suggestions are written, then the workout is refused.
     state.fail = 'workout'
     expect(await refused(api.workoutAPI.create(request))).toEqual({ status: 500, code: 'INTERNAL_ERROR' })
     state.fail = ''
@@ -539,7 +539,7 @@ describe('the workouts kept in memory', () => {
     expect(await api.workoutAPI.list()).toEqual([])
     expect(changes).toEqual([])
 
-    // A program's change writes its workouts after itself.
+    // A program's change links its workouts after itself.
     const made = await api.workoutAPI.create(request)
     const before = await api.programAPI.get(program.id)
     state.fail = 'workout'

@@ -87,6 +87,54 @@ const load = async (p: Phone, text: string, opts?: { bringBackDeleted?: boolean 
 const kinds = (docs: { kind: string; deleted: boolean }[]) =>
   docs.filter((d) => !d.deleted).reduce<Record<string, number>>((n, d) => ({ ...n, [d.kind]: (n[d.kind] ?? 0) + 1 }), {})
 
+describe('a suggested target nobody has answered', () => {
+  const start = async (p: Phone) => {
+    await p.phone.start()
+    const g = await p.api.programAPI.create({ name: 'P', days: [{ name: 'A', exercises: [{ exercise_id: 2, sets: [{ target_reps: 8, target_weight: 50 }] }] }] } as never)
+    const day = g.days![0]
+    await p.api.workoutAPI.create({
+      name: 'W', started_at: '2026-03-03T10:00:00Z', program_id: g.id, program_day_id: day.id,
+      exercises: [{ exercise_id: 2, sets: [{ reps: 8, weight: 60, program_set_id: day.exercises![0].sets[0].id }] }],
+    } as never)
+    return JSON.parse(await p.phone.backup.write())
+  }
+  const into = async (file: object) => {
+    const p = phoneAt(temp('b.db'))
+    await load(p, JSON.stringify(file))
+    await p.phone.start()
+    return { set: (await p.api.programAPI.list())[0].days![0].exercises![0].sets[0], workouts: await p.api.workoutAPI.list() }
+  }
+
+  it('goes through a file', async () => {
+    expect((await into(await start(phoneAt(temp('a.db'))))).set).toMatchObject({ target_weight: 50, suggested_weight: 60 })
+  })
+
+  it('is left out where it cannot be read, and its workout stays', async () => {
+    const file = await start(phoneAt(temp('a.db')))
+    for (const offers of ['x', [null, 5, { set: 'a' }], [{ ...file.workouts[0].offers[0], beat: { target_reps: 'x' } }]]) {
+      const { set, workouts } = await into({ ...file, workouts: [{ ...file.workouts[0], offers }] })
+      expect(set).not.toHaveProperty('suggested_weight')
+      expect(workouts).toHaveLength(1)
+    }
+  })
+
+  it('comes from an older file, which has it in the program', async () => {
+    const file = await start(phoneAt(temp('a.db')))
+    delete file.workouts[0].offers
+    Object.assign(file.programs[0].days[0].exercises[0].sets[0], { suggested_weight: 55, suggested_reps: 8 })
+    expect((await into(file)).set).toMatchObject({ suggested_weight: 55 })
+  })
+})
+
+it('a loaded file whose program was deleted links its workouts at once', async () => {
+  const p = await filled()
+  await p.api.programAPI.delete((await p.api.programAPI.list())[0].id)
+  const next = phoneAt(temp('b.db'))
+  await load(next, await p.phone.backup.write())
+  await next.phone.start()
+  expect((await next.api.workoutAPI.summaries())[0].program_id).toEqual(expect.any(Number))
+})
+
 describe('round trip', () => {
   it('a new phone holds what the old one held, ids and all, deleted things included', async () => {
     const old = await filled()

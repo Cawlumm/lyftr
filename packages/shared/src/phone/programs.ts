@@ -7,7 +7,7 @@ import type { Program, ProgramChange } from '../types'
 import type { TrackingType } from '../utils/trackingType'
 import type { PhoneContext } from './context'
 import {
-  loggedWorkouts, nameHas, pageSize, pageStart, programOf, saveLinks, saveProgram, sentBody, storedWorkout,
+  loggedWorkouts, nameHas, pageSize, pageStart, programOf, saveProgram, sentBody,
   type PhoneWorkout, type StoredProgram,
 } from './documents'
 import { refusal, refuseAs } from './errors'
@@ -17,15 +17,17 @@ import {
   programExerciseRefusal, programRefusal, starterRefusal, type Refusal,
 } from './limits'
 import {
-  changeProgram, createProgram, programChangeAnswer, replaceProgram, unlinkDeletedProgram,
+  changeProgram, createProgram, programChangeAnswer, replaceProgram,
   type ChangeContext, type ProgramEdit,
 } from './programChange'
+import { offersOf, type Offers } from './offers'
 import { programView, type ProgramDoc } from './programDoc'
 import { programRounds } from './programRounds'
 import { goneProgramRows, retireProgramRows } from './retired'
 import { buildStarterPlan, type CatalogExercise } from './starterPlan'
 import type { Doc, Reader, Writer } from './store'
 import { resolveSuggestions } from './suggestions'
+import { relink } from './syncText'
 import { utcInstant } from './workoutDocs'
 
 const found = async (tx: Reader, id: number): Promise<Doc<StoredProgram>> => {
@@ -34,8 +36,8 @@ const found = async (tx: Reader, id: number): Promise<Doc<StoredProgram>> => {
   return doc
 }
 
-const view = (doc: Doc<StoredProgram>, book: ExerciseBook, workouts: PhoneWorkout[]): Program =>
-  programView(programOf(doc, book), workouts, book.byNumber)
+const view = (doc: Doc<StoredProgram>, book: ExerciseBook, workouts: PhoneWorkout[], offers: Offers): Program =>
+  programView(programOf(doc, book, offers), workouts, book.byNumber)
 
 /** Every other program, and one holding only what went with deleted ones. */
 async function others(tx: Reader, book: ExerciseBook, except?: string): Promise<ProgramDoc[]> {
@@ -53,12 +55,14 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
     trackingType: (id) => book.byNumber(id).tracking_type as TrackingType,
   })
 
+  const seen = async (tx: Reader, book: ExerciseBook, doc: Doc<StoredProgram>) =>
+    view(doc, book, await loggedWorkouts(ctx, tx, book), offersOf(await ctx.workouts(tx)))
+
   // A new program, as POST /programs and a starter plan are saved.
   const add = async (tx: Writer, book: ExerciseBook, request: Parameters<typeof createProgram>[1], clientId?: string) => {
     // The store numbers the program as it writes it.
     const program = createProgram(0, request, rules(tx, book, utcInstant(ctx.now().toISOString())))
-    const doc = await saveProgram(tx, book, program, null, clientId)
-    return view(doc, book, await loggedWorkouts(ctx, tx, book))
+    return seen(tx, book, await saveProgram(tx, book, program, null, { clientId }))
   }
 
   // What a change of one program does to it and to the workouts that name it.
@@ -66,12 +70,13 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
     tx: Writer, book: ExerciseBook, held: Doc<StoredProgram>,
     change: (program: ProgramDoc, workouts: PhoneWorkout[]) => { program: ProgramDoc; workouts: PhoneWorkout[] },
   ) => {
-    const docs = await ctx.workouts(tx)
-    const before = docs.map((d) => storedWorkout(d, book))
-    const after = change(programOf(held, book), before)
-    const doc = await saveProgram(tx, book, after.program, held)
-    await saveLinks(tx, docs, before, after.workouts)
-    return { doc, program: after.program, workouts: after.workouts }
+    const offers = offersOf(await ctx.workouts(tx))
+    const { program } = change(programOf(held, book, offers), await loggedWorkouts(ctx, tx, book))
+    const doc = await saveProgram(tx, book, program, held, { offers })
+    // The workouts of a day that went lose their number for it. They are not written: that would stand
+    // over what another phone did to them.
+    await relink(tx, await ctx.workouts(tx))
+    return { doc, program, workouts: await loggedWorkouts(ctx, tx, book) }
   }
 
   // One part of a program. `refuse` is the server's look at the body, before the program's.
@@ -97,17 +102,17 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
       const start = pageStart(params?.offset)
       const book = await exerciseBook(ctx, tx)
       const workouts = await loggedWorkouts(ctx, tx, book)
+      const offers = offersOf(await ctx.workouts(tx))
       return (await tx.list<StoredProgram>('program'))
         .filter((d) => nameHas(d.body.name, params?.q))
         .sort((a, b) => Date.parse(b.body.created_at) - Date.parse(a.body.created_at) || b.n - a.n)
         .slice(start, start + limit)
-        .map((d) => view(d, book, workouts))
+        .map((d) => view(d, book, workouts, offers))
     }),
 
     get: (id) => ctx.read(async (tx) => {
       const doc = await found(tx, id)
-      const book = await exerciseBook(ctx, tx)
-      return view(doc, book, await loggedWorkouts(ctx, tx, book))
+      return seen(tx, await exerciseBook(ctx, tx), doc)
     }),
 
     rounds: (id, params) => ctx.read(async (tx) => {
@@ -135,21 +140,17 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
         const book = await exerciseBook(ctx, tx)
         refuseAs(programRefusal(body, book.known))
         const held = await found(tx, id)
-        const { doc, workouts } = await rewrite(tx, book, held, (program, before) =>
+        const { doc } = await rewrite(tx, book, held, (program, before) =>
           replaceProgram(program, before, body, rules(tx, book)))
-        return view(doc, book, workouts)
+        return seen(tx, book, doc)
       })
     },
 
     delete: (id) => ctx.write(async (tx) => {
       const held = await found(tx, id)
-      const book = await exerciseBook(ctx, tx)
-      const program = programOf(held, book)
-      const docs = await ctx.workouts(tx)
-      const before = docs.map((d) => storedWorkout(d, book))
-      await saveLinks(tx, docs, before, unlinkDeletedProgram(program, before))
-      await retireProgramRows(tx, program.gone_client_ids)
+      await retireProgramRows(tx, held.body.gone_client_ids)
       await tx.delete(held.uid)
+      await relink(tx, await ctx.workouts(tx))
     }),
 
     createStarter: async (data) => {
@@ -158,7 +159,7 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
       return ctx.write(async (tx) => {
         const book = await exerciseBook(ctx, tx)
         const made = (await tx.list<StoredProgram>('program')).find((d) => d.body.client_id === answers.client_id)
-        if (made) return view(made, book, await loggedWorkouts(ctx, tx, book))
+        if (made) return seen(tx, book, made)
         // The bundled list under its English names, which the plan's picks are written in; a
         // person's own are never picked.
         const list: CatalogExercise[] = ctx.catalogue.map((e) => ({
@@ -176,8 +177,9 @@ export function programApi(ctx: PhoneContext): Backend['programAPI'] {
       return ctx.write(async (tx) => {
         const book = await exerciseBook(ctx, tx)
         const held = await found(tx, id)
-        const doc = await saveProgram(tx, book, resolveSuggestions(programOf(held, book), accept ?? [], dismiss ?? []), held)
-        return view(doc, book, await loggedWorkouts(ctx, tx, book))
+        const offers = offersOf(await ctx.workouts(tx))
+        const next = resolveSuggestions(programOf(held, book, offers), accept ?? [], dismiss ?? [])
+        return seen(tx, book, await saveProgram(tx, book, next, held, { offers }))
       })
     },
 
