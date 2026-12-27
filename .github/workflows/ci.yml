@@ -271,10 +271,10 @@ jobs:
 
   # The e2e gate: the Expo app's web export, served by the `frontend` image
   # (apps/app/Dockerfile.web) and driven by the Playwright harness in apps/app/e2e.
-  # Three shards on three runners, each with its own compose stack; `e2e-app` below is the
-  # required check and passes only when both do.
+  # Four shards on four runners, each with its own compose stack; `e2e-app` below is the
+  # required check and passes only when all do.
   e2e-shard:
-    name: Playwright E2E shard ${{ matrix.shard }}/3
+    name: Playwright E2E shard ${{ matrix.shard }}/4
     needs: changes
     if: >-
       needs.changes.outputs.backend == 'true' ||
@@ -288,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -380,7 +380,7 @@ jobs:
         run: |
           docker run --rm --init --ipc=host --network host -e CI=true \
             -v "$PWD:/work" -w /work/apps/app "$PW_IMAGE" \
-            npx playwright test --shard=${{ matrix.shard }}/3
+            npx playwright test --shard=${{ matrix.shard }}/4
 
       # The backend reads GitHub Pages when OEDB_CATALOG_URLS is empty, and a suite run that
       # way passes. So prove where its boot sync went: the stub logs every request. A sync from

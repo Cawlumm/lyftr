@@ -17,6 +17,13 @@ npm run test -w @lyftr/mobile -- --ci --maxWorkers=4
 
 Then push and **watch the run** (`gh pr checks <n>` or a Monitor). Pushing is not finishing.
 
+Four small scripts for around a push:
+
+- `scripts/run-check.sh NAME CMD...` runs a test command in UTC, as CI does, keeps the whole log and exits with the command's own code. Never `| tail` a test run: the pipe exits 0 when tests fail. The app's tests take the machine's time zone, so a fault that shows only in UTC passes here and fails on CI.
+- `scripts/bundle-check.sh` is CI's bundle budget: run it after a change to the app's code or dependencies.
+- `scripts/known-red.sh BRANCH` says whether a branch is red and where. Ask it about the parent before pushing a stacked branch; fix the fault there and merge it down.
+- `scripts/flaky.sh` lists the e2e tests that passed only on their retry, which a green run hides.
+
 ## Where CI's coverage stops — do not over-trust it
 
 - **Go: all packages** (`go test ./...`). Keep new packages inside `./...` rather than a hand-maintained list — `utils/validation.go`, which owns every API error sentence, was once invisible to CI.
@@ -29,7 +36,7 @@ Then push and **watch the run** (`gh pr checks <n>` or a Monitor). Pushing is no
   ```
 
 - **Firestore:** the `firestore` job runs the contract tests of `accounts` and `phonesync` against SQLite and Google's emulator (a container, pinned by digest), only when that side, its interfaces or `go.mod` changed. The emulator checks neither indexes nor time-to-live rules.
-- **App jobs:** Playwright runs against the compose stack (nginx + Expo web export + backend) as three `e2e-shard` jobs (`--shard=N/3`) in the official `mcr.microsoft.com/playwright` image tagged to the lockfile's `@playwright/test`; `e2e-app` only aggregates them and carries the required check name. Never put `playwright install-deps` back — apt against the runner's mirror trickled at ~80 KB/s and timed the job out. `perf.spec.ts` holds LCP/CLS tripwires; `polish.spec.ts` walks every route at four widths in both themes. `web-export` builds the export and enforces the bundle budget in `apps/app/perf-budget.json`.
+- **App jobs:** Playwright runs against the compose stack (nginx + Expo web export + backend) as four `e2e-shard` jobs (`--shard=N/4`) in the official `mcr.microsoft.com/playwright` image tagged to the lockfile's `@playwright/test`; `e2e-app` only aggregates them and carries the required check name. Never put `playwright install-deps` back — apt against the runner's mirror trickled at ~80 KB/s and timed the job out. `perf.spec.ts` holds LCP/CLS tripwires; `polish.spec.ts` walks every route at four widths in both themes. `web-export` builds the export and enforces the bundle budget in `apps/app/perf-budget.json`.
 - **The e2e stack never reads the published open-exercise-db catalog** (an empty `OEDB_CATALOG_URLS` means GitHub Pages). `apps/app/e2e/oedb-stub/` is overlaid on the compose stack, and a CI step fails the shard if the stub never served the backend's snapshot manifest, or was asked for the retired API's `/api/v1/`. Run e2e locally with that overlay too (docs/TESTING.md).
 - **e2e is path-filtered** to `backend/**` or `apps/app/**` (and `packages/shared/**` via the mobile filter). A native-only change still runs it; jest and type-check stand behind native code.
 - **Markdown-only *pushes* run nothing** (`paths-ignore`), but pull requests always run, deliberately: `main` requires these checks, and a workflow skipped at the trigger leaves them Pending forever, so a docs-only PR could never merge. The per-job `changes` filter keeps that run near-free.
