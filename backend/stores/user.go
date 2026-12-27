@@ -316,9 +316,9 @@ func (s *UserStore) Count() (int, error) {
 // Create inserts a user and their default settings atomically (one transaction —
 // fixes the previous non-transactional gap). A duplicate email surfaces as a
 // UNIQUE violation for the controller to map to 409.
-func (s *UserStore) Create(email, hash string, consentAt *time.Time) (int64, error) {
+func (s *UserStore) Create(email, hash string, consentAt *time.Time, with ...accounts.Identity) (int64, error) {
 	return inTx(s.db, func(tx *sql.Tx) (int64, error) {
-		return createUserTx(tx, email, hash, consentAt)
+		return createUserTx(tx, email, hash, consentAt, with)
 	})
 }
 
@@ -326,7 +326,7 @@ func (s *UserStore) Create(email, hash string, consentAt *time.Time) (int64, err
 // refuses if anyone got there first. The controller's pre-check is only a fast reject —
 // on a fresh public instance a scraper and the owner can both observe an empty table
 // and both be allowed through, which is the exact race this mode exists to prevent.
-func (s *UserStore) CreateFirst(email, hash string, consentAt *time.Time) (int64, error) {
+func (s *UserStore) CreateFirst(email, hash string, consentAt *time.Time, with ...accounts.Identity) (int64, error) {
 	return inTx(s.db, func(tx *sql.Tx) (int64, error) {
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&n); err != nil {
@@ -335,11 +335,11 @@ func (s *UserStore) CreateFirst(email, hash string, consentAt *time.Time) (int64
 		if n > 0 {
 			return 0, ErrRegistrationClosed
 		}
-		return createUserTx(tx, email, hash, consentAt)
+		return createUserTx(tx, email, hash, consentAt, with)
 	})
 }
 
-func createUserTx(tx *sql.Tx, email, hash string, consentAt *time.Time) (int64, error) {
+func createUserTx(tx *sql.Tx, email, hash string, consentAt *time.Time, with []accounts.Identity) (int64, error) {
 	if err := emailTakenTx(tx, email, 0); err != nil {
 		return 0, err
 	}
@@ -360,6 +360,11 @@ func createUserTx(tx *sql.Tx, email, hash string, consentAt *time.Time) (int64, 
 		WHERE id = ? AND email != ? COLLATE NOCASE
 		  AND NOT EXISTS (SELECT 1 FROM users WHERE `+isAdminExpr+`)`, uid, config.DemoEmail); err != nil {
 		return 0, err
+	}
+	for _, i := range with {
+		if err := joinTx(tx, uid, i); err != nil {
+			return 0, err
+		}
 	}
 	return uid, nil
 }
@@ -443,19 +448,20 @@ func (s *UserStore) ResetPassword(email, newHash string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	res, err := s.db.Exec(
-		`UPDATE users SET password_hash = ?, token_version = token_version + 1,
-		                  updated_at = CURRENT_TIMESTAMP
-		 WHERE id = ?`, newHash, u.ID)
-	if err != nil {
-		return "", err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return "", err
-	}
-	if n == 0 {
+	err = inTxDo(s.db, func(tx *sql.Tx) error {
+		if err := stored(tx.Exec(
+			`UPDATE users SET password_hash = ?, token_version = token_version + 1,
+			                  updated_at = CURRENT_TIMESTAMP
+			 WHERE id = ?`, newHash, u.ID)); err != nil {
+			return err
+		}
+		return dropUnconfirmedTx(tx, u.ID)
+	})
+	if errors.Is(err, accounts.ErrNone) {
 		return "", ErrNoSuchUser
+	}
+	if err != nil {
+		return "", err
 	}
 	return u.Email, nil
 }

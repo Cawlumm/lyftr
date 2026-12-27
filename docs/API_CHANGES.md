@@ -14,6 +14,12 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Signing in with Apple or Google (additive, off by default)
+
+With `GOOGLE_CLIENT_IDS` or `APPLE_CLIENT_IDS` set: `POST /auth/social` `{"provider": "apple"|"google", "id_token", "nonce", "consent"?, "invite_code"?, "password"?}` answers like a sign-in plus `"created"`. The provider gets the SHA-256 of `nonce` in small hex, this route the nonce itself (32 to 200 characters). `409 SOCIAL_ACCOUNT_EXISTS` with `params.methods` means the address has an account; send the same request with its `password` to join them. Also `401 SOCIAL_SIGN_IN_INVALID`, `422 SOCIAL_EMAIL_MISSING`, `503 SOCIAL_PROVIDER_UNREACHABLE`, `404 SOCIAL_NOT_OFFERED`, and the refusals of `/auth/register`.
+
+`PUT /me/password`, `PUT /me/email` and `DELETE /me` take `"social": {"provider", "id_token", "nonce", "authorization_code"?}` in the place of `current_password`: a sign-in of the last 10 minutes, once. `403 SOCIAL_OTHER_ACCOUNT` if it is somebody else's. `DELETE /me` answers `"apple_revoked"` for an account that had Apple. New for everybody: `GET /me/sign-in` answers `{"password": bool, "social": [{"provider", "email", "added_at"}]}`, `GET /info` has `"social": []`, and the JSON export has `linked_sign_ins`.
+
 ## Sign out everywhere, and a server for phones only (additive)
 
 `DELETE /me/sessions` ends every session of the caller, the one that asks too, and answers `200 {"signed_out": true}`. With `PHONES_ONLY=true` the server has only accounts, sync and the export of what phones sent; everything else answers `404`. The user in the answer to `PUT /me/email` now has the right `is_admin`. Limits on signing in no longer start again with the server. All addresses of one IPv6 connection (a /64) count as one. `POST /auth/logout` ends every refresh token of that sign-in, not only the one sent.

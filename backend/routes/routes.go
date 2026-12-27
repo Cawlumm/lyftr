@@ -51,6 +51,10 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	{
 		auth.POST("/register", ipLimit(), middleware.RateLimitNetwork(middleware.NewLimiter(20, 20, 10000)), h.Register)
 		auth.POST("/login", ipLimit(), h.Login)
+		// Only on a server that takes Apple or Google. It can make an account, so the limits of register too.
+		if len(config.C.Social.Providers()) > 0 {
+			auth.POST("/social", ipLimit(), middleware.RateLimitNetwork(middleware.NewLimiter(20, 20, 10000)), h.SocialSignIn)
+		}
 		auth.POST("/refresh", ipLimit(), h.RefreshToken)
 		auth.POST("/logout", ipLimit(), h.Logout)
 		// Only on a server that can send the code.
@@ -68,6 +72,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.PUT("me/password", h.ChangePassword)
 		protected.PUT("me/email", h.ChangeEmail)
 		protected.DELETE("me", h.DeleteAccount)
+		protected.GET("me/sign-in", h.SignInMethods)
 		protected.DELETE("me/sessions", h.SignOutEverywhere)
 
 		// What the account's phones send each other. Off unless PHONE_SYNC is on.

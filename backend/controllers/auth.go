@@ -14,6 +14,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/Cawlumm/lyftr-backend/stores"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
@@ -50,6 +51,33 @@ func inviteAccepted(want, got string) bool {
 	return subtle.ConstantTimeCompare(a[:], b[:]) == 1
 }
 
+// mayRegister holds a new account to what this server asks for, whichever way it is made, and tells when
+// the person agreed to the terms, nil if it has none. It answers itself when something is missing.
+func mayRegister(c *gin.Context, open bool, invite string, consent bool) (consentAt *time.Time, ok bool) {
+	switch asks := config.C.ConsentRequired(); {
+	case !open:
+		utils.Fail(c, utils.CodeRegistrationClosed, nil)
+	case !inviteAccepted(config.C.InviteCode, invite):
+		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
+	case asks && !consent:
+		utils.Fail(c, utils.CodeConsentRequired, nil)
+	case asks:
+		now := time.Now().UTC()
+		return &now, true
+	default:
+		return nil, true
+	}
+	return nil, false
+}
+
+// creator is what makes an account on this server.
+func (h *Handler) creator() func(context.Context, string, string, *time.Time, ...accounts.Identity) (models.User, error) {
+	if config.C.Registration == config.RegistrationFirstUser {
+		return h.s.Accounts.CreateFirst
+	}
+	return h.accounts.Create
+}
+
 func (h *Handler) Register(c *gin.Context) {
 	// Before binding or hashing: bcrypt on an unauthenticated public endpoint is a free
 	// CPU-burn for anyone who finds a closed instance, and the answer does not depend on
@@ -75,14 +103,9 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 
 	// Before hashing, for the same reason as the closed check: a wrong code must not be
-	// a free CPU-burn either. Both answers are the same sentence.
-	if !inviteAccepted(config.C.InviteCode, req.InviteCode) {
-		utils.Fail(c, utils.CodeInviteCodeInvalid, nil)
-		return
-	}
-	consent := config.C.ConsentRequired()
-	if consent && !req.Consent {
-		utils.Fail(c, utils.CodeConsentRequired, nil)
+	// a free CPU-burn either.
+	consentAt, ok := mayRegister(c, open, req.InviteCode, req.Consent)
+	if !ok {
 		return
 	}
 
@@ -100,17 +123,7 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
-	create := h.accounts.Create
-	if config.C.Registration == config.RegistrationFirstUser {
-		create = h.s.Accounts.CreateFirst
-	}
-
-	var consentAt *time.Time
-	if consent {
-		now := time.Now().UTC()
-		consentAt = &now
-	}
-	user, err := create(c.Request.Context(), req.Email, hash, consentAt)
+	user, err := h.creator()(c.Request.Context(), req.Email, hash, consentAt)
 	if errors.Is(err, stores.ErrRegistrationClosed) {
 		utils.Fail(c, utils.CodeRegistrationClosed, nil)
 		return
@@ -144,42 +157,10 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 
-	// Keyed on the address as typed, folded the way sign-in folds it, and spent before the
-	// lookup so an address that does not exist is limited exactly like one that does.
-	// A successful login gives its tokens back, so only failures are counted. The demo
-	// account's password is published and every visitor shares it, so it is exempt here
-	// (the per-address limit on the route still applies).
-	email := accounts.Key(strings.TrimSpace(req.Email))
-	var uses []accounts.Use
-	if !isDemoAccount(email) {
-		uses = []accounts.Use{use(loginByPair, middleware.Place(c), email), use(loginByEmail, email)}
-		if h.known(c, email) {
-			uses = uses[:1]
-		}
-		if !h.take(c, uses...) {
-			return
-		}
-	}
-
-	user, err := h.accounts.ByEmail(c.Request.Context(), req.Email)
-	if errors.Is(err, accounts.ErrNone) {
-		// Pay the bcrypt round a real account would have cost. Returning straight away
-		// made a missing address answer ~12x faster than a wrong password, which tells
-		// anyone asking exactly which addresses are registered — undoing the point of
-		// giving both cases the same message.
-		utils.BurnPasswordComparison(req.Password)
-		utils.Fail(c, utils.CodeInvalidCredentials, nil)
+	user, ok := h.checkLogin(c, req.Email, req.Password)
+	if !ok {
 		return
 	}
-	if utils.DBError(c, err) {
-		return
-	}
-	if !utils.CheckPassword(req.Password, user.Password) {
-		utils.Fail(c, utils.CodeInvalidCredentials, nil)
-		return
-	}
-
-	h.giveBack(c.Request.Context(), uses...)
 	h.remember(c, user.Email)
 
 	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
@@ -190,6 +171,47 @@ func (h *Handler) Login(c *gin.Context) {
 
 	user.Password = ""
 	utils.OK(c, models.AuthResponse{Token: access, RefreshToken: refresh, User: user})
+}
+
+// checkLogin gives the account of an address and its password, or answers for the request.
+func (h *Handler) checkLogin(c *gin.Context, address, password string) (models.User, bool) {
+	// Keyed on the address as typed, folded the way sign-in folds it, and spent before the
+	// lookup so an address that does not exist is limited exactly like one that does.
+	// A successful login gives its tokens back, so only failures are counted. The demo
+	// account's password is published and every visitor shares it, so it is exempt here
+	// (the per-address limit on the route still applies).
+	email := accounts.Key(strings.TrimSpace(address))
+	var uses []accounts.Use
+	if !isDemoAccount(email) {
+		uses = []accounts.Use{use(loginByPair, middleware.Place(c), email), use(loginByEmail, email)}
+		if h.known(c, email) {
+			uses = uses[:1]
+		}
+		if !h.take(c, uses...) {
+			return models.User{}, false
+		}
+	}
+
+	user, err := h.accounts.ByEmail(c.Request.Context(), address)
+	if errors.Is(err, accounts.ErrNone) {
+		// Pay the bcrypt round a real account would have cost. Returning straight away
+		// made a missing address answer ~12x faster than a wrong password, which tells
+		// anyone asking exactly which addresses are registered — undoing the point of
+		// giving both cases the same message.
+		utils.BurnPasswordComparison(password)
+		utils.Fail(c, utils.CodeInvalidCredentials, nil)
+		return models.User{}, false
+	}
+	if utils.DBError(c, err) {
+		return models.User{}, false
+	}
+	if !utils.CheckPassword(password, user.Password) {
+		utils.Fail(c, utils.CodeInvalidCredentials, nil)
+		return models.User{}, false
+	}
+
+	h.giveBack(c.Request.Context(), uses...)
+	return user, true
 }
 
 // isDemoAccount reports whether the address is the seeded demo user's on an instance that seeds it.
@@ -206,38 +228,44 @@ func refuseDemo(c *gin.Context, user models.User) bool {
 	return false
 }
 
-// reauthenticate loads the caller and checks their current password, writing the 401
-// itself on failure.
-func (h *Handler) reauthenticate(c *gin.Context, password string) (models.User, bool) {
+// reauthenticate loads the caller and checks their current password, or a fresh sign-in with a provider
+// in its place, writing the refusal itself on failure. The second result is who signed in, with a provider.
+func (h *Handler) reauthenticate(c *gin.Context, password string, proof *models.SocialProof) (models.User, social.Person, bool) {
+	var who social.Person
 	guess := use(reauthByUser, middleware.UserKey(c))
 	if !h.take(c, guess) {
-		return models.User{}, false
+		return models.User{}, who, false
 	}
 	// Looked up by ID, not by the email in the token: an address that changed since the
 	// token was minted would otherwise resolve to the wrong row or to none at all.
 	user, err := h.accounts.ByID(c.Request.Context(), middleware.UserID(c))
 	if errors.Is(err, accounts.ErrNone) {
 		utils.Fail(c, utils.CodeAccountNotFound, nil)
-		return models.User{}, false
+		return models.User{}, who, false
 	}
 	if utils.DBError(c, err) {
-		return models.User{}, false
+		return models.User{}, who, false
 	}
 
 	// Before the password is checked, because the demo password is public: a correct one
 	// must not be what opens the door. Every account-changing route comes through here.
 	if refuseDemo(c, user) {
-		return models.User{}, false
+		return models.User{}, who, false
 	}
-	if !utils.CheckPassword(password, user.Password) {
+	if proof != nil {
+		var ok bool
+		if who, ok = h.vouches(c, user, *proof); !ok {
+			return models.User{}, who, false
+		}
+	} else if !utils.CheckPassword(password, user.Password) {
 		utils.Fail(c, utils.CodeWrongCurrentPassword, nil)
-		return models.User{}, false
+		return models.User{}, who, false
 	}
 	h.giveBack(c.Request.Context(), guess)
-	return user, true
+	return user, who, true
 }
 
-// ChangePassword sets a new password for the signed-in caller and ends every other
+// ChangePassword sets a new password for the signed-in caller, or a first one for an account without, and ends every other
 // session. The device that made the change gets a fresh token pair in the response, so
 // it stays signed in while the rest fall off as their access tokens lapse.
 func (h *Handler) ChangePassword(c *gin.Context) {
@@ -251,7 +279,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	user, ok := h.reauthenticate(c, req.CurrentPassword)
+	user, _, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
 	if !ok {
 		return
 	}
@@ -313,7 +341,7 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 		return
 	}
 
-	user, ok := h.reauthenticate(c, req.CurrentPassword)
+	user, _, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
 	if !ok {
 		return
 	}

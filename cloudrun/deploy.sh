@@ -32,12 +32,18 @@ settings=(
   JWT_EXPIRY=86400
   GOMEMLIMIT=200MiB
 )
+# Signing in with Apple or Google, off for each one that is not named. The server refuses half of Apple's.
+for name in GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS APPLE_TEAM_ID APPLE_KEY_ID; do
+  if [ -n "${!name:-}" ]; then settings+=("$name=${!name}"); fi
+done
+secrets="JWT_SECRET=$SECRET:latest"
+if [ -n "${APPLE_CLIENT_IDS:-}" ]; then secrets+=",APPLE_PRIVATE_KEY=$APPLE_SECRET:latest"; fi
 joined=$(printf '%s|' "${settings[@]}")
 
 # --max and --min are of the whole service, so an old and a new version together are never more than two.
 # Under 512 MiB Google asks for the first generation.
 run gcloud run deploy "$SERVICE" "${at[@]}" --image="$image" --tag=next --no-traffic \
-  --service-account="$RUN_AS" --set-env-vars="^|^${joined%|}" --set-secrets="JWT_SECRET=$SECRET:latest" \
+  --service-account="$RUN_AS" --set-env-vars="^|^${joined%|}" --set-secrets="$secrets" \
   --execution-environment=gen1 --cpu=1 --memory=256Mi --concurrency=20 --min=0 --max=2 --cpu-throttling --cpu-boost \
   --timeout=60 --startup-probe=httpGet.path=/health,periodSeconds=1,timeoutSeconds=1,failureThreshold=30 --quiet
 

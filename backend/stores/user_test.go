@@ -43,6 +43,7 @@ func seedAccount(t *testing.T, conn *sql.DB, email string, n int) int64 {
 	}
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
 	mustExec(t, conn, `INSERT INTO reset_codes (user_id, code_hash, expires_at) VALUES (?, 'x', 0)`, uid)
+	mustExec(t, conn, `INSERT INTO social_identities (user_id, provider, subject, email, added_at) VALUES (?1, 'apple', 's' || ?1, 'x@example.com', 0)`, uid)
 	mustExec(t, conn, `INSERT INTO sync_logs (user_id, epoch, seq) VALUES (?, 'e', 1)`, uid)
 	mustExec(t, conn, `INSERT INTO sync_parcels (user_id, seq, docs, size, body) VALUES (?, 1, 1, 2, 'x')`, uid)
 	p := mustExec(t, conn, `INSERT INTO programs (user_id, name) VALUES (?, 'p')`, uid)
@@ -137,10 +138,10 @@ func TestCountDataCoversEveryUserOwnedTable(t *testing.T) {
 		got = append(got, n)
 	}
 	rows.Close()
-	// refresh_tokens and reset_codes are credentials, exercise_tracking_overrides a preference (like user_settings)
+	// refresh_tokens, reset_codes and social_identities are for signing in, exercise_tracking_overrides a preference (like user_settings)
 	// and deleted_workout_client_ids and sync_logs server bookkeeping, not data the account holds, so CountData
 	// leaves them out.
-	want := []string{"active_sessions", "deleted_log_client_ids", "deleted_workout_client_ids", "exercise_tracking_overrides", "food_logs", "own_foods", "programs", "refresh_tokens", "reset_codes", "saved_foods", "sync_logs", "sync_parcels", "user_settings", "weight_logs", "workouts"}
+	want := []string{"active_sessions", "deleted_log_client_ids", "deleted_workout_client_ids", "exercise_tracking_overrides", "food_logs", "own_foods", "programs", "refresh_tokens", "reset_codes", "saved_foods", "social_identities", "sync_logs", "sync_parcels", "user_settings", "weight_logs", "workouts"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("user-owned tables = %v, want %v; add any new table to UserStore.CountData", got, want)
 	}
@@ -167,6 +168,7 @@ func TestDeleteCascadesEveryChildTable(t *testing.T) {
 		"saved_foods":       `SELECT COUNT(*) FROM saved_foods WHERE user_id = ?`,
 		"own_foods":         `SELECT COUNT(*) FROM own_foods WHERE user_id = ?`,
 		"reset_codes":       `SELECT COUNT(*) FROM reset_codes WHERE user_id = ?`,
+		"social_identities": `SELECT COUNT(*) FROM social_identities WHERE user_id = ?`,
 		"sync_logs":         `SELECT COUNT(*) FROM sync_logs WHERE user_id = ?`,
 		"sync_parcels":      `SELECT COUNT(*) FROM sync_parcels WHERE user_id = ?`,
 		"programs":          `SELECT COUNT(*) FROM programs WHERE user_id = ?`,

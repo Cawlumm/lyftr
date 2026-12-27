@@ -51,8 +51,10 @@ func (s *ResetStore) Complete(u models.User, code, newHash string, now time.Time
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(`DELETE FROM reset_codes WHERE user_id = ?`, u.ID)
-		return err
+		if _, err = tx.Exec(`DELETE FROM reset_codes WHERE user_id = ?`, u.ID); err != nil {
+			return err
+		}
+		return dropUnconfirmedTx(tx, u.ID)
 	})
 }
 

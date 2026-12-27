@@ -163,6 +163,12 @@ func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {
 	lost("keep a code", func() error { return a.KeepCode(ctx, u.ID, "code", now) })
 	lost("use a code", func() error { return a.UseCode(ctx, u, "code", "third", now) })
 	lost("address", func() error { _, err := a.SetEmail(ctx, u.ID, "third", "b@example.com"); return err })
+	who := accounts.Identity{Provider: "apple", Subject: "s", Email: "b@example.com", Added: now}
+	lost("join", func() error { return a.Join(ctx, u.ID, "third", who) })
+	lost("create with an identity", func() error {
+		_, err := a.Create(ctx, "c@example.com", "hash", nil, accounts.Identity{Provider: "google", Subject: "s", Email: "c@example.com", Added: now})
+		return err
+	})
 	lost("sign out everywhere", func() error { return a.EndSessions(ctx, u.ID) })
 	if v, err := a.Version(ctx, u.ID); err != nil || v != 5 {
 		t.Fatal(v, err)

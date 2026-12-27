@@ -7,6 +7,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
+	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/Cawlumm/lyftr-backend/stores"
 )
 
@@ -25,6 +26,8 @@ type Handler struct {
 	exports    exports
 	// reset is nil on a server that sends no mail.
 	reset *passwordReset
+	// social is nil on a server without a provider to sign in with.
+	social *social.Client
 }
 
 func NewHandler(s *stores.Stores) *Handler {
@@ -42,6 +45,7 @@ func NewPhones(a accounts.Store, log phonesync.Store) *Handler {
 		syncByUser: middleware.NewLimiter(30, 60, 10000),
 		sync:       phonesync.NewServer(log),
 		reset:      newPasswordReset(config.C),
+		social:     newSocial(config.C),
 	}
 }
 

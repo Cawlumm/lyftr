@@ -118,7 +118,7 @@ func (h *Handler) UpdateSettings(c *gin.Context) {
 }
 
 // DeleteAccount removes the caller and everything they own, after checking their current
-// password. reauthenticate also refuses the demo account, before the password is looked at.
+// password or a fresh sign-in with a provider. reauthenticate also refuses the demo account, before the password is looked at.
 func (h *Handler) DeleteAccount(c *gin.Context) {
 	var req models.DeleteAccountRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -130,14 +130,20 @@ func (h *Handler) DeleteAccount(c *gin.Context) {
 		return
 	}
 
-	user, ok := h.reauthenticate(c, req.CurrentPassword)
+	user, who, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
 	if !ok {
 		return
 	}
-	if utils.DBError(c, h.accounts.Delete(c.Request.Context(), user.ID)) {
+	ctx := c.Request.Context()
+	linked, err := h.accounts.Identities(ctx, user.ID)
+	if utils.DBError(c, err) || utils.DBError(c, h.accounts.Delete(ctx, user.ID)) {
 		return
 	}
-	utils.OK(c, gin.H{"deleted": true})
+	answer := gin.H{"deleted": true}
+	if belongsToApple(linked) {
+		answer["apple_revoked"] = h.revokeApple(ctx, user.ID, who, req.Social.Code())
+	}
+	utils.OK(c, answer)
 }
 
 // validEquipmentList holds an onboarding answer to the same slugs a custom exercise may use

@@ -20,6 +20,8 @@ var (
 	ErrPasswordChanged = errors.New("password changed concurrently")
 	// ErrNoReset means the code does not work, or no longer: it is wrong, ran out or was used.
 	ErrNoReset = errors.New("no password reset to complete")
+	// ErrIdentityTaken means another account already belongs to this person at the provider.
+	ErrIdentityTaken = errors.New("accounts: identity belongs to another account")
 	// ErrEmptyHash refuses to store "" as a password, which would lock the account out without a word.
 	ErrEmptyHash = errors.New("refusing to store an empty password hash")
 )
@@ -49,13 +51,22 @@ func Key(email string) string {
 // otherwise it answers ErrNone.
 type Store interface {
 	// Create makes an account at version 1 and returns it. Its id is from 1 to MaxID, never changes
-	// and is never given to another account: phones name what they keep after it.
-	Create(ctx context.Context, email, hash string, consentAt *time.Time) (models.User, error)
+	// and is never given to another account: phones name what they keep after it. It belongs to the
+	// identities given from its first moment; ErrIdentityTaken if one is another account's.
+	Create(ctx context.Context, email, hash string, consentAt *time.Time, with ...Identity) (models.User, error)
 	// ByEmail finds an account by any spelling of its address and returns the address as stored.
 	ByEmail(ctx context.Context, email string) (models.User, error)
 	ByID(ctx context.Context, id int64) (models.User, error)
 	// Version is the account's TokenVersion. It is read at every request.
 	Version(ctx context.Context, id int64) (int, error)
+
+	// ByIdentity finds the account of a person at a provider.
+	ByIdentity(ctx context.Context, provider, subject string) (models.User, error)
+	// Identities are those of an account, by the name of the provider. No account has none.
+	Identities(ctx context.Context, id int64) ([]Identity, error)
+	// Join adds an identity to an account whose hash is still was, else ErrPasswordChanged. It takes the
+	// place of another one from the same provider. ErrIdentityTaken if it is another account's.
+	Join(ctx context.Context, id int64, was string, with Identity) error
 
 	// SetPassword and SetEmail change an account whose hash is still was, else ErrPasswordChanged.
 	// They end every session by raising the version. A new spelling of the same address ends none.
@@ -84,8 +95,9 @@ type Store interface {
 	KeepCode(ctx context.Context, id int64, hash string, now time.Time) error
 	// HasCode tells whether a code works at this moment. No account has none.
 	HasCode(ctx context.Context, id int64, hash string, now time.Time) (bool, error)
-	// UseCode is SetPassword for a code, and takes all codes of the account away. ErrNoReset if the
-	// code does not work, or the address or the password is no longer the one in u.
+	// UseCode is SetPassword for a code, and takes all codes of the account away, and every identity that
+	// does not confirm its address (Identity.Confirms). ErrNoReset if the code does not work, or the
+	// address or the password is no longer the one in u.
 	UseCode(ctx context.Context, u models.User, code, hash string, now time.Time) error
 
 	// Take spends one of each use, or none when one of them has nothing left: then wait says how long

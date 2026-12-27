@@ -7,6 +7,7 @@
 //	people/{id}                  the account, its reset codes and the state of its sync log
 //	people/{id}/parcels/{seq}    the log
 //	emails/{hash of accounts.Key} the account's id, which is what keeps an address unique
+//	identities/{hash of provider and subject} the account's id, which keeps one person at one account
 //	sessions/{jti}               a refresh token
 //	limits/{row}                 a limit somebody has used
 //
@@ -61,6 +62,15 @@ type person struct {
 	// Codes is when each reset code runs out, by its hash.
 	Codes map[string]time.Time `firestore:"codes"`
 	Sync  syncState            `firestore:"sync"`
+	// Social is who the person is at each provider, by its name.
+	Social map[string]link `firestore:"social"`
+}
+
+// link is an accounts.Identity.
+type link struct {
+	Subject string    `firestore:"subject"`
+	Email   string    `firestore:"email"`
+	Added   time.Time `firestore:"added"`
 }
 
 type session struct {
@@ -85,6 +95,12 @@ func (d *DB) person(id int64) *fs.DocumentRef {
 func (d *DB) email(address string) *fs.DocumentRef {
 	h := sha256.Sum256([]byte(accounts.Key(address)))
 	return d.c.Collection("emails").Doc(hex.EncodeToString(h[:]))
+}
+
+// identity is a hash for the same reason as email, and without a key for the same one.
+func (d *DB) identity(provider, subject string) *fs.DocumentRef {
+	h := sha256.Sum256([]byte(provider + "\x00" + subject))
+	return d.c.Collection("identities").Doc(hex.EncodeToString(h[:]))
 }
 
 func (d *DB) session(jti string) *fs.DocumentRef { return d.c.Collection("sessions").Doc(jti) }
@@ -142,6 +158,11 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 		}
 		if err := tx.Delete(d.email(p.Email)); err != nil {
 			return err
+		}
+		for provider, l := range p.Social {
+			if err := tx.Delete(d.identity(provider, l.Subject)); err != nil {
+				return err
+			}
 		}
 		return tx.Set(ref, person{Gone: true})
 	}); err != nil || !there {

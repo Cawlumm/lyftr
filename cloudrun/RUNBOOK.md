@@ -25,6 +25,24 @@ On the machine of the owner, for the scripts: `PROJECT`, `REGION`, `GITHUB_REPOS
 
 In GitHub, an environment named `phones` that only `main` may use, with the owner as required reviewer. In it, as **secrets**, because GitHub blots secrets out of the public logs and not variables: `PHONES_PROJECT`, `PHONES_REGION`, `PHONES_IDENTITY_PROVIDER` (`projects/NUMBER/locations/global/workloadIdentityPools/github/providers/phones`), `PHONES_DEPLOY_ACCOUNT` (the full address of `phones-deploy`), and `PHONES_DATABASE` only after a restore. As a variable: `PHONES_REGISTRATION`, `open` or `closed`. Unset is `closed`.
 
+### Signing in with Apple and Google
+
+Off until these are there. [The guide](../docs/guides/demo-and-registration.md#signing-in-with-apple-or-google) says what they are and where Apple and Google give them out.
+
+1. In the same GitHub environment, as secrets: `PHONES_GOOGLE_CLIENT_IDS`, `PHONES_APPLE_CLIENT_IDS`, `PHONES_APPLE_TEAM_ID` and `PHONES_APPLE_KEY_ID`. Only one of the two providers is fine; of Apple's three, all or none.
+2. Apple's private key is a real secret and does not go to GitHub. Put the file straight into Google's, and let only the server read it:
+
+   ```sh
+   gcloud secrets create phones-apple-key --project="$PROJECT" --replication-policy=automatic --data-file=AuthKey_XXXXXXXXXX.p8
+   gcloud secrets add-iam-policy-binding phones-apple-key --project="$PROJECT" --role=roles/secretmanager.secretAccessor \
+     --member="serviceAccount:phones-run@$PROJECT.iam.gserviceaccount.com"
+   ```
+
+3. Run `setup.sh base` again if the database was made before this existed: two more fields need no index.
+4. Deploy. `/info` lists what is on under `social`.
+
+If the key gets out, make a second one at Apple, add it as a new version of the secret with its new `PHONES_APPLE_KEY_ID`, deploy, and only then revoke the old one. It can end sign-ins of our app at Apple; it cannot sign anybody in here.
+
 ## Set it up
 
 ```bash

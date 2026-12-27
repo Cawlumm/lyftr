@@ -18,6 +18,31 @@
 - A reset ends every session and signs nobody in. The demo account gets no mail.
 - Logs name the user id, never the address or the code.
 
+## Signing in with Apple or Google
+
+`POST /auth/social` in `controllers/social.go`; what the providers say is checked in `backend/social`. Off by default: without `GOOGLE_CLIENT_IDS` or `APPLE_CLIENT_IDS` the route is not there and `"social"` on `/info` is empty. Half of Apple's settings is a startup failure.
+
+**What is checked**, from the providers' pages as read on 2026-12-27. Read them again before changing `social.go`; do not go by memory.
+
+- Signature with the provider's public keys, issuer, audience, expiry, nonce: Apple, [Verifying a user](https://developer.apple.com/documentation/signinwithapple/verifying-a-user) and the claims of its [identity token](https://developer.apple.com/documentation/signinwithapplejs/authorizationi/id_token) (`email_verified` is `true` or `"true"`). Google, [Authenticate with a backend server](https://developers.google.com/identity/sign-in/android/backend-auth) and [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) (the issuer comes with and without `https://`). Issuer, key address and `RS256` are as in [Apple's](https://appleid.apple.com/.well-known/openid-configuration) and [Google's](https://accounts.google.com/.well-known/openid-configuration) own configuration. Apple's page says "E256" for the signature, but its configuration and its keys say RS256.
+- Keys are kept for as long as `Cache-Control` says, from an hour to a day. One nobody has heard of is fetched at most once a minute.
+- Both say that `sub` is who somebody is and that an address may change. So **an account is found by provider and `sub`**, never by address.
+- **The nonce is hashed.** The app gives the provider the SHA-256 of it and this server the nonce itself, so a token alone is of no use to whoever finds one. Both providers put into the token what they were given ([Apple](https://developer.apple.com/documentation/authenticationservices/asauthorizationopenidrequest/nonce), [Google](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation)). A token works once (`spend`), but only once it has led to something: until then it can be sent again with the consent, the invite code or the password.
+
+**Rules**
+
+- **Never join an account because the address is the same**, however well the provider has confirmed it. Sign-up does not prove that an address is somebody's, so the account may have been made by a stranger who waits for its owner. The answer is `409 SOCIAL_ACCOUNT_EXISTS`; giving the password joins the two, and who does not know it sets a new one by mail first, which puts a stranger out.
+- **A reset by mail, or by the operator, takes away every identity whose address is not the account's** (`accounts.Identity.Confirms`). Otherwise the stranger makes an account with a Google account of their own, moves it to the owner's address, and is still in after the owner's reset. The price: somebody who changed their address and later resets their password signs in with it from then on. Their Apple or Google button makes a new account if the address is another one.
+- A new account needs what `/auth/register` asks for (`mayRegister`), and an address the provider has confirmed. Apple's hidden addresses are ordinary ones. To mail to them, [the sending domain must be registered with Apple](https://developer.apple.com/documentation/signinwithapple/communicating-using-the-private-email-relay-service).
+- An account without a password has `accounts.NoPassword()` in the place of the hash, which nothing matches. It is another one for each account, so comparing hashes still shows a change. Never store `""`.
+- Changing the password, setting a first one, changing the address and deleting take `social`, a sign-in of the last ten minutes, instead of the password (`vouches`). It must be one of this account's.
+- **Deleting tells Apple**, which [asks for it](https://developer.apple.com/support/offering-account-deletion-in-your-app/). The app signs in once more and sends the `authorization_code`, which works once and for five minutes; the server gets a token for it and [revokes](https://developer.apple.com/documentation/signinwithapplerestapi/revoke-tokens) that. **No token of Apple's is stored.** Without a code, or when Apple does not answer, the account goes all the same and the answer says `"apple_revoked": false`: the app then tells the person where to do it themselves, as [Apple's note](https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple) says. `delete-account` on the command line cannot tell Apple.
+- **The app offers this only on the server its client ids belong to**, never because `/info` of some server says so. A token and its nonce, sent to a stranger's server, would let that server sign in on ours.
+
+**Not there:** joining a second provider from inside the app, taking one away, Apple's messages to our server about people who left there, and Apple in a browser or on Android with a return address (`redirect_uri`): signing in works, but Apple may refuse the code at deletion.
+
+**What the settings are.** `GOOGLE_CLIENT_IDS`: the client ids whose tokens count, with commas. The Android app asks with the id of the *web* client, so that one is always among them. `APPLE_CLIENT_IDS`: the app's bundle id, and a Services ID if there is one. `APPLE_TEAM_ID` and `APPLE_KEY_ID`: ten characters each. `APPLE_PRIVATE_KEY`: the content of the `.p8` file, the only secret of these ([how it is used](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret)).
+
 ## Accounts and the database
 
 - **`accounts.Store` is all that may depend on a database.** `accounts/contract_test.go` says what each side must do and runs against all of them. A new side is added to `eachStore` first. Rules that must be the same on every side (rotation of a refresh token, how long a code works, limits) are in `accounts/rules.go`, not in a side.

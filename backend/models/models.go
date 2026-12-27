@@ -354,6 +354,38 @@ type LoginRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
+// SocialProof is a sign-in with Apple or Google as the app got it. The app gave the provider the SHA-256 of
+// the nonce, in small hex, and gives this server the nonce itself.
+type SocialProof struct {
+	Provider string `json:"provider" validate:"required,oneof=apple google"`
+	IDToken  string `json:"id_token" validate:"required,max=8192"`
+	Nonce    string `json:"nonce" validate:"required,min=32,max=200"`
+	// AuthorizationCode is Apple's, and only read when the account is deleted.
+	AuthorizationCode string `json:"authorization_code" validate:"max=2048"`
+}
+
+// Code is AuthorizationCode, "" without a sign-in.
+func (p *SocialProof) Code() string {
+	if p == nil {
+		return ""
+	}
+	return p.AuthorizationCode
+}
+
+// SocialSignInRequest signs in with a provider. Password is for joining it to the account that has the
+// address already; the others are read as in RegisterRequest, for a new account.
+type SocialSignInRequest struct {
+	SocialProof
+	Password   string `json:"password"`
+	InviteCode string `json:"invite_code"`
+	Consent    bool   `json:"consent"`
+}
+
+type SocialSignInResponse struct {
+	AuthResponse
+	Created bool `json:"created"`
+}
+
 type AuthResponse struct {
 	Token        string `json:"token"`
 	RefreshToken string `json:"refresh_token"`
@@ -370,8 +402,9 @@ type RefreshRequest struct {
 // theft into permanent account takeover. min=8 mirrors RegisterRequest so the two
 // cannot drift into a weaker password being settable than is registerable.
 type ChangePasswordRequest struct {
-	CurrentPassword string `json:"current_password" validate:"required"`
-	NewPassword     string `json:"new_password" validate:"required,min=8"`
+	CurrentPassword string       `json:"current_password" validate:"required_without=Social"`
+	NewPassword     string       `json:"new_password" validate:"required,min=8"`
+	Social          *SocialProof `json:"social"`
 }
 
 // ChangeEmailRequest re-authenticates the caller for the same reason as
@@ -379,15 +412,17 @@ type ChangePasswordRequest struct {
 // account. The email tag must stay identical to RegisterRequest's, so an address that
 // cannot be registered cannot be moved to either.
 type ChangeEmailRequest struct {
-	Email           string `json:"email" validate:"required,email"`
-	CurrentPassword string `json:"current_password" validate:"required"`
+	Email           string       `json:"email" validate:"required,email"`
+	CurrentPassword string       `json:"current_password" validate:"required_without=Social"`
+	Social          *SocialProof `json:"social"`
 }
 
 // DeleteAccountRequest re-authenticates the caller before the one action that cannot be
 // undone, for the same reason as ChangePasswordRequest: an access token alone (a stolen or
 // left-open session) must not be enough to destroy the account and everything in it.
 type DeleteAccountRequest struct {
-	CurrentPassword string `json:"current_password" validate:"required"`
+	CurrentPassword string       `json:"current_password" validate:"required_without=Social"`
+	Social          *SocialProof `json:"social"`
 }
 
 // MaxWorkoutSets bounds the TOTAL number of sets across every exercise in a

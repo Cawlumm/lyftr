@@ -1,6 +1,34 @@
 package accounts
 
-import "time"
+import (
+	"crypto/rand"
+	"strings"
+	"time"
+)
+
+// Identity is somebody at a provider such as Apple or Google. Provider and Subject say who it is. Email is
+// the address the provider confirmed when it was joined to the account; it identifies nobody.
+type Identity struct {
+	Provider string    `json:"provider"`
+	Subject  string    `json:"subject"`
+	Email    string    `json:"email"`
+	Added    time.Time `json:"added_at"`
+}
+
+// Confirms tells whether the provider said that the person has this address. A reset by mail proves who
+// owns the address of an account, and leaves only the identities that are theirs: else somebody could make
+// an account with an identity of their own, move it to an address that is not theirs, and still get in
+// after its owner has taken the account over.
+func (i Identity) Confirms(email string) bool { return Key(i.Email) == Key(email) }
+
+const noPassword = "none:"
+
+// NoPassword is stored as the hash of an account without a password. No password matches it. Each is
+// another one, so that whatever compares hashes to see a change (SetPassword, codes) works for it too.
+func NoPassword() string { return noPassword + rand.Text() }
+
+// HasPassword tells whether a stored hash is one of a password.
+func HasPassword(hash string) bool { return !strings.HasPrefix(hash, noPassword) }
 
 // Rotation is what presenting a refresh token amounted to.
 type Rotation int

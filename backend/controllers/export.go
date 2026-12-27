@@ -42,10 +42,15 @@ func (h *Handler) ExportData(c *gin.Context) {
 		today, _ = h.resolveQueryDay(uid, "")
 	}
 	meta := stores.ExportMeta{AppVersion: config.Version(), Now: time.Now()}
+	var err error
+	if format == "json" {
+		if meta.Identities, err = h.accounts.Identities(c.Request.Context(), uid); utils.DBError(c, err) {
+			return
+		}
+	}
 
 	c.Header("Content-Disposition", `attachment; filename="lyftr-export-`+today+`.`+format+`"`)
 	c.Header("Cache-Control", "no-store")
-	var err error
 	if format == "csv" {
 		c.Header("Content-Type", "text/csv; charset=utf-8")
 		err = h.s.Export.WriteWorkoutsCSV(c.Writer, uid)

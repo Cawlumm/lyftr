@@ -5,7 +5,9 @@ package firestore
 import (
 	"context"
 	"errors"
+	"maps"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	fs "cloud.google.com/go/firestore"
@@ -28,7 +30,7 @@ type address struct {
 	Person int64 `firestore:"person"`
 }
 
-func (a Accounts) Create(ctx context.Context, email, hash string, consentAt *time.Time) (models.User, error) {
+func (a Accounts) Create(ctx context.Context, email, hash string, consentAt *time.Time, with ...accounts.Identity) (models.User, error) {
 	if hash == "" {
 		return models.User{}, accounts.ErrEmptyHash
 	}
@@ -36,10 +38,23 @@ func (a Accounts) Create(ctx context.Context, email, hash string, consentAt *tim
 	// numbers in a row would all be written to one place.
 	id := rand.Int64N(accounts.MaxID) + 1
 	now := time.Now().UTC()
-	p := person{Email: email, Password: hash, Version: 1, Consent: consentAt, Created: now, Updated: now}
+	p := person{Email: email, Password: hash, Version: 1, Consent: consentAt, Created: now, Updated: now, Social: map[string]link{}}
+	for _, i := range with {
+		p.Social[i.Provider] = link{i.Subject, i.Email, i.Added}
+	}
 	err := a.do(ctx, func(tx *fs.Transaction) error {
-		if done, err := free(tx, a.email(email), id); err != nil || done {
+		if done, err := free(tx, a.email(email), id, accounts.ErrEmailTaken); err != nil || done {
 			return err
+		}
+		for _, i := range with {
+			if _, err := free(tx, a.identity(i.Provider, i.Subject), id, accounts.ErrIdentityTaken); err != nil {
+				return err
+			}
+		}
+		for _, i := range with {
+			if err := tx.Create(a.identity(i.Provider, i.Subject), address{id}); err != nil {
+				return err
+			}
 		}
 		if err := tx.Create(a.email(email), address{id}); err != nil {
 			return err
@@ -52,14 +67,14 @@ func (a Accounts) Create(ctx context.Context, email, hash string, consentAt *tim
 	return p.user(id), nil
 }
 
-// free refuses an address that another account has, and tells whether this one has it already. That
+// free answers refusal for an address or identity that another account has, and tells whether this one has it already. That
 // happens when a transaction was stored and the answer got lost: it is then run again.
-func free(tx *fs.Transaction, ref *fs.DocumentRef, id int64) (ours bool, err error) {
+func free(tx *fs.Transaction, ref *fs.DocumentRef, id int64, refusal error) (ours bool, err error) {
 	var at address
 	s, err := tx.Get(ref)
 	taken, err := read(s, err, &at)
 	if err == nil && taken && at.Person != id {
-		err = accounts.ErrEmailTaken
+		err = refusal
 	}
 	return taken, err
 }
@@ -144,7 +159,7 @@ func (a Accounts) SetEmail(ctx context.Context, id int64, was, email string) (u 
 	err = a.change(ctx, id, func(tx *fs.Transaction, p *person) error {
 		moves := accounts.Key(p.Email) != accounts.Key(email)
 		if moves {
-			if _, err := free(tx, a.email(email), id); err != nil {
+			if _, err := free(tx, a.email(email), id, accounts.ErrEmailTaken); err != nil {
 				return err
 			}
 		}
@@ -165,6 +180,62 @@ func (a Accounts) SetEmail(ctx context.Context, id int64, was, email string) (u 
 		return models.User{}, changed(err, accounts.ErrPasswordChanged)
 	}
 	return u, nil
+}
+
+func (a Accounts) ByIdentity(ctx context.Context, provider, subject string) (models.User, error) {
+	var at address
+	s, err := a.identity(provider, subject).Get(ctx)
+	if ok, err := read(s, err, &at); err != nil {
+		return models.User{}, err
+	} else if !ok {
+		return models.User{}, accounts.ErrNone
+	}
+	p, err := readPerson(a.person(at.Person).Get(ctx))
+	if err == nil && p.Social[provider].Subject != subject { // it went between the two reads
+		err = accounts.ErrNone
+	}
+	if err != nil {
+		return models.User{}, err
+	}
+	return p.user(at.Person), nil
+}
+
+func (a Accounts) Identities(ctx context.Context, id int64) (all []accounts.Identity, err error) {
+	p, err := readPerson(a.person(id).Get(ctx))
+	if err != nil {
+		return nil, changed(err, nil)
+	}
+	for _, provider := range slices.Sorted(maps.Keys(p.Social)) {
+		l := p.Social[provider]
+		all = append(all, accounts.Identity{Provider: provider, Subject: l.Subject, Email: l.Email, Added: l.Added})
+	}
+	return all, nil
+}
+
+func (a Accounts) Join(ctx context.Context, id int64, was string, with accounts.Identity) error {
+	ref := a.identity(with.Provider, with.Subject)
+	return changed(a.change(ctx, id, func(tx *fs.Transaction, p *person) error {
+		if p.Password != was {
+			return accounts.ErrPasswordChanged
+		}
+		ours, err := free(tx, ref, id, accounts.ErrIdentityTaken)
+		if err != nil {
+			return err
+		}
+		if before, ok := p.Social[with.Provider]; ok && before.Subject != with.Subject {
+			if err := tx.Delete(a.identity(with.Provider, before.Subject)); err != nil {
+				return err
+			}
+		}
+		if p.Social == nil {
+			p.Social = map[string]link{}
+		}
+		p.Social[with.Provider] = link{with.Subject, with.Email, with.Added}
+		if ours {
+			return nil
+		}
+		return tx.Create(ref, address{id})
+	}), accounts.ErrPasswordChanged)
 }
 
 func (a Accounts) EndSessions(ctx context.Context, id int64) error {
@@ -263,12 +334,21 @@ func (a Accounts) UseCode(ctx context.Context, u models.User, code, hash string,
 	if hash == "" {
 		return accounts.ErrEmptyHash
 	}
-	return changed(a.change(ctx, u.ID, func(_ *fs.Transaction, p *person) error {
+	return changed(a.change(ctx, u.ID, func(tx *fs.Transaction, p *person) error {
 		if !p.Codes[code].After(now) || p.Email != u.Email || p.Password != u.Password {
 			return accounts.ErrNoReset
 		}
 		p.setPassword(hash)
 		p.Codes = nil
+		for provider, l := range p.Social {
+			if (accounts.Identity{Email: l.Email}).Confirms(p.Email) {
+				continue
+			}
+			if err := tx.Delete(a.identity(provider, l.Subject)); err != nil {
+				return err
+			}
+			delete(p.Social, provider)
+		}
 		return nil
 	}), accounts.ErrNoReset)
 }

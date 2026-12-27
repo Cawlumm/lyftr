@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
@@ -160,6 +161,8 @@ type ExportSettings struct {
 type ExportMeta struct {
 	AppVersion string
 	Now        time.Time
+	// Identities are the account's, see accounts.Identity.
+	Identities []accounts.Identity
 }
 
 // ExportTableKeys says where each user-owned table lands in the JSON export. A table with an
@@ -180,6 +183,7 @@ var ExportTableKeys = map[string]string{
 	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
 	"sync_parcels":      "phone_documents",
+	"social_identities": "linked_sign_ins",
 
 	"exercise_tracking_overrides": "tracking_overrides",
 }
@@ -354,7 +358,8 @@ func (d *jsonDoc) head(meta ExportMeta) error {
 	return errors.Join(
 		d.value("schema_version", ExportSchemaVersion),
 		d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)),
-		d.value("app_version", meta.AppVersion))
+		d.value("app_version", meta.AppVersion),
+		d.value("linked_sign_ins", append([]accounts.Identity{}, meta.Identities...)))
 }
 
 // phoneDocuments is what the account's phones hold and sent here, as they sent it: the last version of
