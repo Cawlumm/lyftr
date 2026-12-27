@@ -122,7 +122,9 @@ const (
 func translationJoin(locale string) (string, []any) {
 	l := NormalizeLocale(locale)
 	if l == defaultLocale {
-		return ` LEFT JOIN exercise_translations tr ON 1 = 0`, nil
+		// An id no row has, looked up by key. A condition that is only false (1 = 0) makes SQLite
+		// read every translation again for each exercise.
+		return ` LEFT JOIN exercise_translations tr ON tr.id = 0`, nil
 	}
 	return ` LEFT JOIN exercise_translations tr ON tr.id = (
 		SELECT t.id FROM exercise_translations t
