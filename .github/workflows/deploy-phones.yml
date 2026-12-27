@@ -39,7 +39,7 @@ jobs:
       APPLE_KEY_ID: ${{ secrets.PHONES_APPLE_KEY_ID }}
       SMTP_HOST: ${{ vars.PHONES_SMTP_HOST }}
       SMTP_PORT: ${{ vars.PHONES_SMTP_PORT }}
-      SMTP_USER: ${{ vars.PHONES_SMTP_USER }}
+      SMTP_USER: ${{ secrets.PHONES_SMTP_USER }}
       SMTP_FROM: ${{ vars.PHONES_SMTP_FROM }}
       TERMS_URL: ${{ vars.PHONES_TERMS_URL }}
       PRIVACY_URL: ${{ vars.PHONES_PRIVACY_URL }}

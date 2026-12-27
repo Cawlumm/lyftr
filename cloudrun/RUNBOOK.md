@@ -56,7 +56,7 @@ Off until these are there: the app then has no "Forgot password". [The guide](..
      --member="serviceAccount:phones-run@$PROJECT.iam.gserviceaccount.com"
    ```
 
-3. In the same GitHub environment, as variables: `PHONES_SMTP_HOST`, `PHONES_SMTP_USER`, `PHONES_SMTP_FROM` (`Name <address>`), and `PHONES_SMTP_PORT` if it is not 587.
+3. In the same GitHub environment, `PHONES_SMTP_USER` as a secret, because at some services it is the key itself; and as variables `PHONES_SMTP_HOST`, `PHONES_SMTP_FROM` (`Name <address>`), and `PHONES_SMTP_PORT` if it is not 587.
 4. Deploy. `/info` says `"password_reset": true`. Ask for a code for an account of your own and use it.
 
 ### Terms and privacy policy
