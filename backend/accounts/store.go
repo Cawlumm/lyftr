@@ -70,7 +70,9 @@ type Store interface {
 
 	// SetPassword and SetEmail change an account whose hash is still was, else ErrPasswordChanged.
 	// They end every session by raising the version. A new spelling of the same address ends none.
-	SetPassword(ctx context.Context, id int64, was, hash string) (version int, err error)
+	// SetPassword also takes away the identities that do not confirm the address (Identity.Confirms), but
+	// not the one of the provider keep, with which the person has just signed in. "" keeps none.
+	SetPassword(ctx context.Context, id int64, was, hash, keep string) (version int, err error)
 	SetEmail(ctx context.Context, id int64, was, email string) (models.User, error)
 	// EndSessions raises the version. An account that is gone has none, which is not an error.
 	EndSessions(ctx context.Context, id int64) error

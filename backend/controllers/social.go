@@ -87,6 +87,13 @@ func (h *Handler) joinOrCreate(c *gin.Context, req models.SocialSignInRequest, w
 		return user, false, false
 	}
 	if err == nil {
+		// Another request may have made it for them a moment ago.
+		if user, err = h.accounts.ByIdentity(ctx, who.Provider, who.Subject); err == nil {
+			return user, false, h.spend(c, who)
+		} else if !errors.Is(err, accounts.ErrNone) {
+			utils.DBError(c, err)
+			return user, false, false
+		}
 		if req.Password == "" {
 			methods, err := h.methods(ctx, there)
 			if !utils.DBError(c, err) {
@@ -100,7 +107,7 @@ func (h *Handler) joinOrCreate(c *gin.Context, req models.SocialSignInRequest, w
 		if user, ok = h.checkLogin(c, who.Email, req.Password); !ok || !h.spend(c, who) {
 			return user, false, false
 		}
-		return user, false, h.stored(c, h.accounts.Join(ctx, user.ID, user.Password, with))
+		return user, false, h.stored(c, who, h.accounts.Join(ctx, user.ID, user.Password, with))
 	}
 
 	open, err := h.registrationOpen()
@@ -113,21 +120,33 @@ func (h *Handler) joinOrCreate(c *gin.Context, req models.SocialSignInRequest, w
 		return user, false, false
 	}
 	user, err = h.creator()(ctx, who.Email, accounts.NoPassword(), consentAt, with)
-	return user, true, h.stored(c, err)
+	if errors.Is(err, accounts.ErrEmailTaken) || errors.Is(err, accounts.ErrIdentityTaken) {
+		// The same, between the lookup and here.
+		if theirs, err := h.accounts.ByIdentity(ctx, who.Provider, who.Subject); err == nil {
+			return theirs, false, true
+		}
+	}
+	return user, true, h.stored(c, who, err)
 }
 
-// stored answers for an account that could not be made or joined.
-func (h *Handler) stored(c *gin.Context, err error) bool {
-	switch {
-	case err == nil:
+// stored answers for an account that could not be made or joined. Where nothing was stored for sure, the
+// sign-in can be used again.
+func (h *Handler) stored(c *gin.Context, who social.Person, err error) bool {
+	if err == nil {
 		return true
+	}
+	if slices.ContainsFunc([]error{stores.ErrRegistrationClosed, accounts.ErrEmailTaken, accounts.ErrPasswordChanged, accounts.ErrIdentityTaken},
+		func(known error) bool { return errors.Is(err, known) }) {
+		h.giveBack(c.Request.Context(), h.once(who))
+	}
+	switch {
 	case errors.Is(err, stores.ErrRegistrationClosed):
 		utils.Fail(c, utils.CodeRegistrationClosed, nil)
 	case errors.Is(err, accounts.ErrEmailTaken):
 		utils.Fail(c, utils.CodeEmailTaken, nil)
 	case errors.Is(err, accounts.ErrPasswordChanged):
 		utils.Fail(c, utils.CodePasswordChangedElsewhere, nil)
-	case errors.Is(err, accounts.ErrIdentityTaken): // by another request a moment ago: the next one finds it
+	case errors.Is(err, accounts.ErrIdentityTaken): // the next try finds the account
 		utils.Fail(c, utils.CodeSocialInvalid, nil)
 	default:
 		utils.DBError(c, err)
@@ -167,10 +186,14 @@ func (h *Handler) checkSocial(c *gin.Context, p models.SocialProof) (who social.
 	return who, false
 }
 
-// spend makes a sign-in with a provider work once. It is kept as a limit of one until the token runs out.
+// once is the only use of a sign-in with a provider: a limit of one, for as long as the token would work.
+func (h *Handler) once(who social.Person) accounts.Use {
+	return use(accounts.Limit{Name: "social", Burst: 1, Every: max(time.Second, who.Expires.Sub(h.now()))}, who.Provider, who.Subject, who.Nonce)
+}
+
+// spend makes a sign-in with a provider work once.
 func (h *Handler) spend(c *gin.Context, who social.Person) bool {
-	once := accounts.Limit{Name: "social", Burst: 1, Every: max(time.Second, who.Expires.Sub(h.now()))}
-	wait, err := h.accounts.Take(c.Request.Context(), h.now(), use(once, who.Provider, who.Subject, who.Nonce))
+	wait, err := h.accounts.Take(c.Request.Context(), h.now(), h.once(who))
 	if err != nil {
 		if !utils.DBError(c, err) {
 			utils.InternalError(c)

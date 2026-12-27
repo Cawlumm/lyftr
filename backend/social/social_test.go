@@ -131,7 +131,9 @@ func TestKeysAreKeptAndFetchedAgain(t *testing.T) {
 	sign(social.ErrUnreachable, 5)
 	sign(social.ErrUnreachable, 5)
 	p.Down = false
-	at = at.Add(5 * time.Second)
+	at = at.Add(9 * time.Second)
+	sign(social.ErrUnreachable, 5)
+	at = at.Add(time.Second)
 	sign(nil, 6)
 }
 

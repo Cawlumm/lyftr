@@ -38,7 +38,7 @@ Off until these are there. [The guide](../docs/guides/demo-and-registration.md#s
      --member="serviceAccount:phones-run@$PROJECT.iam.gserviceaccount.com"
    ```
 
-3. Run `setup.sh base` again if the database was made before this existed: two more fields need no index.
+3. Run `setup.sh base` again if the database was made before this existed: three more fields need no index.
 4. Deploy. `/info` lists what is on under `social`.
 
 If the key gets out, make a second one at Apple, add it as a new version of the secret with its new `PHONES_APPLE_KEY_ID`, deploy, and only then revoke the old one. It can end sign-ins of our app at Apple; it cannot sign anybody in here.

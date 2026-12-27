@@ -22,6 +22,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// answerTime is how long a provider may take.
+const answerTime = 5 * time.Second
+
 const (
 	Apple  = "apple"
 	Google = "google"
@@ -127,7 +130,7 @@ type Client struct {
 // New is a client that reaches the providers through via, nil for the network.
 func New(c Config, via http.RoundTripper) *Client {
 	return &Client{c: c,
-		http: &http.Client{Transport: via, Timeout: 5 * time.Second,
+		http: &http.Client{Transport: via, Timeout: answerTime,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		keys: map[string]*keys{
 			Apple:  {url: "https://appleid.apple.com/auth/keys"},

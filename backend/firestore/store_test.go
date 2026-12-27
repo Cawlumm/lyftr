@@ -153,7 +153,7 @@ func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {
 	}
 	lost("session", func() error { return a.KeepSession(ctx, "jti", "", u.ID, now, now.Add(time.Hour)) })
 	lost("password", func() error {
-		v, err := a.SetPassword(ctx, u.ID, "hash", "second")
+		v, err := a.SetPassword(ctx, u.ID, "hash", "second", "")
 		if err == nil && v != 2 {
 			return fmt.Errorf("version %d", v)
 		}
@@ -164,6 +164,17 @@ func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {
 	lost("use a code", func() error { return a.UseCode(ctx, u, "code", "third", now) })
 	lost("address", func() error { _, err := a.SetEmail(ctx, u.ID, "third", "b@example.com"); return err })
 	who := accounts.Identity{Provider: "apple", Subject: "s", Email: "b@example.com", Added: now}
+	once := accounts.Use{Limit: accounts.Limit{Name: "once", Burst: 1, Every: time.Hour}, By: "a"}
+	lost("a limit of one", func() error {
+		wait, err := a.Take(ctx, now, once)
+		if err == nil && wait > 0 {
+			return errors.New("refused")
+		}
+		return err
+	})
+	if wait, err := a.Take(ctx, now, once); err != nil || wait == 0 {
+		t.Fatal("a limit of one let two through:", wait, err)
+	}
 	lost("join", func() error { return a.Join(ctx, u.ID, "third", who) })
 	lost("create with an identity", func() error {
 		_, err := a.Create(ctx, "c@example.com", "hash", nil, accounts.Identity{Provider: "google", Subject: "s", Email: "c@example.com", Added: now})

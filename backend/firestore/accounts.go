@@ -137,17 +137,32 @@ func (p *person) setPassword(hash string) {
 	p.Version++
 }
 
-func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash string) (version int, err error) {
+// dropUnconfirmed takes away what accounts.Identity.Confirms does not hold for, but not the one of the
+// provider keep. It only writes, so it comes after every read of the transaction.
+func (a Accounts) dropUnconfirmed(tx *fs.Transaction, p *person, keep string) error {
+	for provider, l := range p.Social {
+		if provider == keep || (accounts.Identity{Email: l.Email}).Confirms(p.Email) {
+			continue
+		}
+		if err := tx.Delete(a.identity(provider, l.Subject)); err != nil {
+			return err
+		}
+		delete(p.Social, provider)
+	}
+	return nil
+}
+
+func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash, keep string) (version int, err error) {
 	if hash == "" {
 		return 0, accounts.ErrEmptyHash
 	}
-	err = a.change(ctx, id, func(_ *fs.Transaction, p *person) error {
+	err = a.change(ctx, id, func(tx *fs.Transaction, p *person) error {
 		if p.Password != was {
 			return accounts.ErrPasswordChanged
 		}
 		p.setPassword(hash)
 		version = p.Version
-		return nil
+		return a.dropUnconfirmed(tx, p, keep)
 	})
 	if err != nil {
 		return 0, changed(err, accounts.ErrPasswordChanged)
@@ -340,16 +355,7 @@ func (a Accounts) UseCode(ctx context.Context, u models.User, code, hash string,
 		}
 		p.setPassword(hash)
 		p.Codes = nil
-		for provider, l := range p.Social {
-			if (accounts.Identity{Email: l.Email}).Confirms(p.Email) {
-				continue
-			}
-			if err := tx.Delete(a.identity(provider, l.Subject)); err != nil {
-				return err
-			}
-			delete(p.Social, provider)
-		}
-		return nil
+		return a.dropUnconfirmed(tx, p, "")
 	}), accounts.ErrNoReset)
 }
 
@@ -358,6 +364,7 @@ func (a Accounts) Take(ctx context.Context, now time.Time, uses ...accounts.Use)
 	for i, u := range uses {
 		refs[i] = a.limit(u)
 	}
+	mark := random(8) // as in change: a use whose answer got lost must not be refused as a second one
 	err = a.do(ctx, func(tx *fs.Transaction) error {
 		found, err := tx.GetAll(refs)
 		if err != nil {
@@ -371,6 +378,11 @@ func (a Accounts) Take(ctx context.Context, now time.Time, uses ...accounts.Use)
 					return err
 				}
 			}
+			if l.Mark == mark {
+				wait = 0
+				return nil
+			}
+			next[i].Mark = mark
 			if next[i].Whole, wait = u.Take(l.Whole, now); wait > 0 {
 				return nil
 			}
@@ -416,7 +428,7 @@ func (a Accounts) GiveBack(ctx context.Context, uses ...accounts.Use) error {
 			if err := s.DataTo(&l); err != nil {
 				return err
 			}
-			if err := tx.Set(refs[i], limit{l.Whole.Add(-uses[i].Every)}); err != nil {
+			if err := tx.Set(refs[i], limit{Whole: l.Whole.Add(-uses[i].Every)}); err != nil {
 				return err
 			}
 		}

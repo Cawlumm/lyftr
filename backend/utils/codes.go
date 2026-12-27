@@ -67,7 +67,7 @@ var (
 	CodeSocialNotOffered         = define("SOCIAL_NOT_OFFERED", 404, "This server doesn't offer that way to sign in.")
 	CodeSocialInvalid            = define("SOCIAL_SIGN_IN_INVALID", 401, "That sign-in didn't work or has run out. Please try again.")
 	CodeSocialUnreachable        = define("SOCIAL_PROVIDER_UNREACHABLE", 503, "The sign-in service can't be reached. Try again in a moment.")
-	CodeSocialAccountExists      = define("SOCIAL_ACCOUNT_EXISTS", 409, "There is already an account with this email address. Enter its password to connect the two.")
+	CodeSocialAccountExists      = define("SOCIAL_ACCOUNT_EXISTS", 409, "There is already an account with this email address. To connect the two, enter its password. If you have none, set one by email first.")
 	CodeSocialEmailMissing       = define("SOCIAL_EMAIL_MISSING", 422, "No confirmed email address came with that sign-in. Create an account with an email and a password instead.")
 	CodeSocialOtherAccount       = define("SOCIAL_OTHER_ACCOUNT", 403, "That sign-in belongs to a different account.")
 	CodePasswordTooLong          = define("PASSWORD_TOO_LONG", 400, "Password must be 72 bytes or fewer — accented letters and emoji count for more than one.")

@@ -1,6 +1,9 @@
 package controllers
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +12,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/db"
+	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/social"
 	"github.com/Cawlumm/lyftr-backend/social/socialtest"
 	"github.com/Cawlumm/lyftr-backend/utils"
@@ -421,4 +425,82 @@ func loginRequestFrom(ip, email, password string) (int, string) {
 	c.Request.RemoteAddr = ip + ":1"
 	th.Login(c)
 	return w.Code, w.Body.String()
+}
+
+// Somebody who knew the password for a while joins a provider account of their own, by way of their own
+// address. The owner's new password must put them out.
+func TestANewPasswordPutsStrangersOut(t *testing.T) {
+	p, _ := signIns(t)
+	move := func(to string) {
+		t.Helper()
+		if code, body := call(t, 7, "email", map[string]any{"email": to, "current_password": "old password"}); code != 200 {
+			t.Fatal(code, body)
+		}
+	}
+	thief := func() map[string]any { return proof(p, "google", "thief", "thief@example.com") }
+	move("thief@example.com")
+	join := thief()
+	join["password"] = "old password"
+	if got := in(t, join, false); got != 7 {
+		t.Fatal(got)
+	}
+	move("person@example.com")
+	if code, body := changePassword(t, 7, "old password", "the owner's"); code != 200 {
+		t.Fatal(code, body)
+	}
+	if code, body := call(t, 7, "password", map[string]any{"new_password": "the thief's", "social": thief()}); code != 403 {
+		t.Fatal(code, body)
+	}
+	if got := in(t, thief(), true); got == 7 {
+		t.Fatal("the thief is still in")
+	}
+}
+
+// late is a store where the first lookups of an identity come just before another request makes the account.
+type late struct {
+	accounts.Store
+	misses int
+}
+
+func (l *late) ByIdentity(ctx context.Context, provider, subject string) (models.User, error) {
+	if l.misses > 0 {
+		l.misses--
+		return models.User{}, accounts.ErrNone
+	}
+	return l.Store.ByIdentity(ctx, provider, subject)
+}
+
+// blind also misses the address once.
+type blind struct{ late }
+
+func (b *blind) ByEmail(context.Context, string) (models.User, error) {
+	return models.User{}, accounts.ErrNone
+}
+
+func TestTwoFirstSignInsAtOnce(t *testing.T) {
+	p, _ := signIns(t)
+	st := th.accounts
+	uid := in(t, proof(p, "google", "s", "g@example.com"), true)
+	for name, slow := range map[string]accounts.Store{"before the address": &late{st, 1}, "after it": &blind{late{st, 1}}} {
+		th.accounts = slow
+		if got := in(t, proof(p, "google", "s", "g@example.com"), false); got != uid {
+			t.Fatal(name, got)
+		}
+	}
+	// A refusal that stored nothing leaves the sign-in good.
+	th.accounts = &blind{late{st, 0}}
+	one := proof(p, "google", "other", "g@example.com")
+	code, body := socialSignIn(t, one)
+	wants(t, "an address in use", code, body, 409, "EMAIL_TAKEN")
+	th.accounts = st
+	code, body = socialSignIn(t, one)
+	wants(t, "again", code, body, 409, "SOCIAL_ACCOUNT_EXISTS")
+	if spent, err := st.Spent(t.Context(), p.Now, th.once(social.Person{Provider: "google", Subject: "other", Expires: p.Now.Add(time.Hour), Nonce: hashed(one["nonce"].(string))})); spent || err != nil {
+		t.Fatal("it was used up", err)
+	}
+}
+
+func hashed(nonce string) string {
+	h := sha256.Sum256([]byte(nonce))
+	return hex.EncodeToString(h[:])
 }

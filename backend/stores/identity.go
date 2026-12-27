@@ -67,10 +67,11 @@ func joinTx(tx *sql.Tx, id int64, with accounts.Identity) error {
 	return err
 }
 
-// dropUnconfirmedTx takes away what accounts.Identity.Confirms does not hold for. Both compare the letters
+// dropUnconfirmedTx takes away what accounts.Identity.Confirms does not hold for, but not the one of the
+// provider keep. Both compare the letters
 // A to Z in either case.
-func dropUnconfirmedTx(tx *sql.Tx, id int64) error {
-	_, err := tx.Exec(`DELETE FROM social_identities WHERE user_id = ?1
-		AND email != (SELECT email FROM users WHERE id = ?1) COLLATE NOCASE`, id)
+func dropUnconfirmedTx(tx *sql.Tx, id int64, keep string) error {
+	_, err := tx.Exec(`DELETE FROM social_identities WHERE user_id = ?1 AND provider != ?2
+		AND email != (SELECT email FROM users WHERE id = ?1) COLLATE NOCASE`, id, keep)
 	return err
 }

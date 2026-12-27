@@ -83,6 +83,7 @@ type session struct {
 
 type limit struct {
 	Whole time.Time `firestore:"whole"`
+	Mark  string    `firestore:"mark"` // of the last Accounts.Take
 }
 
 func (d *DB) person(id int64) *fs.DocumentRef {

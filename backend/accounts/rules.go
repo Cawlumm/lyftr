@@ -15,10 +15,11 @@ type Identity struct {
 	Added    time.Time `json:"added_at"`
 }
 
-// Confirms tells whether the provider said that the person has this address. A reset by mail proves who
-// owns the address of an account, and leaves only the identities that are theirs: else somebody could make
-// an account with an identity of their own, move it to an address that is not theirs, and still get in
-// after its owner has taken the account over.
+// Confirms tells whether the provider said that the person has this address. A new password, also one set
+// by mail, leaves only such identities. Else a stranger could make an account with an identity of their own
+// and move it to an address that is not theirs, or, knowing a password for a while, move somebody's account
+// to their own address, join it and move it back: either way they would still get in after the owner has
+// set a new password.
 func (i Identity) Confirms(email string) bool { return Key(i.Email) == Key(email) }
 
 const noPassword = "none:"

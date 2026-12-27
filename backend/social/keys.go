@@ -24,8 +24,10 @@ const (
 	keysMost  = 24 * time.Hour
 	// keysStale is how much longer they serve while the provider cannot be reached.
 	keysStale = 24 * time.Hour
-	// Between two fetches, so that tokens with made-up key names do not cause one each.
-	afterFetch, afterFailure = time.Minute, 5 * time.Second
+	// From the start of one fetch to the next, so that tokens with made-up key names do not cause one each.
+	// After a failure it must be longer than the client waits, or every sign-in would wait for a provider
+	// that does not answer.
+	afterFetch, afterFailure = time.Minute, 2 * answerTime
 )
 
 // keys are the public keys of one provider.

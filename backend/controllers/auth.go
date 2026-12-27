@@ -279,7 +279,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	user, _, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
+	user, who, ok := h.reauthenticate(c, req.CurrentPassword, req.Social)
 	if !ok {
 		return
 	}
@@ -302,7 +302,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash)
+	user.TokenVersion, err = h.accounts.SetPassword(c.Request.Context(), user.ID, user.Password, newHash, who.Provider)
 	if errors.Is(err, accounts.ErrPasswordChanged) {
 		utils.Fail(c, utils.CodePasswordChangedElsewhere, nil)
 		return

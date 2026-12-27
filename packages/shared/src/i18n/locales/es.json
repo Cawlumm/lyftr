@@ -644,7 +644,7 @@
         "SOCIAL_NOT_OFFERED": "Este servidor no ofrece esa forma de iniciar sesión.",
         "SOCIAL_SIGN_IN_INVALID": "Ese inicio de sesión no funcionó o ha caducado. Inténtalo de nuevo.",
         "SOCIAL_PROVIDER_UNREACHABLE": "No se puede contactar con el servicio de inicio de sesión. Inténtalo de nuevo en un momento.",
-        "SOCIAL_ACCOUNT_EXISTS": "Ya hay una cuenta con este correo. Escribe su contraseña para conectar las dos.",
+        "SOCIAL_ACCOUNT_EXISTS": "Ya hay una cuenta con este correo. Para conectar las dos, escribe su contraseña. Si no tienes, crea antes una por correo.",
         "SOCIAL_EMAIL_MISSING": "Ese inicio de sesión no incluye un correo confirmado. Crea una cuenta con correo y contraseña.",
         "SOCIAL_OTHER_ACCOUNT": "Ese inicio de sesión pertenece a otra cuenta.",
         "RESET_CODE_INVALID": "Ese código no es correcto o ha caducado. Revísalo o pide uno nuevo.",
