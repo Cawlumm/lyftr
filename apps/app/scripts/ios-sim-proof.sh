@@ -192,10 +192,15 @@ sheet_tap() {
   return 1
 }
 
+# PROOF_PART=presses or rests runs one half; without it everything runs. Both halves answer the
+# system's questions first, because each starts on a fresh simulator.
+part() { [ -z "${PROOF_PART:-}" ] || [ "$PROOF_PART" = "$1" ]; }
+
 # 0. A sheet that has nothing to do with alerts, before anything else: "Finish" on the workout
 # the app started with asks in a sheet, and "Go on training" closes it and changes nothing.
 # The system asks "Open in Lyftr?" at the first link. In run 52088937001 the one tap on "Open"
 # was reported done and the question stood for minutes, so it is answered twice here.
+if part presses; then
 flow sheet-finish-open '- openLink: "lyftr://workouts/active"' "$PAUSE" "$OPEN" "$WAIT3" "$OPEN" "$PAUSE" '- tapOn: "Finish"' "$WAIT3" "$(pic 00-sheet-finish)"
 sheet_tap sheet-finish 'Go on training' 00-sheet-finish-after-tap
 has_text "$SHEET_SEEN" 'Finish' || fail "sheet sheet-finish: the workout screen is not there after the sheet"
@@ -203,6 +208,7 @@ state 00-after-sheet
 # The sheet's other button would throw the workout away; every later step counts on it.
 expect 00-after-sheet 'sets done 0,' 'the sheet changed nothing'
 
+fi
 # 1. Between sets: the island, then the lock screen as it first comes.
 flow a-between-sets \
   '- pressKey: home' \
@@ -234,6 +240,7 @@ else
   echo "no 'Always Allow' offered after it" | tee -a "$OUT/allow.txt"
 fi
 
+if part presses; then
 # 2. "Done" on the locked screen, the app alive behind it.
 flow b-done "$LOCKED" "$(press lifting la-done "$DONE")" "$(pic 06-lock-after-done)"
 state 02-done-app-alive
@@ -293,6 +300,7 @@ sleep 15
 state 08-app-restarted-again
 expect 08-app-restarted-again 'sets done 2,' 'nothing counted twice after a second restart'
 
+fi
 xcrun simctl ui "$UDID" appearance dark || true
 
 # 6b. On a later card the system asks again ("Do you want to continue to allow Live Activities
@@ -312,8 +320,10 @@ always_allow() {
     echo "no 'Always Allow' on the card ($tag)" | tee -a "$OUT/allow.txt"
   fi
 }
+if part presses; then
 always_allow second-card lifting
 
+fi
 # 6c. The rest has run out, the app is stopped, nothing has redrawn the card: "+15 s" and "Skip"
 # are still on it and must mean something. A 60 s rest, because the system does not redraw that
 # one for about a minute after its end. All in one flow, since starting Maestro takes longer
@@ -352,20 +362,24 @@ late_press() {
 }
 # Where the buttons of such a card are now: the card stands lower or higher with what else is on
 # the lock screen, so it is looked at here and not taken from step 2.
+if part presses; then
 flow late-layout '- pressKey: home' '- pressKey: home' \
   '- openLink: "lyftr://workouts/active?activity-sample=rest-300"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$LOCKED"
 locate late-layout
 late_press add
 late_press skip
 
+fi
 # 6a. The alert at the end of a rest. At the first rest that runs with the app in front the app
 # offers it ("Feel a buzz when your rest is over": Turn on / Not now); only "Turn on" brings the
 # system's question, answered here. Then, with the app stopped, the card's buttons must move the
 # alert and remove it. The alert is the title alone and plays the silent sound file. What the system holds is read back by the app into
 # activity-alarm.json (ios-sim-state.py prints it beside the rest's end). An hour's rest: each
 # start of Maestro takes a minute or two, and the rest must outlast five of them.
+# In the half that skips step 0 this is the first link, so the system's "Open in Lyftr?" is
+# answered twice here too.
 flow k-alarm-open '- pressKey: home' '- pressKey: home' \
-  '- openLink: "lyftr://workouts/active?activity-sample=hour-offer"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-offers-buzz)"
+  '- openLink: "lyftr://workouts/active?activity-sample=hour-offer"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$OPEN" "$PAUSE" "$(pic 19-app-offers-buzz)"
 # "Turn on" is pressed as any sheet button is (sheet_tap): looked up by its text in what the
 # screen tells a screen reader, tapped at that place, then by text if it is still there. In run
 # 52040486310 it was not in that tree at all: the sheet's own frame was one accessibility
@@ -384,6 +398,7 @@ state 40-alarm-app-alive
 expect 40-alarm-app-alive 'alarm: allowed True' 'the app may alert'
 expect 40-alarm-app-alive "sound lyftr-rest-silent.wav, words \['Rest over'\]" 'the alert is the title alone, with the silent sound'
 expect 40-alarm-app-alive 'alarm: set for the end of the rest' 'a rest in the app sets the alert'
+if part presses; then
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" && echo "app terminated"
 locate alarm-resting
 flow k-alarm-add "$LOCKED" "$(press alarm-resting la-add "$ADD")"
@@ -422,6 +437,7 @@ flow k-alarm-off '- pressKey: home' '- pressKey: home' \
 state 49-alarm-off
 expect 49-alarm-off 'alarm: none, switched off while a rest runs' 'off: no alert although a rest runs'
 
+fi
 # The app in front when a rest ends: its own haptic and no banner, on the workout and on another
 # screen of the app. Pictured without Maestro from a second before the end to five after it: a
 # banner stays up about that long, so it would be in one of them.
@@ -446,14 +462,18 @@ front() {
     sleep 1.4
   done
 }
+if part presses; then
 front workout ''
 front settings '- openLink: "lyftr://settings"'
+fi
 setting_pic() {
   flow "m-setting-$1" '- pressKey: home' '- pressKey: home' '- openLink: "lyftr://settings"' "$PAUSE" "$OPEN" "$PAUSE" \
     '- scrollUntilVisible:' '    element: "When a rest ends"' '    direction: DOWN' '    centerElement: true' "$PAUSE" "$(pic "53-setting-$1")"
 }
+if part presses; then
 setting_pic dark
 
+fi
 # 7. The end of a rest with nobody there: the screen locked, the app stopped, so nothing clears
 # the rest and nothing redraws the card but the system. Pictured 5 s and 60 s after the end: the
 # card must not stand on 0:00. The lock screen, the expanded island and the compact island each
@@ -512,8 +532,10 @@ rest_end() {
 }
 # Rests long enough to outlast the start of Maestro that opens them: one of 60 s was over before
 # the app could be stopped (run 52040486310), one of 90 s had 20 s left.
+if part rests; then
 rest_end 180
 rest_end 300
+fi
 
 # 8. The sheet: every state and hard case of the design, each a made-up workout the proof build
 # brings up when its link is opened (src/lib/workoutActivitySample.ts). One flow an appearance.
@@ -537,6 +559,7 @@ sheet() {
   for name in "$@"; do lines="$lines$(card "$tag" "$name")"$'\n'; done
   flow "sheet-$tag" '- pressKey: home' '- pressKey: home' "$lines"
 }
+if part rests; then
 always_allow before-sheet all-done
 sheet 20-dark lifting resting last-set rest-off all-done left-open long-name spanish spanish-resting bodyweight timed superset hour no-picture
 
@@ -566,6 +589,7 @@ setting_pic light
 xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large || true
 sheet 40-largest-text lifting resting
 xcrun simctl ui "$UDID" content_size large || true
+fi
 state 09-after-sheet
 
 # Every press as the app's process saw it (WorkoutActivityRemote.press writes two lines a press).

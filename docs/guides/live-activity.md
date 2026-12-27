@@ -166,7 +166,13 @@ Nobody builds the native app on a laptop (Dev Setup). `.github/workflows/ios-sim
 free macOS runner, on pushes to `feat/live-activity` and on demand: the Swift tests, prebuild, an
 unsigned simulator build, then `apps/app/scripts/ios-sim-proof.sh` boots an iPhone simulator,
 starts the app, locks it (Maestro's `pressKey: lock`), presses the buttons and saves screenshots
-and the kept state as the artefact `ios-sim-proof`. No signing, no Apple account, no secret.
+and the kept state. No signing, no Apple account, no secret.
+
+The app is built once (job `build`) and pictured in two halves side by side (job `pictures`,
+`PROOF_PART=presses` and `rests`), each on its own simulator, with the artefacts
+`ios-sim-proof-presses` and `ios-sim-proof-rests`. Both halves answer the system's questions
+and allow the alert first. A half that failed or got no runner runs again alone with
+`gh run rerun <id> --failed`. Without `PROOF_PART` the script runs everything, as before.
 
 The build is signed "to run locally" (identity `-`): no certificate, no team, no account. Builds with
 no signature at all stood on the opening picture. Such a build has no entitlements, so the Keychain

@@ -22,10 +22,10 @@ permissions:
   contents: read
 
 jobs:
-  simulator:
-    name: Simulator build and Live Activity pictures
+  build:
+    name: Simulator build
     runs-on: macos-26
-    timeout-minutes: 170
+    timeout-minutes: 60
     env:
       # Read by src/lib/workoutActivitySample.ts; inlined into this bundle only: the app starts a
       # made-up workout, so there is something to photograph without a server or an account.
@@ -38,10 +38,6 @@ jobs:
       # rests ran out before they were looked at. So this build has it off and the job does not
       # picture it: whether it empties by itself is for the iPhone to show.
       LYFTR_ACTIVITY_REST_LINE: '0'
-      MAESTRO_VERSION: '2.12.1'
-      # Run 51631125382: "iOS driver not ready in time" on a slow runner took a flow and every check after it.
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
-      MAESTRO_CLI_NO_ANALYTICS: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -109,6 +105,51 @@ jobs:
           # The alert at the end of a rest names this file as its sound; without it in the app's
           # bundle the system would play its own sound where a vibration alone was asked for.
           test -s "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app/lyftr-rest-silent.wav"
+      # A tar, because upload-artifact drops the executable bit.
+      - name: Pack the app
+        run: tar -C "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator" -czf "$RUNNER_TEMP/app.tgz" Lyftr.app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-sim-app
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ios-sim-build-logs
+          path: |
+            ${{ runner.temp }}/prebuild.log
+            ${{ runner.temp }}/xcodebuild.log
+          retention-days: 14
+
+  # The pictures in two halves side by side, each on a simulator of its own, from the one app the
+  # build job made (ios-sim-proof.sh, PROOF_PART). In one job they took two hours. A half that
+  # failed, or that GitHub found no runner for, runs again alone: `gh run rerun <id> --failed`
+  # takes the app from the build that is already there (kept three days).
+  pictures:
+    name: Live Activity pictures (${{ matrix.part }})
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [presses, rests]
+    env:
+      PROOF_PART: ${{ matrix.part }}
+      MAESTRO_VERSION: '2.12.1'
+      # Run 51631125382: "iOS driver not ready in time" on a slow runner took a flow and every check after it.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ios-sim-app
+          path: ${{ runner.temp }}
+      - run: mkdir -p "$RUNNER_TEMP/app" && tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP/app.tgz"
       # The demo account's server, on this machine: the app signs in to it, so the pictures show
       # the real workout screen. Throwaway data, made at start.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -131,19 +172,20 @@ jobs:
       - name: Simulator pictures
         run: |
           apps/app/scripts/ios-sim-proof.sh \
-            "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app" "$RUNNER_TEMP/proof"
+            "$RUNNER_TEMP/app/Lyftr.app" "$RUNNER_TEMP/proof"
       - name: Collect logs
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/proof"
-          cp "$RUNNER_TEMP"/prebuild.log "$RUNNER_TEMP"/xcodebuild.log "$RUNNER_TEMP"/backend.log "$RUNNER_TEMP/proof/" 2>/dev/null || true
-          gzip -f "$RUNNER_TEMP/proof/xcodebuild.log" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/backend.log "$RUNNER_TEMP/proof/" 2>/dev/null || true
           # Why the app's process ended, when it ended by itself.
           mkdir -p "$RUNNER_TEMP/proof/crashes"
           cp ~/Library/Logs/DiagnosticReports/Lyftr* ~/Library/Logs/DiagnosticReports/WorkoutActivity* "$RUNNER_TEMP/proof/crashes/" 2>/dev/null || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: ios-sim-proof
+          name: ios-sim-proof-${{ matrix.part }}
           path: ${{ runner.temp }}/proof
+          # A half that runs again replaces its own pictures.
+          overwrite: true
           retention-days: 14
