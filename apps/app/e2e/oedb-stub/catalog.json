@@ -4781,6 +4781,597 @@
     "instructions_locale": "en",
     "instructions_machine_origin": false
    }
+  },
+  {
+   "id": "0c43b013-0b09-499f-b38c-4472e4ab3af8",
+   "slug": "incline-push-up",
+   "source_id": "Incline_Push-Up",
+   "status": "published",
+   "created_at": "2026-08-15T19:27:30.443669Z",
+   "updated_at": "2026-08-15T19:27:30.443669Z",
+   "revision_id": "397fe962-3a34-2e74-ae47-712d276a5336",
+   "muscle_group": "chest",
+   "secondary_muscles": [
+    "shoulders",
+    "triceps"
+   ],
+   "category": "strength",
+   "equipment": "body-only",
+   "mechanic": "compound",
+   "force": "push",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "1f64bef6-a852-40a3-b2fa-52e2be8ae149",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "643432ba-f354-401f-bb42-a497294e2c4f",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Incline Push-Up",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Stand facing bench or sturdy elevated platform. Place hands on edge of bench or platform, slightly wider than shoulder width.",
+     "Position forefoot back from bench or platform with arms and body straight. Arms should be perpendicular to body. Keeping body straight, lower chest to edge of box or platform by bending arms.",
+     "Push body up until arms are extended. Repeat."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "29e5cfbc-8bdd-429a-bda9-3c6fabb3d904",
+   "slug": "plank",
+   "source_id": "Plank",
+   "status": "published",
+   "created_at": "2026-08-15T19:31:49.322086Z",
+   "updated_at": "2026-08-15T19:31:49.322086Z",
+   "revision_id": "b8ef5fa4-e646-e075-8325-2403b9a1ae09",
+   "muscle_group": "abdominals",
+   "secondary_muscles": [],
+   "category": "strength",
+   "equipment": "body-only",
+   "mechanic": "isolation",
+   "force": "static",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "4516e6eb-5028-4b73-b689-b676d37896e8",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "737c41c0-59ab-43f8-8519-a0ff5cc0657b",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Plank",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Get into a prone position on the floor, supporting your weight on your toes and your forearms. Your arms are bent and directly below the shoulder.",
+     "Keep your body straight at all times, and hold this position as long as possible. To increase difficulty, an arm or leg can be raised."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "2a6c1fab-fb6c-4db0-b1a0-375556a9746b",
+   "slug": "bodyweight-walking-lunge",
+   "source_id": "Bodyweight_Walking_Lunge",
+   "status": "published",
+   "created_at": "2026-08-15T19:19:40.654291Z",
+   "updated_at": "2026-08-15T19:19:40.654291Z",
+   "revision_id": "9b6d8ac7-de3d-c3be-c01b-cd0fcaa75f9c",
+   "muscle_group": "quadriceps",
+   "secondary_muscles": [
+    "calves",
+    "glutes",
+    "hamstrings"
+   ],
+   "category": "strength",
+   "equipment": "none",
+   "mechanic": "compound",
+   "force": "push",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "ce22c0fe-64ec-426a-8bcf-cc60ceb904b3",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "113be322-b58b-4ecc-8c1a-d868aaa0f9e2",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Bodyweight Walking Lunge",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Begin standing with your feet shoulder width apart and your hands on your hips.",
+     "Step forward with one leg, flexing the knees to drop your hips. Descend until your rear knee nearly touches the ground. Your posture should remain upright, and your front knee should stay above the front foot.",
+     "Drive through the heel of your lead foot and extend both knees to raise yourself back up.",
+     "Step forward with your rear foot, repeating the lunge on the opposite leg."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "5871b5d4-72b2-431f-afa9-a4bcf84adf33",
+   "slug": "superman",
+   "source_id": "Superman",
+   "status": "published",
+   "created_at": "2026-08-15T19:37:46.998932Z",
+   "updated_at": "2026-08-15T19:37:46.998932Z",
+   "revision_id": "b86d05f3-73de-f309-b4b2-4c6032b88577",
+   "muscle_group": "lower-back",
+   "secondary_muscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "category": "stretching",
+   "equipment": "body-only",
+   "mechanic": "compound",
+   "force": "static",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "d49cbd79-80b7-4d3a-9746-1b0321dc7a9b",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "5ab3ae9e-ad7e-4d28-8c6b-87a59a7515df",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Superman",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "To begin, lie straight and face down on the floor or exercise mat. Your arms should be fully extended in front of you. This is the starting position.",
+     "Simultaneously raise your arms, legs, and chest off of the floor and hold this contraction for 2 seconds. Tip: Squeeze your lower back to get the best results from this exercise. Remember to exhale during this movement. Note: When holding the contracted position, you should look like superman when he is flying.",
+     "Slowly begin to lower your arms, legs and chest back down to the starting position while inhaling.",
+     "Repeat for the recommended amount of repetitions prescribed in your program."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "67aecedc-6cac-477d-a9f6-18942f7b7d7c",
+   "slug": "bodyweight-squat",
+   "source_id": "Bodyweight_Squat",
+   "status": "published",
+   "created_at": "2026-08-15T19:19:38.498448Z",
+   "updated_at": "2026-08-15T19:19:38.498448Z",
+   "revision_id": "78d6c309-55a9-3aad-6523-d7215a779012",
+   "muscle_group": "quadriceps",
+   "secondary_muscles": [
+    "glutes",
+    "hamstrings"
+   ],
+   "category": "strength",
+   "equipment": "body-only",
+   "mechanic": "compound",
+   "force": "push",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "758408da-37f3-4f5b-90ef-b84cd948f9cf",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "897b001c-0be8-4320-a6b4-c4fb79107523",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Bodyweight Squat",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Stand with your feet shoulder width apart. You can place your hands behind your head. This will be your starting position.",
+     "Begin the movement by flexing your knees and hips, sitting back with your hips.",
+     "Continue down to full depth if you are able,and quickly reverse the motion until you return to the starting position. As you squat, keep your head and chest up and push your knees out."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "6d999a5f-e55f-4089-8b06-acee19750117",
+   "slug": "pushups",
+   "source_id": "Pushups",
+   "status": "published",
+   "created_at": "2026-08-15T19:32:29.383614Z",
+   "updated_at": "2026-08-15T19:32:29.383614Z",
+   "revision_id": "27438490-16e3-f360-e2db-8347cd07ffa7",
+   "muscle_group": "chest",
+   "secondary_muscles": [
+    "shoulders",
+    "triceps"
+   ],
+   "category": "strength",
+   "equipment": "body-only",
+   "mechanic": "compound",
+   "force": "push",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "8b33f593-ee50-40e9-ba5c-847559f342bc",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "b2583868-e4c2-45eb-ade8-e832492298fc",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Pushups",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Lie on the floor face down and place your hands about 36 inches apart while holding your torso up at arms length.",
+     "Next, lower yourself downward until your chest almost touches the floor as you inhale.",
+     "Now breathe out and press your upper body back up to the starting position while squeezing your chest.",
+     "After a brief pause at the top contracted position, you can begin to lower yourself downward again for as many repetitions as needed."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "9dc5f917-b63d-4195-ae55-5cc29a878663",
+   "slug": "butt-lift-bridge",
+   "source_id": "Butt_Lift_Bridge",
+   "status": "published",
+   "created_at": "2026-08-15T19:20:04.306316Z",
+   "updated_at": "2026-08-15T19:20:04.306316Z",
+   "revision_id": "2f6271f0-1a68-1ad8-a11b-ba4f394234a6",
+   "muscle_group": "glutes",
+   "secondary_muscles": [
+    "hamstrings"
+   ],
+   "category": "strength",
+   "equipment": "body-only",
+   "mechanic": "isolation",
+   "force": "push",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "04a3d4a9-2bb6-497b-93ff-fbcd3bb564c5",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "32d71956-fbd3-403c-b603-ccd0c75cfd9a",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Butt Lift (Bridge)",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Lie flat on the floor on your back with the hands by your side and your knees bent. Your feet should be placed around shoulder width. This will be your starting position.",
+     "Pushing mainly with your heels, lift your hips off the floor while keeping your back straight. Breathe out as you perform this part of the motion and hold at the top for a second.",
+     "Slowly go back to the starting position as you breathe in."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
+  },
+  {
+   "id": "c97d4bae-8ba2-4999-b5b9-56748ae6bcf6",
+   "slug": "mountain-climbers",
+   "source_id": "Mountain_Climbers",
+   "status": "published",
+   "created_at": "2026-08-15T19:30:09.806012Z",
+   "updated_at": "2026-08-15T19:30:09.806012Z",
+   "revision_id": "3e83f834-2d0f-89f4-0cf9-f29eeef4af76",
+   "muscle_group": "quadriceps",
+   "secondary_muscles": [
+    "chest",
+    "hamstrings",
+    "shoulders"
+   ],
+   "category": "plyometrics",
+   "equipment": "none",
+   "mechanic": "compound",
+   "force": "pull",
+   "level": "beginner",
+   "images": [
+    {
+     "id": "031cac34-a5ef-4afe-9cb5-a9bdef1f6a93",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    },
+    {
+     "id": "f420f39f-8fd4-4c31-93e3-8c58c47f61fa",
+     "url": "",
+     "width": 800,
+     "height": 533,
+     "content_type": "image/jpeg",
+     "license": "Unlicense",
+     "variants": [
+      {
+       "name": "full",
+       "url": "",
+       "width": 800,
+       "height": 533,
+       "content_type": "image/jpeg"
+      }
+     ]
+    }
+   ],
+   "video_ids": [],
+   "license": "Unlicense",
+   "source_url": "https://github.com/yuhonas/free-exercise-db",
+   "translation": {
+    "requested_locale": "en",
+    "name": "Mountain Climbers",
+    "name_locale": "en",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Begin in a pushup position, with your weight supported by your hands and toes. Flexing the knee and hip, bring one leg until the knee is approximately under the hip. This will be your starting position.",
+     "Explosively reverse the positions of your legs, extending the bent leg until the leg is straight and supported by the toe, and bringing the other foot up with the hip and knee flexed. Repeat in an alternating fashion for 20-30 seconds."
+    ],
+    "instructions_locale": "en",
+    "instructions_machine_origin": false
+   }
   }
  ],
  "translations": {
@@ -5873,6 +6464,135 @@
     "instructions": [
      "Pasa un cinturón, cuerda o banda alrededor de un pie y lleva esa pierna cruzando el cuerpo hacia el lado opuesto, manteniendo la pierna extendida mientras estás acostado en el suelo. Esta será tu posición inicial.",
      "Manteniendo el pie despegado del suelo, jala el cinturón y usa la tensión para llevar los dedos de los pies hacia arriba. Mantén de 10 a 20 segundos y repite del otro lado."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "0c43b013-0b09-499f-b38c-4472e4ab3af8": {
+    "requested_locale": "es",
+    "name": "Flexiones inclinadas",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Párate frente a un banco o una plataforma elevada y firme. Coloca las manos en el borde del banco o la plataforma, un poco más anchas que los hombros.",
+     "Coloca la punta de los pies hacia atrás, lejos del banco o la plataforma, con los brazos y el cuerpo rectos. Los brazos deben quedar perpendiculares al cuerpo. Manteniendo el cuerpo recto, baja el pecho hasta el borde del cajón o la plataforma flexionando los brazos.",
+     "Empuja el cuerpo hacia arriba hasta que los brazos queden extendidos. Repite."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "29e5cfbc-8bdd-429a-bda9-3c6fabb3d904": {
+    "requested_locale": "es",
+    "name": "Plancha",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Colócate boca abajo en el suelo, apoyando tu peso en las puntas de los pies y los antebrazos. Los brazos están flexionados y directamente debajo de los hombros.",
+     "Mantén el cuerpo recto en todo momento y sostén esta posición el mayor tiempo posible. Para aumentar la dificultad, puedes levantar un brazo o una pierna."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "2a6c1fab-fb6c-4db0-b1a0-375556a9746b": {
+    "requested_locale": "es",
+    "name": "Zancadas caminando con peso corporal",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Comienza de pie con los pies separados al ancho de los hombros y las manos en la cadera.",
+     "Da un paso al frente con una pierna, flexionando las rodillas para bajar la cadera. Desciende hasta que la rodilla trasera casi toque el suelo. Tu postura debe permanecer erguida y la rodilla delantera debe quedar sobre el pie delantero.",
+     "Empuja con el talón del pie delantero y extiende ambas rodillas para volver a subir.",
+     "Da un paso al frente con el pie trasero, repitiendo la zancada con la pierna opuesta."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "5871b5d4-72b2-431f-afa9-a4bcf84adf33": {
+    "requested_locale": "es",
+    "name": "Superman",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Para empezar, acuéstate boca abajo, estirado, en el suelo o en una colchoneta. Los brazos deben estar totalmente extendidos frente a ti. Esta es la posición inicial.",
+     "Eleva simultáneamente los brazos, las piernas y el pecho del suelo y mantén esta contracción durante 2 segundos. Consejo: aprieta la zona lumbar para obtener los mejores resultados de este ejercicio. Recuerda exhalar durante este movimiento. Nota: al mantener la posición de contracción, debes verte como Superman cuando vuela.",
+     "Empieza a bajar lentamente los brazos, las piernas y el pecho de vuelta a la posición inicial mientras inhalas.",
+     "Repite el número de repeticiones indicado en tu programa."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "67aecedc-6cac-477d-a9f6-18942f7b7d7c": {
+    "requested_locale": "es",
+    "name": "Sentadilla con peso corporal",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Párate con los pies separados al ancho de los hombros. Puedes colocar las manos detrás de la cabeza. Esta será tu posición inicial.",
+     "Inicia el movimiento flexionando las rodillas y la cadera, llevando la cadera hacia atrás.",
+     "Continúa hacia abajo hasta la profundidad completa si puedes, e invierte el movimiento con rapidez hasta volver a la posición inicial. Al hacer la sentadilla, mantén la cabeza y el pecho en alto y empuja las rodillas hacia afuera."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "6d999a5f-e55f-4089-8b06-acee19750117": {
+    "requested_locale": "es",
+    "name": "Flexiones de pecho",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Acuéstate boca abajo en el suelo y coloca las manos separadas unos 90 cm mientras sostienes el torso con los brazos extendidos.",
+     "Luego, baja hasta que el pecho casi toque el suelo mientras inhalas.",
+     "Ahora exhala y empuja la parte superior del cuerpo de vuelta a la posición inicial mientras aprietas el pecho.",
+     "Después de una breve pausa arriba, en la posición de contracción, puedes empezar a bajar de nuevo tantas repeticiones como necesites."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "9dc5f917-b63d-4195-ae55-5cc29a878663": {
+    "requested_locale": "es",
+    "name": "Puente de glúteos",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Acuéstate boca arriba en el suelo con las manos a los costados y las rodillas flexionadas. Los pies deben quedar separados aproximadamente al ancho de los hombros. Esta será tu posición inicial.",
+     "Empujando principalmente con los talones, eleva las caderas del suelo manteniendo la espalda recta. Exhala durante esta parte del movimiento y mantén un segundo arriba.",
+     "Vuelve lentamente a la posición inicial mientras inhalas."
+    ],
+    "instructions_locale": "es",
+    "instructions_machine_origin": false
+   },
+   "c97d4bae-8ba2-4999-b5b9-56748ae6bcf6": {
+    "requested_locale": "es",
+    "name": "Escaladores",
+    "name_locale": "es",
+    "name_machine_origin": false,
+    "aliases": [],
+    "aliases_locale": "en",
+    "aliases_machine_origin": false,
+    "instructions": [
+     "Comienza en posición de flexión, con tu peso apoyado en las manos y las puntas de los pies. Flexionando la rodilla y la cadera, lleva una pierna hacia adelante hasta que la rodilla quede aproximadamente debajo de la cadera. Esta será tu posición inicial.",
+     "Invierte de forma explosiva la posición de las piernas, extendiendo la pierna doblada hasta que quede recta y apoyada en la punta del pie, y llevando el otro pie hacia adelante con la cadera y la rodilla flexionadas. Repite de forma alternada durante 20-30 segundos."
     ],
     "instructions_locale": "es",
     "instructions_machine_origin": false

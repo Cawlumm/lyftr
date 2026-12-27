@@ -60,6 +60,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       mobile: ${{ steps.filter.outputs.mobile }}
       cloud: ${{ steps.filter.outputs.cloud }}
+      firestore: ${{ steps.filter.outputs.firestore }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
@@ -90,6 +91,18 @@ jobs:
               - 'apps/app/nginx*'
               - '.dockerignore'
               - '.github/workflows/ci.yml'
+            # The Firestore side, the interfaces it stands behind and the contract tests they share.
+            firestore:
+              - 'backend/firestore/**'
+              - 'backend/accounts/**'
+              - 'backend/phonesync/**'
+              - 'backend/firestore.go'
+              - 'backend/nofirestore.go'
+              - 'backend/main.go'
+              - 'backend/build.sh'
+              - 'backend/go.mod'
+              - 'backend/go.sum'
+              - '.github/workflows/ci.yml'
 
   test:
     name: Go unit tests
@@ -111,9 +124,49 @@ jobs:
       # stores/, config/ and oedb/ were invisible here. utils/ owns every error
       # sentence the API emits, and this PR adds 223 lines of tests to it that
       # would otherwise never gate a merge. Measured hermetic (httptest only, no
-      # outbound hosts) and ~23s total; -timeout is per package, and the slowest
-      # is 15s.
-      - run: cd backend && go test ./... -timeout 30s
+      # outbound hosts); -timeout is per package. The slowest takes 16 to 23s on a
+      # runner and once passed 30s on a slow one, so the limit is the guide's 180s:
+      # it is there to end a hang, not to time a runner.
+      - run: cd backend && go test ./... -timeout 180s
+
+  # The contract tests of accounts and sync, against SQLite and against Google's own Firestore
+  # emulator in one run. No published image has the Firestore side, so this is not run on main or on
+  # tags without a change to it, unlike the other tests. The emulator does not check indexes.
+  firestore:
+    name: Firestore contract tests
+    needs: changes
+    if: needs.changes.outputs.firestore == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Set means the tests run; unset they are skipped, so it is set for the whole job.
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
+      # google-cloud-cli 596.0.2-emulators
+      EMULATOR: gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:a3c59aaecf004bc3f1d17fa32e2603480b443357886350aed6a7089ee9a6f836
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: backend/go.sum
+      - name: Start the emulator
+        run: |
+          docker run -d --name firestore -p 127.0.0.1:8085:8085 "$EMULATOR" \
+            gcloud emulators firestore start --host-port=0.0.0.0:8085
+      - name: Build the program with the Firestore side
+        run: cd backend && go vet -tags firestore ./... && TAGS=firestore sh build.sh
+      - name: Wait for the emulator
+        run: |
+          for _ in $(seq 1 60); do
+            curl -fsS --max-time 2 "http://$FIRESTORE_EMULATOR_HOST/" >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          echo "::error::The Firestore emulator did not answer within a minute."
+          exit 1
+      - run: cd backend && go test -tags firestore ./accounts ./phonesync ./firestore -count=1 -timeout 180s
+      - name: What the emulator said
+        if: failure()
+        run: docker logs --tail 200 firestore
 
   mobile:
     name: Mobile + shared checks
@@ -522,8 +575,8 @@ jobs:
       # Tags: `vX.Y.Z[-beta.N]` is the release, fixed forever. `latest` is whatever main last
       # built, not a release. `stable` is the newest release tag pushed: it moves
       # only on a `v*` tag push, never on main, so an app-store listing that installs
-      # `:stable` gets releases and nothing in between. It includes betas while every
-      # release is one, and it follows push order, so re-pushing an older tag moves it back.
+      # `:stable` gets releases and nothing in between. A tag with a dash (a beta)
+      # never moves it. It follows push order, so re-pushing an older tag moves it back.
       - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         id: meta
         with:
@@ -533,7 +586,7 @@ jobs:
           tags: |
             type=ref,event=tag
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ./backend
@@ -593,7 +646,7 @@ jobs:
           tags: |
             type=ref,event=tag
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .

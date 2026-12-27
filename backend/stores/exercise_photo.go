@@ -1,16 +1,23 @@
 package stores
 
 import (
+	"bytes"
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sync"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/models"
 )
@@ -21,21 +28,30 @@ import (
 const (
 	// MaxPhotoBytes is the largest upload accepted; the route's body cap is the same figure.
 	MaxPhotoBytes = 10 << 20
-	// maxPhotoPixels and maxPhotoSide refuse a decompression bomb from the header alone.
-	maxPhotoPixels = 40_000_000
+	// maxPhotoPixels and maxPhotoSide refuse an upload from the header alone. The app sends at
+	// most PhotoEdge on the long side; the room above that is for a full 24 MP phone photo sent
+	// by anything else. The photo's error sentence names this figure.
+	maxPhotoPixels = 26_000_000
 	maxPhotoSide   = 12_000
 	// PhotoEdge is the longest side a stored photo keeps. Never scaled up.
 	PhotoEdge    = 1600
 	photoQuality = 85
-	// maxPhotoWork bounds concurrent decodes: a 40 MP source is ~60 MB while decoding.
-	maxPhotoWork = 2
+	// maxPhotoWork bounds concurrent decodes. One at the limit takes a few hundred MB, so a
+	// second would not fit beside it on a 512 MB or 1 GB machine.
+	maxPhotoWork = 1
 )
+
+// photoWait is how long an upload waits for its turn to decode. It has to end well inside the
+// app's request timeout. A variable so tests need not wait it out.
+var photoWait = 10 * time.Second
 
 var (
 	// ErrPhotoInvalid: the bytes are not a JPEG, PNG or WebP that decodes.
 	ErrPhotoInvalid = errors.New("not a readable photo")
 	// ErrPhotoTooLarge: the photo is over the size or pixel limits.
 	ErrPhotoTooLarge = errors.New("photo too large")
+	// ErrPhotoBusy: other uploads held the decoder for the whole of photoWait.
+	ErrPhotoBusy = errors.New("too many photos at once")
 	// ErrNoPhoto: the exercise has no photo (or is not one that can have any).
 	ErrNoPhoto = errors.New("exercise has no photo")
 
@@ -117,6 +133,34 @@ func writeFileAtomic(dir, path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
+// Spool copies an upload to a file beside the photos, so that one waiting for the decoder holds
+// none of it in memory and no system temp directory is needed. The caller reads the file back
+// and calls discard.
+func (p *PhotoFiles) Spool(r io.Reader) (f *os.File, discard func(), err error) {
+	dir := p.directory()
+	if dir == "" {
+		return nil, nil, errors.New("photo directory is not configured")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, nil, err
+	}
+	if f, err = os.CreateTemp(dir, "upload.*.tmp"); err != nil {
+		return nil, nil, err
+	}
+	discard = func() {
+		f.Close()
+		os.Remove(f.Name())
+	}
+	if _, err = io.Copy(f, r); err == nil {
+		_, err = f.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		discard()
+		return nil, nil, err
+	}
+	return f, discard, nil
+}
+
 // Remove deletes both files of a photo, best effort: a leftover file is only wasted disk.
 func (p *PhotoFiles) Remove(id string) {
 	for _, thumb := range []bool{false, true} {
@@ -145,11 +189,31 @@ func newPhotoID() (string, error) {
 }
 
 // processPhoto re-encodes an upload as a JPEG of at most PhotoEdge on its long side, plus its
-// thumbnail. The format is decided by decoding, never by what the client claims.
-func processPhoto(src []byte) (full, thumb []byte, err error) {
-	photoWork <- struct{}{}
-	defer func() { <-photoWork }()
-	full, err = renderJPEG(src, maxPhotoPixels, maxPhotoSide, photoQuality, func(w, h int) (int, int) {
+// thumbnail. The format is decided by decoding, never by what the client claims. The upload is
+// read only once it has its turn, so the ones waiting hold no photo in memory.
+func processPhoto(ctx context.Context, upload io.Reader) (full, thumb []byte, err error) {
+	wait := time.NewTimer(photoWait)
+	defer wait.Stop()
+	select {
+	case photoWork <- struct{}{}:
+		defer func() { <-photoWork }()
+	case <-wait.C:
+		return nil, nil, ErrPhotoBusy
+	case <-ctx.Done():
+		return nil, nil, ErrPhotoBusy
+	}
+	src, err := io.ReadAll(io.LimitReader(upload, MaxPhotoBytes+1))
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrPhotoInvalid, err)
+	}
+	if len(src) > MaxPhotoBytes {
+		return nil, nil, ErrPhotoTooLarge
+	}
+	// Hand the decode's memory back before the next upload takes its turn: left to the
+	// collector's own pace, one large photo's garbage is still there under the next one.
+	defer debug.FreeOSMemory()
+	maxPixels := int64(maxPhotoPixels)
+	full, err = renderJPEG(src, maxPixels/decodeCost(src), maxPhotoSide, photoQuality, func(w, h int) (int, int) {
 		long := max(w, h)
 		if long > PhotoEdge {
 			return w * PhotoEdge / long, h * PhotoEdge / long
@@ -169,9 +233,61 @@ func processPhoto(src []byte) (full, thumb []byte, err error) {
 	return full, thumb, nil
 }
 
+// decodeCost is how many times a camera photo's memory per pixel a file takes to decode, and so
+// what its pixel limit is divided by. A progressive JPEG has all its coefficients held at once, a
+// 16-bit PNG and a CMYK JPEG carry more per pixel, and a progressive CMYK JPEG does both.
+func decodeCost(src []byte) int64 {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
+	if err != nil {
+		return 1
+	}
+	switch format {
+	case "jpeg":
+		cost := int64(1)
+		if progressiveJPEG(src) {
+			cost *= 2
+		}
+		if cfg.ColorModel == color.CMYKModel {
+			cost *= 2
+		}
+		return cost
+	case "png":
+		if cfg.ColorModel == color.RGBA64Model || cfg.ColorModel == color.NRGBA64Model || cfg.ColorModel == color.Gray16Model {
+			return 2
+		}
+	}
+	return 1
+}
+
+// progressiveJPEG reports whether the frame header the decoder will use is a progressive one.
+// It walks the markers as image/jpeg does, skipping stray and fill bytes, so that nothing
+// inside a segment or after the image (EXIF, a motion photo's video) is mistaken for it.
+func progressiveJPEG(src []byte) bool {
+	for i := 2; i+1 < len(src); {
+		marker := src[i+1]
+		switch {
+		case src[i] != 0xFF || marker == 0xFF: // stray or fill byte
+			i++
+		case marker == 0x00 || (marker >= 0xD0 && marker <= 0xD7): // no length follows
+			i += 2
+		case marker >= 0xC0 && marker <= 0xC2:
+			return marker == 0xC2
+		case marker == 0xD9 || i+3 >= len(src):
+			return false
+		default:
+			n := int(src[i+2])<<8 | int(src[i+3])
+			if n < 2 {
+				return false
+			}
+			i += 2 + n
+		}
+	}
+	return false
+}
+
 // CheckOwned reports ErrExerciseNotFound / ErrNotCustom unless the caller owns the custom exercise.
 func (s *ExerciseStore) CheckOwned(userID, id int64) error {
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return err
 	}
@@ -182,11 +298,11 @@ func (s *ExerciseStore) CheckOwned(userID, id int64) error {
 
 // SetPhoto replaces the photo of one of the caller's custom exercises. The previous photo's
 // files go only after the new id is committed; the new files go if the commit fails.
-func (s *ExerciseStore) SetPhoto(userID, id int64, src []byte) (models.Exercise, error) {
+func (s *ExerciseStore) SetPhoto(ctx context.Context, userID, id int64, upload io.Reader) (models.Exercise, error) {
 	if err := s.CheckOwned(userID, id); err != nil {
 		return models.Exercise{}, err
 	}
-	full, thumb, err := processPhoto(src)
+	full, thumb, err := processPhoto(ctx, upload)
 	if err != nil {
 		return models.Exercise{}, err
 	}

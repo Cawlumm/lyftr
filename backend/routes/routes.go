@@ -3,6 +3,7 @@ package routes
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
@@ -12,7 +13,7 @@ import (
 )
 
 // bodyLimits raises the 1 MB default where a legitimate payload can exceed it: a workout
-// or program with many exercises and sets, and the live-session snapshot.
+// or program with many exercises and sets, and the live-session snapshot. Sync has a lower one.
 var bodyLimits = map[string]int64{
 	"PUT /api/v1/active-session":      4 << 20,
 	"POST /api/v1/workouts":           4 << 20,
@@ -22,6 +23,7 @@ var bodyLimits = map[string]int64{
 	"PUT /api/v1/exercises/:id/photo": 10 << 20,
 	"POST /api/v1/import/preview":     controllers.ImportBodyLimit,
 	"POST /api/v1/import":             controllers.ImportBodyLimit,
+	"POST /api/v1/sync":               controllers.SyncBodyLimit,
 }
 
 func Setup(r *gin.Engine, h *controllers.Handler) {
@@ -38,9 +40,6 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	// Public: "test connection" probe for the in-app server selector.
 	api.GET("/info", h.ServerInfo)
 
-	// Public: exercise thumbnails load through <img>/<Image>, which cannot send a token.
-	api.GET("/media/exercise-thumbs/:id", h.ExerciseThumb)
-
 	// Each public auth route has its own per-address bucket: 10 requests at once, then 10 a
 	// minute. Separate, so the app's token refreshes never spend a login's budget.
 	ipLimit := func() gin.HandlerFunc {
@@ -50,29 +49,63 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 	// Auth (public)
 	auth := api.Group("/auth")
 	{
-		auth.POST("/register", ipLimit(), h.Register)
+		auth.POST("/register", ipLimit(), middleware.RateLimitNetwork(middleware.NewLimiter(20, 20, 10000)), h.Register)
 		auth.POST("/login", ipLimit(), h.Login)
 		auth.POST("/refresh", ipLimit(), h.RefreshToken)
 		auth.POST("/logout", ipLimit(), h.Logout)
+		// Only on a server that can send the code.
+		if config.C.Mail.Enabled() {
+			// Each one may send a mail, so fewer: 10 at once, then 20 an hour.
+			auth.POST("/password/forgot", middleware.RateLimitIP(middleware.NewLimiterEvery(3*time.Minute, 10, 10000)), h.ForgotPassword)
+			auth.POST("/password/reset", ipLimit(), h.ResetPassword)
+		}
 	}
 
 	// Protected routes
 	protected := api.Group("/")
 	protected.Use(middleware.Auth(h.TokenVersions()))
 	{
+		protected.PUT("me/password", h.ChangePassword)
+		protected.PUT("me/email", h.ChangeEmail)
+		protected.DELETE("me", h.DeleteAccount)
+		protected.DELETE("me/sessions", h.SignOutEverywhere)
+
+		// What the account's phones send each other. Off unless PHONE_SYNC is on.
+		if config.C.PhoneSync {
+			protected.POST("sync", h.Sync)
+		}
+
+		// Export: streams the whole account, so it outlives the server's write timeout
+		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)
+	}
+
+	// Everything below keeps its data on the server, in SQLite. A server for phones only ends here:
+	// its handler has no stores for it (controllers.NewPhones).
+	if config.C.PhonesOnly {
+		return
+	}
+
+	// Public: exercise thumbnails load through <img>/<Image>, which cannot send a token.
+	api.GET("/media/exercise-thumbs/:id", h.ExerciseThumb)
+
+	{
 		// User
 		protected.GET("me", h.GetMe)
 		protected.GET("settings", h.GetSettings)
 		protected.PUT("settings", h.UpdateSettings)
-		protected.PUT("me/password", h.ChangePassword)
-		protected.PUT("me/email", h.ChangeEmail)
-		protected.DELETE("me", h.DeleteAccount)
 
 		// Workouts
 		protected.GET("workouts", h.ListWorkouts)
 		protected.POST("workouts", h.CreateWorkout)
+		protected.GET("workouts/summaries", h.ListWorkoutSummaries)
 		protected.GET("workouts/:id", h.GetWorkout)
+		protected.GET("workouts/:id/summary", h.GetWorkoutSummary)
 		protected.PUT("workouts/:id", h.UpdateWorkout)
+		// One part of a finished workout at a time (workout_edit.go)
+		protected.PATCH("workouts/:id", h.UpdateWorkoutInfo)
+		protected.POST("workouts/:id/exercises/:exId/sets", h.AddWorkoutSet)
+		protected.PATCH("workouts/:id/sets/:setId", h.UpdateWorkoutSet)
+		protected.DELETE("workouts/:id/sets/:setId", h.RemoveWorkoutSet)
 		protected.DELETE("workouts/:id", h.DeleteWorkout)
 
 		// Weight
@@ -80,6 +113,8 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.POST("weight", h.LogWeight)
 		protected.GET("weight/stats", h.GetWeightStats)
 		protected.GET("stats/year", h.GetYearReview)
+		protected.GET("stats/progress", h.GetTrainingProgress)
+		protected.GET("stats/bests", h.GetBests)
 		protected.GET("weight/:id", h.GetWeightLog)
 		protected.PATCH("weight/:id", h.UpdateWeightLog)
 		protected.DELETE("weight/:id", h.DeleteWeightLog)
@@ -91,6 +126,8 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		protected.GET("food/history", h.GetFoodHistory)
 		protected.GET("food/search", h.SearchFood)
 		protected.GET("food/barcode/:code", h.LookupBarcode)
+		protected.GET("food/usual", h.GetUsualFood)
+		protected.DELETE("food/own/:id", h.DeleteOwnFood)
 		protected.GET("food/saved", h.ListSavedFoods)
 		protected.POST("food/saved", h.CreateSavedFood)
 		protected.DELETE("food/saved/:id", h.DeleteSavedFood)
@@ -100,6 +137,7 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 
 		// Exercises: the catalog is read-only; users create, edit, archive and merge their own
 		protected.GET("exercises", h.ListExercises)
+		protected.GET("exercises/last-sets", h.GetLastSets)
 		protected.GET("exercises/:id", h.GetExercise)
 		protected.GET("exercises/:id/prs", h.GetExercisePRs)
 		protected.GET("exercises/:id/history", h.GetExerciseHistory)
@@ -130,13 +168,24 @@ func Setup(r *gin.Engine, h *controllers.Handler) {
 		// Programs
 		protected.GET("programs", h.ListPrograms)
 		protected.POST("programs", h.CreateProgram)
+		protected.POST("programs/starter", h.CreateStarterProgram)
 		protected.GET("programs/:id", h.GetProgram)
+		protected.GET("programs/:id/rounds", h.GetProgramRounds)
 		protected.PUT("programs/:id", h.UpdateProgram)
 		protected.DELETE("programs/:id", h.DeleteProgram)
 		protected.POST("programs/:id/suggestions/resolve", h.ResolveSuggestions)
-
-		// Export: streams the whole account, so it outlives the server's write timeout
-		protected.GET("export", middleware.NoWriteDeadline(), h.ExportData)
+		// One part of a program at a time: the rows not named keep their ids (program_edit.go)
+		protected.PATCH("programs/:id", h.UpdateProgramInfo)
+		protected.PUT("programs/:id/day-order", h.OrderProgramDays)
+		protected.POST("programs/:id/days", h.AddProgramDay)
+		protected.PATCH("programs/:id/days/:dayId", h.UpdateProgramDay)
+		protected.DELETE("programs/:id/days/:dayId", h.RemoveProgramDay)
+		protected.POST("programs/:id/days/:dayId/restore", h.RestoreProgramDay)
+		protected.PUT("programs/:id/days/:dayId/order", h.OrderProgramExercises)
+		protected.POST("programs/:id/days/:dayId/exercises", h.AddProgramExercises)
+		protected.PATCH("programs/:id/days/:dayId/exercises/:exId", h.UpdateProgramExercise)
+		protected.DELETE("programs/:id/days/:dayId/exercises/:exId", h.RemoveProgramExercise)
+		protected.POST("programs/:id/days/:dayId/exercises/:exId/restore", h.RestoreProgramExercise)
 
 		// Admin
 		admin := protected.Group("admin", middleware.AdminOnly(h.Admins()))

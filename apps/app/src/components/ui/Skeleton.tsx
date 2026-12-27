@@ -29,7 +29,7 @@ interface Props {
   className?: string
 }
 
-export function Skeleton({ width, height = 14, radius = 8, style, className }: Props) {
+export function Skeleton({ width, height = 14, radius = 12, style, className }: Props) {
   const { colors, isDark } = useTheme()
   // The sweep needs a pixel width to translate across; capture it once laid out.
   const [w, setW] = useState(typeof width === 'number' ? width : 0)
@@ -93,54 +93,31 @@ function SkeletonText({ lines = 2, widths, style }: {
   )
 }
 
-// A generic list-row placeholder inside a Card: optional leading square (thumbnail),
-// text lines, optional trailing glyph — the shape of the app's card list rows.
+// A generic list-row placeholder: optional leading square (thumbnail), text lines, optional
+// trailing glyph — the shape of the app's list rows.
 function SkeletonListRow({ avatar = 44, lines = 3, trailing = true }: {
   avatar?: number | false
   lines?: number
   trailing?: boolean
 }) {
   return (
-    <Card className="flex-row items-center gap-3 rounded-2xl">
-      {avatar !== false ? <Skeleton width={avatar} height={avatar} radius={12} /> : null}
+    <Card row className="flex-row items-center gap-3">
+      {avatar !== false ? <Skeleton width={avatar} height={avatar} radius={14} /> : null}
       <SkeletonText lines={lines} style={{ flex: 1 }} />
       {trailing ? <Skeleton width={20} height={20} radius={6} /> : null}
     </Card>
   )
 }
 
-// `count` list-row placeholders with the app's standard row gap — a drop-in for any
-// paginated list's initial load. Extra props forward to each row.
+// `count` list-row placeholders — a drop-in for any paginated list's initial load. Extra props
+// forward to each row.
 export function SkeletonList({ count = 6, ...row }: {
   count?: number
 } & Parameters<typeof SkeletonListRow>[0]) {
   return (
-    <View className="gap-3">
+    <View>
       {Array.from({ length: count }).map((_, i) => (
         <SkeletonListRow key={i} {...row} />
-      ))}
-    </View>
-  )
-}
-
-// A single summary-stat card placeholder (label + big value), and a row of them — the
-// shape used by the Workouts/Weight/Dashboard stat grids.
-function SkeletonStat() {
-  return (
-    <Card className="flex-1 rounded-2xl" style={{ paddingHorizontal: 12 }}>
-      <Skeleton width={40} height={10} radius={4} />
-      <View className="mt-2.5">
-        <Skeleton width={52} height={22} radius={6} />
-      </View>
-    </Card>
-  )
-}
-
-export function SkeletonStatRow({ count = 3 }: { count?: number }) {
-  return (
-    <View className="flex-row gap-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <SkeletonStat key={i} />
       ))}
     </View>
   )

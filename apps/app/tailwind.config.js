@@ -30,6 +30,9 @@ module.exports = {
         'sans-bold': 'PlusJakartaSans_700Bold',
         'sans-heavy': 'PlusJakartaSans_800ExtraBold',
       },
+      // The design's corners and page margin, in px: the phone's rem is 14.
+      borderRadius: { xl: '14px', '2xl': '20px', '3xl': '28px' },
+      spacing: { 5: '20px' },
       colors: {
         // Surfaces + text resolve from CSS vars (global.css) → theme-aware.
         surface: {
@@ -44,6 +47,11 @@ module.exports = {
           secondary: 'rgb(var(--tx-secondary) / <alpha-value>)',
           muted: 'rgb(var(--tx-muted) / <alpha-value>)',
           inverse: 'rgb(var(--tx-inverse) / <alpha-value>)',
+        },
+        cta: {
+          DEFAULT: 'rgb(var(--cta) / <alpha-value>)',
+          hover: 'rgb(var(--cta-hover) / <alpha-value>)',
+          ink: 'rgb(var(--cta-ink) / <alpha-value>)',
         },
         focus: 'rgb(var(--focus-ring) / <alpha-value>)',
         // Brand — electric cyan (from web tailwind.config)

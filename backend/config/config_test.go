@@ -270,3 +270,31 @@ func TestUnsetTrustedProxiesWarnsOnlyInProduction(t *testing.T) {
 		t.Error("warned in development")
 	}
 }
+
+func TestPhonesOnlyRefusesWhatItDoesNotHave(t *testing.T) {
+	for name, c := range map[string]struct {
+		c  Config
+		ok bool
+	}{
+		"open":       {Config{Registration: RegistrationOpen}, true},
+		"closed":     {Config{Registration: RegistrationClosed}, true},
+		"first user": {Config{Registration: RegistrationFirstUser}, false},
+		"demo":       {Config{Registration: RegistrationOpen, DemoMode: true}, false},
+	} {
+		if err := checkPhonesOnly(&c.c); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestFirestoreNeedsToKnowWhatStandsInFront(t *testing.T) {
+	for _, c := range []struct {
+		phones  bool
+		proxies string
+		ok      bool
+	}{{true, "169.254.0.0/16", true}, {true, "none", true}, {true, " ", false}, {false, "169.254.0.0/16", false}} {
+		if err := checkFirestore(c.phones, c.proxies); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}

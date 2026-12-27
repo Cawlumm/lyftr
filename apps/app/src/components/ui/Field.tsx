@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { TextInput, TextInputProps, View, type TextInputInstance } from 'react-native'
+import { Platform, TextInput, TextInputProps, View, type TextInputInstance } from 'react-native'
 import { FIELD_FOCUS_RING, NO_INPUT_OUTLINE, WEB_REQUIRED } from './interaction'
 import type { LucideIcon } from './icons'
 import Reanimated, {
@@ -10,6 +10,10 @@ import Reanimated, {
 } from 'react-native-reanimated'
 import { useTheme } from '../../theme/useTheme'
 import { AppText, Label } from './Typography'
+
+// iOS centres the font's whole line, and this face stands low in it: room under the text lifts it
+// level with what is beside the box's middle.
+const SINGLE_LINE = { fontSize: 16, height: 50, paddingBottom: Platform.OS === 'ios' ? 6 : 0 }
 
 interface Props extends TextInputProps {
   label?: string
@@ -24,6 +28,8 @@ interface Props extends TextInputProps {
   ref?: Ref<TextInputInstance>
   /** Must be filled: aria-required on web. The visible "*", where a form shows one, is FieldHeader's or StepperTile's. */
   required?: boolean
+  /** A fully rounded box: the search field. */
+  round?: boolean
 }
 
 // Labeled text field, mirrors the web `.input` + `.label` pattern, with a focus
@@ -38,8 +44,9 @@ interface Props extends TextInputProps {
 //
 // `multiline` is the web `textarea min-h-20 resize-none` analog: taller floor,
 // top-aligned input, same UI-thread focus glow.
-export function Field({ label, error, className = '', leftIcon: LeftIcon, rightSlot, footer, onFocus, onBlur, multiline, required, ...rest }: Props) {
+export function Field({ label, error, className = '', leftIcon: LeftIcon, rightSlot, footer, onFocus, onBlur, multiline, required, round = false, ...rest }: Props) {
   const { colors, brand } = useTheme()
+  const radius = round ? 26 : 16
   const focus = useSharedValue(0)
   const boxStyle = useAnimatedStyle(() => ({
     borderColor: error
@@ -49,17 +56,17 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
   // An error already draws the box in the error colour: a focus ring beside it would be a second outline.
   return (
     <View className={`gap-1.5 ${className}`}>
-      {label ? <Label>{label}</Label> : null}
-      <View className={error ? '' : FIELD_FOCUS_RING} style={{ borderRadius: 12 }}>
+      {label ? <Label color="primary">{label}</Label> : null}
+      <View className={error ? '' : FIELD_FOCUS_RING} style={{ borderRadius: radius }}>
       <Reanimated.View
         style={[
           {
-            minHeight: multiline ? 80 : 48,
-            borderRadius: 12,
-            borderWidth: 1,
-            paddingHorizontal: 14,
+            minHeight: multiline ? 80 : 52,
+            borderRadius: radius,
+            borderWidth: error ? 2 : 1,
+            paddingHorizontal: 16,
             paddingVertical: multiline ? 10 : 0,
-            backgroundColor: colors.overlay,
+            backgroundColor: colors.raised,
             flexDirection: 'row',
             alignItems: multiline ? 'flex-start' : 'center',
           },
@@ -68,7 +75,7 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
       >
         {LeftIcon ? <LeftIcon size={18} color={colors.txMuted} style={{ marginRight: 8 }} /> : null}
         <TextInput
-          className="flex-1 font-sans text-tx-primary"
+          className="min-w-0 flex-1 font-sans text-tx-primary"
           // fontSize inline instead of the `text-base` class so NO lineHeight is imposed:
           // on iOS a single-line TextInput with a set lineHeight top-aligns its text and
           // clips descenders (g, j, p, y). Natural line metrics render them in full.
@@ -77,7 +84,7 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
           // the native <input>), so a frame taller than the glyph box centres the text AND
           // leaves room for descenders. Using paddingVertical instead top-aligned the text
           // (frame == line box + pad pushed from the top) — it rode too high in the box.
-          style={[multiline ? { fontSize: 16, minHeight: 60, textAlignVertical: 'top' } : { fontSize: 16, height: 46 }, NO_INPUT_OUTLINE]}
+          style={[multiline ? { fontSize: 16, minHeight: 60, textAlignVertical: 'top' } : SINGLE_LINE, NO_INPUT_OUTLINE]}
           multiline={multiline}
           accessibilityLabel={label}
           placeholderTextColor={colors.txMuted}
@@ -95,7 +102,7 @@ export function Field({ label, error, className = '', leftIcon: LeftIcon, rightS
         {rightSlot ? <View style={{ marginLeft: 8 }}>{rightSlot}</View> : null}
       </Reanimated.View>
       </View>
-      {error ? <AppText variant="caption" color="error">{error}</AppText> : null}
+      {error ? <View role="alert"><AppText variant="caption" color="error">{error}</AppText></View> : null}
       {footer}
     </View>
   )

@@ -4,7 +4,7 @@ import { useTranslation } from '@lyftr/shared'
 import { AppText } from '../../ui'
 import { Icon } from '../../ui/Icon'
 import { Link2, Repeat, Timer } from '../../ui/icons'
-import { Sheet } from '../../ui/Sheet'
+import { Sheet, SheetHead } from '../../ui/Sheet'
 import { SheetButton } from '../../ui/SheetButton'
 import { interactive } from '../../ui/interaction'
 import { useTheme } from '../../../theme/useTheme'
@@ -77,14 +77,16 @@ export function SupersetSheet({
 
   return (
     <Sheet open={visible} onClose={onClose} haptic="selection" labelledBy={titleId} width="md">
-      <View className="gap-4 px-[18px]">
+      <SheetHead titleId={titleId}>
         <View className="flex-row items-center gap-3">
           <Illustration />
           <View className="min-w-0 flex-1 gap-1">
-            <AppText nativeID={titleId} variant="heading" className="text-xl">{t('workouts.superset.sheet.title')}</AppText>
-            <AppText variant="caption" color="secondary" className="text-[13px] leading-[18px]">{t('workouts.superset.sheet.body')}</AppText>
+            <AppText variant="heading" className="text-[21px] leading-[26px]">{t('workouts.superset.sheet.title')}</AppText>
+            <AppText variant="caption" color="secondary">{t('workouts.superset.sheet.body')}</AppText>
           </View>
         </View>
+      </SheetHead>
+      <View className="gap-4 px-[22px] pt-2">
 
         <View className="gap-1.5">
           <AppText variant="label" color="secondary" className="text-[11px]">

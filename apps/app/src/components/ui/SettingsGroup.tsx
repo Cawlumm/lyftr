@@ -1,32 +1,29 @@
 import { ReactNode } from 'react'
 import { View } from 'react-native'
-import { Card } from './Card'
 import { AppText } from './Typography'
 
 interface Props {
-  /** Uppercase section header, rendered in the margin *above* the card (iOS grouped style). */
+  /** The name of the group, a heading over its rows. */
   title?: string
-  /** Muted helper text under the card — for explaining a whole group. */
+  /** Muted helper text under the rows — for explaining a whole group. */
   footnote?: string
   children: ReactNode
   className?: string
 }
 
-// iOS-style grouped settings section: a margin header, a rounded card holding the rows,
-// and an optional footnote beneath. The card drops its vertical padding so `SettingsRow`s
-// sit edge-to-edge and manage their own rhythm + hairline dividers; horizontal padding is
-// kept so row content stays inset from the card edge.
+// A settings section: a heading, its rows on the page (no card around them) and an optional
+// footnote. `SettingsRow`s manage their own rhythm and hairline dividers.
 export function SettingsGroup({ title, footnote, children, className = '' }: Props) {
   return (
     <View className={className}>
       {title ? (
-        <AppText variant="caption" color="muted" className="mb-2 ml-1 uppercase tracking-wider">
+        <AppText variant="subheading" className="mb-1 font-display text-[20px] leading-[25px]">
           {title}
         </AppText>
       ) : null}
-      <Card className="py-0">{children}</Card>
+      <View>{children}</View>
       {footnote ? (
-        <AppText variant="caption" color="muted" className="mt-2 ml-1 leading-4">
+        <AppText variant="caption" color="muted" className="mt-2">
           {footnote}
         </AppText>
       ) : null}

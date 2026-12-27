@@ -9,7 +9,7 @@ import type { ActiveSession, ProgressionResult } from '@lyftr/shared'
 // of the generic save confirmation. 'queued' means no answer came in time: the workout is
 // kept on the phone and uploads itself. Mobile-only (UI feedback, never persisted).
 export type WorkoutOutcome =
-  | { kind: 'saved'; workoutId: number; progression?: ProgressionResult }
+  | { kind: 'saved'; workoutId: number; clientId?: string; progression?: ProgressionResult }
   | { kind: 'queued'; clientId: string }
   | { kind: 'discarded'; session: ActiveSession }
   | null

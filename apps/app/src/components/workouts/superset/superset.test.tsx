@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { Text } from 'react-native'
 import {
-  AddSupersetPill, ExerciseThumb, SupersetBlock, SupersetConnector, SupersetRestFooter, SupersetSheet, UpNextPill, groupColors,
+  ExerciseThumb, SupersetBlock, SupersetConnector, SupersetRestFooter, SupersetSheet, groupColors,
 } from './index'
 import { TOUCH_MIN } from '../../ui/interaction'
 
@@ -78,22 +78,7 @@ describe('pieces (en)', () => {
     expect(screen.getByTestId('thumb-fallback')).toBeTruthy()
   })
 
-  it('up next pill', async () => {
-    await render(<UpNextPill />)
-    expect(screen.getByText('Up next')).toBeTruthy()
-  })
 
-  it('add pill is labelled, presses, carries no selected state and is padded to 44', async () => {
-    const onPress = jest.fn()
-    await render(<AddSupersetPill aName="Bench" bName="Row" onPress={onPress} />)
-    const btn = screen.getByLabelText('Superset Bench with Row')
-    expect(screen.getByText('Superset')).toBeTruthy()
-    await fireEvent.press(btn)
-    expect(onPress).toHaveBeenCalledTimes(1)
-    expect(btn.props.accessibilityState?.selected).toBeUndefined()
-    const flat = Object.assign({}, ...[btn.props.style].flat(3).filter(Boolean))
-    expect(32 + 2 * flat.paddingVertical).toBeGreaterThanOrEqual(TOUCH_MIN)
-  })
 })
 
 describe('SupersetSheet (en)', () => {

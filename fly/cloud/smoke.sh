@@ -150,7 +150,10 @@ pass "deleted the database and everything else on the data volume"
 
 start_detached second "${VOLUMES[@]}" "${BASE_ENV[@]}"
 wait_healthy
-docker logs "$CURRENT" 2>&1 | grep -q 'restored /app/data/lyftr.db from the replica' || fail "second boot did not restore from the replica"
+# Read the whole log first: piped into grep -q under pipefail, a match ends grep early, docker logs
+# dies of SIGPIPE on its next line, and a restore that happened is reported as missing.
+boot_log="$(docker logs "$CURRENT" 2>&1)"
+grep -q 'restored /app/data/lyftr.db from the replica' <<<"$boot_log" || fail "second boot did not restore from the replica"
 pass "second boot (no ALLOW_FRESH_DB) restored the database"
 code="$(http_code POST /api/v1/auth/login "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")"
 [ "$code" = "200" ] || fail "the registered user could not log in after the restore (HTTP $code)"

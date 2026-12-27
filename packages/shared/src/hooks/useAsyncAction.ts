@@ -64,7 +64,13 @@ export function useAsyncAction<A extends unknown[] = []>(
     return () => { mounted.current = false }
   }, [])
 
+  // One run at a time: `busy` reaches the button a render late, and a second tap before that
+  // would send a second create.
+  const running = useRef(false)
+
   const run = useCallback(async (...args: A): Promise<boolean> => {
+    if (running.current) return false
+    running.current = true
     setBusy(true)
     setFailure(null)
     try {
@@ -77,6 +83,7 @@ export function useAsyncAction<A extends unknown[] = []>(
       }
       return false
     } finally {
+      running.current = false
       // In `finally`, not only on the failure path: a screen that stays put after
       // succeeding (Settings, a password change) would otherwise read "Saving…" forever.
       if (mounted.current) setBusy(false)

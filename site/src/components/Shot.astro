@@ -1,0 +1,11 @@
+---
+// A screenshot of the app, from public/landing/shots/NAME-light.webp and NAME-dark.webp.
+interface Props { name: string; alt: string; width: number; height: number; class?: string }
+const { name, alt, width, height, class: className } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<div class:list={['shot', className]}>
+  {['light', 'dark'].map((theme) => (
+    <img class={`on-${theme}`} src={`${base}landing/shots/${name}-${theme}.webp`} alt={alt} width={width} height={height} loading="lazy" />
+  ))}
+</div>

@@ -1,20 +1,13 @@
 import { render, screen } from '@testing-library/react-native'
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock'
 import { Text, View } from 'react-native'
-import { ReadOnlyRest, SupersetList, supersetPlace } from './SupersetReadOnly'
+import { SupersetList } from './SupersetReadOnly'
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage)
 
 const rows = [{ superset_group: 1 }, { superset_group: 1 }, { superset_group: null }, {}]
 
 describe('SupersetReadOnly (en)', () => {
-  it('places members of a linked pair and leaves others alone', () => {
-    expect(supersetPlace(rows, 0)).toMatchObject({ letter: 'A', position: 1, total: 2, first: true, last: false })
-    expect(supersetPlace(rows, 1)).toMatchObject({ position: 2, last: true })
-    expect(supersetPlace(rows, 2)).toBeNull()
-    expect(supersetPlace(undefined, 0)).toBeNull()
-  })
-
   it('renders a linked pair in one block with tags, a connector and one rest footer', async () => {
     const list = [
       { superset_group: 1, rest_seconds: 0, exercise: { name: 'Bench' }, sets: [{}, {}] },
@@ -28,7 +21,6 @@ describe('SupersetReadOnly (en)', () => {
         renderMember={(ex, slot) => (
           <View>
             <Text>{`${ex.exercise?.name}${slot.tag ? ` ${slot.tag}` : ''}`}</Text>
-            <ReadOnlyRest place={null} restSeconds={slot.grouped ? 0 : ex.rest_seconds} />
           </View>
         )}
       />,
@@ -38,11 +30,7 @@ describe('SupersetReadOnly (en)', () => {
     expect(screen.getByText('Row A2')).toBeTruthy()
     expect(screen.getByText('Curl')).toBeTruthy()
     expect(screen.getByLabelText(/Straight to Row/)).toBeTruthy()
-    expect(screen.getAllByLabelText(/Rest .* after Row/)).toHaveLength(1)
-  })
-
-  it('keeps "no rest" on a solo exercise', async () => {
-    await render(<ReadOnlyRest place={null} restSeconds={0} />)
-    expect(screen.getByText(/no rest/i)).toBeTruthy()
+    // The rest reads as a clock, as everywhere.
+    expect(screen.getAllByLabelText(/Rest 1:15 after Row/)).toHaveLength(1)
   })
 })

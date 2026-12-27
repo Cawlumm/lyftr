@@ -45,7 +45,11 @@ func Connect() {
 	//   journal_mode(WAL): readers don't block the writer; fewer locks.
 	//   synchronous(NORMAL): the safe, faster durability setting under WAL.
 	//   foreign_keys(on): keep cascade deletes working (DeleteAccount relies on it).
-	DB, err = sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(on)")
+	//   _txlock=immediate: take the write lock at BEGIN. A transaction that reads first
+	//     and asks for it at its first write is refused at once when another process
+	//     (Litestream, a backup) holds it, and busy_timeout never gets a say. A
+	//     transaction that only reads opts out with sql.TxOptions{ReadOnly: true}.
+	DB, err = sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(on)&_txlock=immediate")
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}

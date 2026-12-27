@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
@@ -19,7 +21,7 @@ type fakeVersions struct {
 	err     error
 }
 
-func (f fakeVersions) TokenVersion(int64) (int, error) { return f.version, f.err }
+func (f fakeVersions) Version(context.Context, int64) (int, error) { return f.version, f.err }
 
 func useConfig(t *testing.T) {
 	t.Helper()
@@ -86,7 +88,7 @@ func TestAuthRejectsATokenFromAnEarlierVersion(t *testing.T) {
 func TestAuthRejectsADeletedAccount(t *testing.T) {
 	useConfig(t)
 	access, _ := pair(t, 1)
-	w, reached := serve(t, fakeVersions{err: sql.ErrNoRows}, "Bearer "+access)
+	w, reached := serve(t, fakeVersions{err: accounts.ErrNone}, "Bearer "+access)
 	if w.Code != http.StatusUnauthorized || *reached || codeOf(t, w) != "SESSION_INVALID" {
 		t.Fatalf("status = %d reached = %v code = %s, want 401 SESSION_INVALID and not reached", w.Code, *reached, codeOf(t, w))
 	}

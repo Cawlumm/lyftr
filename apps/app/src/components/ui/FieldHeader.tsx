@@ -49,9 +49,8 @@ export function FieldHeader({ hint, ...title }: FieldTitleProps & { hint?: strin
 
 type FieldTitleProps = { icon: LucideIcon; label: string; required?: boolean; requiredInput?: boolean }
 
-// FieldHeader's glyph + label + star alone, for a header row that also carries controls (the
-// workout form's Exercises with Reorder and Add). Place it in a `flex-row items-center gap-2` row.
-export function FieldTitle({ icon: Icon, label, required, requiredInput }: FieldTitleProps) {
+// FieldHeader's glyph + label + star.
+function FieldTitle({ icon: Icon, label, required, requiredInput }: FieldTitleProps) {
   const { colors } = useTheme()
   return (
     <>

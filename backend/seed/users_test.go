@@ -20,7 +20,7 @@ func demoTestDB(t *testing.T) *sql.DB {
 	for _, q := range []string{
 		`CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
 		  token_version INTEGER NOT NULL DEFAULT 1, is_admin INTEGER NOT NULL DEFAULT 0, updated_at DATETIME)`,
-		`CREATE TABLE user_settings (user_id INTEGER)`,
+		`CREATE TABLE user_settings (user_id INTEGER, onboarded_at TEXT)`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
@@ -104,5 +104,17 @@ func TestDemoUserLeavesAnUnchangedPasswordAlone(t *testing.T) {
 	db.QueryRow(`SELECT password_hash, token_version FROM users`).Scan(&after, &version)
 	if after != before || version != 1 {
 		t.Errorf("an untouched demo account was rewritten (version %d)", version)
+	}
+}
+
+func TestDemoUserIsOnboarded(t *testing.T) {
+	db := demoTestDB(t)
+	DemoUser(db)
+	var at sql.NullString
+	if err := db.QueryRow(`SELECT onboarded_at FROM user_settings`).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	if !at.Valid || at.String == "" {
+		t.Errorf("demo onboarded_at = %v, want set so the demo account is never sent through onboarding", at)
 	}
 }

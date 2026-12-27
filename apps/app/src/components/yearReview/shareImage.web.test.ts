@@ -2,6 +2,8 @@ import {
   canShareImageFiles, prepareCardImage, saveCardImage, shareCardImage, SHARE_HEIGHT, SHARE_WIDTH,
 } from './shareImage.web'
 
+jest.mock('expo-asset', () => ({ Asset: { fromModule: () => ({ uri: 'font.ttf' }) } }))
+
 // The native jest preset has no DOM (jsdom cannot load under it), so the few browser globals the
 // module touches are small fakes: enough to check what is drawn, named, revoked and handed over.
 let urls: string[]
@@ -76,6 +78,17 @@ describe('prepareCardImage', () => {
     const attrs = JSON.parse(markup[0])
     expect(attrs).toMatchObject({ xmlns: 'http://www.w3.org/2000/svg', width: '1080', height: '1920' })
     expect(attrs.style).toBeUndefined()
+  })
+
+  it('carries the fonts its text names inside the picture, and no others', async () => {
+    const g = globalThis as Record<string, unknown>
+    g.XMLSerializer = class { serializeToString() { return '<svg a="1"><text font-family="Outfit_700Bold">x</text></svg>' } }
+    g.FileReader = class { result = 'data:font/ttf;base64,AA'; onload?: () => void; readAsDataURL() { queueMicrotask(() => this.onload?.()) } }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => new Blob(['f']) } as unknown as Response)
+    await prepareCardImage(host(), { kind: 'bars' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(markup[0]).toContain("@font-face{font-family:'Outfit_700Bold';src:url(data:font/ttf;base64,AA)}")
+    expect(markup[0]).not.toContain('PlusJakartaSans')
   })
 
   it('fails when there is no svg to draw', async () => {

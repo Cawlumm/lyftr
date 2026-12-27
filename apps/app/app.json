@@ -27,7 +27,7 @@
       "package": "local.lyftr.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0d1629"
+        "backgroundColor": "#1B2A4A"
       },
       "permissions": [
         "android.permission.CAMERA"
@@ -67,7 +67,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#070d1a"
+          "backgroundColor": "#1B2A4A"
         }
       ],
       "expo-font",

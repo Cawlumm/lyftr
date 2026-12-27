@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" width="160" height="48">
-  <g transform="translate(4, 4)">
-    <path d="M4 16 Q20 25 36 16" fill="none" stroke="#64748b" stroke-width="2.6" stroke-linecap="round"></path>
-    <rect x="3" y="10" width="3" height="18" rx="0.8" fill="#0891b2"></rect>
-    <rect x="6" y="8" width="4" height="22" rx="1" fill="#00b8d9"></rect>
-    <rect x="7.2" y="10.5" width="1.2" height="17" rx="0.5" fill="#7eeeff" opacity="0.55"></rect>
-    <rect x="34" y="10" width="3" height="18" rx="0.8" fill="#0891b2"></rect>
-    <rect x="30" y="8" width="4" height="22" rx="1" fill="#00b8d9"></rect>
-    <rect x="31.6" y="10.5" width="1.2" height="17" rx="0.5" fill="#7eeeff" opacity="0.55"></rect>
-  </g>
-  <text x="52" y="34" font-family="Outfit, 'Plus Jakarta Sans', sans-serif" font-weight="700" font-size="28" letter-spacing="-1" fill="#0f172a">lyftr</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#1B2A4A"/><g transform="translate(-7 -8.6) scale(1.14)"><path d="M16 46 Q50 68 84 46" fill="none" stroke="#EAF7FF" stroke-width="5.5" stroke-linecap="round"/><g fill="#0E93AD"><rect x="18.5" y="34" width="6" height="32" rx="2.6"/><rect x="75.5" y="34" width="6" height="32" rx="2.6"/></g><g fill="#22B8CF"><rect x="25.7" y="29" width="8.2" height="42" rx="2.6"/><rect x="66.1" y="29" width="8.2" height="42" rx="2.6"/></g></g></svg>

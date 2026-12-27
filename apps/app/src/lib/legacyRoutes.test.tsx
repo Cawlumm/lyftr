@@ -99,8 +99,8 @@ describe('redirect routes', () => {
 })
 
 describe('+not-found', () => {
-  const routes = { index: target('HOME'), login: target('LOGIN'), '+not-found': NotFound }
-  it.each([[true, 'HOME'], [false, 'LOGIN']])('signed in = %s goes to %s', async (authed, label) => {
+  const routes = { index: target('HOME'), welcome: target('WELCOME'), '+not-found': NotFound }
+  it.each([[true, 'HOME'], [false, 'WELCOME']])('signed in = %s goes to %s', async (authed, label) => {
     useAuthStore.setState({ isAuthenticated: authed })
     await renderRouter(routes, { initialUrl: '/no/such/page' })
     expect(screen.getByText(label)).toBeTruthy()

@@ -1,0 +1,4 @@
+[
+  { "name": "keep-newest", "action": { "type": "Keep" }, "mostRecentVersions": { "keepCount": 5 } },
+  { "name": "delete-others", "action": { "type": "Delete" }, "condition": { "tagState": "any", "olderThan": "1d" } }
+]

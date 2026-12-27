@@ -18,5 +18,12 @@ export const haptic = {
   commit: fire(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
   /** Saved, finished or logged. */
   success: fire(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+  /** Rest is over: twice, and harder than a tap, for a phone that is not being looked at. */
+  restOver: fire(async () => {
+    const heavy = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
+    await heavy()
+    await new Promise((next) => setTimeout(next, 180))
+    await heavy()
+  }),
   warning: fire(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
 }

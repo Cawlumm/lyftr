@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native'
 import { formatNumber, reviewCounts, useTranslation, type ReviewChoices } from '@lyftr/shared'
-import { AppText, Card, ProportionBar, TOUCH_MIN } from '../ui'
+import { AppText, ProportionBar, TOUCH_MIN } from '../ui'
 import { interactive, PRESS } from '../ui/interaction'
 
 export type ExerciseGroup = 'needs' | 'created' | 'matched'
@@ -20,7 +20,7 @@ export function ImportExerciseSummary({ choices, onJump }: { choices: ReviewChoi
     { group: 'needs', count: counts.needs },
   ]
   return (
-    <Card className="gap-3">
+    <View className="gap-3">
       <ProportionBar segments={items.map((i) => ({ tone: TONE[i.group], amount: i.count }))} />
       <View className="flex-row">
         {items.map((i, idx) => {
@@ -44,6 +44,6 @@ export function ImportExerciseSummary({ choices, onJump }: { choices: ReviewChoi
           )
         })}
       </View>
-    </Card>
+    </View>
   )
 }

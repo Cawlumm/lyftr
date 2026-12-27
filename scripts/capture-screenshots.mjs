@@ -1,31 +1,22 @@
 #!/usr/bin/env node
-// Regenerates docs/screenshots/*.png (the README and landing-page images) from a running
-// Lyftr stack, so a refresh is a command rather than an afternoon.
+// Regenerates docs/media/screens/*.webp (the README's pictures; the website takes the same
+// files) from a running Lyftr stack, so a refresh is a command rather than an afternoon.
 //
-// Needs: a stack serving the web export with /api proxied to a backend started with
-// DEMO_MODE=true (the seeded PPL program, 8 weeks of workouts, weight and food logs), and
-// `npm install` at the repo root (for @playwright/test) plus `site/` (for sharp).
+// Needs: a demo stack (see capture-lib.mjs) serving the web export with /api proxied to the
+// backend, `npm install` at the repo root (for @playwright/test) and in `site/` (for sharp).
 //
 //   node scripts/capture-screenshots.mjs --base http://localhost
-//   node scripts/capture-screenshots.mjs --base http://localhost --only dashboard,food
-//   node scripts/capture-screenshots.mjs --base http://localhost --top-up
+//   node scripts/capture-screenshots.mjs --base http://localhost --only home,food
 //
-// --top-up writes to the account: the demo seed stops three days before the account was
-// created, so on most days "This week" reads 0 sessions. It logs program sessions for
-// the days of the current week before today, from the routine's own targets, and skips
-// any day that already has one. Never point it at an account whose data you care about.
-//
-// Desktop is 1440x900 at 1x, mobile 390x844 at 2x (the README shows them at ~150px and
-// the site resizes them). Everything is light theme except the `-dark` pair. Output is
-// re-encoded losslessly at maximum compression. The short looping videos come from
-// capture-video.mjs, which shares this script's helpers (capture-lib.mjs).
+// It logs one workout per theme and deletes it again. Phone is 390x844 at 2x, desktop
+// 1280x800 at 1.25x, both light and dark. The film comes from capture-video.mjs.
 import { chromium } from '@playwright/test'
 import { createRequire } from 'node:module'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { VIEWPORTS, connect, createApi, newSignedInPage, topUp } from './capture-lib.mjs'
+import { ageWorkout, createApi, hideBanner, newSignedInPage, prepareDemo, workoutStep } from './capture-lib.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sharp = createRequire(resolve(root, 'site/package.json'))('sharp')
@@ -33,114 +24,81 @@ const sharp = createRequire(resolve(root, 'site/package.json'))('sharp')
 const { values: args } = parseArgs({
   options: {
     base: { type: 'string', default: 'http://localhost' },
-    out: { type: 'string', default: resolve(root, 'docs/screenshots') },
+    out: { type: 'string', default: resolve(root, 'docs/media/screens') },
     only: { type: 'string' },
     email: { type: 'string', default: 'demo@lyftr.local' },
     password: { type: 'string', default: 'password123' },
-    'top-up': { type: 'boolean', default: false },
   },
 })
 const BASE = args.base.replace(/\/$/, '')
 const only = args.only ? new Set(args.only.split(',')) : null
 mkdirSync(args.out, { recursive: true })
 
-// ── API helpers (ids for detail routes, and the optional top-up) ──────────────
 const api = createApi(BASE)
-const account = await connect(api, args)
-const { token, program } = account
-if (args['top-up']) await topUp(api, account)
+const { token, program } = await prepareDemo(api, args)
+const squat = program.days.flatMap((d) => d.exercises).find((e) => /squat/i.test(e.exercise?.name ?? ''))
 
-const [latest] = await api('workouts?limit=1', { token })
-const benchLike = program.days.flatMap((d) => d.exercises).find((e) => /bench press/i.test(e.exercise?.name ?? ''))
-const exerciseId = (benchLike ?? program.days[0].exercises[0]).exercise_id
-
-// ── Scenes ────────────────────────────────────────────────────────────────────
-// Each scene starts from a fresh, signed-in context, so a live session or a layout
-// preference never leaks into the next one.
-const startNext = async (page) => {
-  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: /^Start (Push|Pull|Legs)/ }).first().click()
-  await page.waitForURL(/\/workouts\/active/)
+async function shot(page, name, form, theme) {
+  if (only && !only.has(name)) return
+  await page.evaluate(() => document.activeElement?.blur())
+  if (form === 'desktop') await page.mouse.move(2, 2)
+  const file = `${name}-${form}-${theme}.webp`
+  writeFileSync(resolve(args.out, file), await sharp(await page.screenshot()).webp({ quality: 84, effort: 6 }).toBuffer())
+  console.log(`ok   ${file}`)
 }
 
-const scenes = [
-  { name: 'dashboard', path: '/' },
-  { name: 'dashboard', path: '/', theme: 'dark', suffix: '-dark' },
-  {
-    name: 'dashboard-charts',
-    forms: ['desktop'],
-    run: async (page) => {
-      await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
-      await page.mouse.move(840, 450)
-      await page.mouse.wheel(0, 700)
-    },
-  },
-  { name: 'workouts', path: '/workouts' },
-  { name: 'workout-detail', path: `/workouts/${latest.id}` },
-  { name: 'exercise-library', path: '/workouts/exercises' },
-  { name: 'exercise-detail', path: `/workouts/exercise/${exerciseId}` },
-  { name: 'programs', path: '/programs' },
-  { name: 'program-detail', path: `/programs/${program.id}` },
-  { name: 'food', path: '/nutrition' },
-  {
-    name: 'food-trends',
-    run: async (page) => {
-      await page.goto(`${BASE}/nutrition`, { waitUntil: 'networkidle' })
-      await page.getByText('Trends', { exact: true }).click()
-    },
-  },
-  { name: 'weight', path: '/weight' },
-  { name: 'settings', path: '/settings' },
-  {
-    name: 'active-workout',
-    run: async (page) => {
-      await startNext(page)
-      await page.getByRole('button', { name: /^Complete set 1,/ }).first().click()
-    },
-  },
-  { name: 'gym-mode-overview', layout: 'gym', run: startNext },
-  {
-    name: 'gym-mode-exercise',
-    layout: 'gym',
-    run: async (page) => {
-      await startNext(page)
-      await page.getByText('Start Workout', { exact: true }).click()
-      await page.getByText('Begin Exercise', { exact: true }).click()
-    },
-  },
+const PAGES = [
+  ['food', '/nutrition'],
+  ['progress', '/progress'],
+  ['weight', '/weight'],
+  ['program', `/programs/${program.id}`],
+  ['history', '/workouts?tab=history'],
+  ['exercise', `/workouts/exercise/${squat?.exercise_id}`],
+  ['year', '/year-review'],
 ]
 
-const browser = await chromium.launch()
 let failed = 0
-for (const scene of scenes) {
-  if (only && !only.has(scene.name)) continue
-  for (const [form, opts] of Object.entries(VIEWPORTS)) {
-    if (scene.forms && !scene.forms.includes(form)) continue
-    const file = `${scene.name}${scene.suffix ?? ''}-${form}.png`
-    let ctx
+const browser = await chromium.launch()
+for (const theme of ['light', 'dark']) {
+  for (const form of ['phone', 'desktop']) {
+    const { ctx, page, problems } = await newSignedInPage(browser, { base: BASE, form, theme })
     try {
-      const signedIn = await newSignedInPage(browser, {
-        base: BASE, form, theme: scene.theme, layout: scene.layout, email: args.email, password: args.password,
-        contextOptions: { reducedMotion: 'reduce' },
-      })
-      ctx = signedIn.ctx
-      const { page, problems } = signedIn
-      if (scene.run) await scene.run(page)
-      else await page.goto(BASE + scene.path, { waitUntil: 'networkidle' })
-      await page.waitForLoadState('networkidle')
-      // No hover or focus ring left behind by the clicks above.
-      await page.evaluate(() => document.activeElement?.blur())
-      await page.mouse.move(opts.viewport.width / 2, 1)
-      await page.waitForTimeout(1500)
+      await hideBanner(page)
+      await page.waitForTimeout(1800)
+      await shot(page, 'home', form, theme)
+      for (const [name, path] of PAGES) {
+        await page.goto(BASE + path, { waitUntil: 'networkidle' })
+        // History is a segment of Train, not every build takes it from the address.
+        if (name === 'history') await page.getByText('History', { exact: true }).click()
+        await page.waitForTimeout(2000)
+        await shot(page, name, form, theme)
+      }
+      if (form === 'phone') {
+        await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+        await page.getByRole('button', { name: /^Start / }).first().click()
+        await page.waitForURL(/\/workouts\/active/)
+        for (let done = 0; done < 60 && page.url().includes('/workouts/active'); done++) {
+          await workoutStep(page).waitFor()
+          // Two sets in: two plates on the bar, the rest timer running.
+          if (done === 2) {
+            await page.waitForTimeout(1500)
+            await shot(page, 'workout', form, theme)
+          }
+          const last = /^Finish workout/.test(await workoutStep(page).innerText())
+          if (last) await ageWorkout(page)
+          await workoutStep(page).click()
+          await page.waitForTimeout(last ? 4000 : 500)
+        }
+        await shot(page, 'finish', form, theme)
+        const [logged] = await api('workouts?limit=1', { token })
+        await api(`workouts/${logged.id}`, { token, method: 'DELETE' })
+      }
       if (problems.length) throw new Error(problems.join('\n'))
-      const png = await page.screenshot()
-      writeFileSync(resolve(args.out, file), await sharp(png).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer())
-      console.log(`ok   ${file}`)
     } catch (e) {
       failed++
-      console.error(`FAIL ${file}: ${String(e.message ?? e).split('\n')[0]}`)
+      console.error(`FAIL ${form} ${theme}: ${String(e.message ?? e).split('\n').slice(0, 3).join(' | ')}`)
     }
-    await ctx?.close()
+    await ctx.close()
   }
 }
 await browser.close()

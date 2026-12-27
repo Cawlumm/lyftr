@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Makes what the hosted server for phones needs in one Google project. A person signed in to gcloud as
+# the owner of that project runs it. It looks before it makes, so running it again changes nothing.
+#
+#   DRY_RUN=1 ./setup.sh base      print every command and run none
+#   ./setup.sh base                accounts, database, secret, image store, a private service, GitHub's sign-in
+#   ./setup.sh protect             point-in-time recovery and a daily copy (these are never free)
+#   ./setup.sh check               look at what is there and say what is wrong
+#
+# Nothing here opens the service to the public, and no key file is ever made.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=lib.sh
+. "$here/lib.sh"
+
+need PROJECT REGION
+DATABASE=${DATABASE:-(default)}
+accounts
+
+apis() {
+  run gcloud services enable --project="$PROJECT" run.googleapis.com firestore.googleapis.com firebaserules.googleapis.com \
+    secretmanager.googleapis.com artifactregistry.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+}
+
+service_accounts() {
+  local a
+  for a in run deploy; do
+    there gcloud iam service-accounts describe "$SERVICE-$a@$PROJECT.iam.gserviceaccount.com" --project="$PROJECT" ||
+      run gcloud iam service-accounts create "$SERVICE-$a" --project="$PROJECT" --display-name="$SERVICE $a"
+  done
+}
+
+database() {
+  there gcloud firestore databases describe --database="$DATABASE" --project="$PROJECT" ||
+    run gcloud firestore databases create --database="$DATABASE" --project="$PROJECT" --location="$REGION" \
+      --type=firestore-native --delete-protection
+
+  # The one role the server has in the project, and it holds for this database only.
+  run gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$RUN_AS" --role=roles/datastore.user \
+    --condition="title=$SERVICE-$(tr -dc 'a-z0-9-' <<<"$DATABASE"),expression=resource.name==\"projects/$PROJECT/databases/$DATABASE\"" \
+    --format=none
+
+  # A copy put back has its indexes and not its time-to-live rules, so this is run for it too.
+  local group field ttl
+  while read -r group field ttl; do
+    if [[ $ttl == true ]]; then # one after the other: a field takes one change at a time
+      run gcloud firestore indexes fields update "$field" --collection-group="$group" --database="$DATABASE" \
+        --project="$PROJECT" --disable-indexes --quiet
+      run gcloud firestore fields ttls update "$field" --collection-group="$group" --database="$DATABASE" \
+        --project="$PROJECT" --enable-ttl --async --quiet
+    else
+      run gcloud firestore indexes fields update "$field" --collection-group="$group" --database="$DATABASE" \
+        --project="$PROJECT" --disable-indexes --async --quiet
+    fi
+  done < <(jq -r '.fieldOverrides[] | "\(.collectionGroup) \(.fieldPath) \(.ttl // false)"' "$here/../backend/firestore/indexes.json")
+}
+
+# google sends a JSON body to a Google address as whoever is signed in. The token is not an argument,
+# which every program on the machine could read.
+google() { # METHOD URL BODY
+  printf '+ %s %s\n' "$1" "$2"
+  dry || curl -fsS -X "$1" "$2" -H @<(printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)") \
+    -H "x-goog-user-project: $PROJECT" -H 'Content-Type: application/json' --data "$3"
+}
+
+# rules shuts the door that phones and browsers have to a Firestore database. The server does not come
+# through it: it is let in by its role.
+rules() {
+  local api=https://firebaserules.googleapis.com/v1/projects/$PROJECT name=cloud.firestore body made=RULESET release
+  [[ $DATABASE == '(default)' ]] || name=cloud.firestore/$DATABASE
+  body=$(jq -n '{source: {files: [{name: "firestore.rules", content: "rules_version = \"2\";\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} { allow read, write: if false; }\n  }\n}\n"}]}}')
+  if dry; then google POST "$api/rulesets" "$body"; else made=$(google POST "$api/rulesets" "$body" | tail -n +2 | jq -re .name); fi
+  release=$(jq -n --arg n "projects/$PROJECT/releases/$name" --arg r "$made" '{name: $n, rulesetName: $r}')
+  google POST "$api/releases" "$release" >/dev/null 2>&1 ||
+    google PATCH "$api/releases/$name" "$(jq -n --argjson r "$release" '{release: $r}')" >/dev/null
+  echo "+ rules of $name: nobody"
+}
+
+secret() {
+  there gcloud secrets describe "$SECRET" --project="$PROJECT" ||
+    run gcloud secrets create "$SECRET" --project="$PROJECT" --replication-policy=automatic
+  if ! says gcloud secrets versions list "$SECRET" --project="$PROJECT" --limit=1 --format='value(name)'; then
+    echo "+ a new random value for $SECRET, shown to nobody"
+    dry || openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add "$SECRET" --project="$PROJECT" --data-file=-
+  fi
+  run gcloud secrets add-iam-policy-binding "$SECRET" --project="$PROJECT" --member="serviceAccount:$RUN_AS" \
+    --role=roles/secretmanager.secretAccessor --format=none
+}
+
+images() {
+  there gcloud artifacts repositories describe "$REPOSITORY" --location="$REGION" --project="$PROJECT" ||
+    run gcloud artifacts repositories create "$REPOSITORY" --repository-format=docker --location="$REGION" --project="$PROJECT"
+  # The five newest stay, for going back; anything else goes after a day.
+  run gcloud artifacts repositories set-cleanup-policies "$REPOSITORY" --location="$REGION" --project="$PROJECT" \
+    --policy="$here/images.json" --no-dry-run
+}
+
+# The service must exist before anybody can be let in to it alone, so it starts as Google's example page.
+service() {
+  there gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" ||
+    run gcloud run deploy "$SERVICE" --image=us-docker.pkg.dev/cloudrun/container/hello --region="$REGION" \
+      --project="$PROJECT" --service-account="$RUN_AS" --min=0 --max=2 --memory=256Mi --no-allow-unauthenticated --quiet
+}
+
+# github lets one workflow of one repository be the deploy account, for as long as its run lasts. All of it
+# must fit: the repository by its number, the branch main and the environment, which has a person to agree.
+github() {
+  need GITHUB_REPOSITORY_ID
+  local pool=(--project="$PROJECT" --location=global) number=PROJECT_NUMBER
+  there gcloud iam workload-identity-pools describe github "${pool[@]}" ||
+    run gcloud iam workload-identity-pools create github "${pool[@]}" --display-name="GitHub Actions"
+  there gcloud iam workload-identity-pools providers describe "$SERVICE" "${pool[@]}" --workload-identity-pool=github ||
+    run gcloud iam workload-identity-pools providers create-oidc "$SERVICE" "${pool[@]}" --workload-identity-pool=github \
+      --issuer-uri=https://token.actions.githubusercontent.com \
+      --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+      --attribute-condition="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.ref == 'refs/heads/main' && assertion.environment == '$SERVICE'"
+  dry || number=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+  run gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_AS" --project="$PROJECT" --role=roles/iam.workloadIdentityUser \
+    --member="principalSet://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/github/attribute.repository_id/$GITHUB_REPOSITORY_ID" --format=none
+
+  # What the deploy account may do, each on one thing. It cannot open the service to the public: that
+  # takes run.services.setIamPolicy, which none of these have. It never sees the database or the secret.
+  run gcloud iam service-accounts add-iam-policy-binding "$RUN_AS" --project="$PROJECT" \
+    --member="serviceAccount:$DEPLOY_AS" --role=roles/iam.serviceAccountUser --format=none
+  run gcloud artifacts repositories add-iam-policy-binding "$REPOSITORY" --location="$REGION" --project="$PROJECT" \
+    --member="serviceAccount:$DEPLOY_AS" --role=roles/artifactregistry.writer --format=none
+  local role
+  for role in roles/run.developer roles/run.invoker; do
+    run gcloud run services add-iam-policy-binding "$SERVICE" --region="$REGION" --project="$PROJECT" \
+      --member="serviceAccount:$DEPLOY_AS" --role="$role" --format=none
+  done
+}
+
+protect() {
+  run gcloud firestore databases update --database="$DATABASE" --project="$PROJECT" --enable-pitr
+  says gcloud firestore backups schedules list --database="$DATABASE" --project="$PROJECT" --format='value(name)' ||
+    run gcloud firestore backups schedules create --database="$DATABASE" --project="$PROJECT" --recurrence=daily --retention=14d
+}
+
+check() {
+  local bad=0 who role
+  wrong() { echo "WRONG: $*"; bad=1; }
+  [[ $(curl -s -o /dev/null -w '%{http_code}' "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/$DATABASE/documents/people") == 403 ]] ||
+    wrong "the database does not turn a stranger away with 403"
+  ! gcloud run services get-iam-policy "$SERVICE" --region="$REGION" --project="$PROJECT" --format=json | grep -Eq 'allUsers|allAuthenticatedUsers' ||
+    echo "NOTE: the service is open to the public"
+  # Everybody who can reach the database: the server, and the owners of the project.
+  while read -r who role; do
+    [[ $who == "serviceAccount:$RUN_AS" && $role == roles/datastore.user ]] || [[ $role == roles/owner && $who == user:* ]] ||
+      echo "LOOK: $role for $who"
+  done < <(gcloud projects get-iam-policy "$PROJECT" --flatten='bindings[].members' --format='value(bindings.members,bindings.role)')
+  for who in "$RUN_AS" "$DEPLOY_AS"; do
+    ! says gcloud iam service-accounts keys list --iam-account="$who" --project="$PROJECT" --managed-by=user --format='value(name)' ||
+      wrong "$who has a key file"
+  done
+  [[ $bad == 0 ]] && echo "nothing wrong found"
+}
+
+case ${1:-} in
+  base) apis; service_accounts; database; rules; secret; images; service; github ;;
+  database) database; rules ;;
+  protect) protect ;;
+  check) check ;;
+  *) die "usage: setup.sh base|database|protect|check" ;;
+esac

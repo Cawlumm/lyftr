@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
-import { EXERCISE_PAGE_SIZE, exerciseFilterGroups, parseFilters } from '@lyftr/shared'
+import { EXERCISE_PAGE_SIZE, exerciseFilterGroups, parseFilters, todayStr } from '@lyftr/shared'
 import type { Exercise } from '@lyftr/shared'
 
 const mockPush = jest.fn()
@@ -20,16 +20,15 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
 }))
 
-// The badge is another slice's component; the browser only needs to mount it, so a stand-in
-// keeps this test about the browser.
-jest.mock('./CustomBadge', () => {
-  const { Text } = require('react-native')
-  return { CustomBadge: () => <Text>Custom</Text> }
-}, { virtual: true })
+// A phone at its usual text size; jest's own is twice that, where the drawings give way to the names.
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }))
 const mockMy = jest.fn()
 jest.mock('../../hooks/useMyExercises', () => ({ useMyExercises: (...a: unknown[]) => mockMy(...a) }))
 
-import { client } from '../../lib/lyftr'
+let mockInfo: Record<string, boolean> | null = null
+jest.mock('../../lib/lyftr', () => ({ ...jest.requireActual('../../lib/lyftr'), useServerInfo: () => mockInfo }))
+
+import { client, useBests, useSettingsStore } from '../../lib/lyftr'
 import { ExerciseBrowser } from './ExerciseBrowser'
 
 const bench: Exercise = {
@@ -43,7 +42,7 @@ const noMy = { supported: false, items: [] as Exercise[], failed: false, reload:
 const mineOf = (items: Exercise[]) => ({ supported: true, items, failed: false, reload: jest.fn() })
 const custom = (id: number, name: string): Exercise => ({ ...bench, id, name, is_custom: true })
 
-beforeEach(() => { mockMy.mockReturnValue(noMy) })
+beforeEach(() => { mockInfo = null; mockMy.mockReturnValue(noMy); useBests.setState({ bests: null, sync: async () => {} }) })
 afterEach(() => { jest.restoreAllMocks(); mockPush.mockReset(); mockSetParams.mockReset() })
 
 describe('ExerciseBrowser (mobile)', () => {
@@ -75,6 +74,8 @@ describe('ExerciseBrowser (mobile)', () => {
   })
 
   const openFilters = async () => await fireEvent.press(screen.getByRole('button', { name: 'Filters' }))
+  // The chips row has the body parts too; the sheet is drawn after it.
+  const sheetChip = async (name: string) => await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!)
 
   it('sends the sheet filters to the server and resets them', async () => {
     const list = jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench])
@@ -82,15 +83,18 @@ describe('ExerciseBrowser (mobile)', () => {
     await screen.findByText('Bench Press')
     await openFilters()
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Chest', selected: false }))
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ muscle_group: 'chest', page: 1 }))
+    await sheetChip('Chest')
+    await waitFor(() => expect(list).toHaveBeenCalledWith({ muscle_group: 'chest', page: 1 }))
 
     await fireEvent.press(screen.getByText('Dumbbell'))
     await waitFor(() =>
-      expect(list).toHaveBeenLastCalledWith({ muscle_group: 'chest', equipment: 'dumbbell', page: 1 }))
+      expect(list).toHaveBeenCalledWith({ muscle_group: 'chest', equipment: 'dumbbell', page: 1 }))
+    // The button counts what the choice leaves.
+    expect(await screen.findByRole('button', { name: 'Show 1' })).toBeTruthy()
 
+    list.mockClear()
     await fireEvent.press(screen.getByText('Reset'))
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ page: 1 }))
+    await waitFor(() => expect(list).toHaveBeenCalledWith({ page: 1 }))
   })
 
   it('counts the filters on the button and removes one from its chip', async () => {
@@ -98,13 +102,14 @@ describe('ExerciseBrowser (mobile)', () => {
     await renderBrowser()
     await screen.findByText('Bench Press')
     await openFilters()
-    await fireEvent.press(screen.getByRole('button', { name: 'Chest', selected: false }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Barbell', selected: false }))
-    await fireEvent.press(screen.getByText('Done'))
+    await sheetChip('Chest')
+    await sheetChip('Barbell')
+    await fireEvent.press(await screen.findByRole('button', { name: 'Show 1' }))
 
     expect(await screen.findByRole('button', { name: 'Filters, 2 active' })).toBeTruthy()
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove filter: Chest' }))
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ equipment: 'barbell', page: 1 }))
+    // A whole body part is let go from its chip in the row; the rest from their own.
+    await fireEvent.press(screen.getAllByRole('button', { name: 'All' })[0])
+    await waitFor(() => expect(list).toHaveBeenCalledWith({ equipment: 'barbell', page: 1 }))
     expect(screen.getByRole('button', { name: 'Filters, 1 active' })).toBeTruthy()
   })
 
@@ -116,7 +121,7 @@ describe('ExerciseBrowser (mobile)', () => {
     await screen.findByText('Bench Press')
     await fireEvent.changeText(screen.getByPlaceholderText('Search exercises…'), 'curl')
     await fireEvent.press(screen.getByRole('button', { name: 'Filters' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Chest', selected: false }))
+    await sheetChip('Chest')
     expect(mockSetParams).not.toHaveBeenCalled()
   })
 
@@ -128,9 +133,7 @@ describe('ExerciseBrowser (mobile)', () => {
     await screen.findByText('Bench Press')
     await openFilters()
 
-    // Muscles is a long section: it shows six and folds the rest behind "Show N more".
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Show \d+ more$/ })[0])
-    await fireEvent.press(screen.getByText('Calves'))
+    await sheetChip('Core')
 
     expect(await screen.findByText('No exercises match')).toBeTruthy()
     expect(screen.queryByText('The exercise library is still loading')).toBeNull()
@@ -167,7 +170,7 @@ describe('ExerciseBrowser (mobile)', () => {
 
       expect(screen.queryByRole('button', { name: 'Create exercise' })).toBeNull()
       await openFilters()
-      expect(screen.queryByText('Custom only')).toBeNull()
+      expect(screen.queryByText('Only my own exercises')).toBeNull()
     })
 
     it('offers Custom only in the filter sheet only to someone who has a custom exercise', async () => {
@@ -176,14 +179,14 @@ describe('ExerciseBrowser (mobile)', () => {
       const { unmount } = await renderBrowser()
       await screen.findByText('Bench Press')
       await openFilters()
-      expect(screen.queryByText('Custom only')).toBeNull()
+      expect(screen.queryByText('Only my own exercises')).toBeNull()
       await unmount()
 
       mineSplit([custom(7, 'Soleus Slouch')], [])
       await renderBrowser()
       await screen.findByText('Bench Press')
       await openFilters()
-      expect(screen.getByText('Custom only')).toBeTruthy()
+      expect(screen.getByText('Only my own exercises')).toBeTruthy()
     })
 
     it('Custom only pages through mine: true and counts as an active filter', async () => {
@@ -192,10 +195,9 @@ describe('ExerciseBrowser (mobile)', () => {
       await renderBrowser()
       await screen.findByText('Bench Press')
       await openFilters()
-      await fireEvent.press(screen.getByText('Custom only'))
-      await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
+      await fireEvent(screen.getByRole('switch', { name: 'Only my own exercises' }), 'valueChange', true)
 
-      await waitFor(() => expect(list).toHaveBeenLastCalledWith({ mine: true, page: 1 }))
+      await waitFor(() => expect(list).toHaveBeenCalledWith({ mine: true, page: 1 }))
       expect(screen.getByRole('button', { name: 'Filters, 1 active' })).toBeTruthy()
     })
 
@@ -215,7 +217,7 @@ describe('ExerciseBrowser (mobile)', () => {
       await renderBrowser()
 
       expect(await screen.findByText('Soleus Slouch')).toBeTruthy()
-      expect(screen.getByText('Custom')).toBeTruthy()
+      expect(screen.getByText('Yours, Chest, barbell')).toBeTruthy()
       expect(screen.getByText('Your exercises')).toBeTruthy()
       expect(screen.getByText('From the catalog')).toBeTruthy()
       expect(screen.getByText('Bench Press')).toBeTruthy()
@@ -250,6 +252,66 @@ describe('ExerciseBrowser (mobile)', () => {
 
       await fireEvent.press(screen.getByRole('button', { name: 'Create exercise' }))
 
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/workouts/exercise/new', params: { name: 'Soleus' } })
+    })
+  })
+
+  describe('yours first', () => {
+    const day = todayStr()
+    beforeEach(() => {
+      mockInfo = { exercise_yours: true, custom_exercises: true }
+      mockMy.mockReturnValue(mineOf([]))
+      useSettingsStore.setState({ loaded: true, loadFailed: false, fetch: async () => {} })
+      useBests.setState({ bests: [{ exercise_id: 1, name: 'Bench Press', equipment: 'barbell', bodyweight: false, best_set: { weight: 190, reps: 8, day }, heaviest: 190, sets_4: 1, sets_12: 1, sets_52: 1 }] })
+    })
+
+    it('says no weight while the unit is not known', async () => {
+      useSettingsStore.setState({ loaded: false })
+      jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench])
+      await renderBrowser()
+      expect(await screen.findByText('– × 8')).toBeTruthy()
+    })
+
+    it('starts with what you have done, your best and its day on each row', async () => {
+      const list = jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench])
+      await renderBrowser()
+      expect(await screen.findByLabelText('Bench Press, Chest, barbell, your best 190 lb, 8 reps, today')).toBeTruthy()
+      expect(screen.getByText('190 × 8')).toBeTruthy()
+      expect(screen.getByTestId('lift-thing', { includeHiddenElements: true })).toBeTruthy()
+      expect(list.mock.calls[0][0]).toEqual({ yours: true, page: 1 })
+    })
+
+    it('shows the whole list to someone who has done nothing', async () => {
+      const list = jest.spyOn(client.exerciseAPI, 'list').mockImplementation(async (p) => (p?.yours ? [] : [bench]))
+      await renderBrowser()
+      expect(await screen.findByText('Bench Press')).toBeTruthy()
+      expect(list).toHaveBeenLastCalledWith({ page: 1 })
+    })
+
+    it('draws only what is in sight of hundreds of yours that match, under the usual short names', async () => {
+      const many = Array.from({ length: 100 }, (_, i) => ({ ...bench, id: 500 + i, name: `Barbell Lift ${i} - Medium Grip` }))
+      mockMy.mockImplementation((_q: unknown, limit: number) => mineOf(limit === 100 ? many : []))
+      jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([])
+      await render(<ExerciseBrowser initialQuery="lift" />)
+      expect(await screen.findByText('Barbell Lift 0')).toBeTruthy()
+      expect(screen.queryByText(/Medium Grip/)).toBeNull()
+      expect(screen.getAllByText(/^Barbell Lift \d+$/).length).toBeLessThan(30)
+    })
+
+    it('sends a body part as its muscles', async () => {
+      const list = jest.spyOn(client.exerciseAPI, 'list').mockResolvedValue([bench])
+      await renderBrowser()
+      await screen.findByText('Bench Press')
+      await fireEvent.press(screen.getByRole('button', { name: 'Arms' }))
+      await waitFor(() => expect(list).toHaveBeenLastCalledWith({ muscle_group: 'biceps,triceps,forearms', page: 1 }))
+    })
+
+    it('leads a search that finds nothing to making it', async () => {
+      jest.spyOn(client.exerciseAPI, 'list').mockImplementation(async (p) => (p?.q ? [] : [bench]))
+      await renderBrowser()
+      await screen.findByText('Bench Press')
+      await fireEvent.changeText(screen.getByPlaceholderText('Search exercises…'), 'soleus')
+      await fireEvent.press(await screen.findByRole('button', { name: 'Create a custom exercise named Soleus' }))
       expect(mockPush).toHaveBeenCalledWith({ pathname: '/workouts/exercise/new', params: { name: 'Soleus' } })
     })
   })

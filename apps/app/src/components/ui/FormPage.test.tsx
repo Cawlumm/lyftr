@@ -73,13 +73,6 @@ describe('FormPage', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
-  it('gives its fields a Done bar id of its own, not the shared default', async () => {
-    await render(<Page />)
-    const id = screen.getByLabelText('Thing').props.inputAccessoryViewID
-    expect(id).toMatch(/^form-done-/)
-    expect(id).not.toBe('lyftr-keyboard-done')
-  })
-
   it('shows a secondary action beside the primary', async () => {
     const onPress = jest.fn()
     await render(<Page secondary={{ label: 'Cancel', onPress }} />)

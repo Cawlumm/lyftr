@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'fs'
 import path from 'path'
 import { ADMIN_STATE, API_BASE, BASE_URL } from './config'
 import { recordCreatedUser } from './userRegistry'
+import { finishOnboarding } from './onboardingHelpers'
 
 // The first real account on a fresh stack is its admin (users.is_admin), and this probe is that
 // first account, so it doubles as the admin the admin-only specs sign in as. Worker accounts
@@ -49,6 +50,8 @@ export default async function globalSetup(): Promise<void> {
     const auth = (await res.json()).data
     const token = auth.token
     recordCreatedUser(token)
+    // The admin is signed in through the UI by specs that expect the app, not the onboarding gate.
+    await finishOnboarding(api, token)
 
     if (!auth.user?.is_admin) {
       console.warn('[globalSetup] the probe account is not an admin: this stack already held users, so specs that need the admin will fail')

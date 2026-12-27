@@ -32,10 +32,17 @@ const all = files.en
 // `?q=`), plus the first few of every muscle group, so a spec that picks one exercise per
 // group (a11y.spec.ts) still finds every group.
 const TERMS = ['bench press', 'squat', 'deadlift', 'curl', 'row', 'press']
+// The floor moves the starter plan is built from, by slug (backend/stores/starter_templates.go).
+// "No equipment", and skipping every question, build from these alone.
+const FLOOR = [
+  'bodyweight-squat', 'butt-lift-bridge', 'incline-push-up', 'pushups', 'superman',
+  'bodyweight-walking-lunge', 'plank', 'mountain-climbers',
+]
 const PER_GROUP = 3
 const PER_TERM = 4
 const picked = new Map()
 const pick = (e) => picked.size < 100 && picked.set(e.id, e)
+all.filter((e) => FLOOR.includes(e.slug)).forEach(pick)
 for (const group of [...new Set(all.map((e) => e.muscle_group))]) {
   all.filter((e) => e.muscle_group === group).slice(0, PER_GROUP).forEach(pick)
 }

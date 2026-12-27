@@ -16,8 +16,9 @@ A clear description of the bug.
 What should have happened instead.
 
 **Environment**
-- Deployment: Docker / local dev
-- Browser: Chrome / Firefox / Safari / mobile
+- Lyftr version (Settings, under Server):
+- Where: browser on a computer / Android app / iPhone browser
+- Server: Docker / local dev
 - OS: 
 
 **Logs or screenshots**

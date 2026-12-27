@@ -299,3 +299,24 @@ func TestYearReview_onlyOwnUser(t *testing.T) {
 		t.Errorf("records.count = %d, want 0", r.Records.Count)
 	}
 }
+
+// A first year has nothing lifted before it: the jump is measured from the exercise's first
+// workout, or the page says there were new bests and shows none.
+func TestYearReview_biggestJumpInAFirstYear(t *testing.T) {
+	s, conn, uid := yrSetup(t)
+	squat := yrExercise(t, conn, "Squat", "quadriceps")
+	first := yrWorkout(t, conn, uid, "2026-02-02 10:00:00", 0, 600)
+	yrBlock(t, conn, first, squat, yrSet{weight: 200, reps: 3}, yrSet{weight: 100, reps: 10})
+	later := yrWorkout(t, conn, uid, "2026-12-09 23:30:00", 60, 600)
+	yrBlock(t, conn, later, squat, yrSet{weight: 245, reps: 2}, yrSet{weight: 245, reps: 3}, yrSet{weight: 200, reps: 8})
+
+	r := yrGet(t, s, uid, 2026)
+	if r.Records.Count != 1 || len(r.Records.Top) != 1 {
+		t.Fatalf("records = %+v", r.Records)
+	}
+	got := r.Records.Top[0]
+	want := YearRecord{ExerciseID: squat, Name: "Squat", BeforeLbs: 200, BeforeReps: 3, BestLbs: 245, BestReps: 3, BestDay: "2026-12-10", GainLbs: 45}
+	if got != want {
+		t.Errorf("top = %+v, want %+v", got, want)
+	}
+}
