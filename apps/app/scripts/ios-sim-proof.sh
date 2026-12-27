@@ -306,12 +306,14 @@ late_press skip
 # start of Maestro takes a minute or two, and the rest must outlast five of them.
 flow k-alarm-open '- pressKey: home' '- pressKey: home' \
   '- openLink: "lyftr://workouts/active?activity-sample=hour-offer"' "$PAUSE" "$OPEN" "$PAUSE" "$WAIT3" "$(pic 19-app-offers-buzz)"
-# Both buttons by position: a tap by text did not find "Turn on" on the sheet (run 52040486310),
-# though the picture shows it. Where the hierarchy does not name it either, the place it stood
-# in that picture.
+# "Turn on" is looked up by its text in what the screen tells a screen reader. In run 52040486310
+# it was not there, though the picture shows it: the sheet's own frame was one accessibility
+# element and hid everything inside it (SheetFrame.tsx). Not found is a failure of its own;
+# the tap then goes to the place the button had in that picture, so the steps after it still run.
 locate offer
 turn_on="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-offer.json" --text 'Turn on')"
 echo "Turn on at ${turn_on:-201,727 (not in the hierarchy: the place in the picture)}" | tee -a "$OUT/allow.txt"
+[ -n "$turn_on" ] || fail "the offer's 'Turn on' is not in the accessibility hierarchy: a screen reader cannot reach it"
 flow k-alarm-turn-on '- tapOn:' "    point: \"${turn_on:-201,727}\"" "$WAIT3" "$(pic 19-app-asks-to-alert)"
 locate asks
 allow="$(python3 "$HERE/ios-sim-locate.py" "$OUT/hierarchy-asks.json" --text 'Allow')"
@@ -512,6 +514,8 @@ state 09-after-sheet
 
 # Every press as the app's process saw it (WorkoutActivityRemote.press writes two lines a press).
 xcrun simctl spawn "$UDID" log show --last 170m --predicate 'eventMessage CONTAINS "LyftrPress"' 2>/dev/null | cut -c1-300 > "$OUT/press-log.txt" || true
+# Why and when the app's process ended, as the system tells it: a kill for memory, a watchdog, a crash.
+xcrun simctl spawn "$UDID" log show --last 170m --predicate '(process == "runningboardd" OR process == "SpringBoard" OR process == "ReportCrash" OR process == "launchd_sim") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "exited" OR eventMessage CONTAINS[c] "jetsam" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS "8badf00d") AND eventMessage CONTAINS "'"$BUNDLE_ID"'"' 2>/dev/null | cut -c1-400 | tail -n 400 > "$OUT/process-ends.txt" || true
 xcrun simctl spawn "$UDID" log show --last 30m --predicate 'process == "Lyftr" OR process == "WorkoutActivity" OR eventMessage CONTAINS "LyftrWorkoutActivity"' 2>/dev/null | tail -n 600 > "$OUT/device-log.txt" || true
 xcrun simctl shutdown "$UDID" || true
 ls -la "$OUT"
