@@ -20,12 +20,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log"
 	"strconv"
 	"time"
 
 	fs "cloud.google.com/go/firestore"
 	"github.com/Cawlumm/lyftr-backend/accounts"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -34,10 +36,10 @@ import (
 // DB is one Firestore database. Accounts and Sync are its two sides.
 type DB struct{ c *fs.Client }
 
-// Open connects to the project's default database, signed in as the service the program runs as. With
+// Open connects to a database, "(default)" or another, signed in as the service the program runs as. With
 // FIRESTORE_EMULATOR_HOST set it is the emulator there.
-func Open(ctx context.Context, project string) (*DB, error) {
-	c, err := fs.NewClient(ctx, project)
+func Open(ctx context.Context, project, database string) (*DB, error) {
+	c, err := fs.NewClientWithDatabase(ctx, project, database)
 	if err != nil {
 		return nil, err
 	}
@@ -144,6 +146,8 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 	}); err != nil || !there {
 		return err
 	}
+	// After a restore this line is what tells who had left (cloudrun/RUNBOOK.md).
+	log.Printf("deleted account %d", id)
 	for _, q := range []fs.Query{
 		d.c.Collection("sessions").Where("person", "==", id),
 		ref.Collection("parcels").Query,
@@ -199,5 +203,42 @@ func (d *DB) FinishDeletes(ctx context.Context) error {
 			log.Printf("finished deleting account %d", id)
 		}
 		failed = errors.Join(failed, err)
+	}
+}
+
+// Restored makes a database that was put back from a copy fit to be used: the accounts named are deleted
+// again, whose people left after the copy was made, and every log gets a new epoch, so that the phones
+// offer all they hold. It may be run again after a failure.
+func (d *DB) Restored(ctx context.Context, left []int64) (renewed int, err error) {
+	for _, id := range left {
+		if err := d.remove(ctx, id); err != nil {
+			return 0, fmt.Errorf("deleting account %d: %w", id, err)
+		}
+	}
+	it := d.c.Collection("people").Select("sync.epoch").Documents(ctx)
+	defer it.Stop()
+	for {
+		s, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			return renewed, nil
+		}
+		if err != nil {
+			return renewed, err
+		}
+		var p person
+		if err := s.DataTo(&p); err != nil {
+			return renewed, err
+		}
+		if p.Sync.Epoch == "" {
+			continue // never synced, or being deleted
+		}
+		id, err := strconv.ParseInt(s.Ref.ID, 10, 64)
+		if err != nil {
+			return renewed, err
+		}
+		if _, err := (Sync{DB: d}).Renew(ctx, id, p.Sync.Epoch); err != nil && !errors.Is(err, phonesync.ErrNobody) {
+			return renewed, err
+		}
+		renewed++
 	}
 }

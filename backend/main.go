@@ -93,7 +93,10 @@ func dispatchSubcommand(argv []string) int {
 	if run, ok := subcommands[argv[1]]; ok {
 		// They would make an empty SQLite database and report that all went well.
 		if os.Getenv("FIRESTORE_PROJECT") != "" {
-			fmt.Fprintln(os.Stderr, "these commands work on SQLite, and FIRESTORE_PROJECT is set")
+			if argv[1] == "sync-restored" {
+				return restoredFirestore(argv[2:])
+			}
+			fmt.Fprintln(os.Stderr, "this command works on SQLite, and FIRESTORE_PROJECT is set")
 			return 2
 		}
 		return run(argv[2:])

@@ -32,7 +32,7 @@ func open(t *testing.T) *DB {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("NOT TESTED: FIRESTORE_EMULATOR_HOST is not set")
 	}
-	d, err := Open(ctx, "test-"+random(8))
+	d, err := Open(ctx, "test-"+random(8), "(default)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,5 +243,40 @@ func TestAReplaceThatStoppedHalfwayIsDoneAgain(t *testing.T) {
 	var p person
 	if snap, err := d.person(1).Get(ctx); err != nil || snap.DataTo(&p) != nil || p.Sync.Unfinished || p.Sync.Text != 4 || p.Sync.Docs != 1 {
 		t.Fatalf("%+v %v", p.Sync, err)
+	}
+}
+
+// A copy brings back who had left, and its numbers mean nothing to the phones any more.
+func TestADatabasePutBackIsMadeFit(t *testing.T) {
+	d := open(t)
+	a, s := Accounts{d}, Sync{DB: d}
+	var ids []int64
+	for _, email := range []string{"stays@example.com", "left@example.com", "never-synced@example.com"} {
+		u, err := a.Create(ctx, email, "hash", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, u.ID)
+	}
+	for _, id := range ids[:2] {
+		if _, _, err := s.Append(ctx, id, "p", body("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := s.Log(ctx, ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := d.Restored(ctx, []int64{ids[1], 12345}); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	if after, err := s.Log(ctx, ids[0]); err != nil || after.Epoch == before.Epoch || after.Epoch == "" || after.Seq != 1 {
+		t.Fatalf("%+v %v", after, err)
+	}
+	if _, err := a.ByID(ctx, ids[1]); !errors.Is(err, accounts.ErrNone) {
+		t.Fatal("somebody who had left is back:", err)
+	}
+	if log, err := s.Log(ctx, ids[2]); err != nil || log.Epoch != "" {
+		t.Fatalf("%+v %v", log, err)
 	}
 }

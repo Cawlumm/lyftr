@@ -38,8 +38,9 @@
 
 `backend/firestore` is a second side of `accounts.Store` and `phonesync.Store`, for a server that runs on Google. It is only in a program built with `TAGS=firestore sh build.sh`, because its client is larger than the rest of the server, and only used when `FIRESTORE_PROJECT` is set, which needs `PHONES_ONLY=true`. No published image has it.
 
-- **It has not run yet.** It compiles, and the contract tests know it: `FIRESTORE_EMULATOR_HOST=localhost:8085 go test -tags firestore ./accounts ./phonesync ./firestore`. Without the emulator they are skipped and say `NOT TESTED`.
+- `cloudrun/` has what puts it on Google: the scripts, and [a runbook](../../cloudrun/RUNBOOK.md). Nothing about the project itself is in this repository.
+- **It has not run on Google yet.** It compiles, and the contract tests know it: `FIRESTORE_EMULATOR_HOST=localhost:8085 go test -tags firestore ./accounts ./phonesync ./firestore`. Without the emulator they are skipped and say `NOT TESTED`.
 - Its package comment says what lies where. `firestore/indexes.json` must be set on the database, or sessions and limits are never cleared away and every write costs index entries nobody reads.
 - `Replace` and the deletion of an account take several steps. The comments there say what each step protects; do not change their order. A server finishes deletions that stopped halfway when it starts and then every hour.
 - `TRUSTED_PROXIES` must be set, or it does not start: Google's front has an address outside the ranges that are trusted by default, and all people would count as one place.
-- The commands of the program (`reset-password`, `export`, `delete-account`, `sync-restored`) work on SQLite only and refuse to run when `FIRESTORE_PROJECT` is set.
+- The commands of the program (`reset-password`, `export`, `delete-account`) work on SQLite only and refuse to run when `FIRESTORE_PROJECT` is set. `sync-restored` works on both, and on Firestore also deletes again who had left.

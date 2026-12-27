@@ -64,6 +64,8 @@ type Config struct {
 	// FirestoreProject is the Google project whose Firestore holds the accounts, instead of SQLite. Only
 	// with PhonesOnly, and only in a program built with the tag firestore. Unset means SQLite.
 	FirestoreProject string
+	// FirestoreDatabase is the database in it, which has another name after a restore.
+	FirestoreDatabase string
 
 	// Mail is the operator's mail server, for sending a code to somebody who lost their password. Unset
 	// means none, and the reset-password command is the way back in.
@@ -209,7 +211,7 @@ func Load() {
 	if C.PhonesOnly, err = parseSwitch(os.Getenv("PHONES_ONLY")); err != nil {
 		log.Fatalf("PHONES_ONLY: %v", err)
 	}
-	C.FirestoreProject = os.Getenv("FIRESTORE_PROJECT")
+	C.FirestoreProject, C.FirestoreDatabase = os.Getenv("FIRESTORE_PROJECT"), getEnv("FIRESTORE_DATABASE", "(default)")
 	if C.FirestoreProject != "" {
 		if err := checkFirestore(C.PhonesOnly, os.Getenv("TRUSTED_PROXIES")); err != nil {
 			log.Fatal(err)

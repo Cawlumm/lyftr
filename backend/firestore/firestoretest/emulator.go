@@ -33,7 +33,7 @@ func Open(t testing.TB, people ...int64) *firestore.DB {
 			t.Fatal(err)
 		}
 	}
-	d, err := firestore.Open(ctx, project)
+	d, err := firestore.Open(ctx, project, "(default)")
 	if err != nil {
 		t.Fatal(err)
 	}
