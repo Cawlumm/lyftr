@@ -4,7 +4,7 @@ import Login from '../../../app/(auth)/login'
 // Each thing wrong with a sign-in is said under the field it belongs to, as an alert.
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
-jest.mock('expo-router', () => ({ router: { canGoBack: () => false, navigate: jest.fn(), back: jest.fn() }, Link: ({ children }: any) => children }))
+jest.mock('expo-router', () => ({ router: { canGoBack: () => false, navigate: jest.fn(), back: jest.fn() }, Link: ({ children }: any) => children, useFocusEffect: () => {} }))
 jest.mock('../AuthScaffold', () => ({ AuthScaffold: ({ children }: any) => children }))
 jest.mock('./ServerDisclosure', () => ({ useServerFirst: () => false, ServerDisclosure: () => null }))
 let mockError: unknown = null

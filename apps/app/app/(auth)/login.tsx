@@ -9,6 +9,7 @@ import { ServerDisclosure, useServerFirst } from '../../src/components/auth/Serv
 import { DemoButton } from '../../src/components/auth/DemoButton'
 import { apiErrorCode, demoMode, needsOwnServerUrl, registrationOpen, uiMessage, useTranslation, type UiMessage } from '@lyftr/shared'
 import { useAuthStore, useServerInfo, useServerStore } from '../../src/lib/lyftr'
+import { useClearAuthErrorOnFocus } from '../../src/lib/useClearAuthErrorOnFocus'
 import { useTheme } from '../../src/theme/useTheme'
 import { preloadHome } from '../../src/lib/preloadRoutes'
 import { PRIVACY_URL } from '../../src/lib/siteLinks'
@@ -29,6 +30,7 @@ export default function Login() {
   const loading = useAuthStore((s) => s.isLoading || s.isAuthenticated)
   const error = useAuthStore((s) => s.error)
   const clearError = useAuthStore((s) => s.clearError)
+  useClearAuthErrorOnFocus(setLocalError)
   const { colors } = useTheme()
   const serverInfo = useServerInfo()
   const isOpen = registrationOpen(serverInfo)
