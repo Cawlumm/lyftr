@@ -66,6 +66,13 @@ describe('accessibility labels and roles (en)', () => {
     expect(screen.getByRole('button', { name: /show password/i })).toBeTruthy()
   })
 
+  it('PasswordField pads its toggle to a 44x44 box, not a native-only hitSlop', async () => {
+    await render(<PasswordField label="Password" textContentType="password" value="" onChangeText={jest.fn()} />)
+    const toggle = screen.getByRole('button', { name: /show password/i })
+    expect(toggle.props.hitSlop).toBeUndefined()
+    expect(StyleSheet.flatten(toggle.props.style)).toMatchObject({ paddingHorizontal: 13, paddingVertical: 13 })
+  })
+
   it('Button is role=button', async () => {
     await render(<Button title="Save" onPress={jest.fn()} />)
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
