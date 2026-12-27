@@ -2,7 +2,7 @@ import { displayName, emailChanged, nameInitial, onlyLetterCaseChanged } from '.
 
 describe('displayName', () => {
   it('prefers the name the person chose', () => {
-    expect(displayName('Carter', 'cwlumm@gmail.com')).toBe('Carter')
+    expect(displayName('Carter', 'carter@example.com')).toBe('Carter')
   })
 
   it('falls back to the local part of the email when no name is set', () => {

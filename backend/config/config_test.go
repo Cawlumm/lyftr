@@ -193,6 +193,17 @@ func TestJWTSecretWarning(t *testing.T) {
 	}
 }
 
+func TestDBTypeWarning(t *testing.T) {
+	if w := DBTypeWarning("postgres", "./data/lyftr.db"); !strings.Contains(w, `"postgres"`) || !strings.Contains(w, "./data/lyftr.db") {
+		t.Errorf("DBTypeWarning(postgres) = %q, want one naming the value and the SQLite file", w)
+	}
+	for _, v := range []string{"sqlite", "SQLite"} {
+		if w := DBTypeWarning(v, "x.db"); w != "" {
+			t.Errorf("DBTypeWarning(%q) = %q, want none", v, w)
+		}
+	}
+}
+
 func TestValidateAccessOptions(t *testing.T) {
 	const code = "0123456789abcdef"
 	cases := []struct {

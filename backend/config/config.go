@@ -19,9 +19,9 @@ import (
 
 type Config struct {
 	Port       string
-	DBType     string // "sqlite" or "postgres"
+	DBType     string // only SQLite exists; see DBTypeWarning
 	DBPath     string // sqlite only
-	DBHost     string // postgres only
+	DBHost     string // read, never used
 	DBPort     string
 	DBName     string
 	DBUser     string
@@ -176,6 +176,10 @@ func Load() {
 		PrivacyURL: strings.TrimSpace(os.Getenv("PRIVACY_URL")),
 	}
 
+	if w := DBTypeWarning(C.DBType, C.DBPath); w != "" {
+		log.Print(w)
+	}
+
 	C.TrustedProxies = ResolveTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
 	if C.Env == "production" && strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")) == "" {
 		log.Print(UnsetTrustedProxiesNotice)
@@ -305,6 +309,15 @@ func JWTSecretWarning(env, secret string) string {
 		return ""
 	}
 	return fmt.Sprintf("WARNING: JWT_SECRET is %d bytes; use at least %d random bytes (openssl rand -hex 32)", len(secret), MinJWTSecretBytes)
+}
+
+// DBTypeWarning flags a DB_TYPE that asks for something other than SQLite. A warning rather than
+// a refusal: such a server has been keeping its data in SQLite all along, and must go on starting.
+func DBTypeWarning(dbType, dbPath string) string {
+	if strings.EqualFold(dbType, "sqlite") {
+		return ""
+	}
+	return fmt.Sprintf("WARNING: DB_TYPE=%q is not supported. Lyftr stores its data in SQLite only, in %s. Remove DB_TYPE or set it to sqlite.", dbType, dbPath)
 }
 
 // ConsentRequired reports whether registration asks for consent to the terms.

@@ -84,8 +84,8 @@ test.describe('Exercise Detail', () => {
 
   test('the recent workouts open the full list', async ({ page }) => {
     await page.goto(`/workouts/exercise/${exerciseId}`)
-    await expect(page.getByText('Every time', { exact: true })).toBeVisible({ timeout: 5000 })
-    await page.goto(`/workouts/exercise/${exerciseId}/workouts`)
+    await page.getByRole('link', { name: /^See all \d+ workouts?$/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/workouts/exercise/${exerciseId}/workouts$`))
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Workouts with')
   })
 

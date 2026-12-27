@@ -307,8 +307,36 @@ var (
 )
 
 // sentinelPattern matches a sentinel as a whole number in JSON, so a digit run inside a
-// timestamp or an id does not count.
+// timestamp or a longer number does not count.
 var sentinelPattern = regexp.MustCompile(`(^|[^0-9.])(311\.7|7313|413\.1|3131|5431)([^0-9]|$)`)
+
+// randomID matches a uuid and a 32 digit hex id. Neither holds a figure anybody logged, but
+// either can spell a sentinel, so both are blanked before the numbers are read.
+var randomID = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}`)
+
+// A photo id and a custom exercise's uuid are random hex, so now and then one spells a sentinel.
+func TestLeaksReadsNoFigureInARandomID(t *testing.T) {
+	for _, body := range []string{
+		`{"photo_id":"5431ec2d9a0b4c6d8e1f2a3b4c5d6e7f"}`,
+		`{"photo_id":"ab5431cd9a0b4c6d8e1f2a3b4c5d7313"}`,
+		`{"custom_uuid":"9f0c2a1e-3131-4b7a-9c3d-5e6f7a8b9c0d"}`,
+		`{"custom_uuid":"7313ab12-5431-4313-8a1b-0c1d2e3f5431"}`,
+	} {
+		if found := leaks([]byte(body)); len(found) > 0 {
+			t.Errorf("leaks(%s) = %v, want nothing", body, found)
+		}
+	}
+	// What A logs is still found, beside an id too.
+	for body, n := range map[string]string{
+		`{"weight":311.7}`: "311.7", `{"calories":7313}`: "7313", `{"sets":[{"weight":413.1}]}`: "413.1",
+		`{"reps":3131}`: "3131", `{"change":-5431}`: "5431", `{"note":"5431s"}`: "5431", "a,7313,b": "7313",
+		`{"photo_id":"5431ec2d9a0b4c6d8e1f2a3b4c5d6e7f","duration":5431}`: "5431",
+	} {
+		if found := leaks([]byte(body)); len(found) != 1 || found[0] != "number "+n {
+			t.Errorf("leaks(%s) = %v, want number %s", body, found, n)
+		}
+	}
+}
 
 func (a *api) seedTenant(email, marker string, catalog int64, n tenantNumbers) *tenantSeed {
 	a.t.Helper()
@@ -442,7 +470,7 @@ func leaks(body []byte) []string {
 			found = append(found, needle)
 		}
 	}
-	for _, m := range sentinelPattern.FindAllStringSubmatch(string(body), -1) {
+	for _, m := range sentinelPattern.FindAllStringSubmatch(randomID.ReplaceAllString(string(body), "id"), -1) {
 		found = append(found, "number "+m[2])
 	}
 	return found

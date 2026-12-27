@@ -432,13 +432,13 @@ func ParseDuration(s string) (int, bool) {
 		for _, v := range n {
 			total = total*60 + v
 		}
-		return int(math.Round(total)), true
+		return wholeSeconds(total)
 	}
 	if v, err := strconv.ParseFloat(s, 64); err == nil {
-		if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		if v < 0 {
 			return 0, false
 		}
-		return int(math.Round(v)), true
+		return wholeSeconds(v)
 	}
 	total, num, seen := 0.0, "", false
 	for _, r := range s {
@@ -460,7 +460,16 @@ func ParseDuration(s string) (int, bool) {
 	if num != "" || !seen {
 		return 0, false
 	}
-	return int(math.Round(total)), true
+	return wholeSeconds(total)
+}
+
+// wholeSeconds refuses what is not a number or is too big for an int, which would turn negative
+// and pass every upper limit.
+func wholeSeconds(v float64) (int, bool) {
+	if math.IsNaN(v) || v > math.MaxInt32 {
+		return 0, false
+	}
+	return int(math.Round(v)), true
 }
 
 // parseNumber reads a decimal in the file's own notation: a lone comma is a decimal comma.

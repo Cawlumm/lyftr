@@ -151,7 +151,7 @@ one exception: sign-in already ignores case, so nothing needs containing and no 
 
 ## If you forget your password
 
-If you set a mail server (`SMTP_HOST` above), the server can mail a six-digit code that sets a new
+If you set a mail server (`SMTP_HOST` above), the server can mail a ten-character code (letters and digits) that sets a new
 password. It works once and for 15 minutes. No released app has the screen for it yet.
 
 Without a mail server, recovery belongs to whoever has a shell on the server — which, since you
