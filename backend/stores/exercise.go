@@ -122,7 +122,9 @@ const (
 func translationJoin(locale string) (string, []any) {
 	l := NormalizeLocale(locale)
 	if l == defaultLocale {
-		return ` LEFT JOIN exercise_translations tr ON 1 = 0`, nil
+		// An id no row has, looked up by key. A condition that is only false (1 = 0) makes SQLite
+		// read every translation again for each exercise.
+		return ` LEFT JOIN exercise_translations tr ON tr.id = 0`, nil
 	}
 	return ` LEFT JOIN exercise_translations tr ON tr.id = (
 		SELECT t.id FROM exercise_translations t
@@ -182,8 +184,11 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 		args = append(args, f.UserID)
 	} else if f.Yours {
 		// A row the catalog stopped listing stays for whoever has history on it.
-		q = sel + ` WHERE (e.id IN (SELECT we.exercise_id FROM workout_exercises we
-			JOIN workouts w ON w.id = we.workout_id WHERE w.user_id = ?)
+		// What was logged, and when last, is read once for the whole list, not once per exercise.
+		q = sel + ` LEFT JOIN (SELECT we.exercise_id, MAX(substr(w.started_at, 1, 19)) AS last_at
+			FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
+			WHERE w.user_id = ? GROUP BY we.exercise_id) done ON done.exercise_id = e.id
+			WHERE (done.exercise_id IS NOT NULL
 			OR (e.owner_user_id = ? AND e.archived_at IS NULL))
 			AND (e.owner_user_id IS NULL OR (e.owner_user_id = ? AND e.archived_at IS NULL))`
 		args = append(args, f.UserID, f.UserID, f.UserID)
@@ -216,9 +221,7 @@ func (s *ExerciseStore) List(f ExerciseFilter) ([]models.Exercise, error) {
 		order = searchRank + ", " + localizedName + ", e.id"
 		args = append(args, f.Query, f.Query, f.Query)
 	} else if f.Yours && !f.Mine {
-		order = `(SELECT MAX(substr(w.started_at, 1, 19)) FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id
-			WHERE we.exercise_id = e.id AND w.user_id = ?) DESC, ` + order
-		args = append(args, f.UserID)
+		order = `done.last_at DESC, ` + order
 	}
 	q += " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.offset())
