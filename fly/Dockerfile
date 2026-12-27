@@ -39,7 +39,7 @@ COPY backend/ .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH VERSION=$VERSION sh build.sh
 
 # ── Stage 3: Runtime ─────────────────────────────────────────────────────────
-FROM nginx:alpine
+FROM nginx:alpine-slim
 # ca-certificates: needed for Go TLS (exercise seed fetch from GitHub)
 # wget: used in health checks if needed
 RUN apk add --no-cache ca-certificates wget
