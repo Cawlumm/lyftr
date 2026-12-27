@@ -5,7 +5,7 @@ import { difference } from './runner'
 // A rule without a case in both languages drifts, so a case file that only one reads fails here.
 const backend = join(__dirname, '..', '..', '..', '..', '..', 'backend')
 const read = (dir: string, end: string) => readdirSync(dir).filter((f) => f.endsWith(end)).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n')
-const goTests = () => ['stores', 'controllers'].map((pkg) => read(join(backend, pkg), '_test.go')).join('\n')
+const goTests = () => ['stores', 'controllers', 'phonesync'].map((pkg) => read(join(backend, pkg), '_test.go')).join('\n')
 const files = readdirSync(__dirname).filter((f) => f.endsWith('.json'))
 
 it.each(files)('%s names its rule and is run by Go and by Jest', (name) => {
@@ -40,5 +40,5 @@ it.each([
 // This file reads the Go tests, so a change to them alone has to run it.
 it('the app job runs when the Go side of the cases changes', () => {
   const mobile = /\n {12}mobile:\n((?: {14}.*\n)+)/.exec(text('.github/workflows/ci.yml'))?.[1]
-  for (const path of ['stores/**_test.go', 'controllers/**_test.go', 'sharedcases/**']) expect(mobile).toContain(`- 'backend/${path}'`)
+  for (const path of ['stores/**_test.go', 'controllers/**_test.go', 'phonesync/**_test.go', 'sharedcases/**']) expect(mobile).toContain(`- 'backend/${path}'`)
 })

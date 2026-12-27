@@ -3,7 +3,7 @@
 // tests of backend/stores and backend/controllers. Only tests import it. When a rule is carried
 // over, its answers can be written once from Go:
 //
-//	go test ./stores ./controllers -run SharedCases -count=1 -write-cases
+//	go test ./stores ./controllers ./phonesync -run SharedCases -count=1 -write-cases
 //
 // To check them: the same without -write-cases. The JSON lies outside the Go module, so without
 // -count=1 a cached pass is reported after an answer changed.

@@ -18,8 +18,54 @@ export interface Phone {
   /** Removes everything. */
   erase(): Promise<void>
   backup: PhoneBackup
+  /** Keeps this phone in step with the others of an account. */
+  sync: PhoneSync
   backend(hooks: { onHistoryChanged: (workoutId?: number) => void }): Backend
   info: ServerInfo
+}
+
+/** A document as it travels between the phones of one account (phone/syncText.ts). */
+export interface SyncDoc {
+  uid: string
+  kind: string
+  day: string | null
+  at: string | null
+  edited_at: string
+  deleted_at: string | null
+  /** Null on a deleted one. */
+  body: Record<string, any> | null
+}
+export interface SyncRequest { epoch: string; after: number; push?: string; docs?: SyncDoc[] }
+export interface SyncAnswer { epoch: string; seq: number; more: boolean; parcels: SyncDoc[][] }
+/** One request. Null: nothing is new. Rejects as the client does. */
+export type SyncSend = (request: SyncRequest) => Promise<SyncAnswer | null>
+
+/** What keeps a phone from being in step although the server answered. What is here stays here. */
+export type SyncTrouble =
+  | 'lapsed' // the plan has ended: takes, does not store
+  | 'full' // the account has no room
+  | 'clock' // this phone's date is far ahead
+
+export interface SyncState {
+  account: string | null
+  /** When everything here was last known to be on the server, and everything there here. */
+  at: string | null
+  /** Changes made here that no server has. */
+  waiting: number
+  /** Documents the server will not take as they are. */
+  refused: number
+}
+
+export interface SyncResult { changed: Set<string>; trouble: SyncTrouble | null }
+
+export interface PhoneSync {
+  /** Until both sides hold the same. Rejects when the server cannot be asked; what was done stays. */
+  run(account: string, send: SyncSend, onReceived?: (changed: Set<string>) => void): Promise<SyncResult>
+  state(): Promise<SyncState>
+  /** Lets the data here go into another account: nothing of it counts as sent. */
+  forget(): Promise<void>
+  /** After every change made on this phone. Answers how to stop listening. */
+  onEdited(tell: () => void): () => void
 }
 
 /** A backup file as read, before anything is written. */

@@ -8,17 +8,21 @@ Off unless `PHONE_SYNC=true`. While it is off the route is absent and `/info` sa
 
 ## One visit
 
-`{"epoch", "after", "push", "docs"}`. `epoch` and `after` are the `epoch` and `seq` of the last answer, `""` and `0` before the first. `docs` are the changed documents, `push` a random id for this lot. The answer is `204` when nothing is new, or `{"epoch", "seq", "more", "parcels": [[document, …], …]}`. `more` means visit again at once.
+`{"epoch", "after", "push", "docs"}`. `epoch` and `after` are the `epoch` and `seq` of the last answer, `""` and `0` before the first. `docs` are the changed documents, `push` an id for this lot. The answer is `204` when nothing is new, or `{"epoch", "seq", "more", "parcels": [[document, …], …]}`. `more` means visit again at once.
 
 A document is a JSON object with `uid` (up to 64 characters), `edited_at` in the one form `2026-01-02T03:04:05.678Z`, `deleted_at` (null or a moment) and whatever else the phone keeps.
 
 ## What a phone must hold to
 
-`phonesync/phones_test.go` has a phone in a hundred lines that does all of it.
+The app does it in three files of `packages/shared/src/phone/`, each the only home of its rule: `syncText.ts` (how a document is written), `syncMerge.ts` (which of two stands), `sync.ts` (one visit). `cases/syncMerge.json` and `cases/syncPhones.json` are run by Jest against those and by `phonesync/shared_cases_test.go` against the real server; a changed rule changes there first. `phonesync/phones_test.go` has a phone in a hundred lines.
 
-- **The later `edited_at` stands. A deletion is an edit.** In the same moment the larger text of the whole document stands, compared as it was sent, so every phone picks alike. A document received is kept and passed on as the text it came as, never written out again.
+- **The later `edited_at` stands. A deletion is an edit.** In the same moment the larger text of the whole document stands, compared by 16-bit units, so every phone picks alike.
+- **A document has one text.** Keys in order, no spaces, and none of the numbers a phone gives its rows (`id`, `program_id`, `program_day_id`; `removed_with` names uids). Written out again after a phone has kept it, it is the same text; `sync.test.ts` holds that for every kind. A number that only means something on one phone never goes into a document without being taken out in `unnumbered` and given back in `numbered`.
+- **What may exist once** (a weigh-in a day, the settings, a tracking choice, a favourite, an own food): the one that gives way becomes a deletion one millisecond after its own last edit, so every phone writes the same mark. Two exercises of one name both stay, as workouts name them by uid.
+- A phone that joins an account takes the account's settings over its own, whatever the time.
+- Client ids that a received edit or deletion takes away are retired on this phone, so that a save tried again does not bring the row back.
 - A new edit takes a moment later than the one it replaces, also when the clock went back.
-- What was sent stays marked as unsent until an answer comes. Without an answer, send the same lot with the same `push` again. A document edited meanwhile stays marked.
+- What was sent stays marked as unsent until an answer comes. Without an answer, send the same lot with the same `push` again (`push` is made from the lot's text, so a changed lot has another). A document edited meanwhile stays marked.
 - Store `epoch` and `seq` in the same transaction as the documents they came with.
 - **A new `epoch` means the server was put back from a backup:** mark every document unsent and visit again.
 - An unknown kind of document is kept and never dropped; another phone may have a newer app.

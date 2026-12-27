@@ -18,6 +18,7 @@ import { weightApi } from './weight'
 import { workoutCache } from './workoutCache'
 import { workoutApi } from './workouts'
 import { Store, type Reader, type StoreOptions, type Writer } from './store'
+import { phoneSync, syncState } from './sync'
 
 // The phone as the app is given it (backend.ts): the person, and an answer for every call of the
 // client. Each area answers in a file of its own; what none answers yet, or ever, is in NOT_ANSWERED.
@@ -109,7 +110,8 @@ export function createPhone({
   source, catalogue, version, waitMs = CALL_WAIT_MS, fetch: ask = (url, init) => fetch(url, init), ...options
 }: PhoneOptions): Phone {
   let list: readonly CatalogExercise[] | undefined
-  const store = new Store(source, options)
+  const edited = new Set<() => void>()
+  const store = new Store(source, { ...options, onEdited: () => edited.forEach((tell) => tell()) })
   const now = options.now ?? (() => new Date())
 
   // When the person was made; null when nobody was. Documents with nobody are a damaged database,
@@ -212,6 +214,8 @@ export function createPhone({
         return at && age(at) >= 0 ? at : null
       }
       const later = await past('backup_later_at')
+      const { at: inStep } = await syncState(tx)
+      if (inStep && Math.abs(age(inStep)) < QUIET_MS) return false
       const last = await past('last_backup_at')
       if ((later && age(later) < QUIET_MS) || (last && age(last) < QUIET_MS)) return false
       const since = (await workouts.all(tx)).filter((d) => !last || d.edited_at > last)
@@ -264,7 +268,30 @@ export function createPhone({
     },
   }
 
+  // Refused with nobody here, as every call: an answer that lands after "delete everything" must not
+  // begin a new database.
+  const sync = phoneSync({
+    read: (task) => slow.read(async (tx) => { await present(tx); return task(tx) }),
+    write: async (task) => {
+      let touched = false
+      try {
+        return await slow.write(async (tx) => {
+          await present(tx)
+          return task({
+            ...tx,
+            place: (...args) => { touched = true; workouts.drop(); return tx.place(...args) },
+            refit: (...args) => { touched = true; workouts.drop(); return tx.refit(...args) },
+          })
+        })
+      } finally {
+        // Again, so that nothing read on the way outlives a write that is rolled back.
+        if (touched) workouts.drop()
+      }
+    },
+  }, now)
+
   return {
+    sync: { ...sync, onEdited: (tell) => { edited.add(tell); return () => { edited.delete(tell) } } },
     info: { name: 'Lyftr', version, ...flags },
     backup,
 

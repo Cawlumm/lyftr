@@ -1,0 +1,452 @@
+import type { SyncDoc } from '../backend'
+import { createPhone } from './client'
+import type { SqlSource } from './driver'
+import { Store } from './store'
+import { bytesOf, ordered, textOf, toSync } from './syncText'
+import { catalogue } from './testing/catalogue'
+import { nodeSource } from './testing/nodeDriver'
+import { syncServer } from './testing/syncServer'
+import { tempDir } from './testing/temp'
+
+// Whole phones, through the calls the screens make, against a server that only keeps.
+const temp = tempDir()
+let made = 0
+const clock = { at: Date.parse('2026-03-04T05:06:07.000Z') }
+beforeEach(() => { clock.at = Date.parse('2026-03-04T05:06:07.000Z') })
+
+const phoneAt = async (path = temp(`p${++made}.db`), wrap: (s: SqlSource) => SqlSource = (s) => s) => {
+  const phone = createPhone({ source: wrap(nodeSource(path)), catalogue: () => catalogue, version: '1', now: () => new Date(clock.at) })
+  await phone.start()
+  const docs = async (): Promise<SyncDoc[]> => {
+    const store = new Store(nodeSource(path))
+    const all = (await store.read((tx) => tx.every())).map(toSync)
+    await store.close()
+    return all.sort((a, b) => (a.uid < b.uid ? -1 : 1))
+  }
+  return { path, phone, sync: phone.sync, api: phone.backend({ onHistoryChanged: () => {} }), docs }
+}
+type Phone = Awaited<ReturnType<typeof phoneAt>>
+type Server = ReturnType<typeof syncServer>
+
+const visit = (p: Phone, server: Server, account = 'me') => { clock.at += 1000; return p.sync.run(account, server.send) }
+const same = async (...phones: Phone[]) => {
+  const [first, ...rest] = await Promise.all(phones.map((p) => p.docs()))
+  for (const docs of rest) expect(docs).toEqual(first)
+  return first
+}
+const tick = () => { clock.at += 60_000 }
+
+const push = {
+  name: 'Push', days: [{ name: 'A', is_rest_day: false, exercises: [
+    { exercise_id: 2, superset_group: 1, sets: [{ set_number: 1, target_reps: 8, target_weight: 50 }] },
+    { exercise_id: 3, superset_group: 1, sets: [{ set_number: 1, target_reps: 8, target_weight: 20 }] },
+  ] }],
+}
+const workout = (more: object = {}) => ({
+  name: 'Monday', started_at: '2026-03-04T04:00:00.000Z', duration: 60,
+  exercises: [{ exercise_id: 2, sets: [{ set_number: 1, reps: 8, weight: 50 }, { set_number: 2, reps: 7, weight: 50 }] }], ...more,
+}) as any
+
+/** A little of everything a person can make. */
+async function filled(p: Phone) {
+  await p.api.userAPI.updateSettings({ weight_unit: 'kg', display_name: 'Sam', onboarding_done: true })
+  const mine = await p.api.exerciseAPI.create({ name: 'Wall Sit', muscle_group: 'quadriceps', equipment: 'body-only', category: 'strength', tracking_type: 'time' })
+  await p.api.exerciseAPI.setTrackingType(1, 'reps')
+  const program = await p.api.programAPI.create(push as any)
+  await p.api.programAPI.removeExercise(program.id, program.days![0].id!, program.days![0].exercises![1].id!)
+  await p.api.workoutAPI.create(workout({ program_id: program.id, program_day_id: program.days![0].id }))
+  await p.api.workoutAPI.create(workout({ name: 'Mine', started_at: '2026-03-03T04:00:00.000Z', exercises: [{ exercise_id: mine.id, sets: [{ set_number: 1, duration: 60 }] }] }))
+  await p.api.weightAPI.log({ weight: 180 })
+  await p.api.foodAPI.log({ name: 'Rice', calories: 200, protein: 4, carbs: 44, fat: 1, meal: 'lunch', servings: 1 } as any)
+  await p.api.savedFoodsAPI.create({ name: 'Toast "é" <b>', calories: 80 } as any)
+  return program
+}
+
+it('a new phone gets everything, with numbers of its own and its links', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await filled(a)
+  await visit(a, server)
+  const b = await phoneAt()
+  // So that no number is the same by luck.
+  for (let i = 0; i < 40; i++) await b.api.weightAPI.log({ weight: 100 + i })
+  const [log] = await b.api.weightAPI.list()
+  await b.api.weightAPI.delete(log.id)
+  await visit(b, server)
+  await visit(a, server)
+  await same(a, b)
+
+  const [program] = await b.api.programAPI.list()
+  const [theirs] = await a.api.programAPI.list()
+  expect(program.id).not.toBe(theirs.id)
+  expect(program.days![0].exercises).toHaveLength(1)
+  const done = (await b.api.workoutAPI.summaries()).find((w) => w.name === 'Monday')!
+  expect(done).toMatchObject({ program_id: program.id, program_day_id: program.days![0].id })
+  expect((await b.api.workoutAPI.list()).map((w) => w.exercises![0].exercise!.name)).toContain('Wall Sit')
+  expect(await b.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'kg', display_name: 'Sam', onboarded_at: expect.any(String) })
+  // What was removed on one can be put back on the other, with all that went with it.
+  const removed = (await b.docs()).find((d) => d.kind === 'program')!.body!.days[0].removed[0]
+  expect(removed).toMatchObject({ uid: expect.any(String), sets: [{ target_reps: 8 }] })
+  expect(removed).not.toHaveProperty('id')
+})
+
+it('what travels names no number of a phone, and is the same text again after a phone has kept it', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await filled(a)
+  await visit(a, server)
+  const b = await phoneAt()
+  await visit(b, server)
+  const sent = server.requests.flatMap((r) => r.docs ?? [])
+  const kept = new Map((await b.docs()).map((d) => [d.uid, textOf(d)]))
+  for (const doc of sent) {
+    if (doc.kind !== 'settings') expect(JSON.stringify(doc)).not.toMatch(/"(id|program_id|program_day_id)":/)
+    expect(kept.get(doc.uid)).toBe(ordered(doc))
+  }
+  expect((await b.sync.state()).waiting).toBe(0)
+})
+
+it('a program that comes after its workout is linked when it comes, and lets go when it is deleted', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  const program = await filled(a)
+  await visit(a, server)
+  server.page = 1
+  const parcel = server.requests.flatMap((r) => r.docs ?? [])
+  const split = syncServer()
+  split.page = 1
+  for (const kind of ['workout', 'program']) {
+    await split.send({ epoch: '', after: 0, push: kind, docs: parcel.filter((d) => d.kind === kind) })
+  }
+  const b = await phoneAt()
+  await visit(b, split)
+  const [mine] = await b.api.programAPI.list()
+  const day = async (p: Phone) => (await p.api.workoutAPI.summaries()).find((w) => w.name === 'Monday')!
+  expect((await day(b)).program_id).toBe(mine.id)
+
+  const c = await phoneAt()
+  await visit(c, server)
+  tick()
+  await a.api.programAPI.delete(program.id)
+  await visit(a, server)
+  await visit(c, server)
+  expect(await c.api.programAPI.list()).toEqual([])
+  expect((await day(c)).program_id).toBeFalsy()
+  await same(a, c)
+})
+
+it("a new phone takes the account's settings over the answers it was started with", async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await a.api.userAPI.updateSettings({ weight_unit: 'kg', display_name: 'Sam', onboarding_done: true })
+  await visit(a, server)
+  tick()
+  const b = await phoneAt()
+  await b.api.userAPI.updateSettings({ weight_unit: 'lbs', onboarding_done: true })
+  await visit(b, server)
+  await visit(a, server)
+  for (const p of [a, b]) expect(await p.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'kg', display_name: 'Sam' })
+  // In step from then on: the later change stands, whoever makes it.
+  tick()
+  await b.api.userAPI.updateSettings({ weight_unit: 'lbs' })
+  await visit(b, server)
+  await visit(a, server)
+  expect(await a.api.userAPI.getSettings()).toMatchObject({ weight_unit: 'lbs', display_name: 'Sam' })
+  await same(a, b)
+})
+
+it('an edit takes a later moment than what it replaces, also when the clock went back', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  const log = await a.api.weightAPI.log({ weight: 180 })
+  await visit(a, server)
+  await visit(b, server)
+  clock.at -= 3_600_000
+  await b.api.weightAPI.update((await b.api.weightAPI.list())[0].id, { weight: 181, logged_on: log.logged_on } as any)
+  await visit(b, server)
+  await visit(a, server)
+  expect((await a.api.weightAPI.list())[0].weight).toBe(181)
+  await a.api.weightAPI.delete(log.id)
+  await visit(a, server)
+  await visit(b, server)
+  expect(await b.api.weightAPI.list()).toEqual([])
+  await same(a, b)
+})
+
+it('what another phone deleted does not come back from a save tried again here', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  const entry = { weight: 180, client_id: '11111111-1111-4111-8111-111111111111' }
+  await a.api.weightAPI.log(entry)
+  const made = await a.api.workoutAPI.create(workout({ client_id: '22222222-2222-4222-8222-222222222222' }))
+  await visit(a, server)
+  await visit(b, server)
+  tick()
+  await b.api.weightAPI.delete((await b.api.weightAPI.list())[0].id)
+  await b.api.workoutAPI.delete((await b.api.workoutAPI.summaries())[0].id)
+  await visit(b, server)
+  await visit(a, server)
+  await expect(a.api.weightAPI.log(entry)).rejects.toMatchObject({ response: { status: 410 } })
+  await expect(a.api.workoutAPI.create(workout({ client_id: '22222222-2222-4222-8222-222222222222' }))).rejects.toMatchObject({ response: { status: 410 } })
+  expect(made.id).toBeTruthy()
+})
+
+it('killed halfway: nothing of the answer stays, and the next visit brings all of it', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await filled(a)
+  await visit(a, server)
+  let statements = 0
+  let dieAt = Infinity
+  const path = temp('killed.db')
+  const b = await phoneAt(path, (source) => ({
+    ...source,
+    open: async () => {
+      const db = await source.open()
+      return { ...db, run: async (sql, params) => { if (++statements > dieAt) throw new Error('killed'); return db.run(sql, params) } }
+    },
+  }))
+  const before = await b.docs()
+  let kills = 0
+  for (;;) {
+    dieAt = statements + kills
+    const whole = await visit(b, server).then(() => true, () => false)
+    dieAt = Infinity
+    if (whole) break
+    kills++
+    expect(await b.docs()).toEqual(before)
+    expect((await b.sync.state()).at).toBeNull()
+  }
+  expect(kills).toBeGreaterThan(8)
+  await same(a, b)
+})
+
+it('an answer that never came: the same lot is sent under the same id, a changed one under another', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await visit(a, server)
+  await a.api.weightAPI.log({ weight: 180 })
+  const lose = async () => { await a.sync.run('me', async (r) => { await server.send(r); throw new Error('no signal') }).catch(() => {}) }
+  await lose()
+  await lose()
+  tick()
+  await a.api.weightAPI.update((await a.api.weightAPI.list())[0].id, { weight: 181 } as any)
+  await visit(a, server)
+  const ids = server.requests.filter((r) => r.push).map((r) => r.push)
+  expect(ids[0]).toBe(ids[1])
+  expect(ids[2]).not.toBe(ids[0])
+  expect((await a.sync.state()).waiting).toBe(0)
+})
+
+it('an edit made while the request is on its way stays to be sent', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  const log = await a.api.weightAPI.log({ weight: 180 })
+  await visit(a, server)
+  tick()
+  await a.api.weightAPI.update(log.id, { weight: 181 } as any)
+  let first = true
+  await a.sync.run('me', async (r) => {
+    const answer = await server.send(r)
+    if (first) { first = false; tick(); await a.api.weightAPI.update(log.id, { weight: 182 } as any) }
+    return answer
+  })
+  await visit(b, server)
+  expect((await b.api.weightAPI.list())[0].weight).toBe(182)
+})
+
+it('a long history goes in lots a server takes, and one document it never takes does not hold up the rest', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  const sets = Array.from({ length: 30 }, (_, i) => ({ set_number: i + 1, reps: 8, weight: 50 }))
+  for (let i = 0; i < 250; i++) {
+    await a.api.workoutAPI.create(workout({ name: `${i} ü`, started_at: new Date(Date.UTC(2025, 0, 1) + i * 86_400_000).toISOString(), exercises: [{ exercise_id: 2, sets }] }))
+  }
+  const store = new Store(nodeSource(a.path))
+  await store.write((tx) => tx.put({ kind: 'food', uid: 'huge', body: { name: 'é'.repeat(70_000) } }))
+  await store.write((tx) => tx.put({ kind: 'food', uid: 'odd', body: { name: 'odd' } }))
+  await store.close()
+  server.before = (r) => { if (r.docs?.some((d) => d.uid === 'odd')) throw server.refuse(400, 'SYNC_DOCUMENT_INVALID', { uid: 'odd' }) }
+  await visit(a, server)
+  const lots = server.requests.filter((r) => r.docs).map((r) => bytesOf(JSON.stringify(r)))
+  expect(lots.length).toBeGreaterThan(1)
+  expect(Math.max(...lots)).toBeLessThan(900 * 1024)
+  expect(await a.sync.state()).toMatchObject({ waiting: 0, refused: 2, at: expect.any(String) })
+  const b = await phoneAt()
+  server.page = 1
+  await visit(b, server)
+  expect(await b.api.workoutAPI.summaries({ limit: 400 })).toHaveLength(250)
+})
+
+it('counts bytes as they are sent', () => {
+  for (const text of ['abc', 'é', '～', '😀', 'a😀é～']) expect(bytesOf(text)).toBe(Buffer.byteLength(text))
+})
+
+it.each([
+  ['the plan has ended', 402, 'SUBSCRIPTION_REQUIRED', 'lapsed'],
+  ['the account is full', 413, 'SYNC_ACCOUNT_FULL', 'full'],
+])('%s: keeps what is here, says so, and still takes', async (_name, status, code, trouble) => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await visit(a, server)
+  await b.api.weightAPI.log({ weight: 170, logged_on: '2026-03-01', logged_at: '2026-03-01T10:00:00.000Z' } as any)
+  await visit(b, server)
+  await a.api.weightAPI.log({ weight: 180 })
+  server.before = (r) => { if (r.docs) throw server.refuse(status, code) }
+  expect((await visit(a, server)).trouble).toBe(trouble)
+  expect(await a.api.weightAPI.list()).toHaveLength(2)
+  expect((await a.sync.state()).waiting).toBe(1)
+  server.before = null
+  expect((await visit(a, server)).trouble).toBeNull()
+  await visit(b, server)
+  expect(await b.api.weightAPI.list()).toHaveLength(2)
+})
+
+it('a date far ahead: nothing is lost, and what was logged then is dated anew once it is put right', async () => {
+  const server = syncServer()
+  const real = clock.at
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await visit(a, server)
+  server.before = (r) => {
+    const ahead = r.docs?.find((d) => Date.parse(d.edited_at) > real + 48 * 3_600_000)
+    if (ahead) throw server.refuse(400, 'SYNC_CLOCK_AHEAD', { uid: ahead.uid })
+  }
+  clock.at = real + 400 * 86_400_000
+  await a.api.weightAPI.log({ weight: 180 })
+  expect((await visit(a, server)).trouble).toBe('clock')
+  expect((await a.sync.state()).waiting).toBe(1)
+  clock.at = real + 60_000
+  expect((await visit(a, server)).trouble).toBeNull()
+  await visit(b, server)
+  expect((await b.api.weightAPI.list())[0].weight).toBe(180)
+  await same(a, b)
+})
+
+it("never mixes two accounts, unless the person says the data is this account's now", async () => {
+  const [mine, theirs] = [syncServer(), syncServer()]
+  const a = await phoneAt()
+  await a.api.weightAPI.log({ weight: 180 })
+  await visit(a, mine)
+  await expect(visit(a, theirs, 'someone else')).rejects.toMatchObject({ name: 'OtherAccountError' })
+  expect(theirs.requests).toEqual([])
+  await a.sync.forget()
+  await visit(a, theirs, 'someone else')
+  const b = await phoneAt()
+  await visit(b, theirs, 'someone else')
+  expect(await b.api.weightAPI.list()).toHaveLength(1)
+})
+
+it('no signal: rejects as it came, and says since when it waits', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await visit(a, server)
+  const { at } = await a.sync.state()
+  await a.api.weightAPI.log({ weight: 180 })
+  const lost = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
+  await expect(a.sync.run('me', async () => { throw lost })).rejects.toBe(lost)
+  expect(await a.sync.state()).toEqual({ account: 'me', at, waiting: 1, refused: 0 })
+})
+
+it('an answer that lands after "delete everything" begins no new database', async () => {
+  const server = syncServer()
+  const a = await phoneAt()
+  await a.api.weightAPI.log({ weight: 180 })
+  await visit(a, server)
+  await expect(a.sync.run('me', async (r) => { const answer = await server.send({ ...r, after: 0, epoch: '' }); await a.phone.erase(); return answer }))
+    .rejects.toMatchObject({ response: { status: 401 } })
+  expect(await a.phone.find()).toBeNull()
+})
+
+it('an entry that cannot be read is passed over and the rest is taken', async () => {
+  const quiet = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  const server = syncServer()
+  const doc = (uid: string, kind: string, body: any) => ({ uid, kind, day: null, at: null, edited_at: '2026-03-01T00:00:00.000Z', deleted_at: null, body })
+  await server.send({ epoch: '', after: 0, push: '1', docs: [doc('a', 'workout', { name: 'no exercises' }), doc('b', 'program', { days: 7 }), doc('c', 'food', null), null as any, doc('d', 'favourite', { name: 'Rice' })] })
+  const a = await phoneAt()
+  await visit(a, server)
+  expect((await a.docs()).map((d) => d.uid)).toEqual(['d'])
+  expect(quiet).toHaveBeenCalledTimes(4)
+  quiet.mockRestore()
+})
+
+it('a backup file loaded on one phone reaches the other, brought-back rows too', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await filled(a)
+  await visit(a, server)
+  await visit(b, server)
+  const file = await a.phone.backup.write()
+  tick()
+  await a.api.workoutAPI.delete((await a.api.workoutAPI.summaries())[0].id)
+  await visit(a, server)
+  await visit(b, server)
+  expect(await b.api.workoutAPI.summaries()).toHaveLength(1)
+  tick()
+  await a.phone.backup.load(await a.phone.backup.read(file), { bringBackDeleted: true })
+  await visit(a, server)
+  await visit(b, server)
+  expect(await b.api.workoutAPI.summaries()).toHaveLength(2)
+  await same(a, b)
+})
+
+it('tells of an edit here, not of what came', async () => {
+  const server = syncServer()
+  const [a, b] = [await phoneAt(), await phoneAt()]
+  await a.api.weightAPI.log({ weight: 180 })
+  await visit(a, server)
+  const told = jest.fn()
+  const stop = b.sync.onEdited(told)
+  await visit(b, server)
+  expect(told).not.toHaveBeenCalled()
+  await b.api.weightAPI.log({ weight: 181, logged_on: '2026-03-01', logged_at: '2026-03-01T10:00:00.000Z' } as any)
+  expect(told).toHaveBeenCalledTimes(1)
+  stop()
+  await b.api.userAPI.updateSettings({ weight_unit: 'kg' })
+  expect(told).toHaveBeenCalledTimes(1)
+})
+
+// Three phones doing what people do, in an order nobody chose. SOAK=200 runs more of them.
+const seeds = Array.from({ length: Number(process.env.SOAK ?? 3) }, (_, i) => i + 1)
+it.each(seeds)('three phones end alike: %s', async (seed) => {
+  let state = seed * 7919
+  const random = (n: number) => { state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff; return Math.floor((state / 0x7fffffff) * n) % n }
+  const server = syncServer()
+  const here = [await phoneAt(), await phoneAt(), await phoneAt()]
+  let restore = server.save()
+  const pick = <T>(list: T[]): T | undefined => list[random(list.length || 1)]
+  for (let n = 0; n < 120; n++) {
+    const p = here[random(3)]
+    // Phones do not agree on the time.
+    clock.at += random(120_000) - 30_000
+    const day = `2026-03-0${1 + random(4)}`
+    const ops = [
+      () => p.api.weightAPI.log({ weight: 100 + n, logged_on: day, logged_at: `${day}T10:00:00.000Z` } as any),
+      async () => { const w = pick(await p.api.weightAPI.list()); if (w) await p.api.weightAPI.delete(w.id) },
+      async () => { const w = pick(await p.api.weightAPI.list()); if (w) await p.api.weightAPI.update(w.id, { weight: n + 1, logged_on: day, logged_at: `${day}T11:00:00.000Z` } as any) },
+      async () => {
+        const program = pick(await p.api.programAPI.list())
+        await p.api.workoutAPI.create(workout({ name: `w${n}`, ...(program && { program_id: program.id, program_day_id: program.days![0]?.id }) }))
+      },
+      async () => { const w = pick(await p.api.workoutAPI.summaries()); if (w) await p.api.workoutAPI.delete(w.id) },
+      async () => { const w = pick(await p.api.workoutAPI.summaries()); if (w) await p.api.workoutAPI.updateInfo(w.id, { name: `r${n}` }) },
+      () => p.api.programAPI.create({ ...push, name: `p${n}` } as any),
+      async () => { const g = pick(await p.api.programAPI.list()); const day = g?.days![0]; const row = day?.exercises![0]; if (g && row) await p.api.programAPI.removeExercise(g.id, day!.id!, row.id!) },
+      async () => { const g = pick(await p.api.programAPI.list()); if (g) await p.api.programAPI.delete(g.id) },
+      () => p.api.savedFoodsAPI.create({ name: `f${random(3)}`, calories: n } as any),
+      () => p.api.userAPI.updateSettings({ days_per_week: 1 + random(6) }),
+      () => visit(p, server), () => visit(p, server), () => visit(p, server),
+      () => p.sync.run('me', async (r) => { await server.send(r); throw new Error('no signal') }).catch(() => {}),
+      async () => { if (random(3) === 0) restore = server.save() },
+      async () => { if (random(4) === 0) { restore(); server.restored() } },
+    ]
+    server.page = 1 + random(5)
+    await ops[random(ops.length)]()
+  }
+  // What a restore took away is offered again once a phone has noticed, and then goes round.
+  for (let i = 0; i < 3; i++) for (const p of here) await visit(p, server)
+  const docs = await same(...here)
+  expect(docs.filter((d) => d.kind === 'settings' && !d.deleted_at).length).toBeLessThanOrEqual(1)
+  const days = docs.filter((d) => d.kind === 'weight' && !d.deleted_at).map((d) => d.day)
+  expect(new Set(days).size).toBe(days.length)
+  for (const p of here) expect(await p.sync.state()).toMatchObject({ waiting: 0, refused: 0 })
+})

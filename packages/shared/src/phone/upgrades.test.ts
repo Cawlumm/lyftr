@@ -61,7 +61,20 @@ it('upgrades a file step by step, and keeps a copy of how it was', async () => {
   expect(await store.read((tx) => tx.list('weight'))).toHaveLength(1)
   await store.close()
   expect(await versionOf(path)).toBe(STEPS.length + 1)
-  expect(await versionOf(`${path}.before-upgrade`)).toBe(STEPS.length)
+  expect(await versionOf(`${path}.before-upgrade`)).toBe(1)
+})
+
+it('version 2: nothing has been sent, and every moment is in the one form', async () => {
+  const path = version1()
+  const db = await nodeSource(path).open()
+  await db.run("UPDATE docs SET edited_at = '2026-01-02T03:04:05Z' WHERE kind = 'weight'")
+  await db.run("UPDATE docs SET deleted_at = '2026-01-02T03:04:05.123456Z', edited_at = 'never' WHERE kind = 'food'")
+  await db.close()
+  const store = new Store(nodeSource(path))
+  expect(await store.read((tx) => tx.unsent(10))).toMatchObject([
+    { kind: 'weight', edited_at: '2026-01-02T03:04:05.000Z' },
+    { kind: 'food', edited_at: 'never', deleted_at: '2026-01-02T03:04:05.123Z' },
+  ])
 })
 
 it('copies nothing for a new file', async () => {
@@ -79,8 +92,8 @@ it('a step that fails leaves the file whole, the earlier steps of the same upgra
   // Again, as "Try again" does: the same answer, and still nothing changed.
   expect((await failure(store.write(async (tx) => tx.setMeta('in_use', '0')))).reason).toBe('upgrade')
   expect(readFileSync(path).equals(before)).toBe(true)
-  // The version of the app before it still opens the file.
-  expect(await new Store(nodeSource(path)).read((tx) => tx.meta('in_use'))).toBe('1')
+  // The version of the app that wrote it still opens the file.
+  expect(await new Store(nodeSource(path), { steps: STEPS.slice(0, 1) }).read((tx) => tx.meta('in_use'))).toBe('1')
 })
 
 it('does not upgrade without the copy', async () => {
@@ -88,7 +101,7 @@ it('does not upgrade without the copy', async () => {
   const source = nodeSource(path)
   const store = new Store({ ...source, open: async () => ({ ...(await source.open()), backup: async () => { throw new Error('disk full') } }) }, { steps: [...STEPS, column] })
   expect((await failure(store.read(async () => null))).reason).toBe('upgrade')
-  expect(await versionOf(path)).toBe(STEPS.length)
+  expect(await versionOf(path)).toBe(1)
 })
 
 it('refuses a database newer than the app, and touches nothing', async () => {
@@ -133,6 +146,9 @@ it.each([
   ['the person is gone and documents are not', "DELETE FROM meta WHERE key = 'created_at'"],
 ])('refuses a database where %s', async (_name, damage) => {
   const path = version1()
+  const upToDate = new Store(nodeSource(path))
+  await upToDate.read(async () => null)
+  await upToDate.close()
   const db = await nodeSource(path).open()
   await db.run(damage)
   await db.close()

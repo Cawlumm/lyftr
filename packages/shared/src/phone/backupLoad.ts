@@ -4,20 +4,10 @@
 import './marker'
 import type { BackupContents, FileDoc } from './backupFile'
 import { derivedUid } from './backupFile'
-import type { StoredProgram, WorkoutDoc } from './documents'
 import { retire, retired, retireProgramRows } from './retired'
+import { only } from './singles'
 import type { Doc, Kind, Reader, Writer } from './store'
-
-/** What may exist once: the second of a pair is the first under another uid. */
-function only(kind: Kind, day: string | null, body: any): string | null {
-  if (kind === 'weight') return day && `weight ${day}`
-  if (kind === 'tracking') return `tracking ${body.exercise}`
-  if (kind === 'settings') return 'settings'
-  // As the food rules tell them apart: the name and brand as written.
-  if (kind === 'favourite' || kind === 'own_food') return `${kind} ${JSON.stringify([body.name, body.brand ?? ''])}`
-  if (kind === 'exercise') return body.archived ? null : `exercise ${String(body.name).toLowerCase()}`
-  return null
-}
+import { linked, numbered, unnumbered } from './syncText'
 
 const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'own_food', 'exercise']
 
@@ -85,17 +75,7 @@ export async function loadBackup(
 
   const later = (doc: FileDoc, there: Doc<any>) => !!doc.edited_at && doc.edited_at > there.edited_at
 
-  // Numbers inside a document: the one the same uid has here, else a new one. Answers the file's
-  // number mapped to this phone's.
-  const renumber = (rows: any[], mine: Map<string, number>, map: Map<number, number>) => {
-    for (const row of rows) {
-      const id = mine.get(row.uid) ?? tx.nextNumber()
-      map.set(row.id, id)
-      row.id = id
-    }
-  }
-
-  const write = async (doc: FileDoc, prepare?: (body: any, there: Doc<any> | undefined) => void) => {
+  const write = async (doc: FileDoc, prepare: (body: any) => any = (body) => body) => {
     let uid = doc.uid
     let there = held.get(uid)
     if (there && there.kind !== doc.kind) {
@@ -118,8 +98,9 @@ export async function loadBackup(
     if (doc.kind === 'settings') {
       if (!empty) return
     } else if (there && !there.deleted_at && !later(doc, there)) return
-    const body = JSON.parse(JSON.stringify(doc.body))
-    prepare?.(body, there)
+    // The file's numbers are another phone's: what is here keeps its own, the rest gets new ones.
+    const here = there && !there.deleted_at ? there.body : null
+    const body = prepare(numbered(doc.kind, unnumbered(doc.kind, JSON.parse(JSON.stringify(doc.body))), here, () => tx.nextNumber()))
     note(await tx.put({
       kind: doc.kind, uid, day: doc.day, at: doc.at, body,
       edited_at: doc.edited_at ?? doc.made ?? file.exportedAt ?? now,
@@ -132,36 +113,18 @@ export async function loadBackup(
   for (const doc of of('tracking')) await write({ ...doc, body: { ...doc.body, exercise: exercise(doc.body.exercise) } })
 
   for (const doc of of('program')) {
-    await write(doc, (body: StoredProgram & { days: any[]; removed_days: any[] }, there) => {
-      const old = there && !there.deleted_at ? [...there.body.days, ...there.body.removed_days] : []
-      const oldRows = old.flatMap((d: any) => [...d.exercises, ...d.removed])
-      const numbers = (rows: any[]) => new Map<string, number>(rows.map((r) => [r.uid, r.id]))
-      const days = [...body.days, ...body.removed_days]
-      const rows = days.flatMap((d) => [...d.exercises, ...d.removed])
-      const rowIds = new Map<number, number>()
-      renumber(days, numbers(old), new Map())
-      renumber(rows, numbers(oldRows), rowIds)
-      renumber(rows.flatMap((r: any) => r.sets), numbers(oldRows.flatMap((r: any) => r.sets)), new Map())
-      for (const row of rows) {
-        row.exercise = exercise(row.exercise)
-        if (row.removed_with) row.removed_with = row.removed_with.map((id: number) => rowIds.get(id) ?? 0)
+    await write(doc, (body) => {
+      for (const day of [...body.days, ...body.removed_days]) {
+        for (const row of [...day.exercises, ...day.removed]) row.exercise = exercise(row.exercise)
       }
+      return body
     })
   }
 
   for (const doc of of('workout')) {
-    await write(doc, (body: WorkoutDoc, there) => {
-      const old: any[] = there && !there.deleted_at ? there.body.exercises : []
-      const numbers = (rows: any[]) => new Map<string, number>(rows.map((r) => [r.uid, r.id]))
-      renumber(body.exercises, numbers(old), new Map())
-      renumber(body.exercises.flatMap((b) => b.sets), numbers(old.flatMap((b) => b.sets)), new Map())
+    await write(doc, (body) => {
       for (const block of body.exercises) block.exercise = exercise(block.exercise)
-      // The program and day by this phone's numbers.
-      const program = body.program_uid ? held.get(body.program_uid) : undefined
-      if (program?.kind !== 'program' || program.deleted_at) return
-      body.program_id = program.n
-      const day = [...program.body.days, ...program.body.removed_days].find((d: any) => d.uid === body.program_day_uid)
-      if (day) body.program_day_id = day.id
+      return linked(body, held.get(body.program_uid))
     })
   }
 

@@ -48,7 +48,15 @@ export interface Reader {
   every(): Promise<Doc<unknown>[]>
   /** The meta keys that begin so. */
   metaKeys(prefix: string): Promise<string[]>
+  /** The oldest documents no server has taken yet, deleted ones too. */
+  unsent(limit: number): Promise<Doc<unknown>[]>
+  countUnsent(): Promise<{ waiting: number; refused: number }>
 }
+
+/** What a server that keeps phones in step knows of a document (sync.ts). `refused`: it will not take
+ *  this version, and the next edit is sent again. */
+export const UNSENT = { taken: 0, waiting: 1, refused: 2 } as const
+export type Unsent = (typeof UNSENT)[keyof typeof UNSENT]
 
 export interface Writer extends Reader {
   setMeta(key: string, value: string): Promise<void>
@@ -57,12 +65,21 @@ export interface Writer extends Reader {
   keep(key: string, body: string, at: string): Promise<void>
   /** Drops all but the newest `count` kept rows. */
   prune(count: number): Promise<void>
-  /** Writes a whole document. A uid that is there keeps its number; without one, a new uid. */
+  /** Writes a whole document: an edit, which takes a later moment than what it replaces, whatever the
+   *  clock or `edited_at` says. A uid that is there keeps its number; without one, a new uid. */
   put<B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }): Promise<Doc<B>>
   /** Keeps the mark of a document deleted elsewhere; nothing when the uid is held. */
   bury(kind: Kind, uid: string, deletedAt: string): Promise<void>
   /** Marks it deleted and empties it. False when there was nothing to delete. */
   delete(uid: string): Promise<boolean>
+  /** For sync.ts only: writes a document as it is given, its moments and a deletion with it. */
+  place(doc: Omit<Doc<unknown>, 'n'>, unsent: Unsent): Promise<void>
+  /** Changes only this phone's own numbers inside a body. No edit. */
+  refit(uid: string, body: unknown): Promise<void>
+  /** Notes what a server said of the version edited at that moment; nothing if it was edited since. */
+  mark(uid: string, editedAt: string, unsent: Unsent): Promise<void>
+  /** No server is known to have anything. */
+  unsendAll(): Promise<void>
 }
 
 interface Row {
@@ -75,6 +92,20 @@ interface Row {
   edited_at: string
   deleted_at: string | null
 }
+
+const FORM = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+
+/** A moment in the one form that sorts as text, or null. */
+const inForm = (at: string | undefined): string | null => {
+  if (!at || Number.isNaN(Date.parse(at))) return null
+  const iso = new Date(at).toISOString()
+  return FORM.test(iso) ? iso : null
+}
+
+/** The next moment after one. */
+export const justAfter = (at: string): string => new Date(Date.parse(at) + 1).toISOString()
+
+const after = (at: string, held: string | undefined) => (held && at <= held ? justAfter(held) : at)
 
 const COLUMNS = 'uid, n, kind, day, at, body, edited_at, deleted_at'
 
@@ -104,6 +135,12 @@ function reader(db: Sql): Reader {
     every: async () => (await db.all<Row>(`SELECT ${COLUMNS} FROM docs ORDER BY n`)).map((row) => docOf(row)),
     metaKeys: async (prefix) =>
       (await db.all<{ key: string }>('SELECT key FROM meta WHERE substr(key, 1, ?) = ?', [prefix.length, prefix])).map((r) => r.key),
+    unsent: async (limit) => (await db.all<Row>(`SELECT ${COLUMNS} FROM docs WHERE unsent = 1 ORDER BY n LIMIT ?`, [limit])).map((row) => docOf(row)),
+    countUnsent: async () => {
+      const rows = await db.all<{ unsent: Unsent; count: number }>('SELECT unsent, count(*) AS count FROM docs WHERE unsent <> 0 GROUP BY unsent')
+      const of = (state: Unsent) => rows.find((r) => r.unsent === state)?.count ?? 0
+      return { waiting: of(UNSENT.waiting), refused: of(UNSENT.refused) }
+    },
   }
 }
 
@@ -151,6 +188,8 @@ function scope(db: SqlDriver) {
 export interface StoreOptions {
   now?: () => Date
   steps?: readonly Step[]
+  /** After a write that changed a document here, once it is kept. */
+  onEdited?: () => void
 }
 
 // Without the next number the phone would give numbers already in use, the bundled list's too.
@@ -206,9 +245,10 @@ export class Store {
 
   /** Everything `task` writes is kept together, or none of it. */
   write<T>(task: (tx: Writer) => Promise<T>): Promise<T> {
+    let edited = false
     return this.queued(async () => {
       const db = await this.opened()
-      return db.transaction(async () => {
+      const result = await db.transaction(async () => {
         const { sql, check, run } = scope(db)
         const read = reader(sql)
         const first = Number(await read.meta('next_n'))
@@ -222,7 +262,7 @@ export class Store {
           nextNumber: () => { check(); return next++ },
           put: async <B>(doc: { kind: Kind; uid?: string; day?: string | null; at?: string | null; body: B; edited_at?: string }) => {
             const uid = doc.uid ?? uuidV4()
-            const held = await sql.get<{ n: number; kind: Kind }>('SELECT n, kind FROM docs WHERE uid = ?', [uid])
+            const held = await sql.get<{ n: number; kind: Kind; edited_at: string }>('SELECT n, kind, edited_at FROM docs WHERE uid = ?', [uid])
             if (held && held.kind !== doc.kind) throw new Error(`document ${uid} is a ${held.kind}, not a ${doc.kind}`)
             const out: Doc<B> = {
               uid,
@@ -231,31 +271,50 @@ export class Store {
               day: doc.day ?? null,
               at: doc.at ?? null,
               body: doc.body,
-              edited_at: doc.edited_at ?? now,
+              edited_at: after(inForm(doc.edited_at) ?? now, held?.edited_at),
               deleted_at: null,
             }
             await sql.run(
               `INSERT INTO docs (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
                ON CONFLICT (uid) DO UPDATE SET day = excluded.day, at = excluded.at, body = excluded.body,
-                 edited_at = excluded.edited_at, deleted_at = NULL`,
+                 edited_at = excluded.edited_at, deleted_at = NULL, unsent = 1`,
               [out.uid, out.n, out.kind, out.day, out.at, JSON.stringify(out.body), out.edited_at],
             )
+            edited = true
             return out
           },
           bury: async (kind, uid, deletedAt) => {
             if (await sql.get('SELECT 1 AS one FROM docs WHERE uid = ?', [uid])) return
-            await sql.run(`INSERT INTO docs (${COLUMNS}) VALUES (?, ?, ?, NULL, NULL, '', ?, ?)`, [uid, tx.nextNumber(), kind, deletedAt, deletedAt])
+            await sql.run(`INSERT INTO docs (${COLUMNS}) VALUES (?, ?, ?, NULL, NULL, '', ?, ?)`, [uid, tx.nextNumber(), kind, inForm(deletedAt) ?? now, inForm(deletedAt) ?? now])
+            edited = true
           },
           delete: async (uid) => {
-            if (!(await read.get(uid))) return false
-            await sql.run("UPDATE docs SET body = '', edited_at = ?, deleted_at = ? WHERE uid = ?", [now, now, uid])
+            const held = await read.get(uid)
+            if (!held) return false
+            const at = after(now, held.edited_at)
+            await sql.run("UPDATE docs SET body = '', edited_at = ?, deleted_at = ?, unsent = 1 WHERE uid = ?", [at, at, uid])
+            edited = true
             return true
           },
+          place: async (doc, unsent) => {
+            const held = await sql.get<{ n: number }>('SELECT n FROM docs WHERE uid = ?', [doc.uid])
+            await sql.run(
+              `INSERT INTO docs (${COLUMNS}, unsent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (uid) DO UPDATE SET kind = excluded.kind, day = excluded.day, at = excluded.at, body = excluded.body,
+                 edited_at = excluded.edited_at, deleted_at = excluded.deleted_at, unsent = excluded.unsent`,
+              [doc.uid, held?.n ?? tx.nextNumber(), doc.kind, doc.day, doc.at, doc.deleted_at ? '' : JSON.stringify(doc.body), doc.edited_at, doc.deleted_at, unsent],
+            )
+          },
+          refit: (uid, body) => sql.run('UPDATE docs SET body = ? WHERE uid = ? AND deleted_at IS NULL', [JSON.stringify(body), uid]),
+          mark: (uid, editedAt, unsent) => sql.run('UPDATE docs SET unsent = ? WHERE uid = ? AND edited_at = ?', [unsent, uid, editedAt]),
+          unsendAll: () => sql.run('UPDATE docs SET unsent = 1 WHERE unsent <> 1'),
         }
         const result = await run(() => task(tx))
         if (next !== first) await db.run("UPDATE meta SET value = ? WHERE key = 'next_n'", [String(next)])
         return result
       })
+      if (edited) this.options.onEdited?.()
+      return result
     })
   }
 

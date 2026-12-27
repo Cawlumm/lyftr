@@ -32,6 +32,14 @@ export const STEPS: readonly Step[] = [
     'CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)',
     `INSERT INTO meta (key, value) VALUES ('next_n', '${FIRST_NUMBER}')`,
   ),
+  // Which documents a server that keeps phones in step has not taken yet (store.ts, UNSENT), and every
+  // moment in the one form that sorts as text: a loaded file could bring others.
+  statements(
+    'ALTER TABLE docs ADD COLUMN unsent INTEGER NOT NULL DEFAULT 1',
+    'CREATE INDEX docs_unsent ON docs (n) WHERE unsent = 1',
+    ...['edited_at', 'deleted_at'].map((column) => `UPDATE docs SET ${column} = strftime('%Y-%m-%dT%H:%M:%fZ', ${column})
+      WHERE strftime('%Y-%m-%dT%H:%M:%fZ', ${column}) IS NOT NULL`),
+  ),
 ]
 
 /** Brings a database up to this version of the app, or leaves it exactly as it was. */

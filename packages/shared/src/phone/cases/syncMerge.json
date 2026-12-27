@@ -1,0 +1,1006 @@
+{
+ "rule": "syncMerge",
+ "cases": [
+  {
+   "name": "a new document is taken",
+   "input": {
+    "held": [],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "one"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "one"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the later edit stands",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "one"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "two"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "two"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the later edit stands, whichever came first",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "two"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "one"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "two"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a later deletion stands over an edit",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "two"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:03:00.000Z",
+      "deleted_at": "2026-03-01T10:03:00.000Z",
+      "body": null
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "deleted_at": "2026-03-01T10:03:00.000Z",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "an edit stands over an earlier deletion",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": "2026-03-01T10:01:00.000Z",
+      "body": null
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "two"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "two"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an edit here stands over a deletion that came later but was made earlier",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "two"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": "2026-03-01T10:01:00.000Z",
+      "body": null
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "two"
+     }
+    }
+   ]
+  },
+  {
+   "name": "in the same moment the larger text stands",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "left"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "right"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "right"
+     }
+    }
+   ]
+  },
+  {
+   "name": "in the same moment the larger text stands, the other way round",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "right"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "left"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "right"
+     }
+    }
+   ]
+  },
+  {
+   "name": "texts are compared as the phones compare them, by their 16-bit units",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "😀"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "～"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "～"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the same, the other way round",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "～"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "😀"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "～"
+     }
+    }
+   ]
+  },
+  {
+   "name": "in the same moment a deletion and an edit: the larger text",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": "2026-03-01T10:01:00.000Z",
+      "body": null
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "note",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "text": "one"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "note",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "text": "one"
+     }
+    }
+   ]
+  },
+  {
+   "name": "two weigh-ins of one day: the later stands, the other is deleted just after its last edit",
+   "input": {
+    "held": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 80,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "q",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 81,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "p",
+     "kind": "weight",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.001Z",
+     "deleted_at": "2026-03-01T10:01:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "q",
+     "kind": "weight",
+     "day": "2026-03-01",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 81,
+      "logged_on": "2026-03-01"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the same on the other phone",
+   "input": {
+    "held": [
+     {
+      "uid": "q",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 81,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 80,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "p",
+     "kind": "weight",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.001Z",
+     "deleted_at": "2026-03-01T10:01:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "q",
+     "kind": "weight",
+     "day": "2026-03-01",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 81,
+      "logged_on": "2026-03-01"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the one that gave way was edited later elsewhere: it comes back and the other gives way",
+   "input": {
+    "held": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.001Z",
+      "deleted_at": "2026-03-01T10:01:00.001Z",
+      "body": null
+     },
+     {
+      "uid": "q",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 81,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:05:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 82,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "p",
+     "kind": "weight",
+     "day": "2026-03-01",
+     "at": null,
+     "edited_at": "2026-03-01T10:05:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 82,
+      "logged_on": "2026-03-01"
+     }
+    },
+    {
+     "uid": "q",
+     "kind": "weight",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.001Z",
+     "deleted_at": "2026-03-01T10:02:00.001Z",
+     "body": null
+    }
+   ]
+  },
+  {
+   "name": "two weigh-ins of two days both stay",
+   "input": {
+    "held": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 80,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "q",
+      "kind": "weight",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 81,
+       "logged_on": "2026-03-02"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "p",
+     "kind": "weight",
+     "day": "2026-03-01",
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 80,
+      "logged_on": "2026-03-01"
+     }
+    },
+    {
+     "uid": "q",
+     "kind": "weight",
+     "day": "2026-03-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 81,
+      "logged_on": "2026-03-02"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a weigh-in moved to another day leaves its day free",
+   "input": {
+    "held": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 80,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:03:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 80,
+       "logged_on": "2026-03-02"
+      }
+     },
+     {
+      "uid": "q",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 81,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "p",
+     "kind": "weight",
+     "day": "2026-03-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 80,
+      "logged_on": "2026-03-02"
+     }
+    },
+    {
+     "uid": "q",
+     "kind": "weight",
+     "day": "2026-03-01",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 81,
+      "logged_on": "2026-03-01"
+     }
+    }
+   ]
+  },
+  {
+   "name": "three weigh-ins of one day in one answer: one stands",
+   "input": {
+    "held": [],
+    "came": [
+     {
+      "uid": "r",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:03:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 83,
+       "logged_on": "2026-03-01"
+      }
+     },
+     {
+      "uid": "p",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 80,
+       "logged_on": "2026-03-01"
+      }
+     },
+     {
+      "uid": "q",
+      "kind": "weight",
+      "day": "2026-03-01",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight": 81,
+       "logged_on": "2026-03-01"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "p",
+     "kind": "weight",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.001Z",
+     "deleted_at": "2026-03-01T10:01:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "q",
+     "kind": "weight",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.001Z",
+     "deleted_at": "2026-03-01T10:02:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "r",
+     "kind": "weight",
+     "day": "2026-03-01",
+     "at": null,
+     "edited_at": "2026-03-01T10:03:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight": 83,
+      "logged_on": "2026-03-01"
+     }
+    }
+   ]
+  },
+  {
+   "name": "settings exist once",
+   "input": {
+    "held": [
+     {
+      "uid": "s1",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "kg"
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "s2",
+      "kind": "settings",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "weight_unit": "lbs"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "s1",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.001Z",
+     "deleted_at": "2026-03-01T10:01:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "s2",
+     "kind": "settings",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "weight_unit": "lbs"
+     }
+    }
+   ]
+  },
+  {
+   "name": "two exercises of one name both stay, as workouts name them by uid",
+   "input": {
+    "held": [
+     {
+      "uid": "e1",
+      "kind": "exercise",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "name": "Sled Push",
+       "archived": false
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "e2",
+      "kind": "exercise",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "name": "sled push",
+       "archived": false
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "e1",
+     "kind": "exercise",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "name": "Sled Push",
+      "archived": false
+     }
+    },
+    {
+     "uid": "e2",
+     "kind": "exercise",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "name": "sled push",
+      "archived": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "a kind nobody knows yet is kept as it is",
+   "input": {
+    "held": [],
+    "came": [
+     {
+      "uid": "z",
+      "kind": "later",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "b": [
+        1,
+        {
+         "c": null
+        }
+       ],
+       "a": "é"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "z",
+     "kind": "later",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "b": [
+       1,
+       {
+        "c": null
+       }
+      ],
+      "a": "é"
+     }
+    }
+   ]
+  }
+ ]
+}
