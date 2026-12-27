@@ -43,16 +43,23 @@ export async function skipOnboarding(page: Page): Promise<string | null> {
 
 // The server lets one address register 10 accounts at once and then 10 a minute, and every worker here
 // is one address. A 429 says how long to wait; the time spent waiting is not the test's.
+// setTimeout sets the limit of whatever is running, but `info.timeout` is always the test's: in a hook
+// or a worker fixture it never shows what an earlier wait added. So the waits are summed here, on top
+// of `own`, the time the caller had to begin with.
 const LIMIT_TRIES = 12
-async function waitOutLimit(retryAfter: string | undefined): Promise<void> {
-  const ms = (Number(retryAfter) || 6) * 1000 + Math.floor(Math.random() * 500)
-  const info = test.info()
-  info.setTimeout(info.timeout + ms)
-  await new Promise((r) => setTimeout(r, ms))
+function limitWaiter(own = test.info().timeout) {
+  let waited = 0
+  return async (retryAfter: string | undefined): Promise<void> => {
+    const ms = (Number(retryAfter) || 6) * 1000 + Math.floor(Math.random() * 500)
+    waited += ms
+    test.info().setTimeout(own + waited)
+    await new Promise((r) => setTimeout(r, ms))
+  }
 }
 
 /** POST /auth/register, waiting its turn when the server asks for that. */
 export async function register(request: APIRequestContext, email: string, password: string): Promise<APIResponse> {
+  const waitOutLimit = limitWaiter()
   for (let i = 1; ; i++) {
     const res = await request.post(`${API_BASE}/auth/register`, { data: { email, password } })
     if (res.status() !== 429 || i === LIMIT_TRIES) return res
@@ -60,8 +67,10 @@ export async function register(request: APIRequestContext, email: string, passwo
   }
 }
 
-/** The same through the form: presses the button, and again after the wait when the server asks for one. */
-export async function submitRegister(page: Page, press: () => Promise<void>): Promise<void> {
+/** The same through the form: presses the button, and again after the wait when the server asks for one.
+ *  A fixture with a timeout of its own passes it as `own`. */
+export async function submitRegister(page: Page, press: () => Promise<void>, own?: number): Promise<void> {
+  const waitOutLimit = limitWaiter(own)
   for (let i = 1; ; i++) {
     const answer = page.waitForResponse((r) => r.url().endsWith('/auth/register') && r.request().method() === 'POST')
     await press()
