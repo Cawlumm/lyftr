@@ -14,6 +14,10 @@ catches what the author knew and forgot; it cannot catch what the author never n
 If your PR changes a status code, narrows an accepted value, or renames a response field,
 add the entry in that PR.
 
+## Workouts: a short form of the list (additive)
+
+`GET /workouts?short=N` answers up to N workouts (1,000 at most; `offset` and `q` as before, `limit` is not read) with only what training is counted from: `{"workouts": [{"id", "name", "started_at", "tz_offset_minutes"?, "exercises"?: [{"exercise_id", "sets"?: [{"reps"?, "weight"?, "is_warmup"?}]}]}], "exercises": [{"id", "name", "catalog_name"?, "muscle_group", "equipment", "is_custom", "tracking_type"}]}`, each exercise once. A number left out is 0, and `is_warmup` left out is false. Without `short`, or with one that is not a number from 1, the list is as it was. An older server ignores `short` and answers `limit` whole workouts, so send both and look at the shape of the answer.
+
 ## Signing in with Apple or Google (additive, off by default)
 
 With `GOOGLE_CLIENT_IDS` or `APPLE_CLIENT_IDS` set: `POST /auth/social` `{"provider": "apple"|"google", "id_token", "nonce", "consent"?, "invite_code"?, "password"?}` answers like a sign-in plus `"created"`. The provider gets the SHA-256 of `nonce` in small hex, this route the nonce itself (32 to 200 characters). `409 SOCIAL_ACCOUNT_EXISTS` with `params.methods` means the address has an account; send the same request with its `password` to join them. Where `methods` has no `"password"`, one must be set by mail first, or the person signs in with the provider it names; if that is the one they just used, only the mail helps. Also `401 SOCIAL_SIGN_IN_INVALID`, `422 SOCIAL_EMAIL_MISSING`, `503 SOCIAL_PROVIDER_UNREACHABLE`, `404 SOCIAL_NOT_OFFERED`, and the refusals of `/auth/register`.

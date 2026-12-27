@@ -4,35 +4,34 @@ import { bestsFromWorkouts, todayStr, type UiMessage, type Workout } from '@lyft
 import { client, useAuthStore, useBests, useSettingsStore, useTrainingHistory } from '../../lib/lyftr'
 import { useCurrentServerUrl } from '../../lib/pendingUploads'
 
-// The list's largest page, and a stop for a history no page needs more of (1,000 workouts).
+// The newest page, and a stop for a history no page needs more of. An older server, and the phone's
+// own data, answer a page at a time whatever `short` asks for.
 const PAGE = 100
-const PAGES = 10
+const MOST = 1000
 
 // What was read before, for the account and server it was read from: a later visit reads the newest
 // page only, and the older ones stand.
 let kept: { owner: string; rows: Workout[] } | null = null
 
-async function page(offset: number): Promise<Workout[]> {
-  const rows = await client.workoutAPI.list({ limit: PAGE, offset })
+async function page(offset: number, short: number): Promise<Workout[]> {
+  const rows = await client.workoutAPI.list({ limit: PAGE, offset, short })
   if (!Array.isArray(rows)) throw new Error('unreadable')
   return rows
 }
 
 async function read(owner: string, fresh: boolean): Promise<Workout[]> {
-  const newest = await page(0)
-  useTrainingHistory.getState().learn(newest)
-  let rows = newest
-  if (newest.length === PAGE) {
-    const last = newest[newest.length - 1].id
-    const from = !fresh && kept?.owner === owner ? kept.rows.findIndex((w) => w.id === last) : -1
-    if (from >= 0) rows = [...newest, ...kept!.rows.slice(from + 1)]
-    else {
-      for (let n = 1; n < PAGES; n++) {
-        const older = await page(n * PAGE)
-        rows = [...rows, ...older]
-        if (older.length < PAGE) break
-      }
-    }
+  const before = !fresh && kept?.owner === owner ? kept.rows : null
+  let rows = await page(0, before ? PAGE : MOST)
+  useTrainingHistory.getState().learn(rows.slice(0, PAGE))
+  let got = rows.length
+  const last = rows[got - 1]?.id
+  const from = before && got === PAGE ? before.findIndex((w) => w.id === last) : -1
+  if (from >= 0) rows = [...rows, ...before!.slice(from + 1)]
+  // Exactly a page may be a page of more; any other count is all there is.
+  else while (got === PAGE && rows.length < MOST) {
+    const older = await page(rows.length, MOST - rows.length)
+    rows = [...rows, ...older]
+    got = older.length
   }
   kept = { owner, rows }
   return rows

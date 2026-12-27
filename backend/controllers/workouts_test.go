@@ -3,7 +3,10 @@ package controllers
 import (
 	"fmt"
 	"net/http"
+	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Cawlumm/lyftr-backend/db"
 )
@@ -416,5 +419,112 @@ func TestGetWorkout_carriesInstructionsListDoesNot(t *testing.T) {
 	th.ListWorkouts(c)
 	if got := steps(decodeResponse(t, w)["data"].([]any)[0]); len(got) != 0 {
 		t.Errorf("list: instructions = %v, want none", got)
+	}
+}
+
+// The short form says the same as the whole list, field by field, and nothing it leaves out is
+// something training is counted from.
+func TestListWorkouts_shortForm(t *testing.T) {
+	setupTestDB(t)
+	uid, other := createTestUser(t), otherUser(t)
+	bench := createTestExercise(t)
+	exec := func(q string, a ...any) int64 {
+		t.Helper()
+		res, err := db.DB.Exec(q, a...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := res.LastInsertId()
+		return id
+	}
+	exec(`INSERT INTO exercise_translations (exercise_id, locale, name, description) VALUES (?, 'es', 'Prueba', '')`, bench)
+	exec(`INSERT INTO exercise_tracking_overrides (user_id, exercise_id, tracking_type) VALUES (?, ?, 'duration')`, uid, bench)
+	mine := exec(`INSERT INTO exercises (name, muscle_group, category, equipment, owner_user_id, archived_at) VALUES ('Mine', 'back', 'strength', 'cable', ?, CURRENT_TIMESTAMP)`, uid)
+	const rows = 130
+	for n := range rows {
+		var tz any
+		if n%3 > 0 {
+			tz = -300 * (n % 3)
+		}
+		w := exec(`INSERT INTO workouts (user_id, name, notes, duration, started_at, tz_offset_minutes) VALUES (?, ?, 'long note', 3600, ?, ?)`,
+			uid, fmt.Sprintf("Day %d", n), time.Date(2026, 1, 1, n, 30, 0, 0, time.UTC), tz)
+		for x := range n % 3 {
+			we := exec(`INSERT INTO workout_exercises (workout_id, exercise_id, order_index, notes, rest_seconds, superset_group) VALUES (?, ?, ?, 'slow', 90, 1)`, w, []int64{bench, mine}[x], x)
+			for s := range n % 4 {
+				exec(`INSERT INTO sets (workout_exercise_id, set_number, reps, weight, duration, distance, rpe, is_warmup) VALUES (?, ?, ?, ?, 30, 100, 8, ?)`, we, s, s*3, float64(s)*22.5, s == 1)
+			}
+		}
+	}
+	exec(`INSERT INTO workouts (user_id, name, started_at) VALUES (?, 'theirs', CURRENT_TIMESTAMP)`, other)
+
+	get := func(query, lang string) any {
+		t.Helper()
+		c, w := newContext(uid, http.MethodGet, "/api/v1/workouts?"+query, nil)
+		c.Request.URL.RawQuery = query
+		c.Request.Header.Set("Accept-Language", lang)
+		th.ListWorkouts(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+		return decodeResponse(t, w)["data"]
+	}
+	pick := func(from any, keys ...string) map[string]any {
+		out := map[string]any{}
+		for _, k := range keys {
+			// A set that is no warm-up says so by leaving it out.
+			if v, ok := from.(map[string]any)[k]; ok && (k != "is_warmup" || v == true) {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	list := func(v any) []any { l, _ := v.([]any); return l }
+
+	for _, lang := range []string{"en", "es"} {
+		whole := append(list(get("limit=100", lang)), list(get("limit=100&offset=100", lang))...)
+		workouts, exercises, told := []any{}, []any{}, map[any]bool{}
+		for _, w := range whole {
+			row := pick(w, "id", "name", "started_at", "tz_offset_minutes")
+			var done []any
+			for _, we := range list(w.(map[string]any)["exercises"]) {
+				r := pick(we, "exercise_id")
+				var sets []any
+				for _, s := range list(we.(map[string]any)["sets"]) {
+					sets = append(sets, pick(s, "reps", "weight", "is_warmup"))
+				}
+				if sets != nil {
+					r["sets"] = sets
+				}
+				done = append(done, r)
+				if !told[r["exercise_id"]] {
+					told[r["exercise_id"]] = true
+					exercises = append(exercises, pick(we.(map[string]any)["exercise"], "id", "name", "catalog_name", "muscle_group", "equipment", "is_custom", "tracking_type"))
+				}
+			}
+			if done != nil {
+				row["exercises"] = done
+			}
+			workouts = append(workouts, row)
+		}
+		if len(workouts) != rows || len(exercises) != 2 {
+			t.Fatalf("whole list: %d workouts, %d exercises", len(workouts), len(exercises))
+		}
+		// The app's own request: an older server reads the limit out of it.
+		want := map[string]any{"workouts": workouts, "exercises": exercises}
+		if got := get("limit=100&offset=0&short=1000", lang); !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s\n got %v\nwant %v", lang, got, want)
+		}
+	}
+
+	count := func(query string) int { return len(list(get(query, "en").(map[string]any)["workouts"])) }
+	for query, want := range map[string]int{"short=5": 5, "short=99999": rows, "short=1000&offset=100": 30, "short=1000&offset=500": 0, "short=1000&q=day 12": 11} {
+		if got := count(strings.ReplaceAll(query, " ", "%20")); got != want {
+			t.Errorf("%s = %d workouts, want %d", query, got, want)
+		}
+	}
+	for _, query := range []string{"limit=3", "limit=3&short=0", "limit=3&short=yes", "limit=3&short="} {
+		if got, ok := get(query, "en").([]any); !ok || len(got) != 3 {
+			t.Errorf("%s is not the list as it was: %v", query, got)
+		}
 	}
 }

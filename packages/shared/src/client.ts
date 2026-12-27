@@ -213,6 +213,15 @@ export const testServerConnection = async (
 
 const unwrap = <T>(res: { data: { data: T } }) => res.data.data
 
+// The short list with each exercise's facts put back in its rows. A whole list passes as it is.
+const wholeRows = (list: types.Workout[] | types.ShortWorkouts): types.Workout[] => {
+  if (!list || !('workouts' in list)) return list
+  const facts = new Map(list.exercises.map((e) => [e.id, e]))
+  return list.workouts.map((w) => ({
+    ...w, exercises: (w.exercises ?? []).map((we) => ({ ...we, exercise: facts.get(we.exercise_id) })),
+  })) as types.Workout[]
+}
+
 // The bound every ordinary request shares, INCLUDING the token refresh below. Named
 // rather than inlined because the refresh is issued on the bare `axios` export (using
 // `api` would recurse straight back into the interceptor that calls it), and a bare
@@ -553,8 +562,10 @@ export function createClient(
     updateSet: (id: number, setId: number, data: types.UpdateWorkoutSetRequest) =>
       api.patch<{ data: types.WorkoutSets }>(`/workouts/${id}/sets/${setId}`, data).then(unwrap),
     removeSet: (id: number, setId: number) => api.delete<{ data: types.WorkoutSets }>(`/workouts/${id}/sets/${setId}`).then(unwrap),
-    list:   (params?: { limit?: number; offset?: number; q?: string }) =>
-      api.get<{ data: types.Workout[] }>('/workouts', { params, ...listTimeout(params?.limit) }).then(unwrap),
+    // `short`: up to that many (1,000), with only what training is counted from: no notes, duration
+    // or pictures. A server from before it answers `limit` whole ones, so send both.
+    list:   (params?: { limit?: number; offset?: number; q?: string; short?: number }) =>
+      api.get<{ data: types.Workout[] | types.ShortWorkouts }>('/workouts', { params, ...listTimeout(params?.limit) }).then(unwrap).then(wholeRows),
     get:    (id: number) => api.get<{ data: types.Workout }>(`/workouts/${id}`).then(unwrap),
     // A workout keeps its instant and records the offset it happened at, rather than
     // flattening to a day like the diary does — duration and ordering need the moment.
