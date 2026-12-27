@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store'
 import { blankSessionSet, i18n, type ActiveSessionExercise } from '@lyftr/shared'
 import { nextTarget } from '@lyftr/shared/src/activity'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from './lyftr'
+import { useRestAlert } from './restAlert'
 import { applyRestOnToggle } from './restOnSetToggle'
 
 // Proof builds only. .github/workflows/ios-sim.yml sets the flag, and the simulator job needs a
@@ -26,6 +27,11 @@ const legPress = () => lift(12, 'Leg Press', 3, 180 * KG, 10, 120, {}, 'machine'
 /** One card of the sheet the simulator job photographs: a made-up workout brought to a state. */
 interface Fixture {
   unit?: 'kg' | 'lbs'
+  /** The app offers the buzz at the end of a rest when this fixture's rest starts. The others
+   *  count the offer as made, so its sheet is not in their pictures. */
+  offer?: boolean
+  /** The person's choice for the end of a rest; vibrate when not named. */
+  alert?: 'sound' | 'off'
   language?: string
   exercises: () => ActiveSessionExercise[]
   /** Sets ticked before the picture, in order; the last tick starts its rest unless `rest` is false. */
@@ -71,6 +77,10 @@ export const ACTIVITY_FIXTURES: Record<string, Fixture> = {
     done: 3,
   },
   'hour': { exercises: () => [squat(3765), legPress()], done: 3 },
+  // The same rest for the alert at its end: offered first, then with the sound, then switched off.
+  'hour-offer': { exercises: () => [squat(3765), legPress()], done: 3, offer: true },
+  'hour-sound': { exercises: () => [squat(3765), legPress()], done: 3, alert: 'sound' },
+  'hour-off': { exercises: () => [squat(3765), legPress()], done: 3, alert: 'off' },
   // The extension holds a plain placeholder under this name (targets/workout-activity): the card
   // draws it where the gear drawing would be.
   'figure': { exercises: () => [lift(29, 'Placeholder', 4, 100 * KG, 5, 120), legPress()], done: 1, rest: false },
@@ -84,6 +94,8 @@ export async function showActivityFixture(name: string): Promise<boolean> {
   const fixture = ACTIVITY_FIXTURES[name]
   if (!fixture) return false
   const unit = fixture.unit ?? 'kg'
+  await useRestAlert.getState().setOffer(fixture.offer ? 'none' : 'closed')
+  await useRestAlert.getState().setMode(fixture.alert ?? 'vibrate')
   useSettingsStore.setState((state) => ({ settings: { ...state.settings, weight_unit: unit, rest_enabled: true } }))
   // Saved as a person would save it, so that a later start of the app (a press on the card with
   // the app stopped) reads the same unit and does not fall back to the account's older one.

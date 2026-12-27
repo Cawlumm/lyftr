@@ -92,6 +92,9 @@ public struct ActivitySnapshot: Codable, Equatable, Sendable {
   /// The unit the weights on the card are written in. Native formats nothing: it keeps this for
   /// a start of the app that does not know the unit yet, so that start redraws in the same one.
   public var weight_unit: String? = nil
+  /// What the phone does at the end of a rest with the app away: "vibrate", "sound" or "off".
+  /// The app leaves it out while it has not read the person's choice; the one held is then kept.
+  public var rest_alert: String? = nil
 
   public var drawnSeq: Int { seq ?? 0 }
 }

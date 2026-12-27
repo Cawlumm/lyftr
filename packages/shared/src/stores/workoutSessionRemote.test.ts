@@ -450,3 +450,52 @@ describe('the unit of the card through a start that does not know it', () => {
     glue.stop()
   })
 })
+
+// What the phone does at the end of a rest is the person's choice, kept on the phone. Native needs
+// it with JavaScript asleep, so it rides in the snapshot.
+describe('the choice for the end of a rest in the snapshot', () => {
+  const formatWith = (restAlert?: string) => () => snapshotFormat({ t, unit: 'kg', unitKnown: true, prefs, restAlert })
+
+  it('is written when the app knows it, and a start that has not read it keeps the one native holds', async () => {
+    const storage = createMemoryStorage()
+    const native = createNativeActivityModel()
+    let useStore = createWorkoutSession(storage)
+    let glue = createActivitySync({ store: useStore, native, format: formatWith('off') })
+    await useStore.getState().hydrate()
+    useStore.getState().startSession('Push', [anExercise(1, 3)])
+    await glue.sync()
+    expect(native.snapshot!.rest_alert).toBe('off')
+    glue.stop()
+
+    useStore = createWorkoutSession(storage)
+    glue = createActivitySync({ store: useStore, native, format: formatWith(undefined) })
+    await useStore.getState().hydrate()
+    await glue.sync()
+    expect(native.snapshot!.rest_alert).toBe('off')
+    glue.stop()
+
+    // The choice is read, and it has changed: the card is drawn again for that alone.
+    glue = createActivitySync({ store: useStore, native, format: formatWith('sound') })
+    const before = native.snapshot!.seq
+    await glue.sync()
+    expect(native.snapshot!.rest_alert).toBe('sound')
+    expect(native.snapshot!.seq).toBeGreaterThan(before)
+    glue.stop()
+  })
+
+  it('is not carried into another workout', async () => {
+    const native = createNativeActivityModel()
+    const useStore = createWorkoutSession(createMemoryStorage())
+    let glue = createActivitySync({ store: useStore, native, format: formatWith('off') })
+    await useStore.getState().hydrate()
+    useStore.getState().startSession('Push', [anExercise(1, 3)])
+    await glue.sync()
+    glue.stop()
+    useStore.getState().cancelSession()
+    useStore.getState().startSession('Pull', [anExercise(2, 3)])
+    glue = createActivitySync({ store: useStore, native, format: formatWith(undefined) })
+    await glue.sync()
+    expect(native.snapshot!.rest_alert).toBeUndefined()
+    glue.stop()
+  })
+})

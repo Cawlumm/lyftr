@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import * as Localization from 'expo-localization'
-import type { ProgramDay, SessionOwner } from '@lyftr/shared'
+import { restAlertOfferAfter, type ProgramDay, type SessionOwner } from '@lyftr/shared'
 import { haptic } from '../../lib/haptics'
 import { useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { useSettingsReady } from '../../lib/useSettingsReady'
+import { restAlertOfferNow, restAlertPhone, useRestAlert } from '../../lib/restAlert'
 import { startProgramDay } from '../../lib/startProgramDay'
 import { Sky } from '../ui/Sky'
 import { BuildingStep } from './BuildingStep'
@@ -17,6 +18,7 @@ import { clearFlow, loadFlow, saveFlow } from './onboardingDraft'
 import type { WeightUnit } from './options'
 import { OnboardingStage } from './OnboardingStage'
 import { preloadOnboardingArt } from './preloadSteps'
+import { RestBuzzStep } from './RestBuzzStep'
 import { TrainingStep } from './TrainingStep'
 import { useHardwareBack } from './useHardwareBack'
 import { STEPS, stepPayload, useOnboardingFlow, type FlowState } from './useOnboardingFlow'
@@ -78,10 +80,12 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
 
   const answered = [answers.goal !== null, answers.days_per_week !== null || answers.experience !== null, answers.equipment.length > 0] as const
 
+  // The page that offers the buzz at the end of a rest is up, holding the choice made on the plan.
+  const [buzzFor, setBuzzFor] = useState<{ day: ProgramDay | null } | null>(null)
   const arrivedAt = useRef(0)
   useEffect(() => {
     arrivedAt.current = Date.now()
-  }, [step, listOpen])
+  }, [step, listOpen, buzzFor])
 
   const onContinue = useCallback(() => {
     if (!flow.canContinue) return
@@ -141,6 +145,46 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
     [program, answers, unit, stop, finishOnboarding],
   )
 
+  // Between the plan and the first workout, on an iPhone that has not been asked: the page that
+  // offers the buzz at the end of a rest. It holds the choice made on the plan ("Start" or "Not
+  // now") and carries it out whichever way it is answered, so it blocks nothing.
+  const [asking, setAsking] = useState(false)
+  const choosing = useRef(false)
+  const choose = useCallback(
+    async (day: ProgramDay | null) => {
+      if (choosing.current) return
+      choosing.current = true
+      try {
+        if (await restAlertOfferNow('setup')) setBuzzFor({ day })
+        else await finish(day)
+      } finally {
+        choosing.current = false
+      }
+    },
+    [finish],
+  )
+  const answerBuzz = useCallback(
+    async (answer: 'turn_on' | 'not_now') => {
+      // The page's button stands where "Start workout" stood: the second half of a double tap on
+      // that one must not answer this one, least of all with the system's question.
+      if (!buzzFor || choosing.current || Date.now() - arrivedAt.current < DOUBLE_TAP_MS) return
+      choosing.current = true
+      try {
+        void useRestAlert.getState().setOffer(restAlertOfferAfter('setup', answer))
+        if (answer === 'turn_on') {
+          setAsking(true)
+          // Waited for, so the system's question stands over this page and not over the workout.
+          await restAlertPhone.ask()
+        }
+        await finish(buzzFor.day)
+      } finally {
+        choosing.current = false
+        setAsking(false)
+      }
+    },
+    [buzzFor, finish],
+  )
+
   const canGoBack = listOpen || step === 'training' || step === 'where'
   useHardwareBack(canGoBack ? onBack : undefined)
 
@@ -197,6 +241,9 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
           />
         )
       case 'plan':
+        if (buzzFor) {
+          return <RestBuzzStep step={frame.step} total={frame.total} busy={asking} onTurnOn={() => void answerBuzz('turn_on')} onNotNow={() => void answerBuzz('not_now')} />
+        }
         return program ? (
           <FirstWorkoutStep
             step={frame.step}
@@ -208,8 +255,8 @@ function OnboardingFlow({ initial, fresh }: { initial: FlowState; fresh: boolean
               flow.setUnit(u)
               save({ weight_unit: u })
             }}
-            onStart={(day) => void finish(day)}
-            onNotNow={() => void finish(null)}
+            onStart={(day) => void choose(day)}
+            onNotNow={() => void choose(null)}
           />
         ) : null
     }

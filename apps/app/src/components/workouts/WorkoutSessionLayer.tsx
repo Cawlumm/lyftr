@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 import { haptic } from '../../lib/haptics'
 import { useSessionKeepAwake } from '../../lib/keepAwake'
 import { KeepAwakeNotice, publishKeepAwake } from './KeepAwakeNotice'
+import { RestBuzzOffer } from './RestBuzzOffer'
 import { useWorkoutSession } from '../../lib/lyftr'
 import { preloadFinish, preloadPlatePage } from '../../lib/preloadRoutes'
 import { useRestTimer } from '../../hooks/useRestTimer'
@@ -50,6 +51,7 @@ export function WorkoutSessionLayer() {
   return (
     <>
       {hasSession ? <RestOverHaptic /> : null}
+      {hasSession ? <RestBuzzOffer /> : null}
       <KeepAwakeNotice />
     </>
   )

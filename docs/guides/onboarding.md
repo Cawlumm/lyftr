@@ -18,6 +18,11 @@
 - The draft on the phone (`onboardingDraft.ts`) names its account and its server, so another person on the same phone starts clean.
 - Onboarding never asks the unit. `defaultWeightUnit.ts` reads it from the phone, and the last step can switch it. The choice is part of the draft, so a failed save cannot switch it back.
 
+- After the plan, on an iPhone that has not been asked, one page offers the buzz at the end of a
+  rest (`RestBuzzStep`; the rule is `restAlertOfferDue`, see [Live Activity](live-activity.md)).
+  It is not a step of the flow and holds nothing up: "Turn on" and "Not now" both go on to what
+  was chosen on the plan.
+
 ## One plan
 
 - One `client_id` names the plan request for the whole of onboarding, restarts included. The server answers a repeat with the plan it already made (`POST /programs/starter`).

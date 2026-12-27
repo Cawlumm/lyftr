@@ -55,6 +55,16 @@
       "defaultView": {
         "label": "Workout shows"
       },
+      "restAlert": {
+        "label": "When a rest ends",
+        "description": "With Lyftr in the background or the phone locked.",
+        "vibrate": "Vibrate",
+        "sound": "With sound",
+        "off": "Off",
+        "needsOk": "Lyftr needs your permission for this.",
+        "blockedTitle": "Notifications are off for Lyftr",
+        "blockedText": "Turn them on in iPhone Settings to feel the end of a rest."
+      },
       "restTimer": {
         "label": "Rest timer",
         "description": "Auto-start a countdown between sets"
@@ -1469,6 +1479,12 @@
       }
     },
     "rest": {
+      "buzz": {
+        "title": "Feel a buzz when your rest is over",
+        "subtitle": "Your phone vibrates when it is time for the next set, even when it is locked. No sound.",
+        "turnOn": "Turn on",
+        "notNow": "Not now"
+      },
       "off": "Off",
       "label": {
         "paused": "Paused",

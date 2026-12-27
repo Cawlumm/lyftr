@@ -186,6 +186,11 @@ after the end as before. When
 the redraw comes the card turns to "Rest over". A thin line under the clock drains with the rest
 (`ProgressView(timerInterval:)`, moved by the system) and is empty at its end.
 
+**"Rest over" keeps the row's three places:** undo, "+15 s", and "Set n done" where "Skip"
+stood. The system turns the card by itself about a minute after the end, and a thumb on its way
+to "+15 s" must not find "Set n done" there. "+15 s" means what it meant a moment before: a rest
+of 15 s from the press.
+
 **The unit.** Native formats nothing, but it keeps the unit the card was written in
 (`weight_unit` in the snapshot). A press can start the app's process with nobody looking; that
 start reads the workout from the phone at once and the settings later, or never with no network.
@@ -232,14 +237,35 @@ follows a press on the card with JavaScript asleep exactly as it follows the app
 discarding remove it. Every call also takes a delivered alert off the screen. There is no timer
 of our own and no second copy of the end.
 
-- The words are the snapshot's: `labels.rest_over` and the spoken line of the set in front. No
-  sentence is written in Swift.
-- Permission is asked when a rest first runs with the app in front (`askAtFirstRest`, from the
-  module's `publish`), never at launch, and the app does not wait for the answer. Refused,
-  everything else works: the system drops what is added.
-- With the app in front the system shows no banner, because the app sets no presentation for
-  notifications; the app has its own signal there. A library that installs a notification
-  delegate would change that: check this again if one is added.
+- **With the app open there is only the haptic.** `RestOverHaptic` in `WorkoutSessionLayer`, which
+  is mounted over every screen of the app, fires `haptic.restOver()`. The system shows no banner
+  with the app in front, because the app sets no presentation for notifications. A library that
+  installs a notification delegate would change that: check this again if one is added.
+- **With the app away it is a vibration, not a noise.** Outside the app iOS lets an app vibrate
+  the phone only through a notification, and a notification vibrates as part of its sound. So the
+  default names a sound file that holds silence (`lyftr-rest-silent.wav`, written by
+  `scripts/make-silent-sound.py`, copied into the app's bundle by the podspec's `resources`; the
+  simulator job fails if the built app does not hold it, because the system would then play its
+  own sound). Whether a silent file vibrates a locked iPhone, with the ring switch on and off, is
+  for the iPhone to say.
+- **The only words are the title**, `labels.rest_over` from the snapshot. No second line, and no
+  sentence written in Swift.
+- **It leaves the screen when it is answered:** a press on the card and a tick in the app go
+  through `RestAlarm.sync`, which removes delivered ones; opening the app removes it too (the
+  module listens for the app becoming active).
+- **The person's choice** is "When a rest ends" in Settings (`RestAlertRow`): Vibrate (the
+  default), With sound (the vibration and the phone's own sound), Off. It is kept on the phone (`stores/restAlert.ts` in
+  `@lyftr/shared`) and rides in the snapshot as `rest_alert`, so native has it with JavaScript
+  asleep. A snapshot that names no choice (a start of the app that has not read it yet) keeps the
+  one native holds for that workout. Off sets no alert and removes a waiting one at once. With the
+  phone's own permission off the row says so and opens the phone's settings.
+- **Permission is asked where the app offers the buzz, and only by "Turn on".** The offer is made
+  twice at most (`restAlertOfferDue`): on its own page at the end of setup, between the plan and
+  the first workout (`RestBuzzStep`), and once more at the first rest after a "Not now" there
+  (`RestBuzzOffer`). Someone who set up before the page existed meets it at their first rest.
+  Once the system's question has been answered neither appears. Neither blocks: the setup page
+  carries out the choice made on the plan whichever way it is answered. Native never asks by
+  itself. iPhone only: on Android and the web there is no alert yet, and both are skipped.
 - It is marked time-sensitive. That breaks through a Focus only in a build that has the
   entitlement `com.apple.developer.usernotifications.time-sensitive`, which `app.config.js` adds
   when the build's environment has `LYFTR_TIME_SENSITIVE=1`. EAS's pages list it among the
@@ -266,8 +292,9 @@ environment, all off unless the value is `1`.
 The rest line is the one thing on the card that moves without a stop. A test driver that waits
 for a still screen (Maestro, XCUITest) waits out its limit at every step while it is drawn: in
 the simulator job each step on a resting card took 30 to 150 s, and the rests had run out before
-they were looked at. So that job builds without the line and switches it on in the built app for
-its last step only.
+they were looked at. So that job builds without the line and does not picture it (a step that switched
+it on in the built app and installed that again never showed a card). Whether the line empties by
+itself is for the iPhone to show.
 
 ## A vibration for a press (experiment)
 

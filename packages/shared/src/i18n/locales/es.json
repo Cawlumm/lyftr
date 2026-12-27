@@ -55,6 +55,16 @@
       "defaultView": {
         "label": "El entrenamiento muestra"
       },
+      "restAlert": {
+        "label": "Al terminar un descanso",
+        "description": "Con Lyftr en segundo plano o el teléfono bloqueado.",
+        "vibrate": "Vibrar",
+        "sound": "Con sonido",
+        "off": "Nada",
+        "needsOk": "Lyftr necesita tu permiso para esto.",
+        "blockedTitle": "Las notificaciones de Lyftr están desactivadas",
+        "blockedText": "Actívalas en los Ajustes del iPhone para notar el final de un descanso."
+      },
       "restTimer": {
         "label": "Temporizador de descanso",
         "description": "Inicia automáticamente una cuenta regresiva entre series"
@@ -1516,6 +1526,12 @@
       }
     },
     "rest": {
+      "buzz": {
+        "title": "Nota una vibración cuando acabe tu descanso",
+        "subtitle": "Tu teléfono vibra cuando toca la siguiente serie, aunque esté bloqueado. Sin sonido.",
+        "turnOn": "Activar",
+        "notNow": "Ahora no"
+      },
       "off": "No",
       "label": {
         "paused": "En pausa",

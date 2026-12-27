@@ -11,6 +11,16 @@ jest.mock('react-native-safe-area-context', () => ({
 // Jest cannot run import(); the lazy wrapper is replaced by a stand-in that draws nothing.
 jest.mock('./OptionObject', () => ({ OptionObject: () => null }))
 
+// The native half that can alert at the end of a rest: absent, as in Expo Go, unless a test says so.
+const mockPhone = { supported: false, permission: 'undetermined' as 'undetermined' | 'granted' | 'denied', asked: 0, answer: true }
+jest.mock('../../../modules/workout-activity', () => ({
+  WorkoutActivity: {
+    isSupported: () => mockPhone.supported,
+    alertPermission: async () => mockPhone.permission,
+    askAlertPermission: async () => { mockPhone.asked += 1; mockPhone.permission = mockPhone.answer ? 'granted' : 'denied'; return mockPhone.answer },
+  },
+}))
+
 let mockMeasurement: string | null = 'us'
 jest.mock('expo-localization', () => ({
   getLocales: () => [{ languageTag: 'en-US', languageCode: 'en', regionCode: 'US', measurementSystem: mockMeasurement }],
@@ -20,6 +30,7 @@ jest.mock('expo-localization', () => ({
 import type { Program } from '@lyftr/shared'
 import { client, useAuthStore, useServerStore, useSettingsStore, useWorkoutSession } from '../../lib/lyftr'
 import { storage } from '../../lib/storage'
+import { useRestAlert } from '../../lib/restAlert'
 import { clearFlow } from './onboardingDraft'
 import { OnboardingScreen } from './OnboardingScreen'
 import { PLACE_EQUIPMENT } from './places'
@@ -50,6 +61,9 @@ const waiting = async () => JSON.parse((await storage.get(PENDING)) ?? 'null')?.
 
 beforeEach(async () => {
   mockMeasurement = 'us'
+  Object.assign(mockPhone, { supported: false, permission: 'undetermined', asked: 0, answer: true })
+  await useRestAlert.getState().setOffer('none')
+  await useRestAlert.getState().setMode('vibrate')
   update = jest.fn(saves)
   useSettingsStore.getState().reset()
   useServerStore.setState({ isHydrated: true, serverUrl: 'http://server' })
@@ -219,6 +233,101 @@ describe('Where do you train?', () => {
     await press(screen.getByRole('radio', { name: /^Let me choose/ }))
     await press(cta('Choose equipment'))
     expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+  })
+})
+
+// Stands before 'Your first workout': a spy on startSession there outlives its test (the store
+// copies it into every later state), and after it no session can be started in this file.
+describe('the buzz at the end of a rest, offered after the plan', () => {
+  const BUZZ = 'Feel a buzz when your rest is over'
+  // Past the moment in which a second tap on the same spot is not meant for the new page.
+  const wait = async () => { await act(async () => { await jest.advanceTimersByTimeAsync(600) }) }
+  const toOffer = async (button = 'Start workout') => {
+    mockPhone.supported = true
+    await open()
+    await toPlan()
+    await press(cta(button))
+    expect(heading(BUZZ)).toBeTruthy()
+    // Nothing has started and nothing was asked yet.
+    expect(useWorkoutSession.getState().session).toBeNull()
+    expect(mockPhone.asked).toBe(0)
+    await wait()
+  }
+
+  it('Turn on puts the system question, then starts the workout that was chosen', async () => {
+    await toOffer()
+    await press(cta('Turn on'))
+    await wait()
+    expect(mockPhone.asked).toBe(1)
+    expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+    expect(useSettingsStore.getState()).toMatchObject({ onboardingPending: true, onboardingGate: false })
+    expect(useRestAlert.getState().offer).toBe('closed')
+  })
+
+  it('a no to the system question still starts the workout', async () => {
+    mockPhone.answer = false
+    await toOffer()
+    await press(cta('Turn on'))
+    await wait()
+    expect(mockPhone.asked).toBe(1)
+    expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+  })
+
+  it('Not now asks nothing, starts the workout, and leaves one more offer for the first rest', async () => {
+    await toOffer()
+    await press(cta('Not now'))
+    await wait()
+    expect(mockPhone.asked).toBe(0)
+    expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+    expect(useRestAlert.getState().offer).toBe('declined')
+  })
+
+  it('after Not now on the plan, either answer finishes with nothing running', async () => {
+    await toOffer('Not now')
+    await press(cta('Turn on'))
+    await wait()
+    expect(mockPhone.asked).toBe(1)
+    expect(useWorkoutSession.getState().session).toBeNull()
+    expect(useSettingsStore.getState()).toMatchObject({ onboardingGate: false })
+  })
+
+  it('the second half of a double tap on Start does not answer the page', async () => {
+    mockPhone.supported = true
+    await open()
+    await toPlan()
+    await press(cta('Start workout'))
+    await press(cta('Turn on'))
+    expect(mockPhone.asked).toBe(0)
+    expect(heading(BUZZ)).toBeTruthy()
+    expect(useWorkoutSession.getState().session).toBeNull()
+  })
+
+  it('is skipped when the phone was already asked, when Off is chosen, and where there is no alert', async () => {
+    for (const arrange of [
+      () => { mockPhone.supported = true; mockPhone.permission = 'granted' },
+      () => { mockPhone.supported = true; mockPhone.permission = 'denied' },
+      async () => { mockPhone.supported = true; await useRestAlert.getState().setMode('off') },
+      async () => { mockPhone.supported = true; await useRestAlert.getState().setOffer('closed') },
+      () => { mockPhone.supported = false },
+    ]) {
+      Object.assign(mockPhone, { supported: false, permission: 'undetermined', asked: 0 })
+      await useRestAlert.getState().setOffer('none')
+      await useRestAlert.getState().setMode('vibrate')
+      useSettingsStore.getState().reset()
+      useSettingsStore.setState((s) => ({ update, loaded: true, settings: { ...s.settings, weight_unit: 'lbs', goal: '', experience: '', days_per_week: 0, equipment: [] } }) as never)
+      useWorkoutSession.getState().cancelSession()
+      clearFlow()
+      await arrange()
+      const view = await open()
+      await toPlan()
+      await press(cta('Start workout'))
+      await wait()
+      expect(screen.queryByText(BUZZ)).toBeNull()
+      expect(useWorkoutSession.getState().session).toMatchObject({ program_day_id: 50 })
+      expect(mockPhone.asked).toBe(0)
+      await view.unmount()
+      jest.useRealTimers()
+    }
   })
 })
 

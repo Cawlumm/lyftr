@@ -14,6 +14,8 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
 
   s.source_files = '**/*.{h,m,swift}'
+  # The silence a vibration-only alert plays. A notification sound is looked for in the app's bundle.
+  s.resources = ['lyftr-rest-silent.wav']
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule'

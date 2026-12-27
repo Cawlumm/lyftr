@@ -194,6 +194,9 @@ public actor ActivityStore {
     var drawn = next
     seq += 1
     drawn.seq = seq
+    // A start of the app that has not read the choice for the end of a rest names none: the one
+    // held for this workout stands, so an alert that was switched off is not set again.
+    if drawn.rest_alert == nil, snapshot?.session_id == drawn.session_id { drawn.rest_alert = snapshot?.rest_alert }
     for late in log where late.session_id == drawn.session_id {
       drawn = SnapshotPatch.apply(late, to: drawn)
     }

@@ -12,6 +12,10 @@ export interface WorkoutActivityNative {
   end(): Promise<void>
   /** The unit the card now shown was written in, '' for none or no card. */
   shownUnit(): Promise<string>
+  /** Whether the phone may alert at the end of a rest: the system's answer, if it was asked. */
+  alertPermission(): Promise<'undetermined' | 'granted' | 'denied'>
+  /** Puts the system's question. Resolves true for a yes. Only "Turn on" in the app calls it. */
+  askAlertPermission(): Promise<boolean>
   /** 'onRemoteAction': a button was pressed while JavaScript was running. */
   addListener(event: 'onRemoteAction', listener: () => void): { remove(): void }
 }

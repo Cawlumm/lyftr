@@ -172,7 +172,16 @@ struct ActivityStoreTests {
       check(RestAlarmRule.plan(for: s, nowMs: t0) == nil, "22. no rest: no alert")
       s.rest = ActivityRest(rest_id: "r1", ends_at: t0 + 60_000, duration_sec: 60, after_set_uid: "a0", paused_remaining_ms: nil)
       let plan = RestAlarmRule.plan(for: s, nowMs: t0)
-      check(plan == RestAlarmPlan(firesAt: t0 + 60_000, title: "Rest over", body: "Bench press, Set 1 of 3, 80 kg × 8", sessionId: "s1"), "22. a running rest: an alert at its end, in the snapshot's words")
+      check(plan == RestAlarmPlan(firesAt: t0 + 60_000, title: "Rest over", sound: false, sessionId: "s1"), "22. a running rest: an alert at its end, the title only, a vibration")
+      var loud = s
+      loud.rest_alert = "sound"
+      check(RestAlarmRule.plan(for: loud, nowMs: t0)?.sound == true, "22. asked for, the sound comes with it")
+      var buzz = s
+      buzz.rest_alert = "vibrate"
+      check(RestAlarmRule.plan(for: buzz, nowMs: t0)?.sound == false, "22. vibrate: no sound")
+      var none = s
+      none.rest_alert = "off"
+      check(RestAlarmRule.plan(for: none, nowMs: t0) == nil, "22. off: no alert")
       check(RestAlarmRule.plan(for: s, nowMs: t0 + 59_500) == nil && RestAlarmRule.plan(for: s, nowMs: t0 + 61_000) == nil, "22. at the end and after it: no alert")
       var finished = s
       finished.finished = true
@@ -182,7 +191,7 @@ struct ActivityStoreTests {
       check(RestAlarmRule.plan(for: paused, nowMs: t0) == nil, "22. a paused rest: no alert")
       var last = s
       last.current = nil
-      check(RestAlarmRule.plan(for: last, nowMs: t0)?.body == "All done", "22. nothing in front: the alert says so")
+      check(RestAlarmRule.plan(for: last, nowMs: t0)?.title == "Rest over", "22. nothing in front: the same alert")
       // Set by a tick on the card, moved by more rest, removed by skip and by undo: through the store.
       let dir = scratch(), clock = Clock(), drawn = Drawn()
       let st = store(dir, clock, drawn)
@@ -276,6 +285,39 @@ struct ActivityStoreTests {
       await restarted.publish(published(), ackedSeq: 0)
       let next = await restarted.current()!.drawnSeq
       check(next > seq + 1, "a workout brought back never reuses a count (\(next) after \(seq))")
+    }
+
+    // 24. The choice for the end of a rest stays with the workout: a snapshot that names none
+    // keeps it, through a press and a restart; off removes the alert at once; another workout
+    // starts without it.
+    do {
+      let dir = scratch(), clock = Clock(), drawn = Drawn()
+      let s = store(dir, clock, drawn)
+      var first = published()
+      first.rest_alert = "off"
+      await s.publish(first, ackedSeq: 0)
+      await s.press(kind: "set_done", sessionId: "s1", renderSeq: await s.current()!.drawnSeq)
+      check(drawn.last?.rest != nil && RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) == nil, "24. off: a tick on the card starts a rest and sets no alert")
+      // The app starts with nobody looking and has not read the choice.
+      let restarted = store(dir, clock, drawn)
+      var unread = await restarted.current()!
+      unread.rest_alert = nil
+      await restarted.publish(unread, ackedSeq: 0)
+      let kept = await restarted.current()?.rest_alert
+      check(kept == "off" && RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) == nil, "24. a snapshot that names no choice keeps the one held")
+      var on = await restarted.current()!
+      on.rest_alert = "vibrate"
+      await restarted.publish(on, ackedSeq: 0)
+      check(RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms)?.sound == false, "24. switched to vibrate, the running rest gets its alert")
+      var off = on
+      off.rest_alert = "off"
+      await restarted.publish(off, ackedSeq: 0)
+      check(RestAlarmRule.plan(for: drawn.last, nowMs: clock.ms) == nil, "24. switched off, the pending alert goes at once")
+      var other = published()
+      other.session_id = "s2"
+      await restarted.publish(other, ackedSeq: 0)
+      let fresh = await restarted.current()?.rest_alert
+      check(fresh == nil, "24. another workout does not inherit it")
     }
 
     // 23. The unit the card was written in stays with the snapshot: through a press, a restart

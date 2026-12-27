@@ -52,7 +52,10 @@ export function createNativeActivityModel(published: NativeSnapshot | null = nul
     publishNow(next: ActivitySnapshot, ackedSeq: number): void {
       log = log.filter((a) => a.seq > ackedSeq)
       seq += 1
-      snapshot = { ...next, seq }
+      // A snapshot that names no choice for the end of a rest keeps the one native has: a start
+      // of the app that has not read it yet must not switch an alert back on.
+      const keptAlert = next.rest_alert ?? (snapshot?.session_id === next.session_id ? snapshot.rest_alert : undefined)
+      snapshot = { ...next, seq, ...(keptAlert && { rest_alert: keptAlert }) }
       // What was pressed after JavaScript read the log is neither lost nor undone on screen.
       for (const late of log) snapshot = patchSnapshot(snapshot, late)
       seq = snapshot.seq

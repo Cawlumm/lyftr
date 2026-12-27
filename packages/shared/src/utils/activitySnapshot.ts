@@ -110,6 +110,9 @@ export interface ActivitySnapshot {
   sets_done?: string
   /** The unit the weights on the card are written in. Absent while no unit is known. */
   weight_unit?: string
+  /** What the phone does at the end of a rest with the app away: 'vibrate', 'sound' or 'off'.
+   *  Absent while the app has not read the person's choice: native then keeps the one it has. */
+  rest_alert?: string
 }
 
 // The unit a card is written in. The account's own once it is known; until then the one the card
@@ -131,6 +134,8 @@ export interface SnapshotFormat {
   restStepSec: number
   /** The unit the weights are written in, '' for none. */
   unit?: string
+  /** The person's choice for the end of a rest; leave out while it has not been read. */
+  restAlert?: string
 }
 
 /** How many sets ahead the lock screen can go by itself. With `current` that is nine, well inside ActivityKit's 4 KB. */
@@ -245,6 +250,7 @@ export function projectSnapshot(state: RemoteState, rev: number, format: Snapsho
     labels: format.labels,
     ...(format.staleLabel && staleness(session, rest, format.staleLabel)),
     ...(format.unit && { weight_unit: format.unit }),
+    ...(format.restAlert && { rest_alert: format.restAlert }),
   }
 }
 
@@ -306,6 +312,8 @@ export function snapshotFormat(opts: {
   t: Translate; unit: string; unitKnown: boolean; prefs: RestPrefs
   /** The figure's name for an exercise, '' for none. Default: figureNameOf. */
   figure?: (exercise: types.Exercise | undefined) => string
+  /** What the phone does at the end of a rest; leave out while the choice has not been read. */
+  restAlert?: string
 }): SnapshotFormat {
   const { t, unit } = opts
   const figure = opts.figure ?? figureNameOf
@@ -401,6 +409,7 @@ export function snapshotFormat(opts: {
     },
     restStepSec: REMOTE_REST_STEP_SEC,
     unit,
+    ...(opts.restAlert && { restAlert: opts.restAlert }),
   }
 }
 
