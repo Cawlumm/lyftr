@@ -36,7 +36,7 @@ Most workout trackers feel like a spreadsheet. Lyftr shows you one plate and one
 spreadsheet is still there, one tap deeper.
 
 It keeps your lifting, food and body weight in one file on your own server. It is open source, and
-everything in it today is free and stays free.
+running it yourself is free.
 
 ## Features
 

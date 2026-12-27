@@ -5,8 +5,8 @@ description: Common questions about self-hosting Lyftr, the open-source, self-ho
 
 ## Is Lyftr really free?
 
-Yes. Everything in Lyftr today is free and stays free. It is open source under the **AGPL-3.0
-license**. Running it on your own server costs nothing and needs no subscription.
+Yes, on your own server. It is open source under the **AGPL-3.0 license**, costs nothing and needs
+no subscription.
 
 ## What does the AGPL mean for me?
 
