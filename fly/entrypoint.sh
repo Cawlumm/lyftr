@@ -2,20 +2,29 @@
 # entrypoint.sh — container init for the Lyftr demo on Fly.io
 #
 # Responsibilities:
-#   1. Register hourly cron job to reset the demo DB (reset.sh)
-#   2. Run the Go backend in a restart loop (reset.sh kills it; loop brings it back)
-#   3. Start nginx as PID 1 (exec replaces this shell process)
+#   1. Put the demo back (reset.sh), so a deploy or restart never shows old data
+#   2. Run it again at the top of every hour
+#   3. Run the Go backend in a restart loop
+#   4. Start nginx as PID 1 (exec replaces this shell process)
 set -e
 
-# Register hourly reset: copies seed snapshot → live DB, then kills backend
-# so the restart loop below picks it back up with fresh data. Logged onto the
-# /app/data volume (not /var/log) so it survives restarts/redeploys and is
-# actually inspectable via `fly ssh console -C "cat /app/data/reset.log"`.
-mkdir -p /var/spool/cron/crontabs
-echo "0 * * * * /app/reset.sh >> /app/data/reset.log 2>&1" > /var/spool/cron/crontabs/root
-crond
+# Logged onto the /app/data volume (not /var/log) so it survives restarts/redeploys and is
+# actually inspectable via `fly ssh console -C "cat /app/data/reset.log"`; also to `fly logs`.
+reset() {
+    /app/reset.sh 2>&1 | tee -a /app/data/reset.log || true
+}
 
-# Restart loop: reset.sh uses pkill to stop lyftr-api; this loop restarts it.
+# Before the backend starts, so no visitor sees what was there.
+reset
+
+# A loop rather than crond: it keeps this environment, which the reset needs (DB_PATH, DEMO_MODE,
+# JWT_SECRET).
+while true; do
+    sleep $((3600 - $(date +%s) % 3600))
+    reset
+done &
+
+# Restart loop: brings the backend back if it ever exits.
 # Running in background (&) so nginx can start as foreground PID 1.
 while true; do
     echo "[lyftr] starting backend..."

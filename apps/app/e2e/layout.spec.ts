@@ -21,15 +21,16 @@ const contentLeft = async (page: Page) => {
   return side.x + side.width
 }
 
-// Settings opts into the 'medium' column; the dashboard into 'wide' (dashboard.spec.ts).
+// A settings page behind Settings keeps the 'medium' column; Settings itself and the dashboard are
+// 'wide' (settings-layout.spec.ts, dashboard.spec.ts).
 test('at 1280 the main column is centred in the content area at its max width', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/settings')
+  await page.goto('/settings/data')
   const main = page.getByRole('main')
   await expect(main).toBeVisible()
   const box = await main.boundingBox()
   if (!box) throw new Error('main has no box')
-  // Settings' column is max-w-2xl (42rem = 672px on web).
+  // The page's column is max-w-2xl (42rem = 672px on web).
   expect(box.width).toBeLessThanOrEqual(672)
   expect(box.width).toBeGreaterThan(600)
   const left = await contentLeft(page)
@@ -48,8 +49,8 @@ test('at 390 the main column fills the viewport @mobile', async ({ page }) => {
 // Wheel and trackpad scrolling start at the element under the pointer, so the scroller must
 // reach the window edges: a pointer in the empty gutter beside the centred column has to scroll
 // the page, not nothing.
-test('at 1280 scrolling over the side gutter scrolls the content', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 600 })
+test('at 1920 scrolling over the side gutter scrolls the content', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 600 })
   await page.goto('/settings')
   const main = page.getByRole('main')
   await expect(main).toBeVisible()

@@ -6,9 +6,10 @@ requires review threads to be resolved, so an unresolved finding holds a merge u
 someone answers it.
 
 **This file does not restate the project's standards.** Those live in `CLAUDE.md`, which
-the review already reads. Duplicating a rule here would create two copies to keep in step,
-and the copies would drift. This file is about how to weigh a violation, and about the
-defect classes worth hunting that no linter finds.
+the review already reads, and in the topic guides it links under `docs/guides/`.
+Duplicating a rule here would create two copies to keep in step, and the copies would
+drift. This file is about how to weigh a violation, and about the defect classes worth
+hunting that no linter finds.
 
 Write findings for the author, not for a report. Each one names what breaks, cites the
 evidence, and — where it is not obvious — says what to do instead.
@@ -25,7 +26,11 @@ Two classes sit above their usual severity in an app someone trusts with their o
   be written back, because then it is data loss rather than a display bug.
 - **Anything that can end a session or destroy work the user has not finished.**
 
-## Standards come from CLAUDE.md
+## Standards come from CLAUDE.md and its guides
+
+`CLAUDE.md` lists one guide per area in `docs/guides/`. Read every guide whose area the diff
+touches before judging it; a rule in a guide weighs the same as one in `CLAUDE.md`, and
+"`CLAUDE.md`" below means both.
 
 Treat a newly introduced violation of `CLAUDE.md` as a finding, at the severity its
 consequence deserves rather than automatically as a nit — those rules exist because each

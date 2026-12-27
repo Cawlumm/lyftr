@@ -29,8 +29,8 @@ describe('shared helper copy in es', () => {
     expect(weightError(1000, 'kg')).toBe('El peso debe ser menor de 907 kg')
   })
 
-  it('a bodyweight target reads as the es abbreviation, a loaded one keeps its unit', () => {
-    expect(targetWeightLabel(0, 'lbs')).toBe('P. corp.')
+  it('a target with no weight says so in es, a loaded one keeps its unit', () => {
+    expect(targetWeightLabel(0, 'lbs')).toBe('Sin peso fijado')
     expect(targetWeightLabel(135, 'lbs')).toBe('135 lbs')
   })
 

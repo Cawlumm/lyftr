@@ -19,7 +19,7 @@ jest.mock('../../../lib/lyftr', () => {
   return { ...actual, useServerInfo: () => mockInfo }
 })
 
-import { client, useWorkoutSession } from '../../../lib/lyftr'
+import { client } from '../../../lib/lyftr'
 import { HistorySection } from './HistorySection'
 import { PickedBar } from './ProgressCard'
 
@@ -78,41 +78,33 @@ const setup = async (summary: ExerciseSummary, prog: ExerciseProgress = progress
 beforeEach(() => {
   mockInfo = { exercise_history: true } as ServerInfo
   mockPush.mockReset()
-  useWorkoutSession.setState({ session: null } as never)
 })
 afterEach(() => { jest.restoreAllMocks() })
 
 describe('HistorySection', () => {
   describe('with workouts', () => {
-    it('shows last time, the tiles, progress, records and recent workouts', async () => {
+    it('shows the best, every time as plates, how it moved and the reps table', async () => {
       const { getProgress } = await setup(full())
-      expect(await screen.findByText('Last time · 7 days ago')).toBeTruthy()
-      expect(screen.getAllByText('95 × 10 · 105 × 8 · 115 × 8').length).toBeGreaterThan(0)
-      expect(screen.getByText('Best set')).toBeTruthy()
-      expect(screen.getByText('115 × 8')).toBeTruthy()
-      expect(screen.getByText('Best est. max')).toBeTruthy()
-      expect(screen.getAllByText('Est. max')).toHaveLength(1)
-      expect(screen.getAllByText('146 lb').length).toBeGreaterThanOrEqual(2)
-      expect(screen.getByLabelText('Workouts: 12')).toBeTruthy()
+      expect(await screen.findByLabelText(/^Your best, .*: 115 lb, 8 reps\. Open that workout$/)).toBeTruthy()
+      expect(screen.getByLabelText(/^Last time, .*, Push A, Best\. 95 lb, 10 reps; 105 lb, 8 reps; 115 lb, 8 reps, your best\. Open/)).toBeTruthy()
+      // One plate is the best ever, in the one workout that holds it.
+      expect(screen.getAllByTestId('set-plate-best', { includeHiddenElements: true })).toHaveLength(1)
+      expect(screen.getAllByTestId('set-plate', { includeHiddenElements: true })).toHaveLength(8)
 
-      expect(screen.getByText('Your progress')).toBeTruthy()
+      expect(screen.getByText('How it moved')).toBeTruthy()
       await waitFor(() => expect(getProgress).toHaveBeenCalledWith(7, 30))
-      expect(await screen.findByText('Up 12%')).toBeTruthy()
-      expect(screen.getByText(/^\+16 lb since /)).toBeTruthy()
+      expect(await screen.findByText(/^Up 16 lb since /)).toBeTruthy()
 
-      expect(screen.getByText('Personal records')).toBeTruthy()
+      expect(screen.getByText('Heaviest for each number of reps')).toBeTruthy()
       expect(screen.getByLabelText(/^8 reps: 115 lb.*, New$/)).toBeTruthy()
       expect(screen.getAllByText('New')).toHaveLength(1)
-      expect(screen.queryByText(/· new/)).toBeNull()
-      expect(screen.getAllByText('Not yet').length).toBe(4)
-      expect(screen.getByText('Recent workouts')).toBeTruthy()
-      expect(screen.getByText('12 in total')).toBeTruthy()
-      expect(screen.getAllByText('Record').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('–').length).toBe(4)
+      expect(screen.getByText('All 12')).toBeTruthy()
     })
 
     it('offers the metric chips and the range control, and refetches for a range', async () => {
       const { getProgress } = await setup(full())
-      await screen.findByText('Up 12%')
+      await screen.findByText(/^Up 16 lb since /)
       for (const name of ['Est. max', 'Heaviest', 'Volume']) expect(screen.getByRole('radio', { name })).toBeTruthy()
       expect(screen.getByRole('radio', { name: 'Est. max' })).toBeChecked()
       await fireEvent.press(screen.getByRole('radio', { name: 'Volume' }))
@@ -124,17 +116,15 @@ describe('HistorySection', () => {
 
     it('links See all to the list page and a row to its workout', async () => {
       await setup(full())
-      await fireEvent.press(await screen.findByText('See all 12 workouts'))
+      await fireEvent.press(await screen.findByLabelText('See all 12 workouts'))
       expect(mockPush).toHaveBeenCalledWith(LIST)
-      await fireEvent.press(screen.getByLabelText(/^Last time · 7 days ago/))
+      await fireEvent.press(screen.getByLabelText(/^Last time, /))
       expect(mockPush).toHaveBeenCalledWith('/workouts/31')
     })
 
-    it('has no See all when every workout is already shown', async () => {
+    it('keeps the way to the list by month when every workout is already shown', async () => {
       await setup(full({ workouts: 3, range_counts: { '30': 3, '90': 3, '365': 3, all: 3 } }))
-      await screen.findByText('Recent workouts')
-      expect(screen.queryByText(/See all/)).toBeNull()
-      expect(screen.getByText('3 in total')).toBeTruthy()
+      expect(await screen.findByText('All 3')).toBeTruthy()
     })
   })
 
@@ -147,8 +137,8 @@ describe('HistorySection', () => {
       }))
       expect(await screen.findByText('One more workout and your chart appears')).toBeTruthy()
       expect(screen.getByText('You need two to see a trend.')).toBeTruthy()
-      expect(screen.getByText('Last time · today')).toBeTruthy()
-      expect(screen.getByText('1 so far')).toBeTruthy()
+      expect(screen.getByLabelText(/^Last time, Today/)).toBeTruthy()
+      expect(screen.getByText('All 1')).toBeTruthy()
       expect(screen.queryByRole('radio', { name: 'Heaviest' })).toBeNull()
       expect(screen.queryByText('3 months')).toBeNull()
       expect(getProgress).not.toHaveBeenCalled()
@@ -158,37 +148,11 @@ describe('HistorySection', () => {
   describe('never done', () => {
     const empty = () => full({ workouts: 0, last: null, best_set: null, est_1rm: null, recent: [], records: records(), range_counts: { '30': 0, '90': 0, '365': 0, all: 0 } })
 
-    it('shows the one empty card and nothing else', async () => {
+    it('shows nothing at all: the page goes straight to how it is done', async () => {
       const { getProgress } = await setup(empty())
-      expect(await screen.findByText('Your progress starts here')).toBeTruthy()
-      expect(screen.getByText('Do this exercise in a workout. Your chart, records and past workouts will show up here.')).toBeTruthy()
-      expect(screen.queryByText('Personal records')).toBeNull()
-      expect(screen.queryByText(/Last time/)).toBeNull()
+      await waitFor(() => expect(screen.queryByLabelText('Loading your history')).toBeNull())
+      expect(screen.toJSON()).toBeNull()
       expect(getProgress).not.toHaveBeenCalled()
-    })
-
-    it('starts a workout with the exercise when none is running', async () => {
-      await setup(empty())
-      await fireEvent.press(await screen.findByRole('button', { name: 'Start a workout with it' }))
-      const s = useWorkoutSession.getState().session
-      expect(s?.exercises.map((e) => e.exercise_id)).toEqual([7])
-      expect(mockPush).toHaveBeenCalledWith('/workouts/active')
-    })
-
-    it('adds it to the running workout and opens it', async () => {
-      useWorkoutSession.getState().startSession('W', [])
-      await setup(empty())
-      await fireEvent.press(await screen.findByRole('button', { name: 'Add it to your workout' }))
-      expect(useWorkoutSession.getState().session?.exercises.map((e) => e.exercise_id)).toEqual([7])
-      expect(mockPush).toHaveBeenCalledWith('/workouts/active')
-    })
-
-    it('only goes to the workout when it already has the exercise', async () => {
-      useWorkoutSession.getState().startSession('W', [{ exercise_id: 7, exercise, notes: '', sets: [] }])
-      await setup(empty())
-      await fireEvent.press(await screen.findByRole('button', { name: 'Go to your workout' }))
-      expect(useWorkoutSession.getState().session?.exercises).toHaveLength(1)
-      expect(mockPush).toHaveBeenCalledWith('/workouts/active')
     })
   })
 
@@ -197,14 +161,12 @@ describe('HistorySection', () => {
       const { getProgress } = await setup(bodyweight(), progress({
         points: [point(1, 60, 0, { best_reps: 9, total_reps: 27 }), point(31, 7, 0, { best_reps: 12, total_reps: 38, is_record: true })],
       }))
-      expect(await screen.findByText('Last time · 7 days ago')).toBeTruthy()
-      expect(screen.getAllByText('12 · 10 reps').length).toBeGreaterThanOrEqual(2)
-      expect(screen.getAllByText('12 reps').length).toBeGreaterThan(0)
-      expect(screen.getByLabelText('Best workout: 38 reps')).toBeTruthy()
+      expect(await screen.findByLabelText(/^Last time, .*12 reps, your best; 10 reps\./)).toBeTruthy()
+      expect(screen.getByLabelText(/^Most total: 38 reps/)).toBeTruthy()
       await waitFor(() => expect(getProgress).toHaveBeenCalled())
       for (const name of ['Best set', 'Total reps', 'Added']) expect(await screen.findByRole('radio', { name })).toBeTruthy()
       expect(screen.queryByRole('radio', { name: 'Est. max' })).toBeNull()
-      expect(screen.getByText('+3 reps')).toBeTruthy()
+      expect(screen.getByText(/^Up 3 reps since /)).toBeTruthy()
       expect(screen.getByText('No weight logged, so we track reps instead.')).toBeTruthy()
       expect(screen.getByText('Your best reps and added weight')).toBeTruthy()
       expect(screen.getByText('Heaviest added')).toBeTruthy()
@@ -219,7 +181,7 @@ describe('HistorySection', () => {
 
     it('says nothing about weight for a weighted exercise', async () => {
       await setup(full())
-      await screen.findByText('Up 12%')
+      await screen.findByText(/^Up 16 lb since /)
       expect(screen.queryByText('No weight logged, so we track reps instead.')).toBeNull()
     })
   })
@@ -232,7 +194,7 @@ describe('HistorySection', () => {
         recent: [entry(31, 7), entry(3, 0, { started_at: old, name: 'Old day' })],
       }))
       expect(await screen.findByLabelText('1 rep: 140 lb, Oct 12, 2024')).toBeTruthy()
-      expect(screen.getByText('2024')).toBeTruthy()
+      expect(screen.getAllByText('Oct 12, 2024').length).toBeGreaterThan(0)
     })
   })
 
@@ -241,7 +203,7 @@ describe('HistorySection', () => {
 
     it('with no workouts says so, names the last one, and Show all switches to All', async () => {
       const { getProgress } = await setup(sparse())
-      await screen.findByText('Up 12%')
+      await screen.findByText(/^Up 16 lb since /)
       await fireEvent.press(screen.getByRole('button', { name: 'Month' }))
       expect(await screen.findByText('Nothing in the last month')).toBeTruthy()
       expect(screen.getByText(/^Last done /)).toBeTruthy()
@@ -254,11 +216,11 @@ describe('HistorySection', () => {
     it('with one workout shows its value, no chart, and Show all switches to All', async () => {
       const summary = full({ range_counts: { '30': 1, '90': 8, '365': 12, all: 12 } })
       const { getProgress } = await setup(summary)
-      await screen.findByText('Up 12%')
+      await screen.findByText(/^Up 16 lb since /)
       getProgress.mockResolvedValue(progress({ points: [point(31, 7, 146)] }))
       await fireEvent.press(screen.getByRole('button', { name: 'Month' }))
       expect(await screen.findByText('Only one workout in this range')).toBeTruthy()
-      expect(screen.getAllByText('146 lb').length).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText('146 lb')).toBeTruthy()
       expect(screen.queryByTestId('progress-chart')).toBeNull()
       getProgress.mockResolvedValue(progress())
       await fireEvent.press(screen.getByRole('button', { name: 'Show all' }))
@@ -275,30 +237,31 @@ describe('HistorySection', () => {
   describe('ranges and focus', () => {
     it('shows loading, not the previous range, while a new range is in flight', async () => {
       const { getProgress } = await setup(full())
-      await screen.findByText('Up 12%')
+      await screen.findByText(/^Up 16 lb since /)
       expect(screen.getByTestId('progress-chart')).toBeTruthy()
       getProgress.mockReturnValue(new Promise(() => {}))
       await fireEvent.press(screen.getByRole('button', { name: 'Year' }))
       expect(screen.queryByTestId('progress-chart')).toBeNull()
-      expect(screen.queryByText('Up 12%')).toBeNull()
+      expect(screen.queryByText(/^Up 16 lb since /)).toBeNull()
     })
 
     it('refetches the summary on refocus without a skeleton, so a new workout replaces the empty card', async () => {
       const empty = full({ workouts: 0, last: null, best_set: null, est_1rm: null, recent: [], records: records(), range_counts: { '30': 0, '90': 0, '365': 0, all: 0 } })
       const { getSummary } = await setup(empty)
-      expect(await screen.findByText('Your progress starts here')).toBeTruthy()
+      await waitFor(() => expect(getSummary).toHaveBeenCalled())
+      expect(screen.queryByText('Every time')).toBeNull()
       getSummary.mockResolvedValue(full())
       await act(async () => { mockRefocus?.() })
-      expect(await screen.findByText('Last time · 7 days ago')).toBeTruthy()
+      expect(await screen.findByLabelText(/^Last time, /)).toBeTruthy()
       expect(getSummary).toHaveBeenCalledTimes(2)
     })
 
     it('keeps the old content while a refocus refetch is in flight', async () => {
       const { getSummary } = await setup(full())
-      await screen.findByText('Last time · 7 days ago')
+      await screen.findByLabelText(/^Last time, /)
       getSummary.mockReturnValue(new Promise(() => {}))
       await act(async () => { mockRefocus?.() })
-      expect(screen.getByText('Last time · 7 days ago')).toBeTruthy()
+      expect(screen.getByLabelText(/^Last time, /)).toBeTruthy()
     })
   })
 
@@ -364,7 +327,7 @@ describe('HistorySection', () => {
       await render(<HistorySection exercise={exercise} unit="lbs" listHref={LIST} />)
       expect(await screen.findByText("Couldn't load your history")).toBeTruthy()
       await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
-      expect(await screen.findByText('Last time · 7 days ago')).toBeTruthy()
+      expect(await screen.findByLabelText(/^Last time, /)).toBeTruthy()
       expect(getSummary).toHaveBeenCalledTimes(2)
     })
 
@@ -376,7 +339,7 @@ describe('HistorySection', () => {
       getProgress.mockResolvedValue(progress())
       await fireEvent.press(screen.getByRole('button', { name: 'All' }))
       await waitFor(() => expect(getProgress).toHaveBeenLastCalledWith(7, undefined))
-      expect(await screen.findByText('Up 12%')).toBeTruthy()
+      expect(await screen.findByText(/^Up 16 lb since /)).toBeTruthy()
     })
 
     it('shows an error, not the old cards, when the summary says the exercise is not found', async () => {
@@ -393,7 +356,7 @@ describe('HistorySection', () => {
       const getSummary = jest.spyOn(client.exerciseAPI, 'getSummary').mockResolvedValue(full())
       jest.spyOn(client.exerciseAPI, 'getProgress').mockResolvedValue(progress())
       await render(<HistorySection exercise={exercise} unit="lbs" listHref={LIST} />)
-      expect(await screen.findByText('Last time · 7 days ago')).toBeTruthy()
+      expect(await screen.findByLabelText(/^Last time, /)).toBeTruthy()
       expect(getSummary).toHaveBeenCalledTimes(1)
     })
 
@@ -422,7 +385,7 @@ describe('HistorySection', () => {
       await render(<HistorySection exercise={exercise} unit="lbs" listHref={LIST} />)
       expect(await screen.findByText('Personal best')).toBeTruthy()
       expect(getSummary).not.toHaveBeenCalled()
-      expect(screen.queryByText('Your progress')).toBeNull()
+      expect(screen.queryByText('How it moved')).toBeNull()
     })
   })
 })

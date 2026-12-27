@@ -1,28 +1,19 @@
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { router } from 'expo-router'
-import { MailCheck } from '../../../src/components/ui/icons'
 import { useAsyncAction, useTranslation, emailChanged, onlyLetterCaseChanged } from '@lyftr/shared'
-import {
-  Alert,
-  AppText,
-  Button,
-  Card,
-  Field,
-  PageHeader,
-  PasswordField,
-  Screen, scrollBleed,
-} from '../../../src/components/ui'
+import { AppText, Button, FormField, FormPage, PasswordField } from '../../../src/components/ui'
+import { OBJECT_IMAGES } from '../../../src/components/ui/objects/images'
+import { DoneState } from '../../../src/components/settings/DoneState'
+import { SettingsPage } from '../../../src/components/settings/SettingsPage'
 import { useAuthStore } from '../../../src/lib/lyftr'
-import { useTheme } from '../../../src/theme/useTheme'
 
 // Its own screen, laid out like password.tsx and matching web's /settings/email. It needs
 // the current password, so it cannot be an inline row like the name, and it confirms with a
-// card rather than popping back because the sign-in identifier changed: a consequence the
+// page of its own rather than popping back because the sign-in identifier changed: a consequence the
 // person has to be told about.
 export default function ChangeEmailScreen() {
   const { t } = useTranslation()
-  const { brand } = useTheme()
   const user = useAuthStore((s) => s.user)
   const changeEmail = useAuthStore((s) => s.changeEmail)
 
@@ -52,88 +43,43 @@ export default function ChangeEmailScreen() {
 
   if (changedTo !== null) {
     return (
-      <Screen maxWidth="narrow">
-        <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false}>
-          <View className="gap-5 py-4">
-            <PageHeader back={backNav} />
-            <Card className="items-center gap-3 p-6">
-              <View className="h-12 w-12 items-center justify-center rounded-full border border-success-500/20 bg-success-500/10">
-                <MailCheck size={24} color={brand.successSoft} strokeWidth={2.2} />
-              </View>
-              <View className="gap-1">
-                <AppText variant="title" className="text-center">{t('settings.account.email.changedTitle')}</AppText>
-                <AppText variant="body" color="muted" className="text-center">
-                  {t('settings.account.email.signInWithPlain', { email: changedTo })}{' '}
-                  {caseOnly
-                    ? t('settings.account.email.caseOnly')
-                    : t('settings.account.email.signedOutElsewhere')}
-                </AppText>
-              </View>
-              <Button title={t('settings.account.backToSettings')} variant="secondary" onPress={back} className="mt-1" />
-            </Card>
-          </View>
-        </ScrollView>
-      </Screen>
+      <SettingsPage back={backNav} foot={<Button size="pill" title={t('settings.account.backToSettings')} onPress={back} />}>
+        <DoneState picture={OBJECT_IMAGES['calendar-check']!} title={t('settings.account.email.changedTitle')}>
+          <AppText variant="body" color="secondary" className="text-center">
+            {t('settings.account.email.signInWithPlain', { email: changedTo })}{' '}
+            {caseOnly ? t('settings.account.email.caseOnly') : t('settings.account.email.signedOutElsewhere')}
+          </AppText>
+        </DoneState>
+      </SettingsPage>
     )
   }
 
   return (
-    <Screen maxWidth="narrow">
-      <ScrollView style={scrollBleed} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View className="gap-5 py-4">
-          <PageHeader
-            back={backNav}
-            title={t('settings.account.email.pageTitle')}
-            subtitle={t('settings.account.email.pageSubtitle')}
-          />
-
-          <Card className="gap-4">
-            <View className="gap-1">
-              <AppText variant="caption" color="muted">{t('settings.account.email.current')}</AppText>
-              <AppText variant="body">{user?.email ?? '—'}</AppText>
-            </View>
-
-            <Field
-              id="new-email"
-              label={t('settings.account.email.new')}
-              required
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              autoFocus
-            />
-            <PasswordField
-              id="current-password"
-              label={t('settings.account.password.current')}
-              value={current}
-              onChangeText={setCurrent}
-              textContentType="password"
-            />
-
-            {save.error ? <Alert variant="error">{save.error}</Alert> : null}
-
-            <View className="flex-row gap-2">
-              <Button
-                title={t('common.cancel')}
-                variant="secondary"
-                onPress={back}
-                disabled={save.busy}
-              />
-              <Button
-                title={t('settings.account.email.submit')}
-                onPress={submit}
-                loading={save.busy}
-                disabled={!ready}
-                className="flex-1"
-              />
-            </View>
-          </Card>
-        </View>
-      </ScrollView>
-    </Screen>
+    <FormPage
+      title={t('settings.account.email.pageTitle')}
+      subtitle={t('settings.account.email.pageSubtitle')}
+      fallback="/settings"
+      error={save.error}
+      primary={{ label: t('settings.account.email.submit'), onPress: submit, busy: save.busy, disabled: !ready }}
+    >
+      <View className="gap-1">
+        <AppText variant="caption" color="muted">{t('settings.account.email.current')}</AppText>
+        <AppText variant="body">{user?.email ?? '—'}</AppText>
+      </View>
+      <FormField
+        id="new-email"
+        label={t('settings.account.email.new')}
+        required
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        autoFocus
+      />
+      <PasswordField id="current-password" label={t('settings.account.password.current')} value={current} onChangeText={setCurrent} textContentType="password" />
+    </FormPage>
   )
 }

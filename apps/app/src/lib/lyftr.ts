@@ -1,7 +1,7 @@
 // App-wide singletons: one API client + the Zustand stores, all bound to the mobile
 // SecureStore/AsyncStorage adapter. Import these hooks anywhere in the app.
 import * as Localization from 'expo-localization'
-import { Platform } from 'react-native'
+import { Keyboard, Platform, AppState } from 'react-native'
 import {
   createClient,
   createUseRestTimer,
@@ -15,10 +15,22 @@ import {
   createWorkoutSession,
   createWorkoutOutbox,
   createLogOutbox,
+  createBestsStore,
+  createLastSetsStore,
+  createUsualFoodStore,
+  fillFromLast,
+  lastTimesOfPayload,
+  mergeLastTimes,
+  createTrainingHistory,
   i18n,
   testServerConnection,
   useServerInfoFor,
   refreshServerInfoFor,
+  type LastTimes,
+  type OutboxEntry,
+  type SessionOwner,
+  applyProgramField, applyWorkoutField, createEditQueues, sendProgramField, sendWorkoutField, sentTogether,
+  type ProgramEditApi,
 } from '@lyftr/shared'
 import { storage } from './storage'
 import { useWorkoutOutcome } from './workoutOutcome'
@@ -45,6 +57,10 @@ export const client = createClient(storage, {
   getLocale: () => i18n.resolvedLanguage,
   // Any answer from the server is the cue that queued workouts can try again.
   onReachable: () => { void flushOutbox() },
+  onHistoryChanged: (workoutId) => {
+    useLastSets.getState().changed(workoutId)
+    useBests.getState().changed()
+  },
 })
 
 export const useAuthStore = createAuthStore(client, storage)
@@ -54,7 +70,15 @@ export const useServerStore = createServerStore(storage, { defaultServerUrl })
 // every phone — which would look like the feature worked while doing nothing.
 const detectTimezone = () => Localization.getCalendars()[0]?.timeZone ?? null
 
-export const useSettingsStore = createSettingsStore(client, storage, detectTimezone)
+// Data on the phone belongs to the account that made it: the same user + server pair the outboxes key on.
+// Unknown (not hydrated yet) or signed out is null, which the store reads as "change nothing".
+const signedInAs = (): SessionOwner | null => {
+  const auth = useAuthStore.getState()
+  const server = useServerStore.getState()
+  if (!auth.isHydrated || !server.isHydrated || !auth.isAuthenticated || !auth.user) return null
+  return { user_id: auth.user.id, server_url: server.serverUrl }
+}
+export const useSettingsStore = createSettingsStore(client, storage, detectTimezone, () => signedInAs())
 // Settings belong to an account. Without this, signing out and in as someone else kept the
 // first account's unit and display name until the app restarted, because fetch() is a no-op
 // once loaded — and the year recap drew that other person's name on an image made to share.
@@ -62,6 +86,24 @@ useAuthStore.subscribe((now, before) => {
   const left = before.isAuthenticated && !now.isAuthenticated
   const switched = !!before.user && !!now.user && before.user.id !== now.user.id
   if (left || switched) useSettingsStore.getState().reset()
+  if (left || switched) {
+    useLastSets.getState().forget()
+    useUsualFood.getState().forget()
+    useBests.getState().forget()
+  }
+})
+// The session outlives a change of server address (the same instance by another name, or one that
+// is briefly unreachable), but what was read from the last address does not come along. A server
+// that does not know the session answers 401, and that ends it as it always has.
+useServerStore.subscribe((now, before) => {
+  if (before.isHydrated && now.serverUrl !== before.serverUrl && useAuthStore.getState().isAuthenticated) {
+    void useSettingsStore.getState().changeServer()
+  }
+})
+// The unit can be corrected behind a field someone is typing in: the keyboard goes, so the
+// converted number is read before anything more is typed.
+useSettingsStore.subscribe((now, before) => {
+  if (now.settings.weight_unit !== before.settings.weight_unit) Keyboard.dismiss()
 })
 // Light-first on mobile, dark-first on web (per product; the old web app defaulted to dark, and
 // index.html paints that dark surface before JS runs). The stored 'theme' key wins on both.
@@ -72,18 +114,62 @@ export const useLanguageStore = createLanguageStore(storage, detectLanguages)
 // Workout session state (active workout + gym UI position) — device-local via
 // AsyncStorage; rest-timer state is in-memory only (see the store).
 //
-// A session belongs to the account that started it: the same user + server pair the outboxes key on.
-// Unknown (not hydrated yet) or signed out is null, which the store reads as "change nothing".
 export const useWorkoutSession = createWorkoutSession(storage, {
-  owner: () => {
-    const auth = useAuthStore.getState()
-    const server = useServerStore.getState()
-    if (!auth.isHydrated || !server.isHydrated || !auth.isAuthenticated || !auth.user) return null
-    return { user_id: auth.user.id, server_url: server.serverUrl }
+  owner: signedInAs,
+  lastTimes: () => lastTimesNow(),
+  lifter: () => {
+    const { settings, loaded, loadFailed } = useSettingsStore.getState()
+    return { finished: useTrainingHistory.getState().finished, experience: loaded && !loadFailed ? settings.experience ?? '' : undefined }
   },
 })
+// How many workouts this account has finished, for the help a first workout gets. Home's own list
+// fills it; it is asked for by itself only where a first workout can start without Home.
+export const useTrainingHistory = createTrainingHistory({
+  list: (limit) => client.workoutAPI.list({ limit }),
+  owner: signedInAs,
+  queued: () => {
+    const me = signedInAs()
+    return me ? useWorkoutOutbox.getState().entries.filter((e) => e.user_id === me.user_id && e.server_url === me.server_url).length : 0
+  },
+})
+useSettingsStore.subscribe((now, before) => {
+  if (!now.loaded || before.loaded) return
+  const { onboarded_at, experience } = now.settings
+  if (onboarded_at === null || experience === 'new') void useTrainingHistory.getState().refresh()
+})
+// "Last time" for each exercise, kept for when there is no signal (useLastTime.ts).
+export const useLastSets = createLastSetsStore(client, storage, signedInAs, () => {
+  // A workout started before there was anything to start it from: its blank sets are filled now.
+  const { session, restoreSession } = useWorkoutSession.getState()
+  if (!session) return
+  const exercises = fillFromLast(session.exercises, lastTimesNow())
+  if (JSON.stringify(exercises) !== JSON.stringify(session.exercises)) restoreSession({ ...session, exercises })
+})
+// What is usually eaten, yesterday's entries, own foods and favourites, kept for when there is no signal.
+export const useUsualFood = createUsualFoodStore(client, storage, signedInAs)
+// Every exercise's best sets really lifted, for Progress (and whatever else asks what the best was).
+export const useBests = createBestsStore(client, storage, signedInAs)
+// What the server last said, under what this phone has finished and not yet uploaded.
+export function withQueued(last: LastTimes, entries: OutboxEntry[], userId: number | undefined, serverUrl: string): LastTimes {
+  const queued = entries.filter((e) => e.state === 'pending' && e.user_id === userId && e.server_url === serverUrl)
+  return mergeLastTimes(last, queued.flatMap((e) => lastTimesOfPayload(e.payload)))
+}
+// "Last time" as of this moment.
+export const lastTimesNow = (): LastTimes =>
+  withQueued(useLastSets.getState().last, useWorkoutOutbox.getState().entries,
+    useAuthStore.getState().user?.id, useServerStore.getState().serverUrl)
 // The pending toast goes too: its "Tap to undo" holds the last account's discarded workout.
+let historyOf: string | null = null
 const followAccount = () => {
+  const me = signedInAs()
+  const account = me ? `${me.user_id}@${me.server_url}` : null
+  if (account !== historyOf) {
+    historyOf = account
+    useTrainingHistory.getState().reset()
+    useLastSets.getState().follow()
+    useUsualFood.getState().follow()
+    useBests.getState().follow()
+  }
   useWorkoutOutcome.getState().clear()
   void useWorkoutSession.getState().syncOwner()
 }
@@ -95,7 +181,13 @@ useServerStore.subscribe((now, before) => {
 })
 
 // Rest-timer state derived from the session store above. Logic in @lyftr/shared.
-export const useRestTimer = createUseRestTimer(useWorkoutSession)
+// On the web AppState follows the page's visibility.
+const inSight = (run: () => void) => {
+  if (AppState.currentState !== 'background') { run(); return () => {} }
+  const sub = AppState.addEventListener('change', (state) => { if (state === 'active') { sub.remove(); run() } })
+  return () => sub.remove()
+}
+export const useRestTimer = createUseRestTimer(useWorkoutSession, inSight)
 
 export const useDisplayName = createUseDisplayName(useSettingsStore, useAuthStore)
 
@@ -113,8 +205,12 @@ export const refreshServerInfo = () =>
 // app points at, and shows the saved/PR toast when an upload lands after Finish gave up waiting.
 export const useWorkoutOutbox = createWorkoutOutbox(storage, {
   send: async (payload) => {
+    // Whose it is, asked before the wait: the answer can outlive the sign-in.
+    const from = signedInAs()
     const created = await client.workoutAPI.create(payload)
-    useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, progression: created.progression })
+    useLastSets.getState().learn(payload, from, created?.id)
+    useBests.getState().changed()
+    useWorkoutOutcome.getState().setOutcome({ kind: 'saved', workoutId: created.id, clientId: String(payload.client_id ?? ''), progression: created.progression })
     return created
   },
   probe: (serverUrl) => testServerConnection(serverUrl),
@@ -130,15 +226,45 @@ export const useLogOutbox = createLogOutbox(storage, {
   identity: () => ({ userId: useAuthStore.getState().user?.id ?? null, serverUrl: useServerStore.getState().serverUrl }),
 })
 
+// Changes to one part of a program or of a finished workout that have not reached the server: kept
+// on the phone and tried again with the outboxes.
+export const editQueues = createEditQueues({
+  storage,
+  // Nobody signed in is an owner of its own (0), so a page always has a queue and no one's is it.
+  owner: () => ({ user_id: useAuthStore.getState().user?.id ?? 0, server_url: useServerStore.getState().serverUrl }),
+  tabs: Platform.OS === 'web',
+  kinds: {
+    workout: { apply: applyWorkoutField, send: (doc, field) => sendWorkoutField(client.workoutAPI, doc, field) },
+    program: { apply: applyProgramField, together: sentTogether, send: (doc, field, more) => sendProgramField(client.programAPI as ProgramEditApi, doc, field, more) },
+  },
+})
+// Deleted from wherever it was: what waited for it goes too.
+for (const [kind, api] of [['program', client.programAPI], ['workout', client.workoutAPI]] as const) {
+  const remove = api.delete
+  api.delete = async (id: number) => {
+    const answer = await remove(id)
+    await editQueues.remove(kind, id)
+    return answer
+  }
+}
+
 // The one way the app asks the outboxes to try now (triggers, pull-to-refresh, Upload now).
 // Safe to call at any time: signed out or empty it returns without a request, and a flush
 // already running is shared. Workouts go first, then logs; the result is the workouts' unless
 // they had nothing to say, so the backoff reads whichever queue is still failing.
 export const flushOutbox = async (manual = false) => {
   if (!useAuthStore.getState().isAuthenticated) return null
+  // Settings owe a send or a read of their own. Not awaited: Upload now does not wait on them.
+  void useSettingsStore.getState().sync().catch(() => {})
+  void useLastSets.getState().sync()
+  void useBests.getState().sync()
   const workouts = await useWorkoutOutbox.getState().flush({ manual }).catch(() => null)
   const logs = await useLogOutbox.getState().flush({ manual }).catch(() => null)
+  const edited = await editQueues.flush()
+  // Finished onboarding not yet saved counts as still failing, so the retries back off.
+  if (useSettingsStore.getState().onboardingPending) return { sent: 0, rejected: 0, ...workouts, stopped: workouts?.stopped ?? logs?.stopped ?? ('retry' as const) }
   if (!workouts || !logs) return workouts ?? logs
+  if (!edited && !workouts.stopped && !logs.stopped) return { sent: workouts.sent + logs.sent, rejected: workouts.rejected + logs.rejected, stopped: 'retry' as const }
   return {
     sent: workouts.sent + logs.sent,
     rejected: workouts.rejected + logs.rejected,

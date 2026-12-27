@@ -19,6 +19,12 @@ const healthTimeout = 2 * time.Second
 // behind a long import or export, and a check that called that "down" would have the
 // orchestrator restart a healthy server in the middle of someone's import.
 func (h *Handler) Health(c *gin.Context) {
+	// A server for phones only may have a database that is paid by the read, and one that somebody else
+	// keeps up: asking it at every probe would cost and tell nothing a restart could mend.
+	if h.s == nil {
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+		return
+	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), healthTimeout)
 	defer cancel()
 	if err := h.s.Ping(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {

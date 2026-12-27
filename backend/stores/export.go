@@ -2,6 +2,7 @@ package stores
 
 import (
 	"bufio"
+	"context"
 	"database/sql"
 	"encoding/csv"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/importer"
 	"github.com/Cawlumm/lyftr-backend/models"
+	"github.com/Cawlumm/lyftr-backend/phonesync"
 )
 
 // ExportSchemaVersion is bumped when the JSON export changes in a way a reader of the
@@ -136,13 +138,22 @@ type ExportTrackingOverride struct {
 }
 
 type ExportSettings struct {
-	WeightUnit    string `json:"weight_unit"`
-	CalorieTarget int    `json:"calorie_target"`
-	ProteinTarget int    `json:"protein_target"`
-	CarbTarget    int    `json:"carb_target"`
-	FatTarget     int    `json:"fat_target"`
-	Timezone      string `json:"timezone"`
-	DisplayName   string `json:"display_name"`
+	WeightUnit    string          `json:"weight_unit"`
+	CalorieTarget int             `json:"calorie_target"`
+	ProteinTarget int             `json:"protein_target"`
+	CarbTarget    int             `json:"carb_target"`
+	FatTarget     int             `json:"fat_target"`
+	Timezone      string          `json:"timezone"`
+	DisplayName   string          `json:"display_name"`
+	OnboardedAt   *string         `json:"onboarded_at"`
+	Goal          string          `json:"goal"`
+	DaysPerWeek   int             `json:"days_per_week"`
+	Experience    string          `json:"experience"`
+	Equipment     []string        `json:"equipment"`
+	PlatesLbs     models.PlateSet `json:"plates_lbs"`
+	PlatesKg      models.PlateSet `json:"plates_kg"`
+	FoodHidden    bool            `json:"food_hidden"`
+	LessMotion    bool            `json:"less_motion"`
 }
 
 // ExportMeta is what the caller knows that the database does not.
@@ -166,7 +177,9 @@ var ExportTableKeys = map[string]string{
 	"weight_logs":       "weight_logs",
 	"food_logs":         "food_logs",
 	"saved_foods":       "saved_foods",
+	"own_foods":         "own_foods",
 	"exercises":         "custom_exercises",
+	"sync_parcels":      "phone_documents",
 
 	"exercise_tracking_overrides": "tracking_overrides",
 }
@@ -174,6 +187,9 @@ var ExportTableKeys = map[string]string{
 // ExportOmitted lists the tables the export leaves out, with why.
 var ExportOmitted = map[string]string{
 	"users":                      "the account itself: credentials and tokens stay on the server",
+	"sync_logs":                  "server bookkeeping: how far the account's phones are",
+	"reset_codes":                "credentials, not data the account holds",
+	"limits":                     "server bookkeeping: how often somebody tried to sign in, for a few hours",
 	"refresh_tokens":             "credentials, not data the account holds",
 	"active_sessions":            "a workout in progress: a client-shaped draft that is saved as a workout when finished",
 	"deleted_workout_client_ids": "server bookkeeping: ids of deleted workouts, so a late retry cannot re-create one",
@@ -269,9 +285,7 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 	d := newJSONDoc(w)
 	steps := []func() error{
 		d.open,
-		func() error { return d.value("schema_version", ExportSchemaVersion) },
-		func() error { return d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)) },
-		func() error { return d.value("app_version", meta.AppVersion) },
+		func() error { return d.head(meta) },
 		func() error { return d.value("units", exportUnits()) },
 		func() error { return d.value("settings", settings) },
 		func() error {
@@ -303,6 +317,12 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 		func() error {
 			return d.array("saved_foods", s.flatRows("saved_foods", uid))
 		},
+		func() error {
+			return d.array("own_foods", s.flatRows("own_foods", uid))
+		},
+		func() error {
+			return d.phoneDocuments(context.Background(), uid, phonesync.NewServer(NewSyncStore(s.db)))
+		},
 		d.close,
 	}
 	for _, step := range steps {
@@ -313,18 +333,49 @@ func (s *ExportStore) WriteJSON(w io.Writer, uid int64, meta ExportMeta) error {
 	return nil
 }
 
+// WritePhonesJSON is WriteJSON for a server for phones only, where an account holds nothing but what its
+// phones sent.
+func WritePhonesJSON(ctx context.Context, w io.Writer, uid int64, sync *phonesync.Server, meta ExportMeta) error {
+	d := newJSONDoc(w)
+	for _, step := range []func() error{
+		d.open,
+		func() error { return d.head(meta) },
+		func() error { return d.phoneDocuments(ctx, uid, sync) },
+		d.close,
+	} {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d *jsonDoc) head(meta ExportMeta) error {
+	return errors.Join(
+		d.value("schema_version", ExportSchemaVersion),
+		d.value("exported_at", meta.Now.UTC().Format(time.RFC3339)),
+		d.value("app_version", meta.AppVersion))
+}
+
+// phoneDocuments is what the account's phones hold and sent here, as they sent it: the last version of
+// each document, and the mark of each one that was deleted.
+func (d *jsonDoc) phoneDocuments(ctx context.Context, uid int64, sync *phonesync.Server) error {
+	return d.array("phone_documents", func(emit func(any) error) error {
+		return sync.Current(ctx, uid, func(doc json.RawMessage) error { return emit(doc) })
+	})
+}
+
 func (s *ExportStore) settings(uid int64) (ExportSettings, error) {
-	var st models.UserSettings
-	err := s.db.QueryRow(`SELECT user_id, weight_unit, calorie_target, protein_target, carb_target, fat_target, timezone, display_name
-		FROM user_settings WHERE user_id = ?`, uid).
-		Scan(&st.UserID, &st.WeightUnit, &st.CalorieTarget, &st.ProteinTarget, &st.CarbTarget, &st.FatTarget, &st.Timezone, &st.DisplayName)
+	st, err := scanSettings(s.db.QueryRow(userSettingsSelect+` WHERE user_id = ?`, uid))
 	if errors.Is(err, sql.ErrNoRows) {
 		st, err = models.DefaultUserSettings(uid), nil
 	}
 	if err != nil {
 		return ExportSettings{}, err
 	}
-	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName}, nil
+	return ExportSettings{st.WeightUnit, st.CalorieTarget, st.ProteinTarget, st.CarbTarget, st.FatTarget, st.Timezone, st.DisplayName,
+		st.OnboardedAt, st.Goal, st.DaysPerWeek, st.Experience, st.Equipment,
+		st.PlatesLbs, st.PlatesKg, st.FoodHidden, st.LessMotion}, nil
 }
 
 // exportPage is how many rows one read takes before the cursor is closed and they are
@@ -634,7 +685,7 @@ func (s *ExportStore) eachProgram(uid int64, fn func(*ExportProgram) error) erro
 }
 
 func (s *ExportStore) loadProgram(p *ExportProgram) error {
-	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? ORDER BY order_index, id`, p.ID)
+	drows, err := s.db.Query(`SELECT id, order_index, is_rest_day, name FROM program_days WHERE program_id = ? AND removed_at IS NULL ORDER BY order_index, id`, p.ID)
 	if err != nil {
 		return err
 	}
@@ -663,7 +714,7 @@ func (s *ExportStore) loadProgram(p *ExportProgram) error {
 		FROM program_exercises pe
 		JOIN exercises e ON e.id = pe.exercise_id
 		LEFT JOIN program_sets ps ON ps.program_exercise_id = pe.id
-		WHERE pe.program_id = ?
+		WHERE pe.program_id = ? AND `+liveProgramExercise+`
 		ORDER BY pe.program_day_id, pe.order_index, pe.id, ps.set_number, ps.id`, p.ID)
 	if err != nil {
 		return err

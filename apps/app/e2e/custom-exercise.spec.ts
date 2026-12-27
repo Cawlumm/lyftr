@@ -8,11 +8,11 @@ import { API_BASE as API } from './config'
 //
 // The name is random and not in the oedb stub's catalog, so the picker offers Create for it
 // and nothing else matches. The account is the worker's own, so no cleanup is needed.
-test('create a custom exercise from the picker, find it under Mine, archive it', async ({ page }) => {
+test('create a custom exercise from the picker, find it under Mine, archive it', async ({ page, request, workerAuth }) => {
   const name = `Zz Custom Lift ${Date.now().toString(36).toUpperCase()}`
 
   await page.goto('/workouts/new')
-  await page.getByRole('button', { name: 'Add exercise' }).locator('visible=true').first().click()
+  await page.getByRole('button', { name: 'Nothing, I pick the exercises' }).click()
 
   const picker = page.getByRole('dialog')
   await expect(picker).toBeVisible()
@@ -24,32 +24,35 @@ test('create a custom exercise from the picker, find it under Mine, archive it',
   // The picker closes and the create page opens with the name prefilled. Main muscle is picked
   // from the list view (the body map has its own test below).
   await expect(page.getByRole('heading', { level: 1, name: 'New exercise' })).toBeVisible()
-  await expect(page.getByPlaceholder('e.g. Soleus Slouch')).toHaveValue(name)
-  await page.getByRole('button', { name: 'List', exact: true }).first().click()
+  await expect(page.getByPlaceholder('Like “Soleus Raise”')).toHaveValue(name)
+  await page.getByRole('button', { name: 'Pick from a list' }).first().click()
   await page.getByRole('radio', { name: 'Chest', exact: true }).click()
   await page.getByRole('button', { name: 'Create and add' }).click()
 
-  // Back on the workout form, the new exercise is in it.
-  await expect(page.getByRole('heading', { level: 1, name: 'New exercise' })).toHaveCount(0)
+  // The workout is logged with it and opens.
+  await expect(page).toHaveURL(/\/workouts\/\d+$/)
   await expect(page.getByText(name, { exact: true }).locator('visible=true').first()).toBeVisible()
+  await request.delete(`${API}/workouts/${page.url().split('/').pop()}`, { headers: { Authorization: `Bearer ${workerAuth.token}` } })
 
-  // Library: "Custom only" in the filter sheet lists it, with the badge, and counts as a filter.
+  // Library: "Only my own exercises" in the filter sheet lists it, with the badge, and counts as a filter.
   await page.goto('/workouts/exercises')
   await page.getByRole('button', { name: /^Filters/ }).locator('visible=true').first().click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Custom only' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('dialog').getByRole('switch', { name: 'Only my own exercises' }).click()
+  // The sheet's button says how many it will show.
+  await page.getByRole('dialog').getByRole('button', { name: /^Show \d+/ }).click()
   await expect(page.getByRole('button', { name: 'Filters, 1 active' }).locator('visible=true').first()).toBeVisible()
   await expect(page).toHaveURL(/[?&]show=mine/)
   const row = page.getByRole('link', { name: new RegExp(name) })
   await expect(row).toBeVisible()
-  await expect(row.getByText('Custom', { exact: true })).toBeVisible()
+  // A list row says it in its one line: "Yours, Chest, ...".
+  await expect(row).toContainText('Yours, Chest')
 
   // Its page: Archive from the actions menu, then the archived note shows.
   await row.click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   await page.getByRole('button', { name: 'Exercise actions' }).click()
-  await page.getByRole('menuitem', { name: 'Archive' }).click()
-  await expect(page.getByText(/Archived\. It's hidden from search/)).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Put away' }).click()
+  await expect(page.getByText(/It is not in the list any more/)).toBeVisible()
   const detail = page.url()
 
   // Archived: gone from Mine.
@@ -59,21 +62,21 @@ test('create a custom exercise from the picker, find it under Mine, archive it',
   // Restore from its page brings it back.
   await page.goto(detail)
   await page.getByRole('button', { name: 'Exercise actions' }).click()
-  await page.getByRole('menuitem', { name: 'Restore' }).click()
-  await expect(page.getByText(/Archived\. It's hidden from search/)).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Bring back' }).click()
+  await expect(page.getByText(/It is not in the list any more/)).toHaveCount(0)
   await page.goto('/workouts/exercises?show=mine')
   await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
 })
 
-// Cancel sits beside Create; with something typed it asks before throwing it away.
-test('Cancel on the create page asks before discarding what was typed', async ({ page }) => {
+// Back with something typed asks before throwing it away.
+test('Back on the create page asks before discarding what was typed', async ({ page }) => {
   await page.goto('/workouts/exercise/new')
-  await page.getByPlaceholder('e.g. Soleus Slouch').fill('Zz Discard Me')
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByPlaceholder('Like “Soleus Raise”').fill('Zz Discard Me')
+  await page.getByRole('button', { name: 'Go back' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Discard changes?')).toBeVisible()
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
-  await expect(page.getByPlaceholder('e.g. Soleus Slouch')).toHaveValue('Zz Discard Me')
+  await expect(page.getByPlaceholder('Like “Soleus Raise”')).toHaveValue('Zz Discard Me')
 })
 
 // The body maps: tapping a region on the first picks the main muscle; on the second (other
@@ -82,11 +85,13 @@ test('Cancel on the create page asks before discarding what was typed', async ({
 test('create a custom exercise by tapping the body maps', async ({ page }) => {
   const name = `Zz Body Map ${Date.now().toString(36).toUpperCase()}`
   await page.goto(`/workouts/exercise/new?name=${encodeURIComponent(name)}`)
-  // Only the main muscle's map is live; the other muscles' waits, dimmed, until it is picked.
-  await expect(page.getByText('Nothing picked yet')).toHaveCount(1)
+  // The other muscles are with what can wait, and theirs waits, dimmed, until the main one is picked.
+  await page.getByRole('button', { name: /^Equipment, tracking, photo, steps/ }).click()
   await expect(page.getByText('Pick the main muscle first, then tap any others it works')).toBeVisible()
   await page.locator('#chest').first().click()
-  await expect(page.getByText('Main muscle: Chest')).toBeVisible()
+  // The heading over the first figure; the second figure says it again under itself.
+  await expect(page.getByText('Main muscle: chest').first()).toBeVisible()
+  await expect(page.getByText('Main muscle: chest')).toHaveCount(2)
   await expect(page.getByText('Tap any others it works, up to 10')).toBeVisible()
 
   await page.locator('#chest').last().click()
@@ -147,7 +152,7 @@ test('renaming a custom exercise shows the new name on a past workout', async ({
   await page.getByRole('button', { name: 'Exercise actions' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Edit exercise' })).toBeVisible()
-  const field = page.getByPlaceholder('e.g. Soleus Slouch')
+  const field = page.getByPlaceholder('Like “Soleus Raise”')
   await expect(field).toHaveValue(oldName)
   await field.fill(newName)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -174,26 +179,29 @@ test('merging a custom exercise states the counts and moves its history to the t
   await page.goto(`/workouts/exercise/${source.id}`)
   await expect(page.getByRole('heading', { level: 1, name: from })).toBeVisible()
   await page.getByRole('button', { name: 'Exercise actions' }).click()
-  await page.getByRole('menuitem', { name: /^Merge into another exercise/ }).click()
+  await page.getByRole('menuitem', { name: 'It is the same as another one' }).click()
 
   // The target picker: no Create row, the caller's own exercises listed first.
   await page.getByPlaceholder(/Search exercises/).locator('visible=true').fill(into)
   await expect(page.getByRole('button', { name: /^Create a custom exercise/ })).toHaveCount(0)
   await page.getByRole('button', { name: new RegExp(`^${into}`) }).click()
 
-  const confirm = page.getByRole('dialog', { name: `Merge into “${into}”?` })
+  const confirm = page.getByRole('dialog', { name: `Move everything to ${into}?` })
   await expect(confirm.getByText(/2 workouts and 1 program day/)).toBeVisible()
-  await confirm.getByRole('button', { name: 'Merge', exact: true }).click()
+  await confirm.getByRole('button', { name: 'Move it', exact: true }).click()
 
   await expect(page).toHaveURL(new RegExp(`/workouts/exercise/${target.id}$`))
   await expect(page.getByRole('heading', { level: 1, name: into })).toBeVisible()
   // The merged workouts now belong to the target: its history section has records and a chart.
-  await expect(page.getByText('Personal records')).toBeVisible()
-  await expect(page.getByText('Your progress')).toBeVisible()
+  // A bodyweight exercise, so its records are of reps and added weight; the heavier of the two
+  // merged sets is the best.
+  await expect(page.getByText('Your most reps')).toBeVisible()
+  await expect(page.getByText('+70 × 5', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('How it moved')).toBeVisible()
 
   await page.goto(`/workouts/exercise/${source.id}`)
-  await expect(page.getByText(/^Merged\./)).toBeVisible()
-  const link = page.getByRole('link', { name: 'View that exercise' })
+  await expect(page.getByText(`Now part of ${into}`)).toBeVisible()
+  const link = page.getByRole('link', { name: 'Open', exact: true })
   await expect(link).toHaveAttribute('href', `/workouts/exercise/${target.id}`)
 })
 
@@ -209,16 +217,16 @@ test('adding and removing a custom exercise photo', async ({ page, request, work
   await expect(page.locator('img[src^="data:"]')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Exercise actions' }).click()
-  await page.getByRole('menuitem', { name: 'Add photo' }).click()
+  await page.getByRole('menuitem', { name: 'Photo', exact: true }).click()
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('dialog').getByRole('button', { name: 'Choose photo' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Choose from your photos' }).click()
   await (await chooser).setFiles(path.join(__dirname, 'fixtures', 'exercise-photo.jpg'))
 
   await expect(page.getByText('Photo updated')).toBeVisible()
   await expect(page.locator('img[src^="data:"]').first()).toBeAttached()
 
   await page.getByRole('button', { name: 'Exercise actions' }).click()
-  await page.getByRole('menuitem', { name: 'Remove photo' }).click()
+  await page.getByRole('menuitem', { name: 'Remove the photo' }).click()
   await expect(page.getByText('Photo removed')).toBeVisible()
   await expect(page.locator('img[src^="data:"]')).toHaveCount(0)
 })

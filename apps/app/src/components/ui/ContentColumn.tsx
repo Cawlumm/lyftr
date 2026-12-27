@@ -43,3 +43,12 @@ export const scrollBleed: StyleProp<ViewStyle> =
         paddingHorizontal: 'calc(50vw - var(--shell-inset, 0px) / 2 - 50%)',
       } as unknown as ViewStyle)
     : undefined
+
+/** The column's side padding, in px (px-5). */
+export const GUTTER = 20
+
+// For a page whose pictures run to the screen's edges. A native scroller cuts off what leaves it, so
+// it takes the column's padding into its content; the web's is already as wide as the window.
+export const edgeBleed: { style: StyleProp<ViewStyle>; pad: number } = Platform.OS === 'web'
+  ? { style: scrollBleed, pad: 0 }
+  : { style: { marginHorizontal: -GUTTER }, pad: GUTTER }

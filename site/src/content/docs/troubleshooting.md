@@ -62,14 +62,14 @@ of guessing. If you get a generic message mentioning CORS, update the app first.
 
 The web app keeps the screen on with the browser's Screen Wake Lock, which only exists on an
 `https://` page. Over plain HTTP the workout screen shows **The screen may turn off during your
-workout** and carries on without it. Serve Lyftr over [HTTPS](../https/); the Android app is
+workout. Open Lyftr over HTTPS to keep it awake.** and carries on without it. Serve Lyftr over [HTTPS](../https/); the Android app is
 unaffected.
 
-## Barcode scanner won't open in the web app
+## No barcode scanner in the web app
 
-It says **Camera needs HTTPS** because your instance is served over plain `http://`. No
-Lyftr setting changes this — put it behind [HTTPS](../https/) and the scanner works. Your
-own private CA is enough.
+The web app shows the scan button only on a secure page. Your instance is served over plain
+`http://`, so the button is not there. No Lyftr setting changes this: put it behind
+[HTTPS](../https/) and the button appears. Your own private CA is enough.
 
 Unaffected: `http://localhost` **on the server itself**, and the Android app, which uses
 the phone's camera rather than the browser's.
@@ -78,7 +78,7 @@ the phone's camera rather than the browser's.
 
 The server downloads the exercise catalog in the background on first startup. If the picker says
 **The exercise library is still loading**, it hasn't been able to reach the catalog yet. It retries
-by itself; **Settings → Exercise Library → Refresh cached** tries now, and shows why it failed.
+by itself; For the admin account, **Refresh cached** under **Exercise library** in **Settings** tries now, and shows why it failed.
 The server needs outbound HTTPS to the catalog (`OEDB_CATALOG_URLS`: `cawlumm.github.io`, then
 `raw.githubusercontent.com`, by default). The log says why a copy was skipped ("catalog snapshot
 not used"). See [Exercise Library](../exercise-library/).

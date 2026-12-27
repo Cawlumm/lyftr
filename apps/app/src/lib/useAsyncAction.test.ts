@@ -151,6 +151,21 @@ describe('useAsyncAction', () => {
     expect(token).toBe('second')
   })
 
+  it('does not start a second run while one is under way', async () => {
+    let done = () => {}
+    const action = jest.fn(() => new Promise<void>((resolve) => { done = resolve }))
+    const { result } = await renderHook(() => useAsyncAction(action, 'Failed'))
+    let first!: Promise<boolean>
+    let second!: Promise<boolean>
+    await act(async () => { first = result.current.run(); second = result.current.run() })
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(await second).toBe(false)
+    expect(result.current.busy).toBe(true)
+    await act(async () => { done(); await first })
+    await act(async () => { void result.current.run() })
+    expect(action).toHaveBeenCalledTimes(2)
+  })
+
   it('passes its arguments through to the action', async () => {
     const action = jest.fn(async (_id: number, _name: string) => {})
     const { result } = await renderHook(() => useAsyncAction(action, 'Failed'))

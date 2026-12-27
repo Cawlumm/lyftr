@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
-import { useTranslation } from '@lyftr/shared'
+import { shortExerciseName, useTranslation } from '@lyftr/shared'
 import { ArrowUpDown, CheckCircle2, Circle, CircleDot } from '../ui/icons'
 import { AppText, Sheet, SheetButton } from '../ui'
 import { currentStep, interactive } from '../ui/interaction'
@@ -53,16 +53,17 @@ interface Props {
   onJump: (index: number) => void
   onMove: (from: number, to: number) => void
   onClose: () => void
+  onAdd?: () => void
 }
 
-// Gym Mode's exercise list, opened from the progress chip in the top bar: where you are, what
-// is done, and a tap to go anywhere else. Its Reorder button turns the same sheet into the
-// reorder list (the iOS Edit/Done idiom), so reordering is one path from every phase; the
-// overview's reorder icon opens it straight on that view, and there Done closes it.
-export function GymExercisesSheet({ open, ...rest }: Props) {
+// Gym Mode's exercise list, opened from the exercise's name: where you are, what is done, a tap
+// to go anywhere else, and Add. Its Reorder button turns the same sheet into the
+// reorder list (the iOS Edit/Done idiom); the menu opens it straight on that view, and there Done
+// closes it.
+export function GymExercisesSheet({ open, onClosed, ...rest }: Props & { onClosed?: () => void }) {
   const titleId = useId()
   return (
-    <Sheet open={open !== null} onClose={rest.onClose} labelledBy={titleId} width="sm">
+    <Sheet open={open !== null} onClose={rest.onClose} onClosed={onClosed} labelledBy={titleId} width="sm">
       {/* Mounted per open, so each one starts on the view it was opened for. */}
       {open ? <Body initial={open} titleId={titleId} {...rest} /> : null}
     </Sheet>
@@ -70,7 +71,7 @@ export function GymExercisesSheet({ open, ...rest }: Props) {
 }
 
 function Body({
-  initial, titleId, exercises, rowKeys, current, onJump, onMove, onClose,
+  initial, titleId, exercises, rowKeys, current, onJump, onMove, onClose, onAdd,
 }: Omit<Props, 'open'> & { initial: ExercisesSheetMode; titleId: string }) {
   const { t } = useTranslation()
   const { colors, accent } = useTheme()
@@ -93,8 +94,8 @@ function Body({
   }
 
   return (
-    <View className="px-6">
-      <View className="mb-3 flex-row items-center gap-3">
+    <View className="px-[22px]">
+      <View className="mb-3 min-h-[46px] flex-row items-center gap-3">
         <AppText nativeID={titleId} variant="heading" numberOfLines={1} className="flex-1">
           {reorder ? t('workouts.reorder.title') : t('gym.exercises.title')}
         </AppText>
@@ -155,7 +156,7 @@ function Body({
                     tag={e.superset ? `${e.superset.letter}${e.superset.position}` : undefined}
                     colorIndex={e.colorIndex ?? 0}
                   />
-                  <AppText variant={here ? 'bodySemibold' : 'body'} numberOfLines={1} className="min-w-0 flex-1">{e.name}</AppText>
+                  <AppText variant={here ? 'bodySemibold' : 'body'} numberOfLines={1} className="min-w-0 flex-1">{shortExerciseName(e.name)}</AppText>
                   <AppText variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{`${e.done}/${e.total}`}</AppText>
                   {status === 'done' ? <CheckCircle2 size={18} color={accent} />
                     : here ? <CircleDot size={18} color={accent} />
@@ -164,7 +165,8 @@ function Body({
               )
             })}
           </ScrollView>
-          <View className="mt-3">
+          <View className="mt-3 gap-2">
+            {onAdd ? <SheetButton label={t('workouts.active.addExercise')} variant="neutral" onPress={onAdd} /> : null}
             <SheetButton label={t('common.close')} variant="muted" onPress={onClose} />
           </View>
         </>

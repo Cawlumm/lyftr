@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { dateToDay, todayStr, daysAgoStr, dayToInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
+import { dateToDay, todayStr, daysAgoStr, dayToInstant, foodInstant, dayToLocalDate, instantToDay, entryDay, workoutDay, memberSince, withLoggedOn, formatDay, formatDate, formatInstant, relativeDayLabel, upcomingDayLabel, addDays, weekdayOf, defaultWorkoutName, daysBetween, formatDayInYear, otherYear, UNKNOWN_DAY, type DateFormatName } from './dateUtils'
 import { i18n } from '../i18n'
 
 
@@ -280,6 +280,7 @@ describe('display format names', () => {
   const day = '2026-10-10'
   const en: Record<DateFormatName, string> = {
     monthDay: 'Oct 10',
+    monthDayLong: 'October 10',
     monthDayYear: 'Oct 10, 2026',
     numericMonthDay: '10/10',
     weekdayDate: 'Saturday, October 10, 2026',
@@ -296,6 +297,7 @@ describe('display format names', () => {
     monthDayTime: 'Oct 10, 12:00 PM',
     weekdayShort: 'Sat',
     monthLong: 'October',
+    weekdayLong: 'Saturday',
   }
 
   it.each(Object.entries(en))('en %s', (name, expected) => {
@@ -342,15 +344,38 @@ describe('relativeDayLabel', () => {
   })
 })
 
+describe('days ahead', () => {
+  it('addDays crosses months, years and clock changes, and refuses what is not a day', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2026-03-08', 1)).toBe('2026-03-09')
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+    expect(addDays('soon', 1)).toBe('')
+  })
+
+  it('weekdayOf counts from Sunday', () => {
+    expect(weekdayOf('2026-10-10')).toBe(6)
+    expect(weekdayOf('2026-10-11')).toBe(0)
+    expect(weekdayOf('')).toBe(-1)
+  })
+
+  it('upcomingDayLabel: today, tomorrow, a weekday, and a date once the weekday repeats', () => {
+    const today = todayStr()
+    expect(upcomingDayLabel(today)).toBe('Today')
+    expect(upcomingDayLabel(addDays(today, 1))).toBe('Tomorrow')
+    expect(upcomingDayLabel(addDays(today, 3))).toBe(formatDay(addDays(today, 3), 'weekdayLong'))
+    expect(upcomingDayLabel(addDays(today, 7))).toBe(formatDay(addDays(today, 7), 'weekdayMonthDay'))
+  })
+})
+
 describe('defaultWorkoutName', () => {
-  it('is "Workout — " and the short date', () => {
-    expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Workout — Oct 10')
+  it('is "Workout " and the short date', () => {
+    expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Workout Oct 10')
   })
 
   it('is Spanish in es', async () => {
     await i18n.changeLanguage('es')
     try {
-      expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Entrenamiento — 10 oct')
+      expect(defaultWorkoutName(new Date(2026, 9, 10, 8))).toBe('Entrenamiento del 10 oct')
     } finally {
       await i18n.changeLanguage('en')
     }
@@ -431,5 +456,21 @@ describe('formatDayInYear — a past day says its year unless it is this one', (
   it('reads an unknown day as unknown', () => {
     expect(formatDayInYear('')).toBe(UNKNOWN_DAY)
     expect(otherYear('nope')).toBe('')
+  })
+})
+
+describe('foodInstant', () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-06-15T13:37:21.500Z')))
+  afterEach(() => jest.useRealTimers())
+
+  it('is the real time for today and noon for another day', () => {
+    expect(foodInstant(todayStr())).toBe('2026-06-15T13:37:21.500Z')
+    expect(foodInstant('2026-06-10')).toBe(dayToInstant('2026-06-10'))
+  })
+
+  it('leaves an entry where it is until its day changes, then keeps its clock', () => {
+    const was = { logged_at: '2026-06-08T07:15:00.000Z', day: '2026-06-09' }
+    expect(foodInstant('2026-06-09', was)).toBe(was.logged_at)
+    expect(foodInstant('2026-06-10', was)).toBe(dayToInstant('2026-06-10', was.logged_at))
   })
 })

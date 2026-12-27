@@ -3,7 +3,7 @@ title: Privacy policy
 description: What the Lyftr app and website do with your data. Short version, you run the server, so your data stays on it.
 ---
 
-Effective 8 December 2026.
+Effective 23 December 2026.
 
 Lyftr is self-hosted. You, or whoever runs your server, hold your data. The Lyftr project does
 not run a server that receives it.
@@ -30,6 +30,9 @@ When you use the app, it sends this to the server you chose:
 - Notes, custom exercises and saved foods, and the pictures you attach to a custom exercise.
 - Searches in the food database. Your server forwards a food search or a scanned barcode to
   [Open Food Facts](https://world.openfoodfacts.org), a public database, and shows you the result.
+- Your answers when you first set up an account, if you give them: your goal, how many days a
+  week you train, your experience and the equipment you have.
+- Workout history files you choose to import.
 - Your settings: units, time zone and targets. Your language is stored on the device and sent
   with requests that return names (exercises, workouts, programs, food search), so the server
   can answer in it.
@@ -39,9 +42,12 @@ advertising. The server is where it is kept.
 
 ## What other services see
 
-- **Exercise pictures.** The catalog images load from GitHub Pages
-  (`cawlumm.github.io/open-exercise-db`). Like any web request, that tells GitHub your IP
-  address, the time and the image you asked for. No Lyftr account or log data is in the request.
+- **Exercise pictures.** The small pictures in lists come from your own server, which downloads
+  each one from GitHub Pages once and keeps a small copy. The full pictures, such as on an
+  exercise's page and in How to, load from GitHub Pages (`cawlumm.github.io/open-exercise-db`)
+  straight to your phone or browser. So does a list picture your server cannot give. Like any web
+  request, that tells GitHub your IP address, the time and the image you asked for. No Lyftr
+  account or log data is in the request.
   Servers older than v0.1.0-beta.12 load them from the project's exercise-database service on
   Google Cloud Run instead, which sees the same things. It is being retired.
 - **Exercise catalog.** Your server downloads the exercise catalog from GitHub

@@ -2,7 +2,7 @@ import { offenders } from '../testing/sourceScan'
 
 // #141 was reported as "the weight field won't take a decimal", and the first fix
 // corrected NumberField — while ActiveExerciseCard and ExerciseFormCard carried their
-// own copies of the same strip and stayed broken. ActiveExerciseCard is the List view,
+// own copies of the same strip and stayed broken. the running list was the List view,
 // which is the *default*, so the reporter's own screen was still broken after the fix.
 //
 // Three copies is how that happened, so sanitizeNumericInput now lives in

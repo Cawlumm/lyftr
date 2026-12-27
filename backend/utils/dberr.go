@@ -70,16 +70,16 @@ func DBError(c *gin.Context, err error) bool {
 		return false
 	}
 	if IsLocked(err) {
-		log.Printf("db locked on %s %s: %v", logSafe(c.Request.Method), logSafe(c.Request.URL.Path), err)
+		log.Printf("db locked on %s %s: %v", logSafe(c.Request.Method), logSafe(c.Request.URL.Path), logSafe(err.Error()))
 		Fail(c, CodeDatabaseBusy, nil)
 		return true
 	}
-	log.Printf("db error on %s %s: %v", logSafe(c.Request.Method), logSafe(c.Request.URL.Path), err)
+	log.Printf("db error on %s %s: %v", logSafe(c.Request.Method), logSafe(c.Request.URL.Path), logSafe(err.Error()))
 	InternalError(c)
 	return true
 }
 
-// logSafe strips line breaks so a request path cannot forge extra log lines.
+// logSafe strips line breaks so a request path, or a value inside an error, cannot forge extra log lines.
 func logSafe(s string) string {
 	return strings.NewReplacer("\n", "", "\r", "").Replace(s)
 }

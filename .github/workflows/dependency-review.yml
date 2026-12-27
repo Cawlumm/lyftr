@@ -34,7 +34,8 @@ jobs:
           # not adding more, not for tolerating new ones.
           fail-on-severity: moderate
           comment-summary-in-pr: always
-          # Copyleft licences would make the project undistributable as it stands.
+          # Lyftr itself is AGPL-3.0 with a permission for app stores (NOTICE.md). Someone else's
+          # GPL or AGPL code does not carry that permission, so the app could not ship with it.
           deny-licenses: AGPL-3.0, GPL-3.0
           # zod 3.25.76 arrives with Expo SDK 58's @expo/cli, which pins ^3.25.76 even in its
           # newest release, and the advisory's only fix is zod 4.6.6, so there is nothing to

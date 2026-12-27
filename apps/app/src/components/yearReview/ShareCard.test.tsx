@@ -1,7 +1,9 @@
 import { render } from '@testing-library/react-native'
 import { ShareCard } from './ShareCard'
-import { CARD_KINDS, type CardKind } from './types'
 import type { YearReview } from '@lyftr/shared'
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 // en-US: the catalog language the test runner initialises with.
 const review: YearReview = {
@@ -34,76 +36,43 @@ const collect = (n: Node | Node[] | null, out: string[] = []): string[] => {
   if (typeof n.props?.content === 'string') out.push(n.props.content)
   return collect(n.children ?? null, out)
 }
-const draw = async (kind: CardKind, r: YearReview, name: string | null, unit: 'lbs' | 'kg' = 'lbs') => {
-  const { toJSON } = await render(<ShareCard kind={kind} review={r} name={name} weightUnit={unit} />)
+const draw = async (r: YearReview, name: string | null, unit: 'lbs' | 'kg' = 'lbs') => {
+  const { toJSON } = await render(<ShareCard review={r} name={name} weightUnit={unit} />)
   return collect(toJSON() as Node)
 }
 
 const FOOTER = 'Tracked with Lyftr · github.com/Cawlumm/lyftr'
 
 describe('ShareCard', () => {
-  it.each(CARD_KINDS)('draws the %s card with the footer and no body weight', async (kind: CardKind) => {
-    const text = await draw(kind, withBodyWeight, 'Alex')
+  it('draws the year with the footer and no body weight', async () => {
+    const text = await draw(withBodyWeight, 'Alex')
     expect(text).toContain(FOOTER)
+    expect(text).toContain('142')
+    expect(text).toContain('workouts')
+    expect(text).toContain('Most done: Bench Press')
     expect(text.join(' ')).not.toMatch(/987/)
   })
 
-  it('puts the stat on the card', async () => {
-    const text = await draw('howOften', review, null)
-    expect(text).toContain('142 workouts')
-    expect(text).toContain('Best streak 11 weeks')
-  })
-
   it('shows weights in the chosen unit', async () => {
-    expect(await draw('total', review, null, 'kg')).toContain('582,640 kg')
-    expect(await draw('total', review, null, 'lbs')).toContain('1,284,500 lb')
-  })
-
-  it('never splits an emoji into a broken glyph', async () => {
-    const text = (await draw('summary', review, '💪'.repeat(20))).join(' ')
-    expect(text).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
-    expect(text).toContain('…')
-  })
-
-  it('cuts a long name in a wide script by its width, not its length', async () => {
-    const jp = '山田太郎例えば長い名前です山田太郎例えば長い名前です'
-    const r = { ...review, top_exercises: [{ exercise_id: 9, name: jp, workouts: 12, sets: 40 }] }
-    const line = (await draw('top', r, null)).find((t) => t.startsWith('山田'))
-    expect(line?.endsWith('…')).toBe(true)
-    // 24 Latin characters wide is about 13 ems: no more than 13 one-em glyphs fit.
-    expect([...(line ?? '')].length).toBeLessThanOrEqual(14)
+    expect(await draw(review, null, 'kg')).toContain('582,640 kg lifted')
+    expect(await draw(review, null, 'lbs')).toContain('1.28M lb lifted')
   })
 
   it('counts reps for a bodyweight-only year instead of 0 lb', async () => {
-    const bw = { ...review, volume_lbs: 0, reps: 342 }
-    const total = await draw('total', bw, null)
-    expect(total).toContain('342 reps')
-    expect(total.join(' ')).not.toMatch(/\b0 lb/)
-    expect(await draw('summary', bw, null)).toContain('342 reps')
-  })
-
-  it('draws a greeting on the hello image, not an instruction to tap', async () => {
-    const text = (await draw('hello', review, null)).join(' ')
-    expect(text).toMatch(/in numbers/)
-    expect(text).not.toMatch(/Tap next/)
+    const text = await draw({ ...review, volume_lbs: 0, reps: 342 }, null)
+    expect(text).toContain('342 reps')
+    expect(text.join(' ')).not.toMatch(/\b0 lb/)
   })
 
   it('names the user only when given a name', async () => {
-    expect((await draw('hello', review, 'Alex')).join(' ')).toContain('Your 2026, Alex')
-    const anon = await draw('hello', review, null)
+    expect(await draw(review, 'Alex')).toContain("Alex's 2026")
+    const anon = await draw(review, null)
     expect(anon.join(' ')).not.toMatch(/Alex/)
-    expect(anon.join(' ')).toContain('Your 2026')
-    expect((await draw('summary', review, null)).join(' ')).not.toMatch(/'s 2026/)
-    expect((await draw('summary', review, 'Alex')).join(' ')).toContain("Alex's 2026")
-  })
-
-  it('says so when there are no records', async () => {
-    const none = { ...review, records: { count: 0, top: [] } }
-    expect((await draw('records', none, null)).join(' ')).toContain('No new PRs this year')
+    expect(anon).toContain('2026')
   })
 
   it('survives a year with nothing in it', async () => {
     const empty: YearReview = { ...review, workouts: 0, duration_seconds: 0, volume_lbs: 0, weeks: [], months: [], weekdays: [], hours: [], top_exercises: [], muscles: [] }
-    for (const kind of CARD_KINDS) expect(await draw(kind, empty, null)).toContain(FOOTER)
+    expect(await draw(empty, null)).toContain(FOOTER)
   })
 })

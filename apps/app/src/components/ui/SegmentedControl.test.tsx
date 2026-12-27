@@ -26,4 +26,14 @@ describe('SegmentedControl', () => {
     await fireEvent.press(screen.getByText('Alpha'))
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  // Android drew a picked middle segment with square corners when the fill came and went with the class list.
+  it('keeps every segment\'s fill in place, and only shows the picked one', async () => {
+    const fills = () => screen.getAllByTestId('segment-fill', { includeHiddenElements: true })
+    const view = await render(<SegmentedControl options={options} value="a" onChange={() => {}} />)
+    const looks = () => fills().map((f) => [f.props.className, f.props.style.opacity])
+    expect(looks()).toEqual([['absolute inset-0 rounded-full bg-cta', 1], ['absolute inset-0 rounded-full bg-cta', 0]])
+    await view.rerender(<SegmentedControl options={options} value="b" onChange={() => {}} />)
+    expect(looks()).toEqual([['absolute inset-0 rounded-full bg-cta', 0], ['absolute inset-0 rounded-full bg-cta', 1]])
+  })
 })

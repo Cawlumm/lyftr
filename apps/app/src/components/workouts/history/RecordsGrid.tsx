@@ -1,8 +1,6 @@
-import { View } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import { formatDayInYear, formatNumber, useTranslation, weightShort, displayWeight, workoutDay, type ExerciseSummary } from '@lyftr/shared'
-import { AppText, Card } from '../../ui'
-import { Trophy } from '../../ui/icons'
-import { useTheme } from '../../../theme/useTheme'
+import { AppText, COMPACT_MAX_FONT_SCALE } from '../../ui'
 import { repsText, weightText } from './format'
 
 interface Cell {
@@ -47,60 +45,41 @@ function useCells(summary: ExerciseSummary, unit: string): Cell[] {
   }))
 }
 
-// Heaviest weight for 1, 3, 5, 8, 10 and 12 reps (or the bodyweight bests), three to a row. A
-// record from the latest workout is gold; one not set yet is dashed.
+// The heaviest for each number of reps (or the bodyweight bests), plain, four to a row. One from the
+// latest workout stands on cream; one not set yet is a dash.
 export function RecordsGrid({ summary, unit }: { summary: ExerciseSummary; unit: string }) {
   const { t } = useTranslation()
-  const { brand } = useTheme()
+  const { fontScale } = useWindowDimensions()
   const cells = useCells(summary, unit)
+  const across = summary.bodyweight ? 3 : fontScale > COMPACT_MAX_FONT_SCALE ? 2 : 4
   const rows: Cell[][] = []
-  for (let i = 0; i < cells.length; i += 3) rows.push(cells.slice(i, i + 3))
+  for (let i = 0; i < cells.length; i += across) rows.push(cells.slice(i, i + across))
   return (
-    <Card className="gap-3 rounded-2xl">
-      <View className="gap-0.5">
-        <View className="flex-row items-center gap-2">
-          <Trophy size={20} color={brand.warningSoft} />
-          <AppText variant="heading">{t('exercises.history.records.title')}</AppText>
-        </View>
-        <AppText variant="caption" color="muted" className="ml-7 text-[13px]">
-          {t(summary.bodyweight ? 'exercises.history.records.helpBw' : 'exercises.history.records.help')}
-        </AppText>
-      </View>
-      <View className="gap-2">
+    <View className="gap-2">
+      <AppText variant="heading" headingLevel={2}>{t(summary.bodyweight ? 'exercises.history.records.headingBw' : 'exercises.history.records.heading')}</AppText>
+      <AppText variant="caption" color="muted" className="text-[13px]">{t(summary.bodyweight ? 'exercises.history.records.helpBw' : 'exercises.history.records.help')}</AppText>
+      <View>
         {rows.map((row) => (
-          <View key={row[0].key} className="flex-row gap-2">
+          <View key={row[0].key} className="flex-row border-t border-surface-border">
             {row.map((c) => (
               <View
                 key={c.key}
                 accessible
                 accessibilityLabel={`${c.head}: ${c.value ?? t('exercises.history.records.notYet')}${c.date ? `, ${c.date}` : ''}${c.isNew ? `, ${t('exercises.history.records.newBadge')}` : ''}`}
-                className={`min-w-0 flex-1 gap-0.5 rounded-[14px] p-2.5 ${
-                  c.isNew ? 'border-[1.5px] border-warning-500 bg-warning-500/[0.08]' : c.value == null ? 'border border-dashed border-surface-border' : 'border border-surface-border'
-                }`}
+                className={`min-w-0 flex-1 rounded-lg px-1 py-2 ${c.isNew ? 'bg-warning-500/10' : ''}`}
               >
-                <AppText variant="caption" color={c.isNew ? 'warning' : 'muted'} numberOfLines={2} className="min-h-[32px] text-[12px]">{c.head}</AppText>
-                <AppText
-                  variant={c.value == null ? 'bodySemibold' : 'subheading'}
-                  color={c.value == null ? 'muted' : 'primary'}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                  className={c.value == null ? 'text-sm' : 'text-base'}
-                  style={{ fontVariant: ['tabular-nums'] }}
-                >
-                  {c.value ?? t('exercises.history.records.notYet')}
+                <AppText variant="subheading" color={c.value == null ? 'muted' : 'primary'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontVariant: ['tabular-nums'] }}>
+                  {c.value ?? '–'}
                 </AppText>
-                <AppText variant="caption" color="muted" numberOfLines={1} className="min-h-[14px] text-[11px]">{c.date}</AppText>
-                {c.isNew ? (
-                  <View className="self-start rounded-full bg-warning-500/20 px-2 py-0.5">
-                    <AppText variant="caption" color="warning" className="font-sans-bold text-[11px]">{t('exercises.history.records.newBadge')}</AppText>
-                  </View>
-                ) : null}
+                <AppText variant="caption" color="secondary" className="text-[12px]">{c.head}</AppText>
+                {c.date ? <AppText variant="caption" color="muted" className="text-[11px]">{c.date}</AppText> : null}
+                {c.isNew ? <AppText variant="caption" color="warning" className="font-sans-bold text-[11px]">{t('exercises.history.records.newBadge')}</AppText> : null}
               </View>
             ))}
+            {Array.from({ length: across - row.length }, (_, i) => <View key={i} className="flex-1" />)}
           </View>
         ))}
       </View>
-    </Card>
+    </View>
   )
 }

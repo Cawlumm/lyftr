@@ -34,12 +34,14 @@ interface Props {
   labels: PhotoSlotLabels
   onPick: (source: PhotoSource) => void
   onRemove: () => void
+  /** Empty, it is one dashed line with the words beside the camera. */
+  slim?: boolean
 }
 
 // An optional picture: a dashed "add" slot that becomes the picture. Nothing sits on the photo:
 // tapping it, or the Change link under it, opens one sheet with choose, take and remove. Where
 // there is no camera (the web) Add goes straight to the file picker.
-export function PhotoSlot({ uri, filled, pending, busy, error, errorAction, labels, onPick, onRemove }: Props) {
+export function PhotoSlot({ uri, filled, pending, busy, error, errorAction, labels, onPick, onRemove, slim }: Props) {
   const { accent } = useTheme()
   const [sourceOpen, setSourceOpen] = useState(false)
   const choose = () => { if (cameraSupported) setSourceOpen(true); else onPick('library') }
@@ -74,6 +76,17 @@ export function PhotoSlot({ uri, filled, pending, busy, error, errorAction, labe
           </Pressable>
           {pending ? <AppText variant="caption" color="muted" className="text-center">{labels.pending}</AppText> : null}
         </View>
+      ) : slim ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={labels.add}
+          disabled={busy}
+          onPress={choose}
+          className={`min-h-[56px] flex-row items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-surface-border px-4 py-3 active:opacity-70 ${interactive('hover:bg-surface-muted')}`}
+        >
+          <Camera size={20} color={accent} strokeWidth={2.2} />
+          <AppText variant="bodySemibold" className="min-w-0 flex-1">{labels.add}</AppText>
+        </Pressable>
       ) : (
         <Pressable
           accessibilityRole="button"

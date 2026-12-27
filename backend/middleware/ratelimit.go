@@ -3,6 +3,7 @@ package middleware
 import (
 	"container/list"
 	"math"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
@@ -37,8 +38,13 @@ type bucket struct {
 
 // NewLimiter allows burst requests at once and then perMinute per minute, per key.
 func NewLimiter(perMinute, burst, maxKeys int) *Limiter {
+	return NewLimiterEvery(time.Minute/time.Duration(perMinute), burst, maxKeys)
+}
+
+// NewLimiterEvery allows burst requests at once and then one each interval, per key.
+func NewLimiterEvery(interval time.Duration, burst, maxKeys int) *Limiter {
 	return &Limiter{
-		rate:    float64(perMinute) / 60,
+		rate:    1 / interval.Seconds(),
 		burst:   float64(burst),
 		maxKeys: maxKeys,
 		now:     time.Now,
@@ -103,11 +109,35 @@ func Reject(c *gin.Context, wait time.Duration) {
 	utils.Fail(c, utils.CodeRateLimited, nil)
 }
 
-// RateLimitIP limits a route per client address. ClientIP only reads forwarding headers
-// from the trusted proxies configured on the engine, so a caller cannot choose its own key.
-func RateLimitIP(l *Limiter) gin.HandlerFunc {
+// Place is where a request comes from, for a limit. ClientIP only reads forwarding headers from the
+// trusted proxies configured on the engine, so a caller cannot choose its own. An IPv6 address counts
+// as its /64: one connection is given at least that many, and could use a new one for each request.
+func Place(c *gin.Context) string { return within(c, 64) }
+
+// Network is the /48 around an IPv6 place, for a looser limit beside that of the place: a tunnel or a
+// rented server is often given a whole one, which is 65,536 places. For IPv4 it is the place.
+func Network(c *gin.Context) string { return within(c, 48) }
+
+func within(c *gin.Context, bits int) string {
+	ip, err := netip.ParseAddr(c.ClientIP())
+	if err != nil {
+		return c.ClientIP()
+	}
+	if ip = ip.Unmap().WithZone(""); ip.Is4() {
+		return ip.String()
+	}
+	return netip.PrefixFrom(ip, bits).Masked().String()
+}
+
+// RateLimitIP limits a route per place.
+func RateLimitIP(l *Limiter) gin.HandlerFunc { return rateLimit(l, Place) }
+
+// RateLimitNetwork limits a route per network.
+func RateLimitNetwork(l *Limiter) gin.HandlerFunc { return rateLimit(l, Network) }
+
+func rateLimit(l *Limiter, from func(*gin.Context) string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if ok, wait := l.Allow(c.ClientIP()); !ok {
+		if ok, wait := l.Allow(from(c)); !ok {
 			Reject(c, wait)
 			c.Abort()
 			return

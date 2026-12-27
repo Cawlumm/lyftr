@@ -39,7 +39,7 @@ A nightly backup keeping the last 7 days:
 ## Export your data
 
 A backup is the whole database, for restoring it. An export is your data in a form you can read
-anywhere: open **Settings > Import & export** in the app and choose
+anywhere: open **Settings → Take everything out** in the app and choose
 
 - **Export everything (JSON)**: workouts, programs, custom exercises, weight, food and settings.
   Weights are in pounds whatever unit you use, and the file says so.
@@ -48,6 +48,10 @@ anywhere: open **Settings > Import & export** in the app and choose
   `1h 5m`.
 
 Exercise photos are not included; they stay in the `data` folder with the database.
+
+**Settings → Bring workouts in** can **import** workout history from a CSV with one row per set, including Lyftr's own
+CSV export. It brings in workouts only. The JSON export cannot be loaded back in yet, so to restore
+a whole instance, use a backup of the database.
 
 From the server's shell, the same files without signing in:
 
@@ -66,6 +70,13 @@ cp ./data/lyftr.db.backup ./data/lyftr.db
 docker compose up -d
 ```
 
+If you turned on `PHONE_SYNC`, run this once before anybody uses the app again. It makes every phone
+send what it holds, so that nothing saved after the backup stays on one phone only:
+
+```bash
+docker compose exec backend ./lyftr-api sync-restored
+```
+
 ## Update to the latest version
 
 ```bash
@@ -79,7 +90,7 @@ Your data volume is preserved across updates.
 `latest` is built from `main`: the newest features, and the newest rough edges. For a stable
 target, pin both images to the same released tag in your compose file — `cwlumm/lyftr-backend:<tag>`
 and `cwlumm/lyftr-frontend:<tag>`, with `<tag>` taken from the
-[Releases](https://github.com/Cawlumm/lyftr/releases) page (e.g. `v0.1.0-beta.8`).
+[Releases](https://github.com/Cawlumm/lyftr/releases) page (they look like `vX.Y.Z`).
 :::
 
 :::note

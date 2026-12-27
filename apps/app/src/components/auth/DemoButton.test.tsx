@@ -2,16 +2,12 @@ import { Linking, Platform } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { DemoButton, DEMO_EMAIL, DEMO_PASSWORD, DEMO_URL } from './DemoButton'
 
-jest.mock('@lyftr/shared', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
-jest.mock('../authui', () => {
-  const { Pressable, Text } = require('react-native')
-  return {
-    SecondaryButton: ({ title, onPress }: any) => (
-      <Pressable accessibilityRole="button" onPress={onPress}><Text>{title}</Text></Pressable>
-    ),
-  }
-})
-
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+jest.mock('@lyftr/shared', () => ({
+  ...jest.requireActual('@lyftr/shared'),
+  useTranslation: () => ({ t: (k: string) => k }),
+}))
 const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os })
 const realOS = Platform.OS
 afterEach(() => { setOS(realOS); jest.restoreAllMocks() })

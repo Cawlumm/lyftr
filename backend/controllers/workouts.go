@@ -40,13 +40,8 @@ func init() {
 
 func (h *Handler) ListWorkouts(c *gin.Context) {
 	uid := middleware.UserID(c)
-	f := stores.WorkoutFilter{Limit: 20, Query: c.Query("q")}
-	if l, err := strconv.Atoi(c.Query("limit")); err == nil && l > 0 && l <= 100 {
-		f.Limit = l
-	}
-	if o, err := strconv.Atoi(c.Query("offset")); err == nil && o >= 0 {
-		f.Offset = o
-	}
+	f := stores.WorkoutFilter{Query: c.Query("q")}
+	f.Limit, f.Offset = pageQuery(c, 20, 100, 20)
 	workouts, err := h.s.Workout.List(uid, f, requestLocale(c))
 	if utils.DBError(c, err) {
 		return

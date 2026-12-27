@@ -106,15 +106,33 @@ describe('workoutSession rest timer (ephemeral)', () => {
     expect(store().restExIdx).toBeNull()
   })
 
-  it('removeSet clears the rest (set indices shift)', () => {
+  const rows = () => [
+    { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [{ set_number: 1, completed: true }, { set_number: 2, completed: true }, { set_number: 3 }, { set_number: 4 }] },
+  ] as any
+
+  it('removeSet keeps the rest with its set, which moves up with the ones before it gone', () => {
     const { store } = setup()
-    store().startSession('T', [
-      { exercise_id: 1, exercise: { id: 1, name: 'A' }, notes: '', sets: [{ set_number: 1 }, { set_number: 2 }] },
-    ] as any)
+    store().startSession('T', rows())
     store().startRest(60, 0, 1)
+    store().removeSet(0, 3)
+    expect(store().restSetIdx).toBe(1)
     store().removeSet(0, 0)
-    expect(store().restEndsAt).toBeNull()
-    expect(store().restSetIdx).toBeNull()
+    expect(store().restSetIdx).toBe(0)
+    expect(store().restEndsAt).not.toBeNull()
+  })
+
+  it('removeSet ends the rest with its own set, or with nothing left to do', () => {
+    const a = setup()
+    a.store().startSession('T', rows())
+    a.store().startRest(60, 0, 1)
+    a.store().removeSet(0, 1)
+    expect(a.store().restEndsAt).toBeNull()
+    const b = setup()
+    b.store().startSession('T', rows())
+    b.store().startRest(60, 0, 1)
+    b.store().removeSet(0, 3)
+    b.store().removeSet(0, 2)
+    expect(b.store().restEndsAt).toBeNull()
   })
 
   it('rest state is never written to storage (ephemeral)', async () => {
@@ -396,7 +414,7 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
     const s = store()
     expect(s.isHydrated).toBe(true)
     expect(s.session).toBeNull()
-    expect(s.gymPhase).toBe('overview')
+    expect(s.gymPhase).toBe('exercise')
   })
 
   // Valid JSON of the WRONG SHAPE used to sail past the JSON.parse try/catch and kill
@@ -449,8 +467,8 @@ describe('workoutSession hydrate (async storage adaptation)', () => {
   // Each bad field falls back on its own — an unreadable phase does not discard indices
   // that were perfectly good, which is what makes this a fallback and not a reset.
   it.each([
-    ['a bare string', '"hello"', 'overview', 0, 0],
-    ['an unknown phase', '{"phase":"nope","exIdx":2,"setIdx":1}', 'overview', 2, 1],
+    ['a bare string', '"hello"', 'exercise', 0, 0],
+    ['an unknown phase', '{"phase":"nope","exIdx":2,"setIdx":1}', 'exercise', 2, 1],
     ['a non-integer index', '{"phase":"exercise","exIdx":1.5,"setIdx":-3}', 'exercise', 0, 0],
   ])('hydrate() falls back on gym UI that is %s', async (_l, raw, phase, exIdx, setIdx) => {
     const { store } = setup({ [GYM_UI_KEY]: raw })
@@ -673,6 +691,71 @@ describe('workoutSession tracking types and the set stopwatch (cardio #165)', ()
     expect(none.store().buildPayload().exercises).toEqual([])
     const lift = seed(undefined, [{ set_number: 1, ...blank, completed: true }])
     expect(lift.store().buildPayload().exercises[0].sets).toHaveLength(1)
+  })
+})
+
+describe('workoutSession timed targets', () => {
+  const hold = { set_number: 1, target_reps: 0, target_weight: 0, target_duration: 20, actual_reps: 0, actual_weight: 0, completed: false }
+  const seed = (type: string, set: object) => {
+    const ctx = setup()
+    ctx.store().startSession('T', [{ exercise_id: 1, exercise: { id: 1, name: 'Plank', tracking_type: type }, notes: '', sets: [set] }] as any)
+    return ctx
+  }
+
+  it('a ticked hold left empty is saved as its target, and a logged time wins', () => {
+    const a = seed('time', { ...hold, completed: true })
+    expect(a.store().buildPayload().exercises[0].sets[0].duration).toBe(20)
+    a.store().updateSet(0, 0, 'duration', 35)
+    expect(a.store().buildPayload().exercises[0].sets[0].duration).toBe(35)
+  })
+
+  it('a distance logged without its time does not claim the target time', () => {
+    const s = seed('distance_time', { ...hold, target_distance: 1000, completed: true, distance: 800 })
+    expect(s.store().buildPayload().exercises[0].sets[0]).toEqual({ set_number: 1, distance: 800, program_set_id: null })
+  })
+
+  it('an added set asks for the same time', () => {
+    const s = seed('time', hold)
+    s.store().addSet(0)
+    expect(s.store().session!.exercises[0].sets[1]).toMatchObject({ target_duration: 20, completed: false })
+  })
+})
+
+describe('workoutSession start', () => {
+  const start = (lifter?: () => { finished: number | null; experience: string | undefined }) => {
+    const useStore = createWorkoutSession(createMemoryStorage(), { lifter })
+    useStore.getState().startSession('Plan \u2014 A', [], 1, 2, { day_name: 'A', next_day_name: 'B' })
+    return useStore.getState()
+  }
+
+  it('keeps who started it and what the plan has next, off the payload', () => {
+    const s = start(() => ({ finished: 0, experience: 'experienced' }))
+    expect(s.session).toMatchObject({ finished_before: 0, experience: 'experienced', plan: { day_name: 'A', next_day_name: 'B' } })
+    for (const own of ['finished_before', 'experience', 'plan']) expect(s.buildPayload()).not.toHaveProperty(own)
+  })
+
+  it('says nothing about what it does not know, which is not the same as "never asked"', () => {
+    for (const s of [start(() => ({ finished: null, experience: undefined })), start()]) {
+      expect(s.session).not.toHaveProperty('finished_before')
+      expect(s.session).not.toHaveProperty('experience')
+    }
+    expect(start(() => ({ finished: 0, experience: '' })).session).toHaveProperty('experience', '')
+  })
+
+  it('fillInstructions gives the how-to only to exercises that came without one', () => {
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const ex = (id: number, instructions?: string[]) => ({ exercise_id: id, exercise: { id, name: `E${id}`, instructions }, notes: '', sets: [] })
+    useStore.getState().startSession('T', [ex(1, []), ex(2, ['Own.']), ex(3)] as any)
+    useStore.getState().fillInstructions(new Map([[1, ['A.']], [2, ['B.']], [3, []]]))
+    expect(useStore.getState().session!.exercises.map((e) => e.exercise.instructions)).toEqual([['A.'], ['Own.'], undefined])
+  })
+
+  it('fillInstructions also gives the end picture to an exercise that lacks it', () => {
+    const useStore = createWorkoutSession(createMemoryStorage())
+    const ex = (id: number, image_url_end?: string) => ({ exercise_id: id, exercise: { id, name: `E${id}`, instructions: ['Own.'], image_url_end }, notes: '', sets: [] })
+    useStore.getState().startSession('T', [ex(1), ex(2, 'kept.jpg'), ex(3)] as any)
+    useStore.getState().fillInstructions(new Map(), new Map([[1, 'end.jpg'], [2, 'other.jpg']]))
+    expect(useStore.getState().session!.exercises.map((e) => e.exercise.image_url_end)).toEqual(['end.jpg', 'kept.jpg', undefined])
   })
 })
 

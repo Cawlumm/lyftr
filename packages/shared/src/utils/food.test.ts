@@ -1,5 +1,5 @@
 import { i18n } from '../i18n'
-import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, foodResultKey, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount } from './food'
+import { storedFoodName, storedServingSize, amountForServings, MAX_SERVINGS, maxAmountFor, eanModules, entryToResult, findSavedFood, formatBarcode, formatLoggedAmount, formatServings, isDailyStats, normaliseFoodKey, savedToResult, scaledFigures, scaleServing, servingBasis, servingsForAmount, cleanBrand } from './food'
 import type { FoodLog, SavedFood } from '../types'
 
 const log = (over: Partial<FoodLog> = {}): FoodLog => ({
@@ -338,27 +338,6 @@ describe('scaledFigures', () => {
 })
 
 
-describe('foodResultKey', () => {
-  // The bug: OpenFoodFacts answers "olive oil" with several products of the same name,
-  // two of them reading 0 kcal, so a name+calories key collided and React warned.
-  it('separates two products that share a name', () => {
-    const a = foodResultKey({ name: 'Extra Virgin Olive Oil', barcode: '6194620845616' }, 3)
-    const b = foodResultKey({ name: 'Extra Virgin Olive Oil', barcode: '20108144' }, 4)
-    expect(a).not.toBe(b)
-  })
-
-  it('falls back to the position when a food has no barcode', () => {
-    expect(foodResultKey({ name: 'Porridge' }, 0)).not.toBe(foodResultKey({ name: 'Porridge' }, 1))
-  })
-
-  // A barcode is stable across re-renders, so the row keeps its identity even if the
-  // list is refetched in a different order.
-  it('ignores position when a barcode is there', () => {
-    expect(foodResultKey({ name: 'Oats', barcode: '123' }, 0)).toBe(foodResultKey({ name: 'Oats', barcode: '123' }, 7))
-  })
-})
-
-
 describe('formatLoggedAmount', () => {
   // The diary row and the entry detail both read this, so a tablespoon of oil cannot
   // show as "15 ml" on one screen and "0.15 servings" on the other.
@@ -401,4 +380,11 @@ describe('stored defaults', () => {
     expect(storedFoodName()).toBe('Custom entry')
     expect(scaleServing({ name: '', calories: 100, protein: 1, carbs: 1, fat: 1, fiber: 0 } as never, 1).name).toBe('Custom entry')
   })
+})
+
+it('takes the language prefix off a brand saved with it, and matches it as the same food', () => {
+  expect(cleanBrand('xx:quaker, fr:Carrefour')).toBe('quaker, Carrefour')
+  expect(cleanBrand('Re:Load')).toBe('Re:Load')
+  const saved = [{ id: 1, name: 'Oats', brand: 'xx:quaker' }] as never
+  expect(findSavedFood(saved, { name: 'Oats', brand: 'quaker' })).toBeDefined()
 })

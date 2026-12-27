@@ -54,7 +54,9 @@ func newAPI(t *testing.T) *api {
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	Setup(r, controllers.NewHandler(stores.New(conn)))
+	st := stores.New(conn)
+	st.Photos.SetDir(t.TempDir())
+	Setup(r, controllers.NewHandler(st))
 	return &api{t: t, r: r}
 }
 

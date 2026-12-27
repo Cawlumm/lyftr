@@ -20,12 +20,17 @@ jest.mock('../lib/useBreakpoint', () => ({
   useBreakpoint: () => ({ width: 1280, current: 'xl', sm: true, md: true, lg: true, xl: true }),
 }))
 
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}))
 const routes = {
   '(tabs)/_layout': TabsLayout,
   '(tabs)/index': () => <Text>HOME</Text>,
   '(tabs)/workouts/index': () => <Text>WORKOUTS</Text>,
   '(tabs)/programs/index': () => <Text>PROGRAMS</Text>,
   '(tabs)/nutrition/index': () => <Text>NUTRITION</Text>,
+  '(tabs)/progress/index': () => <Text>PROGRESS</Text>,
   '(tabs)/weight/index': () => <Text>WEIGHT</Text>,
   '(tabs)/settings/index': () => <Text>SETTINGS</Text>,
 }
@@ -35,9 +40,8 @@ it('keeps the bottom tabs on native at a desktop width', async () => {
   await renderRouter(routes, { initialUrl: '/' })
 
   expect(screen.getByText('HOME')).toBeTruthy()
-  for (const label of ['Home', 'Workouts', 'Programs', 'Nutrition', 'Weight']) {
-    expect(screen.getByLabelText(new RegExp(`^${label}, tab`))).toBeTruthy()
-  }
+  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  for (const name of ['Home', 'Train', 'Food', 'Progress']) expect(screen.getByRole('tab', { name })).toBeTruthy()
   expect(screen.queryByText('lyftr')).toBeNull()
   expect(screen.queryByText('Skip to content')).toBeNull()
   expect(screen.queryByLabelText(/user menu/)).toBeNull()

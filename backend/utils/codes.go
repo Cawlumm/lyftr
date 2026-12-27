@@ -63,6 +63,7 @@ var (
 	CodeRegistrationClosed       = define("REGISTRATION_CLOSED", 403, "Registration is closed on this server.")
 	CodeInviteCodeInvalid        = define("INVITE_CODE_INVALID", 403, "That invite code isn't valid.")
 	CodeConsentRequired          = define("CONSENT_REQUIRED", 422, "You need to agree to the Terms and Privacy policy to create an account.")
+	CodeResetCodeInvalid         = define("RESET_CODE_INVALID", 400, "That code isn't right or has run out. Check it, or ask for a new one.")
 	CodePasswordTooLong          = define("PASSWORD_TOO_LONG", 400, "Password must be 72 bytes or fewer — accented letters and emoji count for more than one.")
 	CodePasswordUnchanged        = define("PASSWORD_UNCHANGED", 400, "Your new password must be different from your current one.")
 	CodeWrongCurrentPassword     = define("WRONG_CURRENT_PASSWORD", 401, "Your current password is incorrect.")
@@ -109,12 +110,19 @@ var (
 	CodeInstructionTooLong       = define("INSTRUCTION_TOO_LONG", 422, "Each step must be {{max}} characters or fewer.")
 	CodeInstructionControlChars  = define("INSTRUCTION_CONTROL_CHARS", 422, "A step can't contain line breaks or other control characters.")
 	CodeInstructionsTextTooLong  = define("INSTRUCTIONS_TEXT_TOO_LONG", 422, "Instructions must be {{max}} characters or fewer.")
+	CodeStarterUnavailable       = define("STARTER_UNAVAILABLE", 422, "We couldn't build a starter plan from the exercises available. You can create your own program.")
 	CodeInvalidClientID          = define("INVALID_CLIENT_ID", 422, "That request id isn't valid.")
 	CodeEntryDeleted             = define("ENTRY_DELETED", 410, "That entry was deleted.")
 	CodeWorkoutDeleted           = define("WORKOUT_DELETED", 410, "That workout was deleted.")
 	CodeInvalidMergeTarget       = define("INVALID_MERGE_TARGET", 400, "Choose a different exercise to merge into.")
 	CodePhotoInvalid             = define("PHOTO_INVALID", 422, "That file isn't a photo Lyftr can read. Use a JPEG, PNG or WebP.")
-	CodePhotoTooLarge            = define("PHOTO_TOO_LARGE", 413, "That photo is too large. Use one under 10 MB and 40 megapixels.")
+	CodePhotoTooLarge            = define("PHOTO_TOO_LARGE", 413, "That photo is too large. Use one under 10 MB and 26 megapixels.")
+	CodePhotoBusy                = define("PHOTO_BUSY", 503, "The server is busy with other photos. Try again in a moment.")
+	CodeSyncDocumentInvalid      = define("SYNC_DOCUMENT_INVALID", 422, "This server can't read one of the entries this phone sent.")
+	CodeSyncDocumentTooLarge     = define("SYNC_DOCUMENT_TOO_LARGE", 413, "One of the entries this phone sent is too large.")
+	CodeSyncClockAhead           = define("SYNC_CLOCK_AHEAD", 422, "The date on this phone and the date on the server are more than two days apart. Check the phone's date and time.")
+	CodeSyncAccountFull          = define("SYNC_ACCOUNT_FULL", 413, "Your account has no room for more. Everything is still on this phone.")
+	CodeSubscriptionRequired     = define("SUBSCRIPTION_REQUIRED", 402, "Your plan has ended.")
 	CodeUnknownExercises         = define("UNKNOWN_EXERCISES", 400, "One or more of those exercises no longer exist.")
 	CodeImportNoFile             = define("IMPORT_FILE_MISSING", 400, "Choose a file to import.")
 	CodeImportUnknownFormat      = define("IMPORT_FORMAT_UNKNOWN", 422, "Lyftr can't read that file. Use a workout history CSV with one row per set, such as a Lyftr export.")
@@ -161,4 +169,13 @@ var (
 	codeBodyUnreadable           = define("BODY_UNREADABLE", 400, "The request couldn't be read.")
 	codeBodyTooLarge             = define("BODY_TOO_LARGE", 413, "The request is too large.")
 	codeInvalidFields            = define("INVALID_FIELDS", 400, "Some of the details you entered aren't valid.")
+)
+
+// Raised by the validator for a whole request, and by the handlers that find the same thing only
+// once they see what is stored.
+var (
+	CodeTooManyProgramRows    = codeTooManyProgramRows
+	CodeSupersetNotContiguous = codeSupersetNotContiguous
+	CodeRequired              = codeRequired
+	CodeTooManyWorkoutSets    = codeTooManyWorkoutSets
 )

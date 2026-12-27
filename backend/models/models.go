@@ -32,7 +32,35 @@ type UserSettings struct {
 	// the clients fall back to the local part of their email, which is what every
 	// screen did before this existed.
 	DisplayName string `json:"display_name" db:"display_name"`
+	// First-run answers. OnboardedAt is when the person finished (or skipped out of) the
+	// flow, written by the server only, and nil until then: the clients gate on it.
+	// Goal and Experience are "" until answered, DaysPerWeek is 0 for unset, and Equipment
+	// is never null.
+	OnboardedAt *string  `json:"onboarded_at" db:"onboarded_at"`
+	Goal        string   `json:"goal" db:"goal"`
+	DaysPerWeek int      `json:"days_per_week" db:"days_per_week"`
+	Experience  string   `json:"experience" db:"experience"`
+	Equipment   []string `json:"equipment" db:"-"`
+	// The plates the person owns, per unit. Their numbers are what is stamped on the plates, in
+	// that unit, not loads: they are never converted.
+	PlatesLbs PlateSet `json:"plates_lbs" db:"-"`
+	PlatesKg  PlateSet `json:"plates_kg" db:"-"`
+	// FoodHidden takes food off every screen; nothing is deleted.
+	FoodHidden bool `json:"food_hidden"`
+	// LessMotion calms the workout screen.
+	LessMotion bool `json:"less_motion"`
 }
+
+// PlateSet is a bar and the plate sizes there are to put on it, largest first.
+type PlateSet struct {
+	Bar   float64   `json:"bar" validate:"gte=0,lte=200"`
+	Sizes []float64 `json:"sizes" validate:"max=20,dive,gt=0,lte=200"`
+}
+
+// MaxOnboardingEquipment bounds the equipment list: the taxonomy holds a dozen slugs and the
+// list must be unique, so anything longer is not an answer. The `max` in
+// StarterProgramRequest's tag must match it.
+const MaxOnboardingEquipment = 12
 
 // MaxDisplayNameLen bounds a self-chosen label that nothing indexes or joins on, so
 // its only job is to keep a pasted novel out of the greeting. Sixty is where the
@@ -56,12 +84,17 @@ func DefaultUserSettings(uid int64) UserSettings {
 		FatTarget:     65,
 		Timezone:      "UTC",
 		DisplayName:   "",
+		Equipment:     []string{},
+		PlatesLbs:     PlateSet{Bar: 45, Sizes: []float64{45, 35, 25, 10, 5, 2.5}},
+		PlatesKg:      PlateSet{Bar: 20, Sizes: []float64{25, 20, 15, 10, 5, 2.5, 1.25}},
 	}
 }
 
 type Exercise struct {
-	ID               int64    `json:"id" db:"id"`
-	Name             string   `json:"name" db:"name"`
+	ID   int64  `json:"id" db:"id"`
+	Name string `json:"name" db:"name"`
+	// CatalogName is the English name where Name is a translation of it.
+	CatalogName      string   `json:"catalog_name,omitempty" db:"-"`
 	MuscleGroup      string   `json:"muscle_group" db:"muscle_group"`
 	SecondaryMuscles []string `json:"secondary_muscles" db:"-"` // decoded from JSON column
 	Category         string   `json:"category" db:"category"`   // a slug from stores/taxonomy.go, e.g. "strength", "cardio", "stretching"
@@ -69,11 +102,14 @@ type Exercise struct {
 	Description      string   `json:"description" db:"description"`
 	Instructions     []string `json:"instructions" db:"-"` // never null; decoded from the JSON column
 	ImageURL         string   `json:"image_url,omitempty" db:"image_url"`
-	VideoURL         string   `json:"video_url,omitempty" db:"video_url"`
-	IsCustom         bool     `json:"is_custom"`
-	Archived         bool     `json:"archived"`
-	MergedIntoID     *int64   `json:"merged_into_id,omitempty"`
-	PhotoID          string   `json:"photo_id,omitempty"`
+	// ImageURLEnd is the catalog's picture of the movement's end. Sent only where a large picture
+	// can be shown or a workout can start from the answer; custom exercises have none.
+	ImageURLEnd  string `json:"image_url_end,omitempty" db:"image_url_end"`
+	VideoURL     string `json:"video_url,omitempty" db:"video_url"`
+	IsCustom     bool   `json:"is_custom"`
+	Archived     bool   `json:"archived"`
+	MergedIntoID *int64 `json:"merged_into_id,omitempty"`
+	PhotoID      string `json:"photo_id,omitempty"`
 	// TrackingType is what a set of this exercise asks for, as the caller sees it: their override
 	// on a catalog row if they set one, else the row's own. Old clients ignore it.
 	TrackingType           string `json:"tracking_type"`
@@ -187,6 +223,8 @@ type Set struct {
 	Distance          float64 `json:"distance,omitempty" db:"distance"` // meters
 	RPE               float64 `json:"rpe,omitempty" db:"rpe"`
 	IsWarmup          bool    `json:"is_warmup" db:"is_warmup"`
+	// ClientID is the id the app sent when it added this set on its own.
+	ClientID string `json:"client_id,omitempty" db:"client_id"`
 }
 
 type WeightLog struct {
@@ -277,6 +315,8 @@ type FoodSearchResult struct {
 	Barcode  string `json:"barcode,omitempty"`
 	ImageURL string `json:"image_url,omitempty"`
 	Source   string `json:"source"` // "off" | "saved"
+	// NoNumbers marks a product nobody entered any nutrition for, whose zeros mean nothing.
+	NoNumbers bool `json:"no_numbers,omitempty"`
 }
 
 type FoodHistoryPoint struct {
@@ -285,6 +325,7 @@ type FoodHistoryPoint struct {
 	Protein  float64 `json:"protein"`
 	Carbs    float64 `json:"carbs"`
 	Fat      float64 `json:"fat"`
+	Fiber    float64 `json:"fiber"`
 }
 
 // Request/Response types
@@ -295,6 +336,17 @@ type RegisterRequest struct {
 	// Read only when the server is configured for them; otherwise ignored.
 	InviteCode string `json:"invite_code"`
 	Consent    bool   `json:"consent"`
+}
+
+// ForgotPasswordRequest asks for a code by mail.
+type ForgotPasswordRequest struct {
+	Email string `json:"email" validate:"required,email"`
+}
+
+type ResetPasswordRequest struct {
+	Email       string `json:"email" validate:"required,email"`
+	Code        string `json:"code" validate:"required,max=20"`
+	NewPassword string `json:"new_password" validate:"required,min=8"`
 }
 
 type LoginRequest struct {
@@ -470,6 +522,11 @@ type LogFoodRequest struct {
 	// omitted by clients older than the stored-day change, in which case the server
 	// derives it from the account zone (see Handler.resolveDay).
 	LoggedOn string `json:"logged_on"`
+	// TZOffsetMinutes is the device's UTC offset at LoggedAt, which gives the entry its local
+	// time of day. Omitted by older clients: the server derives it from the account zone.
+	TZOffsetMinutes *int `json:"tz_offset_minutes" validate:"omitempty,gte=-1080,lte=1080"`
+	// Own marks a food written by hand: it is kept in the user's own foods without a star.
+	Own bool `json:"own"`
 	// ClientID makes a create idempotent (POST only, ignored by PATCH/PUT): a lowercase UUID the
 	// client made when the user tapped save.
 	ClientID string `json:"client_id,omitempty"`
@@ -509,6 +566,30 @@ type UpdateSettingsRequest struct {
 	// MaxDisplayNameLen — a tag cannot reference the constant, so the two are
 	// checked against each other by TestUpdateSettings_rejectsOverlongDisplayName.
 	DisplayName *string `json:"display_name" validate:"omitempty,max=60"`
+	// Onboarding answers. An explicit "" / 0 / [] clears one; absent leaves it. Equipment
+	// slugs are checked (known, unique, at most MaxOnboardingEquipment) in the controller.
+	Goal        *string   `json:"goal" validate:"omitempty,oneof=build_muscle get_stronger lose_weight stay_consistent"`
+	Experience  *string   `json:"experience" validate:"omitempty,oneof=new some experienced"`
+	DaysPerWeek *int      `json:"days_per_week" validate:"omitempty,gte=0,lte=7"`
+	Equipment   *[]string `json:"equipment"`
+	// Each is replaced whole when sent, and left alone when not.
+	PlatesLbs  *PlateSet `json:"plates_lbs"`
+	PlatesKg   *PlateSet `json:"plates_kg"`
+	FoodHidden *bool     `json:"food_hidden"`
+	LessMotion *bool     `json:"less_motion"`
+	// true stamps onboarded_at with the server's clock; false or absent changes nothing.
+	// There is no way to send a time, or to un-finish.
+	OnboardingDone *bool `json:"onboarding_done"`
+}
+
+// StarterProgramRequest is the body of POST /programs/starter: the onboarding answers a starter
+// plan is built from, and the id that makes a retry find the plan the first request made.
+type StarterProgramRequest struct {
+	ClientID    string   `json:"client_id" validate:"required"`
+	Goal        string   `json:"goal" validate:"omitempty,oneof=build_muscle get_stronger lose_weight stay_consistent"`
+	DaysPerWeek int      `json:"days_per_week" validate:"gte=2,lte=6"`
+	Experience  string   `json:"experience" validate:"omitempty,oneof=new some experienced"`
+	Equipment   []string `json:"equipment" validate:"max=12"`
 }
 
 type Program struct {
@@ -527,6 +608,9 @@ type Program struct {
 	// regardless of which weekday it lands on). Always a workout day's index when
 	// the program has any; 0 for a program with no days (or only rest days).
 	CurrentDayIndex int `json:"current_day_index"`
+	// DoneDayIDs are the days already trained in the current round, computed beside
+	// CurrentDayIndex by ProgramStore.roundProgress, which holds the definition.
+	DoneDayIDs []int64 `json:"done_day_ids"`
 }
 
 // ProgramDay is one slot in a program's repeating cycle: either a workout day (its
@@ -539,6 +623,8 @@ type ProgramDay struct {
 	IsRestDay  bool              `json:"is_rest_day"`
 	Name       string            `json:"name"`
 	Exercises  []ProgramExercise `json:"exercises"`
+	// ClientID names a day added on its own, so the app can match a retried add to its row.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 type ProgramExercise struct {
@@ -552,6 +638,8 @@ type ProgramExercise struct {
 	SupersetGroup *int         `json:"superset_group"`
 	Exercise      Exercise     `json:"exercise"`
 	Sets          []ProgramSet `json:"sets"`
+	// ClientID: see ProgramDay.ClientID.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 type ProgramSet struct {

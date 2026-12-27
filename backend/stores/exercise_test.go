@@ -45,7 +45,7 @@ func catalogExercise(id, name string) oedb.Exercise {
 		SecondaryMuscles: []string{"triceps"},
 		Category:         "strength",
 		Equipment:        "barbell",
-		Images:           []oedb.Image{{URL: "/api/v1/images/img-1"}},
+		Images:           []oedb.Image{{URL: "/api/v1/images/img-1"}, {URL: "/api/v1/images/img-2"}},
 		Translation: oedb.Translation{
 			Name:         name,
 			Instructions: []string{"Step one.", "Step two."},

@@ -5,6 +5,8 @@ ARG TARGETOS
 ARG TARGETARCH
 # Version baked into the binary. CI passes the git tag; defaults to "dev" locally.
 ARG VERSION=dev
+# firestore for the hosted server for phones (cloudrun/), see build.sh. Empty for every published image.
+ARG TAGS=
 
 WORKDIR /build
 
@@ -15,7 +17,7 @@ RUN go mod download
 # Copy source and build the static binary via the shared build script
 # (single source of the version ldflags — see backend/build.sh)
 COPY . .
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH VERSION=$VERSION sh build.sh
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH VERSION=$VERSION TAGS=$TAGS sh build.sh
 
 # Stage 2: Runtime
 FROM alpine:3.23

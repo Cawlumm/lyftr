@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, View } from 'react-native'
 import { router, useFocusEffect, type Href } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -7,31 +7,35 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import {
   EXERCISE_PAGE_SIZE, EXERCISE_SEARCH_DEBOUNCE_MS,
   activeFilterCount, emptyFilters, exerciseBrowseFiltered, exerciseBrowseParams, exerciseCatalogEmpty, exerciseNameFromQuery,
-  exerciseFilterGroups, hasEquipmentToShow, setFilter, useTranslation,
+  setFilter, useTranslation,
   type Exercise, type FilterValues,
 } from '@lyftr/shared'
 import {
-  ActiveFilters, AppText, Button, EmptyState, ErrorState, FilterButton, FilterSheet, IconButton,
-  PageHeader, SearchField, Skeleton, interactive, linkProps, scrollBleed, useCardGrid,
+  ActiveFilters, AppText, Button, EmptyState, ErrorState, FilterButton, IconButton,
+  PageHeader, SearchField, Skeleton, interactive, scrollBleed, useCardGrid,
 } from '../ui'
-import { client } from '../../lib/lyftr'
+import { client, useServerInfo } from '../../lib/lyftr'
+import { haptic } from '../../lib/haptics'
+import { PartChips } from '../exercises/PartChips'
+import { ExerciseFilterSheet } from '../exercises/ExerciseFilterSheet'
+import { ExerciseRow } from '../exercises/ExerciseRow'
+import { useDone, usePlates } from '../exercises/useDone'
+import { browseGroups, offeredParts, partFilter, partOf } from '../exercises/words'
 import { useMyExercises } from '../../hooks/useMyExercises'
 import { useServerInfiniteList } from '../../hooks/useServerInfiniteList'
 import { useTheme } from '../../theme/useTheme'
-import { equipmentLabel, muscleChipLabel, muscleLabel } from '../../utils/exerciseUtils'
-import { ExerciseImage } from './ExerciseImage'
 import { PRESS } from '../ui/interaction'
-import { useSessionPillInset } from './SessionPill'
-import { CustomBadge } from './CustomBadge'
+import { Sky } from '../ui/Sky'
+import { useTabBarInset } from '../shell/barLayout'
 import { ExerciseGroupHeading } from './ExerciseGroupHeading'
 import { MyExercisesRetry } from './MyExercisesRetry'
 
 // The custom group above the catalog: this many rows at most, and past it a "See all" row.
 const MY_GROUP_FETCH = 6
 const MY_GROUP_SHOWN = 5
-
-const exercisePath = (id: number) => `/workouts/exercise/${id}`
-const exerciseHref = (id: number) => exercisePath(id) as unknown as Href
+// How many of yours a search puts first: the server's largest page.
+const YOURS_FIRST = 100
+const NONE: Exercise[] = []
 
 // Row-shaped placeholders for the first load, so the list fills in rather than popping in
 // after a spinner. Same thumbnail size and two text lines as BrowseRow.
@@ -40,7 +44,7 @@ function BrowseSkeleton() {
     <View className="px-5 py-2">
       {Array.from({ length: 8 }, (_, i) => (
         <View key={i} className="flex-row items-center gap-3 px-3 py-3">
-          <Skeleton width={44} height={44} radius={12} />
+          <Skeleton width={56} height={56} radius={12} />
           <View className="flex-1 gap-2">
             <Skeleton width="65%" height={14} />
             <Skeleton width="35%" height={11} />
@@ -51,71 +55,47 @@ function BrowseSkeleton() {
   )
 }
 
-// In the wide grid a row is a card of its own: a hairline between cells reads as nothing.
-// Memoised: a keystroke in the search box re-rendered every row (~240) before.
-const BrowseRow = memo(function BrowseRow({ exercise, card = false }: { exercise: Exercise; card?: boolean }) {
-  const { t } = useTranslation()
-  const label = [exercise.name, exercise.is_custom ? t('exercises.custom.badge') : null, muscleChipLabel(exercise.muscle_group), hasEquipmentToShow(exercise.equipment) ? equipmentLabel(exercise.equipment) : null].filter(Boolean).join(', ')
-  const { colors } = useTheme()
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      {...linkProps(exercisePath(exercise.id), () => router.push(exerciseHref(exercise.id)))}
-      className={`flex-row items-center gap-3 px-3 py-3 ${card
-        ? `${PRESS.card} rounded-xl border border-surface-border bg-surface-raised motion-safe:transition-colors motion-safe:duration-[120ms] ${interactive('hover:border-brand-500/40')}`
-        : `${PRESS.row} ${interactive('hover:bg-surface-muted/60', { inset: true })}`}`}
-    >
-      <ExerciseImage url={exercise.image_url} photo={{ exerciseId: exercise.id, photoId: exercise.photo_id }} />
-      <View className="flex-1">
-        <AppText variant="subheading" numberOfLines={2}>{exercise.name}</AppText>
-        <View className="mt-0.5 flex-row flex-wrap items-center gap-1.5">
-          {exercise.is_custom ? <CustomBadge /> : null}
-          <View className="rounded border border-surface-border bg-surface-muted px-1.5 py-0.5">
-            <AppText variant="caption" color="muted" className="capitalize">
-              {muscleLabel(exercise.muscle_group)}
-            </AppText>
-          </View>
-          {hasEquipmentToShow(exercise.equipment) ? (
-            <AppText variant="caption" color="muted">{equipmentLabel(exercise.equipment)}</AppText>
-          ) : null}
-        </View>
-      </View>
-      <ChevronRight size={16} color={colors.txMuted} />
-    </Pressable>
-  )
-})
-
 // Module-level so a render does not make a new component type, which rebuilt every separator
 // on each keystroke.
 const RowSeparator = memo(function RowSeparator() {
-  return <View className="ml-[56px] h-px bg-surface-border/60" />
+  return <View className="ml-[68px] h-px bg-surface-border/60" />
 })
 const GridGap = memo(function GridGap() {
   return <View className="h-3" />
 })
 
-// Read-only catalogue, reached from the Workouts tab: look an exercise up and open its page
-// without starting a workout. Same server-paged list as the picker, minus the add step, plus
-// the muscle and equipment filters the API already takes, behind a filter button.
-export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initialQuery?: string; initialFilters?: FilterValues } = {}) {
-  const pillInset = useSessionPillInset()
+// The third part of Train: what you have done first, each with your best, then everything else by
+// search, a body part or the filters. Server-paged like the picker.
+export function ExerciseBrowser({ initialQuery = '', initialFilters, header }: {
+  initialQuery?: string
+  initialFilters?: FilterValues
+  /** A header of the page's own, given the add button; without it, back and the catalogue's title. */
+  header?: (add: ReactNode) => ReactNode
+} = {}) {
+  const barInset = useTabBarInset()
   const { t } = useTranslation()
   const { accent } = useTheme()
-  const grid = useCardGrid({ lg: 2, xl: 3 })
+  const grid = useCardGrid({ lg: 2, xl: 2 })
   const { wide, cellStyle } = grid
+  const plates = usePlates()
+  const doneOf = useDone()
+  const info = useServerInfo()
+  const yoursOn = !!info?.exercise_yours
+  const [tab, setTab] = useState<'yours' | 'all'>('yours')
+  const row = useCallback((item: Exercise, card: boolean) => <ExerciseRow exercise={item} done={doneOf(item)} plates={plates} card={card} />, [doneOf, plates])
   const renderRow = useCallback(
-    ({ item }: { item: Exercise }) => (wide ? <View style={cellStyle}><BrowseRow exercise={item} card /></View> : <BrowseRow exercise={item} />),
-    [wide, cellStyle],
+    ({ item }: { item: Exercise }) => (wide ? <View style={cellStyle}>{row(item, true)}</View> : row(item, false)),
+    [wide, cellStyle, row],
   )
   const [query, setQuery] = useState(initialQuery)
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery)
-  const [filters, setFilters] = useState<FilterValues>(() => initialFilters ?? emptyFilters(exerciseFilterGroups({ includeMine: true })))
+  const [filters, setFilters] = useState<FilterValues>(() => initialFilters ?? emptyFilters(browseGroups({ includeMine: true })))
   const [sheetOpen, setSheetOpen] = useState(false)
   // Whether the user has any custom exercise at all, whatever the search: it decides whether
   // "Custom only" is offered in the filter sheet.
   const anyMine = useMyExercises({}, 1)
   const { muscle, equipment, show } = filters
-  const groups = exerciseFilterGroups({ includeMine: anyMine.supported && (anyMine.items.length > 0 || show === 'mine') })
+  const groups = browseGroups({ includeMine: anyMine.supported && (anyMine.items.length > 0 || show === 'mine') })
   const count = activeFilterCount(groups, filters)
 
   useEffect(() => {
@@ -135,19 +115,26 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
 
   const filtered = exerciseBrowseFiltered({ query: debouncedQuery, muscle, equipment })
   const browseParams = exerciseBrowseParams({ query: debouncedQuery, muscle, equipment })
-  const my = useMyExercises(browseParams, MY_GROUP_FETCH)
-  const supported = my.supported
+  // Narrowed by words or filters, yours come first from all you have done; else from what you made.
+  const yoursFirst = filtered && yoursOn
+  const my = useMyExercises(browseParams, yoursFirst ? YOURS_FIRST : MY_GROUP_FETCH, yoursFirst ? 'yours' : 'mine')
+  const supported = anyMine.supported
   // A server without custom exercises has no mine=true; the filter can only apply if it is there.
   const mineOn = supported && show === 'mine'
+  const yoursView = yoursOn && tab === 'yours' && !filtered && !mineOn
   const mineReload = () => { my.reload(); anyMine.reload() }
 
   const fetcher = useCallback(
     (offset: number, limit: number) =>
       client.exerciseAPI
-        .list({ ...browseParams, ...(mineOn ? { mine: true } : {}), page: offset / limit + 1 })
-        .then((data) => data ?? []),
+        .list({ ...browseParams, ...(mineOn ? { mine: true } : {}), ...(yoursView ? { yours: true } : {}), page: offset / limit + 1 })
+        .then((data) => {
+          // Nothing of yours yet: the whole list, rather than an empty page.
+          if (yoursView && offset === 0 && !data?.length) setTab('all')
+          return data ?? []
+        }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedQuery, muscle, equipment, mineOn]
+    [debouncedQuery, muscle, equipment, mineOn, yoursView]
   )
 
   const {
@@ -156,8 +143,10 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
   } = useServerInfiniteList<Exercise>({
     fetcher,
     pageSize: EXERCISE_PAGE_SIZE,
-    deps: [debouncedQuery, muscle, equipment, mineOn],
+    deps: [debouncedQuery, muscle, equipment, mineOn, yoursView],
   })
+
+
 
   // Coming back from the create page (or an exercise's page, where one can be renamed or archived)
   // the lists revalidate in place; the first focus is the load that is already under way.
@@ -177,46 +166,66 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
   const resetFilters = () => setFilters(emptyFilters(groups))
   // The hook keeps the previous query's rows when a new query's first page fails; shown as they
   // are they read as its results, so the failure takes their place.
-  const shown = staleResults ? [] : exercises
+  const myGroup = mineOn || yoursView ? [] : my.items
+  const myShown = !yoursFirst && myGroup.length >= MY_GROUP_FETCH ? myGroup.slice(0, MY_GROUP_SHOWN) : myGroup
+  const hasMyGroup = !yoursFirst && myShown.length > 0
+  const mineIds = new Set(myShown.map((e) => e.id))
+  const listed = staleResults ? [] : exercises
+  // Under words or filters yours are rows of the list itself, so hundreds of them are drawn only as
+  // they come into sight; the header holds the few of the unfiltered group.
+  const lead = yoursFirst ? myShown : NONE
+  const head = yoursFirst ? NONE : myShown
+  const shown = yoursFirst ? [...lead, ...listed.filter((e) => !mineIds.has(e.id))] : listed
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/workouts'))
   const openCreate = () => {
     const name = exerciseNameFromQuery(query)
     router.push({ pathname: '/workouts/exercise/new', params: name ? { name } : {} } as unknown as Href)
   }
-  const myGroup = mineOn ? [] : my.items
-  const myShown = myGroup.length >= MY_GROUP_FETCH ? myGroup.slice(0, MY_GROUP_SHOWN) : myGroup
-  const hasMyGroup = myShown.length > 0
   const changeFilter = (key: string, value: string | null) => setFilters((f) => setFilter(f, key, value))
+
+  const part = partOf(muscle)
+  const parts = offeredParts(yoursOn)
+  const chooseTab = (next: 'yours' | 'all') => { setTab(next); setFilters((f) => setFilter(f, 'muscle', null)) }
+  // A whole part is shown by its chip in the row; anything narrower by a chip of its own.
+  const wholePart = !!part && muscle === partFilter(part)
+  const active = wholePart ? { ...filters, muscle: null } : filters
+  const newName = exerciseNameFromQuery(query)
+  const nothingFound = supported && !!debouncedQuery.trim() && !mineOn && !listError && shown.length === 0 && !hasMyGroup && !loading
+
+  const add = supported ? (
+    <IconButton icon={Plus} label={t('exercises.custom.add')} variant="ghost" size="md" onPress={openCreate} />
+  ) : undefined
 
   const content = (
     <>
-      <View className="px-5 pb-3 pt-3">
-        <PageHeader
-          back={{ onPress: goBack, label: t('exercises.browse.backToWorkouts') }}
-          title={t('exercises.browse.title')}
-          subtitle={t('exercises.browse.subtitle')}
-          action={supported ? (
-            <IconButton icon={Plus} label={t('exercises.custom.add')} variant="solid" size="md" onPress={openCreate} />
-          ) : undefined}
-        />
+      <View className={`px-5 pb-3 ${header ? 'pt-3' : ''}`}>
+        {header ? header(add) : (
+          <PageHeader
+            back={{ onPress: goBack, label: t('exercises.browse.backToWorkouts') }}
+            title={t('exercises.browse.title')}
+            subtitle={t('exercises.browse.subtitle')}
+            action={add}
+          />
+        )}
       </View>
 
-      <View className="flex-row items-center gap-2 px-5 pb-3">
-        <View className="flex-1">
-          <SearchField value={query} onChangeText={setQuery} placeholder={t('exercises.picker.search')} accessibilityLabel={t('exercises.picker.search')} />
-        </View>
-        <FilterButton active={count} onPress={() => setSheetOpen(true)} />
+      <View className="px-5 pb-2">
+        <SearchField value={query} onChangeText={setQuery} placeholder={t('exercises.picker.search')} accessibilityLabel={t('exercises.picker.search')} trailing={<FilterButton bare active={count} onPress={() => setSheetOpen(true)} />} />
       </View>
 
-      {count > 0 ? (
+      <PartChips yoursOn={yoursOn} yoursView={yoursView} muscle={muscle} parts={parts} onTab={chooseTab} onPart={(m) => changeFilter('muscle', m)} />
+
+      {activeFilterCount(groups, active) > 0 ? (
         <View className="pb-2">
-          <ActiveFilters groups={groups} values={filters} onRemove={(key) => changeFilter(key, null)} />
+          <ActiveFilters groups={groups} values={active} onRemove={(key) => changeFilter(key, null)} />
         </View>
       ) : null}
 
-      <FilterSheet
+      <ExerciseFilterSheet
         open={sheetOpen}
+        query={debouncedQuery}
         groups={groups}
+        parts={parts}
         values={filters}
         onChange={changeFilter}
         onReset={resetFilters}
@@ -240,22 +249,25 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
             keyExtractor={(e) => String(e.id)}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8 + pillInset }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 0, paddingBottom: 8 + barInset }}
             ItemSeparatorComponent={grid.wide ? GridGap : RowSeparator}
             renderItem={renderRow}
-            ListHeaderComponent={!mineOn && my.failed ? (
+            initialNumToRender={10}
+            windowSize={9}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListHeaderComponent={!mineOn && !yoursView && my.failed ? (
               <View className="pb-2"><MyExercisesRetry onRetry={my.reload} /></View>
             ) : hasMyGroup ? (
               <View className="pb-2">
                 <ExerciseGroupHeading>{t('exercises.custom.yours')}</ExerciseGroupHeading>
                 {wide ? (
                   <View style={[{ flexDirection: 'row', flexWrap: 'wrap' }, grid.columnWrapperStyle, { rowGap: 12 }]}>
-                    {myShown.map((e) => <View key={e.id} style={cellStyle}><BrowseRow exercise={e} card /></View>)}
+                    {head.map((e) => <View key={e.id} style={cellStyle}>{row(e, true)}</View>)}
                   </View>
-                ) : myShown.map((e, i) => (
+                ) : head.map((e, i) => (
                   <View key={e.id}>
                     {i > 0 ? <RowSeparator /> : null}
-                    <BrowseRow exercise={e} />
+                    {row(e, false)}
                   </View>
                 ))}
                 {myGroup.length >= MY_GROUP_FETCH ? (
@@ -279,7 +291,26 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
               // read as an empty catalogue rather than a connection that dropped.
               listError ? (
                 <ErrorState title={t('exercises.picker.loadFailed')} message={listError} onRetry={retryList} />
-              ) : hasMyGroup ? <View /> : mineOn ? (
+              ) : hasMyGroup ? <View /> : nothingFound ? (
+                <View className="gap-1">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('exercises.custom.createRowLabel', { name: newName })}
+                    onPress={openCreate}
+                    className={`min-h-[64px] flex-row items-center gap-3 py-2 ${PRESS.row} ${interactive('hover:bg-surface-muted/60', { inset: true })}`}
+                  >
+                    <View className="h-14 w-14 items-center justify-center rounded-xl bg-brand-500/10">
+                      <Plus size={22} color={accent} />
+                    </View>
+                    <View className="min-w-0 flex-1">
+                      <AppText variant="subheading" numberOfLines={2}>{t('exercises.custom.createRow', { name: newName })}</AppText>
+                      <AppText variant="body" color="secondary" className="text-[14px]">{t(filtered && count > 0 ? 'exercises.browse.noMatchBody' : 'exercises.browse.noSuchName')}</AppText>
+                    </View>
+                    <ChevronRight size={16} color={accent} />
+                  </Pressable>
+                  {count > 0 ? <Button variant="secondary" title={t('filters.reset')} onPress={resetFilters} /> : null}
+                </View>
+              ) : yoursView ? <View /> : mineOn ? (
                 <EmptyState
                   compact
                   icon={SearchX}
@@ -336,7 +367,10 @@ export function ExerciseBrowser({ initialQuery = '', initialFilters }: { initial
 
   return (
     <SafeAreaView className="flex-1 bg-surface-base" edges={['top']}>
-      {grid.wide ? <View className="mx-auto w-full max-w-6xl flex-1">{content}</View> : content}
+      <Sky page />
+      <View role={Platform.OS === 'web' ? 'main' : undefined} className={grid.wide ? 'mx-auto w-full max-w-6xl flex-1' : 'flex-1'}>
+        {content}
+      </View>
     </SafeAreaView>
   )
 }
