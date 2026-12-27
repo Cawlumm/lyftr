@@ -5,12 +5,23 @@ package firestore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	fs "cloud.google.com/go/firestore"
 	"github.com/Cawlumm/lyftr-backend/accounts"
+	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
+	"google.golang.org/api/option"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 var ctx = context.Background()
@@ -94,38 +105,69 @@ func TestADeletionGoesOnWithoutTheCaller(t *testing.T) {
 	}
 }
 
-// Firestore runs a transaction again when its answer got lost, also one that was stored.
-func TestAChangeThatWasStoredAlreadyIsNotRefused(t *testing.T) {
-	d := open(t)
-	a, now := Accounts{d}, time.Now()
-	consent := now.UTC().Truncate(time.Microsecond)
-	u, err := a.Create(ctx, "a@example.com", "hash", &consent)
+// losing is open, but the answer to the first commit of each call that is watched gets lost, after which the
+// client runs the transaction again.
+func losing(t *testing.T) (d *DB, lose *atomic.Bool) {
+	t.Helper()
+	open(t) // skips without an emulator
+	lose = new(atomic.Bool)
+	conn, err := grpc.NewClient("passthrough:///"+os.Getenv("FIRESTORE_EMULATOR_HOST"),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, call grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+			err := call(metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer owner"), method, req, reply, cc, opts...)
+			if err == nil && strings.HasSuffix(method, "/Commit") && lose.CompareAndSwap(true, false) {
+				return status.Error(codes.Aborted, "the answer got lost")
+			}
+			return err
+		}))
 	if err != nil {
 		t.Fatal(err)
 	}
+	c, err := fs.NewClient(ctx, "test-"+random(8), option.WithGRPCConn(conn))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return &DB{c}, lose
+}
+
+func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {
+	d, lose := losing(t)
+	a, now := Accounts{d}, time.Now()
+	consent := now.UTC().Truncate(time.Microsecond)
+	lost := func(what string, do func() error) {
+		t.Helper()
+		lose.Store(true)
+		if err := do(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if lose.Load() {
+			t.Fatalf("%s: no answer got lost", what)
+		}
+	}
+	var u models.User
+	lost("create", func() (err error) { u, err = a.Create(ctx, "a@example.com", "hash", &consent); return err })
 	var p person
 	if s, err := d.person(u.ID).Get(ctx); err != nil || s.DataTo(&p) != nil || p.Consent == nil || !p.Consent.Equal(consent) {
 		t.Fatalf("the consent was not kept: %+v %v", p, err)
 	}
-	for range 2 {
-		if v, err := a.SetPassword(ctx, u.ID, "hash", "second"); err != nil || v != 2 {
-			t.Fatal(v, err)
+	lost("session", func() error { return a.KeepSession(ctx, "jti", "", u.ID, now, now.Add(time.Hour)) })
+	lost("password", func() error {
+		v, err := a.SetPassword(ctx, u.ID, "hash", "second")
+		if err == nil && v != 2 {
+			return fmt.Errorf("version %d", v)
 		}
-		if err := a.KeepSession(ctx, "jti", "", u.ID, now, now.Add(time.Hour)); err != nil {
-			t.Fatal(err)
-		}
-	}
+		return err
+	})
 	u.Password = "second"
-	if err := a.KeepCode(ctx, u.ID, "code", now); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := a.UseCode(ctx, u, "code", "third", now); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if v, err := a.Version(ctx, u.ID); err != nil || v != 3 {
+	lost("keep a code", func() error { return a.KeepCode(ctx, u.ID, "code", now) })
+	lost("use a code", func() error { return a.UseCode(ctx, u, "code", "third", now) })
+	lost("address", func() error { _, err := a.SetEmail(ctx, u.ID, "third", "b@example.com"); return err })
+	if v, err := a.Version(ctx, u.ID); err != nil || v != 4 {
 		t.Fatal(v, err)
+	}
+	if err := a.UseCode(ctx, u, "code", "third", now); !errors.Is(err, accounts.ErrNoReset) {
+		t.Fatal("a code worked twice:", err)
 	}
 }
 

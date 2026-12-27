@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -290,7 +291,7 @@ func TestCodes(t *testing.T) {
 
 // Each of these is a race that two requests, or two servers, run against each other.
 func TestAtOnce(t *testing.T) {
-	const many = 20
+	many := 20
 	count := func(fn func() bool) int {
 		var n atomic.Int32
 		var wg sync.WaitGroup
@@ -305,6 +306,10 @@ func TestAtOnce(t *testing.T) {
 		return int(n.Load())
 	}
 	eachStore(t, func(t *testing.T, st accounts.Store) {
+		// Firestore's emulator holds each account locked for seconds when many want it.
+		if many = 20; strings.HasSuffix(t.Name(), "/firestore") {
+			many = 10
+		}
 		now := time.Now()
 		if n := count(func() bool { _, err := st.Create(ctx, "one@example.com", "hash", nil); return err == nil }); n != 1 {
 			t.Errorf("%d accounts for one address", n)

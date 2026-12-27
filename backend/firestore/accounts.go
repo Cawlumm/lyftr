@@ -123,11 +123,13 @@ func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash string) (
 	if hash == "" {
 		return 0, accounts.ErrEmptyHash
 	}
+	again := false
 	err = a.change(ctx, id, func(_ *fs.Transaction, p *person) error {
-		if p.Password == hash && hash != was { // stored already, see free
+		if again && p.Password == hash { // stored already, see free
 			version = p.Version
 			return nil
 		}
+		again = true
 		if p.Password != was {
 			return accounts.ErrPasswordChanged
 		}
@@ -264,10 +266,12 @@ func (a Accounts) UseCode(ctx context.Context, u models.User, code, hash string,
 	if hash == "" {
 		return accounts.ErrEmptyHash
 	}
+	again := false
 	return changed(a.change(ctx, u.ID, func(_ *fs.Transaction, p *person) error {
-		if p.Password == hash && hash != u.Password { // stored already, see free
+		if again && p.Password == hash { // stored already, see free
 			return nil
 		}
+		again = true
 		if !p.Codes[code].After(now) || p.Email != u.Email || p.Password != u.Password {
 			return accounts.ErrNoReset
 		}
