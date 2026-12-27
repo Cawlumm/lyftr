@@ -22,7 +22,7 @@ COPY apps/app/ ./apps/app/
 RUN EXPO_NO_TELEMETRY=1 CI=1 npm run export:web -w @lyftr/mobile
 
 # ── Stage 2: Backend ─────────────────────────────────────────────────────────
-FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine AS backend
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine AS backend
 ARG TARGETOS TARGETARCH
 # Version baked into the binary; deploy-cloud passes the release tag.
 ARG VERSION=dev
