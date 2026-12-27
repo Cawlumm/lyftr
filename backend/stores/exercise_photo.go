@@ -228,7 +228,7 @@ func dearToDecode(src []byte) bool {
 
 // CheckOwned reports ErrExerciseNotFound / ErrNotCustom unless the caller owns the custom exercise.
 func (s *ExerciseStore) CheckOwned(userID, id int64) error {
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return err
 	}
