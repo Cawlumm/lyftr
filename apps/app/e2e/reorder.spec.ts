@@ -69,6 +69,16 @@ async function touchDrag(page: Page, x: number, y: number, dy: number, holdMs: n
   await fire('touchend', y + dy)
 }
 
+// Until the first row stands still: the sheet slides up, and a swiped list coasts on after the finger.
+async function atRest(sheet: Locator) {
+  let at = NaN
+  await expect.poll(async () => {
+    const was = at
+    at = (await sheet.getByTestId('reorder-row-0').boundingBox())!.y
+    return at === was
+  }, { intervals: [100] }).toBe(true)
+}
+
 // One way in per screen: the workout's menu, none on the cards.
 async function openSheet(page: Page): Promise<Locator> {
   const more = page.getByRole('dialog', { name: 'Workout' }).getByRole('button', { name: 'More options', exact: true })
@@ -81,12 +91,7 @@ async function openSheet(page: Page): Promise<Locator> {
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
   // A phone's sheet slides up: a box measured on the way is not where the row ends up.
-  let at = NaN
-  await expect.poll(async () => {
-    const was = at
-    at = (await sheet.getByTestId('reorder-row-0').boundingBox())!.y
-    return at === was
-  }, { intervals: [100] }).toBe(true)
+  await atRest(sheet)
   return sheet
 }
 
@@ -99,12 +104,7 @@ async function openOrder(page: Page, workout: number): Promise<Locator> {
   await page.getByRole('menuitem', order).or(page.getByRole('button', order)).click()
   const sheet = page.getByRole('dialog', { name: 'Reorder exercises' })
   await expect(sheet).toBeVisible()
-  let at = NaN
-  await expect.poll(async () => {
-    const was = at
-    at = (await sheet.getByTestId('reorder-row-0').boundingBox())!.y
-    return at === was
-  }, { intervals: [100] }).toBe(true)
+  await atRest(sheet)
   return sheet
 }
 
@@ -374,7 +374,11 @@ test.describe('Reorder a long workout (#166)', () => {
     await touchDrag(page, b2.x + b2.width / 2, b2.y + b2.height / 2, -150, 0)
     expect(await sheetOrder(sheet)).toEqual(start)
     if (browserName === 'chromium') await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    // Back to the top only once it has stopped coasting: setting scrollTop does not end a fling, and
+    // a list that scrolls under a new touch takes that touch for itself, so nothing would lift.
+    await atRest(sheet)
     await list.evaluate((el) => { el.scrollTop = 0 })
+    await atRest(sheet)
 
     // A short hold lifts the row, and the drag moves it without scrolling the list.
     const b1 = await body(1)
