@@ -57,6 +57,7 @@ type person struct {
 	Created  time.Time  `firestore:"created"`
 	Updated  time.Time  `firestore:"updated"`
 	Gone     bool       `firestore:"gone"`
+	Change   string     `firestore:"change"` // the mark of the last one, see Accounts.change
 	// Codes is when each reset code runs out, by its hash.
 	Codes map[string]time.Time `firestore:"codes"`
 	Sync  syncState            `firestore:"sync"`

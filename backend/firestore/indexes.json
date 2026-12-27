@@ -17,6 +17,7 @@
     { "collectionGroup": "people", "fieldPath": "consent", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "created", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "updated", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "change", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "codes", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "sync", "indexes": [] }
   ]

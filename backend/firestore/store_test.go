@@ -163,7 +163,8 @@ func TestAChangeWhoseAnswerGotLostIsNotRefused(t *testing.T) {
 	lost("keep a code", func() error { return a.KeepCode(ctx, u.ID, "code", now) })
 	lost("use a code", func() error { return a.UseCode(ctx, u, "code", "third", now) })
 	lost("address", func() error { _, err := a.SetEmail(ctx, u.ID, "third", "b@example.com"); return err })
-	if v, err := a.Version(ctx, u.ID); err != nil || v != 4 {
+	lost("sign out everywhere", func() error { return a.EndSessions(ctx, u.ID) })
+	if v, err := a.Version(ctx, u.ID); err != nil || v != 5 {
 		t.Fatal(v, err)
 	}
 	if err := a.UseCode(ctx, u, "code", "third", now); !errors.Is(err, accounts.ErrNoReset) {

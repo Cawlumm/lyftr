@@ -92,16 +92,19 @@ func (a Accounts) Version(ctx context.Context, id int64) (int, error) {
 	return u.TokenVersion, err
 }
 
-// change reads an account and stores what fn made of it.
+// change reads an account and stores what fn made of it, once: when it was stored and only the answer got
+// lost, the transaction is run again and finds its own mark. What fn set the first time then stands.
 func (a Accounts) change(ctx context.Context, id int64, fn func(tx *fs.Transaction, p *person) error) error {
+	mark := random(8)
 	return a.do(ctx, func(tx *fs.Transaction) error {
 		p, err := readPerson(tx.Get(a.person(id)))
-		if err != nil {
+		if err != nil || p.Change == mark {
 			return err
 		}
 		if err := fn(tx, &p); err != nil {
 			return err
 		}
+		p.Change = mark
 		return tx.Set(a.person(id), p)
 	})
 }
@@ -123,13 +126,7 @@ func (a Accounts) SetPassword(ctx context.Context, id int64, was, hash string) (
 	if hash == "" {
 		return 0, accounts.ErrEmptyHash
 	}
-	again := false
 	err = a.change(ctx, id, func(_ *fs.Transaction, p *person) error {
-		if again && p.Password == hash { // stored already, see free
-			version = p.Version
-			return nil
-		}
-		again = true
 		if p.Password != was {
 			return accounts.ErrPasswordChanged
 		}
@@ -266,12 +263,7 @@ func (a Accounts) UseCode(ctx context.Context, u models.User, code, hash string,
 	if hash == "" {
 		return accounts.ErrEmptyHash
 	}
-	again := false
 	return changed(a.change(ctx, u.ID, func(_ *fs.Transaction, p *person) error {
-		if again && p.Password == hash { // stored already, see free
-			return nil
-		}
-		again = true
 		if !p.Codes[code].After(now) || p.Email != u.Email || p.Password != u.Password {
 			return accounts.ErrNoReset
 		}
