@@ -9,10 +9,10 @@ set -euo pipefail
 url=${1:?an address} version=${2:?a version}
 
 ask() { # METHOD PATH [BODY]: prints the status and then the answer
-  local auth=()
-  # In a header of its own, because the app's own token goes in Authorization.
-  [[ -z ${ID_TOKEN:-} ]] || auth=(-H @<(printf 'X-Serverless-Authorization: Bearer %s\n' "$ID_TOKEN"))
-  curl -sS --max-time 30 -w '\n%{http_code}' -X "$1" "$url$2" "${auth[@]}" -H 'Content-Type: application/json' ${3:+--data "$3"}
+  # In a header of its own, because the app's own token goes in Authorization. The <( ) stands in curl's own
+  # line: kept in a variable first, it is closed before curl reads it.
+  curl -sS --max-time 30 -w '\n%{http_code}' -X "$1" "$url$2" -H 'Content-Type: application/json' ${3:+--data "$3"} \
+    -H @<(printf '%s' "${ID_TOKEN:+X-Serverless-Authorization: Bearer $ID_TOKEN}")
 }
 want() { # STATUS METHOD PATH [BODY]
   local out; out=$(ask "${@:2}")
