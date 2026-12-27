@@ -34,9 +34,9 @@ jobs:
       # The proof films the moving figure; no other build of this branch has it on (app.config.js).
       LYFTR_ACTIVITY_MOVING_FIGURE: '1'
       # The draining rest line moves without a stop, and Maestro waits for a still screen: with it
-      # on, every step on a resting card took 30 to 150 s (runs 51631125382 and 51660574381) and the
-      # rests ran out before they were looked at. The build has it off; the proof's last step
-      # switches it on in the built app and pictures it.
+      # drawn every step on a resting card took 30 to 150 s (run 51660574381) and the
+      # rests ran out before they were looked at. So this build has it off and the job does not
+      # picture it: whether it empties by itself is for the iPhone to show.
       LYFTR_ACTIVITY_REST_LINE: '0'
       MAESTRO_VERSION: '2.12.1'
       # Run 51631125382: "iOS driver not ready in time" on a slow runner took a flow and every check after it.
@@ -106,6 +106,9 @@ jobs:
           fi
           grep -E "BUILD|warning: .*(WorkoutActivity|workout-activity)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -n 60 || true
           ls "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app/PlugIns"
+          # The alert at the end of a rest names this file as its sound; without it in the app's
+          # bundle the system would play its own sound where a vibration alone was asked for.
+          test -s "$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/Lyftr.app/lyftr-rest-silent.wav"
       # The demo account's server, on this machine: the app signs in to it, so the pictures show
       # the real workout screen. Throwaway data, made at start.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0

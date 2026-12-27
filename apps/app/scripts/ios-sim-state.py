@@ -76,10 +76,15 @@ else:
     a = json.loads(alarm)
     ends = ((json.loads(snapshot).get("rest") or {}).get("ends_at") if snapshot else None)
     pending = a.get("pending") or []
-    print("alarm: allowed %s, asked %s, %d pending %s" % (a.get("allowed"), a.get("asked"), len(pending), pending))
+    choice = (json.loads(snapshot).get("rest_alert") if snapshot else None)
+    print("alarm: allowed %s, asked %s, %d pending %s, sound %s, words %s, %s delivered" % (
+        a.get("allowed"), a.get("asked"), len(pending), pending, a.get("sound") or "none", a.get("words") or [], a.get("delivered")))
+    print("alarm: rest_alert %s" % choice)
     if len(pending) == 1 and ends is not None and pending[0] == ends:
         print("alarm: set for the end of the rest")
     elif not pending and ends is None:
         print("alarm: none, and no rest runs")
+    elif not pending and choice == "off":
+        print("alarm: none, switched off while a rest runs")
     else:
         print("alarm: DIFFERS from the rest (rest ends %s)" % ends)
