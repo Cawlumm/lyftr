@@ -172,20 +172,9 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
 
-      # A cold Gradle build re-downloads the whole Android dependency graph (~10 min of
-      # the run). The lockfile keys it: native deps only change when they do.
-      - name: Cache Gradle
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          # Keyed on the lockfile alone. app.json used to be in here, but RELEASING.md has
-          # you bump expo.version before every tag — so the release build, the one run that
-          # most needs the cache, was guaranteed to miss and then save a fresh multi-hundred-MB
-          # entry against the repo's cache budget. The app version doesn't affect the graph.
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: gradle-${{ runner.os }}-
+      # No Gradle cache here. A tag's cache can only be read by runs of that same tag, so no
+      # release build ever hit it (0 of 8), and at 1.6 GB it pushed main's image layers out of
+      # the repo's 10 GB.
 
       # The tag is the version, for every platform — #77 unified the namespace, and this
       # is what comparable self-hosted projects do (Immich tags v3.1.0 and its mobile app
