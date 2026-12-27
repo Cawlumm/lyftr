@@ -111,7 +111,7 @@ describe('a suggested target nobody has answered', () => {
 
   it('is left out where it cannot be read, and its workout stays', async () => {
     const file = await start(phoneAt(temp('a.db')))
-    for (const offers of ['x', [null, 5, { set: 'a' }], [{ ...file.workouts[0].offers[0], beat: { target_reps: 'x' } }]]) {
+    for (const offers of ['x', [null, 5, { set: 'a' }], [{ ...file.workouts[0].offers[0], weight: 'x' }]]) {
       const { set, workouts } = await into({ ...file, workouts: [{ ...file.workouts[0], offers }] })
       expect(set).not.toHaveProperty('suggested_weight')
       expect(workouts).toHaveLength(1)

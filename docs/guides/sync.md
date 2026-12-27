@@ -47,7 +47,8 @@ The later moment stands, so **only what the person did may take a new one.** Wha
 - `put` with what is already there is no edit. A whole save (`programAPI.update`, `workoutAPI.update`) makes its rows anew and always is one; the screens save part by part.
 - An edit writes the one document it is about. Moving a weigh-in onto a day that has one also deletes that one: the person did both.
 - A suggestion goes with its workout: delete the workout and it is no longer made. So a workout keeps every target it beat, also where a better suggestion waits.
-- An answer reaches up to the last suggestion this phone knows of (`answered_at`), never up to its clock, so a better one from a phone not heard yet still shows.
+- An answer is kept with the set as the best offer it was about and the moment of the last (`answered`). A better offer from a phone not heard yet still shows, whatever either clock says, and so does the same lift done again later. An offer that beats the target waits, also when the target was another one when it was earned.
+- The answer is part of the program. Another phone that edits the program later, without having heard of it, makes the suggestion come back: the later document stands whole.
 - `linked` decides on this phone what `changeProgram` and `unlinkDeletedProgram` decide in the shared cases. One difference: a day turned into a rest day keeps its workouts here, and shows them if it becomes a training day again.
 - `edits.test.ts` makes every call that writes and says which documents it may edit; a new call fails it until it is in a list. The random run in `sync.test.ts` holds the same after every step. Run it with `SOAK=200` after a change here.
 

@@ -592,6 +592,48 @@ it('dismissing a suggestion says nothing of a better one this phone has not hear
   for (const p of [a, b]) expect(await firstSet(p)).toMatchObject({ target_weight: 50, suggested_weight: 70 })
 })
 
+it('answering a suggestion says nothing of a better one earned before, unheard', async () => {
+  for (const how of ['dismiss', 'accept'] as const) {
+    const { a, b, all } = await inStep()
+    await beaten(a, 70)
+    tick()
+    await beaten(b, 60)
+    await answerIt(b, how)
+    await all()
+    for (const p of [a, b]) expect(await firstSet(p)).toMatchObject({ target_weight: how === 'accept' ? 60 : 50, suggested_weight: 70 })
+    await answerIt(a, 'dismiss')
+    await all()
+    for (const p of [a, b]) expect(await firstSet(p)).not.toHaveProperty('suggested_weight')
+  }
+})
+
+it('the same lift again after a suggestion was dismissed is suggested again', async () => {
+  const { a } = await inStep()
+  await beaten(a, 60)
+  await answerIt(a, 'dismiss')
+  tick()
+  await beaten(a, 60)
+  expect(await firstSet(a)).toMatchObject({ suggested_weight: 60 })
+})
+
+it('a target lowered by hand is not followed by what was lifted before', async () => {
+  const { a } = await inStep()
+  await beaten(a, 60)
+  await aim(a, 40)
+  expect(await firstSet(a)).not.toHaveProperty('suggested_weight')
+})
+
+it('an offer that cannot be read stops no program from being read', async () => {
+  const { a, b, all } = await inStep()
+  await beaten(a, 60)
+  const doc = (await a.docs()).find((d) => d.kind === 'workout' && d.body!.offers)!
+  const store = new Store(nodeSource(a.path), { now: () => new Date(clock.at) })
+  await store.write((tx) => tx.put({ kind: 'workout', uid: doc.uid, day: doc.day, at: doc.at, body: { ...(doc.body as any), offers: [null, { set: 5 }, 'x'] } }))
+  await store.close()
+  await all()
+  expect(await firstSet(b)).toMatchObject({ target_weight: 50 })
+})
+
 it('a target set back to what it was brings no old suggestion with it', async () => {
   const { a, b, all } = await inStep()
   await beaten(a, 60)
