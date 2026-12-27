@@ -20,6 +20,9 @@ RUN npm ci -w @lyftr/mobile --include-workspace-root
 COPY packages/shared ./packages/shared
 COPY apps/app/ ./apps/app/
 RUN EXPO_NO_TELEMETRY=1 CI=1 npm run export:web -w @lyftr/mobile
+# Compressed once here instead of at every download; nginx sends the .gz (gzip_static). The fonts
+# are only compressed this way: nginx has no type for .ttf, so gzip_types cannot name them.
+RUN find apps/app/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.ttf' \) -exec gzip -9 -k {} +
 
 # ── Stage 2: Backend ─────────────────────────────────────────────────────────
 # CGO_ENABLED=0 produces a fully static binary — no libc dependency in runtime.
