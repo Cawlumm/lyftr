@@ -17,13 +17,13 @@ under the earlier MIT license stay MIT. The name and artwork have their own shor
 
 ## How is it different from other workout trackers?
 
-Your data stays on a server you run, in one file you can copy. It is one app for workouts, food and
+Your data stays on a server you run, in one folder you can copy. It is one app for workouts, food and
 body weight, and installing it takes two files and Docker Compose. It runs on a $5 VPS or a
 Raspberry Pi.
 
 ## Where is my data stored?
 
-In a single SQLite file on your server. Backing up is copying that one file.
+In one `data` folder on your server. Backing up is copying that folder while the server is [stopped for a moment](/backups/).
 
 Your logs never leave it. The server does talk to two outside services, and only for public data:
 it downloads the exercise catalog from open-exercise-db, and when you search for a food or scan a
