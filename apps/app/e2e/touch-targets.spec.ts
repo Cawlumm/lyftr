@@ -15,17 +15,6 @@ import { registerFreshUser, signInAs, startNewLifter } from './onboardingHelpers
 const MIN = 44
 const SEED = 'E2E Touch'
 
-// Controls exempt on purpose. Each entry is a regex on "<accessible name> <width>x<height>".
-const EXEMPT: RegExp[] = [
-  // The two arrows that reorder a program day are 16px glyphs stacked flush: 44 tall each would
-  // overlap. Each gets 44 wide x 22 tall instead (see ProgramDaysEditor).
-  /^Move day \d+ (up|down) 44x22$/,
-]
-
-// Overlaps that were there before the padding. The day-name input is wider than its column and
-// runs under the Remove day button, which is drawn on top of it.
-const EXEMPT_OVERLAP: RegExp[] = [/^Remove day \d+-\d+ \/ INPUT \(field\)/]
-
 // tabindex=0 catches the pressables that carry no role (react-native-web renders them as a div).
 const SCAN = `a[href], button, [role=button], [role=link], [role=tab], [role=switch], [tabindex="0"]`
 
@@ -94,10 +83,9 @@ async function checkHere(page: Page, path: string) {
   await expect(page.getByRole('heading').locator('visible=true').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   const { small, unreachable, overlaps } = await scan(page)
-  const keep = (s: string) => !EXEMPT.some((re) => re.test(s))
-  expect.soft(small.filter(keep), `${path}: controls under ${MIN}x${MIN}`).toEqual([])
+  expect.soft(small, `${path}: controls under ${MIN}x${MIN}`).toEqual([])
   expect.soft(unreachable, `${path}: part of a hit box does not reach the control`).toEqual([])
-  expect.soft(overlaps.filter((s) => !EXEMPT_OVERLAP.some((re) => re.test(s))), `${path}: overlapping hit areas`).toEqual([])
+  expect.soft(overlaps, `${path}: overlapping hit areas`).toEqual([])
 }
 
 let token: string
