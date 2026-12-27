@@ -17,8 +17,8 @@ add the entry in that PR.
 ## Photo upload: a lower pixel limit and a busy answer
 
 `PUT /exercises/:id/photo` refuses a photo over 26 megapixels (was 40) with `413 PHOTO_TOO_LARGE`. The app resizes
-to 1600 px before sending, so only other clients can reach the limit. A progressive JPEG or a 16-bit PNG, which
-take far more memory to decode, is refused over 13 megapixels. One photo is decoded at a time; an upload
+to 1600 px before sending, so only other clients can reach the limit. A progressive or CMYK JPEG or a 16-bit PNG,
+which take far more memory to decode, is refused over 13 megapixels, and a progressive CMYK JPEG over 6.5. One photo is decoded at a time; an upload
 that waits 10 seconds for its turn gets `503 PHOTO_BUSY` with `Retry-After` and can be sent again.
 
 ## Exercises: the English name beside a translated one (additive)

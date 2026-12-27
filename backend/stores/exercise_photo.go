@@ -133,6 +133,34 @@ func writeFileAtomic(dir, path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
+// Spool copies an upload to a file beside the photos, so that one waiting for the decoder holds
+// none of it in memory and no system temp directory is needed. The caller reads the file back
+// and calls discard.
+func (p *PhotoFiles) Spool(r io.Reader) (f *os.File, discard func(), err error) {
+	dir := p.directory()
+	if dir == "" {
+		return nil, nil, errors.New("photo directory is not configured")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, nil, err
+	}
+	if f, err = os.CreateTemp(dir, "upload.*.tmp"); err != nil {
+		return nil, nil, err
+	}
+	discard = func() {
+		f.Close()
+		os.Remove(f.Name())
+	}
+	if _, err = io.Copy(f, r); err == nil {
+		_, err = f.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		discard()
+		return nil, nil, err
+	}
+	return f, discard, nil
+}
+
 // Remove deletes both files of a photo, best effort: a leftover file is only wasted disk.
 func (p *PhotoFiles) Remove(id string) {
 	for _, thumb := range []bool{false, true} {
@@ -185,10 +213,7 @@ func processPhoto(ctx context.Context, upload io.Reader) (full, thumb []byte, er
 	// collector's own pace, one large photo's garbage is still there under the next one.
 	defer debug.FreeOSMemory()
 	maxPixels := int64(maxPhotoPixels)
-	if dearToDecode(src) {
-		maxPixels /= 2
-	}
-	full, err = renderJPEG(src, maxPixels, maxPhotoSide, photoQuality, func(w, h int) (int, int) {
+	full, err = renderJPEG(src, maxPixels/decodeCost(src), maxPhotoSide, photoQuality, func(w, h int) (int, int) {
 		long := max(w, h)
 		if long > PhotoEdge {
 			return w * PhotoEdge / long, h * PhotoEdge / long
@@ -208,20 +233,54 @@ func processPhoto(ctx context.Context, upload io.Reader) (full, thumb []byte, er
 	return full, thumb, nil
 }
 
-// dearToDecode reports the two kinds of file that take several times the memory per pixel of a
-// camera's photo, and so get half the pixel limit: a progressive JPEG (all its coefficients are
-// held at once) and a 16-bit PNG. The JPEG test looks for the progressive frame marker anywhere,
-// because the decoder skips stray bytes that a segment walk would stop at.
-func dearToDecode(src []byte) bool {
+// decodeCost is how many times a camera photo's memory per pixel a file takes to decode, and so
+// what its pixel limit is divided by. A progressive JPEG has all its coefficients held at once, a
+// 16-bit PNG and a CMYK JPEG carry more per pixel, and a progressive CMYK JPEG does both.
+func decodeCost(src []byte) int64 {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil {
-		return false
+		return 1
 	}
 	switch format {
 	case "jpeg":
-		return bytes.Contains(src, []byte{0xFF, 0xC2})
+		cost := int64(1)
+		if progressiveJPEG(src) {
+			cost *= 2
+		}
+		if cfg.ColorModel == color.CMYKModel {
+			cost *= 2
+		}
+		return cost
 	case "png":
-		return cfg.ColorModel == color.RGBA64Model || cfg.ColorModel == color.NRGBA64Model || cfg.ColorModel == color.Gray16Model
+		if cfg.ColorModel == color.RGBA64Model || cfg.ColorModel == color.NRGBA64Model || cfg.ColorModel == color.Gray16Model {
+			return 2
+		}
+	}
+	return 1
+}
+
+// progressiveJPEG reports whether the frame header the decoder will use is a progressive one.
+// It walks the markers as image/jpeg does, skipping stray and fill bytes, so that nothing
+// inside a segment or after the image (EXIF, a motion photo's video) is mistaken for it.
+func progressiveJPEG(src []byte) bool {
+	for i := 2; i+1 < len(src); {
+		marker := src[i+1]
+		switch {
+		case src[i] != 0xFF || marker == 0xFF: // stray or fill byte
+			i++
+		case marker == 0x00 || (marker >= 0xD0 && marker <= 0xD7): // no length follows
+			i += 2
+		case marker >= 0xC0 && marker <= 0xC2:
+			return marker == 0xC2
+		case marker == 0xD9 || i+3 >= len(src):
+			return false
+		default:
+			n := int(src[i+2])<<8 | int(src[i+3])
+			if n < 2 {
+				return false
+			}
+			i += 2 + n
+		}
 	}
 	return false
 }
