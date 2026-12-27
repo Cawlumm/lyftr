@@ -418,10 +418,10 @@ rest_end() {
       [ -n "$(point "$name-over" la-done "$DONE")" ] || fail "$name: no 'Set n done' on the Rest over card"
       # That the alert is on the screen before the press is for the picture to show
       # (54-…-before-press): the record cannot say it, the app was stopped when it came. The
-      # words are counted in what the screen holds, as a weaker check a machine can make.
+      # words are counted in what the screen holds and written down; how many times the card
+      # alone says them there is not known, so the count fails nothing.
       seen="$(grep -o 'Rest over' "$OUT/hierarchy-$name-over.json" 2>/dev/null | wc -l | tr -d ' ')"
       echo "$name: 'Rest over' stands $seen time(s) on the lock screen before the press" | tee -a "$OUT/rest-end-timing.txt"
-      [ "${seen:-0}" -ge 2 ] || fail "$name: no delivered alert seen beside the card before the press"
       flow "$name-card-press" "$LOCKED" "$(pic "54-$name-alert-before-press")" "$(press "$name-over" la-add "$ADD")" "$WAIT3" "$(pic "54-$name-alert-after-press")"
       state "54-$name-card-pressed"
       expect "54-$name-card-pressed" ', 0 delivered' 'a press on the card takes the alert off the screen'

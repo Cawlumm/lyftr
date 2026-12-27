@@ -43,8 +43,10 @@ enum RestAlarm {
         // The record once more a moment later, outside the line: the system takes a delivered
         // alert off asynchronously, and the next press must not wait for that.
         Task {
+          let later = await MainActor.run { UIApplication.shared.beginBackgroundTask(withName: "lyftr.rest-end-record") }
           try? await Task.sleep(nanoseconds: 400_000_000)
           await RestAlarm.writeRecord(to: record, at: Int64((Date.now.timeIntervalSince1970 * 1000).rounded()))
+          await MainActor.run { UIApplication.shared.endBackgroundTask(later) }
         }
       }
     }
