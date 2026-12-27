@@ -40,21 +40,21 @@ func taken(err error) error {
 	return err
 }
 
-func (s *AccountStore) Create(_ context.Context, email, hash string, consentAt *time.Time) (models.User, error) {
-	return s.created(email, s.users.Create, hash, consentAt)
+func (s *AccountStore) Create(_ context.Context, email, hash string, consentAt *time.Time, with ...accounts.Identity) (models.User, error) {
+	return s.created(email, s.users.Create, hash, consentAt, with)
 }
 
 // CreateFirst is Create for a server that takes one account only (UserStore.CreateFirst). It is not in
 // the contract: only a server of one's own has that mode.
-func (s *AccountStore) CreateFirst(_ context.Context, email, hash string, consentAt *time.Time) (models.User, error) {
-	return s.created(email, s.users.CreateFirst, hash, consentAt)
+func (s *AccountStore) CreateFirst(_ context.Context, email, hash string, consentAt *time.Time, with ...accounts.Identity) (models.User, error) {
+	return s.created(email, s.users.CreateFirst, hash, consentAt, with)
 }
 
-func (s *AccountStore) created(email string, create func(string, string, *time.Time) (int64, error), hash string, consentAt *time.Time) (models.User, error) {
+func (s *AccountStore) created(email string, create func(string, string, *time.Time, ...accounts.Identity) (int64, error), hash string, consentAt *time.Time, with []accounts.Identity) (models.User, error) {
 	if hash == "" {
 		return models.User{}, accounts.ErrEmptyHash
 	}
-	id, err := create(email, hash, consentAt)
+	id, err := create(email, hash, consentAt, with...)
 	if err != nil {
 		return models.User{}, taken(err)
 	}
@@ -81,8 +81,8 @@ func (s *AccountStore) Version(_ context.Context, id int64) (int, error) {
 	return v, none(err)
 }
 
-func (s *AccountStore) SetPassword(_ context.Context, id int64, was, hash string) (int, error) {
-	return s.users.ChangePassword(id, was, hash)
+func (s *AccountStore) SetPassword(_ context.Context, id int64, was, hash string, keep accounts.Identity) (int, error) {
+	return s.users.ChangePassword(id, was, hash, keep)
 }
 
 func (s *AccountStore) SetEmail(_ context.Context, id int64, was, email string) (models.User, error) {

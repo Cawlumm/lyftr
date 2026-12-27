@@ -33,6 +33,7 @@ func (h *Handler) ServerInfo(c *gin.Context) {
 		"version":           config.C.Version,
 		"registration_open": open,
 		"demo_mode":         config.C.DemoMode,
+		"social":            config.C.Social.Providers(),
 	}
 	// What the routes that keep their data on the server can do. A server for phones only has none.
 	if !config.C.PhonesOnly {

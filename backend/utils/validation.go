@@ -135,6 +135,7 @@ func kindClass(k reflect.Kind) string {
 // here becomes INVALID_FIELD and keeps the library's sentence.
 var rules = map[string]rule{
 	"required":           {code: codeRequired},
+	"required_without":   {code: codeRequired},
 	"email:text":         {code: codeInvalidEmail},
 	"min:text":           {code: codeTooShort, limit: "min"},
 	"max:text":           {code: codeTooLong, limit: "max"},

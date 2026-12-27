@@ -1,6 +1,9 @@
 package utils
 
-import "golang.org/x/crypto/bcrypt"
+import (
+	"github.com/Cawlumm/lyftr-backend/accounts"
+	"golang.org/x/crypto/bcrypt"
+)
 
 // MaxPasswordBytes is bcrypt's own hard limit, not a policy choice.
 // GenerateFromPassword refuses anything longer rather than silently truncating, so a
@@ -25,7 +28,12 @@ func HashPassword(plain string) (string, error) {
 	return string(b), err
 }
 
+// CheckPassword takes as long for an account without a password as for one with a password.
 func CheckPassword(plain, hash string) bool {
+	if !accounts.HasPassword(hash) {
+		BurnPasswordComparison(plain)
+		return false
+	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain)) == nil
 }
 

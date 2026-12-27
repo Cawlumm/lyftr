@@ -48,13 +48,18 @@ func seedExportAccount(t *testing.T, conn *sql.DB, email, tag, unit string, tzOf
 		t.Fatal(err)
 	}
 	mustExec(t, conn, `INSERT INTO active_sessions (user_id, data) VALUES (?, '{}')`, uid)
+	mustExec(t, conn, `INSERT INTO social_identities (user_id, provider, subject, email, added_at) VALUES (?1, 'apple', 's' || ?1, 'x@example.com', 0)`, uid)
 	return uid
 }
 
 func exportJSON(t *testing.T, s *ExportStore, uid int64) (map[string]any, string) {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := s.WriteJSON(&buf, uid, ExportMeta{AppVersion: "v-test", Now: time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC)}); err != nil {
+	who, err := (&AccountStore{db: s.db}).Identities(context.Background(), uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.WriteJSON(&buf, uid, ExportMeta{AppVersion: "v-test", Now: time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC), Identities: who}); err != nil {
 		t.Fatal(err)
 	}
 	var doc map[string]any

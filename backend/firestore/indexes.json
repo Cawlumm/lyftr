@@ -5,7 +5,9 @@
     { "collectionGroup": "sessions", "fieldPath": "used", "indexes": [] },
     { "collectionGroup": "sessions", "fieldPath": "revoked", "indexes": [] },
     { "collectionGroup": "limits", "fieldPath": "whole", "ttl": true, "indexes": [] },
+    { "collectionGroup": "limits", "fieldPath": "mark", "indexes": [] },
     { "collectionGroup": "emails", "fieldPath": "person", "indexes": [] },
+    { "collectionGroup": "identities", "fieldPath": "person", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "body", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "bytes", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "text", "indexes": [] },
@@ -19,6 +21,7 @@
     { "collectionGroup": "people", "fieldPath": "updated", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "change", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "codes", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "social", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "sync", "indexes": [] }
   ]
 }

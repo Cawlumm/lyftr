@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -105,12 +106,12 @@ func TestAccounts(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if v, err := st.SetPassword(ctx, u.ID, "hash", "new"); err != nil || v != 3 {
+		if v, err := st.SetPassword(ctx, u.ID, "hash", "new", accounts.Identity{}); err != nil || v != 3 {
 			t.Fatalf("set password = %d %v", v, err)
 		}
-		_, err = st.SetPassword(ctx, u.ID, "hash", "other")
+		_, err = st.SetPassword(ctx, u.ID, "hash", "other", accounts.Identity{})
 		is(t, "against an old hash", err, accounts.ErrPasswordChanged)
-		_, err = st.SetPassword(ctx, u.ID, "new", "")
+		_, err = st.SetPassword(ctx, u.ID, "new", "", accounts.Identity{})
 		is(t, "an empty new hash", err, accounts.ErrEmptyHash)
 
 		_, err = st.SetEmail(ctx, u.ID, "hash", "moved@example.com")
@@ -172,15 +173,133 @@ func TestNothingIsStoredForAnAccountThatIsGone(t *testing.T) {
 			}
 			is(t, "using "+code, st.UseCode(ctx, u, code, "new", now), accounts.ErrNoReset)
 		}
-		_, err := st.SetPassword(ctx, u.ID, "hash", "new")
+		_, err := st.SetPassword(ctx, u.ID, "hash", "new", accounts.Identity{})
 		is(t, "a password", err, accounts.ErrPasswordChanged)
 		_, err = st.SetEmail(ctx, u.ID, "hash", "b@example.com")
 		is(t, "an address", err, accounts.ErrPasswordChanged)
 		if err := errors.Join(st.Revoke(ctx, "old", u.ID, now), st.EndSessions(ctx, u.ID)); err != nil {
 			t.Fatal(err)
 		}
+		is(t, "an identity", st.Join(ctx, u.ID, "hash", identity("apple", "s", u.Email)), accounts.ErrPasswordChanged)
+		_, err = st.ByIdentity(ctx, "apple", "s")
+		is(t, "by that identity", err, accounts.ErrNone)
 		_, err = st.ByID(ctx, u.ID)
 		is(t, "afterwards", err, accounts.ErrNone)
+	})
+}
+
+func identity(provider, subject, email string) accounts.Identity {
+	return accounts.Identity{Provider: provider, Subject: subject, Email: email, Added: time.Unix(1700000000, 0).UTC()}
+}
+
+func TestIdentities(t *testing.T) {
+	eachStore(t, func(t *testing.T, st accounts.Store) {
+		belongs := func(provider, subject string, want int64) {
+			t.Helper()
+			u, err := st.ByIdentity(ctx, provider, subject)
+			if want == 0 {
+				is(t, provider+" "+subject, err, accounts.ErrNone)
+			} else if err != nil || u.ID != want || u.Email == "" || u.Password == "" || u.TokenVersion < 1 {
+				t.Fatalf("%s %s = %+v %v, want account %d", provider, subject, u, err, want)
+			}
+		}
+		holds := func(id int64, want ...accounts.Identity) {
+			t.Helper()
+			got, err := st.Identities(ctx, id)
+			if err != nil || !slices.EqualFunc(got, want, func(a, b accounts.Identity) bool {
+				return a.Provider == b.Provider && a.Subject == b.Subject && a.Email == b.Email && a.Added.Equal(b.Added)
+			}) {
+				t.Fatalf("identities = %+v %v, want %+v", got, err, want)
+			}
+		}
+		none := accounts.NoPassword()
+		apple := identity("apple", "one", "A@example.com")
+		a, err := st.Create(ctx, "a@example.com", none, nil, apple)
+		if err != nil || a.Password != none {
+			t.Fatal(a, err)
+		}
+		b := create(t, st, "b@example.com")
+		belongs("apple", "one", a.ID)
+		belongs("google", "one", 0)
+		holds(a.ID, apple)
+		holds(b.ID)
+		holds(999)
+
+		// Nothing is left of an account that was refused.
+		_, err = st.Create(ctx, "c@example.com", "hash", nil, identity("google", "new", "c@example.com"), apple)
+		is(t, "a second account for one person", err, accounts.ErrIdentityTaken)
+		_, err = st.ByEmail(ctx, "c@example.com")
+		is(t, "the refused account", err, accounts.ErrNone)
+		belongs("google", "new", 0)
+		_, err = st.Create(ctx, "A@example.com", "hash", nil, identity("google", "new", "a@example.com"))
+		is(t, "an address in use", err, accounts.ErrEmailTaken)
+		belongs("google", "new", 0)
+
+		google := identity("google", "two", "b@example.com")
+		is(t, "against an old hash", st.Join(ctx, b.ID, "old", google), accounts.ErrPasswordChanged)
+		is(t, "another account's", st.Join(ctx, b.ID, "hash", apple), accounts.ErrIdentityTaken)
+		holds(b.ID)
+		for range 2 {
+			if err := st.Join(ctx, b.ID, "hash", google); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := st.Join(ctx, a.ID, none, identity("google", "three", "a@example.com")); err != nil {
+			t.Fatal(err)
+		}
+		holds(a.ID, apple, identity("google", "three", "a@example.com"))
+		// Another one from the same provider takes its place, and the first is free again.
+		if err := st.Join(ctx, a.ID, none, identity("google", "four", "a@example.com")); err != nil {
+			t.Fatal(err)
+		}
+		belongs("google", "three", 0)
+		belongs("google", "four", a.ID)
+		version(t, st, a.ID, 1)
+
+		// A reset by mail leaves what confirms the address, in any spelling, and nothing else.
+		now := time.Now()
+		if a, err = st.SetEmail(ctx, a.ID, none, "moved@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		a.Password = none
+		moved := identity("google", "four", "MOVED@example.com")
+		if err := errors.Join(st.Join(ctx, a.ID, none, moved), st.KeepCode(ctx, a.ID, "code", now), st.UseCode(ctx, a, "code", "hash", now)); err != nil {
+			t.Fatal(err)
+		}
+		holds(a.ID, moved)
+		belongs("apple", "one", 0)
+
+		// So does a new password, but for the one the person has just signed in with.
+		if err := errors.Join(st.Join(ctx, a.ID, "hash", identity("google", "four", "old@example.com")), st.Join(ctx, a.ID, "hash", identity("apple", "one", "old@example.com"))); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.SetPassword(ctx, a.ID, "hash", "next", identity("google", "four", "")); err != nil {
+			t.Fatal(err)
+		}
+		holds(a.ID, identity("google", "four", "old@example.com"))
+		belongs("apple", "one", 0)
+		if _, err := st.SetPassword(ctx, a.ID, "next", "hash", identity("google", "somebody else", "")); err != nil {
+			t.Fatal(err)
+		}
+		holds(a.ID)
+		if err := st.Join(ctx, a.ID, "hash", moved); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.SetPassword(ctx, a.ID, "hash", "next", accounts.Identity{}); err != nil {
+			t.Fatal(err)
+		}
+		holds(a.ID, moved)
+		belongs("google", "four", a.ID)
+
+		if err := st.Delete(ctx, a.ID); err != nil {
+			t.Fatal(err)
+		}
+		belongs("google", "four", 0)
+		holds(a.ID)
+		if _, err := st.Create(ctx, "again@example.com", none, nil, moved); err != nil {
+			t.Fatal("somebody who left cannot come back:", err)
+		}
+		belongs("google", "two", b.ID)
 	})
 }
 
@@ -314,6 +433,14 @@ func TestAtOnce(t *testing.T) {
 		if n := count(func() bool { _, err := st.Create(ctx, "one@example.com", "hash", nil); return err == nil }); n != 1 {
 			t.Errorf("%d accounts for one address", n)
 		}
+		var n atomic.Int32
+		who := identity("apple", "one", "one@example.com")
+		if n := count(func() bool {
+			_, err := st.Create(ctx, fmt.Sprintf("apple%d@example.com", n.Add(1)), "hash", nil, who)
+			return err == nil
+		}); n != 1 {
+			t.Errorf("%d accounts for one person", n)
+		}
 		u, err := st.ByEmail(ctx, "one@example.com")
 		if err != nil {
 			t.Fatal(err)
@@ -334,7 +461,10 @@ func TestAtOnce(t *testing.T) {
 		if n := count(func() bool { w, err := st.Take(ctx, now, l); return err == nil && w == 0 }); n != 7 {
 			t.Errorf("a limit of 7 let %d through", n)
 		}
-		if n := count(func() bool { _, err := st.SetPassword(ctx, u.ID, "hash", "new"); return err == nil }); n != 1 {
+		if n := count(func() bool {
+			_, err := st.SetPassword(ctx, u.ID, "hash", "new", accounts.Identity{})
+			return err == nil
+		}); n != 1 {
 			t.Errorf("%d changes against one hash", n)
 		}
 
@@ -348,7 +478,7 @@ func TestAtOnce(t *testing.T) {
 		}
 		version(t, st, u.ID, before+many)
 		if n := count(func() bool {
-			_, err := st.SetPassword(ctx, u.ID, "new", "newer")
+			_, err := st.SetPassword(ctx, u.ID, "new", "newer", accounts.Identity{})
 			return errors.Join(err, st.EndSessions(ctx, u.ID)) == nil
 		}); n != 1 {
 			t.Errorf("%d changes against one hash", n)
@@ -467,6 +597,7 @@ type memory struct {
 	users    map[int64]models.User
 	sessions map[string]*memorySession
 	codes    map[int64]map[string]time.Time
+	social   map[int64]map[string]accounts.Identity
 	limits   map[string]time.Time
 }
 
@@ -477,7 +608,7 @@ type memorySession struct {
 }
 
 func newMemory() *memory {
-	return &memory{users: map[int64]models.User{}, sessions: map[string]*memorySession{}, codes: map[int64]map[string]time.Time{}, limits: map[string]time.Time{}}
+	return &memory{users: map[int64]models.User{}, sessions: map[string]*memorySession{}, codes: map[int64]map[string]time.Time{}, social: map[int64]map[string]accounts.Identity{}, limits: map[string]time.Time{}}
 }
 
 func (m *memory) find(email string) (models.User, bool) {
@@ -489,7 +620,7 @@ func (m *memory) find(email string) (models.User, bool) {
 	return models.User{}, false
 }
 
-func (m *memory) Create(_ context.Context, email, hash string, _ *time.Time) (models.User, error) {
+func (m *memory) Create(_ context.Context, email, hash string, _ *time.Time, with ...accounts.Identity) (models.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if hash == "" {
@@ -499,8 +630,55 @@ func (m *memory) Create(_ context.Context, email, hash string, _ *time.Time) (mo
 		return models.User{}, accounts.ErrEmailTaken
 	}
 	u := models.User{ID: rand.Int64N(accounts.MaxID) + 1, Email: email, Password: hash, TokenVersion: 1, CreatedAt: time.Now()}
-	m.users[u.ID] = u
+	for _, i := range with {
+		if m.holder(i.Provider, i.Subject) != 0 {
+			return models.User{}, accounts.ErrIdentityTaken
+		}
+	}
+	m.users[u.ID], m.social[u.ID] = u, map[string]accounts.Identity{}
+	for _, i := range with {
+		m.social[u.ID][i.Provider] = i
+	}
 	return u, nil
+}
+
+// holder is the account of an identity, 0 for none.
+func (m *memory) holder(provider, subject string) int64 {
+	for id, all := range m.social {
+		if i, ok := all[provider]; ok && i.Subject == subject {
+			return id
+		}
+	}
+	return 0
+}
+
+func (m *memory) ByIdentity(ctx context.Context, provider, subject string) (models.User, error) {
+	m.mu.Lock()
+	id := m.holder(provider, subject)
+	m.mu.Unlock()
+	return m.ByID(ctx, id)
+}
+
+func (m *memory) Identities(_ context.Context, id int64) (all []accounts.Identity, _ error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, provider := range slices.Sorted(maps.Keys(m.social[id])) {
+		all = append(all, m.social[id][provider])
+	}
+	return all, nil
+}
+
+func (m *memory) Join(_ context.Context, id int64, was string, with accounts.Identity) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if u, ok := m.users[id]; !ok || u.Password != was {
+		return accounts.ErrPasswordChanged
+	}
+	if other := m.holder(with.Provider, with.Subject); other != 0 && other != id {
+		return accounts.ErrIdentityTaken
+	}
+	m.social[id][with.Provider] = with
+	return nil
 }
 
 func (m *memory) ByEmail(_ context.Context, email string) (models.User, error) {
@@ -540,10 +718,16 @@ func (m *memory) set(id int64, was, hash string) (int, error) {
 	return u.TokenVersion, nil
 }
 
-func (m *memory) SetPassword(_ context.Context, id int64, was, hash string) (int, error) {
+func (m *memory) SetPassword(_ context.Context, id int64, was, hash string, keep accounts.Identity) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.set(id, was, hash)
+	v, err := m.set(id, was, hash)
+	if err == nil {
+		maps.DeleteFunc(m.social[id], func(_ string, i accounts.Identity) bool {
+			return !i.Same(keep) && !i.Confirms(m.users[id].Email)
+		})
+	}
+	return v, err
 }
 
 func (m *memory) SetEmail(_ context.Context, id int64, was, email string) (models.User, error) {
@@ -579,6 +763,7 @@ func (m *memory) Delete(_ context.Context, id int64) error {
 	defer m.mu.Unlock()
 	delete(m.users, id)
 	delete(m.codes, id)
+	delete(m.social, id)
 	maps.DeleteFunc(m.sessions, func(_ string, s *memorySession) bool { return s.id == id })
 	return nil
 }
@@ -651,6 +836,7 @@ func (m *memory) UseCode(_ context.Context, u models.User, code, hash string, no
 		return accounts.ErrNoReset
 	}
 	delete(m.codes, u.ID)
+	maps.DeleteFunc(m.social[u.ID], func(_ string, i accounts.Identity) bool { return !i.Confirms(u.Email) })
 	return nil
 }
 
