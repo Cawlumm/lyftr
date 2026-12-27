@@ -1,0 +1,22 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "sessions", "fieldPath": "expires", "ttl": true, "indexes": [] },
+    { "collectionGroup": "sessions", "fieldPath": "used", "indexes": [] },
+    { "collectionGroup": "sessions", "fieldPath": "revoked", "indexes": [] },
+    { "collectionGroup": "limits", "fieldPath": "whole", "ttl": true, "indexes": [] },
+    { "collectionGroup": "emails", "fieldPath": "person", "indexes": [] },
+    { "collectionGroup": "parcels", "fieldPath": "body", "indexes": [] },
+    { "collectionGroup": "parcels", "fieldPath": "bytes", "indexes": [] },
+    { "collectionGroup": "parcels", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "parcels", "fieldPath": "docs", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "email", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "password", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "version", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "consent", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "created", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "updated", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "codes", "indexes": [] },
+    { "collectionGroup": "people", "fieldPath": "sync", "indexes": [] }
+  ]
+}

@@ -91,6 +91,11 @@ func dispatchSubcommand(argv []string) int {
 		return -1
 	}
 	if run, ok := subcommands[argv[1]]; ok {
+		// They would make an empty SQLite database and report that all went well.
+		if os.Getenv("FIRESTORE_PROJECT") != "" {
+			fmt.Fprintln(os.Stderr, "these commands work on SQLite, and FIRESTORE_PROJECT is set")
+			return 2
+		}
 		return run(argv[2:])
 	}
 	names := make([]string, 0, len(subcommands))
@@ -161,32 +166,15 @@ func newRouter(trustedProxies []string) (*gin.Engine, error) {
 	return r, nil
 }
 
-func main() {
-	if code := dispatchSubcommand(os.Args); code >= 0 {
-		os.Exit(code)
-	}
+// backend is the handler with its database behind it.
+type backend struct {
+	h *controllers.Handler
+	// done is closed when the work beside the requests is.
+	done  <-chan struct{}
+	close func() error
+}
 
-	showVersion := flag.Bool("version", false, "print the build version and exit")
-	flag.Parse()
-	if *showVersion {
-		fmt.Printf("lyftr %s\n", config.Version())
-		os.Exit(0)
-	}
-
-	config.Load()
-	if config.C.Env == "production" {
-		gin.SetMode(gin.ReleaseMode)
-	}
-
-	// Gin trusts every proxy by default. Always override that default, even when the
-	// configured list is empty: direct clients must not be able to choose ClientIP via
-	// X-Forwarded-For. Validate before touching the database so bad security config
-	// fails closed without startup side effects.
-	r, err := newRouter(config.C.TrustedProxies)
-	if err != nil {
-		log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
-	}
-
+func startSQLite(ctx context.Context) backend {
 	db.Connect()
 	warnIfUnclaimed()
 	warnIfWorkoutsHidden()
@@ -215,15 +203,6 @@ func main() {
 	s.Thumbs = stores.NewThumbStore(db.DB, filepath.Join(filepath.Dir(config.C.DBPath), "thumbs"), config.C.OEDBCatalogURLs)
 	s.Photos.SetDir(filepath.Join(filepath.Dir(config.C.DBPath), "exercise-photos"))
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
-	defer stop()
-	// Once the first signal has started the shutdown, hand signals back to the default
-	// handler: a second Ctrl-C during the drain must still kill the process.
-	go func() {
-		<-ctx.Done()
-		stop()
-	}()
-
 	// The demo's exercises are primed first so the boot pass translates them too.
 	syncDone := make(chan struct{})
 	go func() {
@@ -241,7 +220,50 @@ func main() {
 	if config.C.PhonesOnly {
 		h = controllers.NewPhones(s.Accounts, s.Sync)
 	}
-	routes.Setup(r, h)
+	return backend{h, syncDone, db.DB.Close}
+}
+
+func main() {
+	if code := dispatchSubcommand(os.Args); code >= 0 {
+		os.Exit(code)
+	}
+
+	showVersion := flag.Bool("version", false, "print the build version and exit")
+	flag.Parse()
+	if *showVersion {
+		fmt.Printf("lyftr %s\n", config.Version())
+		os.Exit(0)
+	}
+
+	config.Load()
+	if config.C.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	// Gin trusts every proxy by default. Always override that default, even when the
+	// configured list is empty: direct clients must not be able to choose ClientIP via
+	// X-Forwarded-For. Validate before touching the database so bad security config
+	// fails closed without startup side effects.
+	r, err := newRouter(config.C.TrustedProxies)
+	if err != nil {
+		log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	// Once the first signal has started the shutdown, hand signals back to the default
+	// handler: a second Ctrl-C during the drain must still kill the process.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+
+	start := startSQLite
+	if config.C.FirestoreProject != "" {
+		start = startFirestore
+	}
+	b := start(ctx)
+	routes.Setup(r, b.h)
 
 	addr := ":" + config.C.Port
 	ln, err := net.Listen("tcp", addr)
@@ -260,20 +282,20 @@ func main() {
 	mailDone := make(chan struct{})
 	go func() {
 		defer close(mailDone)
-		h.FinishMail()
+		b.h.FinishMail()
 	}()
 	lateSync, lateMail := time.After(syncStopWait), time.After(mail.Timeout)
 	select {
-	case <-syncDone:
+	case <-b.done:
 	case <-lateSync:
-		log.Print("the catalog sync did not stop in time, closing the database anyway")
+		log.Print("the work beside the requests did not stop in time, closing the database anyway")
 	}
 	select {
 	case <-mailDone:
 	case <-lateMail:
 		log.Print("a mail was still being sent when the server stopped")
 	}
-	if err := db.DB.Close(); err != nil {
+	if err := b.close(); err != nil {
 		log.Printf("closing the database: %v", err)
 	}
 	if serveErr != nil {

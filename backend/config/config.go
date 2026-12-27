@@ -60,6 +60,9 @@ type Config struct {
 	// PhonesOnly leaves of the API what a phone with its own data needs, accounts and sync, and nothing
 	// else. It turns PhoneSync on. Off by default.
 	PhonesOnly bool
+	// FirestoreProject is the Google project whose Firestore holds the accounts, instead of SQLite. Only
+	// with PhonesOnly, and only in a program built with the tag firestore. Unset means SQLite.
+	FirestoreProject string
 
 	// Mail is the operator's mail server, for sending a code to somebody who lost their password. Unset
 	// means none, and the reset-password command is the way back in.
@@ -204,6 +207,10 @@ func Load() {
 
 	if C.PhonesOnly, err = parseSwitch(os.Getenv("PHONES_ONLY")); err != nil {
 		log.Fatalf("PHONES_ONLY: %v", err)
+	}
+	C.FirestoreProject = os.Getenv("FIRESTORE_PROJECT")
+	if C.FirestoreProject != "" && !C.PhonesOnly {
+		log.Fatal("FIRESTORE_PROJECT needs PHONES_ONLY=true: everything else is kept in SQLite")
 	}
 	if C.PhonesOnly {
 		C.PhoneSync = true

@@ -21,7 +21,13 @@ var people = []int64{1, 2}
 func eachStore(t *testing.T, fn func(t *testing.T, st phonesync.Store)) {
 	t.Run("sqlite", func(t *testing.T) { fn(t, openSQLite(t)) })
 	t.Run("memory", func(t *testing.T) { fn(t, newMemory()) })
+	if openFirestore != nil {
+		t.Run("firestore", func(t *testing.T) { fn(t, openFirestore(t)) })
+	}
 }
+
+// openFirestore is set in a build with the tag firestore.
+var openFirestore func(t *testing.T) phonesync.Store
 
 // openSQLite opens a database file as the server does.
 func openSQLite(t *testing.T) *stores.SyncStore {
