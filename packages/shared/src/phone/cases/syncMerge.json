@@ -1212,6 +1212,415 @@
      "body": null
     }
    ]
+  },
+  {
+   "name": "the days planned for a week, chosen on two phones: the later stands",
+   "input": {
+    "held": [
+     {
+      "uid": "week-number-2026-03-02",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 3
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "week-number-2026-03-02",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 5
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "week-number-2026-03-02",
+     "kind": "week_number",
+     "day": "2026-03-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "days": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "a planned number that only follows from another write gives way to a chosen one",
+   "input": {
+    "held": [
+     {
+      "uid": "week-number-2026-03-02",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 5
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "week-number-2026-03-02",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "1970-01-01T00:00:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 3
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "week-number-2026-03-02",
+     "kind": "week_number",
+     "day": "2026-03-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "days": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "two planned numbers of one Monday under two ids: the later stands",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 3
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "b",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 5
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "week_number",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.001Z",
+     "deleted_at": "2026-03-01T10:01:00.001Z",
+     "body": null
+    },
+    {
+     "uid": "b",
+     "kind": "week_number",
+     "day": "2026-03-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "days": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "planned numbers of two Mondays both stay",
+   "input": {
+    "held": [
+     {
+      "uid": "week-number-2026-03-02",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 3
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "week-number-2026-03-09",
+      "kind": "week_number",
+      "day": "2026-03-09",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 5
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "week-number-2026-03-02",
+     "kind": "week_number",
+     "day": "2026-03-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "days": 3
+     }
+    },
+    {
+     "uid": "week-number-2026-03-09",
+     "kind": "week_number",
+     "day": "2026-03-09",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "days": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "a planned number that is no Monday's or no number of days is passed over",
+   "input": {
+    "held": [],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "week_number",
+      "day": "2026-03-03",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 3
+      }
+     },
+     {
+      "uid": "b",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 8
+      }
+     },
+     {
+      "uid": "c",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 2.5
+      }
+     },
+     {
+      "uid": "d",
+      "kind": "week_number",
+      "day": "2026-03-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "days": 0
+      }
+     }
+    ]
+   },
+   "answer": []
+  },
+  {
+   "name": "two pauses may overlap",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "pause",
+      "day": "2026-02-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": null
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "b",
+      "kind": "pause",
+      "day": "2026-02-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": "2026-02-09"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "pause",
+     "day": "2026-02-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "to": null
+     }
+    },
+    {
+     "uid": "b",
+     "kind": "pause",
+     "day": "2026-02-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "to": "2026-02-09"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a pause that ends before it begins or has no real date is passed over, a very long one is kept",
+   "input": {
+    "held": [],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "pause",
+      "day": "2026-02-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": "2026-02-01"
+      }
+     },
+     {
+      "uid": "b",
+      "kind": "pause",
+      "day": "2026-02-30",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": null
+      }
+     },
+     {
+      "uid": "c",
+      "kind": "pause",
+      "day": "2026-02-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": "soon"
+      }
+     },
+     {
+      "uid": "d",
+      "kind": "pause",
+      "day": "2025-02-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": "2026-02-02"
+      }
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "d",
+     "kind": "pause",
+     "day": "2025-02-02",
+     "at": null,
+     "edited_at": "2026-03-01T10:01:00.000Z",
+     "deleted_at": null,
+     "body": {
+      "to": "2026-02-02"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a pause taken back on one phone is gone on the other",
+   "input": {
+    "held": [
+     {
+      "uid": "a",
+      "kind": "pause",
+      "day": "2026-02-02",
+      "at": null,
+      "edited_at": "2026-03-01T10:01:00.000Z",
+      "deleted_at": null,
+      "body": {
+       "to": null
+      }
+     }
+    ],
+    "came": [
+     {
+      "uid": "a",
+      "kind": "pause",
+      "day": null,
+      "at": null,
+      "edited_at": "2026-03-01T10:02:00.000Z",
+      "deleted_at": "2026-03-01T10:02:00.000Z",
+      "body": null
+     }
+    ]
+   },
+   "answer": [
+    {
+     "uid": "a",
+     "kind": "pause",
+     "day": null,
+     "at": null,
+     "edited_at": "2026-03-01T10:02:00.000Z",
+     "deleted_at": "2026-03-01T10:02:00.000Z",
+     "body": null
+    }
+   ]
   }
  ]
 }

@@ -9,7 +9,8 @@ import { only } from './singles'
 import type { Doc, Kind, Reader, Writer } from './store'
 import { numbered, relink, unnumbered } from './syncText'
 
-const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'own_food', 'exercise']
+// Not `week_number`: a phone that has only answered the first questions is empty.
+const LOGGED: Kind[] = ['workout', 'program', 'weight', 'food', 'favourite', 'own_food', 'exercise', 'pause']
 
 /** Removed or replaced on this phone, under its uid or the id it was saved by. */
 const wasRetired = async (tx: Reader, uid: string, body: any) =>

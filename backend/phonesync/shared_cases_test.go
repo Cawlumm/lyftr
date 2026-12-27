@@ -41,12 +41,35 @@ func single(d document) string {
 	switch {
 	case d["deleted_at"] != nil:
 		return ""
-	case d["kind"] == "weight":
-		return "weight " + d["day"].(string)
+	case d["kind"] == "weight", d["kind"] == "week_number":
+		return d["kind"].(string) + " " + d["day"].(string)
 	case d["kind"] == "settings":
 		return "settings"
 	}
 	return ""
+}
+
+// unsound is a document that cannot be counted with, which a phone passes over.
+func unsound(d document) bool {
+	if d["deleted_at"] != nil || (d["kind"] != "week_number" && d["kind"] != "pause") {
+		return false
+	}
+	day, _ := d["day"].(string)
+	from, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return true
+	}
+	body := d["body"].(document)
+	if d["kind"] == "week_number" {
+		n, ok := body["days"].(float64)
+		return !ok || from.Weekday() != time.Monday || n != float64(int(n)) || n < 1 || n > 7
+	}
+	if body["to"] == nil {
+		return false
+	}
+	to, _ := body["to"].(string)
+	last, err := time.Parse(time.DateOnly, to)
+	return err != nil || last.Before(from)
 }
 
 func TestSharedCases_syncMerge(t *testing.T) {
@@ -65,6 +88,9 @@ func TestSharedCases_syncMerge(t *testing.T) {
 		}
 		for _, d := range in.Came {
 			uid := d["uid"].(string)
+			if unsound(d) {
+				continue
+			}
 			if was := held[uid]; was != nil && !stands(d, was) {
 				continue
 			}

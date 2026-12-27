@@ -17,6 +17,7 @@ import { goneProgramRows } from './retired'
 import { userApi, userOf } from './settings'
 import { weightApi } from './weight'
 import { workoutCache } from './workoutCache'
+import { weeksApi } from './weeks'
 import { workoutApi } from './workouts'
 import { Store, type Reader, type StoreOptions, type Writer } from './store'
 import { phoneSync } from './sync'
@@ -292,6 +293,7 @@ export function createPhone({
   const phone: Phone = {
     sync: { ...sync, onEdited: (tell) => { edited.add(tell); return () => { edited.delete(tell) } } },
     account: (deps) => createPhoneAccount(phone, deps),
+    weeks: weeksApi(context({ onHistoryChanged: () => {} })),
     info: { name: 'Lyftr', version, ...flags },
     backup,
 

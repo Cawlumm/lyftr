@@ -20,6 +20,13 @@ export interface Phone {
   /** Removes everything. */
   erase(): Promise<void>
   backup: PhoneBackup
+  /** What the weeks in a row are counted from besides the workouts. */
+  weeks: {
+    held(): Promise<{ numbers: { week: string; days: number }[]; pauses: { uid: string; from: string; to?: string }[] }>
+    /** A new one, or with `uid` another version of one that is there. Answers its uid. */
+    savePause(pause: { uid?: string; from: string; to?: string | null }): Promise<string>
+    removePause(uid: string): Promise<void>
+  }
   /** Keeps this phone in step with the others of an account. */
   sync: PhoneSync
   account(deps: AccountDeps): PhoneAccount

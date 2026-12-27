@@ -8,7 +8,7 @@ import { FIRST_NUMBER, STEPS, upgrade, type Step } from './upgrades'
 // The documents on the phone. One place reads and writes the database, one job at a time, so that no
 // read sees half a write and a write that fails, or is killed, leaves nothing behind.
 
-export type Kind = 'workout' | 'program' | 'weight' | 'food' | 'favourite' | 'own_food' | 'exercise' | 'tracking' | 'settings'
+export type Kind = 'workout' | 'program' | 'weight' | 'food' | 'favourite' | 'own_food' | 'exercise' | 'tracking' | 'settings' | 'week_number' | 'pause'
 
 export interface Doc<B> {
   /** Never changes, the same everywhere. */

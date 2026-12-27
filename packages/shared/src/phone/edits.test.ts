@@ -19,7 +19,7 @@ async function filled() {
   const clock = { at: START }
   const phone = createPhone({ source: nodeSource(path), catalogue: () => catalogue, version: '1', now: () => new Date(clock.at) })
   await phone.start()
-  const api = phone.backend({ onHistoryChanged: () => {} }) as any
+  const api = { ...phone.backend({ onHistoryChanged: () => {} }), weeks: phone.weeks } as any
   await api.userAPI.updateSettings({ weight_unit: 'kg', onboarding_done: true })
   const mine = await api.exerciseAPI.create({ name: 'Wall Sit', muscle_group: 'quadriceps', equipment: 'body-only', category: 'strength', tracking_type: 'time' })
   await api.exerciseAPI.setTrackingType(1, 'reps')
@@ -48,8 +48,9 @@ async function filled() {
     await store.close()
     return all
   }
+  const pause = await phone.weeks.savePause({ from: '2026-02-02' })
   clock.at += 86_400_000
-  return { api, phone, docs, clock, mine, program, removed: { row: made.days[0].exercises[2].id, day: made.days[2].id }, other, a, b, set, workout, weight, food, saved, own }
+  return { pause, api, phone, docs, clock, mine, program, removed: { row: made.days[0].exercises[2].id, day: made.days[2].id }, other, a, b, set, workout, weight, food, saved, own }
 }
 function day(n: number) { return { started_at: new Date(START - n * 86_400_000).toISOString(), duration: 60 } }
 type World = Awaited<ReturnType<typeof filled>>
@@ -104,11 +105,15 @@ const WRITES: [string, string[], (w: World) => Promise<unknown>][] = [
   ['foodAPI.deleteOwn', ['own_food'], (w) => w.api.foodAPI.deleteOwn(w.own.id)],
   ['savedFoodsAPI.create', ['favourite'], (w) => w.api.savedFoodsAPI.create({ name: 'Jam', calories: 50 })],
   ['savedFoodsAPI.delete', ['favourite'], (w) => w.api.savedFoodsAPI.delete(w.saved.id)],
+  ['weeks.savePause', ['pause'], (w) => w.api.weeks.savePause({ from: '2026-03-01' })],
+  ['weeks.savePause', ['pause'], (w) => w.api.weeks.savePause({ uid: w.pause, from: '2026-02-02', to: '2026-02-09' })],
+  ['weeks.savePause', [], (w) => w.api.weeks.savePause({ uid: w.pause, from: '2026-02-02' })],
+  ['weeks.removePause', ['pause'], (w) => w.api.weeks.removePause(w.pause)],
 ]
 const READS = new Set([
   'userAPI.me', 'userAPI.getSettings', 'exerciseAPI.list', 'exerciseAPI.get', 'programAPI.list', 'programAPI.get', 'programAPI.rounds',
   'workoutAPI.list', 'workoutAPI.get', 'workoutAPI.summaries', 'workoutAPI.summary', 'weightAPI.list', 'weightAPI.get', 'weightAPI.stats',
-  'foodAPI.list', 'foodAPI.get', 'foodAPI.stats', 'foodAPI.history', 'foodAPI.usual', 'foodAPI.search', 'foodAPI.barcode', 'savedFoodsAPI.list', 'statsAPI.year', 'statsAPI.progress', 'exportAPI.download',
+  'foodAPI.list', 'foodAPI.get', 'foodAPI.stats', 'foodAPI.history', 'foodAPI.usual', 'foodAPI.search', 'foodAPI.barcode', 'savedFoodsAPI.list', 'statsAPI.year', 'statsAPI.progress', 'exportAPI.download', 'weeks.held',
 ])
 
 /** Not on the phone, each answers with a refusal. */

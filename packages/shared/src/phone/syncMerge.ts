@@ -7,6 +7,7 @@ import { retire, retireProgramRows } from './retired'
 import { only } from './singles'
 import { justAfter, UNSENT, type Doc, type Kind, type Unsent, type Writer } from './store'
 import { numbered, relink, textOf, toSync } from './syncText'
+import { unsound } from './weeks'
 
 /** The later edit stands, a deletion being one too. In the same moment, the larger text. */
 export const wins = (a: SyncDoc, b: SyncDoc): boolean =>
@@ -24,7 +25,7 @@ const givenWay = (doc: SyncDoc): SyncDoc => {
 const single = (doc: SyncDoc): string | null =>
   (doc.deleted_at || !doc.body || doc.kind === 'exercise' ? null : only(doc.kind as Kind, doc.day, doc.body))
 
-const SINGLES: Kind[] = ['weight', 'tracking', 'settings', 'favourite', 'own_food']
+const SINGLES: Kind[] = ['weight', 'tracking', 'settings', 'favourite', 'own_food', 'week_number']
 
 /** The ids things were saved by: gone from a document, they must not make a row again here. */
 const savedBy = (doc: Doc<any> | null): string[] => {
@@ -35,7 +36,7 @@ const savedBy = (doc: Doc<any> | null): string[] => {
 
 const readable = (doc: SyncDoc): boolean =>
   !!doc && typeof doc.uid === 'string' && !!doc.uid && typeof doc.kind === 'string' && typeof doc.edited_at === 'string'
-  && (typeof doc.deleted_at === 'string' || (!!doc.body && typeof doc.body === 'object' && !Array.isArray(doc.body)))
+  && (typeof doc.deleted_at === 'string' || (!!doc.body && typeof doc.body === 'object' && !Array.isArray(doc.body) && !unsound(doc.kind, doc.day, doc.body)))
 
 /** Only what a document has, and nothing in a deleted one, as toSync writes it. */
 const asSent = ({ uid, kind, day, at, edited_at, deleted_at, body }: SyncDoc): SyncDoc => (deleted_at

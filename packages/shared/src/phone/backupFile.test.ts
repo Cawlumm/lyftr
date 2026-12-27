@@ -126,6 +126,41 @@ describe('a suggested target nobody has answered', () => {
   })
 })
 
+describe('planned numbers and pauses', () => {
+  const week = (day: string) => ({ kind: 'week_number', uid: `week-number-${day}`, day, body: { days: 4 } }) as const
+  const plan = (p: Phone, day: string) => new Store(nodeSource(p.path)).write((tx) => tx.put(week(day)))
+
+  it('go through a file, and a number alone leaves a phone empty', async () => {
+    const p = await filled()
+    await p.phone.weeks.savePause({ from: '2026-01-05' })
+    await p.phone.weeks.savePause({ from: '2026-02-02', to: '2026-02-09' })
+    await plan(p, '2026-03-02')
+    const text = await p.phone.backup.write()
+    expect(JSON.parse(text)).toMatchObject({ week_numbers: [{ days: 4 }], pauses: [{ to: null }, { to: '2026-02-09' }] })
+    const next = phoneAt(temp('b.db'))
+    await next.phone.start()
+    await plan(next, '2026-02-23')
+    await load(next, text)
+    expect(await next.phone.weeks.held()).toEqual({
+      numbers: [{ week: '2026-02-23', days: 4 }, { week: '2026-03-02', days: 4 }],
+      pauses: [{ uid: expect.any(String), from: '2026-01-05' }, { uid: expect.any(String), from: '2026-02-02', to: '2026-02-09' }],
+    })
+    expect(await next.api.userAPI.getSettings()).toMatchObject({ display_name: 'Sam' })
+  })
+
+  it('are left out where they cannot be counted with, and may be missing', async () => {
+    const file = JSON.parse(await (await filled()).phone.backup.write())
+    const bad = {
+      ...file,
+      week_numbers: [{ uid: 'a', phone_day: '2026-03-03', days: 3 }, { uid: 'b', phone_day: '2026-03-02', days: 9 }],
+      pauses: [{ uid: 'c', phone_day: '2026-03-02', to: '2026-03-01' }],
+    }
+    expect((await phoneAt(temp('b.db')).phone.backup.read(JSON.stringify(bad))).leftOut).toBe(3)
+    const { week_numbers: _, pauses: __, ...older } = file
+    expect((await phoneAt(temp('c.db')).phone.backup.read(JSON.stringify(older))).leftOut).toBe(0)
+  })
+})
+
 it('a loaded file whose program was deleted links its workouts at once', async () => {
   const p = await filled()
   await p.api.programAPI.delete((await p.api.programAPI.list())[0].id)

@@ -16,13 +16,14 @@ import {
 } from './limits'
 import { checkedSettings, PHONE_USER_ID } from './settings'
 import type { Doc, Kind } from './store'
+import { unsound } from './weeks'
 import { ownDay, utcInstant } from './workoutDocs'
 
 export const BACKUP_VERSION = 1
 const UNITS = { weight: 'lb', distance: 'm', duration: 's' }
 
 /** The lists of the export that hold one flat row a document. */
-const FLAT = { weight: 'weight_logs', food: 'food_logs', favourite: 'saved_foods', own_food: 'own_foods' } as const
+const FLAT = { weight: 'weight_logs', food: 'food_logs', favourite: 'saved_foods', own_food: 'own_foods', week_number: 'week_numbers', pause: 'pauses' } as const
 const LISTS = ['custom_exercises', 'tracking_overrides', 'programs', 'workouts', ...Object.values(FLAT), 'deleted', 'other_documents'] as const
 
 type Body = Record<string, any>
@@ -395,17 +396,18 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
     return doc('workout', row, body, { uid, day: ownDay(body as any), at: body.started_at })
   })
 
-  const flat = (kind: keyof typeof FLAT, refused: (body: Body) => unknown) => each(list[FLAT[kind]], (row) => {
+  const flat = (kind: keyof typeof FLAT, refused: (body: Body, day: string | null) => unknown) => each(list[FLAT[kind]], (row) => {
     const { id: _, uid: __, edited_at: ___, phone_day, phone_at, user_id: ____, ...body } = row
     for (const key of ['logged_at', 'created_at', 'used_at']) if (body[key] !== undefined) body[key] = instant(body[key])
     if (kind === 'weight' || kind === 'food') {
       body.logged_on = dayOf(body.logged_on) || dayOf(body.logged_at)
       if (!body.logged_at || !isDay(body.logged_on) || addDays(body.logged_on, 0) !== body.logged_on) return null
     }
-    if (refused(body)) return null
     const index = indexOf(kind, body)
+    const day = phone_day !== undefined ? phone_day : index.day
+    if (refused(body, day)) return null
     return doc(kind, row, body, {
-      day: phone_day !== undefined ? phone_day : index.day,
+      day,
       at: phone_at !== undefined ? phone_at : index.at,
     })
   })
@@ -413,6 +415,8 @@ function contents(file: Body, catalogue: readonly CatalogExercise[]): BackupCont
   flat('food', (b) => foodRefusal(b, true))
   flat('favourite', savedFoodRefusal)
   flat('own_food', savedFoodRefusal)
+  flat('week_number', (b, day) => unsound('week_number', day, b))
+  flat('pause', (b, day) => unsound('pause', day, b))
 
   // What this version has no list for, as it was.
   // A kind with a list comes in by its list only, where it is checked.
