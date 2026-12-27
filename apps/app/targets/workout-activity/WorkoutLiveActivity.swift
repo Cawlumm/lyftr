@@ -412,6 +412,11 @@ private struct PressLabel: View {
 /// The row of buttons. Undo, more rest and skip while the rest counts; done for the set in front
 /// otherwise, with undo beside it while there is a tick to take back. "Done" is only there when
 /// a tick without looking would be a set the workout keeps.
+///
+/// When the rest is over the row keeps its three places: undo, more rest, and "done" where skip
+/// stood. The system turns the card to "Rest over" by itself, about a minute after the end, and a
+/// thumb on its way to "+15 s" must not find "Set n done" there and log a set nobody lifted.
+/// "+15 s" means on this card what it means on the one before: a rest of that length from now.
 private struct Buttons: View {
   let card: Card
   let sessionId: String
@@ -435,6 +440,21 @@ private struct Buttons: View {
           .accessibilityIdentifier("la-add")
         Button(intent: WorkoutSkipRestIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.skipRestLabel, "forward.end") }
           .accessibilityIdentifier("la-skip")
+      } else if card.phase == .restOver {
+        if state.canUndo {
+          Button(intent: WorkoutUndoIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.undoLabel, "arrow.uturn.backward") }
+            .accessibilityIdentifier("la-undo")
+        }
+        Button(intent: WorkoutAddRestIntent(sessionId: sessionId, renderSeq: state.seq)) { face(state.addRestLabel, nil) }
+          .accessibilityIdentifier("la-add")
+        // No tick mark beside the words: a third of the row is narrow for "Set 4 done". Without
+        // the button (a set that cannot be ticked unseen) the other two keep their places.
+        if card.showsDone {
+          Button(intent: WorkoutSetDoneIntent(sessionId: sessionId, renderSeq: state.seq)) { face(card.doneLabel, nil, main: true) }
+            .accessibilityIdentifier("la-done")
+        } else {
+          Color.clear.frame(maxWidth: .infinity, minHeight: 1)
+        }
       } else {
         let beside = card.showsDone || !state.hasCurrent
         if state.canUndo, state.restPausedSeconds == nil {
