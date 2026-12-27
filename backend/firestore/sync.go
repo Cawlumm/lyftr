@@ -49,10 +49,14 @@ type parcel struct {
 	Seq int64 `firestore:"seq"`
 	size
 	Body []byte `firestore:"body"`
+	// Tidy is the number of the replace that wrote it. Firestore leaves the time of a document alone when a
+	// write changes nothing in it, and another server that is tidying could then not tell that this one was
+	// kept: it would delete it. With this every write changes something.
+	Tidy int64 `firestore:"tidy"`
 }
 
 func pack(p phonesync.Parcel) parcel {
-	return parcel{p.Seq, size{int64(len(p.Body)), int64(p.Size), int64(p.Docs)}, p.Body}
+	return parcel{Seq: p.Seq, size: size{int64(len(p.Body)), int64(p.Size), int64(p.Docs)}, Body: p.Body}
 }
 
 func (s syncState) log() phonesync.Log {
@@ -189,6 +193,7 @@ func (s Sync) Replace(ctx context.Context, uid int64, was phonesync.Log, upTo in
 		}
 		if _, err := ref.Update(ctx, []fs.Update{
 			{Path: "bytes", Value: row.Bytes}, {Path: "text", Value: row.Text}, {Path: "docs", Value: row.Docs}, {Path: "body", Value: row.Body},
+			{Path: "tidy", Value: was.Tidies + 1},
 		}, same); err != nil {
 			return overtaken(err)
 		}

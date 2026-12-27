@@ -11,8 +11,6 @@ import (
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/phonesync"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 var ctx = context.Background()
@@ -73,7 +71,7 @@ func TestADeletionThatStoppedHalfwayIsFinished(t *testing.T) {
 	}
 }
 
-// Deleting an account takes several steps, and the person may hang up after the first.
+// Deleting an account takes several steps, and the person may hang up before the last.
 func TestADeletionGoesOnWithoutTheCaller(t *testing.T) {
 	d := open(t)
 	u, err := Accounts{d}.Create(ctx, "a@example.com", "hash", nil)
@@ -84,21 +82,8 @@ func TestADeletionGoesOnWithoutTheCaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone, hangUp := context.WithCancel(ctx)
-	defer hangUp()
-	watched := make(chan struct{})
-	it := d.person(u.ID).Snapshots(ctx)
-	defer it.Stop()
-	if _, err := it.Next(); err != nil {
-		t.Fatal(err)
-	}
-	go func() {
-		defer close(watched)
-		_, _ = it.Next() // the account is marked as gone
-		hangUp()
-	}()
-	err = d.remove(gone, u.ID)
-	<-watched
-	if err != nil && !errors.Is(err, context.Canceled) && status.Code(err) != codes.Canceled {
+	hangUp()
+	if err := d.remove(gone, u.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.person(u.ID).Get(ctx); !missing(err) {
@@ -165,7 +150,7 @@ func merged(seq int64, text string) phonesync.Parcel {
 }
 
 // A slow server that was overtaken while it tidied must not delete what the other one has moved. The
-// other one does all its work between two steps of the slow one.
+// other one does all its work between two steps of the slow one, and leaves the third parcel as it was.
 func TestAReplaceThatWasOvertakenDeletesNothing(t *testing.T) {
 	d := open(t)
 	s := logOf(t, d, "a", "b", "c")

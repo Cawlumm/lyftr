@@ -124,7 +124,11 @@ func random(n int) string {
 
 // remove deletes an account: first it is made gone for everybody, then what it holds goes, and what says
 // that it is gone goes last, so that FinishDeletes finds it after a failure.
+//
+// The person may hang up, and cannot ask again: the account is gone for them. So it goes on without them.
 func (d *DB) remove(ctx context.Context, id int64) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
 	ref := d.person(id)
 	var there bool
 	if err := d.do(ctx, func(tx *fs.Transaction) error {
@@ -140,9 +144,6 @@ func (d *DB) remove(ctx context.Context, id int64) error {
 	}); err != nil || !there {
 		return err
 	}
-	// The person may have hung up, and cannot ask again: the account is gone for them.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-	defer cancel()
 	for _, q := range []fs.Query{
 		d.c.Collection("sessions").Where("person", "==", id),
 		ref.Collection("parcels").Query,

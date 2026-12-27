@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	fs "cloud.google.com/go/firestore"
@@ -21,7 +22,7 @@ func Open(t testing.TB, people ...int64) *firestore.DB {
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("NOT TESTED: FIRESTORE_EMULATOR_HOST is not set")
 	}
-	ctx, project := context.Background(), "test-"+rand.Text() // the emulator gives every project its own
+	ctx, project := context.Background(), "test-"+strings.ToLower(rand.Text()) // the emulator gives every project its own
 	c, err := fs.NewClient(ctx, project)
 	if err != nil {
 		t.Fatal(err)

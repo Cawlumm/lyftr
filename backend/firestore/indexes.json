@@ -10,6 +10,7 @@
     { "collectionGroup": "parcels", "fieldPath": "bytes", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "text", "indexes": [] },
     { "collectionGroup": "parcels", "fieldPath": "docs", "indexes": [] },
+    { "collectionGroup": "parcels", "fieldPath": "tidy", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "email", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "password", "indexes": [] },
     { "collectionGroup": "people", "fieldPath": "version", "indexes": [] },
