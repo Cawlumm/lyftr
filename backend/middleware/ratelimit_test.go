@@ -2,8 +2,11 @@ package middleware
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 func fakeClock(l *Limiter) *time.Time {
@@ -114,4 +117,22 @@ func TestRefundGivesATokenBackUpToBurst(t *testing.T) {
 		t.Error("refund went past the burst")
 	}
 	l.Refund("unknown")
+}
+
+func TestPlace(t *testing.T) {
+	for addr, want := range map[string]string{
+		"192.0.2.7:1":              "192.0.2.7",
+		"[::ffff:192.0.2.7]:1":     "192.0.2.7",
+		"[2001:db8:1:2:3:4:5:6]:1": "2001:db8:1:2::/64",
+		"[2001:db8:1:2::9]:1":      "2001:db8:1:2::/64",
+		"[2001:db8:1:3::9]:1":      "2001:db8:1:3::/64",
+		"nonsense":                 "",
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/", nil)
+		c.Request.RemoteAddr = addr
+		if got := Place(c); got != want {
+			t.Errorf("%s is %q, want %q", addr, got, want)
+		}
+	}
 }

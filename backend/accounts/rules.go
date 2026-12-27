@@ -49,53 +49,9 @@ func (s *Session) Rotate(now time.Time) Rotation {
 	return RotateReuse
 }
 
-const (
-	// CodeLife is how long a code works, and codeTries how many tries it takes.
-	CodeLife  = 15 * time.Minute
-	codeTries = 5
-	// Wrong tries are also counted over all of an account's codes: codeFails within codeWindow, and
-	// no code works for codeLock.
-	codeFails  = 10
-	codeWindow = time.Hour
-	codeLock   = time.Hour
-)
-
-// Code is an account's newest code for a new password, and how often a wrong one was tried. The zero
-// Code is an account that never asked for one. Moments are unix seconds.
-type Code struct {
-	Hash        string
-	Expires     int64
-	Tries       int
-	Fails       int
-	FailsFrom   int64
-	LockedUntil int64
-}
-
-// Renew puts a new code in place of the old one. It reports locked, and changes nothing, while the
-// account takes no codes.
-func (c *Code) Renew(hash string, now time.Time) (locked bool) {
-	if c.LockedUntil > now.Unix() {
-		return true
-	}
-	c.Hash, c.Expires, c.Tries = hash, now.Add(CodeLife).Unix(), 0
-	return false
-}
-
-// Try spends one try and answers with the hash to compare with, or ErrNoReset and nothing spent.
-func (c *Code) Try(now time.Time) (hash string, err error) {
-	at := now.Unix()
-	if c.Hash == "" || c.Expires <= at || c.Tries >= codeTries || c.LockedUntil > at {
-		return "", ErrNoReset
-	}
-	c.Tries++
-	if now.Sub(time.Unix(c.FailsFrom, 0)) >= codeWindow {
-		c.Fails, c.FailsFrom = 0, at
-	}
-	if c.Fails++; c.Fails >= codeFails {
-		c.Fails, c.LockedUntil = 0, now.Add(codeLock).Unix()
-	}
-	return c.Hash, nil
-}
+// CodeLife is how long a code for a new password works. It is not counted how often a wrong one is
+// tried: a code has 50 bits, and a count would let anybody shut the owner out by using it up.
+const CodeLife = 15 * time.Minute
 
 // Limit allows Burst at once and then one each Every.
 type Limit struct {
@@ -118,6 +74,11 @@ func (u Use) Row() string { return u.Name + ":" + u.By }
 func (l Limit) Take(whole, now time.Time) (next time.Time, wait time.Duration) {
 	if whole.Before(now) {
 		whole = now
+	}
+	// Later than a use can make it only when a clock was wrong or the limit was a longer one. Nobody
+	// waits for that.
+	if latest := now.Add(time.Duration(l.Burst) * l.Every); whole.After(latest) {
+		whole = latest
 	}
 	next = whole.Add(l.Every)
 	if wait = next.Sub(now) - time.Duration(l.Burst)*l.Every; wait > 0 {

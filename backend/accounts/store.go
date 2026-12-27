@@ -18,7 +18,7 @@ var (
 	ErrEmailTaken = errors.New("email already registered")
 	// ErrPasswordChanged means the stored hash is no longer the one the caller checked.
 	ErrPasswordChanged = errors.New("password changed concurrently")
-	// ErrNoReset means there is no code to try: none was asked for, it ran out, or it was tried too often.
+	// ErrNoReset means the code does not work, or no longer: it is wrong, ran out or was used.
 	ErrNoReset = errors.New("no password reset to complete")
 	// ErrEmptyHash refuses to store "" as a password, which would lock the account out without a word.
 	ErrEmptyHash = errors.New("refusing to store an empty password hash")
@@ -43,6 +43,10 @@ func Key(email string) string {
 //
 // Each method happens as a whole or not at all, also beside another server on the same database. Only
 // Delete may stop halfway.
+//
+// For an account that is not there, or is being deleted, nothing is ever stored: a write that arrives
+// late must not leave something behind that nobody can delete. Where a method below does not say
+// otherwise it answers ErrNone.
 type Store interface {
 	// Create makes an account at version 1 and returns it. Its id is from 1 to MaxID, never changes
 	// and is never given to another account: phones name what they keep after it.
@@ -59,29 +63,36 @@ type Store interface {
 	SetEmail(ctx context.Context, id int64, was, email string) (models.User, error)
 	// EndSessions raises the version. An account that is gone has none, which is not an error.
 	EndSessions(ctx context.Context, id int64) error
-	// Delete removes the account with everything stored for it, what its phones sent too. After an
-	// error it may be called again and does the rest; one that is gone is not an error.
+	// Delete removes the account with everything stored for it, what its phones sent too. One that is
+	// gone is not an error. A side that cannot do it all at once first makes the account gone for every
+	// other method, then removes what it holds, and its record last. It must finish by itself what a
+	// failure left: the person can no longer sign in to ask again.
 	Delete(ctx context.Context, id int64) error
 
-	// KeepSession records a refresh token by its jti. It may be forgotten once it has expired.
-	KeepSession(ctx context.Context, jti string, id int64, now, expires time.Time) error
-	// Rotate spends a token once, by Session.Rotate. One that is not this account's is unknown.
+	// KeepSession records a refresh token by its jti. after is the token it was given for, "" at a
+	// sign-in: the two are then one session, and if that was revoked meanwhile the new token is too.
+	// It may be forgotten once it has expired.
+	KeepSession(ctx context.Context, jti, after string, id int64, now, expires time.Time) error
+	// Rotate spends a token once, by Session.Rotate. One that is not this account's is RotateUnknown.
 	Rotate(ctx context.Context, jti string, id int64, now time.Time) (Rotation, error)
-	// Revoke makes one token of this account useless. An unknown one is not an error.
+	// Revoke ends the session a token belongs to: every token of it is then useless, those spent before
+	// and after this one too. An unknown one is not an error.
 	Revoke(ctx context.Context, jti string, id int64, now time.Time) error
 
-	// KeepCode, by Code.Renew, makes hash the only code of the account.
-	KeepCode(ctx context.Context, id int64, hash string, now time.Time) (locked bool, err error)
-	// TryCode, by Code.Try, counts a try before anybody knows whether it is right, so that many at
-	// once cannot share one.
-	TryCode(ctx context.Context, id int64, now time.Time) (hash string, err error)
-	// UseCode is SetPassword for a code that was right, and takes the code away. ErrNoReset if the
-	// code or the password is no longer the one given.
-	UseCode(ctx context.Context, id int64, code, was, hash string) error
+	// KeepCode adds a code for a new password, for CodeLife. Those from before go on working: else
+	// whoever knows an address could make the owner's code useless by asking for another.
+	KeepCode(ctx context.Context, id int64, hash string, now time.Time) error
+	// HasCode tells whether a code works at this moment. No account has none.
+	HasCode(ctx context.Context, id int64, hash string, now time.Time) (bool, error)
+	// UseCode is SetPassword for a code, and takes all codes of the account away. ErrNoReset if the
+	// code does not work, or the address or the password is no longer the one in u.
+	UseCode(ctx context.Context, u models.User, code, hash string, now time.Time) error
 
 	// Take spends one of each use, or none when one of them has nothing left: then wait says how long
 	// until it has. A row whose moment has passed may be forgotten.
 	Take(ctx context.Context, now time.Time, uses ...Use) (wait time.Duration, err error)
+	// Spent tells whether Take would refuse the use, and spends nothing.
+	Spent(ctx context.Context, now time.Time, use Use) (bool, error)
 	// GiveBack returns what Take spent.
 	GiveBack(ctx context.Context, uses ...Use) error
 }

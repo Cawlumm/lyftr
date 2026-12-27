@@ -16,11 +16,11 @@ add the entry in that PR.
 
 ## Sign out everywhere, and a server for phones only (additive)
 
-`DELETE /me/sessions` ends every session of the caller, the one that asks too, and answers `200 {"signed_out": true}`. With `PHONES_ONLY=true` the server has only accounts, sync and the export of what phones sent; everything else answers `404`. The user in the answer to `PUT /me/email` now has the right `is_admin`. Limits on signing in no longer start again with the server.
+`DELETE /me/sessions` ends every session of the caller, the one that asks too, and answers `200 {"signed_out": true}`. With `PHONES_ONLY=true` the server has only accounts, sync and the export of what phones sent; everything else answers `404`. The user in the answer to `PUT /me/email` now has the right `is_admin`. Limits on signing in no longer start again with the server. All addresses of one IPv6 connection (a /64) count as one. `POST /auth/logout` ends every refresh token of that sign-in, not only the one sent.
 
 ## Password reset by mail (additive, off without a mail server)
 
-With `SMTP_HOST` set: `POST /auth/password/forgot` `{"email"}` answers `200 {"requested": true}` for every address, and `POST /auth/password/reset` `{"email", "code", "new_password"}` answers `200 {"reset": true}` or `400 RESET_CODE_INVALID`. Both answer `429` with `Retry-After` when asked too often. A reset ends every session. `GET /info`: `"password_reset": true`.
+With `SMTP_HOST` set: `POST /auth/password/forgot` `{"email"}` answers `200 {"requested": true}` for every address, and `POST /auth/password/reset` `{"email", "code", "new_password"}` answers `200 {"reset": true}` or `400 RESET_CODE_INVALID`. Both answer `429` with `Retry-After` when asked too often. The code is ten letters and digits, written `ABCDE-12345`; small letters, spaces and a missing dash are fine. A reset ends every session. `GET /info`: `"password_reset": true`.
 
 ## Sync between phones (additive, off by default)
 

@@ -19,7 +19,7 @@ func TestPasswordResetIsAbsentWithoutAMailServer(t *testing.T) {
 	}
 }
 
-func TestPasswordResetIsLimitedPerAddress(t *testing.T) {
+func TestPasswordResetIsLimitedPerPlace(t *testing.T) {
 	a := newSyncAPI(t, func(c *config.Config) {
 		c.Mail, c.MailDailyLimit = mail.Config{Host: "mail.invalid", Port: "587", From: "a@example.com", Security: mail.StartTLS}, 200
 	})
@@ -34,10 +34,13 @@ func TestPasswordResetIsLimitedPerAddress(t *testing.T) {
 			t.Fatalf("request %d = %d", n, code)
 		}
 	}
-	if code := forgot("203.0.113.2", "A@example.com"); code != 429 {
-		t.Errorf("a third at once for one address, from elsewhere = %d", code)
+	if code := forgot("203.0.113.1", "A@example.com"); code != 429 {
+		t.Errorf("a third at once for one address = %d", code)
 	}
-	for n := range 7 {
+	if code := forgot("203.0.113.2", "a@example.com"); code != 200 {
+		t.Errorf("from elsewhere, where the owner may be = %d", code)
+	}
+	for n := range 6 {
 		forgot("203.0.113.1", string(rune('b'+n))+"@example.com")
 	}
 	if code := forgot("203.0.113.1", "z@example.com"); code != 200 {

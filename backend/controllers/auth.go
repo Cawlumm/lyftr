@@ -123,7 +123,8 @@ func (h *Handler) Register(c *gin.Context) {
 		return
 	}
 
-	access, refresh, err := h.mintSession(c.Request.Context(), user)
+	h.remember(c, user)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
@@ -151,7 +152,10 @@ func (h *Handler) Login(c *gin.Context) {
 	email := accounts.Key(strings.TrimSpace(req.Email))
 	var uses []accounts.Use
 	if !isDemoAccount(email) {
-		uses = []accounts.Use{use(loginByPair, c.ClientIP(), email), use(loginByEmail, email)}
+		uses = []accounts.Use{use(loginByPair, middleware.Place(c), email), use(loginByEmail, email)}
+		if h.known(c, email) {
+			uses = uses[:1]
+		}
 		if !h.take(c, uses...) {
 			return
 		}
@@ -176,8 +180,9 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 
 	h.giveBack(c.Request.Context(), uses...)
+	h.remember(c, user)
 
-	access, refresh, err := h.mintSession(c.Request.Context(), user)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.InternalError(c)
 		return
@@ -278,7 +283,7 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	access, refresh, err := h.mintSession(c.Request.Context(), user)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		// The password did change — reporting a failure here would send the user off to
 		// retry with a password that no longer works. Say what happened instead.
@@ -337,7 +342,7 @@ func (h *Handler) ChangeEmail(c *gin.Context) {
 // this runs, so a minting failure says what happened rather than reporting a failure that
 // would send the user off to retry.
 func (h *Handler) respondWithSession(c *gin.Context, user models.User) {
-	access, refresh, err := h.mintSession(c.Request.Context(), user)
+	access, refresh, err := h.mintSession(c.Request.Context(), user, "")
 	if err != nil {
 		utils.Fail(c, utils.CodeEmailChangedSignIn, nil)
 		return
@@ -346,20 +351,21 @@ func (h *Handler) respondWithSession(c *gin.Context, user models.User) {
 }
 
 // mintSession mints a token pair whose refresh half is recorded server-side, which is what
-// lets it be rotated, revoked and recognised if replayed.
-func (h *Handler) mintSession(ctx context.Context, user models.User) (access, refresh string, err error) {
+// lets it be rotated, revoked and recognised if replayed. after is the id of the refresh token it is
+// given for, "" when the person signed in.
+func (h *Handler) mintSession(ctx context.Context, user models.User, after string) (access, refresh string, err error) {
 	t, err := utils.GenerateSession(user.ID, user.Email, user.TokenVersion)
 	if err != nil {
 		return "", "", err
 	}
-	if err := h.accounts.KeepSession(ctx, t.RefreshID, user.ID, time.Now(), t.RefreshExpires); err != nil {
+	if err := h.accounts.KeepSession(ctx, t.RefreshID, after, user.ID, time.Now(), t.RefreshExpires); err != nil {
 		return "", "", err
 	}
 	return t.Access, t.Refresh, nil
 }
 
-// Logout revokes the refresh token it is given, so a copy of it stops working at once
-// instead of living out its 30 days. It is public on purpose: the access token is often
+// Logout ends the session of the refresh token it is given, so a copy of it, or of the one before,
+// stops working at once instead of living out its 30 days. It is public on purpose: the access token is often
 // expired by the time someone signs out, and the refresh token is the credential being
 // retired. It answers 200 for a token that is invalid, already revoked or never tracked, so
 // it is idempotent and tells a prober nothing. Access tokens already issued still run out
@@ -452,7 +458,7 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 		}
 	}
 
-	access, refresh, err := h.mintSession(c.Request.Context(), models.User{ID: claims.UserID, Email: claims.Email, TokenVersion: current})
+	access, refresh, err := h.mintSession(c.Request.Context(), models.User{ID: claims.UserID, Email: claims.Email, TokenVersion: current}, claims.ID)
 	if err != nil {
 		utils.InternalError(c)
 		return

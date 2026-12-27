@@ -275,6 +275,7 @@ func alterMigrations() {
 	phoneSyncMigration()
 	passwordResetMigration()
 	limitsMigration()
+	sessionMigration()
 }
 
 // exerciseImageEndMigration keeps the catalog's second picture, the end of the movement. A sync
@@ -1621,20 +1622,17 @@ func phoneSyncMigration() {
 	}
 }
 
-// passwordResetMigration holds one row for each account that has asked for a code by mail: the newest
-// code, and how often a wrong one was tried. Times are unix seconds.
+// passwordResetMigration holds the codes that let somebody who lost their password set a new one. Only
+// hashes of them; an account may have a few at a time.
 func passwordResetMigration() {
 	if _, err := DB.Exec(`
-		CREATE TABLE IF NOT EXISTS password_resets (
-		  user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-		  code_hash    TEXT    NOT NULL DEFAULT '',
-		  expires_at   INTEGER NOT NULL DEFAULT 0,
-		  tries        INTEGER NOT NULL DEFAULT 0,
-		  fails        INTEGER NOT NULL DEFAULT 0,
-		  fails_from   INTEGER NOT NULL DEFAULT 0,
-		  locked_until INTEGER NOT NULL DEFAULT 0
-		)`); err != nil {
-		log.Fatalf("create password_resets: %v", err)
+		CREATE TABLE IF NOT EXISTS reset_codes (
+		  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		  code_hash  TEXT    NOT NULL,
+		  expires_at INTEGER NOT NULL,
+		  PRIMARY KEY (user_id, code_hash)
+		) WITHOUT ROWID`); err != nil {
+		log.Fatalf("create reset_codes: %v", err)
 	}
 }
 
@@ -1649,4 +1647,11 @@ func limitsMigration() {
 		CREATE INDEX IF NOT EXISTS idx_limits_whole_at ON limits(whole_at)`); err != nil {
 		log.Fatalf("create limits: %v", err)
 	}
+}
+
+// sessionMigration lets the refresh tokens of one sign-in be ended together: session is the jti of the
+// first. A token from before is a session of its own (NULL).
+func sessionMigration() {
+	ensureColumn("refresh_tokens", "session", `ALTER TABLE refresh_tokens ADD COLUMN session TEXT`)
+	ensureIndex("idx_refresh_tokens_session", `CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session ON refresh_tokens(session)`)
 }

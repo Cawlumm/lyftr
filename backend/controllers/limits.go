@@ -11,6 +11,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/middleware"
+	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -30,11 +31,18 @@ var (
 	// reauthByUser caps current-password guesses by a signed-in caller (a stolen access
 	// token would otherwise be a password oracle). Only failures count.
 	reauthByUser = accounts.Limit{Name: "reauth", Burst: 5, Every: time.Minute}
-	// resetByEmail is for the address as typed, with or without an account: never more than 3 in an hour.
-	resetByEmail = accounts.Limit{Name: "reset-email", Burst: 2, Every: time.Hour}
-	// mailByUser is the mail one account gets, at most 5 in a day, so that a few accounts cannot use up
-	// what the limit of the whole server leaves for everybody.
-	mailByUser = accounts.Limit{Name: "mail-user", Burst: 3, Every: 12 * time.Hour}
+	// resetByPair is for the address as typed, with or without an account, from one place. By address
+	// alone nothing is refused: anybody could then keep the owner from getting a code.
+	resetByPair = accounts.Limit{Name: "reset-pair", Burst: 2, Every: time.Hour}
+	// mailByUser is the mail one account gets, so that nobody can fill its mailbox. It is loose, because
+	// strangers can use it up; the codes in the mails they caused work for the owner too.
+	mailByUser = accounts.Limit{Name: "mail-user", Burst: 5, Every: 4 * time.Hour}
+	// mailByPlace is what one place can have sent, so that a few cannot use up what the whole server may
+	// send in a day.
+	mailByPlace = accounts.Limit{Name: "mail-place", Burst: 10, Every: 2 * time.Hour}
+	// knownPlace is spent while an account has signed in from a place in the last 30 days. The limits
+	// that strangers elsewhere can use up do not hold there; those of the place itself do.
+	knownPlace = accounts.Limit{Name: "known", Burst: 1, Every: 30 * 24 * time.Hour}
 )
 
 // use is one use of a limit by whoever the parts say. They are stored as a keyed hash: an address or an
@@ -72,6 +80,22 @@ func (h *Handler) take(c *gin.Context, uses ...accounts.Use) bool {
 // giveBack returns uses that turned out not to count. Failing to only makes the limit stricter.
 func (h *Handler) giveBack(ctx context.Context, uses ...accounts.Use) {
 	if err := h.accounts.GiveBack(context.WithoutCancel(ctx), uses...); err != nil {
+		log.Printf("limits: %v", err)
+	}
+}
+
+// known tells whether the account with this address has signed in from where the request comes from.
+// Not being able to tell only makes the limits stricter.
+func (h *Handler) known(c *gin.Context, email string) bool {
+	yes, err := h.accounts.Spent(c.Request.Context(), h.now(), use(knownPlace, middleware.Place(c), accounts.Key(email)))
+	if err != nil {
+		log.Printf("limits: %v", err)
+	}
+	return yes
+}
+
+func (h *Handler) remember(c *gin.Context, u models.User) {
+	if _, err := h.accounts.Take(c.Request.Context(), h.now(), use(knownPlace, middleware.Place(c), accounts.Key(u.Email))); err != nil {
 		log.Printf("limits: %v", err)
 	}
 }

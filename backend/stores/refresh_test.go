@@ -14,7 +14,7 @@ func TestRefreshStoreRotate(t *testing.T) {
 	s := NewRefreshStore(conn)
 	now := time.Now()
 
-	if err := s.Issue("a", uid, now, now.Add(time.Hour)); err != nil {
+	if err := s.Issue("a", "", uid, now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	expect := func(name, jti string, who int64, at time.Time, want accounts.Rotation) {
@@ -31,7 +31,7 @@ func TestRefreshStoreRotate(t *testing.T) {
 	expect("repeat after a reopen", "a", uid, now.Add(5*time.Minute), accounts.RotateReplay)
 	expect("repeat after grace", "a", uid, now.Add(time.Hour), accounts.RotateReuse)
 
-	if err := s.Issue("b", uid, now, now.Add(time.Hour)); err != nil {
+	if err := s.Issue("b", "", uid, now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Revoke("b", other, now); err != nil { // someone else's revoke does nothing
@@ -49,10 +49,10 @@ func TestRefreshStoreIssueDropsExpiredRows(t *testing.T) {
 	uid := mustExec(t, conn, `INSERT INTO users (email, password_hash) VALUES ('r@x.com', 'x')`)
 	s := NewRefreshStore(conn)
 	now := time.Now()
-	if err := s.Issue("old", uid, now.Add(-48*time.Hour), now.Add(-time.Hour)); err != nil {
+	if err := s.Issue("old", "", uid, now.Add(-48*time.Hour), now.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Issue("new", uid, now, now.Add(time.Hour)); err != nil {
+	if err := s.Issue("new", "", uid, now, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	var n int

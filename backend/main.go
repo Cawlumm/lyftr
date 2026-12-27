@@ -19,6 +19,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/controllers"
 	"github.com/Cawlumm/lyftr-backend/db"
+	"github.com/Cawlumm/lyftr-backend/mail"
 	"github.com/Cawlumm/lyftr-backend/oedb"
 	"github.com/Cawlumm/lyftr-backend/routes"
 	"github.com/Cawlumm/lyftr-backend/seed"
@@ -51,6 +52,20 @@ func warnIfUnclaimed() {
 	log.Print("NOTICE: REGISTRATION=first-user and no accounts exist yet — registration is " +
 		"OPEN until the first one is created. If this instance already had an account, its " +
 		"data volume is not mounted: stop it before someone else claims it.")
+}
+
+// warnIfWorkoutsHidden says so when a server that holds people's workouts is started as one for phones
+// only, which has no way to reach them. Nothing is deleted.
+func warnIfWorkoutsHidden() {
+	if !config.C.PhonesOnly {
+		return
+	}
+	var n int
+	if err := db.DB.QueryRow(`SELECT COUNT(*) FROM workouts`).Scan(&n); err != nil || n == 0 {
+		return
+	}
+	log.Printf("WARNING: PHONES_ONLY is on, but this database holds %d workouts. They are kept, and nobody "+
+		"can see them until it is off again.", n)
 }
 
 // subcommands are the non-server entry points on this binary. Dispatched before
@@ -104,11 +119,11 @@ func newServer(addr string, h http.Handler) *http.Server {
 }
 
 // shutdownDrain is how long in-flight requests get to finish after SIGTERM. The compose
-// file's stop_grace_period (30s) must stay above it plus syncStopWait, or the runtime
+// file's stop_grace_period (30s) must stay above it plus the longer of syncStopWait and mail.Timeout, or the runtime
 // SIGKILLs the process before the database is closed and the -wal is left behind.
 const shutdownDrain = 20 * time.Second
 
-// syncStopWait bounds the wait for the catalog sync, and for a mail being sent, to notice
+// syncStopWait bounds the wait for the catalog sync to notice
 // cancellation before the database is closed under them.
 const syncStopWait = 5 * time.Second
 
@@ -174,6 +189,7 @@ func main() {
 
 	db.Connect()
 	warnIfUnclaimed()
+	warnIfWorkoutsHidden()
 	// The demo account's credentials are published, so nothing gets it without asking:
 	// DEMO_MODE is opt-in everywhere, development included. Only the Fly demo (fly.toml)
 	// and a contributor who types DEMO_MODE=true turn it on.
@@ -246,15 +262,16 @@ func main() {
 		defer close(mailDone)
 		h.FinishMail()
 	}()
-	late := time.After(syncStopWait)
-wait:
-	for _, done := range []chan struct{}{syncDone, mailDone} {
-		select {
-		case <-done:
-		case <-late:
-			log.Print("background work did not stop in time, closing the database anyway")
-			break wait
-		}
+	lateSync, lateMail := time.After(syncStopWait), time.After(mail.Timeout)
+	select {
+	case <-syncDone:
+	case <-lateSync:
+		log.Print("the catalog sync did not stop in time, closing the database anyway")
+	}
+	select {
+	case <-mailDone:
+	case <-lateMail:
+		log.Print("a mail was still being sent when the server stopped")
 	}
 	if err := db.DB.Close(); err != nil {
 		log.Printf("closing the database: %v", err)

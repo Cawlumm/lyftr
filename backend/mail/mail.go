@@ -70,8 +70,9 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// timeout is for the whole exchange with the mail server.
-const timeout = 30 * time.Second
+// Timeout is for the whole exchange with the mail server. A server that stops waits this long for the
+// mails being sent (main.go).
+const Timeout = 8 * time.Second
 
 // Sender sends through one mail server.
 type Sender struct {
@@ -94,12 +95,13 @@ func (s *Sender) Send(to, subject, body string) error {
 	if err != nil || rcpt.Address != to {
 		return errors.New("the recipient is not a plain address")
 	}
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(s.c.Host, s.c.Port), timeout)
+	until := time.Now().Add(Timeout)
+	conn, err := (&net.Dialer{Deadline: until}).Dial("tcp", net.JoinHostPort(s.c.Host, s.c.Port))
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+	if err := conn.SetDeadline(until); err != nil {
 		return err
 	}
 	if s.c.Security == TLS {

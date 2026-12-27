@@ -3,6 +3,7 @@ package middleware
 import (
 	"container/list"
 	"math"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
@@ -108,11 +109,24 @@ func Reject(c *gin.Context, wait time.Duration) {
 	utils.Fail(c, utils.CodeRateLimited, nil)
 }
 
-// RateLimitIP limits a route per client address. ClientIP only reads forwarding headers
-// from the trusted proxies configured on the engine, so a caller cannot choose its own key.
+// Place is where a request comes from, for a limit. ClientIP only reads forwarding headers from the
+// trusted proxies configured on the engine, so a caller cannot choose its own. An IPv6 address counts
+// as its /64: one connection is given at least that many, and could use a new one for each request.
+func Place(c *gin.Context) string {
+	ip, err := netip.ParseAddr(c.ClientIP())
+	if err != nil {
+		return c.ClientIP()
+	}
+	if ip = ip.Unmap().WithZone(""); ip.Is4() {
+		return ip.String()
+	}
+	return netip.PrefixFrom(ip, 64).Masked().String()
+}
+
+// RateLimitIP limits a route per place.
 func RateLimitIP(l *Limiter) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if ok, wait := l.Allow(c.ClientIP()); !ok {
+		if ok, wait := l.Allow(Place(c)); !ok {
 			Reject(c, wait)
 			c.Abort()
 			return

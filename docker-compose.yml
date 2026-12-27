@@ -21,6 +21,8 @@ services:
       - PRIVACY_URL=${PRIVACY_URL:-}
       # Phones of one account keep each other in step through this server. Off when unset.
       - PHONE_SYNC=${PHONE_SYNC:-}
+      # Only accounts and sync. Needs REGISTRATION=open or closed. Off when unset.
+      - PHONES_ONLY=${PHONES_ONLY:-}
       # A mail server for password resets. None when unset.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-}

@@ -17,7 +17,7 @@ All configuration lives in a `.env` file at the project root.
 | `INVITE_CODE` | unset | Optional. A code (at least 16 characters) people must enter to create an account. Unset means no code. Only set it on a server you run for other people. |
 | `TERMS_URL`, `PRIVACY_URL` | unset | Optional, both or neither (`http(s)` URLs). When set, sign-up asks people to agree to those pages and stores when they did. |
 | `PHONE_SYNC` | `false` | Lets the phones of one account keep each other in step through this server. No released app uses it yet. After restoring a backup, run `./lyftr-api sync-restored` once. |
-| `PHONES_ONLY` | `false` | Leaves only accounts and sync between phones, for an app that keeps its data on the phone. The website and the normal app do not work with such a server. |
+| `PHONES_ONLY` | `false` | Leaves only accounts and sync between phones, for an app that keeps its data on the phone. The website and the normal app do not work with such a server. Also set `REGISTRATION` to `open` or `closed`: it does not start with `first-user`, the default of the Compose file. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | unset | Optional. Your mail server, so that people can get a code by mail when they forget their password. `SMTP_FROM` is required with `SMTP_HOST`; the port is `587` unless set. See [below](#if-you-forget-your-password). |
 | `SMTP_SECURITY` | `starttls`, or `tls` on port 465 | How the connection to the mail server is protected. `none` is for a relay on your own network and takes no password. |
 | `MAIL_DAILY_LIMIT` | `200` | The most messages the server sends in a day. Half of them can go out at once, the rest spread over the day. |

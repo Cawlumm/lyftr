@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Cawlumm/lyftr-backend/accounts"
+	"github.com/Cawlumm/lyftr-backend/models"
 )
 
 // ResetStore holds the codes that let somebody who lost their password set a new one. It sees only
@@ -14,72 +15,54 @@ type ResetStore struct{ db *sql.DB }
 
 func NewResetStore(db *sql.DB) *ResetStore { return &ResetStore{db: db} }
 
-func readCode(tx *sql.Tx, uid int64) (c accounts.Code, err error) {
-	err = tx.QueryRow(`SELECT code_hash, expires_at, tries, fails, fails_from, locked_until FROM password_resets WHERE user_id = ?`, uid).
-		Scan(&c.Hash, &c.Expires, &c.Tries, &c.Fails, &c.FailsFrom, &c.LockedUntil)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = nil
-	}
-	return c, err
-}
-
-func writeCode(tx *sql.Tx, uid int64, c accounts.Code) error {
-	_, err := tx.Exec(`INSERT OR REPLACE INTO password_resets (user_id, code_hash, expires_at, tries, fails, fails_from, locked_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, uid, c.Hash, c.Expires, c.Tries, c.Fails, c.FailsFrom, c.LockedUntil)
-	return err
-}
-
-// Issue makes hash the account's only code. It reports locked, and changes nothing, while the
-// account takes no codes.
-func (s *ResetStore) Issue(uid int64, hash string, now time.Time) (locked bool, err error) {
-	return inTx(s.db, func(tx *sql.Tx) (bool, error) {
-		c, err := readCode(tx, uid)
-		if err != nil || c.Renew(hash, now) {
-			return err == nil, err
+// Issue adds a code beside those the account has. ErrNone if there is no such account.
+func (s *ResetStore) Issue(uid int64, hash string, now time.Time) error {
+	return inTxDo(s.db, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM reset_codes WHERE expires_at <= ?`, now.Unix()); err != nil {
+			return err
 		}
-		return false, writeCode(tx, uid, c)
+		return stored(tx.Exec(`INSERT INTO reset_codes (user_id, code_hash, expires_at) SELECT id, ?, ? FROM users WHERE id = ?`,
+			hash, now.Add(accounts.CodeLife).Unix(), uid))
 	})
 }
 
-// Try spends one try and answers with the hash to compare with.
-func (s *ResetStore) Try(uid int64, now time.Time) (hash string, err error) {
-	return inTx(s.db, func(tx *sql.Tx) (string, error) {
-		c, err := readCode(tx, uid)
-		if err != nil {
-			return "", err
-		}
-		hash, err := c.Try(now)
-		if err != nil {
-			return "", err
-		}
-		return hash, writeCode(tx, uid, c)
-	})
+// Works tells whether the account has this code and it has not run out.
+func (s *ResetStore) Works(uid int64, hash string, now time.Time) (ok bool, err error) {
+	err = s.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM reset_codes WHERE user_id = ? AND code_hash = ? AND expires_at > ?)`,
+		uid, hash, now.Unix()).Scan(&ok)
+	return ok, err
 }
 
-// Complete sets the new password for a code that was right, and ends every session as ChangePassword
-// does. The code goes with it, so it works once. ErrNoReset if the code was used or replaced, or the
-// password changed, since Try.
-func (s *ResetStore) Complete(uid int64, codeHash, oldHash, newHash string) error {
+// Complete sets the new password for a code that works, and ends every session as ChangePassword
+// does. All codes go with it. ErrNoReset if the code no longer works, or the address or the password
+// is no longer the one in u.
+func (s *ResetStore) Complete(u models.User, code, newHash string, now time.Time) error {
 	if newHash == "" {
 		return accounts.ErrEmptyHash
 	}
 	return inTxDo(s.db, func(tx *sql.Tx) error {
-		for _, q := range []struct {
-			sql  string
-			args []any
-		}{
-			{`DELETE FROM password_resets WHERE user_id = ? AND code_hash = ?`, []any{uid, codeHash}},
-			{`UPDATE users SET password_hash = ?, token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP
-			  WHERE id = ? AND password_hash = ?`, []any{newHash, uid, oldHash}},
-		} {
-			res, err := tx.Exec(q.sql, q.args...)
-			if err != nil {
-				return err
-			}
-			if n, err := res.RowsAffected(); err != nil || n == 0 {
-				return errors.Join(err, accounts.ErrNoReset)
-			}
+		err := stored(tx.Exec(`UPDATE users SET password_hash = ?, token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP
+			WHERE id = ? AND password_hash = ? AND email = ?
+			  AND EXISTS (SELECT 1 FROM reset_codes WHERE user_id = users.id AND code_hash = ? AND expires_at > ?)`,
+			newHash, u.ID, u.Password, u.Email, code, now.Unix()))
+		if errors.Is(err, accounts.ErrNone) {
+			return accounts.ErrNoReset
 		}
-		return nil
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(`DELETE FROM reset_codes WHERE user_id = ?`, u.ID)
+		return err
 	})
+}
+
+// stored is ErrNone for a write that found no account to write for.
+func stored(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	return accounts.ErrNone
 }

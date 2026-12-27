@@ -3,6 +3,8 @@ package accounts_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"math/rand/v2"
 	"path/filepath"
 	"sync"
@@ -124,9 +126,54 @@ func TestAccounts(t *testing.T) {
 		}
 		_, err = st.ByEmail(ctx, "moved@example.com")
 		is(t, "after delete", err, accounts.ErrNone)
-		if again := create(t, st, "moved@example.com"); again.ID == u.ID || again.TokenVersion != 1 {
+		again := create(t, st, "moved@example.com")
+		if again.ID == u.ID || again.TokenVersion != 1 {
 			t.Fatalf("a new account got the old one's id: %+v", again)
 		}
+		// Nor when the one that goes is the newest.
+		if err := st.Delete(ctx, again.ID); err != nil {
+			t.Fatal(err)
+		}
+		if next := create(t, st, "moved@example.com"); next.ID == again.ID {
+			t.Fatalf("a new account got the newest one's id: %+v", next)
+		}
+	})
+}
+
+// A request may still be on its way when its account is deleted, here or on another server.
+func TestNothingIsStoredForAnAccountThatIsGone(t *testing.T) {
+	eachStore(t, func(t *testing.T, st accounts.Store) {
+		now := time.Now()
+		u := create(t, st, "a@example.com")
+		if err := errors.Join(st.KeepSession(ctx, "old", "", u.ID, now, now.Add(time.Hour)), st.KeepCode(ctx, u.ID, "code", now)); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.Delete(ctx, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		is(t, "a session", st.KeepSession(ctx, "new", "", u.ID, now, now.Add(time.Hour)), accounts.ErrNone)
+		is(t, "a successor", st.KeepSession(ctx, "next", "old", u.ID, now, now.Add(time.Hour)), accounts.ErrNone)
+		for _, jti := range []string{"old", "new", "next"} {
+			if r, err := st.Rotate(ctx, jti, u.ID, now); err != nil || r != accounts.RotateUnknown {
+				t.Fatalf("rotate %s = %v %v", jti, r, err)
+			}
+		}
+		is(t, "a code", st.KeepCode(ctx, u.ID, "late", now), accounts.ErrNone)
+		for _, code := range []string{"code", "late"} {
+			if ok, err := st.HasCode(ctx, u.ID, code, now); ok || err != nil {
+				t.Fatal(code, ok, err)
+			}
+			is(t, "using "+code, st.UseCode(ctx, u, code, "new", now), accounts.ErrNoReset)
+		}
+		_, err := st.SetPassword(ctx, u.ID, "hash", "new")
+		is(t, "a password", err, accounts.ErrPasswordChanged)
+		_, err = st.SetEmail(ctx, u.ID, "hash", "b@example.com")
+		is(t, "an address", err, accounts.ErrPasswordChanged)
+		if err := errors.Join(st.Revoke(ctx, "old", u.ID, now), st.EndSessions(ctx, u.ID)); err != nil {
+			t.Fatal(err)
+		}
+		_, err = st.ByID(ctx, u.ID)
+		is(t, "afterwards", err, accounts.ErrNone)
 	})
 }
 
@@ -140,50 +187,98 @@ func TestSessions(t *testing.T) {
 				t.Fatalf("rotate %s = %v %v, want %v", jti, got, err, want)
 			}
 		}
-		for _, jti := range []string{"one", "two"} {
-			if err := st.KeepSession(ctx, jti, a, now, now.Add(30*24*time.Hour)); err != nil {
+		keep := func(jti, after string) {
+			t.Helper()
+			if err := st.KeepSession(ctx, jti, after, a, now, now.Add(30*24*time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 		}
+		revoke := func(jti string, id int64) {
+			t.Helper()
+			if err := st.Revoke(ctx, jti, id, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keep("one", "")
+		keep("two", "")
 		rotate("none", a, now, accounts.RotateUnknown)
 		rotate("one", b, now, accounts.RotateUnknown)
 		rotate("one", a, now, accounts.RotateOK)
 		rotate("one", a, now.Add(accounts.RefreshGrace-time.Minute), accounts.RotateReplay)
 		rotate("one", a, now.Add(accounts.RefreshGrace+time.Minute), accounts.RotateReuse)
-		if err := errors.Join(st.Revoke(ctx, "two", b, now), st.Revoke(ctx, "none", a, now)); err != nil {
-			t.Fatal(err)
-		}
+		revoke("two", b)
+		revoke("none", a)
 		rotate("two", a, now, accounts.RotateOK)
-		if err := errors.Join(st.Revoke(ctx, "two", a, now), st.Revoke(ctx, "two", a, now)); err != nil {
-			t.Fatal(err)
-		}
+		revoke("two", a)
+		revoke("two", a)
 		rotate("two", a, now, accounts.RotateRevoked)
+
+		// Whichever token of a session is revoked, all of it ends, and nothing else.
+		for _, end := range []string{"first", "second", "third"} {
+			keep(end+"-other", "")
+			for i, jti := range []string{"first", "second", "third"} {
+				keep(end+jti, []string{"", end + "first", end + "second"}[i])
+			}
+			rotate(end+"first", a, now, accounts.RotateOK)
+			revoke(end+end, a)
+			for _, jti := range []string{"first", "second", "third"} {
+				rotate(end+jti, a, now, accounts.RotateRevoked)
+			}
+			// A refresh that was answered while the person signed out.
+			keep(end+"late", end+"third")
+			rotate(end+"late", a, now, accounts.RotateRevoked)
+			rotate(end+"-other", a, now, accounts.RotateOK)
+		}
 	})
 }
 
 func TestCodes(t *testing.T) {
 	eachStore(t, func(t *testing.T, st accounts.Store) {
-		id := create(t, st, "a@example.com").ID
+		u, b := create(t, st, "a@example.com"), create(t, st, "b@example.com")
 		now := time.Now()
-		_, err := st.TryCode(ctx, id, now)
-		is(t, "without a code", err, accounts.ErrNoReset)
-		if locked, err := st.KeepCode(ctx, id, "code", now); locked || err != nil {
-			t.Fatal(locked, err)
+		works := func(id int64, code string, at time.Time, want bool) {
+			t.Helper()
+			if ok, err := st.HasCode(ctx, id, code, at); err != nil || ok != want {
+				t.Fatalf("%s works = %v %v, want %v", code, ok, err, want)
+			}
 		}
-		_, err = st.TryCode(ctx, id, now.Add(accounts.CodeLife))
-		is(t, "when it ran out", err, accounts.ErrNoReset)
-		if got, err := st.TryCode(ctx, id, now); err != nil || got != "code" {
-			t.Fatal(got, err)
+		works(u.ID, "", now, false)
+		works(u.ID, "first", now, false)
+		// Later ones do not take the earlier away, and wrong ones take nothing away.
+		for i, code := range []string{"first", "second", "third"} {
+			if err := st.KeepCode(ctx, u.ID, code, now.Add(time.Duration(i)*time.Minute)); err != nil {
+				t.Fatal(err)
+			}
 		}
-		is(t, "another code", st.UseCode(ctx, id, "other", "hash", "new"), accounts.ErrNoReset)
-		is(t, "another password", st.UseCode(ctx, id, "code", "other", "new"), accounts.ErrNoReset)
-		is(t, "an empty hash", st.UseCode(ctx, id, "code", "hash", ""), accounts.ErrEmptyHash)
-		version(t, st, id, 1)
-		if err := st.UseCode(ctx, id, "code", "hash", "new"); err != nil {
+		for range 30 {
+			works(u.ID, "wrong", now, false)
+		}
+		late := now.Add(2 * time.Minute)
+		for _, code := range []string{"first", "second", "third"} {
+			works(u.ID, code, late, true)
+			works(b.ID, code, late, false)
+		}
+		works(u.ID, "first", now.Add(accounts.CodeLife), false)
+		works(u.ID, "third", now.Add(accounts.CodeLife), true)
+
+		moved, changed := u, u
+		moved.Email, changed.Password = "old@example.com", "other"
+		is(t, "a wrong code", st.UseCode(ctx, u, "wrong", "new", late), accounts.ErrNoReset)
+		is(t, "one that ran out", st.UseCode(ctx, u, "first", "new", now.Add(accounts.CodeLife)), accounts.ErrNoReset)
+		is(t, "another account's", st.UseCode(ctx, b, "first", "new", late), accounts.ErrNoReset)
+		is(t, "another address", st.UseCode(ctx, moved, "first", "new", late), accounts.ErrNoReset)
+		is(t, "another password", st.UseCode(ctx, changed, "first", "new", late), accounts.ErrNoReset)
+		is(t, "an empty hash", st.UseCode(ctx, u, "first", "", late), accounts.ErrEmptyHash)
+		version(t, st, u.ID, 1)
+		if err := st.UseCode(ctx, u, "first", "new", late); err != nil {
 			t.Fatalf("after refusals that must change nothing: %v", err)
 		}
-		version(t, st, id, 2)
-		is(t, "twice", st.UseCode(ctx, id, "code", "new", "newer"), accounts.ErrNoReset)
+		version(t, st, u.ID, 2)
+		u.Password = "new"
+		for _, code := range []string{"first", "second", "third"} {
+			works(u.ID, code, late, false)
+			is(t, code+" afterwards", st.UseCode(ctx, u, code, "newer", late), accounts.ErrNoReset)
+		}
 	})
 }
 
@@ -212,17 +307,17 @@ func TestAtOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.KeepSession(ctx, "jti", u.ID, now, now.Add(time.Hour)); err != nil {
+		if err := st.KeepSession(ctx, "jti", "", u.ID, now, now.Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		if n := count(func() bool { r, err := st.Rotate(ctx, "jti", u.ID, now); return err == nil && r == accounts.RotateOK }); n != 1 {
 			t.Errorf("a token was spent %d times", n)
 		}
-		if _, err := st.KeepCode(ctx, u.ID, "code", now); err != nil {
+		if err := st.KeepCode(ctx, u.ID, "code", now); err != nil {
 			t.Fatal(err)
 		}
-		if n := count(func() bool { _, err := st.TryCode(ctx, u.ID, now); return err == nil }); n != 5 {
-			t.Errorf("a code took %d tries", n)
+		if n := count(func() bool { return st.UseCode(ctx, u, "code", "hash", now) == nil }); n != 1 {
+			t.Errorf("a code worked %d times", n)
 		}
 		l := accounts.Use{Limit: accounts.Limit{Name: "l", Burst: 7, Every: time.Hour}, By: "a"}
 		if n := count(func() bool { w, err := st.Take(ctx, now, l); return err == nil && w == 0 }); n != 7 {
@@ -230,6 +325,76 @@ func TestAtOnce(t *testing.T) {
 		}
 		if n := count(func() bool { _, err := st.SetPassword(ctx, u.ID, "hash", "new"); return err == nil }); n != 1 {
 			t.Errorf("%d changes against one hash", n)
+		}
+
+		// Two that raise the version: neither may be lost, or sessions one of them ended go on.
+		before, err := st.Version(ctx, u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := count(func() bool { return st.EndSessions(ctx, u.ID) == nil }); n != many {
+			t.Fatal(n)
+		}
+		version(t, st, u.ID, before+many)
+		if n := count(func() bool {
+			_, err := st.SetPassword(ctx, u.ID, "new", "newer")
+			return errors.Join(err, st.EndSessions(ctx, u.ID)) == nil
+		}); n != 1 {
+			t.Errorf("%d changes against one hash", n)
+		}
+		version(t, st, u.ID, before+2*many+1)
+
+		// One address, wanted by a new account and by one that moves.
+		var got atomic.Int32
+		var wg sync.WaitGroup
+		for i := range many {
+			wg.Go(func() {
+				var err error
+				if i%2 == 0 {
+					_, err = st.Create(ctx, "wanted@example.com", "hash", nil)
+				} else if u, e := st.Create(ctx, fmt.Sprintf("mover%d@example.com", i), "hash", nil); e != nil {
+					t.Error(e)
+				} else {
+					_, err = st.SetEmail(ctx, u.ID, "hash", "Wanted@example.com")
+				}
+				if err == nil {
+					got.Add(1)
+				} else if !errors.Is(err, accounts.ErrEmailTaken) {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		if got.Load() != 1 {
+			t.Errorf("%d accounts got one address", got.Load())
+		}
+
+		// A session is ended while it is being renewed: no token of it may work afterwards.
+		for i := range many {
+			old, next := fmt.Sprint("old", i), fmt.Sprint("next", i)
+			if err := st.KeepSession(ctx, old, "", u.ID, now, now.Add(time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+			wg.Go(func() {
+				if r, err := st.Rotate(ctx, old, u.ID, now); err != nil {
+					t.Error(err)
+				} else if r == accounts.RotateOK {
+					if err := st.KeepSession(ctx, next, old, u.ID, now, now.Add(time.Hour)); err != nil {
+						t.Error(err)
+					}
+				}
+			})
+			wg.Go(func() {
+				if err := st.Revoke(ctx, old, u.ID, now); err != nil {
+					t.Error(err)
+				}
+			})
+			wg.Wait()
+			for _, jti := range []string{old, next} {
+				if r, err := st.Rotate(ctx, jti, u.ID, now); err != nil || (r != accounts.RotateRevoked && r != accounts.RotateUnknown) {
+					t.Fatalf("%s after the session ended: %v %v", jti, r, err)
+				}
+			}
 		}
 	})
 }
@@ -246,8 +411,20 @@ func TestLimits(t *testing.T) {
 				t.Fatalf("take = %v %v, want %v", wait, err, want)
 			}
 		}
+		spent := func(at time.Time, u accounts.Use, want bool) {
+			t.Helper()
+			for range 3 { // looking spends nothing
+				if got, err := st.Spent(ctx, at, u); err != nil || got != want {
+					t.Fatalf("spent = %v %v, want %v", got, err, want)
+				}
+			}
+		}
+		spent(now, a, false)
 		take(now, 0, a, all)
+		spent(now, a, false)
 		take(now, 0, a, all)
+		spent(now, a, true)
+		spent(now.Add(time.Minute), a, false)
 		take(now, time.Minute, all, a) // a has none left, so the one of all is not spent
 		take(now, 0, b, all)
 		take(now, time.Hour, b, all)
@@ -266,6 +443,10 @@ func TestLimits(t *testing.T) {
 		if err := st.GiveBack(ctx, accounts.Use{Limit: small, By: "nobody"}); err != nil {
 			t.Fatal(err)
 		}
+		// Spent by a server whose clock was a year ahead: nobody waits a year.
+		c := accounts.Use{Limit: small, By: "c"}
+		take(now.Add(365*24*time.Hour), 0, c)
+		take(now, time.Minute, c)
 	})
 }
 
@@ -274,17 +455,18 @@ type memory struct {
 	mu       sync.Mutex
 	users    map[int64]models.User
 	sessions map[string]*memorySession
-	codes    map[int64]accounts.Code
+	codes    map[int64]map[string]time.Time
 	limits   map[string]time.Time
 }
 
 type memorySession struct {
 	accounts.Session
-	id int64
+	id    int64
+	first string // the token its session began with
 }
 
 func newMemory() *memory {
-	return &memory{users: map[int64]models.User{}, sessions: map[string]*memorySession{}, codes: map[int64]accounts.Code{}, limits: map[string]time.Time{}}
+	return &memory{users: map[int64]models.User{}, sessions: map[string]*memorySession{}, codes: map[int64]map[string]time.Time{}, limits: map[string]time.Time{}}
 }
 
 func (m *memory) find(email string) (models.User, bool) {
@@ -386,13 +568,21 @@ func (m *memory) Delete(_ context.Context, id int64) error {
 	defer m.mu.Unlock()
 	delete(m.users, id)
 	delete(m.codes, id)
+	maps.DeleteFunc(m.sessions, func(_ string, s *memorySession) bool { return s.id == id })
 	return nil
 }
 
-func (m *memory) KeepSession(_ context.Context, jti string, id int64, _, _ time.Time) error {
+func (m *memory) KeepSession(_ context.Context, jti, after string, id int64, _, _ time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.sessions[jti] = &memorySession{id: id}
+	if _, ok := m.users[id]; !ok {
+		return accounts.ErrNone
+	}
+	s := &memorySession{id: id, first: jti}
+	if before := m.sessions[after]; before != nil && before.id == id {
+		s.first, s.Revoked = before.first, before.Revoked
+	}
+	m.sessions[jti] = s
 	return nil
 }
 
@@ -408,43 +598,56 @@ func (m *memory) Rotate(_ context.Context, jti string, id int64, now time.Time) 
 func (m *memory) Revoke(_ context.Context, jti string, id int64, now time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if s := m.sessions[jti]; s != nil && s.id == id {
-		s.Revoked = now
+	if ended := m.sessions[jti]; ended != nil && ended.id == id {
+		for _, s := range m.sessions {
+			if s.first == ended.first {
+				s.Revoked = now
+			}
+		}
 	}
 	return nil
 }
 
-func (m *memory) KeepCode(_ context.Context, id int64, hash string, now time.Time) (bool, error) {
+func (m *memory) KeepCode(_ context.Context, id int64, hash string, now time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c := m.codes[id]
-	locked := c.Renew(hash, now)
-	m.codes[id] = c
-	return locked, nil
-}
-
-func (m *memory) TryCode(_ context.Context, id int64, now time.Time) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	c := m.codes[id]
-	hash, err := c.Try(now)
-	m.codes[id] = c
-	return hash, err
-}
-
-func (m *memory) UseCode(_ context.Context, id int64, code, was, hash string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if hash != "" && m.codes[id].Hash != code {
-		return accounts.ErrNoReset
+	if _, ok := m.users[id]; !ok {
+		return accounts.ErrNone
 	}
-	if _, err := m.set(id, was, hash); errors.Is(err, accounts.ErrPasswordChanged) {
-		return accounts.ErrNoReset
-	} else if err != nil {
-		return err
+	if m.codes[id] == nil {
+		m.codes[id] = map[string]time.Time{}
 	}
-	delete(m.codes, id)
+	m.codes[id][hash] = now.Add(accounts.CodeLife)
 	return nil
+}
+
+func (m *memory) HasCode(_ context.Context, id int64, hash string, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.codes[id][hash].After(now), nil
+}
+
+func (m *memory) UseCode(_ context.Context, u models.User, code, hash string, now time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if hash == "" {
+		return accounts.ErrEmptyHash
+	}
+	if !m.codes[u.ID][code].After(now) || m.users[u.ID].Email != u.Email {
+		return accounts.ErrNoReset
+	}
+	if _, err := m.set(u.ID, u.Password, hash); err != nil {
+		return accounts.ErrNoReset
+	}
+	delete(m.codes, u.ID)
+	return nil
+}
+
+func (m *memory) Spent(_ context.Context, now time.Time, use accounts.Use) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, wait := use.Take(m.limits[use.Row()], now)
+	return wait > 0, nil
 }
 
 func (m *memory) Take(_ context.Context, now time.Time, uses ...accounts.Use) (time.Duration, error) {

@@ -96,8 +96,8 @@ func (s *AccountStore) EndSessions(_ context.Context, id int64) error {
 
 func (s *AccountStore) Delete(_ context.Context, id int64) error { return s.users.Delete(id) }
 
-func (s *AccountStore) KeepSession(_ context.Context, jti string, id int64, now, expires time.Time) error {
-	return s.fresh.Issue(jti, id, now, expires)
+func (s *AccountStore) KeepSession(_ context.Context, jti, after string, id int64, now, expires time.Time) error {
+	return s.fresh.Issue(jti, after, id, now, expires)
 }
 
 func (s *AccountStore) Rotate(_ context.Context, jti string, id int64, now time.Time) (accounts.Rotation, error) {
@@ -108,16 +108,26 @@ func (s *AccountStore) Revoke(_ context.Context, jti string, id int64, now time.
 	return s.fresh.Revoke(jti, id, now)
 }
 
-func (s *AccountStore) KeepCode(_ context.Context, id int64, hash string, now time.Time) (bool, error) {
+func (s *AccountStore) KeepCode(_ context.Context, id int64, hash string, now time.Time) error {
 	return s.reset.Issue(id, hash, now)
 }
 
-func (s *AccountStore) TryCode(_ context.Context, id int64, now time.Time) (string, error) {
-	return s.reset.Try(id, now)
+func (s *AccountStore) HasCode(_ context.Context, id int64, hash string, now time.Time) (bool, error) {
+	return s.reset.Works(id, hash, now)
 }
 
-func (s *AccountStore) UseCode(_ context.Context, id int64, code, was, hash string) error {
-	return s.reset.Complete(id, code, was, hash)
+func (s *AccountStore) UseCode(_ context.Context, u models.User, code, hash string, now time.Time) error {
+	return s.reset.Complete(u, code, hash, now)
+}
+
+func (s *AccountStore) Spent(_ context.Context, now time.Time, use accounts.Use) (bool, error) {
+	var ms int64
+	err := s.db.QueryRow(`SELECT whole_at FROM limits WHERE name = ?`, use.Row()).Scan(&ms)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	_, wait := use.Take(time.UnixMilli(ms), now)
+	return wait > 0, nil
 }
 
 func (s *AccountStore) Take(_ context.Context, now time.Time, uses ...accounts.Use) (time.Duration, error) {

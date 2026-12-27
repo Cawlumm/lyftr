@@ -2,12 +2,11 @@ package controllers
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"log"
-	"math/big"
+	"net"
 	"net/textproto"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/Cawlumm/lyftr-backend/accounts"
 	"github.com/Cawlumm/lyftr-backend/config"
 	"github.com/Cawlumm/lyftr-backend/mail"
+	"github.com/Cawlumm/lyftr-backend/middleware"
 	"github.com/Cawlumm/lyftr-backend/models"
 	"github.com/Cawlumm/lyftr-backend/utils"
 	"github.com/gin-gonic/gin"
@@ -70,19 +70,18 @@ func (h *Handler) ForgotPassword(c *gin.Context) {
 		utils.ValidationError(c, err)
 		return
 	}
-	if !h.take(c, use(resetByEmail, accounts.Key(req.Email))) {
+	place := middleware.Place(c)
+	if !h.take(c, use(resetByPair, place, accounts.Key(req.Email))) {
 		return
 	}
-	ctx := c.Request.Context()
+	ctx, known := context.WithoutCancel(c.Request.Context()), h.known(c, req.Email)
 	h.reset.sending.Go(func() {
-		if err := h.sendCode(context.WithoutCancel(ctx), req.Email); err != nil {
+		if err := h.sendCode(ctx, req.Email, place, known); err != nil {
 			log.Printf("password reset mail: %v", err)
 		}
 	})
-	select {
-	case <-time.After(h.reset.wait):
-	case <-ctx.Done():
-	}
+	// Also when the caller has hung up: the request is what keeps the server awake for the mail.
+	time.Sleep(h.reset.wait)
 	utils.OK(c, gin.H{"requested": true})
 }
 
@@ -129,7 +128,8 @@ func (h *Handler) ResetPassword(c *gin.Context) {
 	utils.OK(c, gin.H{"reset": true})
 }
 
-// completeReset answers ErrNoReset for every reason a code is refused.
+// completeReset answers ErrNoReset for every reason a code is refused. A database that fails while the
+// code is looked up is one of them: only an address with an account gets that far.
 func (h *Handler) completeReset(ctx context.Context, req models.ResetPasswordRequest) error {
 	user, err := h.accounts.ByEmail(ctx, req.Email)
 	if errors.Is(err, accounts.ErrNone) || (err == nil && isDemoAccount(user.Email)) {
@@ -138,29 +138,46 @@ func (h *Handler) completeReset(ctx context.Context, req models.ResetPasswordReq
 	if err != nil {
 		return err
 	}
-	stored, err := h.accounts.TryCode(ctx, user.ID, h.now())
-	if err != nil {
-		return err
-	}
-	given := resetHash(user, strings.ReplaceAll(req.Code, " ", ""))
-	if !hmac.Equal([]byte(stored), []byte(given)) {
+	code := resetHash(user, readCode(req.Code))
+	if ok, err := h.accounts.HasCode(ctx, user.ID, code, h.now()); err != nil {
+		log.Printf("password reset for user %d: %v", user.ID, err)
+		return accounts.ErrNoReset
+	} else if !ok {
 		return accounts.ErrNoReset
 	}
 	hash, err := utils.HashPassword(req.NewPassword)
 	if err != nil {
 		return err
 	}
-	return h.accounts.UseCode(ctx, user.ID, stored, user.Password, hash)
+	return h.accounts.UseCode(ctx, user, code, hash, h.now())
 }
 
-// resetHash is what is stored of a code. It is keyed, because a million codes are soon tried against
-// a copied database. It also holds the address and the password it was made for: when either changes,
+// resetHash is what is stored of a code. It is keyed, so that a copied database is of no use to
+// find one. It also holds the address and the password it was made for: when either changes,
 // also by another way than this, the code is void.
 func resetHash(u models.User, code string) string {
 	return keyed("password reset", strconv.FormatInt(u.ID, 10), u.Email, u.Password, code)
 }
 
-func (h *Handler) sendCode(ctx context.Context, email string) error {
+// codeLetters leaves out I, L, O and U, which are misread. A code is ten of these 32: 50 bits.
+const codeLetters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+func newCode() string {
+	b := make([]byte, 10)
+	_, _ = rand.Read(b) // does not fail
+	for i := range b {
+		b[i] = codeLetters[b[i]%32]
+	}
+	return string(b)
+}
+
+// readCode is a code as a person may type it: in small letters, with or without the dash.
+func readCode(typed string) string {
+	return strings.NewReplacer(" ", "", "-", "", "O", "0", "I", "1", "L", "1").Replace(strings.ToUpper(typed))
+}
+
+// sendCode mails a code to the account with this address. known means that it has signed in from place.
+func (h *Handler) sendCode(ctx context.Context, email, place string, known bool) error {
 	user, err := h.accounts.ByEmail(ctx, email)
 	if errors.Is(err, accounts.ErrNone) || (err == nil && isDemoAccount(user.Email)) {
 		return nil
@@ -169,42 +186,49 @@ func (h *Handler) sendCode(ctx context.Context, email string) error {
 		return err
 	}
 	now := h.now()
-	wait, err := h.accounts.Take(ctx, now, use(mailByUser, strconv.FormatInt(user.ID, 10)), accounts.Use{Limit: h.reset.daily})
-	if err != nil {
+	byPlace, byUser, daily := use(mailByPlace, place), use(mailByUser, strconv.FormatInt(user.ID, 10)), accounts.Use{Limit: h.reset.daily}
+	uses := []accounts.Use{byPlace}
+	if !known {
+		uses = append(uses, byUser)
+	}
+	if wait, err := h.accounts.Take(ctx, now, uses...); err != nil {
+		return err
+	} else if wait > 0 {
+		return fmt.Errorf("not sent to user %d: they, or the place that asked, had as many as one may", user.ID)
+	}
+	if wait, err := h.accounts.Take(ctx, now, daily); err != nil {
+		return err
+	} else if wait > 0 {
+		h.giveBack(ctx, uses...)
+		return fmt.Errorf("WARNING: MAIL_DAILY_LIMIT is reached, NOBODY gets a code for the next %s. Not sent to user %d", wait.Round(time.Minute), user.ID)
+	}
+	code := newCode()
+	if err := h.accounts.KeepCode(ctx, user.ID, resetHash(user, code), now); err != nil {
 		return err
 	}
-	if wait > 0 {
-		return fmt.Errorf("not sent to user %d: they had 5 today, or MAIL_DAILY_LIMIT is reached", user.ID)
-	}
-	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
-	if err != nil {
-		return err
-	}
-	code := fmt.Sprintf("%06d", n)
-	locked, err := h.accounts.KeepCode(ctx, user.ID, resetHash(user, code), now)
-	if err != nil {
-		return err
-	}
-	body := "Your code is " + code + ". It works for " + strconv.Itoa(int(accounts.CodeLife.Minutes())) + ` minutes.
+	body := "Your code is " + code[:5] + "-" + code[5:] + ". It works for " + strconv.Itoa(int(accounts.CodeLife.Minutes())) + ` minutes.
 
 Enter it in the app together with a new password. Every device that is signed in will be signed out.
 
 If you did not ask for this, do nothing: your password is unchanged. Never give the code to anybody.
 `
-	if locked {
-		body = `Somebody asked for a code to set a new password for your account. We did not make one, because too many wrong codes were entered.
-
-If it was you, wait an hour and ask again. If it was not, do nothing: your password is unchanged.
-`
-	}
 	// To the address as stored, never as typed.
-	if err := h.reset.mailer.Send(user.Email, "Set a new Lyftr password", body); err != nil {
-		// A mail server's sentence often repeats the address, which does not belong in the log.
-		var answer *textproto.Error
-		if errors.As(err, &answer) {
-			return fmt.Errorf("to user %d: the mail server answered %d", user.ID, answer.Code)
-		}
-		return fmt.Errorf("to user %d: %w", user.ID, err)
+	err = h.reset.mailer.Send(user.Email, "Set a new Lyftr password", body)
+	if err == nil {
+		return nil
 	}
-	return nil
+	// A mail that surely did not go out does not count, or a mail server that was down for a while would
+	// cost people their code for the rest of the day. After any other failure it may have. The place's
+	// use stays spent, as its request does: that it was answered must not tell anything.
+	var answer *textproto.Error
+	var network *net.OpError
+	refused := errors.As(err, &answer)
+	if refused || (errors.As(err, &network) && network.Op == "dial") {
+		h.giveBack(ctx, append(uses[1:], daily)...)
+	}
+	if refused {
+		// A mail server's sentence often repeats the address, which does not belong in the log.
+		return fmt.Errorf("to user %d: the mail server answered %d", user.ID, answer.Code)
+	}
+	return fmt.Errorf("to user %d: %w", user.ID, err)
 }

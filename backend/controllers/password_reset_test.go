@@ -1,10 +1,14 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/textproto"
+	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,11 +40,11 @@ func (p *postbox) Send(to, subject, body string) error {
 	return nil
 }
 
-var sixDigits = regexp.MustCompile(`\b\d{6}\b`)
+var codeInMail = regexp.MustCompile(`\b[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}\b`)
 
 // code is the one in the newest mail, "" if that has none.
 func (p *postbox) code() string {
-	return sixDigits.FindString(p.sent[len(p.sent)-1].body)
+	return codeInMail.FindString(p.sent[len(p.sent)-1].body)
 }
 
 func setupReset(t *testing.T) *postbox {
@@ -60,12 +64,20 @@ func setupReset(t *testing.T) *postbox {
 	return box
 }
 
+const home, elsewhere = "192.0.2.1", "198.51.100."
+
 // ask sends the request at a moment and waits for the mail.
 func ask(t *testing.T, email string, now time.Time) (int, string) {
+	t.Helper()
+	return askFrom(t, home, email, now)
+}
+
+func askFrom(t *testing.T, ip, email string, now time.Time) (int, string) {
 	t.Helper()
 	th.now = func() time.Time { return now }
 	defer func() { th.now = time.Now }()
 	c, w := newContext(0, "POST", "/x", map[string]string{"email": email})
+	c.Request.RemoteAddr = net.JoinHostPort(ip, "1234")
 	th.ForgotPassword(c)
 	th.FinishMail()
 	return w.Code, w.Body.String()
@@ -86,12 +98,7 @@ func passwordIs(t *testing.T, want string) bool {
 	return utils.CheckPassword(want, u.Password)
 }
 
-func wrong(code string) string {
-	if code == "000000" {
-		return "000001"
-	}
-	return "000000"
-}
+const wrongCode = "00000-00000"
 
 func TestResetByMail(t *testing.T) {
 	box := setupReset(t)
@@ -102,10 +109,10 @@ func TestResetByMail(t *testing.T) {
 		t.Fatalf("sent %+v", box.sent)
 	}
 	var stored string
-	if err := db.DB.QueryRow(`SELECT code_hash FROM password_resets WHERE user_id = 7`).Scan(&stored); err != nil || strings.Contains(stored, box.code()) || len(stored) != 64 {
+	if err := db.DB.QueryRow(`SELECT code_hash FROM reset_codes WHERE user_id = 7`).Scan(&stored); err != nil || strings.Contains(stored, box.code()[:5]) || len(stored) != 64 {
 		t.Fatalf("stored %q %v", stored, err)
 	}
-	if code, body := reset("person@example.com", " "+box.code()[:3]+" "+box.code()[3:], "new password"); code != 200 || strings.Contains(body, "token") {
+	if code, body := reset("person@example.com", " "+strings.ToLower(strings.ReplaceAll(box.code(), "-", " "))+" ", "new password"); code != 200 || strings.Contains(body, "token") {
 		t.Fatal(code, body)
 	}
 	if !passwordIs(t, "new password") {
@@ -132,11 +139,11 @@ func TestNoAnswerTellsWhetherAnAddressHasAnAccount(t *testing.T) {
 	if len(box.sent) != 2 {
 		t.Fatalf("%d mails, want 2 and none to an address without an account", len(box.sent))
 	}
-	for n := range 12 { // through the five tries of a code and on
+	for n := range 8 {
 		start := time.Now()
-		c1, b1 := reset("person@example.com", wrong(box.code()), "new password")
+		c1, b1 := reset("person@example.com", wrongCode, "new password")
 		mid := time.Now()
-		c2, b2 := reset("nobody@example.com", "000000", "new password")
+		c2, b2 := reset("nobody@example.com", wrongCode, "new password")
 		if c1 != 400 || c1 != c2 || b1 != b2 {
 			t.Fatalf("try %d: %d %s, without an account %d %s", n, c1, b1, c2, b2)
 		}
@@ -153,80 +160,133 @@ func TestACodeRunsOut(t *testing.T) {
 		t.Fatal("a code of 16 minutes ago worked")
 	}
 	ask(t, "person@example.com", time.Now())
-	first := box.code()
-	ask(t, "person@example.com", time.Now())
-	if first != box.code() {
-		if code, _ := reset("person@example.com", first, "new password"); code != 400 {
-			t.Fatal("an older code worked beside the newest")
-		}
-	}
 	if code, body := reset("person@example.com", box.code(), "new password"); code != 200 {
 		t.Fatal(code, body)
 	}
 }
 
-func TestACodeTakesFiveTries(t *testing.T) {
+// Whoever knows an address can ask for codes and try wrong ones. Neither may cost the owner theirs.
+func TestAStrangerCannotKeepTheOwnerFromAReset(t *testing.T) {
 	box := setupReset(t)
-	ask(t, "person@example.com", time.Now())
-	var wg sync.WaitGroup
-	for range 5 {
-		wg.Go(func() {
-			if code, body := reset("person@example.com", wrong(box.code()), "new password"); code != 400 {
-				t.Error(code, body)
+	now := time.Now()
+	ask(t, "person@example.com", now)
+	owners := box.code()
+	for n := range 30 {
+		if code, _ := askFrom(t, elsewhere+strconv.Itoa(n), "person@example.com", now); code != 200 {
+			t.Fatal(code)
+		}
+	}
+	if n := len(box.sent); n > 5 {
+		t.Fatalf("%d mails filled the mailbox", n)
+	}
+	for range 3 {
+		reset("person@example.com", wrongCode, "new password")
+	}
+	if code, body := ask(t, "person@example.com", now); code != 200 {
+		t.Fatalf("the owner asks again: %d %s", code, body)
+	}
+	if code, body := reset("person@example.com", owners, "new password"); code != 200 {
+		t.Fatal(code, body)
+	}
+}
+
+// Where the person has signed in before, what strangers used up elsewhere does not count.
+func TestAKnownPlaceGetsItsMail(t *testing.T) {
+	box := setupReset(t)
+	now := time.Now()
+	signIn := func(ip, password string) int {
+		c, w := newContext(0, "POST", "/x", map[string]string{"email": "PERSON@example.com", "password": password})
+		c.Request.RemoteAddr = net.JoinHostPort(ip, "1234")
+		th.Login(c)
+		return w.Code
+	}
+	if code := signIn("2001:db8:1:2::1", "old password"); code != 200 {
+		t.Fatal(code)
+	}
+	for n := range 30 {
+		askFrom(t, elsewhere+strconv.Itoa(n), "person@example.com", now)
+		signIn(elsewhere+strconv.Itoa(n), "wrong password")
+	}
+	before := len(box.sent)
+	askFrom(t, "2001:db8:1:2::ffff", "person@example.com", now) // another address of the same connection
+	if len(box.sent) != before+1 {
+		t.Fatal("no mail to a known place")
+	}
+	if code := signIn("2001:db8:1:2::2", "old password"); code != 200 {
+		t.Fatalf("sign-in from a known place = %d", code)
+	}
+	if code := signIn("2001:db8:9:9::2", "old password"); code != 429 {
+		t.Fatalf("the ceiling for all other places = %d", code)
+	}
+}
+
+func TestOnePlaceCannotUseUpTheMailOfTheDay(t *testing.T) {
+	box := setupReset(t)
+	for n := range 40 {
+		email := fmt.Sprintf("p%d@example.com", n)
+		if _, err := db.DB.Exec(`INSERT INTO users (email, password_hash) VALUES (?, 'x')`, email); err != nil {
+			t.Fatal(err)
+		}
+		if code, _ := askFrom(t, fmt.Sprintf("2001:db8:1:2::%x", n), email, time.Now()); code != 200 {
+			t.Fatal(code)
+		}
+	}
+	if n := len(box.sent); n > 10 {
+		t.Fatalf("%d mails for one place", n)
+	}
+}
+
+// What surely was not sent does not count; what may have been does.
+func TestAMailThatDidNotGoOutIsGivenBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		fail error
+		back bool
+	}{
+		"refused":     {fmt.Errorf("rcpt: %w", &textproto.Error{Code: 451, Msg: "later"}), true},
+		"unreachable": {&net.OpError{Op: "dial", Err: errors.New("refused")}, true},
+		"timed out":   {&net.OpError{Op: "read", Err: os.ErrDeadlineExceeded}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			box := setupReset(t)
+			box.fail = c.fail
+			for n := range 9 {
+				askFrom(t, elsewhere+strconv.Itoa(n), "person@example.com", time.Now())
+			}
+			box.fail = nil
+			askFrom(t, elsewhere+"99", "person@example.com", time.Now())
+			if got := len(box.sent) == 1; got != c.back {
+				t.Fatalf("mail afterwards: %v, want %v", got, c.back)
 			}
 		})
 	}
-	wg.Wait()
-	if code, _ := reset("person@example.com", box.code(), "new password"); code != 400 || !passwordIs(t, "old password") {
-		t.Fatal("a sixth try was taken")
-	}
 }
 
-// Ten wrong tries over any number of codes, and an hour in which none works.
-func TestTenWrongTriesLockTheAccountsCodes(t *testing.T) {
+// The mail is on its way while the caller waits; hanging up must not let the server go to sleep.
+func TestAnswerIsNotCutShortByTheCaller(t *testing.T) {
 	setupReset(t)
-	now := time.Now()
-	issue := func(at time.Time) (locked bool) {
-		t.Helper()
-		locked, err := th.s.Reset.Issue(7, "hash", at)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return locked
-	}
-	taken := 0
-	for range 4 {
-		issue(now)
-		for range 5 {
-			if _, err := th.s.Reset.Try(7, now); err == nil {
-				taken++
-			}
-		}
-	}
-	if taken != 10 {
-		t.Fatalf("%d tries in an hour", taken)
-	}
-	if !issue(now.Add(59*time.Minute)) || issue(now.Add(61*time.Minute)) {
-		t.Fatal("the lock does not last an hour")
-	}
-	if _, err := th.s.Reset.Try(7, now.Add(61*time.Minute)); err != nil {
-		t.Fatal("still locked after an hour:", err)
+	th.reset.wait = 150 * time.Millisecond
+	c, _ := newContext(0, "POST", "/x", map[string]string{"email": "person@example.com"})
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	c.Request = c.Request.WithContext(gone)
+	start := time.Now()
+	th.ForgotPassword(c)
+	th.FinishMail()
+	if took := time.Since(start); took < th.reset.wait {
+		t.Fatal(took)
 	}
 }
 
-func TestALockedAccountIsToldByMail(t *testing.T) {
-	box := setupReset(t)
-	ask(t, "person@example.com", time.Now())
-	if _, err := db.DB.Exec(`UPDATE password_resets SET locked_until = ?`, time.Now().Add(time.Hour).Unix()); err != nil {
+// Only an address with an account gets as far as looking a code up, so failing there must not show.
+func TestAFailingLookupIsARefusal(t *testing.T) {
+	setupReset(t)
+	if _, err := db.DB.Exec(`DROP TABLE reset_codes`); err != nil {
 		t.Fatal(err)
 	}
-	good := box.code()
-	ask(t, "person@example.com", time.Now())
-	if box.code() != "" || !strings.Contains(box.sent[1].body, "too many wrong codes") {
-		t.Fatal(box.sent[1])
-	}
-	if code, _ := reset("person@example.com", good, "new password"); code != 400 {
-		t.Fatal("a code worked while locked")
+	c1, b1 := reset("person@example.com", wrongCode, "new password")
+	c2, b2 := reset("nobody@example.com", wrongCode, "new password")
+	if c1 != 400 || c1 != c2 || b1 != b2 {
+		t.Fatalf("%d %s, without an account %d %s", c1, b1, c2, b2)
 	}
 }
 
@@ -259,9 +319,6 @@ func TestACodeIsTheAccountsOwn(t *testing.T) {
 	ask(t, "other@example.com", time.Now())
 	theirs := box.code()
 	ask(t, "person@example.com", time.Now())
-	if theirs == box.code() {
-		t.Skip("one in a million")
-	}
 	if code, _ := reset("person@example.com", theirs, "new password"); code != 400 || !passwordIs(t, "old password") {
 		t.Fatal("another account's code worked")
 	}
@@ -292,7 +349,7 @@ func TestTheDemoAccountCannotBeReset(t *testing.T) {
 	if code, _ := ask(t, config.DemoEmail, time.Now()); code != 200 || len(box.sent) != 0 {
 		t.Fatal(code, box.sent)
 	}
-	if code, _ := reset(config.DemoEmail, "000000", "new password"); code != 400 {
+	if code, _ := reset(config.DemoEmail, wrongCode, "new password"); code != 400 {
 		t.Fatal(code)
 	}
 }
@@ -305,7 +362,7 @@ func TestMailHasADailyLimit(t *testing.T) {
 	ask(t, "person@example.com", time.Now())
 	ask(t, "nobody@example.com", time.Now()) // spends none
 	ask(t, "person@example.com", time.Now())
-	if err := th.sendCode(t.Context(), "person@example.com"); err == nil || strings.Contains(err.Error(), "@") || len(box.sent) != 2 {
+	if err := th.sendCode(t.Context(), "person@example.com", home, false); err == nil || strings.Contains(err.Error(), "@") || len(box.sent) != 2 {
 		t.Fatalf("a third mail: %v, %d sent", err, len(box.sent))
 	}
 }
@@ -348,7 +405,7 @@ func TestTheTimeToAnswerDoesNotTellWhetherAMailWasSent(t *testing.T) {
 func TestAnAccountGetsFewMailsADay(t *testing.T) {
 	box := setupReset(t)
 	for range 10 {
-		_ = th.sendCode(t.Context(), "person@example.com")
+		_ = th.sendCode(t.Context(), "person@example.com", home, false)
 	}
 	if n := len(box.sent); n < 2 || n > 5 {
 		t.Fatalf("%d mails at once", n)
@@ -358,7 +415,7 @@ func TestAnAccountGetsFewMailsADay(t *testing.T) {
 func TestAMailServersAnswerIsNotLogged(t *testing.T) {
 	box := setupReset(t)
 	box.fail = fmt.Errorf("rcpt: %w", &textproto.Error{Code: 550, Msg: "<person@example.com>: rejected"})
-	err := th.sendCode(t.Context(), "person@example.com")
+	err := th.sendCode(t.Context(), "person@example.com", home, false)
 	if err == nil || strings.Contains(err.Error(), "@") || !strings.Contains(err.Error(), "550") {
 		t.Fatal(err)
 	}
@@ -371,14 +428,14 @@ func TestAPasswordChangedWhileACodeIsTriedStands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, err := th.s.Reset.Try(7, time.Now())
-	if err != nil || box.code() == "" {
-		t.Fatal(err)
+	code := resetHash(was, readCode(box.code()))
+	if ok, err := th.s.Reset.Works(7, code, time.Now()); err != nil || !ok {
+		t.Fatal(ok, err)
 	}
 	if _, err := db.DB.Exec(`UPDATE users SET password_hash = 'changed'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := th.s.Reset.Complete(7, stored, was.Password, "from the code"); !errors.Is(err, accounts.ErrNoReset) {
+	if err := th.s.Reset.Complete(was, code, "from the code", time.Now()); !errors.Is(err, accounts.ErrNoReset) {
 		t.Fatal(err)
 	}
 	if u, _ := th.s.User.GetByID(7); u.Password != "changed" {
