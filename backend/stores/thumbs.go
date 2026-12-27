@@ -39,6 +39,8 @@ const (
 	maxSourcePixels = 5_000_000
 	maxSourceBytes  = 10 << 20
 	thumbQuality    = 80
+	// A source over this many pixels is halved before the final resampling (halve).
+	halveAbove = 8_000_000
 	// Concurrent oedb fetches. A first visit to a list asks for up to 50 at once; the Pi
 	// should not decode 50 JPEGs together, and the image host should not see a burst from one IP.
 	maxThumbFetches = 4
@@ -304,6 +306,8 @@ func renderJPEG(src []byte, maxPixels int64, maxSide, quality int, size func(w, 
 	if swap {
 		w, h = h, w
 	}
+	img = halve(img, max(w, 1), max(h, 1))
+	b = img.Bounds()
 	dst := image.NewRGBA(image.Rect(0, 0, max(w, 1), max(h, 1)))
 	xdraw.Draw(dst, dst.Bounds(), image.NewUniform(color.White), image.Point{}, xdraw.Src)
 	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Over, nil)
@@ -314,6 +318,21 @@ func renderJPEG(src []byte, maxPixels int64, maxSide, quality int, size func(w, 
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// halve shrinks a large source by halves while it stays at least w x h. CatmullRom's working
+// buffer is 32 bytes for each target column of each source row, over 250 MB for a phone's
+// full-size photo; at an exact half ApproxBiLinear averages each 2x2 block and needs none.
+func halve(img image.Image, w, h int) image.Image {
+	for {
+		b := img.Bounds()
+		if int64(b.Dx())*int64(b.Dy()) <= halveAbove || b.Dx()/2 < w || b.Dy()/2 < h {
+			return img
+		}
+		half := image.NewRGBA(image.Rect(0, 0, b.Dx()/2, b.Dy()/2))
+		xdraw.ApproxBiLinear.Scale(half, half.Bounds(), img, b, xdraw.Src, nil)
+		img = half
+	}
 }
 
 // exifOrientation reads the EXIF Orientation tag (1-8) of a JPEG, or 1 when there is none or
