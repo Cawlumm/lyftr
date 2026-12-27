@@ -33,11 +33,15 @@ settings=(
   GOMEMLIMIT=200MiB
 )
 # Signing in with Apple or Google, off for each one that is not named. The server refuses half of Apple's.
-for name in GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS APPLE_TEAM_ID APPLE_KEY_ID; do
+# Mail for reset codes, off without SMTP_HOST. Terms and a privacy policy, which sign-up then asks to agree to.
+# The server refuses half of either.
+for name in GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS APPLE_TEAM_ID APPLE_KEY_ID \
+  SMTP_HOST SMTP_PORT SMTP_USER SMTP_FROM TERMS_URL PRIVACY_URL; do
   if [ -n "${!name:-}" ]; then settings+=("$name=${!name}"); fi
 done
 secrets="JWT_SECRET=$SECRET:latest"
 if [ -n "${APPLE_CLIENT_IDS:-}" ]; then secrets+=",APPLE_PRIVATE_KEY=$APPLE_SECRET:latest"; fi
+if [ -n "${SMTP_HOST:-}" ]; then secrets+=",SMTP_PASSWORD=$MAIL_SECRET:latest"; fi
 joined=$(printf '%s|' "${settings[@]}")
 
 # --max and --min are of the whole service, so an old and a new version together are never more than two.
