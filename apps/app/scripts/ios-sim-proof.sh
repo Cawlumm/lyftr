@@ -192,6 +192,20 @@ sheet_tap() {
   return 1
 }
 
+# The app signs in to the demo server once, when it starts. On a slow runner that request took
+# 15 s and the app gave up (run 52124970440, the half that never starts the app again): it then
+# stood on the welcome page and no sheet could be opened. So before anything is pressed the app
+# is started again until it is signed in.
+for start in 1 2 3; do
+  grep -q '"signedIn":true' "$OUT/state-01-started/summary.txt" 2>/dev/null && break
+  echo "not signed in after start $start: starting the app again"
+  xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+  xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
+  sleep 30
+  state 01-started
+done
+grep -q '"signedIn":true' "$OUT/state-01-started/summary.txt" 2>/dev/null || fail "the app is not signed in to the demo server: the steps in the app cannot work"
+
 # PROOF_PART=presses or rests runs one half; without it everything runs. Both halves answer the
 # system's questions first, because each starts on a fresh simulator.
 part() { [ -z "${PROOF_PART:-}" ] || [ "$PROOF_PART" = "$1" ]; }
