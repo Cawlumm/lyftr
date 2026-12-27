@@ -102,7 +102,7 @@ it('keeps a change on screen with no signal, says so, and sends it on Try again'
   expect(screen.getByRole('button', { name: /^Set 1, 140 lb/ })).toBeTruthy()
   await press('Try again')
   expect(updateSet).toHaveBeenCalledTimes(2)
-  expect(screen.queryByText(/changes wait here/)).toBeNull()
+  expect(screen.queryByText(/sets wait on this phone/)).toBeNull()
 })
 
 it('takes a changed set back with Undo, to the stored weight', async () => {
